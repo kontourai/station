@@ -255,11 +255,12 @@ space, as dispatch does.
 `open` or `settled`. The filter uses the same person-scoped settlement record
 as the inbox. It applies to the returned inventory page of Station-owned
 conversations. Check `hasMore` even on an empty filtered page and pass
-`nextCursor` when available. Personal history can indicate more results
-without offering a cursor; that page carries a `notice` saying the listing is
-incomplete and pointing to `list_project_activity`, which pages every Session
-in the Project. Device-local snoozes and filters do not affect
-this result. Filtering requires the **Open and Settled inbox** preview.
+`nextCursor` when available. On a personal Station, start with the default
+listing to include recent file-only conversations. If it reports more history
+without a cursor, call again with `source: "runtime"` to page indexed
+conversations. Keep the same Agent, source and inbox filter on each page.
+Runtime pages omit file-only conversations. Device-local snoozes and filters
+do not affect this result. Filtering requires the **Open and Settled inbox** preview.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the

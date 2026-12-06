@@ -3032,11 +3032,13 @@ GET /agents/:slug/conversations?limit=100
 { "success": true, "data": { "items": [], "hasMore": false } }
 ```
 
-`limit` is an integer from 1–100, default 100. Hosted reads may return
-`nextCursor`; the personal compatibility page rejects a supplied cursor.
-The route merges file-memory and orchestration rows by ID, sorts by recency,
-and returns a bounded page. `data` is a page object, not the old bare array.
-Respect `hasMore` rather than assuming one response contains the entire history.
+`limit` is an integer from 1–100, default 100. Hosted reads return indexed
+runtime history and may supply `nextCursor`. The default personal read merges
+file-memory and runtime rows by ID, sorts by recency, and supplies one bounded
+page. To page personal runtime history, pass `source=runtime` on the first
+request and every continuation. This source omits file-only conversations.
+Follow `nextCursor` with the same Agent and source. `hasMore` without a cursor
+means the listing is incomplete.
 
 ### Get Conversation Messages
 

@@ -55,7 +55,9 @@ export function PairingSection() {
         label="Station"
         description="Devices with access, people and other Stations are on the Station page."
         control={
-          <InlineLink to={STATION_PATH}>Open the Station page</InlineLink>
+          <InlineLink to={STATION_PATH} className="tap-target">
+            Open the Station page
+          </InlineLink>
         }
       />
       {canInviteDevice && !managedRefusal && <LanDiscoveryControl />}
