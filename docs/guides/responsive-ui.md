@@ -524,8 +524,9 @@ and the other actions are secondary or sit in the overflow. The baseline's
 lowers a recorded count and drops a view that conforms. The scan reads one
 component's own source: a primary a child component renders is not counted
 beside the parent's, so check such a view by eye. An `ActionRow` `primary` slot
-does not set a variant, so it is not a filled button by itself: only markup that
-says `variant="primary"` counts here. Slot counting belongs to the labelled-
+does not set a variant, so it is not a filled button by itself: only the two
+explicit forms count here, a `Button` with `variant="primary"` and a native
+`button` with a `--primary` class. Slot counting belongs to the labelled-
 action row cap above, where the `primary` and `secondary` slots each count as a
 labelled action.
 
