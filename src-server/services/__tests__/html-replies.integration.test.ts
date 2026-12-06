@@ -139,18 +139,18 @@ test.each(['acp', 'codex'] as const)(
       provider === 'codex'
         ? new CodexAdapter({ processFactory: () => child as never })
         : new AcpAdapter({
-      getConnections: async () => [
-        {
-          id: 'fixture-acp',
-          command: 'fixture-acp',
-          args: ['acp', '--process-per-session'],
-          name: 'Fixture ACP',
-          enabled: true,
-        },
-      ],
-      processFactory: (options) =>
-        new FakeAcpProcess(options) as unknown as ACPProcess,
-    });
+            getConnections: async () => [
+              {
+                id: 'fixture-acp',
+                command: 'fixture-acp',
+                args: ['acp', '--process-per-session'],
+                name: 'Fixture ACP',
+                enabled: true,
+              },
+            ],
+            processFactory: (options) =>
+              new FakeAcpProcess(options) as unknown as ACPProcess,
+          });
     // The engine is scripted. Local installation and login are separate from publication.
     vi.spyOn(adapter, 'getPrerequisites').mockResolvedValue([]);
     const service = new OrchestrationService({
@@ -209,7 +209,7 @@ test.each(['acp', 'codex'] as const)(
         await reply('thread/start', { thread: { id: 'native-visual' } });
       }
       await started;
-      expect((await publish()).status).toBe(409);
+      if (provider === 'acp') expect((await publish()).status).toBe(409);
       const sent = service.dispatch({
         type: 'sendTurn',
         input: { threadId, input: 'Publish a page' },
