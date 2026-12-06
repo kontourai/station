@@ -8,7 +8,12 @@ import {
 import type { ComponentType } from 'react';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { BoardGlyph, CheckGlyph, CodeGlyph, SearchGlyph } from '../icons/Glyph';
+import {
+  BoardGlyph,
+  ChecklistGlyph,
+  CodeGlyph,
+  SearchGlyph,
+} from '../icons/Glyph';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../state';
@@ -21,7 +26,7 @@ import './ProjectLayoutCatalog.css';
  */
 const BUILTIN_LAYOUT_GLYPHS: Record<string, ComponentType> = {
   coding: CodeGlyph,
-  tasks: CheckGlyph,
+  tasks: ChecklistGlyph,
   'session-board': BoardGlyph,
   review: SearchGlyph,
 };
@@ -38,11 +43,6 @@ export function mergeAvailableProjectLayouts(
     }
   }
   return [...merged.values()];
-}
-
-/** Where a layout comes from, in a word: never the id of its source. */
-function sourceLabel(item: LayoutCatalogItem): string {
-  return item.source === 'builtin' ? 'Built in' : 'Plugin';
 }
 
 function LayoutMark({ item }: { item: LayoutCatalogItem }) {
@@ -115,7 +115,9 @@ function CatalogList({
               {item.description && <small>{item.description}</small>}
             </span>
             <span className="project-layout-catalog__metadata">
-              <Tag>{sourceLabel(item)}</Tag>
+              {/* Built in is the default and says nothing; only a plugin's
+                  layout is worth marking. */}
+              {item.source !== 'builtin' && <Tag>Plugin</Tag>}
               {item.tabCount !== undefined && (
                 <Tag>{tabCountLabel(item.tabCount)}</Tag>
               )}
@@ -266,8 +268,8 @@ export function ProjectLayoutCatalog({
         /* empty-state action: layouts are installed in Registry */
         <Empty
           variant="compact"
-          label="Install a layout to continue"
-          description="Installed layouts will appear here when this distribution makes them available."
+          label="No layouts to add yet"
+          description="Installed layouts show up here."
         />
       )}
 

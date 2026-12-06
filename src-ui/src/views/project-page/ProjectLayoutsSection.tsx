@@ -1,5 +1,4 @@
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ProjectLayoutCatalog } from '../../components/registry/ProjectLayoutCatalog';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -118,10 +117,9 @@ export function ProjectAddLayoutModal({
   return (
     <Dialog
       title="Add layout"
-      subtitle="Choose an installed, enabled workspace view from this distribution."
+      subtitle="Pick a view to add to this project."
       closeLabel="Close layout picker"
       onClose={onClose}
-      footer={<Button onClick={onClose}>Cancel</Button>}
     >
       <ProjectLayoutCatalog
         projectSlug={slug}

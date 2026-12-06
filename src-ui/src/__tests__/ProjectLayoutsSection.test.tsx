@@ -370,7 +370,7 @@ describe('ProjectAddLayoutModal', () => {
       />,
     );
 
-    expect(screen.getByText('Install a layout to continue')).toBeTruthy();
+    expect(screen.getByText('No layouts to add yet')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(
       screen.queryByRole('status', { name: 'Loading more layouts' }),
@@ -487,10 +487,11 @@ describe('ProjectAddLayoutModal', () => {
     expect(review.textContent).not.toContain('acme-layouts');
     expect(within(review).queryByText('review')).toBeNull();
     expect(review.textContent).toContain('3 tabs');
-    // The built-in row reads "Built in", not "Built in coding" (N4), and its
-    // mark is a drawn icon, not the emoji its definition carries.
+    // A built-in row carries no source tag at all (N4): "Built in" is the
+    // default and said nothing, and "Built in coding" showed an id. Its mark is
+    // a drawn icon, not the emoji its definition carries.
     const coding = screen.getByRole('button', { name: /Coding/ });
-    expect(coding.textContent).not.toMatch(/built in coding/i);
+    expect(coding.textContent).not.toMatch(/built in/i);
     expect(
       coding.querySelector('.project-layout-catalog__icon svg'),
     ).not.toBeNull();
@@ -560,7 +561,8 @@ describe('ProjectAddLayoutModal', () => {
     );
 
     const codingButtons = screen.getAllByRole('button', { name: /Coding/ });
-    expect(codingButtons[0].textContent).toContain('Built in');
+    expect(codingButtons[0].textContent).not.toContain('Built in');
+    expect(codingButtons[0].textContent).not.toContain('Plugin');
     expect(codingButtons[0].textContent).not.toContain('Added');
     const starter = screen.getByRole('button', {
       name: /Coding Starter/,
@@ -1031,5 +1033,37 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
     expect(alert.textContent).toContain("Couldn't remove that layout");
     expect(alert.textContent).toContain('Try again in a moment.');
     expect(alert.textContent).not.toContain('Project storage is unavailable');
+  });
+});
+
+describe('layout picker marks', () => {
+  test('a Tasks layout is drawn as a checklist, not a tick that reads as selected', () => {
+    const tasks = {
+      ...eligibleLayout,
+      id: 'builtin:tasks',
+      name: 'Tasks',
+      slug: 'tasks',
+      type: 'tasks',
+      description: 'Project tasks',
+    };
+    render(
+      <ProjectLayoutCatalog
+        available={[eligibleLayout, tasks]}
+        adding={null}
+        loading={false}
+        catalogError={false}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+    const mark = (name: RegExp) =>
+      screen
+        .getByRole('button', { name })
+        .querySelector('.project-layout-catalog__icon svg path')
+        ?.getAttribute('d');
+    expect(mark(/Tasks/)).toBeTruthy();
+    // CheckGlyph's path is the tick that means "done" and "selected".
+    expect(mark(/Tasks/)).not.toBe('m3 8 3.2 3.2L13 4.5');
+    expect(mark(/Tasks/)).not.toBe(mark(/Coding/));
   });
 });

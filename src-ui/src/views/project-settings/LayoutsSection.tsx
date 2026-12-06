@@ -129,10 +129,9 @@ export function LayoutsSection({ slug }: { slug: string }) {
       {showAdd && (
         <Dialog
           title="Add layout"
-          subtitle="Choose an installed, enabled workspace view from this distribution."
+          subtitle="Pick a view to add to this project."
           closeLabel="Close layout picker"
           onClose={() => setShowAdd(false)}
-          footer={<Button onClick={() => setShowAdd(false)}>Cancel</Button>}
         >
           <ProjectLayoutCatalog
             projectSlug={slug}
