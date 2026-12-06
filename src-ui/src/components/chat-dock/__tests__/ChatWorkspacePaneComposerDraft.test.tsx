@@ -97,6 +97,8 @@ const {
     deleted: [] as { agentSlug: string; conversationId: string }[],
     /** What the durable outbox holds, as `outboundDispatch.snapshot` lists it. */
     outbox: [] as { sessionId: string; conversationId?: string }[],
+    /** The slash commands the composer offers the chat on screen. */
+    slashMenu: [] as string[],
     /** The outbox cannot be read. */
     outboxFails: false,
     authority: undefined as
@@ -310,7 +312,9 @@ vi.mock('../ChatDockBody', async () => {
       secondaryActions,
       transcriptSnapshotRef,
       activeSession,
+      chatInput,
     }: {
+      chatInput?: { slashCommands?: { cmd: string }[] };
       /** Where the real body publishes the transcript it shows. */
       transcriptSnapshotRef?: { current: unknown };
       activeSession?: { id: string; conversationId?: string };
@@ -328,6 +332,9 @@ vi.mock('../ChatDockBody', async () => {
       };
     }) => {
       const composer = useRef<HTMLTextAreaElement>(null);
+      sideChats.slashMenu = (chatInput?.slashCommands ?? []).map(
+        (command) => command.cmd,
+      );
       useEffect(() => {
         onComposerEnabledChange?.(composer.current);
         return () => onComposerEnabledChange?.(null);
@@ -485,6 +492,7 @@ afterEach(async () => {
   sideChats.deleted.length = 0;
   sideChats.outbox = [];
   sideChats.outboxFails = false;
+  sideChats.slashMenu = [];
   sideChats.transcript = undefined;
   chatDraftsStore.clear('chat-a');
   chatDraftsStore.clear('chat-b');
@@ -3672,8 +3680,11 @@ describe('side chats', () => {
     sideChats.enabled = true;
     stationForksAndOpens();
     await mountParent();
+    expect(sideChats.slashMenu).toContain('/side');
     fireEvent.click(screen.getByRole('button', { name: 'Ask in a side chat' }));
     await screen.findByRole('button', { name: 'Back to Pulse chat' });
+    // The slash menu of the side chat does not list /side; its parent's did.
+    expect(sideChats.slashMenu).not.toContain('/side');
     await act(async () => {
       await sendAdmission.slashCommand!('side-tab', '/side again');
     });
