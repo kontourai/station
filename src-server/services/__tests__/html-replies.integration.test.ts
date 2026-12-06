@@ -11,7 +11,10 @@ import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FakeAcpProcess } from '../../providers/__tests__/fake-acp-process.js';
 import { AcpAdapter } from '../../providers/adapters/acp-adapter.js';
 import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
-import { emit, FakeCodexProcess } from '../../providers/__tests__/codex-adapter-wire-harness.js';
+import {
+  emit,
+  FakeCodexProcess,
+} from '../../providers/__tests__/codex-adapter-wire-harness.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
 import type { ACPProcess } from '../acp/acp-process.js';
@@ -123,180 +126,199 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
   }
 });
 
-test.each(['acp', 'codex'] as const)('the %s render route records the page with its transcript event before any engine result', async (provider) => {
-  const cwd = makeTempDir(`html-${provider}-publish-`);
-  const dbPath = join(cwd, 'events.sqlite');
-  const store = new EventStore(dbPath);
-  const db = new DatabaseSync(dbPath);
-  const eventBus = new EventBus();
-  const child = new FakeCodexProcess();
-  const adapter = provider === 'codex'
-    ? new CodexAdapter({ processFactory: () => child as never })
-    : new AcpAdapter({
-    getConnections: async () => [
-      {
-        id: 'fixture-acp',
-        command: 'fixture-acp',
-        args: ['acp', '--process-per-session'],
-        name: 'Fixture ACP',
-        enabled: true,
-      },
-    ],
-    processFactory: (options) =>
-      new FakeAcpProcess(options) as unknown as ACPProcess,
-  });
-  // The engine is scripted. Local installation and login are separate from publication.
-  vi.spyOn(adapter, 'getPrerequisites').mockResolvedValue([]);
-  const service = new OrchestrationService({
-    adapterRegistry: createGateTestRegistry(adapter),
-    eventBus,
-    eventStore: store,
-    logger: { debug: vi.fn(), warn: vi.fn() },
-    resolveSessionAgent: async (input) => ({
-      ...input,
-      agent: { slug: 'fixture-acp' },
-    }),
-  });
-  const threadId = `${provider}:visual`;
-  const reply = async (method: string, result: unknown) => {
-    let request: { id: string | number } | undefined;
-    await vi.waitFor(() => {
-      request = child.stdin.lines.map((line) => JSON.parse(line)).find((line) => line.method === method && 'id' in line);
-      expect(request).toBeDefined();
+test.each(['acp', 'codex'] as const)(
+  'the %s render route records the page with its transcript event before any engine result',
+  async (provider) => {
+    const cwd = makeTempDir(`html-${provider}-publish-`);
+    const dbPath = join(cwd, 'events.sqlite');
+    const store = new EventStore(dbPath);
+    const db = new DatabaseSync(dbPath);
+    const eventBus = new EventBus();
+    const child = new FakeCodexProcess();
+    const adapter =
+      provider === 'codex'
+        ? new CodexAdapter({ processFactory: () => child as never })
+        : new AcpAdapter({
+      getConnections: async () => [
+        {
+          id: 'fixture-acp',
+          command: 'fixture-acp',
+          args: ['acp', '--process-per-session'],
+          name: 'Fixture ACP',
+          enabled: true,
+        },
+      ],
+      processFactory: (options) =>
+        new FakeAcpProcess(options) as unknown as ACPProcess,
     });
-    if (!request) throw new Error(`No ${method} request`);
-    await emit(child, { id: request.id, result });
-  };
-  const app = createHtmlReplyRoutes({
-    pages: store.htmlReplyPages(),
-    capturePublisher: (id) => service.captureHtmlReplyPublisher(id),
-    isInternalRequest: () => true,
-    resolveCaller: () => ({
-      sessionId: threadId,
-      assurance: 'delegated-custody',
-    }),
-    sessionContext: () => ({ cwd, conversationId: threadId }),
-    canReadSession: (id) => id === threadId,
-    preview: async () => {
-      throw new Error('Not requested');
-    },
-  });
-  const publish = () =>
-    app.request('/render', {
-      method: 'POST',
-      body: JSON.stringify({ html: `<p>${'x'.repeat(8874)}</p>`, height: 450 }),
+    // The engine is scripted. Local installation and login are separate from publication.
+    vi.spyOn(adapter, 'getPrerequisites').mockResolvedValue([]);
+    const service = new OrchestrationService({
+      adapterRegistry: createGateTestRegistry(adapter),
+      eventBus,
+      eventStore: store,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+      resolveSessionAgent: async (input) => ({
+        ...input,
+        agent: { slug: 'fixture-acp' },
+      }),
     });
-  try {
-    const started = service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId,
-        provider,
-        cwd,
-        metadata: { connectionId: 'fixture-acp', agentSlug: 'fixture-acp' },
+    const threadId = `${provider}:visual`;
+    const reply = async (method: string, result: unknown) => {
+      let request: { id: string | number } | undefined;
+      await vi.waitFor(() => {
+        request = child.stdin.lines
+          .map((line) => JSON.parse(line))
+          .find((line) => line.method === method && 'id' in line);
+        expect(request).toBeDefined();
+      });
+      if (!request) throw new Error(`No ${method} request`);
+      await emit(child, { id: request.id, result });
+    };
+    const app = createHtmlReplyRoutes({
+      pages: store.htmlReplyPages(),
+      capturePublisher: (id) => service.captureHtmlReplyPublisher(id),
+      isInternalRequest: () => true,
+      resolveCaller: () => ({
+        sessionId: threadId,
+        assurance: 'delegated-custody',
+      }),
+      sessionContext: () => ({ cwd, conversationId: threadId }),
+      canReadSession: (id) => id === threadId,
+      preview: async () => {
+        throw new Error('Not requested');
       },
     });
-    if (provider === 'codex') {
-      await reply('initialize', { userAgent: 'fixture' });
-      await reply('thread/start', { thread: { id: 'native-visual' } });
-    }
-    await started;
-    expect((await publish()).status).toBe(409);
-    const sent = service.dispatch({
-      type: 'sendTurn',
-      input: { threadId, input: 'Publish a page' },
-    });
-    if (provider === 'codex') await reply('turn/start', { turn: { id: 'turn-visual' } });
-    await sent;
-    await vi.waitFor(() =>
-      expect(service.stationControlCallingTurn(threadId).kind).toBe('turn'),
-    );
-    const received: string[] = [];
-    const unsub = eventBus.subscribe(({ data }) => {
-      const event = data?.event;
-      if (
-        event &&
-        typeof event === 'object' &&
-        'method' in event &&
-        event.method === 'tool.completed' &&
-        'eventId' in event &&
-        typeof event.eventId === 'string'
-      )
-        received.push(event.eventId);
-    });
+    const publish = () =>
+      app.request('/render', {
+        method: 'POST',
+        body: JSON.stringify({ html: `<p>${'x'.repeat(8874)}</p>`, height: 450 }),
+      });
     try {
-      db.exec(
-        "CREATE TRIGGER reject_html_event BEFORE INSERT ON orchestration_events WHEN NEW.method = 'tool.completed' BEGIN SELECT RAISE(ABORT, 'injected visual reply event failure'); END",
-      );
-      expect((await publish()).status).toBe(400);
-      expect(
-        db
-          .prepare('SELECT COUNT(*) AS n FROM orchestration_html_reply_pages')
-          .get(),
-      ).toEqual({ n: 0 });
-      expect(received).toEqual([]);
-      db.exec('DROP TRIGGER reject_html_event');
-      const rendered = await publish();
-      expect(rendered.status).toBe(200);
-      const htmlReply = htmlReplyReference(await rendered.json());
-      if (!htmlReply) throw new Error('No publication reference was returned');
-      const retry = await publish();
-      expect(retry.status).toBe(200);
-      expect(await retry.json()).toEqual({ success: true, htmlReply });
-      expect(received).toEqual([htmlReply.pageId]);
+      const started = service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId,
+          provider,
+          cwd,
+          metadata: { connectionId: 'fixture-acp', agentSlug: 'fixture-acp' },
+        },
+      });
       if (provider === 'codex') {
+        await reply('initialize', { userAgent: 'fixture' });
+        await reply('thread/start', { thread: { id: 'native-visual' } });
+      }
+      await started;
+      expect((await publish()).status).toBe(409);
+      const sent = service.dispatch({
+        type: 'sendTurn',
+        input: { threadId, input: 'Publish a page' },
+      });
+      if (provider === 'codex')
+        await reply('turn/start', { turn: { id: 'turn-visual' } });
+      await sent;
+      await vi.waitFor(() =>
+        expect(service.stationControlCallingTurn(threadId).kind).toBe('turn'),
+      );
+      const received: string[] = [];
+      const unsub = eventBus.subscribe(({ data }) => {
+        const event = data?.event;
+        if (
+          event &&
+          typeof event === 'object' &&
+          'method' in event &&
+          event.method === 'tool.completed' &&
+          'eventId' in event &&
+          typeof event.eventId === 'string'
+        )
+          received.push(event.eventId);
+      });
+      try {
+        db.exec(
+          "CREATE TRIGGER reject_html_event BEFORE INSERT ON orchestration_events WHEN NEW.method = 'tool.completed' BEGIN SELECT RAISE(ABORT, 'injected visual reply event failure'); END",
+        );
+        expect((await publish()).status).toBe(400);
+        expect(
+          db
+            .prepare('SELECT COUNT(*) AS n FROM orchestration_html_reply_pages')
+            .get(),
+        ).toEqual({ n: 0 });
+        expect(received).toEqual([]);
+        db.exec('DROP TRIGGER reject_html_event');
+        const rendered = await publish();
+        expect(rendered.status).toBe(200);
+        const htmlReply = htmlReplyReference(await rendered.json());
+        if (!htmlReply) throw new Error('No publication reference was returned');
+        const retry = await publish();
+        expect(retry.status).toBe(200);
+        expect(await retry.json()).toEqual({ success: true, htmlReply });
+        expect(received).toEqual([htmlReply.pageId]);
+        if (provider === 'codex') {
+          store.appendEvent({
+            eventId: 'wrapped-result',
+            provider,
+            method: 'tool.completed',
+            threadId,
+            turnId: 'turn-visual',
+            itemId: 'wrapper',
+            toolCallId: 'wrapper',
+            toolName: 'functions.exec',
+            status: 'success',
+            output: JSON.stringify({ success: true, htmlReply }),
+            createdAt: new Date().toISOString(),
+          });
+        }
         store.appendEvent({
-          eventId: 'wrapped-result', provider, method: 'tool.completed',
-          threadId, turnId: 'turn-visual', itemId: 'wrapper', toolCallId: 'wrapper',
-          toolName: 'functions.exec', status: 'success',
-          output: JSON.stringify({ success: true, htmlReply }),
+          eventId: 'provider-echo',
+          provider,
+          method: 'tool.completed',
+          threadId,
+          itemId: 'render',
+          toolCallId: 'render',
+          toolName: 'mcp_station-control_html_render',
+          status: 'success',
+          output: { success: true, htmlReply },
           createdAt: new Date().toISOString(),
         });
-      }
-      store.appendEvent({
-        eventId: 'provider-echo',
-        provider,
-        method: 'tool.completed',
-        threadId,
-        itemId: 'render',
-        toolCallId: 'render',
-        toolName: 'mcp_station-control_html_render',
-        status: 'success',
-        output: { success: true, htmlReply },
-        createdAt: new Date().toISOString(),
-      });
-      const events = store.listEventWindowByTurn(threadId, {
-        turnLimit: 1,
-      }).events;
-      expect(
-        events.flatMap(({ payload }) =>
-          payload.method === 'tool.completed' && payload.htmlReply
-            ? [payload.htmlReply]
-            : [],
-        ),
-      ).toEqual([htmlReply]);
-      expect(store.htmlReplyPages().read(htmlReply)).toMatchObject({
-        height: 450,
-      });
-      const reloaded = new EventStore(dbPath);
-      try {
-        const messages = projectRuntimeEventsToMessages(
-          reloaded.listEventWindowByTurn(threadId, { turnLimit: 1 }).events.map(({ payload }) => payload),
-          { stableIds: true },
-        );
-        expect(messages.flatMap((message) => message.parts).flatMap((part) =>
-          part.type === 'tool-call' && part.htmlReply ? [part.htmlReply] : [],
-        )).toEqual([htmlReply]);
-        expect(reloaded.htmlReplyPages().read(htmlReply)?.height).toBe(450);
+        const events = store.listEventWindowByTurn(threadId, {
+          turnLimit: 1,
+        }).events;
+        expect(
+          events.flatMap(({ payload }) =>
+            payload.method === 'tool.completed' && payload.htmlReply
+              ? [payload.htmlReply]
+              : [],
+          ),
+        ).toEqual([htmlReply]);
+        expect(store.htmlReplyPages().read(htmlReply)).toMatchObject({
+          height: 450,
+        });
+        const reloaded = new EventStore(dbPath);
+        try {
+          const messages = projectRuntimeEventsToMessages(
+            reloaded
+              .listEventWindowByTurn(threadId, { turnLimit: 1 })
+              .events.map(({ payload }) => payload),
+            { stableIds: true },
+          );
+          expect(
+            messages.flatMap((message) => message.parts).flatMap((part) =>
+              part.type === 'tool-invocation' && part.htmlReply
+                ? [part.htmlReply]
+                : [],
+            ),
+          ).toEqual([htmlReply]);
+          expect(reloaded.htmlReplyPages().read(htmlReply)?.height).toBe(450);
+        } finally {
+          reloaded.close();
+        }
       } finally {
-        reloaded.close();
+        unsub();
       }
     } finally {
-      unsub();
+      await service.shutdown();
+      db.close();
+      store.close();
     }
-  } finally {
-    await service.shutdown();
-    db.close();
-    store.close();
-  }
-});
+  },
+);
