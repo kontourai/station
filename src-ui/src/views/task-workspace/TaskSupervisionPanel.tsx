@@ -296,8 +296,13 @@ function SupervisionControls({
             </dd>
             <dt>Last substantive checkpoint</dt>
             <dd>{intent.observation?.checkpointRevision || 'unknown'}</dd>
+            {intent.attention && (
+              <>
+                <dt>Last supervision observation</dt>
+                <dd>{intent.attention}</dd>
+              </>
+            )}
           </dl>
-          {intent.attention && <p>{intent.attention}</p>}
           {latestAttention && (
             <WakeDelivery
               key={latestAttention.id}
