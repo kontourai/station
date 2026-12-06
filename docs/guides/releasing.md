@@ -684,6 +684,11 @@ upstream's trailing whitespace, and the review ledger's
 accepts the version bumps and the changelog sections built from consumed notes.
 A record that cites a version value still needs a note.
 Mixed pushes and every other changed path still trigger maintenance.
+On a push with pending version notes, the installed Changesets planner checks
+the workspace release plan. If the plan is empty, the workflow skips version
+PR creation and the GitHub App token. Notes for private packages excluded from
+versioning can remain in the repository. Manual dispatch still follows the
+existing version and publish checks.
 Maintenance leaves the open version PR alone when regenerating would not change
 what it releases: [`version-pr-current.mjs`](../../scripts/version-pr-current.mjs)
 runs `npm run version-packages` on the pushed `main` (bounded at 3 minutes,
