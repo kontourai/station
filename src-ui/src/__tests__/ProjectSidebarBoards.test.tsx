@@ -626,7 +626,7 @@ describe('Apps offline with nothing held', () => {
     expect(screen.queryByLabelText('Loading apps')).toBeNull();
   });
 
-  test('held Apps under a refusal keep their age and offer no Refresh', async () => {
+  test('held Apps under a refusal keep their rows and offer no Refresh', async () => {
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     readState.heldFailure = true;
     readState.failure = Object.assign(new Error('Forbidden'), {
@@ -635,7 +635,8 @@ describe('Apps offline with nothing held', () => {
     });
     await renderSidebar(<ProjectSidebar />);
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
-    expect(screen.getByText(/^From /)).toBeTruthy();
+    // The mock has no answer time, so the note falls back to its own words.
+    expect(screen.getByText("Couldn't refresh")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 
