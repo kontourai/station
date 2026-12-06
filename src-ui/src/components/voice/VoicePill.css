@@ -67,7 +67,7 @@
 }
 
 .voice-pill[aria-disabled="true"] .voice-pill__icon {
-  color: var(--text-muted);
+  color: var(--k-text-faint);
 }
 
 .voice-pill--listening {

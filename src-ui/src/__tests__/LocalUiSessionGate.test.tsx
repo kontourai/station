@@ -98,9 +98,7 @@ describe('LocalUiSessionGate (station#2093)', () => {
       name: 'Connect to your Station',
     });
     // The code form is on the screen itself, and asking for access is one row.
-    expect(
-      screen.getByRole('textbox', { name: 'Pairing code' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /No code\? Ask for access/ }),
     ).toBeTruthy();
