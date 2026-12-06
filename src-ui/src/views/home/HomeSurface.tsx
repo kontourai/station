@@ -99,17 +99,35 @@ export function HomeSurface({
   const heatRows = buildHeatRows(visible, lanes.now);
   const openProject = projectOpener(model, onNavigate);
   const hasWork = model.workItems.length > 0;
+  const hasEstablishedWork = hasWork || model.projects.length > 0;
+  const [welcomeStatus, setWelcomeStatus] = useState<
+    'pending' | 'engaged' | 'opened'
+  >('pending');
+  const hasRunnableAgent =
+    model.firstSession &&
+    model.agents.some((agent) => agentRunnability(agent).runnable);
+  const showWelcome =
+    model.firstSession && (welcomeStatus !== 'engaged' || !hasRunnableAgent);
+  if (showWelcome && welcomeStatus !== 'opened') setWelcomeStatus('opened');
+  const keepComposerInPlace = () => {
+    if (welcomeStatus === 'pending' && !hasEstablishedWork) {
+      setWelcomeStatus('engaged');
+    }
+  };
   // First run: what Station found on the computer stands where the action
   // cards do, and its lede sits under the heading. Read only on a first
   // session, so a Home with work asks nothing about engines.
   const found = useFoundEngines(model.firstSession);
+  const awaitingFirstRun =
+    !hasEstablishedWork &&
+    (model.workLoading ||
+      model.actionsLoading ||
+      (model.firstSession && found.checkingAvailability));
   // Nothing installed, and nothing else that can run chats (Station's own
   // engine with a provider can): the one choice is made before anything is
   // typed. A Station whose own engine already runs keeps the ordinary Home.
   const choosingEngine =
-    model.firstSession &&
-    found.nothingInstalled &&
-    !model.agents.some((agent) => agentRunnability(agent).runnable);
+    showWelcome && found.nothingInstalled && !hasRunnableAgent;
   const [installing, setInstalling] = useState<NativeInstallEngine | null>(
     null,
   );
@@ -135,7 +153,7 @@ export function HomeSurface({
   // The skeleton stands where the cards will stand. It used to sit under the
   // start form, which put a 150px placeholder above the work it had nothing
   // to do with (Q3).
-  const actions = model.firstSession ? (
+  const actions = showWelcome ? (
     <FoundEngines
       found={found}
       onAddProject={() => onNavigate({ type: 'project-new' })}
@@ -242,9 +260,7 @@ export function HomeSurface({
 
   // The one card under the composer. On a first visit it follows the found
   // engines and their links; with work on the page it follows the composer.
-  const card = (
-    <HomeCardSlot fresh={model.firstSession} onNavigate={onNavigate} />
-  );
+  const card = <HomeCardSlot fresh={showWelcome} onNavigate={onNavigate} />;
 
   const page = (
     <>
@@ -258,9 +274,7 @@ export function HomeSurface({
           Skip to recent work
         </a>
       )}
-      {!model.firstSession && (
-        <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>
-      )}
+      {!showWelcome && <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>}
       {choosingEngine && (
         <EngineChoice
           hostName={found.hostName}
@@ -274,12 +288,15 @@ export function HomeSurface({
       {/* A plain wrapper: the form is the one "Start work" landmark. A
           section named the same nested a second landmark with one name. */}
       <div
-        className={`home-view__start${hasWork ? ' home-view__start--compact' : ''}${model.firstSession ? ' home-view__welcome' : ''}`}
+        className={`home-view__start${showWelcome ? ' home-view__welcome' : ' home-view__start--compact'}`}
+        onFocusCapture={keepComposerInPlace}
+        onPointerDownCapture={keepComposerInPlace}
       >
         <HomeStartComposer
-          compact={hasWork}
-          firstSession={model.firstSession}
+          compact={!showWelcome}
+          firstSession={showWelcome}
           chooseEngineFirst={choosingEngine}
+          allowSetupHandoff={!awaitingFirstRun}
           lede={found.lede}
         />
       </div>
@@ -297,7 +314,7 @@ export function HomeSurface({
           {actions}
           {card}
           <HomeCoordinatorCard />
-          {(!model.firstSession || hasRemoteWorkNotice) && recentWork}
+          {(!showWelcome || hasRemoteWorkNotice) && recentWork}
         </>
       )}
     </>
