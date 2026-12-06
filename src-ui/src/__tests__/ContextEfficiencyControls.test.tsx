@@ -142,6 +142,7 @@ test('supervision pause and stop use the displayed generation and retain visible
       wakes: [
         {
           id: 'wake',
+          generation: intent.generation,
           createdAt: Date.now(),
           conversationId: 'original-chat',
           state: 'attention',
