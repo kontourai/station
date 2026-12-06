@@ -116,9 +116,12 @@ only when it answers the engine's own (Claude Code: Anthropic Messages; Codex: O
 Responses): the server asks (`POST /api/connections/:id/formats`, the operator's own
 check) and keeps the answer with the provider, the engine's **Provider** list reads the
 stored answers (it asks nothing on its own) and shows the proxies that answer apart from a
-disabled group with a reason for each that does not, and every write that routes an engine
-(the connection route, `PUT /config/app`, `station config set`, Station Control's
-`update_config`) asks again in the config writer and refuses before writing. Station never edits the user's global CLI configuration. A managed policy that
+disabled group with a reason for each that does not (a service preset reads "only through a
+proxy address"), and every write that routes an engine (the connection route,
+`PUT /config/app`, `station config set`, Station Control's `update_config`) meets the same
+prerequisites in the config writer (an enabled provider with a valid address and a key),
+asks again, and refuses before writing. A route that arrives any other way is asked once
+before the engine's first launch, and `station config set --offline` refuses to set one. Station never edits the user's global CLI configuration. A managed policy that
 locks the engine's environment (#4520) makes the route and those overrides inert.
 
 Save the connection to discover its models, choose a **Default model**, and use **Check
