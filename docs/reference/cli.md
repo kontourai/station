@@ -3470,7 +3470,7 @@ station environment peers remove <environment-id>
   than loopback; test it from the joining Device. Offer expiry
   never changes Serve and Station never enables Funnel. The printed QR and
   link grant **Standard** (`orchestration:read orchestration:operate
-  terminal:operate`), the same grant the **Paired devices** panel offers.
+  terminal:operate`), the same grant the **Devices with access** panel offers.
   Preapproved invitations cannot carry protected management or consent scopes
   such as `relay:manage`, `access:approve` or `consent:decide`; those permissions
   need their separate operator promotion. Running commands and full Device

@@ -7907,7 +7907,10 @@ path yet. Station has no other terminal listener; see the
 
 ### Get Voice Port
 
-`GET /api/system/voice-port` returns the analogous configured base plus 2.
+`GET /api/system/voice-port` returns the analogous configured base plus 2. To a
+page on an added allowed address (which holds no voice socket) it answers
+`{ success: true, voice: false }` and no port, and the SDK's `fetchVoicePort`
+rejects with the fixed sentence the voice control shows.
 Provider/device capability and WebSocket admission are separate from this
 number. Both handlers are in the [status owner](../../src-server/routes/system/system-status-routes.ts).
 

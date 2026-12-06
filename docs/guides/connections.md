@@ -389,8 +389,10 @@ When that request is handed to the application shell, the dialog's status line
 follows it: waiting for approval, then saved. Station checks compatibility and displays the destination's
 reported identity. That public response is not a signing-key trust decision.
 In a browser, the destination must permit the current page's exact origin
-through its existing `--allowed-origin` startup setting. HTTPS pages may also
-block an HTTP destination. If identification fails, no access request has been
+through its existing `--allowed-origin` startup setting. (An address added on
+the destination's Station page lets a device there connect with a code; it does
+not let the page read the destination's identity before it holds a bearer.)
+HTTPS pages may also block an HTTP destination. If identification fails, no access request has been
 submitted. Use the native app or open the destination directly for Device
 pairing when the browser cannot read its response. The current receiver also
 checks browser pairing-request provenance separately: Chromium requests from
@@ -401,9 +403,9 @@ Station's trusted session.
 
 If the Station approves a request but this device cannot save the access, the
 request is held for review rather than retried automatically, because its
-one-time proof is spent. Choose **Pair again**: it retires the held request and
+one-time proof is spent. Choose **Connect again**: it retires the held request and
 sends a new one from the same per-origin client instance, and the Station's
-approval of that request supersedes the unsaved grant. Nothing needs revoking
+approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 

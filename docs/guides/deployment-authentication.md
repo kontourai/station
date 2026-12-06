@@ -741,7 +741,7 @@ opens the accepted Project from the signed-in account’s current catalogue. A
 Task invitation carries its publication ID through local sign-in and browser
 approval. The recipient sees the brief first and can reply there or in Chat.
 A new browser starts with read access. For replies the owner must also grant
-the browser **Participate in shared Projects** under Paired devices. The recipient can
+the browser **Participate in shared Projects** under Devices with access. The recipient can
 then choose **Check reply access**. Bookmarking the open Task preserves its
 destination. Reopening checks the current Project and exact publication again.
 It rechecks the exact signed-in principal around each read, removes stale query

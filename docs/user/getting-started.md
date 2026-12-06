@@ -183,9 +183,9 @@ clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
 
 If an exchange loses its response or cannot save approved access, Station holds
-the attempt instead of sending the one-time proof again. Choose **Pair again** to
+the attempt instead of sending the one-time proof again. Choose **Connect again** to
 send a fresh request; approving it replaces any access the held attempt left
-behind, so you don't need to revoke anything on the computer first. For a
+behind, so you don't need to remove anything on the computer first. For a
 pairing code, create a new code on the computer.
 
 A new phone shows the connection welcome until you save a real Station.

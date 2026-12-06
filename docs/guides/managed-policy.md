@@ -390,12 +390,12 @@ Without `remote`:
   link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,
   relay links and personal access tokens stop working, and they get no
-  notifications. Paired devices lists each one as, for example,
+  notifications. Devices with access lists each one as, for example,
   "Suspended by Example Corp’s policy", and Station logs at startup how many devices,
   relay links and tokens are suspended. Nothing is deleted or revoked, so
   **removing the policy re-enables every one of them** at the next start.
   The policy is not a way to cut off a lost or compromised device: revoke
-  that device under Paired devices, before or after installing the policy.
+  that device under Devices with access, before or after installing the policy.
   Station keeps no record of earlier runs, so it does not log when lifting
   the policy restores them.
 - **Discord commands are refused.** The Discord integration connects out to
