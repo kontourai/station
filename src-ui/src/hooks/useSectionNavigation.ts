@@ -161,9 +161,6 @@ export function useSectionNavigation(
     ],
   );
 
-  // Leaving the page ends a dialog's return intent for it.
-  useEffect(() => dropReturnIntent, []);
-
   useEffect(() => {
     syncFromLocation();
     window.addEventListener('popstate', syncFromLocation);

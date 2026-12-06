@@ -1,6 +1,6 @@
-import { lazy, useMemo } from 'react';
+import { lazy, useEffect, useMemo } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
-import { expectReturnTo } from '../hooks/sectionFocusIntent';
+import { dropReturnIntent, expectReturnTo } from '../hooks/sectionFocusIntent';
 import type { NavigationView } from '../types';
 
 const NewProjectModal = lazy(() =>
@@ -32,6 +32,9 @@ export function ProjectAdminRoute({
     const previous = navigationStore.adjacentLocation(-1);
     return previous && previous.pathname !== '/projects/new' ? previous : null;
   }, [route.type]);
+  // One instance serves the settings route and the form, and ends only when the
+  // person leaves both: that ends a return intent the settings page never saw.
+  useEffect(() => dropReturnIntent, []);
   if (route.type === 'project-edit')
     return <ProjectSettingsView slug={route.slug} />;
   return (
