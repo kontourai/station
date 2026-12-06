@@ -39,10 +39,10 @@ const PAGE = `
       <header class="app-toolbar"></header>
       <main class="main-content"></main>
       <section data-region="right" class="chat-dock chat-dock--right" aria-label="Agents">
-        <button type="button" tabindex="-1" aria-label="Resize Agents"
-          class="chat-dock__resize-handle chat-dock__resize-handle--horizontal">
+        <div role="separator" tabindex="0" aria-label="Resize Agents"
+          class="resize-edge resize-edge--start chat-dock__resize-handle chat-dock__resize-handle--horizontal">
           <span class="chat-dock__resize-grip chat-dock__resize-grip--vertical"></span>
-        </button>
+        </div>
         <div role="tablist" style="display: flex">
           <button type="button" role="tab" class="page__tab" style="min-height: 44px">This chat</button>
           <button type="button" role="tab" class="page__tab" style="min-height: 44px">All chats</button>
@@ -73,7 +73,7 @@ describe.skipIf(!chromiumAvailable)(
         await page.setContent(`<style>${css}</style>${PAGE}`);
         // The anti-inert guard: the strip is drawn, 6px wide, beside the tabs.
         const strip = (await page
-          .getByRole('button', { name: 'Resize Agents' })
+          .getByRole('separator', { name: 'Resize Agents' })
           .boundingBox())!;
         expect(strip.width).toBe(6);
         const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;

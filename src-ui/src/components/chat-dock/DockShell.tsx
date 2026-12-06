@@ -12,6 +12,7 @@ import {
   resolveRegionSurface,
 } from '../../regions/region-model';
 import type { DockMode } from '../../types';
+import { ResizeEdge } from '../ResizeEdge';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
 import './DockShell.css';
 
@@ -141,23 +142,22 @@ export function DockShell({
     >
       {isSidePanel ? (
         !isPaneMaximized && (
-          <button
-            type="button"
-            tabIndex={-1}
+          <ResizeEdge
             className={`chat-dock__resize-handle chat-dock__resize-handle--horizontal${renderedRegion === 'left' ? ' chat-dock__resize-handle--left' : ''}`}
-            aria-label={resizeLabel}
-            onPointerDown={chrome.onSidePanelResizePointerDown}
-            // M5 (station#4460 review): this handle sits OUTSIDE any
-            // occupant's file-drop boundary (Chat's, when Chat is docked;
-            // Home/Activity have none at all). Without this, dropping a
-            // file on the strip hits the browser's default "navigate to
-            // this file" behavior instead of either being ignored or
-            // handled — discarding whatever the app was doing.
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => event.preventDefault()}
+            label={resizeLabel}
+            edge={renderedRegion === 'left' ? 'end' : 'start'}
+            size={chrome.dockWidth}
+            min={chrome.sidePanelResize.min}
+            max={chrome.sidePanelResize.max}
+            defaultSize={chrome.sidePanelResize.defaultSize}
+            pointerToSize={chrome.sidePanelResize.pointerToSize}
+            onResize={chrome.sidePanelResize.onResize}
+            onCommit={chrome.sidePanelResize.onCommit}
+            onDragStart={chrome.sidePanelResize.onDragStart}
+            onDragStateChange={chrome.sidePanelResize.onDragStateChange}
           >
             <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
-          </button>
+          </ResizeEdge>
         )
       ) : (
         <ChatDockResizeHandle
