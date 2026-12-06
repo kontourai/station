@@ -2497,6 +2497,12 @@ observed Agent, Engine, and model bindings. Catalog validation of authored
 model options, authentication in the selected context, and launch
 admission have separate owners.
 
+The dormant [Ensemble preset inspector](../../src-server/services/orchestration/ensemble-inspection.ts)
+uses the same holder to project authorized roster and model declarations.
+It returns the exact source digest and checks the original file identity
+before handing out the observation. Member briefs and private source details
+stay with the preparation owner.
+
 The [CLI Session group owner](../../src-server/services/orchestration/cli-session-group.ts)
 is reachable through the personal Station's **Session groups** preview. It
 captures the plan before acquiring the storage lock and reserves each member
