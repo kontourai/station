@@ -81,6 +81,8 @@ const {
     refetch: vi.fn(),
     // One instance: a new error every render would restart the hook's record.
     failure: new Error('The Apps read failed'),
+    /** A refresh failed while the rows were already held. */
+    heldFailure: false,
   },
   boards: [] as Array<{
     id: string;
@@ -252,11 +254,18 @@ vi.mock('@kontourai/station-sdk', () => {
         () => sdk.version,
       );
       return {
-        data: readState.status === 'success' ? [...boards] : undefined,
+        data:
+          readState.status === 'success' || readState.heldFailure
+            ? [...boards]
+            : undefined,
         isPending: readState.status === 'pending',
         isError: readState.status === 'error',
-        error: readState.status === 'error' ? readState.failure : null,
-        errorUpdatedAt: readState.status === 'error' ? 1 : 0,
+        error:
+          readState.status === 'error' || readState.heldFailure
+            ? readState.failure
+            : null,
+        errorUpdatedAt:
+          readState.status === 'error' || readState.heldFailure ? 1 : 0,
         dataUpdatedAt: 0,
         fetchStatus: 'idle',
         refetch: readState.refetch,
@@ -426,6 +435,7 @@ beforeEach(() => {
   viewport.isMobile = false;
   readState.status = 'success';
   readState.failure = new Error('The Apps read failed');
+  readState.heldFailure = false;
   readState.refetch.mockClear();
   vi.stubGlobal(
     'ResizeObserver',
@@ -614,6 +624,27 @@ describe('Apps offline with nothing held', () => {
     for (const note of notes)
       expect(within(note).queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText('Loading apps')).toBeNull();
+  });
+
+  test('held Apps under a refusal keep their age and offer no Refresh', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.heldFailure = true;
+    readState.failure = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    expect(screen.getByText(/^From /)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('held Apps under a failure Retry can fix offer Refresh', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.heldFailure = true;
+    await renderSidebar(<ProjectSidebar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(readState.refetch).toHaveBeenCalledOnce();
   });
 
   test('a refusal that Retry cannot fix shows the failure row with no Retry', async () => {
