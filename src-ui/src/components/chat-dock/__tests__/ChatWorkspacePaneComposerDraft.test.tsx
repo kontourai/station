@@ -3714,9 +3714,16 @@ describe('side chats', () => {
 
     test('and one whose authority changed between the submission and the action creates nothing', async () => {
       const { sent, release } = await submitInAThenSwitchToB();
-      // The same chat is still on screen, but the authority it was sent under
-      // is no longer current.
+      // The same chat is still on screen, and the dock now has a fresh
+      // authority of its own; the one this line was sent under is not current.
       authorityIsCurrent = false;
+      sideChats.authority = {
+        apiBase: 'http://station.test',
+        authorityKey: 'owner@station.test',
+        isCurrent: () => true,
+      };
+      act(() => navigationStore.updateParams({ probe: 'renewed' }));
+      await act(async () => {});
       release();
       await act(async () => {
         await sent;
