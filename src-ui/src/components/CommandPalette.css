@@ -195,12 +195,14 @@
 }
 
 /* The one keycap: a row's chord, the Esc hint at the search field's end and the
-   footer's keys. It is no taller than the text beside it, so a row with a chord
-   is the height of a row without one. */
+   footer's keys. Its line is tight, so with its border it is shorter than the
+   row's own text line and a row with a chord is the height of a row without
+   one (the font's normal line made it two pixels taller). */
 .command-palette__key {
   flex: 0 0 auto;
   min-width: 1.5em;
   padding: 0 var(--k-space-1);
+  line-height: 1;
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-sm);
   background: var(--k-panel-raised);
