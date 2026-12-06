@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
 import {
-  consumeReturnIntent,
   dropReturnIntent,
   dropReturnIntentUnlessAt,
+  returnIntentHolds,
 } from './sectionFocusIntent';
 
 interface SectionNavigationOptions {
@@ -43,8 +43,8 @@ function focusSection(section: string, scroll = true) {
     )
       return true;
     // A dialog is handing focus back to its visible opener on this very
-    // return: leave it there, once.
-    if (consumeReturnIntent(window.location)) return true;
+    // return: leave it there.
+    if (returnIntentHolds(window.location)) return true;
     if (scroll && typeof target?.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'start' });
     }
@@ -160,6 +160,9 @@ export function useSectionNavigation(
       scrollOnNavigate,
     ],
   );
+
+  // Leaving the page ends a dialog's return intent for it.
+  useEffect(() => dropReturnIntent, []);
 
   useEffect(() => {
     syncFromLocation();

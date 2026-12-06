@@ -60,21 +60,19 @@ export function useMenuFocus<T extends HTMLElement>(
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const dismissible = Boolean(onClose);
-  // The close this open already asked for: Escape closes the menu, and the
-  // focus that leaves with it must not ask a second time. The latch lapses after
-  // a moment, so a parent that declined the first close can be asked again.
-  const closeAsked = useRef(false);
-  const askClose = useCallback(() => {
-    if (closeAsked.current) return;
-    closeAsked.current = true;
-    window.setTimeout(() => {
-      closeAsked.current = false;
-    }, 100);
+  // A close the keyboard asked for (Escape, Tab out) takes focus with it, and
+  // the focus leaving must not ask a second time. Only that follow-on is held
+  // back, for a moment: a later Escape, or a close the parent declined, is
+  // always honoured.
+  const keyCloseAt = useRef(0);
+  const askClose = useCallback((by: 'key' | 'focus') => {
+    if (by === 'focus' && Date.now() - keyCloseAt.current < 100) return;
+    if (by === 'key') keyCloseAt.current = Date.now();
     onCloseRef.current?.();
   }, []);
   useEffect(() => {
     if (!isOpen || !dismissible) return;
-    closeAsked.current = false;
+    keyCloseAt.current = 0;
     const layer = enterDismissLayer(() => containerRef.current);
     // Bubble phase: a surface nearer the key has already marked it handled.
     // Only the newest open surface closes, so a menu inside a dialog closes
@@ -83,7 +81,7 @@ export function useMenuFocus<T extends HTMLElement>(
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (!layer.isTop()) return;
       event.preventDefault();
-      askClose();
+      askClose('key');
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
@@ -101,7 +99,7 @@ export function useMenuFocus<T extends HTMLElement>(
       const next = event.relatedTarget;
       // Moving between items inside the menu is not leaving it.
       if (next instanceof Node && container.contains(next)) return;
-      askClose();
+      askClose('focus');
     };
 
     container.addEventListener('focusout', handleFocusOut);
@@ -139,7 +137,7 @@ export function useMenuFocus<T extends HTMLElement>(
       tabDestination = event.shiftKey
         ? opener
         : (nextTabStopAfter(opener, container) ?? opener);
-      askClose();
+      askClose('key');
     };
     container?.addEventListener('keydown', onTab);
 
