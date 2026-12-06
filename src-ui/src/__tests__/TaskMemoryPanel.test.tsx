@@ -31,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { TASK_MEMORY_MIGRATION } from '../../../src-server/domain/migrations/020-task-memory';
 import {
   taskRecordResponse,
+  taskRecordWriteSchema,
   taskSummaryResponse,
 } from '../../../src-server/routes/orchestration/task-memory-http';
 import { createSqliteTaskMemoryStore } from '../../../src-server/services/orchestration/task-memory-store';
@@ -50,6 +51,7 @@ const BASE = 'http://station.test';
 const PERSON = { kind: 'person', principalId: 'human:local:operator' } as const;
 const LEAD = { kind: 'session', sessionId: 'session-lead-0123456789' } as const;
 
+let legacyHost = false;
 let db: DatabaseSync;
 let store: ReturnType<typeof createSqliteTaskMemoryStore>;
 let requests: Array<{ method: string; path: string; body?: unknown }>;
@@ -64,6 +66,7 @@ beforeEach(() => {
   db = new DatabaseSync(':memory:');
   db.exec(TASK_MEMORY_MIGRATION);
   store = createSqliteTaskMemoryStore(db);
+  legacyHost = false;
   requests = [];
   _setApiBase(BASE);
   vi.stubGlobal(
@@ -92,6 +95,11 @@ beforeEach(() => {
         );
       }
       if (url.pathname === '/api/tasks/task-1/room/memory/records') {
+        if (legacyHost && !taskRecordWriteSchema.safeParse(body).success)
+          return Response.json(
+            { success: false, error: 'Unrecognized record field' },
+            { status: 400 },
+          );
         const result = store.writeRecord({ ...write(PERSON), write: body });
         return envelope(
           taskRecordResponse(
@@ -110,6 +118,7 @@ beforeEach(() => {
           version: TASK_MEMORY_VERSION,
           taskId: TASK.taskId,
           ...(summary ? { summary } : {}),
+          ...(legacyHost ? {} : { supportsAnswerVersionCheck: true }),
           records: store.listRecords(TASK),
           limits: TASK_MEMORY_LIMITS,
         },
@@ -338,6 +347,25 @@ describe('Task memory panel', () => {
     ]);
     await within(panel).findByText('Nothing is waiting on a person');
     expect(within(panel).getByText('Answer: No.')).toBeTruthy();
+  });
+
+  test('an older host accepts an ordinary answer using its strict record shape', async () => {
+    legacyHost = true;
+    store.writeRecord({
+      ...write(LEAD),
+      write: { kind: 'question', key: 'tier', text: 'Which tier?' },
+    });
+    renderPanel();
+    const panel = await screen.findByTestId('task-memory-panel');
+    fireEvent.click(
+      await within(panel).findByRole('button', { name: 'Answer', exact: true }),
+    );
+    fireEvent.change(
+      within(panel).getByRole('textbox', { name: 'Your answer' }),
+      { target: { value: 'Warm.' } },
+    );
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send answer' }));
+    await within(panel).findByText('Answer: Warm.');
   });
 
   test('a replaced question keeps the draft until the person reviews the new wording', async () => {

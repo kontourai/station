@@ -535,6 +535,7 @@ export function createProjectTaskRoomRoutes(
     const view: TaskMemoryView = {
       version: TASK_MEMORY_VERSION,
       taskId,
+      supportsAnswerVersionCheck: true,
       ...(result.summary ? { summary: result.summary } : {}),
       records: result.records,
       limits: TASK_MEMORY_LIMITS,

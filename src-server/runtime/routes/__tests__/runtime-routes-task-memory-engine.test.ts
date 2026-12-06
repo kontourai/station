@@ -753,6 +753,11 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       text: 'CLI too?',
     });
     expect((await listed())?.openQuestionCount).toBe(1);
+    const memory = await e.asOperator(
+      'GET',
+      `/api/tasks/${taskId}/room/memory`,
+    );
+    expect(memory.json.data.supportsAnswerVersionCheck).toBe(true);
     const keptAnswer = {
       kind: 'question',
       key: 'scope',

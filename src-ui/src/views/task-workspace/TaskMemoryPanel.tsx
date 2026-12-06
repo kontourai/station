@@ -17,7 +17,7 @@ import {
   useWriteTaskRecordMutation,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -87,6 +87,9 @@ export function TaskMemoryPanel({ taskId }: { taskId: string }) {
               <TaskRecordList
                 key={section.kind}
                 taskId={taskId}
+                supportsAnswerVersionCheck={
+                  memory.data?.supportsAnswerVersionCheck === true
+                }
                 title={section.title}
                 empty={section.empty}
                 records={records
@@ -308,11 +311,13 @@ function TaskSummaryBlock({
 
 function TaskRecordList({
   taskId,
+  supportsAnswerVersionCheck,
   title,
   empty,
   records,
 }: {
   taskId: string;
+  supportsAnswerVersionCheck: boolean;
   title: string;
   empty: string;
   records: TaskMemoryRecord[];
@@ -332,8 +337,15 @@ function TaskRecordList({
             <TaskRecordItem
               key={`${record.kind}:${record.key}`}
               record={record}
-              taskId={taskId}
-            />
+            >
+              {record.state === 'open' && (
+                <AnswerForm
+                  taskId={taskId}
+                  record={record}
+                  supportsAnswerVersionCheck={supportsAnswerVersionCheck}
+                />
+              )}
+            </TaskRecordItem>
           ))}
         </ul>
       ) : (
@@ -345,11 +357,10 @@ function TaskRecordList({
 
 function TaskRecordItem({
   record,
-  taskId,
+  children,
 }: {
   record: TaskMemoryRecord;
-  /** Present where the record can be answered from here. */
-  taskId?: string;
+  children?: ReactNode;
 }) {
   return (
     <li className="task-memory__entry" data-testid="task-memory-record">
@@ -373,9 +384,7 @@ function TaskRecordItem({
         <AuthorLabel author={record.author} />
         <When at={record.createdAt} />
       </p>
-      {taskId && record.state === 'open' ? (
-        <AnswerForm taskId={taskId} record={record} />
-      ) : null}
+      {children}
     </li>
   );
 }
@@ -383,9 +392,11 @@ function TaskRecordItem({
 function AnswerForm({
   taskId,
   record,
+  supportsAnswerVersionCheck,
 }: {
   taskId: string;
   record: TaskMemoryRecord;
+  supportsAnswerVersionCheck: boolean;
 }) {
   const answer = useWriteTaskRecordMutation(taskId);
   const client = useQueryClient();
@@ -419,7 +430,7 @@ function AnswerForm({
         kind: 'question',
         key: record.key,
         action: 'answer',
-        expectedVersion,
+        ...(supportsAnswerVersionCheck ? { expectedVersion } : {}),
         text,
         ...(canKeepAnswer && keepInBrief ? { keepInBrief: true } : {}),
       },

@@ -146,6 +146,8 @@ export function isLiveTaskRecord(record: Pick<TaskMemoryRecord, 'state'>) {
 export interface TaskMemoryView {
   readonly version: typeof TASK_MEMORY_VERSION;
   readonly taskId: string;
+  /** This host accepts a question's expectedVersion on the personal answer route. */
+  readonly supportsAnswerVersionCheck?: true;
   /** Absent until the first summary is written; then base revision is 0. */
   readonly summary?: TaskSummaryRevision;
   /** The newest version of every key, oldest key first, every state. */

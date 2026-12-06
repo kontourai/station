@@ -1129,7 +1129,8 @@ personal-runtime routes; hosted tenancy composes no Task room.
 
 - `GET /api/tasks/:taskId/room/memory` returns `station.task-memory/v1`: the
   current `summary` (absent until the first write), every key's newest record
-  version in any state, and the limits.
+  version in any state, and the limits. Hosts that accept conditional answers
+  also return `supportsAnswerVersionCheck: true`.
 - `GET /api/tasks/:taskId/room/memory/summary/revisions?limit=1..100` returns
   the newest summary revisions and the total.
 - `PUT /api/tasks/:taskId/room/memory/summary` takes `{text, baseRevision}`.
@@ -1141,6 +1142,7 @@ personal-runtime routes; hosted tenancy composes no Task room.
   can bind an answer to the question version they read with `expectedVersion`.
   If another writer replaces that open question first, Station returns
   `409 task_question_version_changed` and preserves the replacement as open.
+  Clients omit the version when the memory read does not advertise support.
   Older callers may omit the version. On this personal route, an
   `answer` with `keepInBrief: true` retains that version for new Task sessions
   and engine handoffs. With the Task answer handoff preview off, the request
