@@ -620,3 +620,61 @@ test('read-only chat selection opens the authorized current session for that con
   );
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+test('a literal command, chat title and matched work precede a Settings keyword hit', async () => {
+  const chat = {
+    id: 'release-chat',
+    title: 'Cobalt release checklist',
+    agentSlug: 'reviewer',
+    updatedAt: '2026-09-01',
+    messageCount: 1,
+    mutable: true,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [chat], hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply({
+        ...search(),
+        state: 'complete',
+        sources: search().sources.map((source) => ({
+          ...source,
+          state: 'available',
+          reason: undefined,
+        })),
+        results: [result('task'), result('message')],
+      });
+    }),
+  );
+  mount(undefined, undefined, {
+    ...findShell,
+    commands: [
+      { id: 'action:cobalt', group: 'Commands', label: 'Cobalt', run: vi.fn() },
+      {
+        id: 'setting:palette',
+        group: 'Settings',
+        label: 'Default colors',
+        keywords: ['cobalt'],
+        run: vi.fn(),
+      },
+    ],
+  });
+  const results = within(screen.getByRole('listbox'));
+  const command = results.getByRole('option', { name: /Run command/ });
+  const settings = results.getByRole('option', { name: /Default colors/ });
+  const message = await results.findByRole('option', {
+    name: /Read matched message/,
+  });
+  const task = results.getByRole('option', { name: /Open Task/ });
+  const title = await results.findByRole('option', { name: /Open chat/ });
+  expect(results.getAllByRole('option')).toEqual([
+    command,
+    title,
+    task,
+    message,
+    settings,
+  ]);
+});

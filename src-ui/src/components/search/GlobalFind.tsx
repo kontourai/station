@@ -46,6 +46,7 @@ interface Row {
   group: string;
   action: string;
   exactId?: string;
+  workMatch?: boolean;
   secondary?: boolean;
   disabled?: boolean;
   activate: () => void;
@@ -239,6 +240,7 @@ export function GlobalFind({
   for (const row of rows) {
     candidates.push({
       id: row.key,
+      workMatch: true,
       exactId:
         row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
       title: row.title,
@@ -262,9 +264,11 @@ export function GlobalFind({
   const normalized = needle.toLocaleLowerCase();
   function tier(row: Row) {
     if (normalized && row.exactId?.toLocaleLowerCase() === normalized) return 0;
-    if (normalized && row.title.toLocaleLowerCase() === normalized) return 1;
-    if (row.secondary) return 3;
-    return 2;
+    const title = row.title.toLocaleLowerCase();
+    if (normalized && title === normalized) return 1;
+    if (normalized && title.includes(normalized)) return 2;
+    if (row.workMatch) return 3;
+    return row.secondary ? 5 : 4;
   }
   candidates.sort((a, b) => tier(a) - tier(b));
   const byId = new Map<string, Row>();
