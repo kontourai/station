@@ -1,0 +1,7 @@
+{
+  "revision": "c1c040b01e3602181ff9f3ae9479ee8a15ef68ba",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the one link to the remote access threat model, which concerns the threat model's trust boundaries for automations. The added sentence is about the voice socket's origin check and does not touch what this page cites.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]}
+  ]
+}
