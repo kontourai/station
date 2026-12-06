@@ -2454,7 +2454,7 @@ with that status rather than reporting an older host. The answers that mean
 `STATION_NOT_ANSWERING` (`station_not_answering`). The fetchers send the configured credential as a
 person and never send a station-control caller.
 
-### `readMilestones` and `streamMilestones`
+### `readMilestones` and `pollMilestones`
 
 `@kontourai/station-sdk/client` reads the
 [milestone feed](api.md#milestone-feed) (#5868) as a person, the feed behind
@@ -2464,22 +2464,25 @@ person and never send a station-control caller.
   returns one `MilestonePage` (`{ milestones, cursor, missed? }`). `waitMs`
   holds the request open for at most 50 seconds; give the request a longer
   deadline (`options.timeoutMs`).
-- `streamMilestones(apiBase, { after?, projectSlug? }, { onMilestone, onMissed?, onError?, onRefused? }, options?)`
-  follows the feed and returns `{ close(), completed }`. It resumes from the
-  last frame it received after a drop, and after a `missed` close it carries
-  on from the earliest milestone still held. `onError` reports an attempt that
-  will be retried. `onRefused` reports a refusal that will not change; the
-  stream has then stopped.
+- `pollMilestones(apiBase, { after?, projectSlug? }, { signal?, waitMs?, onRetry? })`
+  is an async iterator that follows the feed by polling. Each poll is held
+  open by Station and the next continues from the cursor the last returned. It
+  yields a page only when the page has milestones or says `missed`. It
+  returns after yielding a page that says `missed` (call it again with that
+  page's `cursor` to carry on), it returns when `signal` aborts, and it throws
+  when Station refuses. A poll that fails in transit (the network, a timeout,
+  `429`, a `5xx`) is tried again after a pause; `onRetry` reports it. There is
+  no stream.
 
 Both parse each milestone with `parseMilestone` from
 `@kontourai/station-contracts/milestone-feed`, so a field that contract does
 not name is dropped, as is an id that fails the contract's id rule. A milestone
-has no position: order is the order delivered, `occurredAt` is a wall-clock
-time, and a cursor is opaque. A route refusal is a `StationHttpError` with its status
-and `code`, plus `previewId` and `settingsPath` for `feature_preview_disabled`.
-A `404` with no code is a Station that predates the feed and throws
-`MilestoneFeedUnsupportedError`. A refused stream leaves its body unread, so
-`streamMilestones` asks the poll route once for the reason before it reports.
+has no position and no turn id: a page is in publication order, `occurredAt`
+is a wall-clock time for display, and a cursor is opaque and good only for the
+person and `projectSlug` it was returned to. A route refusal is a
+`StationHttpError` with its status and `code`, plus `previewId` and
+`settingsPath` for `feature_preview_disabled`. A `404` with no code is a
+Station that predates the feed and throws `MilestoneFeedUnsupportedError`.
 
 ### `useDelegateOrchestrationTaskMutation(apiBase?, options?)`
 

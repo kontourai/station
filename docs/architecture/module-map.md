@@ -40,7 +40,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 | [StationOrchestrationInstructions](#stationorchestrationinstructions) | Compose the Station tool guidance an Agent receives from the tools its session is actually offered. | `src-server/runtime/agents/station-orchestration-instructions.ts` |
 | [SessionMessageDelivery](#sessionmessagedelivery) | Put one message into another Session once: start a turn, steer the running one, or answer busy. | `packages/monument/src/session-message-delivery.ts` |
 | [SessionDigest](#sessiondigest) | Account for a Session's turns from recorded events alone, in pages that never exceed a byte cap. | `src-server/services/orchestration/session-digest.ts` |
-| [MilestoneFeed](#milestonefeed) | Hold a bounded, in-memory list of the moments a follower of several chats waits for, and decide what each reader may see when it reads. | `src-server/services/orchestration/milestone-feed.ts` |
+| [MilestoneFeed](#milestonefeed) | Hold a bounded, in-memory list of the moments a person following several chats waits for, and decide what each reader may see when its response is assembled. | `src-server/services/orchestration/milestone-feed.ts` |
 | [DestinationRegistry](#destinationregistry) | Project one immutable destination inventory into routing, navigation, commands, and badges. | `src-ui/src/app-shell/destination-registry.ts` |
 | [Keyboard shortcuts](#keyboard-shortcuts) | Register actions, resolve local bindings, and dispatch only under current input and modal conditions. | `src-ui/src/contexts/KeyboardShortcutsContext.tsx` |
 | [ColorThemes](#colorthemes) | Resolve a stored named palette and put it in force before first paint without changing Station's default. | `src-ui/src/lib/color-theme-catalog.ts` |
@@ -2111,43 +2111,54 @@ for the tool-level behavior.
 
 ## MilestoneFeed
 
-A follower of several chats (a script, a bot, an agent coordinating others)
-should not have to poll each one to learn that a turn ended or that a person is
+A person following several chats (from a script, a bot or a terminal) should
+not have to poll each one to learn that a turn ended or that a person is
 needed. [MilestoneFeed](../../src-server/services/orchestration/milestone-feed.ts)
 holds such moments in memory and nothing on disk. A milestone is ids and times
 only, as the [contract](../../packages/contracts/src/milestone-feed.ts) states
-it, and every id meets one bound and character rule before it is kept.
+it, and every id meets one bound and character rule before it is kept. The
+feed is for a person's own credential, by poll, on a personal host: no agent
+reads it, there is no stream, and a hosted Station does not run it.
 
-**Partitions.** Station's read rules key on a Session's recorded owner, and on
-a hosted Station its tenant. The feed is partitioned by exactly that pair,
-using the opaque subject the
-[orchestration stream's presence](../../src-server/services/orchestration/orchestration-stream-presence.ts)
-already defines, so it never holds tenant context itself. Each partition holds
-500 rows with its own positions; the feed holds 64 partitions and evicts the
-one published to least recently, remembering the eviction so that partition's
-readers are told. A reader reads, and learns of loss from, only the partitions
-its authority admits. A cursor is the reader's position in each, encrypted
-with a key that lives as long as the process.
+**Partitions.** One per owner, the owner a Session's start recorded, which is
+what Station's read rules key on. Each partition holds 500 rows. The feed
+holds 64 partitions and never evicts one: past that, a new owner gets no
+partition, nothing of theirs is kept, and their readers are told they missed
+it. A reader reads, and learns of loss from, only the partitions of the
+owners its authority admits (`readableSessionOwnerIds`).
+
+**Order and cursors.** Every kept moment takes the next publication position.
+Rows are read in that order and a reader's place is a position, so a clock
+that moves cannot reorder or skip a row; a milestone's time is for display. A
+cursor is that position encrypted with a key that lives for one run of the
+feed and bound to the reader and filter it was issued to. It has one width.
+Anything else handed in as a cursor reads as `missed`, never as a refusal and
+never as a place to continue from.
 
 **Delivery.** The feed decides nothing about access inside a partition. Its
-[routes](../../src-server/routes/orchestration/milestone-feed.ts) pass each
-read a rule, made afresh for every read and every stream frame: the Session
-rule (a person's owner read and Project `view`; an agent's Station Control
-scope, never a `host` Session), the conversation rule before a conversation id
-or anything belonging to a conversation is delivered, and the scheduler's
-run-read rule for a run. The request's credential is checked again at delivery.
-A stream holds a cursor and at most eight rows.
+[route](../../src-server/routes/orchestration/milestone-feed.ts) captures what
+the request's authority rests on as it arrives
+([authority](../../src-server/routes/orchestration/milestone-feed-authority.ts):
+the authority observation other delayed reads use, plus a deployment
+account's session witness). It assembles the response in one synchronous
+step, immediately before the body is serialized, for an immediate poll and a
+held one alike. That step asks the authority again, asks the preview again,
+and decides every row: the Session rule (the owner read and the person's
+Project `view`), the conversation rule (every Session of it readable, and the
+Project it is in now viewable) before a conversation id or anything belonging
+to a conversation is delivered, and for a scheduled run the rule `/api/runs`
+applies against the job as it stands now. A changed authority is answered
+with the boundary's refusal, never a page.
 
 **Lifecycle.** `runMilestoneFeed` keeps the feed in line with the
 `milestone-feed` Feature Preview. It is told when the preview changes
 (`FeaturePreviewRegistry.onChange`) and asks again before every read and at
 every published moment. On: the feed starts empty and subscribes to its
 sources (the orchestration event channel, the scheduler's broadcast). Off: it
-unsubscribes, drops every partition and ends every open poll and stream. A
-generation fences work begun in one run from publishing into the next. Nothing
-the feed throws reaches a publisher. A session's Station Control server lists
-`list_milestones` only while the preview is on, and the native engine's cached
-tool definitions are filtered each time a Session's list is made.
+unsubscribes, drops every partition and ends every open poll. While it is off
+no source does any work for it: a source that calls in is not even asked for
+its moment. A generation fences work begun in one run from publishing into,
+or answering from, the next. Nothing the feed throws reaches a publisher.
 
 **Sources.** A turn's end is classified with the server's own
 `canonicalTerminalOutcome` and the Session digest's reading of how it ended. A
@@ -2158,17 +2169,26 @@ feed never costs the person their notice.
 
 Evidence: the
 [feed tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
-pin the partitions, the bounds, `missed`, the id rule, the lifecycle and the
-run record; the
+pin the partitions and their cap, publication order, cursors, `missed`, the id
+rule, the lifecycle and the run record; the
 [route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
-drive an account principal, an agent, revocation, the conversation and run
-rules, the stream and the SDK over HTTP; the
+drive an account principal, authority that changes before the response (with
+the real capture), the conversation and run rules, the hosted refusal and the
+SDK over HTTP; the
 [mounted matrix](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-drives a person, an agent, the CLI and a settled run over real session
-records. None of them is an executed receipt against a real engine. What
-remains visible: inside one partition a reader that falls behind is told so,
-even when it could have read none of what it missed. Automation rule actions,
-and runs whose record names no chat, publish no run milestone.
+drives a person, the CLI and a settled run over real session records and the
+scheduler's real read rule; a
+[tool-list test](../../src-server/tools/__tests__/station-control-no-milestone-feed.test.ts)
+pins that no Station Control tool reaches the feed. None of them is an
+executed receipt against a real engine. What remains visible: inside one
+partition a reader that falls behind is told so, even when it could have read
+none of what it missed. Automation rule actions, and runs whose record names
+no chat, publish no run milestone.
+
+Not built, each waiting on something that does not exist yet: a Station
+Control tool for agents in Station (preview-gated tool discovery), a stream
+(a demand-driven response that authorizes each frame as it is pulled), and
+hosted Stations (capacity reserved per tenant).
 
 ## CoordinatorWakeDelivery
 

@@ -1485,26 +1485,30 @@ a chat opened an approval or a question
 (`person.needed`), feedback on a chat's linked pull request is waiting on a
 person (`pull-request.feedback-waiting`), or a scheduled Automation run that
 targets a chat settled (`run.finished`, `run.failed`). Each carries ids and
-times only: the Session, its conversation and Project id, and the turn,
-request, pull request number or run it is about. `station sessions digest`
-says what happened.
+times only: the Session, its conversation and Project id, and the request,
+pull request number or run it is about. `station sessions digest` says what
+happened.
 
 - Without `--follow`, it prints what the feed holds after `--after` (at most
   `--limit`, default 100, maximum 500) and the cursor to continue from.
-- `--follow` stays connected and prints each milestone as it happens, until
-  Ctrl-C (exit 130) or until Station refuses.
+- `--follow` keeps polling and prints each milestone as it happens, until
+  Ctrl-C (exit 130) or until Station refuses. Each poll is held open by
+  Station until there is something to print, so nothing is asked in between.
 - `--project` narrows to one Project's chats. A Project you may not view reads
   as not found, exactly like one that does not exist.
 
 The feed is short and kept in memory. `Missed milestones` (in `--json`, a
-`missed` object with `reason` `restarted` or `behind`) means the feed started
-over (Station restarted, or the feed was turned off and on) or moved past your
-cursor; the command then shows what the feed holds now. A cursor is opaque: do
-not read or compare it. It needs the `milestone-feed` Feature Preview
-(Settings → Advanced → Feature previews); while that is off the command fails
-and says so, and a `--follow` already running ends. A `--follow` also ends if
-the credential it uses is revoked. Agents read the same feed through Station
-Control's `list_milestones`.
+`missed` object with `reason` `restarted` or `behind`) means the feed cannot
+continue from your cursor (Station restarted, the feed was turned off and on,
+or the cursor is not one it gave you for this read) or moved past it; the
+command then shows what the feed holds now, and `--follow` carries on from
+there. A cursor is opaque: do not read or compare it. It is good only for you
+and the `--project` it was printed for. The command needs the `milestone-feed`
+Feature Preview (Settings → Advanced → Feature previews), which a hosted
+Station does not offer; while it is off the command fails and says so, and a
+`--follow` already running ends. A `--follow` also ends, with the refusal, if
+the credential it uses is revoked or its account signs out. Agents in Station
+do not read the feed.
 
 ### `board` and `boards`
 

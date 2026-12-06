@@ -11,5 +11,4 @@ isolated instance with every engine turned off.
 - `settings-row-phone-light.png`, `settings-row-phone-dark.png`: a 390x844 window.
 
 These show the row's wording and state. They do not show the feed itself,
-which has no screen: it is read by `station milestones`, the SDK and the
-`list_milestones` tool.
+which has no screen: it is read by `station milestones` and the SDK.
