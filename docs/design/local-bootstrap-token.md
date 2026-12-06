@@ -82,6 +82,13 @@ round-trip and before anything can log `window.location`), then `POST
 …/ui-bootstrap`. Success sets the device-session cookie; failure or no-token is
 an ordinary boot.
 
+The identity read that follows is made with the cookie, except for a browser
+that connected to its Station by a bearer of its own (a page on an address the
+operator only added, never answered from a cookie). For that browser the gate
+reads the selected Station's identity with the saved bearer and no cookie, on
+Open Station and again on every reload, so the session it opens is the one the
+Station knows by that bearer.
+
 ## Threat model
 
 - **What it defends:** the boundary around the secret file (0600, owner-only,
