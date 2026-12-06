@@ -1,0 +1,7 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Read the ui-copy guide's description of the gate. It already names model connection among the phrases the first-release design retires and says a pending entry is tested but not enforced; that entry is now enforced (the pending flag is removed), so the guide's statement still holds.","inputs":["scripts/noun-consistency-gate.mjs"]}
+  ]
+}

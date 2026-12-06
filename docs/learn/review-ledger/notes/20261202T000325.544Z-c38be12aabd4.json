@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited for slice 1.10b: GET /acp/setup no longer behind a preview; the installer routes are operator-only with code operator_only, matching engine-setup-actions.ts; the station-tools and launch-repair rows keep their owner-in-person rule; the SDK anchor now points at the renamed Engine setup queries heading.","inputs":["docs/reference/api.md","packages/contracts/src/system-status.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/terminal/shell-host.ts","src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

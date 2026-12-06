@@ -28,6 +28,7 @@ import {
 } from '../../services/orchestration/dispatch-cwd-admission.js';
 import {
   type StationControlPolicyCaller,
+  stationControlOwnTaskRoute,
   stationControlRefusal,
   stationControlRefusalBody,
   stationControlScopeRefusal,
@@ -68,6 +69,17 @@ export function scopeDispatch(
   const ref = targetFor(
     caller.principal?.elevationEligible ? caller.principal.id : undefined,
   );
+  // #4511: the own-Task grant reaches only its own Session, and only on a
+  // route the policy table marks as touching nothing but that Session's Task.
+  if (
+    caller.ownTaskId &&
+    !caller.principal &&
+    ref?.kind === 'thread' &&
+    ref.threadId === caller.sessionId &&
+    !ref.remote &&
+    stationControlOwnTaskRoute(c.req.method, c.req.path)
+  )
+    return {};
   const target = ref ? scope?.target(ref, action) : undefined;
   const refusal = stationControlScopeRefusal(caller, target);
   if (refusal)
@@ -121,7 +133,7 @@ function dispatchCwdAdmission(
               remote: ref.remote,
               directory,
             }
-          : admitted !== undefined
+          : directory !== undefined || admitted !== undefined
             ? { ...ref, directory: directory ?? admitted }
             : ref;
       const again = scope.target(probe, action);
@@ -251,8 +263,9 @@ function carriedPostureFields(carriers: readonly PostureCarrier[]): string[] {
  * #2377 slice C3b: a station-control caller that is not a bound operator
  * may not choose the approval posture of a session it starts or continues.
  * A request that carries one is refused (never clamped). Without an approval
- * mode, the Session uses the conversation's recorded mode, else the Agent's
- * saved default, else this Station's default. Bound operators, the operator's UI, paired
+ * mode, the Session uses the conversation's recorded mode, else (a new
+ * delegated Session) the delegating chat's level, else the Agent's saved
+ * default, else this Station's default. Bound operators, the operator's UI, paired
  * devices and Station's own server code are not decided here.
  */
 export function refuseCarriedPosture(

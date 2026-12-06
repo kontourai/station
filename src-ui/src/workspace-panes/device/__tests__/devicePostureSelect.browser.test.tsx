@@ -23,7 +23,7 @@ import { DevicePostureControl } from '../DeviceFoldControls';
 
 const css = [
   '../../../index.css',
-  '../../../components/chat/chat.css',
+  '../../../components/control-surfaces.css',
   '../../../live-surface/LiveSurfaceCanvas.css',
   '../DeviceFold.css',
 ]

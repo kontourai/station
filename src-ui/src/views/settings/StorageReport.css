@@ -1,0 +1,19 @@
+.storage-report {
+  display: grid;
+  gap: var(--k-space-2);
+  overflow-wrap: anywhere;
+}
+
+.storage-report > button {
+  justify-self: start;
+}
+
+.storage-report dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--k-space-1) var(--k-space-2);
+}
+
+.storage-report dd {
+  margin: 0;
+}

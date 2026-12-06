@@ -1,24 +1,10 @@
-import { agentId } from '@kontourai/station-contracts/agent-identity';
-import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
-import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from '@kontourai/station-contracts/project-identity';
-import type { SkillExperienceInventoryV1 } from '@kontourai/station-contracts/skill-experience';
+import { writeFileSync } from 'node:fs';
 import type {
-  BrowserPaneAccessView,
-  BrowserSessionView,
-} from '@kontourai/station-contracts/workspace-browser-pane';
-import type {
-  WorkspaceFileChanges,
-  WorkspaceFilePreview,
-} from '@kontourai/station-contracts/workspace-file-preview';
-import type { WorkspacePaneHostActionCatalog } from '@kontourai/station-contracts/workspace-pane-host-contribution';
+  AccountPreferencesPatch,
+  AccountPreferencesView,
+} from '@kontourai/station-contracts/account-preferences';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
-import type { PluginPublishInspection } from '../src-ui/src/views/project-page/pluginPublishClient';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
-import {
-  E2E_STATION_CAPABILITIES,
-  E2E_STATION_COMPATIBILITY,
-  installE2EWorkspacePaneCatalog,
-} from './helpers/current-station-contract';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -32,691 +18,16 @@ import {
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
 import { chooseChatRegionRow } from './helpers/region-placement';
-import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
+import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import {
+  type HomeHistoryRefresh,
+  json,
+  mockTaskFirstHome,
+  openComposerModelPicker,
+  rawJson,
+} from './helpers/task-first-home';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
-
-const project = {
-  id: 'p1',
-  slug: 'station',
-  name: 'Station',
-  hasWorkingDirectory: true,
-  workingDirectory: '/workspace/station',
-  layoutCount: 1,
-  hasKnowledge: false,
-  agents: ['codex-agent'],
-  createdAt: '2026-07-12T00:00:00Z',
-  updatedAt: '2026-07-13T00:00:00Z',
-};
-
-/** The app config both config routes answer with — one object, one truth. */
-const APP_CONFIG = {
-  builtinAgentEngineConnectionId: null,
-  firstRun: { status: 'skipped' },
-};
-
-/** A body that is already a complete API envelope. */
-function rawJson(body: unknown) {
-  return {
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify(body),
-  };
-}
-
-function json(data: unknown) {
-  return {
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ success: true, data }),
-  };
-}
-
-async function mockTaskFirstHome(
-  page: Page,
-  options: {
-    sessionEvents?: Array<Record<string, unknown>>;
-    historyCount?: number;
-    commands?: Array<Record<string, unknown>>;
-    workflowTasks?: Array<Record<string, unknown>>;
-    /**
-     * The project's own default Model, a second model the Codex runtime
-     * catalog also lists. Absent, the project names none and the agent
-     * default (`gpt-5.3-codex`) applies.
-     */
-    projectDefaultModel?: string;
-  } = {},
-) {
-  const taskSession = {
-    threadId: 'task-first-home',
-    provider: 'codex',
-    model: 'gpt-5.3-codex',
-    projectSlug: 'station',
-    assignedAgentSlug: 'codex-agent',
-    status: 'ready',
-    lifecycleState: 'ready',
-    createdAt: '2026-07-12T00:00:00Z',
-    updatedAt: '2026-07-13T00:00:00Z',
-    isLoaded: true,
-    isPersisted: true,
-    eventCount: options.sessionEvents?.length ?? 8,
-    delegation: {
-      taskId: 'task:task-first-home',
-      environmentId: 'environment-current',
-      environmentName: 'Current environment',
-      connectionId: 'codex',
-      targetKind: 'agent-app',
-      targetId: 'codex',
-      projectSlug: 'station',
-      mode: 'isolated-child',
-    },
-  };
-  await installVisualViewportFixture(page);
-  await page.addInitScript(() => {
-    localStorage.setItem('recentAgents', JSON.stringify(['codex-agent']));
-    localStorage.setItem('station:onboarding-setup-dismissed', '1');
-  });
-  await page.route('**/events', (route) => route.abort());
-  await page.route(
-    '**/agents/codex-agent/conversations/task-first-home/messages',
-    (route) => route.fulfill(json([])),
-  );
-  await page.route('**/.well-known/station/v1', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        schemaVersion: 1,
-        environmentId: '11111111-1111-4111-8111-111111111111',
-        authentication: { scheme: 'bearer', protocolVersion: 1 },
-        transports: { http: 1, sse: 1, websocket: 1 },
-        compatibility: E2E_STATION_COMPATIBILITY,
-        capabilities: E2E_STATION_CAPABILITIES,
-      }),
-    }),
-  );
-  /*
-   * archive#3783: `firstRun.status` decides whether Home renders the first-run
-   * setup CARD (`resolveFirstRunOffer`: 'pending'|'skipped' → offered).
-   * Without the key the chapter returns null, so the card's
-   * `.editor-btn--primary "Set up Station"` — 121x34 on a live instance at
-   * 390x844 — was never in the DOM this fixture's geometry assertion scans.
-   *
-   * 'skipped', not 'pending': 'pending' also sets `autoOpen`, which would pop
-   * the chapter DIALOG over the surface the rest of this test measures. The
-   * launcher suppression above is orthogonal — it feeds `launcherWouldShow`,
-   * which gates auto-open, not the card.
-   *
-   * Routed by its OWN pattern rather than only inside the `/api/` handler:
-   * `useConfigQuery` requests `${apiBase}/config/app`, and when
-   * `apiBase` is same-origin that path never enters the `/api/` handler at
-   * all — which is why the existing branch there had no observable effect.
-   * A glob ending in `config/app` matches both spellings (written without the
-   * leading wildcards here because they would close this comment), and
-   * Playwright prefers the last-registered route.
-   */
-  await page.route('**/config/app', (route) => route.fulfill(json(APP_CONFIG)));
-  await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (
-      route.request().method() === 'GET' &&
-      path === '/api/browser/projects/station/access'
-    ) {
-      const access: BrowserPaneAccessView = {
-        projectId: project.id,
-        role: 'operator',
-        principalKey: 'operator',
-        operator: true,
-        browser: 'not-ready',
-      };
-      await route.fulfill(json(access));
-      return;
-    }
-    if (
-      route.request().method() === 'GET' &&
-      path === '/api/browser/sessions' &&
-      new URL(route.request().url()).searchParams.get('projectSlug') ===
-        project.slug
-    ) {
-      const sessions: BrowserSessionView[] = [];
-      await route.fulfill(json(sessions));
-      return;
-    }
-    // `PluginRegistry.ts:207-212` destructures `{ plugins }` off the RAW body
-    // and iterates it; the `{success,data}` envelope this handler falls back to
-    // makes it throw, degrade, and present the non-dismissible "Extensions
-    // unavailable" chrome banner — which then sits over the header menus at
-    // `--layer-notice` (9000) and swallowed the Help menu's first item.
-    if (path === '/api/plugins') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ plugins: [] }),
-      });
-      return;
-    }
-    if (path === '/api/system/identity') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ bootId: 'task-first-home-fixture' }),
-      });
-      return;
-    }
-    if (path === '/api/system/status') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ready: true,
-          acp: { connected: false, connections: [] },
-          clis: {},
-          prerequisites: [],
-          providers: {
-            configuredChatReady: true,
-            configured: [],
-            detected: {},
-          },
-          capabilities: { chat: { ready: true, source: 'codex' } },
-        }),
-      });
-      return;
-    }
-    if (path === '/api/config/app') {
-      await route.fulfill(json(APP_CONFIG));
-      return;
-    }
-    if (path === '/api/projects') {
-      await route.fulfill(json([project]));
-      return;
-    }
-    // #3391: the start composer's run-location read. Empty: the composer
-    // names each project's stored folder, as before this read existed.
-    if (path === '/api/projects/run-locations') {
-      await route.fulfill(json({}));
-      return;
-    }
-    if (
-      path === '/api/projects/station/plugin-publish' &&
-      route.request().method() === 'GET'
-    ) {
-      const inspection: PluginPublishInspection = {
-        plugin: null,
-        reason: 'not-a-plugin',
-      };
-      await route.fulfill(json(inspection));
-      return;
-    }
-    if (path === '/api/projects/station') {
-      await route.fulfill(
-        json(
-          options.projectDefaultModel
-            ? { ...project, defaultModel: options.projectDefaultModel }
-            : project,
-        ),
-      );
-      return;
-    }
-    // The project-scoped launcher reads the portable identity. This fixture's
-    // Project never prepared one, which the real route answers with its
-    // discriminated not-prepared 404 (`project-identity-routes.ts`).
-    if (
-      path === '/api/projects/station/identity' &&
-      route.request().method() === 'GET'
-    ) {
-      await route.fulfill({
-        status: 404,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: false,
-          error:
-            'This Project has no prepared portable identity. Prepare it explicitly before placing it elsewhere.',
-          code: PROJECT_IDENTITY_NOT_PREPARED_CODE,
-        }),
-      });
-      return;
-    }
-    // The New chat draft reads the skill-experience inventory (#3201). This
-    // fixture installs none, which the route answers with an empty inventory.
-    if (
-      path === '/api/skills/experiences' &&
-      route.request().method() === 'GET'
-    ) {
-      const inventory: SkillExperienceInventoryV1 = {
-        experiences: [],
-        diagnostics: [],
-      };
-      await route.fulfill(json(inventory));
-      return;
-    }
-    // Opening a changed file from the active-work panel mounts the project
-    // file-preview pane, which reads the bounded preview route.
-    if (
-      path === '/api/projects/station/file-preview' &&
-      route.request().method() === 'POST'
-    ) {
-      const preview: WorkspaceFilePreview = {
-        path: 'src-ui/src/App.tsx',
-        status: 'ready',
-        renderKind: 'text',
-        content: 'export function App() {}\n',
-      };
-      await route.fulfill(json(preview));
-      return;
-    }
-    // The pane then reads that file's changes against HEAD (#3365): the file
-    // came from the active-work changed-files list, so it has a patch, in the
-    // `{ success, data }` envelope the real route uses
-    // (src-server/routes/projects/workspace-pane-previews.ts). Only the
-    // previewed file's own read is declared; any other body falls through to
-    // the fixture audit and fails the test by name.
-    if (
-      path === '/api/projects/station/file-preview/changes' &&
-      route.request().method() === 'POST' &&
-      route.request().postData() ===
-        JSON.stringify({ path: 'src-ui/src/App.tsx' })
-    ) {
-      const changes: WorkspaceFileChanges = {
-        state: 'changed',
-        base: 'HEAD',
-        patch:
-          'diff --git a/src-ui/src/App.tsx b/src-ui/src/App.tsx\n' +
-          'index e69de29..8b7a6f1 100644\n' +
-          '--- a/src-ui/src/App.tsx\n' +
-          '+++ b/src-ui/src/App.tsx\n' +
-          '@@ -0,0 +1 @@\n' +
-          '+export function App() {}\n',
-      };
-      await route.fulfill(json(changes));
-      return;
-    }
-    if (path === '/api/projects/station/layouts') {
-      await route.fulfill(
-        json([{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }]),
-      );
-      return;
-    }
-    if (path === '/api/projects/station/workflow/tasks') {
-      await route.fulfill(json(options.workflowTasks ?? []));
-      return;
-    }
-    if (path === '/api/orchestration/sessions/read-model') {
-      await route.fulfill(
-        json(
-          options.historyCount
-            ? Array.from({ length: options.historyCount }, (_, index) => ({
-                ...taskSession,
-                threadId: `history-${index}`,
-                conversationId: `conversation-${index}`,
-                displayTitle: `History session ${index}`,
-                delegation: undefined,
-                lifecycleState: 'completed',
-                status: 'closed',
-                updatedAt: new Date(Date.now() - index * 60_000).toISOString(),
-              }))
-            : [taskSession],
-        ),
-      );
-      return;
-    }
-    if (
-      path === '/api/conversations/task-first-home/open' &&
-      route.request().method() === 'GET'
-    ) {
-      const resolution: ConversationOpenResolution = {
-        status: 'resolved',
-        conversation: {
-          id: taskSession.threadId,
-          title: 'New chat',
-          agentSlug: agentId(taskSession.assignedAgentSlug),
-          source: 'runtime',
-          createdAt: taskSession.createdAt,
-          updatedAt: taskSession.updatedAt,
-          messageCount: 0,
-          mutable: false,
-          answerability: { answerable: true },
-        },
-        currentSessionId: taskSession.threadId,
-        execution: {
-          sessionId: taskSession.threadId,
-          agentId: agentId(taskSession.assignedAgentSlug),
-          provider: taskSession.provider,
-          engineConnectionId: 'codex',
-          model: taskSession.model,
-        },
-        transcript: { available: true, owner: 'runtime', messageCount: 0 },
-        canContinue: true,
-        answerability: { answerable: true },
-        recoveryActions: [],
-      };
-      await route.fulfill(json(resolution));
-      return;
-    }
-    if (
-      path === '/api/orchestration/pane-host/station/catalog' &&
-      route.request().method() === 'GET'
-    ) {
-      // This project has built-in panes and no installed package actions.
-      await route.fulfill(
-        json({
-          projectSlug: 'station',
-          support: 'supported',
-          complete: true,
-          contributions: [],
-        } satisfies WorkspacePaneHostActionCatalog),
-      );
-      return;
-    }
-    if (path === '/api/orchestration/sessions/task-first-home') {
-      await route.fulfill(
-        json({ session: taskSession, events: options.sessionEvents ?? [] }),
-      );
-      return;
-    }
-    if (
-      path === '/api/orchestration/sessions/task-first-home/event-window' ||
-      path === '/api/orchestration/conversations/task-first-home/event-window'
-    ) {
-      await route.fulfill(
-        json({
-          protocolVersion: 1,
-          ...(path.includes('/conversations/')
-            ? {
-                conversationId: 'task-first-home',
-                currentSessionId: 'task-first-home',
-                handoffs: [],
-              }
-            : { session: taskSession }),
-          events: (options.sessionEvents ?? []).map((event, index) => ({
-            sequence: index + 1,
-            event,
-          })),
-          hasMore: false,
-          watermark: options.sessionEvents?.length ?? 0,
-        }),
-      );
-      return;
-    }
-    if (
-      path === '/api/orchestration/sessions/task-first-home/flow-run' ||
-      path === '/api/orchestration/sessions/task-first-home/builder-run'
-    ) {
-      await route.fulfill({
-        status: 404,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: false,
-          error: 'No Flow run bound to session',
-        }),
-      });
-      return;
-    }
-    if (path === '/api/orchestration/delegations/options') {
-      await route.fulfill(
-        json({
-          environment: {
-            id: 'environment-current',
-            name: 'Current environment',
-            kind: 'current',
-          },
-          project: { slug: 'station' },
-          targets: [
-            {
-              id: 'codex',
-              kind: 'agent-app',
-              name: 'Codex',
-              ready: true,
-              defaultModel: 'gpt-5.3-codex',
-              models: [],
-              capabilities: {
-                resume: true,
-                interrupt: true,
-                approvals: true,
-                modelSelection: true,
-              },
-            },
-          ],
-        }),
-      );
-      return;
-    }
-    if (
-      path === '/api/orchestration/commands' &&
-      route.request().method() === 'POST'
-    ) {
-      options.commands?.push(
-        route.request().postDataJSON() as Record<string, unknown>,
-      );
-      await route.fulfill(json({ dispatched: true }));
-      return;
-    }
-    if (
-      path === '/api/orchestration/chat' &&
-      route.request().method() === 'POST'
-    ) {
-      const input = route.request().postDataJSON() as Record<string, unknown>;
-      options.commands?.push({ type: 'sendExecutionMessage', input });
-      // The receipt envelope is already `{success,data}`: wrapping it in
-      // `json()` again hides `providerTurnId` and sends every Send down the
-      // "may have started" indeterminate branch.
-      await route.fulfill(
-        rawJson(
-          foregroundMessageReceiptEnvelope({
-            conversationId: 'task-first-home',
-            providerTurnId: 'task-first-home-start',
-            agent:
-              typeof (input.target as { agent?: unknown } | undefined)
-                ?.agent === 'string'
-                ? (input.target as { agent: string }).agent
-                : 'codex-agent',
-          }),
-        ),
-      );
-      return;
-    }
-    const continueMatch = path.match(
-      /^\/api\/orchestration\/chat\/([^/]+)\/continue$/,
-    );
-    if (continueMatch && route.request().method() === 'POST') {
-      const input = route.request().postDataJSON() as Record<string, unknown>;
-      options.commands?.push({
-        type: 'continueExecutionMessage',
-        threadId: decodeURIComponent(continueMatch[1]),
-        input,
-      });
-      await route.fulfill(
-        rawJson(
-          foregroundMessageReceiptEnvelope({
-            conversationId: decodeURIComponent(continueMatch[1]),
-            agent: 'codex-agent',
-          }),
-        ),
-      );
-      return;
-    }
-    if (path === '/api/agents') {
-      await route.fulfill(
-        json([
-          {
-            slug: 'codex-agent',
-            name: 'Codex',
-            model: 'gpt-5.3-codex',
-            execution: { agentConnectionId: 'codex' },
-          },
-        ]),
-      );
-      return;
-    }
-    if (path === '/api/knowledge/roots' && route.request().method() === 'GET') {
-      await route.fulfill(json([]));
-      return;
-    }
-    if (
-      path === '/api/knowledge/status' &&
-      route.request().method() === 'GET'
-    ) {
-      await route.fulfill(
-        json({
-          vectorDb: null,
-          embedding: null,
-          stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
-        }),
-      );
-      return;
-    }
-    if (
-      path === '/api/connections/agents' ||
-      (path === '/api/connections' && route.request().method() === 'GET')
-    ) {
-      await route.fulfill(
-        json([
-          agentConnectionFixture({
-            id: 'codex',
-            kind: 'agent',
-            type: 'codex',
-            name: 'Codex Runtime',
-            enabled: true,
-            capabilities: ['agent-runtime', 'file-input'],
-            config: { executionClass: 'external' },
-            status: 'ready',
-            runtimeCatalog: {
-              source: 'live',
-              models: [
-                {
-                  id: 'gpt-5.3-codex',
-                  name: 'gpt-5.3-codex',
-                  originalId: 'gpt-5.3-codex',
-                },
-                ...(options.projectDefaultModel
-                  ? [
-                      {
-                        id: options.projectDefaultModel,
-                        name: options.projectDefaultModel,
-                        originalId: options.projectDefaultModel,
-                      },
-                    ]
-                  : []),
-              ],
-              builtInModels: [],
-            },
-            prerequisites: [],
-          }),
-        ]),
-      );
-      return;
-    }
-    if (path === '/api/models') {
-      await route.fulfill(
-        json([
-          {
-            modelId: 'gpt-5.3-codex',
-            modelName: 'GPT-5.3 Codex',
-            outputModalities: ['TEXT'],
-          },
-        ]),
-      );
-      return;
-    }
-    if (
-      route.request().method() === 'GET' &&
-      /^\/api\/orchestration\/(?:sessions|conversations)\/codex-agent%3A\d+\/(?:checkpoints|event-window)$/.test(
-        path,
-      )
-    ) {
-      await route.fulfill({
-        status: 404,
-        json: {
-          success: false,
-          error: 'This draft has not started an execution Session',
-        },
-      });
-      return;
-    }
-    if (
-      route.request().method() === 'GET' &&
-      path === '/api/projects/station/layouts/coding'
-    ) {
-      await route.fulfill(
-        json({
-          id: 'l1',
-          slug: 'coding',
-          name: 'Coding',
-          type: 'coding',
-          config: {},
-        }),
-      );
-      return;
-    }
-    if (
-      route.request().method() === 'GET' &&
-      path === '/api/projects/station/conversations'
-    ) {
-      await route.fulfill(json([]));
-      return;
-    }
-    if (
-      route.request().method() === 'GET' &&
-      [
-        '/api/coding/git/log',
-        '/api/projects/station/knowledge',
-        '/api/projects/station/knowledge/namespaces',
-        '/api/projects/station/knowledge/status',
-        '/api/projects/station/operating-state/availability',
-        '/api/projects/station/work-items',
-        '/api/projects/station/flow/definitions',
-        '/api/projects/station/readiness',
-        '/api/projects/station/trust-bundles',
-        '/api/tasks/task%3Atask-first-home/room',
-        '/api/tasks/task%3Atask-first-home/room/events',
-      ].includes(path)
-    ) {
-      await route.fulfill({
-        status: 503,
-        json: {
-          success: false,
-          error: 'Optional project source unavailable in this Home fixture',
-        },
-      });
-      return;
-    }
-    if (
-      route.request().method() === 'GET' &&
-      [
-        '/api/orchestration/sessions/task-first-home/checkpoints',
-        '/api/projects/layouts/available',
-      ].includes(path)
-    ) {
-      await route.fulfill(json([]));
-      return;
-    }
-    if (await fulfillStationShellRead(route)) return;
-    await rejectUnexpectedFixtureRequest(route);
-  });
-  await installE2EWorkspacePaneCatalog(page, {
-    projectId: project.id,
-    projectSlug: project.slug,
-    layoutSlug: 'coding',
-  });
-  await page.route('**/api/coding/git/status**', (route) => {
-    expect(new URL(route.request().url()).searchParams.get('path')).toBe(
-      project.workingDirectory,
-    );
-    return route.fulfill(
-      json({
-        isRepo: true,
-        repoRoot: project.workingDirectory,
-        branch: 'feat/contextual-active-work',
-        changes: [' M src-ui/src/App.tsx'],
-        staged: 0,
-        unstaged: 1,
-        untracked: 0,
-        lastCommit: null,
-        ahead: 0,
-        behind: 0,
-      }),
-    );
-  });
-}
 
 /**
  * Opens the dock's start composer through the dock's own New chat action
@@ -739,6 +50,19 @@ async function openNewChatDraft(page: Page) {
     dialog,
     draft: dialog.getByRole('form', { name: 'Start work' }),
   };
+}
+
+/** The dock remembers `slug`, as opening that project's page leaves it. */
+async function seedDockBinding(page: Page, slug: string) {
+  await page.addInitScript((bound) => {
+    localStorage.setItem(
+      'station-device-settings-v1',
+      JSON.stringify({
+        version: 2,
+        values: { chatDockProjectSlug: bound },
+      }),
+    );
+  }, slug);
 }
 
 /** Chooses a project through a composer's project chip. */
@@ -770,6 +94,7 @@ async function sendDraft(
   { dialog, draft }: Awaited<ReturnType<typeof openNewChatDraft>>,
   message: string,
 ) {
+  await closeRunSetup(draft);
   await draft
     .getByRole('textbox', { name: 'What would you like done?', exact: true })
     .fill(message);
@@ -778,35 +103,22 @@ async function sendDraft(
 }
 
 /**
- * Opens the Model picker the way a person reaches it in a start composer:
- * the Agent chip's list, then that Agent row's Model control.
- */
-async function openComposerModelPicker(page: Page, composer: Locator) {
-  await composer.getByRole('button', { name: /^Agent: / }).click();
-  const agents = page.getByRole('dialog', { name: 'Choose agent' });
-  await expect(agents).toBeVisible();
-  await agents
-    .getByRole('button', { name: /^Model: / })
-    .first()
-    .click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
-  await expect(picker).toBeVisible();
-  return picker;
-}
-
-/**
  * Completes the turn Send started so the dock's chat is idle. A started turn
  * keeps the chat "sending" (no command launcher, queued follow-ups) until the
  * engine reports it finished; the fixture's engine does that here. Needs
  * `installMockOrchestrationSse(page)` before the page loads.
  */
-async function completeStartedTurn(page: Page, prompt: string) {
+async function completeStartedTurn(
+  page: Page,
+  prompt: string,
+  provider = 'codex',
+) {
   await waitForMockOrchestrationSse(page);
   const event = (suffix: string, method: string, extra = {}) =>
     emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         eventId: `task-first-home-start-${suffix}`,
-        provider: 'codex',
+        provider,
         threadId: 'task-first-home',
         turnId: 'task-first-home-start',
         createdAt: '2026-07-13T00:00:02Z',
@@ -837,15 +149,43 @@ async function startProjectTask(
   );
   await sendDraft(await openProjectDraft(page), prompt);
   await sent;
-  // Desktop keeps the standalone project-context row; a phone folds the project
-  // into the one-row header's eyebrow above the chat title.
-  const projectContext = page.locator('.chat-dock__project-context');
-  const mobileEyebrow = page.locator('.chat-dock__mobile-eyebrow');
-  await expect(projectContext.or(mobileEyebrow).first()).toBeVisible();
+  const chatHeader = page.locator('.chat-dock__header');
+  await expect(chatHeader).toBeVisible();
+  await expect(chatHeader).toContainText(prompt);
   if (options.settle) await completeStartedTurn(page, prompt);
 }
 
-async function mockStationModelProviders(page: Page) {
+async function mockStationModelProviders(
+  page: Page,
+  options: { commands?: Array<Record<string, unknown>> } = {},
+) {
+  await mockTaskFirstHome(page, {
+    ...options,
+    nativeExecution: { model: 'shared-model' },
+  });
+  let preferences: AccountPreferencesView = {
+    schemaVersion: 1,
+    values: {},
+    revision: 'home-model-0',
+  };
+  let preferenceRevision = 0;
+  await page.route('**/api/me/preferences', (route) => {
+    const method = route.request().method();
+    if (method === 'PATCH') {
+      const patch = route.request().postDataJSON() as AccountPreferencesPatch;
+      if (Object.keys(patch).length !== 1 || !patch.modelPickerPreferences)
+        return rejectUnexpectedFixtureRequest(route);
+      preferences = {
+        ...preferences,
+        values: {
+          ...preferences.values,
+          modelPickerPreferences: patch.modelPickerPreferences,
+        },
+        revision: `home-model-${++preferenceRevision}`,
+      };
+    } else if (method !== 'GET') return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill(json(preferences));
+  });
   await page.route('**/api/agents', (route) =>
     route.fulfill(
       json([
@@ -965,14 +305,20 @@ async function expectStartedChatRuns(
     chat.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText(prompt);
   await expect(
-    chat.getByRole('button', {
-      name: new RegExp(`^Agent: ${literal(agent)}(?:\\.|$)`),
-    }),
+    await runSetupControl(chat, (panel) =>
+      panel.getByRole('button', {
+        name: new RegExp(`^Agent: ${literal(agent)}(?:\\.|$)`),
+      }),
+    ),
   ).toBeVisible();
   await expect(
-    chat.getByRole('button', {
-      name: new RegExp(`^Model: (?:.+ — )?${literal(model)}(?: \\(|$)`),
-    }),
+    await runSetupControl(chat, (panel) =>
+      panel.getByRole('button', {
+        name: new RegExp(
+          `^(?:Model:|Engine & model:).*${literal(model)}(?: \\(|$)`,
+        ),
+      }),
+    ),
   ).toBeVisible();
 }
 
@@ -990,10 +336,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const form = page.getByRole('form', { name: 'Start work' });
     await expect(form).toHaveClass(/start-composer--compact/);
     const start = form.getByRole('button', { name: 'Start', exact: true });
-    const advertised = form.getByRole('button', {
-      name: 'Agent: Codex · gpt-5.3-codex',
-      exact: true,
-    });
+    const advertised = await runSetupControl(form, (panel) =>
+      panel.getByRole('button', {
+        name: 'Agent: Codex · gpt-5.3-codex',
+        exact: true,
+      }),
+    );
     await expect(advertised).toBeVisible();
     // The composer is Home's only start: no second "New chat" beside it.
     await expect(
@@ -1004,6 +352,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     )
       .replace(/^Agent: /, '')
       .split(' · ');
+    await closeRunSetup(page);
     await page
       .getByRole('textbox', { name: 'What would you like done?' })
       .fill(prompt);
@@ -1034,41 +383,80 @@ test.describe('Task-first Home (#332, mocked)', () => {
     ).toBeUndefined();
   });
 
-  // #3312 review HIGH: once the user has opened a project, the dock is bound
-  // to it and Start runs in that project's context, so its default Model
-  // applies. Home must name that Model, not the global default it would
-  // name for an unbound dock (`gpt-5.3-codex`, the agent default).
-  test('names the project default Start runs on when the dock is bound to a project', async ({
+  // #5392: opening a project rebinds the dock silently. A chat from Home
+  // goes where Home's chip says, No project until the person picks one, so
+  // the global default applies (`gpt-5.3-codex`, the agent default), not the
+  // bound project's own default (`gpt-5.4`).
+  test('starts in No project when the dock remembers a project Home does not show', async ({
     page,
   }) => {
     const commands: Record<string, unknown>[] = [];
     await mockTaskFirstHome(page, { commands, projectDefaultModel: 'gpt-5.4' });
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'station-device-settings-v1',
-        JSON.stringify({
-          version: 2,
-          values: { chatDockProjectSlug: 'station' },
+    await seedDockBinding(page, 'station');
+    await page.goto('/');
+    const prompt = 'Reply exactly NO PROJECT READY. Use no tools.';
+    const form = page.getByRole('form', { name: 'Start work' });
+    const start = form.getByRole('button', { name: 'Start', exact: true });
+    await expect(
+      form.getByRole('button', { name: 'Project: No project', exact: true }),
+    ).toBeVisible();
+    await expect(
+      await runSetupControl(form, (panel) =>
+        panel.getByRole('button', {
+          name: 'Agent: Codex · gpt-5.3-codex',
+          exact: true,
         }),
-      );
+      ),
+    ).toBeVisible();
+    await closeRunSetup(page);
+    await page
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .fill(prompt);
+    await start.click();
+    await expect
+      .poll(() =>
+        commands.some((command) => command.type === 'sendExecutionMessage'),
+      )
+      .toBe(true);
+    const sent = commands.find(
+      (command) => command.type === 'sendExecutionMessage',
+    );
+    expect(sent?.input).toMatchObject({
+      message: prompt,
+      target: { agent: 'codex-agent' },
     });
+    expect(
+      (sent?.input as { target?: { workspace?: unknown } } | undefined)?.target
+        ?.workspace,
+    ).toBeUndefined();
+    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.3-codex');
+  });
+
+  // The project the person picks on Home's chip is where Start goes, with
+  // that project's default Model.
+  test('starts in the project picked on Home and names its default', async ({
+    page,
+  }) => {
+    const commands: Record<string, unknown>[] = [];
+    await mockTaskFirstHome(page, { commands, projectDefaultModel: 'gpt-5.4' });
+    await seedDockBinding(page, 'station');
     await page.goto('/');
     const prompt = 'Reply exactly PROJECT READY. Use no tools.';
     const form = page.getByRole('form', { name: 'Start work' });
     const start = form.getByRole('button', { name: 'Start', exact: true });
-    // Both chips name what Start uses: the bound project and its default.
+    await chooseProject(page, form, 'station');
     await expect(
-      form.getByRole('button', {
-        name: 'Project: Station',
-        exact: true,
-      }),
+      form.getByRole('button', { name: 'Project: Station', exact: true }),
     ).toBeVisible();
     await expect(
-      form.getByRole('button', {
-        name: 'Agent: Codex · GPT 5.4',
-        exact: true,
-      }),
+      await runSetupControl(form, (panel) =>
+        panel.getByRole('button', {
+          name: 'Agent: Codex · gpt-5.4',
+          exact: true,
+        }),
+      ),
     ).toBeVisible();
+    await closeRunSetup(page);
     await page
       .getByRole('textbox', { name: 'What would you like done?' })
       .fill(prompt);
@@ -1112,9 +500,18 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       page.getByRole('button', { name: 'Expand workspace map' }),
     ).toBeVisible();
+    // The quiet sidebar keeps every row on the rail as an icon: Automations,
+    // Customize and Settings are rows of their own, with no utilities button.
+    const rail = page.getByRole('navigation', { name: 'Primary navigation' });
+    for (const name of [
+      /^Automations$/,
+      /^Customize(, needs attention)?$/,
+      /^Settings$/,
+    ])
+      await expect(rail.getByRole('button', { name })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Sidebar utilities' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Expand workspace map' }).click();
 
     // archive#1629 removed the sidebar's "Project chats" pill (and its
@@ -1134,6 +531,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         name: 'Project: No project',
       }),
     ).toBeVisible();
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeFocused();
     await newChat.press('Escape');
     await expect(newChat).toHaveCount(0);
 
@@ -1146,7 +546,19 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // Chat's region commands are rows of its More menu (`RegionMenu`).
     const maximize = { click: () => chooseChatRegionRow(page, 'Maximize') };
     const restore = { click: () => chooseChatRegionRow(page, 'Restore size') };
-    await maximize.click();
+    const dock = page.locator('#chat-dock');
+    await expect(dock).toHaveClass(/is-collapsed/);
+    await dock.getByRole('button', { name: /^More dock actions/ }).click();
+    const moreMenu = page.getByRole('menu', { name: 'More dock actions' });
+    await expect(
+      newChat.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeVisible();
+    await expect(moreMenu).toBeVisible();
+    await expect(moreMenu.getByRole('menuitem').first()).toBeFocused();
+    await moreMenu
+      .getByRole('menuitem', { name: 'Maximize', exact: true })
+      .click();
+    await expect(moreMenu).toBeHidden();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     expect(new URL(page.url()).searchParams.get('maximize')).toBe('true');
     await restore.click();
@@ -1154,31 +566,119 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await maximize.click();
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
     await restore.click();
+    await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
 
     await page.goto('/projects/station');
-    // #1552 D1: "Ask Station for help" is a row of the account menu (the
-    // sidebar footer's account control), not a toolbar button. It opens the
-    // header's help menu, whose prompt list is unchanged.
     await page.getByRole('button', { name: /^Profile and settings:/ }).click();
     await page.getByRole('menuitem', { name: 'Ask Station for help' }).click();
-    await page.getByRole('button', { name: 'What can you do?' }).click();
+    const prompt =
+      'Use list_active_work and read_conversation to summarize work visible to this conversation. Report whether its scope includes project "station"; do not imply a Station-wide inventory.';
+    await page
+      .getByRole('button', { name: 'What is happening in this project?' })
+      .click();
 
     await expect
       .poll(() => commands.map((command) => command.type))
       .toEqual(['sendExecutionMessage']);
+    expect(commands[0]?.input).toMatchObject({
+      message: prompt,
+      target: {
+        agent: 'codex-agent',
+        workspace: { kind: 'project', projectSlug: 'station' },
+      },
+    });
     await expect(page.locator('.chat-messages .message.user')).toContainText(
-      'What can you help me with? List your capabilities.',
+      prompt,
     );
     expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
     expect(new URL(page.url()).searchParams.get('chat')).toBeTruthy();
+  });
+
+  test.describe('Help chunk outage recovery', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    for (const width of [1280, 390]) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        test(`recovers cold Help loading at ${width}px in ${colorScheme}`, async ({
+          page,
+        }, testInfo) => {
+          await page.setViewportSize({ width, height: 900 });
+          await page.emulateMedia({ colorScheme });
+          const commands: Array<Record<string, unknown>> = [];
+          await mockTaskFirstHome(page, { commands });
+          let unavailable = true;
+          let blockedRequests = 0;
+          await page.route('**/*HelpMenuController*', async (route) => {
+            if (unavailable) {
+              blockedRequests += 1;
+              await route.abort('failed');
+            } else await route.continue();
+          });
+          await page.goto('/projects/station');
+          if (width < 700) {
+            await page
+              .getByRole('button', { name: 'More actions', exact: true })
+              .click();
+            await page
+              .getByRole('button', { name: 'Help', exact: true })
+              .click();
+          } else {
+            await page
+              .getByRole('button', { name: /^Profile and settings:/ })
+              .click();
+            await page
+              .getByRole('menuitem', { name: 'Ask Station for help' })
+              .click();
+          }
+          await expect.poll(() => blockedRequests).toBeGreaterThan(0);
+          const error = page
+            .getByRole('alert')
+            .filter({ hasText: 'Unable to load this part of Station.' });
+          await expect(error).toBeVisible();
+          await page.screenshot({
+            path: testInfo.outputPath('help-unavailable.png'),
+          });
+          unavailable = false;
+          const retry = error.getByRole('button', {
+            name: 'Retry',
+            exact: true,
+          });
+          await expect(retry).toBeFocused();
+          if (colorScheme === 'dark') await retry.press('Enter');
+          else await retry.click();
+          const prompt = page.getByRole('button', {
+            name: 'What is happening in this project?',
+          });
+          await expect(prompt).toBeVisible();
+          await expect(prompt).toBeFocused();
+          await expect(error).toBeHidden();
+          await page.screenshot({
+            path: testInfo.outputPath('help-recovered.png'),
+          });
+          await prompt.click();
+          await expect
+            .poll(() => commands.map((command) => command.type))
+            .toEqual(['sendExecutionMessage']);
+          expect(commands[0]?.input).toMatchObject({
+            target: {
+              agent: 'codex-agent',
+              workspace: { kind: 'project', projectSlug: 'station' },
+            },
+          });
+          await expect(
+            page.locator('.chat-messages .message.user'),
+          ).toContainText('Use list_active_work and read_conversation');
+          await expect(error).toBeHidden();
+        });
+      }
+    }
   });
 
   test('carries a provider/model chosen in the draft through Send', async ({
     page,
   }) => {
     const commands: Array<Record<string, unknown>> = [];
-    await mockTaskFirstHome(page, { commands });
-    await mockStationModelProviders(page);
+    await mockStationModelProviders(page, { commands });
     await page.goto('/');
     // Choosing a Model in the New chat draft never starts an engine (#3201):
     // the choice rides along with Send.
@@ -1188,10 +688,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // The draft's Agent chip names the Agent and Model; the provider is read
     // in the picker's selection and, after Start, on the dock's qualified
     // chip. The picker is the Agent list's Model control for that Agent.
-    const agentChip = draft.getByRole('button', {
-      name: 'Agent: Station Agent · Shared model',
-      exact: true,
-    });
+    const agentChip = await runSetupControl(draft, (panel) =>
+      panel.getByRole('button', {
+        name: 'Agent: Station Agent · Shared model',
+        exact: true,
+      }),
+    );
     await expect(agentChip).toBeVisible();
     const openPicker = async () => {
       const picker = await openComposerModelPicker(page, draft);
@@ -1212,11 +714,15 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const expectPickerClosed = async (picker: Locator) => {
       await expect(picker).toHaveCount(0);
       await expect(
-        draft.getByRole('button', { name: /^Agent: / }),
+        await runSetupControl(draft, (panel) =>
+          panel.getByRole('button', { name: /^Agent: / }),
+        ),
       ).toBeFocused();
     };
     const bedrockOption = (picker: Locator) =>
-      picker.getByRole('option', { name: /Bedrock · Prod · shared-model/ });
+      picker.getByRole('button', {
+        name: /^Shared model Station · Bedrock · Prod\b/,
+      });
 
     const picker = await openPicker();
     // The draft offers only providers this Agent can use; the provider the
@@ -1225,7 +731,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       picker.getByRole('button', { name: 'LiteLLM · Local' }),
     ).toHaveCount(0);
     await expect(bedrockOption(picker)).toHaveAttribute(
-      'aria-selected',
+      'aria-current',
       'false',
     );
     await bedrockOption(picker).click();
@@ -1233,10 +739,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     expect(commands).toEqual([]);
 
     const chosen = await openPicker();
-    await expect(bedrockOption(chosen)).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(bedrockOption(chosen)).toHaveAttribute('aria-current', 'true');
     // The reset names the default it restores, never the choice it clears
     // ("Use session override"): here, the Agent's default.
     await chosen
@@ -1246,7 +749,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
 
     const cleared = await openPicker();
     await expect(bedrockOption(cleared)).toHaveAttribute(
-      'aria-selected',
+      'aria-current',
       'false',
     );
     await bedrockOption(cleared).click();
@@ -1255,9 +758,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // A Model chosen on the chip is remembered (owner decision): the chip
     // still names it after the picker closed.
     await expect(agentChip).toBeVisible();
-    // Start: the chosen provider/model is what the engine is asked to use,
-    // and the dock's chat carries it under its provider-qualified name.
     await sendDraft(opened, 'Send with the chosen model.');
+    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await expect
       .poll(() =>
         commands.some((command) => command.type === 'sendExecutionMessage'),
@@ -1275,9 +777,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
       },
     });
     await expect(
-      page.getByRole('button', {
-        name: /Model: Bedrock · Prod — Shared model/,
-      }),
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
+        }),
+      ),
     ).toBeVisible();
   });
 
@@ -1285,45 +789,163 @@ test.describe('Task-first Home (#332, mocked)', () => {
     page,
   }) => {
     await installMockOrchestrationSse(page);
-    await mockTaskFirstHome(page);
     await mockStationModelProviders(page);
     await page.goto('/');
-    await startProjectTask(page, { settle: true });
+    await startProjectTask(page);
+    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
+    await completeStartedTurn(page, 'Start the project task.', 'station-agent');
 
-    const modelButton = page.getByRole('button', {
-      name: /Model: Codex · Work — Shared model/,
-    });
+    const modelButton = await runSetupControl(
+      page.locator('.chat-dock'),
+      (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+        }),
+    );
     await modelButton.click();
     const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
     await expect(picker).toBeVisible();
     await expect(
       picker.getByRole('button', { name: 'LiteLLM · Local' }),
     ).toBeDisabled();
-    await picker.getByRole('button', { name: 'Bedrock · Prod' }).click();
     await picker
-      .getByRole('option', {
-        name: /Bedrock · Prod · shared-model/,
+      .getByRole('button', { name: 'Bedrock · Prod', exact: true })
+      .click();
+    await picker
+      .getByRole('button', {
+        name: /^Shared model Station · Bedrock · Prod\b/,
       })
       .click();
 
     await expect(
-      page.getByRole('button', {
-        name: /Model: Bedrock · Prod — Shared model/,
-      }),
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
+        }),
+      ),
     ).toBeFocused();
-    await page
-      .getByRole('button', { name: /Model: Bedrock · Prod — Shared model/ })
-      .click();
+    await (
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Bedrock · Prod — Shared model/,
+        }),
+      )
+    ).click();
     await page
       .getByRole('dialog', { name: MODEL_PICKER_NAME })
       .getByRole('button', { name: 'Use agent default' })
       .click();
     await expect(
-      page.getByRole('button', {
-        name: /Model: Codex · Work — Shared model/,
-      }),
+      await runSetupControl(page.locator('.chat-dock'), (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+        }),
+      ),
     ).toBeVisible();
   });
+
+  for (const newerDraft of [false, true]) {
+    test(`a delayed desktop continuation ${newerDraft ? 'preserves a newer same-URL New chat draft' : 'completes cold chat focus'}`, async ({
+      page,
+    }) => {
+      await mockTaskFirstHome(page);
+      const now = Date.now();
+      await page.clock.setFixedTime(now);
+      const initialLayouts = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/projects/station/layouts',
+      );
+      await page.goto('/');
+      expect(await (await initialLayouts).finished()).toBeNull();
+      const continuation = page
+        .getByRole('region', { name: 'Continue', exact: true })
+        .getByRole('button', {
+          name: /^Worker task · task first home\b/,
+        });
+      await expect(continuation).toBeVisible();
+      await page.clock.setFixedTime(now + 61_000);
+      let releaseLayouts!: () => void;
+      const layoutsReleased = new Promise<void>((resolve) => {
+        releaseLayouts = resolve;
+      });
+      await page.route('**/api/projects/station/layouts', async (route) => {
+        await layoutsReleased;
+        await route.fulfill(
+          json([{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }]),
+        );
+      });
+      try {
+        const layoutsRequested = page.waitForRequest(
+          (request) =>
+            new URL(request.url()).pathname === '/api/projects/station/layouts',
+        );
+        await continuation.click();
+        await layoutsRequested;
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBe('task-first-home');
+        expect(new URL(page.url()).pathname).toBe('/');
+        if (!newerDraft) {
+          releaseLayouts();
+          await expect
+            .poll(() => new URL(page.url()).pathname)
+            .toBe('/projects/station/layouts/coding');
+          await expect(
+            page
+              .getByRole('region', { name: 'Chat', exact: true })
+              .getByRole('button', {
+                name: /^Worker task · task first home\b/,
+              }),
+          ).toHaveAttribute('aria-current', 'true');
+          return;
+        }
+        const focusedUrl = page.url();
+        await page
+          .getByRole('region', { name: 'Dock', exact: true })
+          .getByRole('button', { name: 'New chat', exact: true })
+          .click();
+        const draft = page
+          .getByRole('region', { name: 'New chat', exact: true })
+          .getByRole('form', { name: 'Start work' });
+        await expect(draft).toBeVisible();
+        await expect(page).toHaveURL(focusedUrl);
+        const input = draft.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await input.fill('Keep this newer draft');
+        const layoutsReceived = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+            '/api/projects/station/layouts',
+        );
+        releaseLayouts();
+        const response = await layoutsReceived;
+        expect(await response.finished()).toBeNull();
+        expect(await response.json()).toEqual({
+          success: true,
+          data: [{ id: 'l1', slug: 'coding', name: 'Coding', type: 'coding' }],
+        });
+        await page.evaluate(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+        });
+        await expect(page).toHaveURL(focusedUrl);
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('Keep this newer draft');
+        await input.press('End');
+        await input.pressSequentially(' and keep typing');
+        await expect(input).toHaveValue(
+          'Keep this newer draft and keep typing',
+        );
+      } finally {
+        releaseLayouts();
+      }
+    });
+  }
 
   test('desktop prioritizes continuation, guided actions, concrete identity, and customization deep links', async ({
     page,
@@ -1356,10 +978,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // asserted below. Home has no second "New chat" start.
     const homeComposer = page.getByRole('form', { name: 'Start work' });
     await expect(homeComposer).toHaveClass(/start-composer--compact/);
-    const advertised = homeComposer.getByRole('button', {
-      name: 'Agent: Codex · gpt-5.3-codex',
-      exact: true,
-    });
+    const advertised = await runSetupControl(homeComposer, (panel) =>
+      panel.getByRole('button', {
+        name: 'Agent: Codex · gpt-5.3-codex',
+        exact: true,
+      }),
+    );
     await expect(advertised).toBeVisible();
     await expect(page.getByText(/^Using /)).toHaveCount(0);
     await expect(
@@ -1392,29 +1016,31 @@ test.describe('Task-first Home (#332, mocked)', () => {
       }),
     ).toHaveAttribute('aria-current', 'true');
 
-    // Back on Home with the dock open and no chat in it.
+    // Back on Home with the dock open and no chat in it: the dock shows its
+    // own New chat draft, ready to type, instead of a "No chat open" card
+    // (#5592), and Home's composer steps aside for it.
     await page.goto('/?dock=open');
     await expect
       .poll(() => new URL(page.url()).searchParams.get('chat'))
       .toBeNull();
-    await expect(page.getByText('No chat open')).toBeVisible();
+    await expect(page.getByText('No chat open')).toHaveCount(0);
+    const dialog = page.getByRole('region', { name: 'New chat', exact: true });
+    await expect(dialog).toBeVisible();
+    const draft = dialog.getByRole('form', { name: 'Start work' });
+    await expect(
+      page.locator('.home-view').getByRole('form', { name: 'Start work' }),
+    ).toHaveCount(0);
 
-    // The selection Home's chips name is the one the dock's draft opens
+    // The selection Home's chips named is the one the dock's draft opens
     // with: the same chips, the same words. Opening the project's work bound
-    // the dock to it, so both now open on Station.
-    await expect(advertised).toBeVisible();
+    // the dock to it, so the draft opens on Station.
     await expect(
-      homeComposer.getByRole('button', {
-        name: 'Project: Station',
-        exact: true,
-      }),
-    ).toBeVisible();
-    const { dialog, draft } = await openNewChatDraft(page);
-    await expect(
-      draft.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
-        exact: true,
-      }),
+      await runSetupControl(draft, (panel) =>
+        panel.getByRole('button', {
+          name: 'Agent: Codex · gpt-5.3-codex',
+          exact: true,
+        }),
+      ),
     ).toBeVisible();
     await expect(
       draft.getByRole('button', {
@@ -1422,8 +1048,25 @@ test.describe('Task-first Home (#332, mocked)', () => {
         exact: true,
       }),
     ).toBeVisible();
+    // Dismissing a draft the dock opened on its own folds the dock to its
+    // toolbar: there is no chat behind it to return to.
     await dialog.press('Escape');
     await expect(dialog).toHaveCount(0);
+    // With the dock folded, Home's own composer is back and names the same
+    // selection the dock's draft opened with.
+    const homeAgain = page.getByRole('form', { name: 'Start work' });
+    await expect(homeAgain).toBeVisible();
+    await expect(
+      await runSetupControl(homeAgain, (panel) =>
+        panel.getByRole('button', {
+          name: 'Agent: Codex · gpt-5.3-codex',
+          exact: true,
+        }),
+      ),
+    ).toBeVisible();
+    await expect(
+      homeAgain.getByRole('button', { name: 'Project: Station', exact: true }),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /Open local project/i }).click();
     await expect(
@@ -1438,10 +1081,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .toBeNull();
     await expect
       .poll(() => new URL(page.url()).searchParams.get('dock'))
-      .toBe('open');
+      .not.toBe('open');
 
     // station#settings-revamp slice 5: the dead `/providers` alias is
-    // removed — use the canonical connections/models deep link instead.
+    // removed. An old Connections address still lands on its Customize item.
     //
     // #2059: Connections left the panel for Settings' Manage group, so the
     // panel no longer highlights it — the panel lists places, and the row
@@ -1449,16 +1092,16 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // still proves is the round trip: the canonical deep link resolves, and
     // the advertised control reaches the same route from a cold start.
     await page.goto('/connections/providers');
-    await expect(page).toHaveURL(/\/connections\/models/);
+    await expect(page).toHaveURL(/\/customize\/providers/);
     await expect(
       page
         .getByRole('navigation', { name: 'Primary navigation' })
         .getByRole('button', { name: 'Connections', exact: true }),
     ).toHaveCount(0);
-    // The advertised path from here is the footer's Customize chooser, whose
-    // Connections row opens the hub at its Engines tab. The journey that
-    // presses it is project-architecture.spec.ts ("connections view
-    // renders"), whose fixtures model the destination, not this one:
+    // The advertised path from here is the footer's Customize button, whose
+    // page lists Providers. The journey that presses through it is
+    // project-architecture.spec.ts ("the Engines item renders from the
+    // Customize list"), whose fixtures model the destination, not this one:
     // `mockTaskFirstHome` models Home, and routing this test through Settings
     // made it issue five API reads the fixture has no shape for, which is the
     // audit failure this comment replaces rather than papers over. Here only
@@ -1727,93 +1370,107 @@ test.describe('Task-first Home (#332, mocked)', () => {
 
   test('desktop active work reveals real files and task context beside usable chat', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    await installJourneyProfile(page);
     await installMockOrchestrationSse(page);
     await mockTaskFirstHome(page);
     await page.goto('/');
-    await startProjectTask(page, { settle: true });
+    await startProjectTask(page);
+    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
+    await completeStartedTurn(page, 'Start the project task.');
 
-    // Delegate/Commands/Files/Task-context collapse into one grouped "+"
-    // menu next to attach + mic (docs/design/chat-composer.md §3.2) — open
-    // it to reach the Files/Task-context toggles.
-    const actionsMenuTrigger = page.getByRole('button', {
-      name: 'Composer actions',
-    });
-    await expect(actionsMenuTrigger).toBeVisible();
+    await profileJourney(
+      page,
+      testInfo,
+      'desktop-workspace',
+      { files: 1, taskContexts: 1 },
+      async () => {
+        const actionsMenuTrigger = page.getByRole('button', {
+          name: 'More dock actions',
+        });
+        await expect(actionsMenuTrigger).toBeVisible();
 
-    await actionsMenuTrigger.click();
-    const menu = page.getByRole('menu', { name: 'Composer actions' });
-    await expect(menu).toBeVisible();
-    const filesTrigger = menu.getByRole('menuitemcheckbox', {
-      name: 'Files (1)',
-    });
-    await expect(filesTrigger).toBeVisible();
-    await filesTrigger.click();
-    await expect(
-      page.getByRole('complementary', { name: 'Active work files' }),
-    ).toBeVisible();
-    await expect(page.locator('.chat-dock textarea')).toBeVisible();
+        await actionsMenuTrigger.click();
+        const menu = page.getByRole('menu', { name: 'More dock actions' });
+        await expect(menu).toBeVisible();
+        const filesTrigger = menu.getByRole('menuitemcheckbox', {
+          name: 'Changed files (1)',
+        });
+        await expect(filesTrigger).toBeVisible();
+        await filesTrigger.click();
+        await expect(
+          page.getByRole('complementary', { name: 'Active work files' }),
+        ).toBeVisible();
+        await expect(page.locator('.chat-dock textarea')).toBeVisible();
 
-    // Task context replaces the files panel beside the same usable chat.
-    await actionsMenuTrigger.click();
-    await expect(menu).toBeVisible();
-    await menu.getByRole('menuitemcheckbox', { name: 'Task context' }).click();
-    const context = page.getByRole('complementary', { name: 'Task context' });
-    await expect(context).toContainText('feat/contextual-active-work');
-    await expect(context).toContainText('Checks');
-    await expect(context).toContainText('Unavailable');
-    await expect(page.locator('.chat-dock textarea')).toBeVisible();
+        // Task context replaces the files panel beside the same usable chat.
+        await actionsMenuTrigger.click();
+        await expect(menu).toBeVisible();
+        await menu
+          .getByRole('menuitemcheckbox', { name: 'Task context' })
+          .click();
+        const context = page.getByRole('complementary', {
+          name: 'Task context',
+        });
+        await expect(context).toContainText('feat/contextual-active-work');
+        await expect(context).toContainText('Checks');
+        await expect(context).toContainText('Unavailable');
+        await expect(page.locator('.chat-dock textarea')).toBeVisible();
 
-    const geometry = await page
-      .locator('.chat-dock__workspace')
-      .evaluate((el) => ({
-        clientWidth: el.clientWidth,
-        scrollWidth: el.scrollWidth,
-        clientHeight: el.clientHeight,
-        scrollHeight: el.scrollHeight,
-      }));
-    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
-    expect(geometry.scrollHeight).toBeLessThanOrEqual(
-      geometry.clientHeight + 1,
+        const geometry = await page
+          .locator('.chat-dock__workspace')
+          .evaluate((el) => ({
+            clientWidth: el.clientWidth,
+            scrollWidth: el.scrollWidth,
+            clientHeight: el.clientHeight,
+            scrollHeight: el.scrollHeight,
+          }));
+        expect(geometry.scrollWidth).toBeLessThanOrEqual(
+          geometry.clientWidth + 1,
+        );
+        expect(geometry.scrollHeight).toBeLessThanOrEqual(
+          geometry.clientHeight + 1,
+        );
+
+        // A changed file opens in the editor route, where the same chat's
+        // composer is still the usable surface.
+        await actionsMenuTrigger.click();
+        await expect(menu).toBeVisible();
+        await filesTrigger.click();
+        // The opened file's pane reads its changes against HEAD (#3365). Wait
+        // for that read so the test, not teardown timing, decides it ran.
+        const changesRead = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+              '/api/projects/station/file-preview/changes' &&
+            response.request().method() === 'POST',
+        );
+        await page
+          .getByRole('button', { name: 'Open src-ui/src/App.tsx in editor' })
+          .click();
+        await expect
+          .poll(() => new URL(page.url()).pathname)
+          .toBe('/projects/station/layouts/coding');
+        expect(new URL(page.url()).searchParams.get('previewPath')).toBe(
+          'src-ui/src/App.tsx',
+        );
+        const changes = await changesRead;
+        expect(changes.status()).toBe(200);
+        // The pane asked for the file it opened.
+        expect(changes.request().postDataJSON()).toMatchObject({
+          path: 'src-ui/src/App.tsx',
+        });
+        // The opened preview shows the file and consumed the read: the Changes
+        // toggle counts the declared patch's one changed line.
+        await expect(page.getByText('export function App() {}')).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Changes vs HEAD, 1 changed line' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('textbox', { name: 'Message', exact: true }),
+        ).toBeVisible();
+      },
     );
-
-    // A changed file opens in the editor route, where the same chat's
-    // composer is still the usable surface.
-    await actionsMenuTrigger.click();
-    await expect(menu).toBeVisible();
-    await filesTrigger.click();
-    // The opened file's pane reads its changes against HEAD (#3365). Wait
-    // for that read so the test, not teardown timing, decides it ran.
-    const changesRead = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname ===
-          '/api/projects/station/file-preview/changes' &&
-        response.request().method() === 'POST',
-    );
-    await page
-      .getByRole('button', { name: 'Open src-ui/src/App.tsx in editor' })
-      .click();
-    await expect
-      .poll(() => new URL(page.url()).pathname)
-      .toBe('/projects/station/layouts/coding');
-    expect(new URL(page.url()).searchParams.get('previewPath')).toBe(
-      'src-ui/src/App.tsx',
-    );
-    const changes = await changesRead;
-    expect(changes.status()).toBe(200);
-    // The pane asked for the file it opened.
-    expect(changes.request().postDataJSON()).toMatchObject({
-      path: 'src-ui/src/App.tsx',
-    });
-    // The opened preview shows the file and consumed the read: the Changes
-    // toggle counts the declared patch's one changed line.
-    await expect(page.getByText('export function App() {}')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Changes vs HEAD, 1 changed line' }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('textbox', { name: 'Message', exact: true }),
-    ).toBeVisible();
   });
 
   // #1180: the Activity surface is one of the places where `SplitPaneLayout`'s
@@ -1879,6 +1536,240 @@ test.describe('Task-first Home (#332, mocked)', () => {
       devices['Pixel 7'];
     test.use(pixel7);
 
+    for (const portrait of [
+      { width: 375, height: 667 },
+      { width: 412, height: 915 },
+    ]) {
+      test(`phone chat opens full, restores to where it was, and keeps its snap after rotation at ${portrait.width}px`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize(portrait);
+        await mockTaskFirstHome(page);
+        const reads: ReadonlyArray<[string, unknown, number?]> = [
+          [
+            '/api/orchestration/agent-schedule/task-first-home',
+            {
+              success: true,
+              data: { wakeUps: [], jobProposals: [], jobs: [] },
+            },
+          ],
+          [
+            '/api/orchestration/conversations/task-first-home/inbox',
+            {
+              success: true,
+              data: { entries: [] },
+            },
+          ],
+          [
+            '/api/orchestration/session-reads/task-first-home/turn-directory',
+            {
+              success: false,
+              code: 'session_not_found',
+              error: 'Session not found',
+            },
+            404,
+          ],
+          [
+            '/api/terminal/runs',
+            {
+              success: true,
+              data: { runs: [] },
+            },
+          ],
+        ];
+        for (const [path, json, status] of reads) {
+          await page.route(
+            (url) => url.pathname === path,
+            (route) => {
+              const request = route.request();
+              if (request.method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              if (
+                path === '/api/terminal/runs' &&
+                new URL(request.url()).searchParams.get('conversationId') !==
+                  'task-first-home'
+              ) {
+                return rejectUnexpectedFixtureRequest(route);
+              }
+              return route.fulfill({ json, status });
+            },
+          );
+        }
+        await page.goto('/');
+        const form = page.getByRole('form', { name: 'Start work' });
+        const prompt = 'Prepare the release summary';
+        await form
+          .getByRole('textbox', { name: 'What would you like done?' })
+          .fill(prompt);
+        await form.getByRole('button', { name: 'Start', exact: true }).click();
+
+        const dock = page.locator('#chat-dock');
+        const transcript = dock.getByRole('log', {
+          name: 'Conversation transcript',
+        });
+        await expect(transcript).toContainText(prompt);
+        await expect(dock).toHaveClass(/is-maximized/);
+        const restore = dock.getByRole('button', { name: 'Restore chat size' });
+        await expect(restore).toBeVisible();
+        const restoreBounds = await restore.boundingBox();
+        expect(restoreBounds?.width ?? 0).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+        expect(restoreBounds?.height ?? 0).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+
+        const draft =
+          'Follow up on the checklist.\nKeep these two steps.\nCheck the title.';
+        const composer = dock.getByRole('textbox', {
+          name: 'Message',
+          exact: true,
+        });
+        await composer.fill(draft);
+
+        // Restore returns the chat to where it was before it went full screen
+        // (owner decision, 2026-11-25). This chat opened full from Home, so it
+        // goes back to its bar over Home; it used to shrink to Half instead.
+        const snap = () =>
+          page.evaluate(() => localStorage.getItem('station.chatDock.snap'));
+        const dockHeight = async () =>
+          Math.round((await dock.boundingBox())?.height ?? 0);
+        await restore.click();
+        await expect(dock).not.toHaveClass(/is-maximized/);
+        await expect(dock).toHaveClass(/is-collapsed/);
+        await expect.poll(snap).toBe('collapsed');
+        await expect(
+          page.getByRole('region', { name: 'Home', exact: true }),
+        ).toBeInViewport();
+
+        // Opened from the bar, the chat rests on Half with its draft intact.
+        await dock.getByRole('button', { name: /^Open chat:/ }).click();
+        await expect(composer).toHaveValue(draft);
+
+        const geometry = [];
+        for (const viewport of [
+          portrait,
+          { width: 915, height: 412 },
+          { width: 430, height: 932 },
+          { width: 915, height: 412 },
+          { width: 768, height: 1024 },
+          portrait,
+        ]) {
+          await page.setViewportSize(viewport);
+          // A short window shows an open dock at its full height. Otherwise
+          // Half is 45% of the viewport and never under 380px on a phone.
+          const expectedHeight =
+            viewport.height <= 540
+              ? viewport.height
+              : Math.max(380, Math.round(viewport.height * 0.45));
+          await expect
+            .poll(async () =>
+              page.evaluate(() =>
+                localStorage.getItem('station.chatDock.snap'),
+              ),
+            )
+            .toBe('half');
+
+          await expect
+            .poll(async () =>
+              Math.round((await dock.boundingBox())?.height ?? 0),
+            )
+            .toBe(expectedHeight);
+          await expect(composer).toHaveValue(draft);
+          await expect(transcript).toContainText(prompt);
+          const transcriptBox = await transcript.boundingBox();
+          expect(transcriptBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+          const bounds = await dock.boundingBox();
+          expect(bounds?.y ?? -1).toBeGreaterThanOrEqual(0);
+          expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(
+            viewport.height + 1,
+          );
+          geometry.push({
+            viewport,
+            expectedHeight,
+            transcriptHeight: transcriptBox?.height,
+          });
+        }
+
+        // Resting evidence for review: each level in both themes at this width.
+        const dataTheme = await page.evaluate(() =>
+          document.documentElement.getAttribute('data-theme'),
+        );
+        const attachView = async (name: string) => {
+          for (const theme of ['dark', 'light'] as const) {
+            await page.evaluate((value) => {
+              document.documentElement.setAttribute('data-theme', value);
+            }, theme);
+            await testInfo.attach(`${name}, ${theme}`, {
+              body: await page.screenshot(),
+              contentType: 'image/png',
+            });
+          }
+          await page.evaluate((value) => {
+            if (value)
+              document.documentElement.setAttribute('data-theme', value);
+            else document.documentElement.removeAttribute('data-theme');
+          }, dataTheme);
+        };
+        await attachView('phone chat at Half');
+
+        // Tall is the level between Half and Full: most of the screen for the
+        // conversation, with the page behind still in view. A slow drag up
+        // from Half lands on it, and Restore then returns to it.
+        const tallHeight = Math.round(portrait.height * 0.75);
+        const halfTranscript =
+          geometry[geometry.length - 1]?.transcriptHeight ?? 0;
+        const headerBox = await dock
+          .getByTestId('chat-dock-mobile-header')
+          .boundingBox();
+        if (!headerBox) throw new Error('Mobile dock header is not measurable');
+        await page.mouse.move(headerBox.x + 4, headerBox.y + 30);
+        await page.mouse.down();
+        await page.mouse.move(
+          headerBox.x + 4,
+          portrait.height - tallHeight + 30,
+          { steps: 4 },
+        );
+        await page.mouse.up();
+        await expect.poll(snap).toBe('tall');
+        await expect.poll(dockHeight).toBe(tallHeight);
+        const tallTranscript = (await transcript.boundingBox())?.height ?? 0;
+        expect(tallTranscript).toBeGreaterThan(halfTranscript);
+        expect((await dock.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(100);
+        await attachView('phone chat at Tall');
+
+        await dock.getByRole('button', { name: 'Full screen chat' }).click();
+        await expect(dock).toHaveClass(/is-maximized/);
+        await expect(composer).toHaveValue(draft);
+        await restore.click();
+        await expect(dock).not.toHaveClass(/is-maximized/);
+        await expect.poll(snap).toBe('tall');
+        await expect.poll(dockHeight).toBe(tallHeight);
+
+        await dock.getByRole('button', { name: 'Full screen chat' }).click();
+        await expect(dock).toHaveClass(/is-maximized/);
+        await expect(composer).toHaveValue(draft);
+        // The drawer toggle is the app toolbar's; the dock header carries none.
+        await page.getByRole('button', { name: 'Toggle menu' }).click();
+        await page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Home', exact: true })
+          .click();
+        await expect(dock).not.toHaveClass(/is-maximized/);
+        const home = page.getByRole('region', { name: 'Home', exact: true });
+        const draftedChat = home.getByRole('button', {
+          name: /Prepare the release summary.*unsent draft/,
+        });
+        await expect(draftedChat).toBeInViewport();
+        await draftedChat.click();
+        await expect(composer).toHaveValue(draft);
+        await testInfo.attach('phone chat geometry', {
+          body: JSON.stringify(geometry),
+          contentType: 'application/json',
+        });
+      });
+    }
+
     test('keeps provider/model selection contained and touch-friendly', async ({
       page,
     }) => {
@@ -1925,9 +1816,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
       // closing it returns focus there.
       await sendDraft(opened, 'Start the project task.');
       await completeStartedTurn(page, 'Start the project task.');
-      const modelButton = page.getByRole('button', {
-        name: /Model: Codex · Work — Shared model/,
-      });
+      const modelButton = await runSetupControl(page, (panel) =>
+        panel.getByRole('button', {
+          name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
+        }),
+      );
       await modelButton.click();
       const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
       await expect(picker).toBeVisible();
@@ -1936,10 +1829,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await expect(modelButton).toBeFocused();
     });
 
-    // #2059 (design record D3): the mobile drawer lists PLACES, and the
+    // #2059 (design record D3), as the quiet sidebar draws it (#5412): the
+    // mobile drawer lists PLACES (New chat, Home, Automations), and the
     // configuration destinations it used to group under `Customize`/`System`
-    // are behind the footer's Customize chooser and its account menu's Open
-    // settings row. This is the same accessibility contract as
+    // are the labelled Customize and Settings rows at its foot, with the
+    // account menu beside Settings. This is the same accessibility contract as
     // before — every advertised navigation control a thumb must hit clears the
     // 44px floor, and nothing overflows the viewport horizontally — re-aimed
     // at the surfaces that carry it now rather than deleted with the groups.
@@ -1956,10 +1850,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
         navigation.getByRole('button', { name: 'Advanced' }),
       ).toHaveCount(0);
 
-      // The panel's rows: Home and Activity, both at the touch floor.
-      // `exact` because the drawer header's own control is "Station home",
-      // which a substring match also resolves.
-      for (const label of ['Home', 'Activity', 'Schedule', 'Customize']) {
+      // The panel's places: New chat, Home and Automations (the old drawer
+      // listed Activity and Schedule, which the quiet sidebar no longer has
+      // as rows; Automations is Schedule's current name), all at the touch
+      // floor. `exact` because the drawer header's own control is "Station
+      // home", which a substring match also resolves.
+      for (const label of ['New chat', 'Home', 'Automations']) {
         const item = navigation.getByRole('button', {
           name: label,
           exact: true,
@@ -1986,13 +1882,15 @@ test.describe('Task-first Home (#332, mocked)', () => {
       }
 
       // The footer's controls are the drawer's only remaining destination
-      // affordances, so they carry the floor the rows used to. The account
+      // affordances, so they carry the floor the rows used to: the labelled
+      // Customize row (its name gains ", needs attention" when its dot shows)
+      // and Settings row, Updates, and the account control. The account
       // control is matched by its own name: a bare /settings/ substring would
-      // also be satisfied by it, which is how a removed Settings gear could
-      // keep passing here.
+      // also be satisfied by the Settings row, which is how a removed account
+      // control could keep passing here.
       for (const name of [
-        /^Schedule$/,
-        /^Customize$/,
+        /^Customize(, needs attention)?$/,
+        /^Settings$/,
         /^Updates(: .+)?$/,
         /^Profile and settings:/,
       ]) {
@@ -2030,15 +1928,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await page.goto('/');
 
       await expect(page.locator('.home-view')).toBeVisible();
-      // archive#3783: the setup card must be ON SCREEN for the geometry scan
-      // below to have seen it. Asserting its presence is what keeps this
-      // coverage from silently reverting to the shape that missed a 121x34
-      // control — a fixture that stops rendering the card would otherwise pass
-      // by scanning one button fewer.
-      await expect(page.getByTestId('first-run-home-card')).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Personalize Station' }),
-      ).toBeVisible();
+      // Home has no setup card, wizard or tour to scan: what is on screen is
+      // the page's own work.
+      await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(page.locator('.sidebar')).not.toBeVisible();
       await page.getByRole('button', { name: 'Toggle menu' }).click();
       await expect(page.locator('.sidebar--expanded')).toBeVisible();
@@ -2147,6 +2040,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       expect(geometry.bottom).toBeLessThanOrEqual(geometry.visualBottom + 1);
       expect(geometry.overflows).toBe(false);
 
+      await closeRunSetup(page);
       await composer.fill('Continue from my phone');
       const continueButton = page
         .getByTestId('session-detail')
@@ -2563,31 +2457,556 @@ test.describe('Task-first Home (#332, mocked)', () => {
   });
 });
 
-test('profiles Home with substantial session history', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await installJourneyProfile(page);
-  await mockTaskFirstHome(page, { historyCount: 1000 });
-  await profileJourney(
+for (const surface of ['Home', 'Task'] as const) {
+  for (const colorScheme of ['dark', 'light'] as const) {
+    for (const sizing of ['native', 'simulated fallback'] as const) {
+      test(`compact ${surface} draft fits viewport changes with ${sizing} sizing in ${colorScheme}`, async ({
+        page,
+      }, testInfo) => {
+        await page.emulateMedia({ colorScheme });
+        if (sizing === 'simulated fallback') {
+          await page.addInitScript(() => {
+            const supports = CSS.supports.bind(CSS);
+            CSS.supports = (property: string, value?: string) =>
+              property === 'field-sizing'
+                ? false
+                : value === undefined
+                  ? supports(property)
+                  : supports(property, value);
+          });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await mockTaskFirstHome(page, { historyCount: 1000 });
+        if (surface === 'Task') {
+          const unavailableProjectDetails = new Set([
+            '/api/knowledge/adapters',
+            '/api/knowledge/capabilities',
+            '/api/knowledge/s3-sources/capabilities',
+            '/api/projects/station/resolution',
+            '/api/projects/station/room',
+            '/api/projects/station/working-configuration',
+            '/api/tasks/pull-request-facts',
+          ]);
+          await page.route(
+            (url) => unavailableProjectDetails.has(url.pathname),
+            (route) =>
+              route.request().method() === 'GET'
+                ? route.fulfill({
+                    status: 503,
+                    json: {
+                      success: false,
+                      error: 'Project details unavailable',
+                    },
+                  })
+                : rejectUnexpectedFixtureRequest(route),
+          );
+        }
+        await page.goto(surface === 'Home' ? '/' : '/projects/station');
+        if (surface === 'Task') {
+          await page
+            .getByRole('button', { name: 'New Task', exact: true })
+            .click();
+        }
+        const composerRoot =
+          surface === 'Home'
+            ? page
+            : page.getByRole('region', { name: 'New Task', exact: true });
+        const composer = composerRoot
+          .getByRole('form', { name: 'Start work' })
+          .getByRole('textbox', { name: 'What would you like done?' });
+        await expect(composer).toBeVisible();
+        expect(
+          await page.evaluate(() => CSS.supports('field-sizing', 'content')),
+        ).toBe(sizing === 'native');
+        if (sizing === 'simulated fallback') {
+          await page.addStyleTag({
+            content:
+              '.start-composer--compact .start-composer__input { field-sizing: fixed; }',
+          });
+        }
+        const draft =
+          'Keep this draft while I browse recent work, and preserve every visible line as I rotate my phone.';
+        await composer.fill(draft);
+        await composer.press('Home');
+        await composer.press('Shift+End');
+        const selection = await composer.evaluate(
+          (field: HTMLTextAreaElement) => ({
+            start: field.selectionStart,
+            end: field.selectionEnd,
+            direction: field.selectionDirection,
+          }),
+        );
+        for (const width of [1440, 390, 844, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(composer, `${surface} draft at ${width}px`).toHaveValue(
+            draft,
+          );
+          await expect(composer).toBeFocused();
+          await expect
+            .poll(() =>
+              composer.evaluate(
+                (field: HTMLTextAreaElement) =>
+                  field.scrollHeight - field.clientHeight,
+              ),
+            )
+            .toBeLessThanOrEqual(1);
+          expect(
+            await composer.evaluate((field: HTMLTextAreaElement) => ({
+              start: field.selectionStart,
+              end: field.selectionEnd,
+              direction: field.selectionDirection,
+            })),
+          ).toEqual(selection);
+          expect(
+            await page.evaluate(
+              () =>
+                document.documentElement.scrollWidth <=
+                document.documentElement.clientWidth + 1,
+            ),
+          ).toBe(true);
+          if (width === 390 || width === 844) {
+            await testInfo.attach(`compact-draft-${width}`, {
+              body: await page.screenshot(),
+              contentType: 'image/png',
+            });
+          }
+        }
+        await composer.fill('A visible line\n'.repeat(12));
+        await expect
+          .poll(() =>
+            composer.evaluate((field: HTMLTextAreaElement) => {
+              const style = getComputedStyle(field);
+              const fiveLines =
+                Number.parseFloat(style.lineHeight) * 5 +
+                Number.parseFloat(style.paddingTop) +
+                Number.parseFloat(style.paddingBottom);
+              return Math.abs(field.clientHeight - fiveLines);
+            }),
+          )
+          .toBeLessThanOrEqual(1);
+        await composer.press('ControlOrMeta+End');
+        await expect
+          .poll(() => composer.evaluate((field) => field.scrollTop))
+          .toBeGreaterThan(0);
+        await composer.fill('Short draft');
+        await expect
+          .poll(async () => (await composer.boundingBox())?.height)
+          .toBe(44);
+        const resizeBounds = await composer.boundingBox();
+        if (!resizeBounds) throw new Error('Composer has no layout');
+        await page.mouse.move(
+          resizeBounds.x + resizeBounds.width - 3,
+          resizeBounds.y + resizeBounds.height - 3,
+        );
+        await page.mouse.down();
+        await page.mouse.move(
+          resizeBounds.x + resizeBounds.width - 3,
+          resizeBounds.y + resizeBounds.height + 45,
+          { steps: 5 },
+        );
+        await page.mouse.up();
+        await expect
+          .poll(async () => (await composer.boundingBox())?.height)
+          .toBeGreaterThan(44);
+        await composer.fill('');
+        await expect
+          .poll(async () => (await composer.boundingBox())?.height)
+          .toBe(44);
+        await expect(composer).toBeFocused();
+        if (surface === 'Task') {
+          await composer.fill(draft);
+          await page.setViewportSize({ width: 390, height: 900 });
+          await page
+            .getByRole('button', { name: 'Chats', exact: true })
+            .click();
+          await expect(
+            page.getByRole('region', { name: 'Chats', exact: true }),
+          ).toBeVisible();
+          await expect(composer).toBeHidden();
+          await page
+            .getByRole('button', { name: 'New chat', exact: true })
+            .click();
+          await expect(composer).toBeVisible();
+          await expect(composer).toHaveValue(draft);
+          await expect(composer).toBeFocused();
+        }
+      });
+    }
+  }
+}
+
+for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
+  (historyAge) =>
+    [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ].map((viewport) => ({ viewport, historyAge })),
+)) {
+  test(`profiles Home with ${historyAge === 'mixed' ? 'mixed-age' : 'substantial'} session history at ${viewport.width}px`, async ({
     page,
-    testInfo,
-    'home-history',
-    { sessions: 1000 },
-    async () => {
-      const response = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname ===
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const historyUpdatedAt = Date.parse('2026-12-04T12:00:00.000Z');
+    await page.addInitScript((epoch) => {
+      const nativeDate = Date;
+      const now = () => epoch;
+      globalThis.Date = new Proxy(nativeDate, {
+        apply: () => new nativeDate(epoch).toString(),
+        construct: (target, args, newTarget) =>
+          Reflect.construct(target, args.length ? args : [epoch], newTarget),
+        get: (target, property, receiver) =>
+          property === 'now' ? now : Reflect.get(target, property, receiver),
+      });
+    }, historyUpdatedAt);
+    await installJourneyProfile(page);
+    const historyRefresh: HomeHistoryRefresh = {
+      rowTitle: 'History session 1',
+      failTasks: false,
+    };
+    await mockTaskFirstHome(page, {
+      historyCount: 1000,
+      historyAge,
+      historyUpdatedAt,
+      historyRefresh,
+    });
+    const profileSuffix = historyAge === 'mixed' ? '-mixed-age' : '';
+    const historyWorkload: Record<string, number> = {
+      sessions: 1000,
+      historyUpdatedAt,
+      authoritativeReads: 4,
+    };
+    if (historyAge === 'mixed') {
+      historyWorkload.agedSessions = 996;
+      historyWorkload.oldestAgeDays = 90;
+    }
+    const waitForRefreshReads = (clickTime?: () => Promise<number>) =>
+      Promise.all(
+        [
           '/api/orchestration/sessions/read-model',
+          '/api/tasks',
+          '/api/conversations?limit=100',
+          '/api/environments/ssh/sessions',
+        ].map(async (endpoint) => {
+          const response = await page.waitForResponse(async (response) => {
+            const url = new URL(response.url());
+            const target = new URL(endpoint, url.origin);
+            return (
+              response.request().method() === 'GET' &&
+              url.pathname === target.pathname &&
+              url.search === target.search &&
+              response.ok() &&
+              (!clickTime ||
+                response.request().timing().startTime >= (await clickTime()))
+            );
+          });
+          const payload: unknown = await response.json();
+          expect(payload).toMatchObject({ success: true });
+          return {
+            endpoint,
+            payload,
+            requestStartedAt: response.request().timing().startTime,
+          };
+        }),
       );
-      await page.goto('/');
-      expect((await (await response).json()).data).toHaveLength(1000);
+    const initialReads = waitForRefreshReads();
+    await profileJourney(
+      page,
+      testInfo,
+      `${viewport.width === 1280 ? 'home-history' : 'home-history-mobile'}${profileSuffix}`,
+      historyWorkload,
+      async () => {
+        const response = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+            '/api/orchestration/sessions/read-model',
+        );
+        await page.goto('/');
+        const sessions = (await (await response).json()).data;
+        expect(sessions).toHaveLength(1000);
+        expect(Date.parse(sessions[0].updatedAt)).toBe(historyUpdatedAt);
+        await initialReads;
+        await expect(
+          page.getByRole('form', { name: 'Start work' }),
+        ).toBeVisible();
+        await expect(
+          page.getByText('History session 0', { exact: true }).first(),
+        ).toBeVisible();
+        if (historyAge === 'mixed') {
+          expect(
+            sessions.every(
+              (session: { createdAt: string; updatedAt: string }) =>
+                Date.parse(session.createdAt) <= Date.parse(session.updatedAt),
+            ),
+          ).toBe(true);
+          expect(
+            Date.parse(sessions[0].updatedAt) -
+              Date.parse(sessions[4].updatedAt),
+          ).toBe(8 * 86_400_000);
+          const agedLabel = await page.evaluate((stamp: string) => {
+            const date = new Date(stamp);
+            return new Intl.DateTimeFormat(undefined, {
+              month: 'short',
+              day: 'numeric',
+              ...(date.getFullYear() === new Date().getFullYear()
+                ? {}
+                : { year: 'numeric' as const }),
+            }).format(date);
+          }, sessions[4].updatedAt);
+          await expect(
+            page
+              .locator('.inbox-row')
+              .filter({
+                has: page.getByText('History session 4', { exact: true }),
+              })
+              .first()
+              .locator('.inbox-row__time'),
+          ).toContainText(agedLabel);
+        }
+      },
+    );
+    const initialCorpusPath = testInfo.outputPath(
+      'home-initial-authority-corpus.json',
+    );
+    const initialAuthority = await initialReads;
+    writeFileSync(
+      initialCorpusPath,
+      JSON.stringify(
+        initialAuthority.map(({ endpoint, payload }) => ({
+          endpoint,
+          payload,
+        })),
+      ),
+    );
+    await testInfo.attach('home-initial-authority-corpus', {
+      path: initialCorpusPath,
+      contentType: 'application/json',
+    });
+    const composer = page
+      .getByRole('form', { name: 'Start work' })
+      .getByRole('textbox', { name: 'What would you like done?' });
+    const draft = 'Keep this draft while I browse recent work';
+    await profileJourney(
+      page,
+      testInfo,
+      `${
+        viewport.width === 1280
+          ? 'home-composer-typing'
+          : 'home-composer-typing-mobile'
+      }${profileSuffix}`,
+      { ...historyWorkload, draftCharacters: draft.length },
+      async () => {
+        await composer.click();
+        await composer.pressSequentially(draft);
+        await expect(composer).toHaveValue(draft);
+        await expect(composer).toBeFocused();
+      },
+    );
+    const bounds = await composer.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    await page
+      .getByText('History session 0', { exact: true })
+      .first()
+      .scrollIntoViewIfNeeded();
+    await expect(composer).toBeFocused();
+    await composer.scrollIntoViewIfNeeded();
+    await expect(composer).toHaveValue(draft);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth + 1,
+      ),
+    ).toBe(true);
+    await testInfo.attach('home-history-draft-and-focus', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    const recentWork = page.getByRole('region', {
+      name: 'Recent work',
+      exact: true,
+    });
+    const refresh = recentWork.getByRole('button', {
+      name: 'Refresh recent work',
+      exact: true,
+    });
+    const freshTitle = 'Refreshed history session';
+    await expect(recentWork.getByText(freshTitle, { exact: true })).toHaveCount(
+      0,
+    );
+    await refresh.scrollIntoViewIfNeeded();
+    const observeRefreshClick = () =>
+      refresh.evaluateHandle((element) => {
+        const observation = {
+          clickedAt: Number.POSITIVE_INFINITY,
+          documentTimeOrigin: performance.timeOrigin,
+          documentUrl: location.href,
+        };
+        element.addEventListener(
+          'click',
+          () => {
+            observation.clickedAt = performance.timeOrigin + performance.now();
+          },
+          { capture: true, once: true },
+        );
+        return observation;
+      });
+    const measuredClick = await observeRefreshClick();
+    historyRefresh.rowTitle = freshTitle;
+    historyRefresh.task = {
+      id: 'home-refresh-task',
+      projectId: 'station',
+      title: 'Cached refresh task',
+      description: 'Task retained while its inventory is unavailable',
+      priority: 'normal',
+      status: 'ready',
+      createdBy: 'fixture',
+      createdAt: '2026-07-12T00:00:00Z',
+      updatedAt: '2026-07-13T00:00:00Z',
+    };
+    const refreshedAuthority: {
+      endpoint: string;
+      payload: unknown;
+      requestStartedAt: number;
+    }[] = [];
+    await profileJourney(
+      page,
+      testInfo,
+      `${viewport.width === 1280 ? 'home-refresh' : 'home-refresh-mobile'}${profileSuffix}`,
+      { ...historyWorkload, tasks: 1, authoritativeReads: 4 },
+      async () => {
+        const refreshedReads = waitForRefreshReads(() =>
+          measuredClick.evaluate((observation) => observation.clickedAt),
+        );
+        await refresh.click();
+        refreshedAuthority.push(...(await refreshedReads));
+        await expect(
+          recentWork.getByText(freshTitle, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          recentWork.getByText('History session 1', { exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          recentWork.getByText('Cached refresh task', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          recentWork.getByText('Updated', { exact: true }),
+        ).toBeVisible();
+        await expect(composer).toHaveValue(draft);
+        await expect(refresh).toBeFocused();
+      },
+    );
+    const refreshedCorpusPath = testInfo.outputPath(
+      'home-refreshed-authority-corpus.json',
+    );
+    writeFileSync(
+      refreshedCorpusPath,
+      JSON.stringify(
+        refreshedAuthority.map(({ endpoint, payload }) => ({
+          endpoint,
+          payload,
+        })),
+      ),
+    );
+    await testInfo.attach('home-refreshed-authority-corpus', {
+      path: refreshedCorpusPath,
+      contentType: 'application/json',
+    });
+    const refreshClock = await measuredClick.evaluate((observation) => ({
+      ...observation,
+      completedDocumentTimeOrigin: performance.timeOrigin,
+      completedDocumentUrl: location.href,
+      completedAt: performance.timeOrigin + performance.now(),
+      fixedDateNow: Date.now(),
+    }));
+    const refreshTimingPath = testInfo.outputPath(
+      'home-refresh-request-timing.json',
+    );
+    writeFileSync(
+      refreshTimingPath,
+      JSON.stringify({
+        ...refreshClock,
+        initialReads: initialAuthority.map(
+          ({ endpoint, requestStartedAt }) => ({
+            endpoint,
+            requestStartedAt,
+          }),
+        ),
+        refreshedReads: refreshedAuthority.map(
+          ({ endpoint, requestStartedAt }) => ({ endpoint, requestStartedAt }),
+        ),
+      }),
+    );
+    await testInfo.attach('home-refresh-request-timing', {
+      path: refreshTimingPath,
+      contentType: 'application/json',
+    });
+    expect(refreshClock.fixedDateNow).toBe(historyUpdatedAt);
+    await measuredClick.dispose();
+    historyRefresh.failTasks = true;
+    let releaseTaskResponse = () => {};
+    historyRefresh.taskResponse = new Promise<void>((resolve) => {
+      releaseTaskResponse = resolve;
+    });
+    const pendingTaskRead = page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        request.method() === 'GET' &&
+        url.pathname === '/api/tasks' &&
+        url.search === ''
+      );
+    });
+    const failedRead = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/tasks' &&
+        response.status() === 503,
+    );
+    await refresh.click();
+    await pendingTaskRead;
+    try {
       await expect(
-        page.getByRole('form', { name: 'Start work' }),
+        recentWork.getByText('Refreshing recent work…', { exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByText('History session 0', { exact: true }).first(),
+        recentWork.getByText(freshTitle, { exact: true }),
       ).toBeVisible();
-    },
-  );
-});
+      await expect(
+        recentWork.getByText('Cached refresh task', { exact: true }),
+      ).toBeVisible();
+      await expect(composer).toHaveValue(draft);
+    } finally {
+      releaseTaskResponse();
+    }
+    await failedRead;
+    await expect(
+      recentWork.getByText('Couldn’t refresh', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      recentWork.getByText(freshTitle, { exact: true }),
+    ).toBeVisible();
+    await expect(composer).toHaveValue(draft);
+    await expect(
+      recentWork.getByText('Cached refresh task', { exact: true }),
+    ).toBeVisible();
+    historyRefresh.failTasks = false;
+    historyRefresh.taskResponse = undefined;
+    historyRefresh.rowTitle = 'Recovered history session';
+    const recoveredClick = await observeRefreshClick();
+    const recoveredReads = waitForRefreshReads(() =>
+      recoveredClick.evaluate((observation) => observation.clickedAt),
+    );
+    await refresh.click();
+    await recoveredReads;
+    await recoveredClick.dispose();
+    await expect(
+      recentWork.getByText('Recovered history session', { exact: true }),
+    ).toBeVisible();
+    await expect(recentWork.getByText(freshTitle, { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(
+      recentWork.getByText('Updated', { exact: true }),
+    ).toBeVisible();
+    await expect(composer).toHaveValue(draft);
+    await expect(refresh).toBeFocused();
+  });
+}

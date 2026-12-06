@@ -1,3 +1,4 @@
+import { createHash, webcrypto } from 'node:crypto';
 /**
  * @vitest-environment jsdom
  */
@@ -24,6 +25,7 @@ import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useServerEventsListener } from '../hooks/useServerEventsListener';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
+import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 const serverEventsMount = vi.hoisted(() => vi.fn(() => null));
 // Connection authority is exercised by station-connection-registry.test.tsx;
@@ -41,14 +43,13 @@ vi.mock('../hooks/OutboundQueueFlushMount', () => ({
   OutboundQueueFlushMount: () => null,
 }));
 
-vi.mock('../components/chat/TaskShapingComposer', () => ({
+vi.mock('../components/chat/DeferredTaskShapingHost', () => ({
   TaskShapingHost: () => null,
 }));
 
 vi.mock('../contexts/open-chats-store', () => ({
   openChatsStore: {
     focus: vi.fn(),
-    openCollection: vi.fn(),
     registerNavigation: ({ focus }: any) => {
       openChatsStore.focus = focus;
       return vi.fn();
@@ -187,7 +188,21 @@ vi.mock('@kontourai/station-sdk', () => ({
   useQueryClient: () => ({ invalidateQueries }),
   DevicePairingRequiredError: class DevicePairingRequiredError extends Error {},
   unsubscribePushNotifications,
-  fetchVapidPublicKey: vi.fn().mockResolvedValue('AQAB'),
+  fetchWebPushRegistration: async () => ({
+    publicKey: 'AQAB',
+    registration: {
+      status: 'paired',
+      fingerprint: createHash('sha256')
+        .update(
+          JSON.stringify([
+            'https://push.test/home-subscription',
+            'p-home',
+            'a-home',
+          ]),
+        )
+        .digest('hex'),
+    },
+  }),
   subscribePushNotifications: vi.fn(),
   // App raises OS alerts for blocking requests (#1912); this route's subject
   // is navigation, so an empty notification list keeps it silent.
@@ -348,7 +363,6 @@ function ChatLayoutController() {
   useEffect(() => {
     const unregister = openChatsStore.registerNavigation({
       focus: () => chatControllerAction('fullscreen:focus'),
-      openCollection: vi.fn(),
     });
     const onNewChat = () => chatControllerAction('fullscreen:new');
     window.addEventListener('station:open-new-chat', onNewChat);
@@ -364,7 +378,6 @@ function AmbientChatControllerStub() {
   useEffect(() => {
     const unregister = openChatsStore.registerNavigation({
       focus: () => chatControllerAction('dock:focus'),
-      openCollection: vi.fn(),
     });
     const onNewChat = () => chatControllerAction('dock:new');
     window.addEventListener('station:open-new-chat', onNewChat);
@@ -401,9 +414,9 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       renderChatPane: (...args: never[]) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
-      return model?.regions[regionId].panes.includes('chat') ? (
-        <>{renderChatPane()}</>
-      ) : null;
+      return model?.regions[regionId].panes.includes('chat')
+        ? renderChatPane()
+        : null;
     },
   };
 });
@@ -415,11 +428,6 @@ vi.mock('../components/CommandPalette', () => ({
 // #928 C2a: the Activity shell is what `main` renders when Activity occupies
 // it. Stubbed: its content (the sessions surface) is not this route's
 // subject; WHICH shell the outlet mounts, and with which region, is.
-vi.mock('../app-shell/ActivityRegionShell', () => ({
-  ActivityRegionShell: ({ regionId }: { regionId: string }) => (
-    <div data-testid="activity-region-shell">{regionId}</div>
-  ),
-}));
 vi.mock('../components/header/Header', () => ({
   Header: () => <header>Workspace toolbar</header>,
 }));
@@ -450,7 +458,6 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgent: () => null,
   useAgents: () => [],
   useAgentsLoaded: () => true,
-  useAgentsSettled: () => true,
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: homeConnection.apiBase }),
@@ -632,6 +639,10 @@ describe('App home route resolution', () => {
     );
     const subscription = {
       endpoint: 'https://push.test/home-subscription',
+      toJSON: () => ({
+        endpoint: 'https://push.test/home-subscription',
+        keys: { p256dh: 'p-home', auth: 'a-home' },
+      }),
       options: {
         userVisibleOnly: true,
         applicationServerKey: new Uint8Array([1, 0, 1]).buffer,
@@ -645,6 +656,11 @@ describe('App home route resolution', () => {
     const registration = {
       pushManager: { getSubscription: async () => current },
     };
+    const cryptoDescriptor = Object.getOwnPropertyDescriptor(window, 'crypto');
+    Object.defineProperty(window, 'crypto', {
+      configurable: true,
+      value: webcrypto,
+    });
     const requestPermission = vi.fn();
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
@@ -674,9 +690,16 @@ describe('App home route resolution', () => {
       await waitFor(() =>
         expect(subscription.unsubscribe).toHaveBeenCalledOnce(),
       );
-      expect(unsubscribePushNotifications).toHaveBeenCalledWith(
-        subscription.endpoint,
-        homeConnection.apiBase,
+      await waitFor(() =>
+        expect(unsubscribePushNotifications).toHaveBeenCalledWith(
+          subscription.endpoint,
+          homeConnection.apiBase,
+          {
+            requestScope: expect.objectContaining({
+              authorityKey: 'app-home-route:test-authority',
+            }),
+          },
+        ),
       );
       expect(requestPermission).not.toHaveBeenCalled();
     } finally {
@@ -687,6 +710,7 @@ describe('App home route resolution', () => {
         [navigator, 'serviceWorker', workerDescriptor],
         [window, 'PushManager', pushDescriptor],
         [window, 'Notification', notificationDescriptor],
+        [window, 'crypto', cryptoDescriptor],
       ] as const) {
         if (descriptor) Object.defineProperty(target, key, descriptor);
         else Reflect.deleteProperty(target, key);
@@ -953,9 +977,7 @@ describe('App home route resolution', () => {
 
       // jsdom runs a traversal as two chained 0ms tasks; these are task
       // turns that let one land, not a wait for time to pass.
-      for (let turn = 0; turn < 4; turn += 1) {
-        await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-      }
+      await flushHistoryTraversals();
       expect(landed).toEqual([]);
       expect(window.location.pathname).toBe('/');
     } finally {
@@ -1372,7 +1394,7 @@ describe('App home route resolution', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['projects'] });
   });
 
-  test('with Activity in main, / renders the Activity shell for main and not Home', async () => {
+  test('a retired Activity occupant in main renders Home', async () => {
     hooks.projects = {
       data: [{ slug: 'dev' }],
       isLoading: false,
@@ -1394,11 +1416,8 @@ describe('App home route resolution', () => {
     render(<App />);
     await act(async () => undefined);
 
-    const shell = await screen.findByTestId('activity-region-shell');
-    expect(shell.textContent).toBe('main');
-    expect(shell.closest('main#station-main')).not.toBeNull();
-    expect(screen.queryByTestId('app-view-content')).toBeNull();
-    expect(screen.queryByRole('status', { name: /loading/i })).toBeNull();
+    const body = await screen.findByTestId('app-view-content');
+    expect(body.closest('main#station-main')).not.toBeNull();
   });
 
   test('a main occupant with no registered shell (a retired id) renders Home, not a blank outlet', async () => {
@@ -1434,7 +1453,7 @@ describe('App home route resolution', () => {
   });
 
   test('a routed view renders on another route while main keeps its occupant', async () => {
-    window.history.replaceState({}, '', '/plugins');
+    window.history.replaceState({}, '', '/apps/library');
     hooks.projects = {
       data: [{ slug: 'dev' }],
       isLoading: false,
@@ -1459,7 +1478,7 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     expect(screen.getByTestId('app-view-content').textContent).toBe(
-      '{"type":"plugins"}',
+      '{"type":"apps","tab":"library"}',
     );
     expect(screen.queryByTestId('activity-region-shell')).toBeNull();
     // Ignored, not cleared: App writes nothing to the model on a route change.
@@ -1472,8 +1491,7 @@ describe('App home route resolution', () => {
       window.history.pushState({}, '', '/');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    expect(await screen.findByTestId('activity-region-shell')).toBeTruthy();
-    expect(screen.queryByTestId('app-view-content')).toBeNull();
+    expect(await screen.findByTestId('app-view-content')).toBeTruthy();
   });
 
   /**
@@ -1843,11 +1861,11 @@ describe('App navigation is urgent, so a slow route reveals its placeholder', ()
   });
 
   test('back/forward: App’s popstate listener replaces the departing route', async () => {
-    window.history.replaceState({}, '', '/plugins');
+    window.history.replaceState({}, '', '/apps/library');
     render(<App />);
     await act(async () => undefined);
     expect(screen.getByTestId('app-view-content').textContent).toBe(
-      '{"type":"plugins"}',
+      '{"type":"apps","tab":"library"}',
     );
 
     // The real path: App listens for popstate and calls setCurrentView itself.
@@ -1861,11 +1879,11 @@ describe('App navigation is urgent, so a slow route reveals its placeholder', ()
   });
 
   test('a click through navigateToView does the same', async () => {
-    window.history.replaceState({}, '', '/plugins');
+    window.history.replaceState({}, '', '/apps/library');
     render(<App />);
     await act(async () => undefined);
     expect(screen.getByTestId('app-view-content').textContent).toBe(
-      '{"type":"plugins"}',
+      '{"type":"apps","tab":"library"}',
     );
 
     // The other real path: a view calls `onNavigate`, which is App's

@@ -64,6 +64,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     useStopProviderTaskMutation(...args),
 }));
 
+import { ChildChatContext } from '../../components/chat-dock/ChildChatNavigationContext';
+import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
+import { ConversationConnectionProvider } from '../../components/conversation/ConversationConnectionContext';
 import { AgentsWorkspacePane } from '../AgentsWorkspacePane';
 
 function entry(overrides: Partial<BackgroundTaskEntry> = {}) {
@@ -108,9 +111,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 test('the pane lists the ACTIVE chat’s running and finished work', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
   mount({
     running: [entry()],
     finished: [
@@ -123,12 +128,16 @@ test('the pane lists the ACTIVE chat’s running and finished work', () => {
     'chat-1',
     'http://station.test',
   );
-  expect(screen.getByText('Running (1)')).toBeTruthy();
-  expect(screen.getByText('Finished (1)')).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Running · 1 agent' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Finished · 1 agent' }),
+  ).toBeTruthy();
   expect(screen.getByText('Investigate flaky test')).toBeTruthy();
   expect(screen.getByText('Rebuild index')).toBeTruthy();
   // Elapsed comes from `startedAt`, which IS carried.
-  expect(screen.getByText(/Agent · 1:0\d/)).toBeTruthy();
+  expect(screen.getByText('Agent · 1m 5s')).toBeTruthy();
 });
 
 test('no chat shows every conversation’s work; an empty chat says so rather than showing zeroes', () => {
@@ -155,10 +164,15 @@ test('a task the provider reported no tokens for shows no token clause', () => {
   useOrchestrationSessionQuery.mockReturnValue({
     data: { events: [] },
   });
-  const { container } = mount({
+  // A delegate row opens its chat on this Station; on a peer it cannot, so
+  // it expands onto its usage instead.
+  useChatBackgroundTasks.mockReturnValue({
     running: [entry({ delegateThreadId: 'delegate-1' })],
     finished: [],
   });
+  const { container } = render(
+    <AgentsWorkspacePane station={conversationConnection('relay')} />,
+  );
   fireEvent.click(screen.getByRole('button', { expanded: false }));
   // The two zeroes are not the same zero. Tool uses are counted by Station
   // from `tool.completed`, so zero there is a measurement and prints;
@@ -192,12 +206,56 @@ test('a running delegate can be stopped; a provider task with no session thread 
   expect(screen.getAllByText('Stop')).toHaveLength(1);
 });
 
-test('opening a delegate’s transcript reveals it on Activity', () => {
-  mount({ running: [entry({ delegateThreadId: 'delegate-1' })], finished: [] });
-  screen.getByText('View transcript').click();
-  expect(showSurface).toHaveBeenCalledWith('activity', {
+test('tapping a delegate opens its chat; the row is not a disclosure', () => {
+  mount({
+    running: [
+      entry({
+        delegateThreadId: 'delegate-1',
+        stop: { kind: 'delegate-interrupt' },
+      }),
+    ],
+    finished: [],
+  });
+  const open = screen.getByRole('button', {
+    name: 'Open Investigate flaky test',
+  });
+  expect(open.hasAttribute('aria-expanded')).toBe(false);
+  // The row is the way in; its Stop stays.
+  expect(screen.queryByText('Open chat')).toBeNull();
+  expect(screen.getByText('Stop')).toBeTruthy();
+  fireEvent.click(open);
+  expect(showSurface).toHaveBeenCalledWith('chat', {
     session: 'delegate-1',
   });
+});
+
+test('inside a chat, tapping a delegate opens it over that chat', () => {
+  const openChild = vi.fn();
+  useChatBackgroundTasks.mockReturnValue({
+    running: [entry({ delegateThreadId: 'delegate-1' })],
+    finished: [],
+  });
+  const connection = { apiBase: 'http://station.test' };
+  render(
+    <ChildChatContext.Provider value={openChild}>
+      <ConversationConnectionProvider value={connection}>
+        <AgentsWorkspacePane />
+      </ConversationConnectionProvider>
+    </ChildChatContext.Provider>,
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Open Investigate flaky test' }),
+  );
+  expect(openChild).toHaveBeenCalledWith(
+    expect.objectContaining({
+      threadId: 'delegate-1',
+      title: 'Investigate flaky test',
+      running: true,
+      connection,
+    }),
+  );
+  expect(openChild.mock.calls[0]?.[0]).not.toHaveProperty('childId');
+  expect(showSurface).not.toHaveBeenCalled();
 });
 
 vi.mock('../../hooks/useActiveStationName', () => ({

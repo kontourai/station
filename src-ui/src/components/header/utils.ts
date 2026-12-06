@@ -15,91 +15,112 @@ interface HeaderBreadcrumb {
   section?: string;
   /** The view a section crumb navigates "up" to when clicked. */
   sectionRoot?: NavigationView;
+  /**
+   * The Customize item the page belongs to ("Engines"), after the section. It
+   * links to the item's list from a page under it, and is plain text on the
+   * list itself.
+   */
+  item?: { label: string; view?: NavigationView };
+  /** A page under the item that has a name of its own ("Add engine"). */
+  leaf?: string;
 }
 
 export function getHelpPrompts(view?: NavigationView): HeaderHelpPrompt[] {
-  const generic = [
+  const common = [
     {
-      label: 'What can you do?',
-      prompt: 'What can you help me with? List your capabilities.',
+      label: 'What needs my attention?',
+      prompt:
+        'Use list_active_work to summarize work visible to this conversation, what is waiting on me, and recorded blockers. State the scope and any gaps.',
     },
     {
-      label: 'System health check',
+      label: 'Check my Station',
       prompt:
-        'Run a system health check and tell me if anything needs attention.',
+        'Use system_status to check my Station and explain reported problems. Identify unavailable checks.',
     },
   ];
-
-  if (!view) return generic;
-
-  const contextual: HeaderHelpPrompt[] = [];
-
-  switch (view.type) {
+  const projectSlug = getHeaderBreadcrumb(
+    view ?? { type: 'home' },
+  )?.projectSlug;
+  if (projectSlug)
+    return [
+      {
+        label: 'What is happening in this project?',
+        prompt: `Use list_active_work and read_conversation to summarize work visible to this conversation. Report whether its scope includes project ${JSON.stringify(projectSlug)}; do not imply a Station-wide inventory.`,
+      },
+      ...common,
+    ];
+  switch (view?.type) {
     case 'agents':
-      contextual.push(
+      return [
         {
-          label: 'Create an agent for me',
-          prompt: 'Help me create a new agent. Ask me what I need it to do.',
-        },
-        {
-          label: 'What skills should I add?',
+          label: 'Which agents have I configured?',
           prompt:
-            'List available skills and recommend which ones to install based on common use cases.',
+            'Use list_agents and get_agent to summarize my configured agents, their engines and instructions.',
         },
-      );
-      break;
+        ...common,
+      ];
     case 'connections-tools':
-      contextual.push(
+      return [
         {
-          label: 'Add an MCP server',
+          label: 'Which tool connections are configured?',
           prompt:
-            'Help me add a new MCP tool server. What popular ones are available?',
+            'Use list_integrations and get_integration to summarize my tool connections and any reported setup problems.',
         },
-        {
-          label: 'Browse the registry',
-          prompt:
-            'List available integrations from the registry and help me pick ones to install.',
-        },
-      );
-      break;
-    case 'guidance':
-      contextual.push({
-        label: 'Install recommended skills',
-        prompt:
-          'What skills are available in the registry? Recommend the most useful ones and install them.',
-      });
-      break;
-    case 'schedule':
-      contextual.push({
-        label: 'Set up an automation',
-        prompt:
-          'Help me set up an automation. Ask me what I want to run and when.',
-      });
-      break;
+        ...common,
+      ];
+    case 'customize':
     case 'connections-models':
-      contextual.push({
-        label: 'Add a model connection',
-        prompt: 'Help me set up a new model connection.',
-      });
-      break;
+    case 'connections-subscription':
+      return [
+        {
+          label: 'Check my providers',
+          prompt:
+            'Use list_providers and system_status to check my providers. Which need attention, and why?',
+        },
+        ...common,
+      ];
+    case 'guidance':
+      return [
+        {
+          label: 'Which skills are installed?',
+          prompt:
+            'Use list_skills to summarize my installed skills and what each helps me do.',
+        },
+        ...common,
+      ];
+    case 'schedule':
+      return [
+        {
+          label: 'What happened to my automations?',
+          prompt:
+            'Use list_jobs and get_job_logs to summarize my automations and their latest outcomes, failures and missing receipts.',
+        },
+        ...common,
+      ];
+    default:
+      return common;
   }
-
-  return [...contextual, ...generic];
 }
 
 /** Display label for a standalone section view, or null if it has none. */
 function sectionLabel(view: NavigationView): string | null {
   const t = view.type;
   if (t.startsWith('agent')) return 'Agents';
-  if (t.startsWith('connections')) return 'Connections';
+  if (t === 'connections-computers') return 'Computers';
+  if (t === 'station') return 'This Station';
+  if (t === 'customize' || t.startsWith('connections')) return 'Customize';
   switch (t) {
-    case 'plugins':
-      return 'Plugins';
+    case 'apps':
+      return 'Apps';
+    // A catalogue page's section is the place it is entered from.
     case 'registry':
-      return 'Registry';
+      return view.tab === 'skills' || view.tab === 'integrations'
+        ? 'Customize'
+        : 'Apps';
     case 'developer':
       return 'Developer';
     case 'schedule':
+    case 'automation':
       return 'Automations';
     case 'settings':
       return 'Settings';
@@ -118,8 +139,65 @@ function sectionLabel(view: NavigationView): string | null {
 function sectionRootView(view: NavigationView): NavigationView {
   const t = view.type;
   if (t.startsWith('agent')) return { type: 'agents' };
-  if (t.startsWith('connections')) return { type: 'connections' };
+  if (t === 'connections-computers') return view;
+  if (t === 'station') return { type: 'station', section: 'overview' };
+  if (t === 'automation') return { type: 'schedule' };
+  if (t.startsWith('connections')) return { type: 'customize' };
+  if (t === 'registry')
+    return view.tab === 'skills' || view.tab === 'integrations'
+      ? { type: 'customize' }
+      : { type: 'apps', tab: 'discover' };
   return view;
+}
+
+/**
+ * The Customize item a view belongs to, and the view of its list when the page
+ * is under it. The list itself has no view: it is where the person is.
+ */
+function customizeItem(
+  view: NavigationView,
+): Pick<HeaderBreadcrumb, 'item' | 'leaf'> {
+  switch (view.type) {
+    case 'connections-engines':
+      return { item: { label: 'Engines' } };
+    case 'connections-engine-edit':
+      return view.id === 'new'
+        ? {
+            item: {
+              label: 'Engines',
+              view: { type: 'connections-engines' },
+            },
+            leaf: 'Add an engine',
+          }
+        : {
+            item: {
+              label: 'Engines',
+              view: { type: 'connections-engines' },
+            },
+          };
+    case 'connections-engine-new':
+      return {
+        item: { label: 'Engines', view: { type: 'connections-engines' } },
+        leaf: 'Add an engine',
+      };
+    case 'connections-models':
+      return { item: { label: 'Providers' } };
+    case 'connections-model-edit':
+    case 'connections-subscription':
+      return {
+        item: { label: 'Providers', view: { type: 'connections-models' } },
+      };
+    case 'connections-tools':
+      return { item: { label: 'Tools' } };
+    case 'connections-tool-edit':
+      return {
+        item: { label: 'Tools', view: { type: 'connections-tools' } },
+      };
+    case 'connections-knowledge':
+      return { item: { label: 'Knowledge' } };
+    default:
+      return {};
+  }
 }
 
 export function getHeaderBreadcrumb(
@@ -144,7 +222,13 @@ export function getHeaderBreadcrumb(
       return { projectSlug: view.slug };
     default: {
       const section = sectionLabel(view);
-      return section ? { section, sectionRoot: sectionRootView(view) } : null;
+      return section
+        ? {
+            section,
+            sectionRoot: sectionRootView(view),
+            ...customizeItem(view),
+          }
+        : null;
     }
   }
 }

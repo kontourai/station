@@ -7,7 +7,15 @@
  * Web Locks are stubbed so the first renderer reads as gone.
  */
 import type { TurnDeliveryOutcome } from '@kontourai/station-contracts/orchestration';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import type {
   OutboundDispatchTurn,
   OutboundQueueStorage,
@@ -150,6 +158,25 @@ describe('live outbox rows survive a killed app and settle by the delivery looku
     await expect(
       queue.outboundDispatch.check(intent.clientTurnId, lookup),
     ).rejects.toThrow('conversation is unavailable');
+  });
+
+  it('a lookup its caller paused is not one of the three failures that park the message', async () => {
+    const queue = await killedMidSend();
+    const paused = vi.fn(async () => {
+      throw new queue.OutboundLookupPausedError();
+    });
+    for (let attempt = 0; attempt < 4; attempt++)
+      expect(await queue.outboundDispatch.reconcile(paused)).toEqual({
+        received: 0,
+        lookupFailed: 0,
+      });
+    expect(paused).toHaveBeenCalledTimes(4);
+    const [row] = await queue.outboundDispatch.snapshot();
+    expect(row).toMatchObject({ status: 'invoking', awaitingLookup: true });
+    expect(row?.deliveryLookupFailures).toBeUndefined();
+    // Still the lookup's to settle once it can be asked.
+    await queue.outboundDispatch.reconcile(lookupAnswering('started'));
+    expect(await queue.outboundDispatch.snapshot()).toEqual([]);
   });
 
   it('manual delivery refresh never releases an automatic resend of an unanswered request', async () => {
@@ -792,7 +819,57 @@ describe('live outbox rows survive a killed app and settle by the delivery looku
       (await queue.outboundDispatch.snapshot()).map((row) => row.status),
     ).toEqual(['may-have-started']);
 
+    for (const afterUpdate of [false, true]) {
+      storage.updateWithRetired = async (updater) => {
+        if (afterUpdate)
+          updater(value, otherKeys.get('station-outbound-retired-v1'));
+        throw new Error('Storage unavailable');
+      };
+      const notified = vi.fn();
+      const unsubscribeFailure = queue.outboundDispatch.subscribe(notified);
+      try {
+        await expect(
+          queue.outboundDispatch.dismissUnconfirmed('unconfirmed-2'),
+        ).rejects.toThrow('Storage unavailable');
+      } finally {
+        delete storage.updateWithRetired;
+        unsubscribeFailure();
+      }
+      expect(notified).not.toHaveBeenCalled();
+      expect(await queue.outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          status: 'may-have-started',
+          liveInFlight: true,
+        }),
+      ]);
+      await expect(
+        queue.outboundDispatch.beginLive({
+          ...intent,
+          clientTurnId: 'unconfirmed-2',
+        }),
+      ).rejects.toMatchObject({ name: 'OutboundRowInFlightError' });
+    }
+
+    let notificationRetry: Promise<unknown> | undefined;
+    const unsubscribe = queue.outboundDispatch.subscribe(() => {
+      notificationRetry ??= queue.outboundDispatch
+        .beginLive({
+          ...intent,
+          clientTurnId: 'unconfirmed-2',
+        })
+        .then(
+          () => 'unexpected send',
+          (error: unknown) => error,
+        );
+    });
+    onTestFinished(unsubscribe);
     await queue.outboundDispatch.dismissUnconfirmed('unconfirmed-2');
+    unsubscribe();
+    expect(notificationRetry).toBeDefined();
+    await expect(notificationRetry).resolves.toMatchObject({
+      name: 'OutboundKeyRetiredError',
+      reason: 'discarded',
+    });
 
     expect(await queue.outboundDispatch.snapshot()).toEqual([]);
     // Retired with it: no window can send it again, or queue it again.
@@ -971,6 +1048,95 @@ describe('live outbox rows survive a killed app and settle by the delivery looku
     expect(await later.outboundDispatch.snapshot()).toEqual([]);
   });
 
+  it.each([false, true])(
+    'a duplicate live claim cannot replace an unresolved send (concurrent: %s)',
+    async (concurrent) => {
+      const queue = await freshRenderer();
+      const first = queue.outboundDispatch.beginLive(intent);
+      if (!concurrent) await first;
+      const attempts = await Promise.allSettled([
+        first,
+        queue.outboundDispatch.beginLive(intent),
+      ]);
+      expect(
+        attempts.filter((attempt) => attempt.status === 'fulfilled'),
+      ).toHaveLength(1);
+      expect(
+        attempts.filter((attempt) => attempt.status === 'rejected'),
+      ).toEqual([
+        expect.objectContaining({
+          reason: expect.objectContaining({ name: 'OutboundRowInFlightError' }),
+        }),
+      ]);
+      expect(await queue.outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          clientTurnId: intent.clientTurnId,
+          attempts: 1,
+          status: 'invoking',
+          liveInFlight: true,
+        }),
+      ]);
+      kill();
+      const reloaded = await freshRenderer();
+      const lookup = lookupAnswering('started');
+      await reloaded.outboundDispatch.reconcile(lookup);
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(lookup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientTurnId: intent.clientTurnId,
+          content: intent.content,
+        }),
+      );
+      expect(await reloaded.outboundDispatch.snapshot()).toEqual([]);
+    },
+  );
+
+  it('an abandoned handle cannot release another send while its claim is being acquired', async () => {
+    const queue = await freshRenderer();
+    const abandoned = await queue.outboundDispatch.beginLive(intent);
+    const failedCleanup = vi
+      .spyOn(storage, 'updateItem')
+      .mockRejectedValueOnce(new Error('Storage write failed'));
+    await abandoned.refused();
+    failedCleanup.mockRestore();
+    let releaseStorage!: () => void;
+    const storageReady = new Promise<void>((resolve) => {
+      releaseStorage = resolve;
+    });
+    let signalStorage!: () => void;
+    const storageEntered = new Promise<void>((resolve) => {
+      signalStorage = resolve;
+    });
+    const updateItem = storage.updateItem!;
+    const storageWrite = vi
+      .spyOn(storage, 'updateItem')
+      .mockImplementationOnce(async (key, updater) => {
+        signalStorage();
+        await storageReady;
+        return updateItem(key, updater);
+      });
+    const acquiring = queue.outboundDispatch.beginLive(intent);
+    onTestFinished(async () => {
+      releaseStorage();
+      storageWrite.mockRestore();
+      await acquiring;
+    });
+    await storageEntered;
+    await abandoned.hold();
+    await expect(
+      queue.outboundDispatch.beginLive(intent),
+    ).rejects.toMatchObject({
+      name: 'OutboundRowInFlightError',
+    });
+    releaseStorage();
+    const current = await acquiring;
+    expect(await queue.outboundDispatch.snapshot()).toEqual([
+      expect.objectContaining({ status: 'invoking', liveInFlight: true }),
+    ]);
+    await current.accepted();
+    expect(await queue.outboundDispatch.snapshot()).toEqual([]);
+  });
+
   it.each(['refused', 'accepted'] as const)(
     'an earlier attempt settling %s after the same key was adopted preserves the key outcome',
     async (outcome) => {
@@ -979,9 +1145,37 @@ describe('live outbox rows survive a killed app and settle by the delivery looku
         ...intent,
         clientTurnId: 'retried',
       });
+      const failedCleanup = vi
+        .spyOn(storage, 'updateItem')
+        .mockRejectedValueOnce(new Error('Storage write failed'));
+      try {
+        await lateAttempt.refused();
+      } finally {
+        failedCleanup.mockRestore();
+      }
+      const [abandoned] = await queue.outboundDispatch.snapshot();
+      expect(abandoned).toMatchObject({
+        clientTurnId: 'retried',
+        status: 'invoking',
+        attempts: 1,
+      });
+      expect(abandoned.liveInFlight).not.toBe(true);
+      expect(value).toMatchObject({
+        turns: [expect.objectContaining({ claimedAt: Date.now() })],
+      });
       const retry = await queue.outboundDispatch.beginLive({
         ...intent,
         clientTurnId: 'retried',
+      });
+      const [adoptedBeforeSettlement] = await queue.outboundDispatch.snapshot();
+      expect(adoptedBeforeSettlement).toMatchObject({
+        clientTurnId: 'retried',
+        status: 'invoking',
+        attempts: 2,
+        liveInFlight: true,
+      });
+      expect(value).toMatchObject({
+        turns: [expect.objectContaining({ claimedAt: Date.now() + 1 })],
       });
       await lateAttempt[outcome]();
       if (outcome === 'refused') {
@@ -1294,6 +1488,25 @@ describe('the queue and its retired list are written together', () => {
     expect(fake.puts).toEqual([]);
   });
 
+  it('an updater that returns the record it was given puts nothing', async () => {
+    const { updateRecordAndRetired } = await import('../lib/outboundQueue');
+    const fake = fakeObjectStore({
+      [QUEUE_KEY]: { turns: ['row'] },
+      'station-outbound-retired-v1': ['old'],
+    });
+    const done = updateRecordAndRetired(
+      fake.objectStore,
+      (record, retired) => ({
+        record,
+        retired,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fake.commit();
+    await done;
+    expect(fake.puts).toEqual([]);
+  });
+
   it('a retired list that cannot be stored aborts the transaction, so the record is not kept alone', async () => {
     const { updateRecordAndRetired } = await import('../lib/outboundQueue');
     const fake = fakeObjectStore(
@@ -1340,6 +1553,44 @@ describe('the queue and its retired list are written together', () => {
     await expect(
       queue.outboundDispatch.beginLive({ ...intent, clientTurnId: 'atomic-1' }),
     ).rejects.toMatchObject({ reason: 'accepted' });
+  });
+
+  it('reading the outbox writes nothing when the read changed nothing', async () => {
+    stubLocks();
+    vi.resetModules();
+    const queue = await import('../lib/outboundQueue');
+    let record: unknown;
+    let retired: unknown;
+    let recordWrites = 0;
+    const separateWrite = async () => {
+      throw new Error('a separate write was made');
+    };
+    queue._setOutboundQueueStorage(
+      {
+        getItem: async (key) => (key === QUEUE_KEY ? record : retired),
+        setItem: separateWrite,
+        updateItem: separateWrite,
+        // As the production transaction does: a record handed back untouched
+        // is not put again.
+        updateWithRetired: async (updater) => {
+          const next = updater(record, retired);
+          if (next.record !== record) recordWrites += 1;
+          record = next.record;
+          retired = next.retired;
+        },
+      },
+      { get: async () => retired, set: separateWrite },
+    );
+    await queue.outboundDispatch.beginLive({
+      ...intent,
+      clientTurnId: 'read-only-1',
+    });
+    expect(recordWrites).toBe(1);
+    const stored = record;
+    expect(await queue.outboundDispatch.open()).toHaveLength(1);
+    expect(await queue.outboundDispatch.snapshot()).toHaveLength(1);
+    expect(recordWrites).toBe(1);
+    expect(record).toBe(stored);
   });
 
   it('the production IndexedDB storage writes a delivery and its retired key in one transaction', async () => {

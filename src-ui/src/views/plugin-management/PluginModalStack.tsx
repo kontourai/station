@@ -6,10 +6,12 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { InstallPluginModal } from './InstallPluginModal';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
 import { InstallPreviewModal } from './InstallPreviewModal';
 import { LayoutAssignmentModal } from './LayoutAssignmentModal';
+import { RemovePluginModal } from './RemovePluginModal';
 import type { PluginMessage, PreviewData, ReinstallFromSource } from './types';
 
 export function PluginModalStack({
@@ -99,6 +101,7 @@ export function PluginModalStack({
   onCreateProject: () => Promise<void>;
   onAddToProjects: () => Promise<void>;
 }) {
+  useDecisionSurface('plugin-update-confirm', updateConfirm !== null);
   // #1131: rendered where `PluginManagementView` places it — a plain sibling
   // of `SplitPaneLayout`, inside the route frame `PageFrame` marks `inert`
   // while that layout's mobile detail sheet is open (PageFrame.tsx). The
@@ -189,45 +192,13 @@ export function PluginModalStack({
       )}
 
       {removeConfirm && (
-        <ResponsiveDialogSurface
-          layer="dialog"
-          onClose={onCancelRemove}
-          ariaLabelledBy="remove-plugin-title"
-          overlayClassName="plugins__confirm-overlay"
-          panelClassName="plugins__confirm"
-        >
-          <h3 id="remove-plugin-title">Remove Plugin</h3>
-          <p>
-            Remove &ldquo;{removeConfirm}&rdquo; from Station?
-            {removalRetainsData
-              ? ' Its stored data and code versions will be retained.'
-              : ' This cannot be undone.'}
-          </p>
-          {proposal?.kind === 'remove' &&
-            proposal.pluginName === removeConfirm && (
-              <PluginProposalSummary
-                author={proposal.author}
-                rationale={proposal.rationale}
-                testId="remove-plugin-proposal"
-              />
-            )}
-          <ResponsiveSurfaceActions className="plugins__confirm-actions">
-            <button
-              type="button"
-              className="plugins__confirm-cancel"
-              onClick={onCancelRemove}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="plugins__confirm-delete"
-              onClick={() => onConfirmRemove(removeConfirm)}
-            >
-              Remove
-            </button>
-          </ResponsiveSurfaceActions>
-        </ResponsiveDialogSurface>
+        <RemovePluginModal
+          name={removeConfirm}
+          retainsData={removalRetainsData}
+          proposal={proposal}
+          onCancel={onCancelRemove}
+          onConfirm={() => onConfirmRemove(removeConfirm)}
+        />
       )}
 
       {updateConfirm && (
@@ -238,7 +209,7 @@ export function PluginModalStack({
           overlayClassName="plugins__confirm-overlay"
           panelClassName="plugins__confirm"
         >
-          <h3 id="update-plugin-title">Update Plugin</h3>
+          <h3 id="update-plugin-title">Update plugin</h3>
           <p>
             Update &ldquo;{updateConfirm.pluginName}&rdquo;? Station pulls the
             plugin&rsquo;s latest code from its source.

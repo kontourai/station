@@ -3,6 +3,7 @@ import {
   useAgentsQuery,
   useMessageSearchQuery,
   usePluginsQuery,
+  usePluginVisibilityQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
 import {
@@ -56,8 +57,8 @@ import {
   workspacePaneRequiresLayoutIdentity,
 } from '../workspace-panes/workspacePaneDirectRoute';
 import { Button } from './Button';
+import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
-import { requestFirstRunTour } from './first-run/first-run-store';
 import { LazyBoundary } from './LazyBoundary';
 import { requestNewBoard } from './project-sidebar/new-board-events';
 import { Empty, ErrorState, SkeletonBlock } from './state';
@@ -101,8 +102,8 @@ export function WorkspaceSearchBoundary({
 }) {
   const frame = (children: ReactNode) => (
     <Dialog
-      title="Workspace search (this Station)"
-      closeLabel="Close workspace search"
+      title="Search this Station"
+      closeLabel="Close search"
       historyMode="none"
       onClose={props.onClose}
     >
@@ -113,15 +114,13 @@ export function WorkspaceSearchBoundary({
     <LazyBoundary
       load={load}
       componentProps={props}
-      pending={frame(
-        <SkeletonBlock count={1} label="Opening workspace search" />,
-      )}
+      pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
       unavailable={(retry) =>
         frame(
           <ErrorState
-            title="Workspace search unavailable"
-            description="The workspace search view could not be loaded."
-            action={<Button onClick={retry}>Retry workspace search</Button>}
+            title="Search unavailable"
+            description="Couldn't load search."
+            action={<Button onClick={retry}>Retry search</Button>}
           />,
         )
       }
@@ -156,6 +155,8 @@ function settingsScopeDetail(
       return formatMessage('scopeDefaults', locale);
     case 'account':
       return formatMessage('scopeAccount', locale);
+    case 'personal':
+      return formatMessage('scopePersonal', locale);
     case 'device':
       return formatMessage('scopeDevice', locale);
     case 'mixed':
@@ -280,23 +281,36 @@ export function CommandPalette() {
   }, [open, query, settingsCatalog]);
 
   const developerFeatures = useDeveloperFeatures();
+  const stationRoutesEnabled = useStationRoutesPreview();
   const { developerToolsEnabled } = useDeviceSettings();
+  // The operator read, asked only while the palette is open with Developer
+  // tools on: it decides whether Device hosts is offered, and no other entry
+  // needs it. The query is shared with Settings, so it is one request. Only a
+  // successful answer is proof: a refusal or a failure leaves the entry out,
+  // including one that follows an earlier success (the query keeps that
+  // success's `data`, so `data` alone would keep offering the entry).
+  const operatorRead = usePluginVisibilityQuery({
+    enabled: open && developerToolsEnabled,
+  });
+  const isOperator = operatorRead.isSuccess;
   const settingsCommands = useMemo(
     () =>
       settingsCatalog?.settingsPaletteCommands({
         isMobile,
         isDesktop,
+        isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
-        experimentalStationRoutesEnabled: developerFeatures.stationRoutes,
+        experimentalStationRoutesEnabled: stationRoutesEnabled,
       }) ?? [],
     [
       isMobile,
       isDesktop,
+      isOperator,
       settingsCatalog,
       developerToolsEnabled,
       developerFeatures.trust,
-      developerFeatures.stationRoutes,
+      stationRoutesEnabled,
     ],
   );
   const settingsLocaleFormatter: SettingsLocaleFormatter | null =
@@ -396,9 +410,10 @@ export function CommandPalette() {
         // availability this surface cannot prove.
         hasSession: false,
         hasTask: false,
+        // A destination's retired ids still name it (`registry` is Apps).
         destinationIds: new Set(
-          APP_DESTINATION_REGISTRY.getPalette(surfaceVisibilityFlags).map(
-            (destination) => destination.id,
+          APP_DESTINATION_REGISTRY.getPalette(surfaceVisibilityFlags).flatMap(
+            (destination) => [destination.id, ...(destination.aliases ?? [])],
           ),
         ),
         occupiedCommandIds: new Set(),
@@ -639,11 +654,6 @@ export function CommandPalette() {
       keywords: ['chat', 'dock', 'open', 'new'],
       run: () => showChatPageOrDock(() => setDockState(true)),
     });
-    // archive#2652: the tour is re-triggerable from here, which is also what
-    // its last step tells the user. `requestFirstRunTour` dispatches the same
-    // event `FirstRunFlow` listens on, so the resume rule
-    // (`resolveResumePoint`) is shared with the automatic first run rather
-    // than duplicated for the manual one.
     // #2062 review MED-6: the Boards section is hidden when the viewer has
     // none, and the only `+` lives inside it, so without this there is no way
     // to make the FIRST Board. This does not create one itself — it asks the
@@ -657,21 +667,6 @@ export function CommandPalette() {
       group: 'Actions',
       keywords: ['board', 'new', 'create', 'personal', 'layout', 'page'],
       run: () => requestNewBoard(),
-    });
-    list.push({
-      id: 'action:first-run-tour',
-      label: 'Take the tour',
-      group: 'Actions',
-      keywords: [
-        'tour',
-        'first run',
-        'onboarding',
-        'walkthrough',
-        'evidence',
-        'receipts',
-        'guide',
-      ],
-      run: () => requestFirstRunTour(),
     });
     // #4470: starts a troubleshooting conversation with the Station
     // Assistant (`TroubleshootHost`, same overlays chunk). With no usable
@@ -1145,7 +1140,7 @@ export function CommandPalette() {
       >
         <div className="command-palette__input-row">
           <Button variant="secondary" onClick={() => setWorkspaceSearch(true)}>
-            Workspace search (this Station)
+            Search Tasks and messages
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}
@@ -1161,10 +1156,12 @@ export function CommandPalette() {
               className="command-palette__input"
               type="text"
               role="combobox"
-              aria-expanded="true"
-              aria-controls="command-palette-listbox"
+              aria-expanded={ordered.length > 0}
+              aria-controls={
+                ordered.length > 0 ? 'command-palette-listbox' : undefined
+              }
               aria-autocomplete="list"
-              aria-label="Search commands and indexed conversation messages"
+              aria-label="Search commands, projects and chats"
               // Focus stays in the input while the arrows move `activeIndex`,
               // so without this a screen reader announces nothing at all as the
               // user arrows through results. The option ids already existed and

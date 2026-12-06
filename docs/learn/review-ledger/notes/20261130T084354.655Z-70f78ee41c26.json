@@ -1,0 +1,7 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Rewrote the failure paragraph as the lock, journal, admission, undo, strict-reading and scope rules, added the by-hand reset, and added the one-line failed-undo clause. Checked against telemetry-local-state.ts, usage-telemetry-service.ts, config.ts and the consent tests.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

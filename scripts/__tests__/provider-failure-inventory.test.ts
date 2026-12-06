@@ -6,6 +6,31 @@ import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-fa
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'src-server/routes/connections/engine-setup-actions.ts:OPERATOR_ONLY_CODE': [
+    'operator_only',
+    'Authorization refusal: the engine installer routes answer anyone but the Station operator with this code, so a client shows nothing; no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/provider.ts:ACP_SESSION_REWOUND_CODE': [
+    'acp.session-rewound',
+    'Runtime warning marking a completed in-place rewind in the transcript; the rewind succeeded, so no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/provider.ts:ACP_SESSION_REWOUND_LATE_CODE': [
+    'acp.session-rewound-late',
+    'Runtime warning that a timed-out rewind was applied by the engine after a later turn; the session runs on, so no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/provider.ts:ACP_AGENT_PROJECTION_UNAPPLIED_CODE': [
+    'acp.agent-projection-unapplied',
+    'Runtime warning that the engine runs its own default agent; the session started and runs, so no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/provider.ts:ACP_SESSION_STARTED_FRESH_CODE': [
+    'acp.session-started-fresh',
+    'Runtime warning that the engine could not reload the conversation and Station started a new engine session in its place; the session started and runs, so no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/workspace-isolation.ts:PARALLEL_WRITER_WARNING_CODE':
+    [
+      'parallel_writer_workspace',
+      'Runtime warning recording a workspace decision on an affected Session. The event itself does not fail a turn or start.',
+    ],
   'packages/contracts/src/peer-chat.ts:PEER_CHAT_REFUSAL_CODE': [
     'peer_chat_target_refused',
     'Target-authored relay custody/pre-dispatch receipt, not an engine failure kind: 401/403 name target credentials, while 409 retains its specific refusalCode. The SDK parses this envelope before retiring source credentials or settling delivery.',
@@ -178,6 +203,10 @@ const exclusions = {
     'delegation_depth_exceeded',
     'Delegation lineage policy/admission, not provider turn execution.',
   ],
+  'src-server/runtime/agents/delegation.ts:DelegationPolicyLimitError.code': [
+    'delegation_lineage_unavailable',
+    'Station rejects oversized inherited allowlist ancestry before dispatch.',
+  ],
   'src-server/runtime/agents/request-delegation.ts:DelegationLineageUnavailableError.code':
     [
       'delegation_lineage_unavailable',
@@ -197,6 +226,11 @@ const exclusions = {
     ['UNKNOWN_ENGINE_IDENTITY', 'Agent engine configuration validation.'],
   'src-server/services/agents/agent-service.ts:StationEngineIsAppSettingError.code':
     ['STATION_ENGINE_IS_APP_SETTING', 'Agent engine configuration validation.'],
+  'src-server/services/connections/connection-service.ts:EngineRouteRequiredError.code':
+    [
+      'use_engine_route',
+      'Connection settings route refusal; a save sent to the wrong route, nothing written.',
+    ],
   'src-server/services/automation/automation-store.ts:AutomationPolicyUnavailableError.code':
     ['policy_unavailable', 'Automation policy or definition validation.'],
   'src-server/services/automation/automation-store.ts:AutomationValidationError.code':
@@ -226,6 +260,11 @@ const exclusions = {
     [
       'delegation_attempt_conflict',
       'Delegation attempt idempotency claim state, not an engine failure.',
+    ],
+  'src-server/services/orchestration/delegation-tool-policy.ts:DelegationToolPolicyUnavailableError.code':
+    [
+      'delegation_lineage_unavailable',
+      'Station refuses inherited tool policy before engine execution.',
     ],
   'src-server/services/orchestration/event-store.ts:TurnDigestLineageTooLongError.code':
     [
@@ -305,6 +344,11 @@ const exclusions = {
     [
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
+    ],
+  'src-server/routes/schemas/schema-definitions/runtime.ts:CONNECTION_ADDRESS_REQUIRED_CODE':
+    [
+      'connection_address_required',
+      'Connection save validation, refused before any provider runs.',
     ],
   'src-server/tools/station-control-shared.ts:StationControlCallerRequiredError.code':
     ['station_control_caller_required', 'Station Control caller authority.'],

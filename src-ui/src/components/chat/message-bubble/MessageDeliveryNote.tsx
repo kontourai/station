@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { useBackgroundStatusReconciliation } from '../../../hooks/useBackgroundStatusReconciliation';
 import { useStationOutlivesApp } from '../../../hooks/useStationOutlivesApp';
 import type { MessageDeliveryState } from '../../../utils/messageDeliveryState';
 import { describeStationFailure } from '../../../utils/stationFailure';
@@ -7,6 +8,7 @@ import { Button } from '../../Button';
 import type { DeliveryPort } from '../../conversation/DeliveryPort';
 import {
   AWAITING_CONFIRMATION_LABEL,
+  deliveryCheckResult,
   MAY_HAVE_REACHED_LABEL,
   receivedDeliveryLabel,
 } from '../deliveryLabels';
@@ -15,6 +17,7 @@ import {
   useUnconfirmedDiscardDisclosure,
 } from '../UnconfirmedDiscardConfirm';
 import '../chat.css';
+import '../../control-surfaces.css';
 
 /** An action's result on the delivery line: an error is an alert. */
 export interface DeliveryNotice {
@@ -99,14 +102,18 @@ export function MessageDeliveryNote({
   state,
   notice: outsideNotice,
   variant = 'bubble',
+  autoCheck = true,
 }: {
   port: DeliveryPort;
   state: MessageDeliveryState;
   /** A result from an action the bubble's own menu ran (Discard). */
   notice?: DeliveryNotice | null;
   variant?: 'bubble' | 'inline';
+  autoCheck?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
+  /** A Check press while one runs is ignored: one press, one lookup. */
+  const checking = useRef(false);
   const [ownNotice, setNotice] = useState<DeliveryNotice | null>(null);
   const notice = ownNotice ?? outsideNotice ?? null;
   const discardDisclosure = useUnconfirmedDiscardDisclosure();
@@ -121,6 +128,28 @@ export function MessageDeliveryNote({
 
   // A message already delivered when it first renders (history, a remount)
   // is a plain filled bubble: there is no transition to show.
+  const needsBackgroundCheck =
+    autoCheck &&
+    (state === 'unconfirmed' || state === 'awaiting-confirmation') &&
+    Boolean(port.check);
+  useBackgroundStatusReconciliation({
+    active: needsBackgroundCheck,
+    resetKey: state,
+    initialDelayMs: 2_500,
+    intervalsMs: [4_000, 8_000],
+    check: async () => {
+      if (checking.current || !port.check) return 'pending';
+      checking.current = true;
+      try {
+        const outcome = await port.check();
+        return outcome === 'started' || outcome === 'not-received'
+          ? 'settled'
+          : 'pending';
+      } finally {
+        checking.current = false;
+      }
+    },
+  });
   if (!seenUndelivered.current) return null;
 
   const run = async (
@@ -271,28 +300,21 @@ export function MessageDeliveryNote({
             ) : state === 'unconfirmed' || state === 'awaiting-confirmation' ? (
               <span className="message-delivery__actions">
                 {port.check && (
+                  // Never `disabled` while it runs: that drops keyboard focus
+                  // to the page. The press is ignored instead.
                   <button
                     type="button"
                     className="message-delivery__action"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        const outcome = await port.check?.();
-                        if (outcome === undefined)
-                          return 'Nothing new to check right now.';
-                        if (outcome === 'not-received')
-                          return 'Station did not receive it. Retry sends it with the same message key.';
-                        if (outcome === 'received' || outcome === 'queued')
-                          return 'Station has the message. The agent has not started it yet.';
-                        if (outcome === 'started')
-                          return 'The agent started this message.';
-                        return outcome === 'indeterminate' ||
-                          outcome === 'expired' ||
-                          outcome === 'unknown'
-                          ? 'Station still can’t confirm it.'
-                          : null;
-                      })
-                    }
+                    aria-disabled={busy || undefined}
+                    onClick={() => {
+                      if (busy || checking.current) return;
+                      checking.current = true;
+                      void run(async () =>
+                        deliveryCheckResult(await port.check?.()),
+                      ).finally(() => {
+                        checking.current = false;
+                      });
+                    }}
                   >
                     Check
                   </button>

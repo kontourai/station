@@ -7,34 +7,16 @@
  * structural fact rather than a convention each caller has to remember (review
  * delta-3, item (a)).
  *
- * Deliberately dependency-free apart from `node:fs`/`node:path`, so nothing
- * here can create an import cycle between the domain and service layers.
+ * Deliberately free of domain and service imports (`node:fs`/`node:path`, the
+ * shared bounds and leaf `utils/` helpers only), so nothing here can create an
+ * import cycle between the domain and service layers.
  */
 
 import { lstatSync, realpathSync } from 'node:fs';
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from 'node:path';
-import { SETUP_IMPORT_MAX_TARGET_NAME_LENGTH } from '@kontourai/station-shared/setup-import-bounds';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { isSafeSkillName } from '@kontourai/station-shared/setup-import-bounds';
 import { errorMessage } from '../utils/error-message.js';
-
-/**
- * Keys that must never be used as a skill name. `JSON.parse` yields
- * `__proto__` as an own property, but assigning to it on an ordinary object
- * hits `Object.prototype`'s accessor instead of creating one — the usage
- * counter reported a run and persisted nothing, forever.
- */
-export const PROTOTYPE_AFFECTING_KEYS: readonly string[] = [
-  '__proto__',
-  'constructor',
-  'prototype',
-];
+import { isCanonicalPathStrictlyWithin } from '../utils/path-containment.js';
 
 /**
  * A skill name that is a single path segment, never a traversal, and never a
@@ -48,17 +30,10 @@ export const PROTOTYPE_AFFECTING_KEYS: readonly string[] = [
  * are deliberately both present, since either alone leaves the other reader
  * exposed.
  */
-export function isSafeSkillName(name: string): boolean {
-  return (
-    name.trim() !== '' &&
-    name.length <= SETUP_IMPORT_MAX_TARGET_NAME_LENGTH &&
-    !name.includes('/') &&
-    !name.includes('\\') &&
-    !name.includes('..') &&
-    name !== '.' &&
-    !PROTOTYPE_AFFECTING_KEYS.includes(name)
-  );
-}
+export {
+  isSafeSkillName,
+  PROTOTYPE_AFFECTING_KEYS,
+} from '@kontourai/station-shared/setup-import-bounds';
 
 /**
  * The refusal every skill CREATE and RENAME seam shares, enforced in
@@ -120,12 +95,7 @@ export function skillsRootDir(
  * rather than assumed.
  */
 export function isDirectoryWithin(root: string, candidate: string): boolean {
-  const relativePath = relative(resolve(root), resolve(candidate));
-  return (
-    relativePath !== '' &&
-    !relativePath.startsWith('..') &&
-    !isAbsolute(relativePath)
-  );
+  return isCanonicalPathStrictlyWithin(root, candidate);
 }
 
 /**

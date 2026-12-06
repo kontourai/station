@@ -50,6 +50,10 @@ let paneCatalogMock: any = {
 };
 let selectedProjectLayoutMock: string | null = null;
 let messageSearchMock: any = { matches: [], instances: [] };
+// The operator read the palette asks for Device hosts: no answer by default,
+// as a refusal or a failed read leaves it.
+const NO_OPERATOR_ANSWER = { data: undefined, isError: true };
+let pluginVisibilityMock: any = NO_OPERATOR_ANSWER;
 const registeredCommand = vi.fn();
 let registeredShortcutAvailability: { disabled?: boolean; when?: unknown } = {};
 let registeredShortcutIdentity = {
@@ -98,6 +102,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // #1418/#1419: keep the plugin command rows' source inert here too, rather
   // than letting the real hook fetch in a test with no server.
   usePluginsQuery: () => ({ data: pluginsMock }),
+  usePluginVisibilityQuery: () => pluginVisibilityMock,
   // Pane availability consumes deployment facts through the public SDK; this
   // palette test deliberately keeps that independent query inert.
   useServerCapabilitiesQuery: () => ({ data: undefined }),
@@ -245,6 +250,7 @@ afterEach(() => {
   paneCatalogMock = { descriptors: [], instances: [], availability: [] };
   selectedProjectLayoutMock = null;
   messageSearchMock = { matches: [], instances: [] };
+  pluginVisibilityMock = NO_OPERATOR_ANSWER;
   registeredShortcutAvailability = {};
   registeredShortcutIdentity = {
     id: 'app.registered',
@@ -494,6 +500,100 @@ describe('openChatIdentitiesSnapshot', () => {
 });
 
 describe('CommandPalette', () => {
+  describe('Settings: Device hosts', () => {
+    const searchHosts = async () => {
+      deviceSettingsStore.set('developerToolsEnabled', true);
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'device' },
+      });
+      // Another Developer-tools target answers the same query, so the Settings
+      // catalog has loaded when it is on screen.
+      await screen.findByRole('option', { name: /Settings: Device setup/i });
+    };
+    afterEach(() => deviceSettingsStore.set('developerToolsEnabled', false));
+
+    test('is offered once the operator read answered, with Developer tools on', async () => {
+      pluginVisibilityMock = {
+        data: { principals: [] },
+        isSuccess: true,
+        isError: false,
+      };
+      await searchHosts();
+      expect(
+        screen.getByRole('option', { name: /Settings: Device hosts/i }),
+      ).toBeTruthy();
+    });
+
+    // What the query reports when a refresh fails after an earlier success: it
+    // keeps that success's data and reports the failure beside it.
+    const STALE_DATA = { principals: [] };
+    test.each([
+      [
+        'refused (403) after it had answered',
+        {
+          data: STALE_DATA,
+          isSuccess: false,
+          isError: true,
+          error: new Error('forbidden'),
+        },
+      ],
+      [
+        'failed (500) after it had answered',
+        {
+          data: STALE_DATA,
+          isSuccess: false,
+          isError: true,
+          error: new Error('Server error'),
+        },
+      ],
+    ])(
+      'stops being offered when the operator read is %s',
+      async (_label, answer) => {
+        pluginVisibilityMock = {
+          data: STALE_DATA,
+          isSuccess: true,
+          isError: false,
+        };
+        await searchHosts();
+        expect(
+          screen.getByRole('option', { name: /Settings: Device hosts/i }),
+        ).toBeTruthy();
+
+        pluginVisibilityMock = answer;
+        fireEvent.change(screen.getByRole('combobox'), {
+          target: { value: 'devic' },
+        });
+        await screen.findByRole('option', { name: /Settings: Device setup/i });
+        expect(
+          screen.queryByRole('option', { name: /Settings: Device hosts/i }),
+        ).toBeNull();
+      },
+    );
+
+    test.each([
+      [
+        'refused (403)',
+        { data: undefined, isError: true, error: new Error('forbidden') },
+      ],
+      [
+        'failed (500)',
+        { data: undefined, isError: true, error: new Error('Server error') },
+      ],
+      ['still pending', { data: undefined, isPending: true }],
+    ])(
+      'is not offered when the operator read is %s',
+      async (_label, answer) => {
+        pluginVisibilityMock = answer;
+        await searchHosts();
+        expect(
+          screen.queryByRole('option', { name: /Settings: Device hosts/i }),
+        ).toBeNull();
+      },
+    );
+  });
+
   test('loads a catalog-backed Settings target on search and keeps its canonical deep link', async () => {
     await renderCommandPalette();
     open();
@@ -509,6 +609,25 @@ describe('CommandPalette', () => {
     expect(navigateMock).toHaveBeenCalledWith('/settings', {
       view: 'host-runtime',
       highlight: 'terminal-shell',
+    });
+  });
+
+  test('identifies My knowledge store as personal and opens its Settings row', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'my knowledge store' },
+    });
+
+    const command = await screen.findByRole('option', {
+      name: /Settings: My knowledge store/i,
+    });
+    expect(command.textContent).toContain('Managed by the Station operator.');
+    fireEvent.click(command);
+
+    expect(navigateMock).toHaveBeenCalledWith('/settings', {
+      view: 'knowledge',
+      highlight: 'personal-knowledge-store',
     });
   });
 
@@ -530,7 +649,7 @@ describe('CommandPalette', () => {
     open();
     const input = screen.getByRole('combobox');
     expect(input.getAttribute('aria-label')).toBe(
-      'Search commands and indexed conversation messages',
+      'Search commands, projects and chats',
     );
     expect(input.getAttribute('placeholder')).toBe(
       'Search commands, projects and chats…',
@@ -579,7 +698,6 @@ describe('CommandPalette', () => {
       const focus = vi.fn();
       const unregister = openChatsStore.registerNavigation({
         focus,
-        openCollection: vi.fn(),
       });
       fireEvent.click(chatRow!);
       expect(focus).toHaveBeenCalledWith({ sessionId: 'session-alpha' });
@@ -703,7 +821,6 @@ describe('CommandPalette', () => {
     const unregister = openChatsStore.registerNavigation({
       focus: focusLocal,
       focusRemote,
-      openCollection: vi.fn(),
     });
     await renderCommandPalette();
     open();
@@ -790,35 +907,23 @@ describe('CommandPalette', () => {
     }
   });
 
-  test('projects both registered region toggles into the command palette', async () => {
+  test('only registered shell chords are offered; Activity has no chord', async () => {
     const chat = REGION_SURFACE_REGISTRY.get('chat');
-    const activity = REGION_SURFACE_REGISTRY.get('activity');
-    expect(chat).toBeTruthy();
-    expect(activity).toBeTruthy();
+    expect(REGION_SURFACE_REGISTRY.has('activity')).toBe(false);
     registeredShortcutIdentity = {
       id: chat!.shortcut!.id,
       key: chat!.shortcut!.key,
       modifiers: [...chat!.shortcut!.modifiers],
-      description: `Toggle ${chat!.title} region`,
+      description: 'Toggle Chat region',
     };
-    additionalRegisteredShortcutIdentities = [
-      {
-        id: activity!.shortcut!.id,
-        key: activity!.shortcut!.key,
-        modifiers: [...activity!.shortcut!.modifiers],
-        description: `Toggle ${activity!.title} region`,
-      },
-    ];
-
+    additionalRegisteredShortcutIdentities = [];
     await renderCommandPalette();
     open();
-
+    expect(
+      screen.queryByRole('option', { name: /Toggle Activity region/ }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole('option', { name: /Toggle Chat region/ }));
-    open();
-    fireEvent.click(
-      screen.getByRole('option', { name: /Toggle Activity region/ }),
-    );
-    expect(registeredCommand).toHaveBeenCalledTimes(2);
+    expect(registeredCommand).toHaveBeenCalledTimes(1);
   });
 
   // #766 item 4: the Report-a-problem entry point is a palette action that
@@ -946,24 +1051,14 @@ describe('CommandPalette', () => {
 
   // Activity is a place: its palette entry is the same verb as its sidebar
   // row — go to the page — not the contextual dock reveal.
-  test('Activity navigation opens its region surface as the page', async () => {
+  test('Activity is absent from palette navigation', async () => {
     await renderCommandPalette();
     open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'activity' },
     });
-    // #928: `/activity` is not the only wrong destination any more — the
-    // registry's `route` field now holds the surface's deep link, so a
-    // palette entry that fell through to `navigate(surface.route)` would
-    // reach a real URL and look like it worked. Count the calls across the
-    // click instead of naming one absent path. (Mocks are not auto-cleared
-    // in this suite, so the baseline is read rather than assumed to be 0.)
-    const navigationsBefore = navigateMock.mock.calls.length;
-    fireEvent.click(screen.getByRole('option', { name: /^Activity/ }));
-
-    expect(showSurfacePageMock).toHaveBeenCalledWith('activity');
-    expect(showSurfaceMock).not.toHaveBeenCalled();
-    expect(navigateMock.mock.calls.length).toBe(navigationsBefore);
+    expect(screen.queryByRole('option', { name: /^Activity/ })).toBeNull();
+    expect(showSurfacePageMock).not.toHaveBeenCalled();
   });
 
   test('IME Enter does not run the highlighted command, then plain Enter does', async () => {
@@ -1447,7 +1542,7 @@ describe('CommandPalette active-option announcement', () => {
     ).toBe('true');
   });
 
-  test('with no results it points at nothing rather than a dangling id', async () => {
+  test('combobox references follow the result list as it closes and reopens', async () => {
     await renderCommandPalette();
     open();
     const input = screen.getByRole('combobox');
@@ -1455,8 +1550,19 @@ describe('CommandPalette active-option announcement', () => {
       target: { value: 'zzzznotacommandzzzz' },
     });
 
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(input.getAttribute('aria-controls')).toBeNull();
     expect(input.getAttribute('aria-activedescendant')).toBeNull();
+
+    fireEvent.change(input, { target: { value: '' } });
+
+    const listbox = screen.getByRole('listbox');
+    const activeOption = screen.getByRole('option', { selected: true });
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(input.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(input.getAttribute('aria-activedescendant')).toBe(activeOption.id);
+    expect(listbox.contains(activeOption)).toBe(true);
   });
 });
 
@@ -1618,6 +1724,52 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     });
   });
 
+  // The ids of the places Apps and Customize replaced are published; a
+  // command naming one stays available and opens its successor.
+  test.each([
+    ['registry', '/apps'],
+    ['connections', '/customize'],
+  ] as const)(
+    "a command naming the retired '%s' destination opens %s",
+    async (surfaceId, route) => {
+      pluginsMock = [
+        {
+          name: 'demo',
+          version: '1.0.0',
+          installationGeneration: 'gen-1',
+          commands: [
+            {
+              version: '1.0' as const,
+              id: 'demo.open-retired',
+              title: 'Open retired (demo)',
+              intent: { kind: 'navigate' as const, surfaceId },
+            },
+          ],
+          permissions: { granted: [] },
+        },
+      ];
+      await renderCommandPalette();
+      open();
+      const option = screen.getByRole('option', {
+        name: /Open retired \(demo\)/,
+      });
+      expect(option.textContent).not.toContain('does not expose');
+      fireEvent.click(option);
+      await vi.waitFor(() =>
+        expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
+      );
+      const call = pluginCommandRunMock.mock.calls[0][0];
+      expect(call.target).toEqual({
+        kind: 'destination',
+        destinationId: surfaceId,
+      });
+      expect(call.apply({ kind: 'navigate', destinationId: surfaceId })).toBe(
+        true,
+      );
+      expect(navigateMock).toHaveBeenCalledWith(route);
+    },
+  );
+
   test('stays visible with its exact reason when a command is unavailable, and never dispatches it', async () => {
     pluginsMock = [
       {
@@ -1742,9 +1894,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         commands: [
           {
             version: '1.0' as const,
-            id: 'demo.open-activity',
-            title: 'Open Activity (demo)',
-            intent: { kind: 'navigate' as const, surfaceId: 'activity' },
+            id: 'demo.open-home',
+            title: 'Open Home (demo)',
+            intent: { kind: 'navigate' as const, surfaceId: 'agents' },
           },
         ],
         permissions: { granted: [] },
@@ -1752,9 +1904,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     await renderCommandPalette();
     open();
-    fireEvent.click(
-      screen.getByRole('option', { name: /Open Activity \(demo\)/ }),
-    );
+    fireEvent.click(screen.getByRole('option', { name: /Open Home \(demo\)/ }));
     await vi.waitFor(() =>
       expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
     );
@@ -1767,9 +1917,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       },
     );
     try {
-      const applied = apply({ kind: 'navigate', destinationId: 'activity' });
+      const applied = apply({ kind: 'navigate', destinationId: 'home' });
       expect(applied).toBe(true);
-      expect(showSurfacePageMock).toHaveBeenCalledWith('activity');
+      expect(showSurfacePageMock).toHaveBeenCalledWith('home');
       expect(showSurfaceMock).not.toHaveBeenCalled();
       expect(navigateMock).not.toHaveBeenCalled();
     } finally {

@@ -1,0 +1,7 @@
+{
+  "revision": "e08f8a30062eded5c380833b8ac4402928903ed9",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the New Project sentence against the final dialog: start empty, a folder on the Station, or clone a repository; each source keeps its own draft; no layout is chosen. Identity, manifest and acquisition claims are unchanged.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

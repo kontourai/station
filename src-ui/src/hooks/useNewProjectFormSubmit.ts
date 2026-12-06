@@ -24,7 +24,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
         : 'Station access changed. Choose the repository again before creating the Project.'
       : undefined;
 
-  function submit(event: FormEvent) {
+  function submit(event: Pick<FormEvent, 'preventDefault'>) {
     if (
       (!resolvedName &&
         !submission.hasRecoveryIntent &&
@@ -38,6 +38,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       name: resolvedName,
       slug: draft.derivedSlug,
       icon: draft.icon.trim() || undefined,
+      ...(draft.iconDisabled ? { iconDisabled: true } : {}),
       description: draft.description.trim() || undefined,
       workingDirectory: draft.normalizedDirectory || undefined,
       ...(draft.repositoryAcquisition &&
@@ -79,7 +80,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       !submission.recoveryBusy &&
       !submission.recovery.corrupt &&
       !submission.directoryError &&
-      !submission.slugError &&
+      !submission.nameConflict &&
       !projectIconInputProblem(draft.icon.trim()),
     submit,
   };

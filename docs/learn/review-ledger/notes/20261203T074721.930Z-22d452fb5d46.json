@@ -1,0 +1,7 @@
+{
+  "revision": "5d558b1d6b96da533cf3eb36d343c449d56034b4",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Checked for claims about the hit-target audit's fixed-box, clip-margin or off-canvas handling: none repeated or contradicted. The changed source, docs/guides/testing.md, only rewrites its hit-target bullet in the Gallery product assertions section; this page's own text is unaffected.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]}
+  ]
+}

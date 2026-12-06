@@ -24,7 +24,10 @@ import {
   resolve,
   sep,
 } from 'node:path';
-import type { PluginRegistryCatalogSnapshot } from '@kontourai/station-contracts/catalog';
+import type {
+  PluginRegistryCatalogSnapshot,
+  RegistryAppFacts,
+} from '@kontourai/station-contracts/catalog';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { createStationTempDirSync } from '@kontourai/station-shared/temp-dir';
 import {
@@ -41,6 +44,7 @@ import {
   readUntrustedPluginManifestSyncWithFormat,
 } from '../../services/plugins/plugin-manifest-bounded-read.js';
 import { assertPluginIdentityAvailable } from '../../services/plugins/reserved-plugin-identities.js';
+import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { execGitSync } from '../../utils/git-exec.js';
 import {
@@ -55,6 +59,8 @@ import type {
   IPluginRegistryProvider,
 } from '../provider-interfaces.js';
 import { readBoundedJson } from './catalog-http.js';
+import { assertNoLinksBelow, readConfinedFile } from './confined-local-read.js';
+import { RegistryAppFactsReader } from './registry-app-facts.js';
 import { fetchRegistryResource, managedRegistryHop } from './registry-fetch.js';
 import {
   type RegistryInstallAliases,
@@ -337,6 +343,17 @@ function isGitSource(source: string): boolean {
  */
 const MANIFEST_FETCH_TIMEOUT_MS = 20_000;
 
+/** Bytes of a folder source's `registry.json`, the source read bound. */
+const REGISTRY_SOURCE_MANIFEST_MAX_BYTES = 1024 * 1024;
+
+/** A resolved source's location; a refused one is thrown, as before. */
+function resolvedLocation(
+  resolved: ResolvedManifestSource | RegistrySourceConfinementError,
+): string {
+  if (resolved instanceof RegistrySourceConfinementError) throw resolved;
+  return resolved.location;
+}
+
 export class JsonManifestRegistryProvider
   implements
     IAgentRegistryProvider,
@@ -345,6 +362,7 @@ export class JsonManifestRegistryProvider
 {
   private manifestCache: Manifest | null = null;
   private cacheExpiry = 0;
+  private appFactsReader: RegistryAppFactsReader | undefined;
   private readonly cacheTimeout = 5 * 60 * 1000; // 5 minutes
 
   constructor(
@@ -360,9 +378,12 @@ export class JsonManifestRegistryProvider
     private readonly logger?: Pick<Logger, 'warn'>,
     /**
      * #4521: whether this is the starter manifest that ships with Station,
-     * which `limits.registries.allowedUrls` never refuses.
+     * which `limits.registries.allowedUrls` never refuses. `root` confines a
+     * local manifest's sources to a folder other than the default (the
+     * parent of the manifest's folder): a folder added as a source sets it
+     * to that folder, so its index cannot name files beside it.
      */
-    readonly origin: { bundled?: boolean } = {},
+    readonly origin: { bundled?: boolean; root?: string } = {},
   ) {}
 
   /**
@@ -416,7 +437,19 @@ export class JsonManifestRegistryProvider
     // substitute its catalog between this source and claim observation.
     let manifest: Manifest;
     // Support both URLs and local file paths
-    if (this.isLocalManifest()) {
+    if (this.isLocalManifest() && this.origin.root !== undefined) {
+      // A folder added as a source: its manifest is read confined to the
+      // folder, so a link or a hard link cannot stand in for an outside file.
+      manifest = JSON.parse(
+        (
+          await readConfinedFile(
+            this.origin.root,
+            resolve(this.manifestUrl),
+            REGISTRY_SOURCE_MANIFEST_MAX_BYTES,
+          )
+        ).toString('utf8'),
+      ) as Manifest;
+    } else if (this.isLocalManifest()) {
       const bounded = readPluginManifestBytesBounded(this.manifestUrl);
       if (!bounded.ok)
         throw new Error(
@@ -446,26 +479,45 @@ export class JsonManifestRegistryProvider
   }
 
   async getCatalogSnapshot(): Promise<PluginRegistryCatalogSnapshot> {
+    return this.catalogSnapshotOfKind('plugin');
+  }
+
+  private async catalogSnapshotOfKind(
+    kind: 'agent' | 'plugin',
+  ): Promise<PluginRegistryCatalogSnapshot> {
     const manifest = await this.fetchManifest(true);
-    const entries = this.manifestEntriesOfKind(manifest, 'plugin');
+    const entries = this.manifestEntriesOfKind(manifest, kind);
+    // Each entry's source is resolved once and read by every column below.
+    const resolutions = entries.map((plugin) =>
+      this.tryResolveManifestSource(plugin.source),
+    );
+    const facts = await mapWithConcurrency(entries, 4, (plugin, index) =>
+      kind === 'plugin'
+        ? this.appFactsOf(plugin, resolutions[index]!)
+        : Promise.resolve(undefined),
+    );
     return {
       revision: createHash('sha256')
         .update(JSON.stringify(manifest))
         .digest('hex'),
-      items: entries.map((plugin) => ({
+      items: entries.map((plugin, index) => {
+        const app = facts[index];
+        return {
+          id: plugin.id,
+          ...(plugin.providesTools === undefined
+            ? {}
+            : { providesTools: plugin.providesTools }),
+          displayName: plugin.displayName,
+          description: plugin.description,
+          version: plugin.version,
+          source: this.listedSourceOf(plugin.id, resolutions[index]!),
+          installed: false,
+          ...(app === undefined ? {} : { app }),
+        };
+      }),
+      packages: entries.map((plugin, index) => ({
         id: plugin.id,
-        ...(plugin.providesTools === undefined
-          ? {}
-          : { providesTools: plugin.providesTools }),
-        displayName: plugin.displayName,
-        description: plugin.description,
-        version: plugin.version,
-        source: this.listedSource(plugin.id, plugin.source),
-        installed: false,
-      })),
-      packages: entries.map((plugin) => ({
-        id: plugin.id,
-        source: this.resolveManifestSource(plugin.source).location,
+        source: resolvedLocation(resolutions[index]!),
         ...(plugin.claim === undefined
           ? {}
           : { claim: structuredClone(plugin.claim) }),
@@ -475,6 +527,27 @@ export class JsonManifestRegistryProvider
 
   async refresh(): Promise<void> {
     await this.fetchManifest(true);
+  }
+
+  /**
+   * What a local package is (#5479). A remote package is never fetched to
+   * list a catalog, and a refused source has nothing to read: both list
+   * without facts.
+   */
+  private async appFactsOf(
+    plugin: ManifestPlugin,
+    resolved: ResolvedManifestSource | RegistrySourceConfinementError,
+  ): Promise<RegistryAppFacts | undefined> {
+    if (resolved instanceof RegistrySourceConfinementError) return undefined;
+    if (resolved.kind !== 'local') return undefined;
+    this.appFactsReader ??= new RegistryAppFactsReader(this.logger);
+    return this.appFactsReader.read(plugin.id, {
+      physical: resolved.physical,
+      location: resolved.location,
+      ...(this.origin.root === undefined
+        ? {}
+        : { folderRoot: this.origin.root }),
+    });
   }
 
   async getCatalogRevision(): Promise<string> {
@@ -492,6 +565,7 @@ export class JsonManifestRegistryProvider
       throw new Error('Registry package identity is ambiguous');
     const plugin = matches[0];
     if (!plugin) return null;
+    await this.assertConfinedPackage(plugin.source);
     return {
       source: this.resolveManifestSource(plugin.source).location,
       ...(plugin.claim === undefined
@@ -522,6 +596,7 @@ export class JsonManifestRegistryProvider
    * their plugins as `../<example>` siblings of the `registry/` directory.
    */
   private getLocalRegistryRoot(): string {
+    if (this.origin.root !== undefined) return resolve(this.origin.root);
     return resolve(dirname(resolve(this.manifestUrl)), '..');
   }
 
@@ -601,15 +676,31 @@ export class JsonManifestRegistryProvider
    * take the whole catalog down.
    */
   private listedSource(id: string, source: string): string | undefined {
+    return this.listedSourceOf(id, this.tryResolveManifestSource(source));
+  }
+
+  private listedSourceOf(
+    id: string,
+    resolved: ResolvedManifestSource | RegistrySourceConfinementError,
+  ): string | undefined {
+    if (!(resolved instanceof RegistrySourceConfinementError))
+      return resolved.location;
+    this.logger?.warn('Registry manifest source refused', {
+      entryId: id,
+      error: resolved.message,
+    });
+    return undefined;
+  }
+
+  /** {@link resolveManifestSource}, with a confinement refusal as a value. */
+  private tryResolveManifestSource(
+    source: string,
+  ): ResolvedManifestSource | RegistrySourceConfinementError {
     try {
-      return this.resolveManifestSource(source).location;
+      return this.resolveManifestSource(source);
     } catch (error) {
-      if (!(error instanceof RegistrySourceConfinementError)) throw error;
-      this.logger?.warn('Registry manifest source refused', {
-        entryId: id,
-        error: error.message,
-      });
-      return undefined;
+      if (error instanceof RegistrySourceConfinementError) return error;
+      throw error;
     }
   }
 
@@ -641,7 +732,19 @@ export class JsonManifestRegistryProvider
     writeRegistryInstallAliases(this.projectHomeDir, aliases);
   }
 
+  /**
+   * For a folder added as a source, refuses a local package that holds a
+   * link or a multiply linked file, before anything resolves or copies it.
+   */
+  private async assertConfinedPackage(source: string): Promise<void> {
+    if (this.origin.root === undefined) return;
+    const resolved = this.resolveManifestSource(source);
+    if (resolved.kind === 'local')
+      await assertNoLinksBelow(this.origin.root, resolved.location);
+  }
+
   private async materializeSource(source: string): Promise<string> {
+    await this.assertConfinedPackage(source);
     const resolved = this.resolveManifestSource(source);
     // Copy or clone from the path the containment check validated, so a
     // symlink swapped into the manifest's spelling of it after the check is
@@ -962,6 +1065,28 @@ export class JsonManifestRegistryProvider
           : [],
       install: (id: string) => this.install(id),
       uninstall: (id: string) => this.uninstall(id),
+    };
+  }
+
+  /**
+   * The agent entries as a catalog of their own, for a source that lists
+   * agents beside plugins. It is the same manifest and the same installer:
+   * an agent entry is a package installed through the plugin pipeline, so
+   * install, removal and package resolution are this provider's.
+   */
+  agentCatalog(): IPluginRegistryProvider {
+    return {
+      registryKey: this.registryKey,
+      getCatalogSnapshot: () => this.catalogSnapshotOfKind(AGENT_MANIFEST_KIND),
+      refresh: () => this.refresh(),
+      getCatalogRevision: () => this.getCatalogRevision(),
+      resolvePackage: (id) => this.resolvePackage(id),
+      resolveSource: (id) => this.resolveSource(id),
+      listAvailable: () => this.listAvailableOfKind(AGENT_MANIFEST_KIND),
+      listInstalled: () => this.listInstalledOfKind(AGENT_MANIFEST_KIND),
+      install: (id, options) => this.install(id, options),
+      uninstall: (id) => this.uninstall(id),
+      update: (id) => this.update(id),
     };
   }
 

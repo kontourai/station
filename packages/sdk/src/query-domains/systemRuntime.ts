@@ -8,6 +8,7 @@ import type {
 } from '@kontourai/station-contracts/fleet-routing-receipt';
 import { isTerminalConnectionStatus } from '@kontourai/station-contracts/http';
 import type {
+  CliPresenceEvidence,
   DevicePresentation,
   ExternalEngineReadinessProjection,
   HomeRecoveryDisclosure,
@@ -25,7 +26,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { _getApiBase } from '../api';
-import { StationHttpError } from '../client/http';
+import { StationHttpError, StationRequestAuthorityError } from '../client/http';
 import { prepareTroubleshoot } from '../client/troubleshoot';
 import {
   type MutationOptions,
@@ -147,6 +148,7 @@ export interface SystemStatus {
     };
   };
   clis: Record<string, boolean>;
+  cliPresence?: Record<string, CliPresenceEvidence>;
   /**
    * Which machine is reading this status (station#3843 §1). Optional only
    * because an older route host does not serve it; a consumer that gets
@@ -531,14 +533,88 @@ export function useVerifyManagedRuntimeMutation(
   });
 }
 
+/**
+ * The engines a registry re-check observed, in the order they were observed.
+ * A status reply answers the look the host had when it began; if a re-check
+ * observed an engine after that request started, the reply is older than the
+ * observation for that engine and must not take its row back (a delayed reply
+ * would otherwise offer Install over an engine the re-check just found).
+ * Kept per client and host, so only the readers of that host's status see it.
+ */
+interface EngineObservationBook {
+  sequence: number;
+  rows: Map<
+    string,
+    { sequence: number; engine: ExternalEngineReadinessProjection }
+  >;
+}
+const engineObservationBooks = new WeakMap<
+  QueryClient,
+  EngineObservationBook
+>();
+
+function engineObservationBook(client: QueryClient): EngineObservationBook {
+  let book = engineObservationBooks.get(client);
+  if (!book) {
+    book = { sequence: 0, rows: new Map() };
+    engineObservationBooks.set(client, book);
+  }
+  return book;
+}
+
+function observationRowKey(apiBase: string, engineId: string): string {
+  return `${apiBase}\u0000${engineId}`;
+}
+
+function replaceObservedEngines(
+  status: SystemStatus,
+  engines: readonly ExternalEngineReadinessProjection[],
+): SystemStatus {
+  const observed = new Set(engines.map((engine) => engine.engineId));
+  return {
+    ...status,
+    externalEngines: [
+      ...(status.externalEngines ?? []).filter(
+        (engine) => !observed.has(engine.engineId),
+      ),
+      ...engines,
+    ],
+  };
+}
+
+/** `status`, with every engine a re-check observed after `startedAt` kept. */
+function keepNewerObservations(
+  client: QueryClient,
+  apiBase: string,
+  startedAt: number,
+  status: SystemStatus,
+): SystemStatus {
+  const newer: ExternalEngineReadinessProjection[] = [];
+  for (const [key, row] of engineObservationBook(client).rows) {
+    if (key.startsWith(`${apiBase}\u0000`) && row.sequence > startedAt) {
+      newer.push(row.engine);
+    }
+  }
+  return newer.length > 0 ? replaceObservedEngines(status, newer) : status;
+}
+
 export function useSystemStatusForApiBaseQuery(
   apiBase: string,
   pollInterval?: number,
   config?: QueryConfig<SystemStatus>,
 ) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['system-status', apiBase],
-    queryFn: ({ signal }) => requestSystemStatus(apiBase, signal),
+    queryFn: async ({ signal }) => {
+      const startedAt = engineObservationBook(queryClient).sequence;
+      return keepNewerObservations(
+        queryClient,
+        apiBase,
+        startedAt,
+        await requestSystemStatus(apiBase, signal),
+      );
+    },
     refetchInterval: (query) =>
       resolveSystemStatusRefetchInterval(query, pollInterval),
     staleTime: config?.staleTime ?? 10_000,
@@ -588,7 +664,7 @@ export function useDevicePresentation(
  * never-connected, still-pending case behind Station's connect screen — has no
  * data, so a mid-flight `refetch()` falls through to `continueRetry()` and
  * simply re-attaches to the attempt already running. No new request is made.
- * A "Try again" button wired straight to `refetch()` is therefore a no-op in
+ * A "Retry" button wired straight to `refetch()` is therefore a no-op in
  * exactly the state a user is most likely to press it, while the label
  * cheerfully reads "Retrying...".
  *
@@ -603,6 +679,37 @@ export function useForceRefetchSystemStatus(apiBase: string) {
     await queryClient.cancelQueries({ queryKey });
     await queryClient.refetchQueries({ queryKey });
   }, [queryClient, apiBase]);
+}
+
+/**
+ * Puts the engines one registry re-check observed where
+ * `useSystemStatusForApiBaseQuery` readers see them: each observed engine
+ * replaces its row in the cached status, and every other row stays. The host
+ * keeps its last discovery for up to a minute, so a plain status read right after
+ * something changed what is installed can answer from before the change; the
+ * re-check's own observation is the evidence made after it.
+ */
+export function useApplyEngineObservation(apiBase: string) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (engines: readonly ExternalEngineReadinessProjection[]) => {
+      // Recorded before the cache is written: a status request that began
+      // earlier compares against this when its reply arrives.
+      const book = engineObservationBook(queryClient);
+      book.sequence += 1;
+      for (const engine of engines) {
+        book.rows.set(observationRowKey(apiBase, engine.engineId), {
+          sequence: book.sequence,
+          engine,
+        });
+      }
+      queryClient.setQueryData<SystemStatus>(
+        ['system-status', apiBase],
+        (status) => (status ? replaceObservedEngines(status, engines) : status),
+      );
+    },
+    [queryClient, apiBase],
+  );
 }
 
 const MONITORING_STATS_POLL_MS = 5_000;
@@ -733,11 +840,10 @@ export interface CoreUpdateStatusScope {
    */
   scopeKey?: string;
   /**
-   * Checked immediately before the request is issued and again after it
-   * resolves. Throw to reject: an obsolete scope's completion must never
-   * resolve as current data for the scope that superseded it.
+   * Checked immediately before dispatch and again after the response.
+   * Return false or throw to reject an obsolete scope.
    */
-  assertCurrent?: () => void;
+  assertCurrent?: () => boolean | void;
 }
 
 export function useCoreUpdateStatusQuery(
@@ -745,16 +851,18 @@ export function useCoreUpdateStatusQuery(
   config?: QueryConfig<CoreUpdateStatus>,
   scope?: CoreUpdateStatusScope,
 ) {
-  // Read once per render; the callback identity is the caller's concern.
-  const assertCurrent = scope?.assertCurrent;
+  const assertCurrent = () => {
+    if (scope?.assertCurrent?.() === false)
+      throw new StationRequestAuthorityError();
+  };
   return useQuery({
     queryKey: ['core-update-check', apiBase, scope?.scopeKey ?? null],
     queryFn: async ({ signal }) => {
-      assertCurrent?.();
+      assertCurrent();
       // PR2 added the signal parameter: an aborted/superseded fetch rejects
       // here instead of settling a result nobody current asked for.
       const result = await requestCoreUpdateStatus(apiBase, signal);
-      assertCurrent?.();
+      assertCurrent();
       return result;
     },
     enabled: !!apiBase && (config?.enabled ?? true),

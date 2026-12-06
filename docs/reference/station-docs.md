@@ -30,10 +30,12 @@ The core owns durable product responsibilities including Projects, Tasks, Sessio
 
 ## These docs, and what they cannot do
 
-`station-docs` serves this manual and the architecture topics as static content
-compiled into Station. Its tools list topics, retrieve a topic, and search by
-case-insensitive substring. They do not read user files, make network calls, or
-require a credential at request time.
+`station-docs` serves this manual and the architecture topics as a static
+Corpus docs bundle compiled into Station. Its tools list topics, retrieve a
+topic, and run a ranked search: ask in plain words, and matching uses word
+stems and synonyms, best match first. It matches words, not meaning, so a
+question in words the docs never use can miss. The tools do not read user
+files, make network calls, or require a credential at request time.
 
 The returned version and documentation digest identify shipped content, not
 live state. These tools cannot tell you which Agents exist, what is running,
@@ -46,7 +48,7 @@ Knowledge records. It requires caller authority; see [Knowledge agent tools](../
 
 `station-control` is the separate built-in server for Station operations, such
 as creating Agents, running jobs, changing settings, and validating a local
-plugin folder. Installing a plugin through Station's agent tools is refused: a person approves its preview on the Plugins page or with `station plugin install <source>` (see the `plugin-authoring` topic).
+plugin folder. Installing a plugin through Station's agent tools is refused: a person approves its preview in Apps › Library or with `station plugin install <source>` (see the `plugin-authoring` topic).
 Control calls need an instance credential and remain subject to caller
 identity, Session ownership, authorization, and approval policy. Delivering a
 tool server does not grant full access or operator authority.
@@ -58,6 +60,15 @@ but cannot perform them through the docs tools. The [connection guide](../guides
 [Session API](session-api.md) describe engine capabilities and delivery limits.
 Say which capabilities are actually available; do not imply an operation ran
 because its documentation was retrieved.
+
+On supported macOS hosts, the built-in Station Agent on Claude advertises its
+shipped documentation tools when the session starts and launches the docs
+helper on the first call. The host verifies the helper against its own build
+and uses the same verified bytes for later launches. Search runs in that
+helper process. The helper exits after idle time or when the Session stops.
+Sessions with authored or restricted tool configuration, and installations
+that cannot verify the helper at initial resolution, use the existing stdio
+delivery path.
 
 ## Projects
 
@@ -108,7 +119,7 @@ for their ownership and navigation boundaries.
 An Agent is the actor selected to do work. Its engine binding determines what
 executes it and which authored capabilities Station can deliver.
 
-Station's engine runs an Agent against a Model connection and supplies its
+Station's engine runs an Agent against a provider and supplies its
 configured prompt, skills, tools, commands, and model within the runtime's
 supported capabilities and policy.
 
@@ -120,14 +131,21 @@ The runtime-owned Station Agent is a role, not a synonym for Station's engine;
 its selected execution engine determines the available delivery mechanisms.
 People see it as **Station Assistant** (#4388); its id stays `station`.
 
+On Linux with workload enforcement enabled, engines and their commands share
+a hard memory ceiling. Station makes idle engines more likely to be selected
+for an out-of-memory kill. It can also park a Session with an oversized idle
+engine and start a fresh engine when the Session resumes. See
+[Linux service workload budgets](../guides/development.md#linux-service-workload-budgets).
+
 Each engine has a capability matrix for system prompts, tool servers, skills,
 commands, and model selection. Requested authored content without a supported
 delivery channel is reported as undelivered on the ordinary saved-binding path;
 an absent request is not a failed delivery. Explicit `askBeforeUse` tool rules
-are an exception: unsupported engines refuse the saved Agent as well. Station's own orchestration guidance
-(Feature Preview `station-orchestration-instructions`) is separate from authored content: it is composed from the
-Station tools the Session is offered and sent on the system-prompt append (Claude with an authored prompt) or
-the first message, and it has its own receipt rather than appearing as undelivered Agent content. An explicit conversation engine
+are an exception: unsupported engines refuse the saved Agent as well. Station composes its own guidance from the Station tools the Session is offered.
+It appends to the system prompt on Claude with an authored prompt or rides the
+first message on supported engines. The first turn shows the guidance and
+delivery status. An Agent can opt out with `tools.stationInstructions: false`.
+Explicit user instructions take precedence over this guidance. An explicit conversation engine
 override must preserve required profile delivery and refuses unsupported or
 undelivered content instead of starting a reduced profile. See
 [execution overrides](session-api.md#preserve-an-agent-profile-with-an-execution-override).
@@ -139,24 +157,25 @@ accepted a particular request.
 
 ## Connections
 
-Connections separates Models and Engines. The Models tab contains Model connections; the Engines tab contains Engines. Choose the service or engine you recognize, then a model within it. Provider remains an implementation term, not the user-facing umbrella for both tabs.
+Customize separates Providers and Engines. Choose the service or engine you recognize, then a model within it.
 
-A model connection is an LLM endpoint — a local Ollama, an OpenAI-compatible service, a gateway, or a cloud model service. It powers Station's own engine, which drives the inference loop itself.
+A provider is what agents run on, in two groups. A subscription is a sign-in an engine owns (Claude Code, Codex or Muse Code); Station reads what is left on each account and never adds accounts together. A key or local model is something Station keeps: an LLM endpoint such as a local Ollama, an OpenAI-compatible service, a gateway, or a cloud model service. It powers Station's own engine, which drives the inference loop itself.
 
 An engine connection is how Station reaches an external engine that runs its
 own loop. Station requests model and mode options supported by that engine and
 projects its reported events; it must not promise that every engine accepts
 the same model, effort, or thinking controls.
 
-Station's engine drives a Model connection directly. External engines run
+Station's engine drives a provider directly. External engines run
 their own loops and may expose their own model catalogs. Their usable choices
-come from the engine's capabilities and inventory, not the Model connection
+come from the engine's capabilities and inventory, not the provider
 list.
 
 A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
 
 Startup can adopt detected Claude, Codex, and Muse engines with their default
-Agents. An explicitly removed engine is not silently recreated. Adoption is
+Agents; with the `copilot-sdk-engine` Feature Preview on, it also adopts
+GitHub Copilot (SDK) when `copilot` is on `PATH`, from the next start. An explicitly removed engine is not silently recreated. Adoption is
 not credential or launch-readiness proof; use [Getting started](../user/getting-started.md)
 and [Connections](../guides/connections.md) for that distinction.
 
@@ -173,7 +192,7 @@ them. This guidance installs nothing, enables nothing and grants no new access;
 ordinary authored agents and direct CLI aliases retain their own configuration.
 
 
-Its Station tools cannot install a plugin. An install is approved by a person who has read its preview — its permissions and the parts that run in Station’s own page — on the Plugins page or with `station plugin install <source>`. Asked to install one, the assistant points to that review. It proposes instead: `propose_plugin_install`, `update_plugin` and `remove_plugin` leave an ask that a person completes from Plugins.
+Its Station tools cannot install a plugin. An install is approved by a person who has read its preview — its permissions and the parts that run in Station’s own page — in Apps › Library or with `station plugin install <source>`. Asked to install one, the assistant points to that review. It proposes instead: `propose_plugin_install`, `update_plugin` and `remove_plugin` leave an ask that a person completes from Apps › Library.
 
 That capability comes entirely from the `station-control` MCP tool server. `station-control` calls Station's own API, so it needs a credential for this running instance. A credential can only be handed to an engine over a channel that has been reviewed as not crossing the secret boundary.
 
@@ -205,13 +224,17 @@ be inferred from ordinary execution completion.
 
 A Task is a durable, user-addressable work identity belonging to a Project. It survives restarts and can span execution episodes. Sessions also retain persisted history; their purpose is to record an execution episode rather than own the durable work identity. A Task may correlate an exact Session, or none at all.
 
-**New Task** on a Project, its Tasks layout, or Activity starts a shaping
+**New Task** on a Project, its Tasks layout, or Home starts a shaping
 chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
 Agent can ask questions or return a proposal with a title, goal, **Done when**
 checklist and suggested first step. Only **Create Task** on that card accepts
 it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the shaping Session without assigning an Agent or execution Session. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
-Choose **New Task from this** in a chat's More menu to shape that conversation immediately. Add any focus as your next chat message.
+Choose **New Task from this** in a chat's More menu to prepare a shaping request
+in that conversation. Station keeps your unsent draft and staged files; if a
+turn is running, the request waits as a follow-up rather than steering it.
+Navigating away or changing Station while preparation is pending cancels the
+entry. Add any focus as your next chat message.
 **Add to Task** offers **New Task from this** even when no Tasks exist;
 it shapes the selected answer or input in the same conversation. The chat and
 its existing answers remain available. An unavailable engine or malformed
@@ -293,7 +316,10 @@ The built-in Station Agent receives visual replies through its default
 station-control attachment. For an authored Claude/Codex Agent, attach
 station-control and select `html_preview` and `html_render`; ACP must attach the
 whole server without an `available` filter. Preview self-contained HTML, inspect the returned screenshot,
-height and console output, then publish the same HTML. Pages appear at the tool
+height and console output, then publish the same HTML. Reach for `html_preview`
+then `html_render` by default for chart or visual replies; if an Artifact tool
+refuses with an auth-token message, publish the same page with `html_render`
+instead of leaving a local file. Pages appear at the tool
 result and survive reload. Use the host theme CSS variables. App/session access
 and ordinary network loads are blocked. In the published viewer, WebRTC isolation is incomplete: nested
 srcdoc can send ICE UDP, exposing viewer IP or data entered into the page. Do not
@@ -317,6 +343,8 @@ partial search results are not proof of no related work. See
 for bounds, scope and recorded workspace fields.
 
 Third-party MCP servers are configured as integrations and can be attached to an Agent. Delivery to an external engine follows that engine's transport and credential-custody policy; an empty environment does not grant a server arbitrary authority. The built-in Station Docs server has a verified runtime identity and no credential requirement. Station Control is a separate capability with its own authorization and delivery requirements.
+
+### Tool selection and approval
 
 Open an Agent's **Tools → Add tools** list. Each source shows where it came
 from. Choose **Add**, or open a source to select individual actions. Click an
@@ -381,6 +409,12 @@ Station's core owns durable product and authorization behavior as well as runtim
 A plugin is manifest-driven and can declare layouts, Agents, MCP integrations, providers, knowledge namespaces, engine connections, branding, and settings. Declaring a contribution is not authority to activate it: validation, permissions, grants, and host admission apply. Plugin authors build on core capabilities through the public SDK and extension contracts. The default in-process host connects configuration, models, conversation lists and chat state to their core owners; host bindings do not grant extra authority. See the SDK reference for exact bindings, remaining gaps and isolated-frame limits.
 
 The registry is the unified place to browse and install agents, skills, integrations, and plugins (a plugin only with a person’s approval of its preview), with an install lifecycle that includes updates and removal. Installs can route through approval, because installing something is a platform mutation like any other.
+
+In Plugins, a partial update check lists the updates it found and offers a
+retry. An unavailable check gives no confirmation that updates are absent.
+Install previews and recovery reviews show the registry claim and pin for
+each dependency when Station has verified them. The installed view shows the
+stored verification for the selected plugin.
 
 Station uses MCP for tool servers, ACP for supported external-engine
 connections, OpenTelemetry for configured observability, and MCP-UI for
@@ -552,7 +586,7 @@ layout and commands rather than treating a dependency list as a complete build.
 
 VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the absolute path of the plugin folder. It checks local folders only: it refuses git URLs and network paths (UNC or /net/…), so copy a plugin to a local folder first. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors, an io.kontourai.station extension Station would disable (which silently drops every pane), unsafe prompt files, pane ids already taken by another plugin, and a missing entrypoint. It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
 
-INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Plugins, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Plugins → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
+INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
 
 COMMON MISTAKES:
 - Destructuring useSendToChat. It returns the function itself: write `const sendToChat = useSendToChat(agent.slug); sendToChat("Summarize this");`, never `const { sendToChat } = useSendToChat(...)`. Take the slug from useAgents() rather than guessing one; an unknown slug does nothing.
@@ -568,7 +602,7 @@ Station — the product, and also one host instance you connect to. Because ther
 
 Device — what you connect from: a phone, a laptop, a browser. A device pairs with a Station. Do not call a device a "client".
 
-Engine — what executes an Agent: Station's own engine, or an external engine such as Claude Code, Codex, or a custom CLI engine. Agent — the actor a user selects to do work. Model connection — a configured inference service used by Station's engine. Model — a selectable inference option. Provider — an implementation term; the Connections interface separates Models and Engines.
+Engine — what executes an Agent: Station's own engine, or an external engine such as Claude Code, Codex, or a custom CLI engine. Agent — the actor a user selects to do work. Provider — what agents run on: a subscription signed in through an engine, or a key or local model Station keeps. Model — a selectable inference option.
 
 Project — the working context an agent operates in. Task — a durable work identity owned by a project. Session — one bounded execution episode. Turn — one interaction inside a session. Run — the execution accounting for work.
 

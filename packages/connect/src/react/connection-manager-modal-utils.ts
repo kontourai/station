@@ -1,4 +1,5 @@
 import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import { hasCameraApi } from '../core/cameraSupport';
 import { connectionFailureCopy } from '../core/environmentProfiles';
 import type { ConnectionFailureReason, SavedConnection } from '../core/types';
 
@@ -33,11 +34,12 @@ export function getConnectionManagerTitle(
     case 'request-access':
       return 'Request Access';
     case 'pair-device':
-      return 'Scan a pairing code';
+      // Without a camera API this panel opens on code entry, so name that.
+      return hasCameraApi() ? 'Scan a pairing code' : 'Enter a pairing code';
     case 'pair-code':
       return 'Enter a pairing code';
     case 'pair-host':
-      return 'Pair a Device';
+      return 'Connect a phone or computer';
     case 'devices':
       return 'Paired Devices';
     case 'discover':
@@ -207,6 +209,32 @@ export function connectionCardMeta(
     };
   }
   return null;
+}
+
+/**
+ * The one word a saved Station's row says on the Station page, the same word
+ * the header menu's Switch to list uses: `Online`, `Needs access` or
+ * `Unreachable`. `null` while the row is still checking, which the page says
+ * as muted `Checking…` where the Switch button goes, not as a second chip.
+ */
+export function savedStationStateWord(
+  connection: SavedConnection,
+  dotStatus: ConnectionStatus,
+): string | null {
+  // A refusal outranks an answer: a Station that answers its public handshake
+  // says nothing about whether this device is still accepted there. The
+  // header menu orders its rows' words the same way.
+  if (connectionNeedsAccessRequest(connection)) return 'Needs access';
+  switch (dotStatus) {
+    case 'connected':
+      return 'Online';
+    case 'error':
+      return 'Unreachable';
+    case 'connecting':
+      return null;
+    case 'idle':
+      return 'Not checked';
+  }
 }
 
 /**

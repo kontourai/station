@@ -1,0 +1,17 @@
+{
+  "revision": "5b62931de11887129ba0aaac8331c58f9e3ee40e",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked this page for claims about the hit-target audit, its skip-link exemption, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked this page for claims about the hit-target audit, its skip-link exemption, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/code-quality.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked this page for claims about the hit-target audit, its skip-link exemption, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["scripts/AGENTS.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked this page for claims about the hit-target audit, its skip-link exemption, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["src-server/AGENTS.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked this page for claims about the hit-target audit, its skip-link exemption, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked this page for claims about the hit-target audit, its skip-link exemption, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["tests/AGENTS.md"]}
+  ]
+}

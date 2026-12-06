@@ -787,7 +787,7 @@ export function DelegationLauncher({
             <div className="delegation-launcher__discovery-error" role="alert">
               <span>{describeStationFailure(discoveryError).body}</span>
               <button type="button" onClick={() => void retryDiscovery()}>
-                Try again
+                Retry
               </button>
             </div>
           )}
@@ -807,7 +807,8 @@ export function DelegationLauncher({
                   : 'Checking Project execution defaults before choosing a Station.'}
               {(projectFailed || portableProjectInvalid) && (
                 <Button
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   size="sm"
                   onClick={() => void retryProject()}
                 >

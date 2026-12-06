@@ -5,7 +5,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { HEALTH_PROBE_TIMEOUT_MS } from '@kontourai/station-contracts/http';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
@@ -25,6 +25,9 @@ vi.mock('../../../services/agents/skill-service.js', () => ({
 }));
 
 const { createSystemRoutes } = await import('../system.js');
+const { OpenCodeAdapter } = await import(
+  '../../../providers/adapters/opencode-adapter.js'
+);
 const { createConnectionRoutes } = await import(
   '../../connections/connections.js'
 );
@@ -40,7 +43,7 @@ const { buildCliRuntimePrerequisites } = await import(
 const { checkBedrockCredentials } = await import(
   '../../../providers/llm/bedrock.js'
 );
-const { getProviderAdapters } = await import(
+const { getAllPrerequisites, getProviderAdapters } = await import(
   '../../../providers/registries/registry.js'
 );
 const { onboardingRecommendations, systemOps } = await import(
@@ -246,6 +249,20 @@ describe('System Routes', () => {
       readiness.engines.filter((entry) => entry.engineId === 'kiro'),
     ).toMatchObject([{ reason: 'not_connected' }]);
   });
+  test('the OpenCode engine, which runs saved ACP connections, is never an engine of its own to be ready', async () => {
+    const openCode = new OpenCodeAdapter({
+      getConnections: async () => [],
+      nativeEnabled: () => true,
+    });
+    const readiness = await resolveExternalEngineReadiness(
+      [openCode as never],
+      undefined,
+      () => true,
+      () => undefined,
+    );
+    expect(readiness).toEqual({ ready: false, source: null, engines: [] });
+  });
+
   test('GET /boot-history returns bounded records without fabricating a cause', async () => {
     const getBootHistory = vi.fn().mockResolvedValue({
       currentUptimeSeconds: 43,
@@ -283,10 +300,13 @@ describe('System Routes', () => {
         bootId: '11111111-1111-4111-8111-111111111111',
         // The same request-bound projection /status serves, now repeated on
         // the identity surface. A bare test request was bound by no auth
-        // boundary, so it fails closed to `paired` and names this machine.
+        // boundary, so it fails closed to `paired` and names this machine. The
+        // mock config saves no Station name, so the one name every device
+        // shows is the computer's.
         devicePresentation: {
           deviceClass: 'paired',
           hostName: hostname().split('.')[0],
+          stationName: hostname().split('.')[0],
         },
       });
       expect(checkBedrockCredentials).not.toHaveBeenCalled();
@@ -1296,9 +1316,7 @@ describe('System Routes', () => {
     expect(body.capabilities.chat.ready).toBe(false);
     expect(body.capabilities.chat.source).toBe(null);
     expect(body.recommendation.code).toBe('configured-no-chat');
-    expect(body.recommendation.actionLabel).toBe(
-      'Choose a default model connection',
-    );
+    expect(body.recommendation.actionLabel).toBe('Choose a default provider');
     expect(body.recommendation.detail).not.toContain('ollama');
     expect(body.recommendation.detail).not.toContain('anthropic');
   });
@@ -1332,9 +1350,7 @@ describe('System Routes', () => {
 
     const body = await json(await app.request('/status'));
     expect(body.capabilities.chat.ready).toBe(false);
-    expect(body.recommendation.actionLabel).toBe(
-      'Choose a default model connection',
-    );
+    expect(body.recommendation.actionLabel).toBe('Choose a default provider');
     expect(body.recommendation.detail).not.toContain('ollama');
   });
 
@@ -1429,9 +1445,9 @@ describe('System Routes', () => {
         type: 'providers',
         // State-accurate wording pinned: this branch is reached with zero
         // ENABLED connections, where no "default" exists to repair.
-        title: 'No model connection is ready for chat',
-        detail: 'Enable or repair a model connection in Connections.',
-        actionLabel: 'Review model connections',
+        title: 'No provider is ready for chat',
+        detail: 'Enable or repair a provider in Customize → Providers.',
+        actionLabel: 'Review providers',
       }),
     );
   });
@@ -1443,7 +1459,7 @@ describe('System Routes', () => {
   describe('engine-agnostic chat readiness (station#1193)', () => {
     const findInstalledTestBinary = (command: string) => `/test/bin/${command}`;
 
-    test('ready when an ACP engine is connected, with no model connection at all', async () => {
+    test('ready when an ACP engine is connected, with no provider at all', async () => {
       vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
       const app = createSystemRoutes(
         {
@@ -1540,7 +1556,7 @@ describe('System Routes', () => {
 
     // archive#1194: the two regressions this slice fixes, both reproduced
     // from a real machine before the change (see the issue's payload dump).
-    test('chat is ready via a ready engine alone — no model connection, no default agent', async () => {
+    test('chat is ready via a ready engine alone — no provider, no default agent', async () => {
       vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
@@ -1562,7 +1578,7 @@ describe('System Routes', () => {
       expect(body.capabilities.runtime.ready).toBe(true);
     });
 
-    test('a ready engine outranks a configured-but-inactive model connection', async () => {
+    test('a ready engine outranks a configured-but-inactive provider', async () => {
       // The exact live shape: Ollama detected and configured (so it matched
       // `configured-no-chat` first) while Claude Code was ready and authed.
       // The user was told "No chat-capable connection is enabled" and sent to
@@ -1782,21 +1798,24 @@ describe('System Routes', () => {
       // its empty "Connection not found" pane instead.
       const engineConnectionId = body.externalEngines[0].engineConnectionId;
       const detail = createConnectionRoutes({
-        getConnection: async (id: string) =>
+        readConnection: async (id: string) =>
           id === 'codex'
             ? {
-                id: 'codex',
-                kind: 'agent',
-                type: 'codex',
-                name: 'Codex',
-                enabled: true,
-                capabilities: ['agent-runtime'],
-                config: {},
-                status: 'missing_prerequisites',
-                prerequisites: [],
-                lastCheckedAt: null,
+                status: 'found',
+                connection: {
+                  id: 'codex',
+                  kind: 'agent',
+                  type: 'codex',
+                  name: 'Codex',
+                  enabled: true,
+                  capabilities: ['agent-runtime'],
+                  config: {},
+                  status: 'missing_prerequisites',
+                  prerequisites: [],
+                  lastCheckedAt: null,
+                },
               }
-            : null,
+            : { status: 'absent' },
       } as any);
       const detailResponse = await detail.request(`/${engineConnectionId}`);
       expect(detailResponse.status).toBe(200);
@@ -1927,6 +1946,128 @@ describe('System Routes', () => {
         vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
         vi.mocked(getProviderAdapters).mockReturnValue([]);
       }
+    });
+
+    // Listing an engine is not a reason to start it: an engine adapter that is
+    // not added and turned on is asked to detect only, whatever is read next.
+    describe('detects an engine that is not added and turned on without starting it', () => {
+      const connectionStates = (
+        enabled: boolean,
+        registered: string[] = ['claude'],
+      ) => ({
+        listEngineConnectionStates: async () =>
+          registered.map((id) => ({
+            engineId: engineId(id),
+            engineConnectionId: engineConnectionId(id),
+            enabled,
+          })),
+      });
+
+      async function discover(
+        adapter: ReturnType<typeof fakeExternalEngineAdapter>,
+        deps: Record<string, unknown>,
+      ) {
+        vi.mocked(checkBedrockCredentials).mockResolvedValue(false);
+        vi.mocked(getProviderAdapters).mockReturnValue([adapter]);
+        vi.mocked(getAllPrerequisites).mockClear();
+        const app = createSystemRoutes(
+          { ...createMockDeps(), ...deps } as any,
+          mockLogger,
+        );
+        await waitForStatusDiscovery(app);
+        const detectOnly = vi
+          .mocked(getAllPrerequisites)
+          .mock.calls.at(-1)?.[0]?.detectOnly;
+        return { detectOnly };
+      }
+
+      const installed = [
+        { id: 'claude-cli', status: 'installed' as const },
+        { id: 'claude-auth', status: 'installed' as const },
+      ];
+
+      afterEach(() => {
+        vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
+        vi.mocked(getProviderAdapters).mockReturnValue([]);
+      });
+
+      test('a turned-off engine is asked to detect only, in both reads', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const { detectOnly } = await discover(adapter, connectionStates(false));
+        expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+          expect.objectContaining({ detectOnly: true }),
+        );
+        expect(detectOnly?.(adapter)).toBe(true);
+      });
+
+      test('an engine that was never added is asked to detect only, in both reads', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const { detectOnly } = await discover(
+          adapter,
+          connectionStates(true, []),
+        );
+        expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+          expect.objectContaining({ detectOnly: true }),
+        );
+        expect(detectOnly?.(adapter)).toBe(true);
+      });
+
+      test('a saved command engine is asked to start only when it is registered and on', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const listed = (id: string, enabled: boolean) => ({
+          engineId: engineId('acp'),
+          engineConnectionId: engineConnectionId(id),
+          enabled,
+        });
+        vi.mocked(checkBedrockCredentials).mockResolvedValue(false);
+        vi.mocked(getProviderAdapters).mockReturnValue([adapter]);
+        vi.mocked(getAllPrerequisites).mockClear();
+        const app = createSystemRoutes(
+          {
+            ...createMockDeps(),
+            listEngineConnectionStates: async () => [
+              listed('cursor-on', true),
+              listed('cursor-off', false),
+            ],
+          } as any,
+          mockLogger,
+        );
+        await waitForStatusDiscovery(app);
+        const mayStart = vi
+          .mocked(getAllPrerequisites)
+          .mock.calls.at(-1)?.[0]?.connectionMayStart;
+        expect(mayStart?.('cursor-on')).toBe(true);
+        expect(mayStart?.('cursor-off')).toBe(false);
+        // Saved after a failed first add: in no list, so never started.
+        expect(mayStart?.('never-registered')).toBe(false);
+      });
+
+      test('an engine that is added and turned on is checked in full', async () => {
+        const adapter = fakeExternalEngineAdapter({
+          provider: 'claude',
+          engineId: 'claude',
+          prerequisites: installed,
+        });
+        const { detectOnly } = await discover(adapter, connectionStates(true));
+        expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+          expect.not.objectContaining({ detectOnly: true }),
+        );
+        expect(detectOnly?.(adapter)).toBe(false);
+        // A provider that is not an engine adapter is never asked to detect only.
+        expect(detectOnly?.({ provider: 'bedrock' })).toBe(false);
+      });
     });
 
     test('does not assert detection for a disabled engine whose CLI is absent', async () => {
@@ -2177,7 +2318,7 @@ describe('System Routes', () => {
       expect(body.externalEngines[0]).not.toHaveProperty('engineConnectionId');
     });
 
-    test('a Station model connection alone is still ready, symmetric with an external engine', async () => {
+    test('a Station provider alone is still ready, symmetric with an external engine', async () => {
       const app = createSystemRoutes(
         {
           ...createMockDeps(),

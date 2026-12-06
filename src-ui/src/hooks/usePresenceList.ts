@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../lib/reduced-motion';
 
 /**
  * Settles an enter or exit whose animation never ran. A little longer than
@@ -38,6 +39,7 @@ export function usePresenceList<T>(
    * one present at mount and does not animate in.
    */
   ready = true,
+  { transitionExit = false }: { transitionExit?: boolean } = {},
 ): { list: PresentItem<T>[]; settle: (key: string) => void } {
   const previous = useRef<PresentItem<T>[] | null>(null);
   const settled = useRef(new Set<string>());
@@ -60,9 +62,14 @@ export function usePresenceList<T>(
     settled.current.delete(key);
     return { key, item, phase: 'present' };
   });
+  let reducedMotion: boolean | undefined;
   prior?.forEach((entry, index) => {
     if (currentKeys.has(entry.key)) return;
-    if (entry.phase === 'exiting' && settled.current.has(entry.key)) {
+    if (transitionExit) reducedMotion ??= prefersReducedMotion();
+    if (
+      reducedMotion ||
+      (entry.phase === 'exiting' && settled.current.has(entry.key))
+    ) {
       settled.current.delete(entry.key);
       return;
     }

@@ -122,14 +122,18 @@ export function ConnectedServerUpdates({
   active = true,
   headingId,
   notices,
+  downloadPolicy,
   showReleaseNotes = false,
+  showUpdateOwnership = false,
 }: {
   active?: boolean;
   /** Renders the server's name as the heading this id labels (Updates). */
   headingId?: string;
   /** Update notices for this server, shown under its header. */
   notices?: ReactNode;
+  downloadPolicy?: ReactNode;
   showReleaseNotes?: boolean;
+  showUpdateOwnership?: boolean;
 }) {
   const context = useConnectedServerUpdateContext();
   // The same query (same key) CoreUpdateCheck and the source disclosure
@@ -143,7 +147,8 @@ export function ConnectedServerUpdates({
       assertCurrent: context.isCurrent,
     },
   );
-  const title = `Server · ${context.connectionName ?? serverHost(context.apiBase)}`;
+  const name = context.connectionName ?? serverHost(context.apiBase);
+  const title = showUpdateOwnership ? `${name} · Selected` : `Server · ${name}`;
 
   // CoreUpdateCheck owns hooks internally, so this is a conditional RETURN,
   // not a conditional prop: for a built-in sidecar the source check must not
@@ -172,6 +177,7 @@ export function ConnectedServerUpdates({
     // source check off.
     <CoreUpdateCheck
       showReleaseNotes={showReleaseNotes}
+      downloadPolicy={downloadPolicy}
       active={active}
       apiBase={context.apiBase}
       context={context}
@@ -185,6 +191,12 @@ export function ConnectedServerUpdates({
       headingId={headingId}
       alerts={
         <>
+          {showUpdateOwnership &&
+            context.kind === 'installed-local-service' && (
+              <p className="settings__field-hint">
+                Runs on this computer · Updates separately from this app
+              </p>
+            )}
           {notices}
           <ServerIdentityAlerts context={context} status={status} />
         </>

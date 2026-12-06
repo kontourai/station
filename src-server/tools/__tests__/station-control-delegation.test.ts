@@ -1,10 +1,21 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { agentId, engineId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
-import { PORTABLE_EXECUTION_CONSENT_METADATA_KEY } from '@kontourai/station-contracts/provider';
+import {
+  PORTABLE_EXECUTION_CONSENT_METADATA_KEY,
+  PROVIDER_SESSION_START_FAILED_CODE,
+} from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CANCELLED_CODE } from '@kontourai/station-contracts/provider-failure';
 import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-event-content';
 import type {
   CanonicalRuntimeEvent,
@@ -17,6 +28,7 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type {
@@ -24,12 +36,21 @@ import type {
   ProviderAdapterShape,
   ProviderSessionStartInput,
 } from '../../providers/adapter-shape.js';
+import { SessionStartRefusedError } from '../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../providers/sessions/async-event-queue.js';
+import { createOrchestrationRoutes } from '../../routes/orchestration/orchestration.js';
+import { createStationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
+import { delegationGrantSettingsSchema } from '../../security/confinement/delegation-grants.js';
+import { bindStationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import { createRuntimeResourcePostureController } from '../../services/infra/resource-posture.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { ForegroundInvocationAdmission } from '../../services/orchestration/foreground-invocation-admission.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { ReceiverExecutionRefusal } from '../../services/projects/project-contribution-service.js';
+
+import { SpawnGitCommandRunner } from '../../services/projects/worktree-provisioning-service.js';
+import { execGit } from '../../utils/git-exec.js';
 
 /**
  * #2377 slice C2b: another Station is reached only through the one remote
@@ -89,6 +110,8 @@ vi.mock('../station-control-delegation.js', async (importOriginal) => {
       input: Parameters<typeof actual.delegateTask>[0],
       service?: never,
       r?: Remote,
+      readGrants?: Parameters<typeof actual.delegateTask>[3],
+      operatorOnlyAgent?: Parameters<typeof actual.delegateTask>[4],
     ) =>
       actual.delegateTask(
         {
@@ -103,6 +126,8 @@ vi.mock('../station-control-delegation.js', async (importOriginal) => {
         },
         service,
         r ?? remote,
+        readGrants,
+        operatorOnlyAgent,
       ),
     executeExecutionTargetMessage: (
       input: never,
@@ -257,6 +282,9 @@ function localService() {
     currentConversationSessionId: vi.fn(
       (conversationId: string) => conversationId,
     ),
+    // Every conversation a test names already has a Session, unless a test
+    // says it is new.
+    conversationSessionIds: vi.fn((conversationId: string) => [conversationId]),
     // #4512: an ordinary conversation's Session works for its person.
     sessionDispatchFacts: vi.fn((_threadId: string) => ({
       taskBound: false,
@@ -627,6 +655,80 @@ function installRemoteStationFetch(
   });
 }
 
+const delegatedWorktreeTarget = {
+  target: {
+    ...currentTarget(),
+    workspace: { kind: 'project' as const, projectSlug: 'workspace' },
+  },
+};
+
+async function worktreeExecutionFixture(
+  resourcePosture?: ReturnType<typeof createRuntimeResourcePostureController>,
+) {
+  const root = realpathSync(makeTempDir('delegate-worktree-'));
+  const repo = join(root, 'repo');
+  mkdirSync(repo);
+  const git = async (...args: string[]) =>
+    (await execGit(args, { cwd: repo })).stdout;
+  await git('init', '--quiet');
+  await git(
+    '-c',
+    'user.name=Station Test',
+    '-c',
+    'user.email=test@example.com',
+    'commit',
+    '--allow-empty',
+    '-m',
+    'base',
+  );
+  const head = await git('rev-parse', 'HEAD');
+  const status = await git('status', '--porcelain');
+  installCurrentStationFetch(repo);
+  const adapter = new ContinuationFakeAdapter('station-agent');
+  const eventStore = new EventStore(join(root, 'orchestration.sqlite'));
+  const service = new OrchestrationService({
+    adapterRegistry: {
+      register() {},
+      get: (provider) => (provider === adapter.provider ? adapter : undefined),
+      list: () => [adapter],
+    },
+    eventBus: new EventBus(),
+    eventStore,
+    resourcePosture,
+    listProjects: () => [{ slug: 'workspace', workingDirectory: repo }],
+    resolveStationDefaultWorkspaceIsolation: async () => 'worktree',
+    logger: { debug: vi.fn(), warn: vi.fn() },
+  });
+  service.initialize();
+  return { root, repo, git, head, status, adapter, service, eventStore };
+}
+
+async function delegatedWorktreeRoutes(
+  service: OrchestrationService,
+  scope?: ReturnType<typeof createStationControlDispatchScope>,
+) {
+  const { delegateTask } = await import('../station-control-delegation.js');
+  return createOrchestrationRoutes(service, {
+    eventBus: new EventBus(),
+    logger: { debug: vi.fn() },
+    getUserId: () => 'worktree-owner',
+    delegateTask: (input) => delegateTask(input, service),
+    ...(scope ? { stationControlDispatchScope: scope } : {}),
+  });
+}
+
+function requestDelegatedWorktree(app: Pick<Hono, 'request'>) {
+  return app.request('/delegations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...delegatedWorktreeTarget,
+      prompt: 'Run in an isolated checkout',
+      clientTurnId: 'delegate-worktree',
+    }),
+  });
+}
+
 describe('Station Control canonical Environment + Agent execution', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
@@ -638,7 +740,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
     fetchMock.mockReset();
   });
 
-  test('discovers only ready receiver model connections for the Station engine', async () => {
+  test('discovers only ready receiver providers for the Station engine', async () => {
     installRemoteStationFetch(
       '/api/orchestration/delegations',
       {},
@@ -709,6 +811,130 @@ describe('Station Control canonical Environment + Agent execution', () => {
     expect(catalog.targets[0]?.capabilities.modelSelection).toBe(true);
     expect(catalog.targets[0]?.engineId).toBe('station');
     expect(JSON.stringify(catalog)).not.toContain('must-not-leak');
+  });
+
+  // #2266: a Muse connection whose catalog is empty can still apply an
+  // explicit selector. Discovery reads that from the adapter's declared
+  // launch capability, carried on the connection view the real inspector
+  // builds over a real (serve) MuseAdapter whose `model/list` was empty.
+  test('a Muse target with an empty live catalog still offers model selection (#2266)', async () => {
+    const { MuseAdapter } = await import(
+      '../../providers/adapters/muse-adapter.js'
+    );
+    const { FakeMuseServeHost, loadMuseServeCapture } = await import(
+      '../../providers/__tests__/muse-serve-replay.js'
+    );
+    const { createConnectionInspector } = await import(
+      '../../services/connections/connection-inspector.js'
+    );
+    const { setProviderAdapterRegistrationProvenance } = await import(
+      '../../providers/adapter-shape.js'
+    );
+    const { engineConnectionId } = await import(
+      '@kontourai/station-contracts/agent-identity'
+    );
+    const initialize = loadMuseServeCapture('steer').find(
+      (frame) =>
+        frame.dir === 's2c' &&
+        (frame.msg.result as { schema?: unknown } | undefined)?.schema,
+    )!.msg.result;
+    const muse = new MuseAdapter({
+      serve: {
+        spawnHost: () => {
+          const host = new FakeMuseServeHost(['serve']);
+          void (async () => {
+            const consumed = new Set<unknown>();
+            for (const [method, result] of [
+              ['initialize', initialize],
+              [
+                'model/list',
+                {
+                  providerId: 'meta',
+                  profileId: null,
+                  source: 'bundledCatalog',
+                  models: [],
+                },
+              ],
+            ] as const) {
+              const request = await host.nextRequest(
+                method,
+                consumed as Set<never>,
+              );
+              consumed.add(request);
+              host.writeFrame({ jsonrpc: '2.0', id: request.id, result });
+            }
+          })().catch(() => {});
+          return { process: host };
+        },
+        terminateHost: async (spawned) => {
+          (spawned.process as InstanceType<typeof FakeMuseServeHost>).exit(0);
+        },
+      },
+      findBinary: () => '/usr/local/bin/muse',
+      runCommand: async () => ({ code: 0, stdout: 'muse 1.4.18', stderr: '' }),
+      credentialFileExists: () => true,
+      env: {},
+    });
+    setProviderAdapterRegistrationProvenance(muse, 'builtin');
+    const inspection = (await createConnectionInspector({
+      adapters: () => [muse],
+      appConfig: () => ({ agentConnections: {} }) as never,
+      acpConnections: () => [],
+      acpStatus: () => ({}),
+      publicConnection: (runtimeId) => ({
+        id: engineConnectionId('muse'),
+        engineId: runtimeId,
+      }),
+      now: () => Date.parse('2026-11-13T00:00:00.000Z'),
+    }).inspect({ kind: 'runtime-capability-inventory' })) as unknown as {
+      connections: Array<Record<string, unknown>>;
+    };
+    const view = inspection.connections[0]!;
+    expect(view.runtimeCatalog).toMatchObject({ source: 'live', models: [] });
+    expect(view.modelLaunch).toMatchObject({ overrideAtStart: true });
+
+    const discover = async (connection: Record<string, unknown>) => {
+      installRemoteStationFetch(
+        '/api/orchestration/delegations',
+        {},
+        { workingDirectory: '/srv/station' },
+      );
+      const original = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url === `${REMOTE_API}/api/connections/agents`)
+          return json({
+            success: true,
+            data: [{ ...connection, status: 'ready', enabled: true }],
+          });
+        if (url === `${REMOTE_API}/api/agents`)
+          return json({
+            success: true,
+            data: [
+              {
+                slug: 'muse',
+                name: 'Muse',
+                execution: { agentConnectionId: 'muse' },
+              },
+            ],
+          });
+        return original(input, init);
+      });
+      const { discoverDelegationOptions } = await import(
+        '../station-control-delegation.js'
+      );
+      return (
+        await discoverDelegationOptions({ environmentId: 'environment-remote' })
+      ).targets[0];
+    };
+    const viewJson = JSON.parse(JSON.stringify(view));
+    const target = await discover(viewJson);
+    expect(target?.models).toEqual([]);
+    expect(target?.capabilities.modelSelection).toBe(true);
+    // An older host's view carries no declaration: the catalog decides.
+    const { modelLaunch: _absent, ...olderView } = viewJson;
+    const older = await discover(olderView);
+    expect(older?.capabilities.modelSelection).toBe(false);
   });
 
   test('rejects a tilde suffix collision while discovering remote delegation options', async () => {
@@ -866,46 +1092,390 @@ describe('Station Control canonical Environment + Agent execution', () => {
     });
   });
 
-  test.each(['shared', 'worktree'] as const)(
-    'persists the resolved %s Project isolation at delegated creation',
-    async (mode) => {
-      installCurrentStationFetch();
-      const original = fetchMock.getMockImplementation()!;
-      fetchMock.mockImplementation(async (input, init) =>
-        String(input) === `${CURRENT_API}/api/projects/workspace`
-          ? json({
-              success: true,
-              data: {
-                workingDirectory: '/tmp/workspace',
-                defaultWorkspaceIsolation: mode,
-              },
-            })
-          : original(input, init),
-      );
-      const service = localService();
-      const { delegateTask } = await import('../station-control-delegation.js');
-      await delegateTask(
-        {
-          prompt: 'Retain the resolved Project policy',
-          target: {
-            ...currentTarget(),
-            workspace: { kind: 'project', projectSlug: 'workspace' },
-          },
+  test('persists shared Project isolation at delegated creation', async () => {
+    const mode = 'shared';
+    installCurrentStationFetch();
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input) === `${CURRENT_API}/api/projects/workspace`
+        ? json({
+            success: true,
+            data: {
+              workingDirectory: '/tmp/workspace',
+              defaultWorkspaceIsolation: mode,
+            },
+          })
+        : original(input, init),
+    );
+    const service = localService();
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await delegateTask(
+      {
+        prompt: 'Retain the resolved Project policy',
+        target: {
+          ...currentTarget(),
+          workspace: { kind: 'project', projectSlug: 'workspace' },
         },
-        service as never,
-      );
-      expect(service.sessionCommands.execute).toHaveBeenCalledWith(
-        expect.objectContaining({
-          input: expect.objectContaining({
+      },
+      service as never,
+    );
+    expect(service.sessionCommands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          workspaceIsolation: expect.objectContaining({ mode }),
+          metadata: expect.objectContaining({
+            projectSlug: 'workspace',
             workspaceIsolation: expect.objectContaining({ mode }),
-            metadata: expect.objectContaining({
-              projectSlug: 'workspace',
-              workspaceIsolation: expect.objectContaining({ mode }),
-            }),
           }),
         }),
-        expect.anything(),
+      }),
+      expect.anything(),
+    );
+  });
+
+  test('starts a delegated child in its own Git worktree', async () => {
+    const { repo, git, head, status, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      const { delegateTask } = await import('../station-control-delegation.js');
+      const recheck = vi.fn((directory: string | undefined) => {
+        expect(directory).toBe(repo);
+        return repo;
+      });
+      const handle = await delegateTask(
+        {
+          prompt: 'Run in an isolated checkout',
+          dispatchCwdAdmission: { recheck },
+          ...delegatedWorktreeTarget,
+        },
+        service,
       );
+
+      expect(adapter.startSession).toHaveBeenCalledTimes(1);
+      const start = adapter.startSession.mock.calls[0]![0];
+      expect(start.threadId).toBe(handle.taskId);
+      expect(start.cwd).toBeDefined();
+      expect(start.cwd).not.toBe(repo);
+      expect(start.metadata?.dispatchCanonicalCwd).toBe(start.cwd);
+      expect(start.metadata?.worktree).toMatchObject({
+        path: start.cwd,
+        baseCommit: head.trim(),
+      });
+      expect(
+        (
+          await execGit(['rev-parse', '--show-toplevel'], { cwd: start.cwd })
+        ).stdout.trim(),
+      ).toBe(start.cwd);
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test.each(['during provisioning', 'after start preparation'] as const)(
+    'refuses a scoped delegated start when the Project is repointed %s',
+    async (stage) => {
+      const resourcePosture = createRuntimeResourcePostureController();
+      const { root, repo, git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture(resourcePosture);
+      let projectDirectory = repo;
+      const replacement = join(root, 'replacement');
+      mkdirSync(replacement);
+      await execGit(['init', '--quiet'], { cwd: replacement });
+      const scope = createStationControlDispatchScope({
+        resolveRecord: () => undefined,
+        sessionOwnerId: () => undefined,
+        sessionExists: () => false,
+        sessionRunsHost: () => false,
+        conversationThreads: () => [],
+        conversationSessionIds: () => [],
+        defaultSessionDirectory: () => undefined,
+        projectIdForSlug: (slug) =>
+          slug === 'workspace' ? 'project-id' : undefined,
+        projectDirectories: () => [
+          {
+            id: 'project-id',
+            slug: 'workspace',
+            workingDirectory: projectDirectory,
+          },
+        ],
+        sessionCwd: () => undefined,
+        ownerMay: (ownerId, projectId) =>
+          ownerId === 'worktree-owner' && projectId === 'project-id',
+      });
+      const run = SpawnGitCommandRunner.prototype.run;
+      const provision = vi
+        .spyOn(SpawnGitCommandRunner.prototype, 'run')
+        .mockImplementation(async function (
+          this: SpawnGitCommandRunner,
+          args,
+          options,
+        ) {
+          const result = await run.call(this, args, options);
+          if (
+            stage === 'during provisioning' &&
+            args.includes('worktree') &&
+            args.includes('add')
+          )
+            projectDirectory = replacement;
+          return result;
+        });
+      const reserve = resourcePosture.reserveEngineStart.bind(resourcePosture);
+      const engineAdmission = vi
+        .spyOn(resourcePosture, 'reserveEngineStart')
+        .mockImplementation(() => {
+          if (stage === 'after start preparation')
+            projectDirectory = replacement;
+          return reserve();
+        });
+      try {
+        const worktrees = await git('worktree', 'list', '--porcelain');
+        const branches = await git('branch', '--list');
+        const app = new Hono();
+        app.use('*', async (c, next) => {
+          bindStationControlRequestAuthority(c.req.raw, {
+            kind: 'caller',
+            caller: {
+              sessionId: 'parent-session',
+              assurance: 'delegated-custody',
+              localProjectId: 'project-id',
+              projectIdSource: 'session-record',
+              principal: {
+                id: 'worktree-owner',
+                source: 'session-owner',
+                elevationEligible: true,
+              },
+            },
+            boundOperator: false,
+          });
+          await next();
+        });
+        app.route('/', await delegatedWorktreeRoutes(service, scope));
+
+        const response = await requestDelegatedWorktree(app);
+
+        expect(projectDirectory).toBe(replacement);
+        expect(response.status, await response.clone().text()).toBe(403);
+        expect(await response.json()).toMatchObject({
+          success: false,
+          code: 'station_control_out_of_scope',
+        });
+        expect(adapter.startSession).not.toHaveBeenCalled();
+        expect(adapter.sendTurn).not.toHaveBeenCalled();
+        expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+        expect(await git('branch', '--list')).toBe(branches);
+        expect(await git('rev-parse', 'HEAD')).toBe(head);
+        expect(await git('status', '--porcelain')).toBe(status);
+      } finally {
+        engineAdmission.mockRestore();
+        provision.mockRestore();
+        await service.shutdown();
+        eventStore.close();
+      }
+    },
+  );
+
+  test('returns worktree_unavailable after provisioning fails without touching the base checkout', async () => {
+    const { repo, git, head, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      writeFileSync(join(repo, 'operator-edit'), 'preserve this');
+      const status = await git('status', '--porcelain');
+      const response = await requestDelegatedWorktree(
+        await delegatedWorktreeRoutes(service),
+      );
+
+      expect(response.status, await response.clone().text()).toBe(409);
+      expect(await response.json()).toMatchObject({
+        success: false,
+        code: 'worktree_unavailable',
+        error: expect.stringContaining('dirty repository'),
+      });
+      expect(adapter.startSession).not.toHaveBeenCalled();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('refuses a Task room start on a worktree-isolated Project', async () => {
+    const { adapter, service, eventStore, git } =
+      await worktreeExecutionFixture();
+    try {
+      const worktrees = await git('worktree', 'list', '--porcelain');
+      const { delegateTask } = await import('../station-control-delegation.js');
+      await expect(
+        delegateTask(
+          {
+            ...delegatedWorktreeTarget,
+            prompt: 'Work on this Task',
+            taskRoomInvocationAdmission: {
+              roomBinding: { projectId: 'project-id', taskId: 'room-task' },
+              recheck: async () => {},
+            },
+          },
+          service,
+        ),
+      ).rejects.toMatchObject({
+        code: 'worktree_unavailable',
+        message: expect.stringContaining(
+          'Task-room starts cannot provision a worktree',
+        ),
+      });
+      expect(adapter.startSession).not.toHaveBeenCalled();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('removes the delegated worktree on definite adapter refusal', async () => {
+    const { git, head, status, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      const worktrees = await git('worktree', 'list', '--porcelain');
+      const branches = await git('branch', '--list');
+      const { delegateTask } = await import('../station-control-delegation.js');
+
+      adapter.startSession.mockRejectedValueOnce(
+        new SessionStartRefusedError(
+          'Adapter declined the start',
+          PROVIDER_SESSION_START_FAILED_CODE,
+        ),
+      );
+      await expect(
+        delegateTask(
+          {
+            ...delegatedWorktreeTarget,
+            prompt: 'Run in an isolated checkout',
+          },
+          service,
+        ),
+      ).rejects.toThrow(/Adapter declined|engine/i);
+
+      expect(adapter.startSession).toHaveBeenCalledOnce();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+      expect(await git('branch', '--list')).toBe(branches);
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test.each(['foreground', 'delegated'] as const)(
+    'Stop during %s worktree provisioning cancels the start and a later message starts in isolation',
+    async (kind) => {
+      const { repo, git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture();
+      let checkoutEntered!: (path: string) => void;
+      const entered = new Promise<string>((resolve) => {
+        checkoutEntered = resolve;
+      });
+      let proceed!: () => void;
+      const continueGit = new Promise<void>((resolve) => {
+        proceed = resolve;
+      });
+      const run = SpawnGitCommandRunner.prototype.run;
+      const paused = vi
+        .spyOn(SpawnGitCommandRunner.prototype, 'run')
+        .mockImplementation(async function (
+          this: SpawnGitCommandRunner,
+          args,
+          options,
+        ) {
+          const result = await run.call(this, args, options);
+          if (args.includes('worktree') && args.includes('add')) {
+            checkoutEntered(args.at(-2)!);
+            await continueGit;
+          }
+          return result;
+        });
+      try {
+        const worktrees = await git('worktree', 'list', '--porcelain');
+        const branches = await git('branch', '--list');
+        const { delegateTask, executeExecutionTargetMessage } = await import(
+          '../station-control-delegation.js'
+        );
+        const input = {
+          ...delegatedWorktreeTarget,
+          userId: 'worktree-owner',
+          conversationId: 'conversation:worktree-stop',
+          message: 'Stop this start',
+          clientTurnId: 'stop-during-provisioning',
+        };
+        const sessionId =
+          kind === 'delegated'
+            ? 'task:11111111-1111-4111-8111-111111111111'
+            : input.conversationId;
+        const send = (clientTurnId: string) =>
+          kind === 'delegated'
+            ? delegateTask(
+                {
+                  ...delegatedWorktreeTarget,
+                  userId: input.userId,
+                  sessionId,
+                  prompt: input.message,
+                  clientTurnId,
+                },
+                service,
+              )
+            : executeExecutionTargetMessage(
+                { ...input, clientTurnId },
+                service,
+              );
+        const start = send(input.clientTurnId);
+        const rejected = expect(start).rejects.toMatchObject({
+          code: RESOURCE_ENGINE_START_CANCELLED_CODE,
+        });
+        const path = await Promise.race([
+          entered,
+          start.then(() => {
+            throw new Error('Start completed without pausing Git checkout.');
+          }),
+        ]);
+        expect(existsSync(path)).toBe(true);
+
+        const stopped = await service.dispatchWithReceipt(
+          {
+            type: 'interruptTurn',
+            threadId: sessionId,
+            clientTurnId: input.clientTurnId,
+          },
+          { userId: input.userId, personStop: true },
+        );
+        expect(stopped.result).toMatchObject({ outcome: 'pending-turn-start' });
+        proceed();
+        await rejected;
+
+        expect(adapter.startSession).not.toHaveBeenCalled();
+        expect(adapter.sendTurn).not.toHaveBeenCalled();
+        expect(existsSync(path)).toBe(false);
+        expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+        expect(await git('branch', '--list')).toBe(branches);
+        expect(await git('rev-parse', 'HEAD')).toBe(head);
+        expect(await git('status', '--porcelain')).toBe(status);
+
+        await send('after-stop');
+        expect(adapter.startSession).toHaveBeenCalledTimes(1);
+        expect(adapter.startSession.mock.calls[0]![0].cwd).toBe(path);
+        expect(path).not.toBe(repo);
+        expect(adapter.sendTurn).toHaveBeenCalledTimes(1);
+      } finally {
+        proceed();
+        paused.mockRestore();
+        await service.shutdown();
+        eventStore.close();
+      }
     },
   );
 
@@ -999,6 +1569,94 @@ describe('Station Control canonical Environment + Agent execution', () => {
       ),
     ).rejects.toThrow('binding missing');
     expect(service.startSessionInternal).not.toHaveBeenCalled();
+  });
+
+  test('a matching standing grant reaches a direct child and the grandchild stays at the floor', async () => {
+    installCurrentStationFetch('/tmp/workspace');
+    const fallback = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === `${CURRENT_API}/api/agents/reviewer`) {
+        return json({
+          success: true,
+          data: {
+            slug: 'reviewer',
+            available: true,
+            execution: { agentConnectionId: 'codex' },
+          },
+        });
+      }
+      if (url === `${CURRENT_API}/api/connections/codex`) {
+        return json({
+          success: true,
+          data: {
+            id: 'codex',
+            kind: 'agent',
+            type: 'codex',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['agent-runtime'],
+            config: { provider: 'codex' },
+          },
+        });
+      }
+      return fallback(input, init);
+    });
+    const service = {
+      ...localService(),
+      delegationParentActive: () => true,
+      delegationParentHasFullAccess: () => true,
+    };
+    const grant = {
+      ...delegationGrantSettingsSchema.parse({
+        access: 'full-access',
+        agents: ['reviewer'],
+        models: ['coding-model'],
+        projects: ['workspace'],
+        ownWorktree: false,
+      }),
+      id: 'test-grant',
+      createdAt: 0,
+      createdBy: 'operator' as const,
+    };
+    const { delegateTask } = await import('../station-control-delegation.js');
+
+    for (const depth of [1, 2]) {
+      const parentSessionId = `parent-${depth}`;
+      await delegateTask(
+        {
+          prompt: 'Check the workspace',
+          target: {
+            ...currentTarget(),
+            workspace: { kind: 'project', projectSlug: 'workspace' },
+            model: { override: 'coding-model' },
+          },
+          delegation: {
+            mode: 'isolated-child',
+            depth,
+            maxDepth: 3,
+            parentSessionId,
+            parentAgentSlug: 'parent' as never,
+            rootAgentSlug: 'root' as never,
+          },
+          delegationProvenance: 'caller-derived',
+          delegationGrantParent: {
+            sessionId: parentSessionId,
+            conversationId: parentSessionId,
+            projectSlug: 'workspace',
+            credentialCurrent: () => true,
+          },
+        },
+        service as never,
+        undefined,
+        () => [grant],
+        async () => true,
+      );
+    }
+
+    const [child, grandchild] = service.startSessionInternal.mock.calls;
+    expect(child?.[2]).toMatchObject({ delegationLaunch: { grant } });
+    expect(grandchild?.[2]).not.toHaveProperty('delegationLaunch');
   });
 
   test('executes a local delegation through the injected canonical service', async () => {
@@ -1625,6 +2283,25 @@ describe('Station Control canonical Environment + Agent execution', () => {
         String(url) === `${REMOTE_API}/api/orchestration/chat/delegated`,
     );
     expect(bodyOf(call!)).toMatchObject({ delegation });
+
+    fetchMock.mockClear();
+    const restricted = { ...delegation, toolAllowlistConstraints: [[]] };
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await expect(
+      delegateTask({
+        target: savedTarget(),
+        prompt: 'Delegated remote work',
+        delegation: restricted,
+      }),
+    ).rejects.toMatchObject({ code: 'delegation_lineage_unavailable' });
+    await expect(
+      executeExecutionTargetMessage({
+        target: savedTarget(),
+        message: 'Delegated remote work',
+        delegation: restricted,
+      }),
+    ).rejects.toMatchObject({ code: 'delegation_lineage_unavailable' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test('preserves detail-less remote foreground indeterminacy and ambiguous responses', async () => {
@@ -1902,7 +2579,45 @@ describe('Station Control canonical Environment + Agent execution', () => {
     ).toBe(true);
   });
 
-  test('continues local project work with the persisted isolation after its project default changes', async () => {
+  test('delegate_task refuses to reattach a legacy worktree record and directs the caller to start fresh', async () => {
+    installCurrentStationFetch('/tmp/workspace');
+    const owner = 'legacy-owner';
+    const service = localService();
+    service.readSession.mockResolvedValue({
+      session: { cwd: '/tmp/workspace' },
+      events: [
+        {
+          method: 'session.started',
+          metadata: {
+            environmentId: 'environment-current',
+            targetKind: 'agent',
+            targetId: 'reviewer',
+            workspaceIsolation: { mode: 'worktree' },
+            userId: owner,
+          },
+        },
+      ],
+    } as never);
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await expect(
+      delegateTask(
+        {
+          ...delegatedWorktreeTarget,
+          userId: owner,
+          prompt: 'Reattach',
+          sessionId: 'task:11111111-1111-4111-8111-111111111111',
+        },
+        service as never,
+      ),
+    ).rejects.toMatchObject({
+      code: 'continuation_workspace_corrupt_worktree_binding',
+      message: expect.stringContaining('Start a fresh Session'),
+    });
+    expect(service.startSessionInternal).not.toHaveBeenCalled();
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
+  test('a legacy worktree record keeps its original isolation after the Project default changes and directs the caller to start fresh', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
       if (url === `${CURRENT_API}/.well-known/station/v1`) {
@@ -1967,19 +2682,12 @@ describe('Station Control canonical Environment + Agent execution', () => {
         },
         orchestrationService as never,
       ),
-    ).resolves.toMatchObject({ conversationId: 'conversation:local-project' });
-    expect(
-      fetchMock.mock.calls.some(
-        ([url]) => String(url) === `${CURRENT_API}/api/agents/codex`,
-      ),
-    ).toBe(true);
-    expect(orchestrationService.dispatchWithReceipt).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'sendTurn' }),
-      expect.anything(),
-      expect.objectContaining({
-        nativeMemoryReadAuthority: expect.objectContaining({ userId: '' }),
-      }),
-    );
+    ).rejects.toMatchObject({
+      code: 'continuation_workspace_corrupt_worktree_binding',
+      message: expect.stringContaining('Start a fresh Session'),
+    });
+    expect(orchestrationService.startSessionInternal).not.toHaveBeenCalled();
+    expect(orchestrationService.dispatchWithReceipt).not.toHaveBeenCalled();
   });
 
   test('retires a never-used predecessor through the conditional service operation once the successor has started', async () => {
@@ -2052,6 +2760,82 @@ describe('Station Control canonical Environment + Agent execution', () => {
   // only the project shape was rebuilt. Swapping the session-cwd read for a
   // field nothing writes leaves the pure tests green and restores the bug, so
   // the seam needs its own proof.
+  test.each([
+    ['opencode', 'opencode'],
+    ['acp', 'acp'],
+  ] as const)(
+    'a follow-up keeps the provider its current session runs on (stored %s, R2)',
+    async (stored, expected) => {
+      fetchMock.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === `${CURRENT_API}/.well-known/station/v1`)
+          return json({ environmentId: 'environment-current' });
+        if (url === `${CURRENT_API}/api/agents/opencode-agent`)
+          return json({
+            success: true,
+            data: {
+              slug: 'opencode-agent',
+              available: true,
+              execution: { agentConnectionId: 'opencode' },
+            },
+          });
+        if (url === `${CURRENT_API}/api/connections/opencode`)
+          return json({
+            success: true,
+            data: {
+              id: 'opencode',
+              kind: 'agent',
+              type: 'acp',
+              name: 'OpenCode',
+              enabled: true,
+              status: 'ready',
+              capabilities: ['agent-runtime', 'acp'],
+              prerequisites: [],
+              // The preview is now off: a new chat would get `acp`.
+              config: { engineId: 'acp', provider: 'acp' },
+            },
+          });
+        throw new Error(`Unexpected request: ${url}`);
+      });
+      const orchestrationService = localService();
+      const resolveConversationContinuation = vi.fn(async () => ({
+        sessionId: 'conversation:opencode:session:2',
+        startRequired: true,
+      }));
+      Object.assign(orchestrationService, { resolveConversationContinuation });
+      orchestrationService.readSession.mockResolvedValue({
+        session: { cwd: '/srv/scratch', provider: stored },
+        events: [
+          {
+            method: 'session.configured',
+            metadata: {
+              environmentId: 'environment-current',
+              targetKind: 'agent',
+              targetId: 'opencode-agent',
+              connectionId: 'opencode',
+            },
+          },
+        ],
+      } as never);
+      const { continueExecutionTargetMessage } = await import(
+        '../station-control-delegation.js'
+      );
+      await continueExecutionTargetMessage(
+        {
+          userId: 'test-user',
+          conversationId: 'conversation:opencode',
+          message: 'Keep going',
+        },
+        orchestrationService as never,
+      ).catch(() => undefined);
+      expect(resolveConversationContinuation).toHaveBeenCalledWith(
+        'conversation:opencode',
+        expect.anything(),
+        expect.objectContaining({ provider: expected }),
+      );
+    },
+  );
+
   test('continues local work for a conversation bound to a directory rather than a project', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
@@ -2426,6 +3210,68 @@ describe('Station Control canonical Environment + Agent execution', () => {
     expect(sendTurn?.[2]).toMatchObject({ dispatchOrigin: 'delegation' });
   });
 
+  test('#4830: a delegated send naming a fresh conversation id is delegation, not unknown', async () => {
+    installCurrentStationFetch();
+    const service = localService();
+    // No Session holds the id yet: the send starts the delegated child.
+    service.conversationSessionIds.mockImplementation(() => []);
+    const { executeExecutionTargetMessage } = await import(
+      '../station-control-delegation.js'
+    );
+    await executeExecutionTargetMessage(
+      {
+        userId: 'test-user',
+        target: currentTarget(),
+        message: 'Delegated to a named new conversation',
+        conversationId: 'conversation-fresh',
+        delegation: {
+          mode: 'isolated-child',
+          depth: 1,
+          maxDepth: 2,
+          parentAgentSlug: 'parent' as never,
+          rootAgentSlug: 'root' as never,
+        },
+        delegationProvenance: 'caller-derived',
+        readAuthority: hostedAuthority('alpha'),
+      },
+      service as never,
+    );
+    const sendTurn = service.dispatchWithReceipt.mock.calls.find(
+      (call: unknown[]) => (call[0] as { type?: string }).type === 'sendTurn',
+    );
+    expect(sendTurn?.[2]).toMatchObject({ dispatchOrigin: 'delegation' });
+  });
+
+  test("#4830: a delegated send into a person's existing chat keeps that chat the person's", async () => {
+    installCurrentStationFetch();
+    const service = localService();
+    const { executeExecutionTargetMessage } = await import(
+      '../station-control-delegation.js'
+    );
+    await executeExecutionTargetMessage(
+      {
+        userId: 'test-user',
+        target: currentTarget(),
+        message: 'A message into a person chat',
+        conversationId: 'conversation-person',
+        delegation: {
+          mode: 'isolated-child',
+          depth: 1,
+          maxDepth: 2,
+          parentAgentSlug: 'parent' as never,
+          rootAgentSlug: 'root' as never,
+        },
+        delegationProvenance: 'caller-derived',
+        readAuthority: hostedAuthority('alpha'),
+      },
+      service as never,
+    );
+    const sendTurn = service.dispatchWithReceipt.mock.calls.find(
+      (call: unknown[]) => (call[0] as { type?: string }).type === 'sendTurn',
+    );
+    expect(sendTurn?.[2]).toMatchObject({ dispatchOrigin: 'unknown' });
+  });
+
   test("#4512: a requester's own delegation claim does not classify the turn as delegation", async () => {
     installCurrentStationFetch();
     const service = localService();
@@ -2457,6 +3303,12 @@ describe('Station Control canonical Environment + Agent execution', () => {
     expect(
       (sendTurn?.[2] as { dispatchOrigin?: string } | undefined)
         ?.dispatchOrigin,
+    ).toBeUndefined();
+    // #4568: a foreground send names no respawn intent; the service derives
+    // it from who caused the turn.
+    expect(
+      (sendTurn?.[2] as { resourceAdmissionIntent?: string } | undefined)
+        ?.resourceAdmissionIntent,
     ).toBeUndefined();
   });
 
@@ -2491,6 +3343,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
       (sendTurn?.[2] as { dispatchOrigin?: string } | undefined)
         ?.dispatchOrigin,
     ).toBeUndefined();
+    // #4568: the send's own respawn of a cold Session stays background too.
+    expect(sendTurn?.[2]).toMatchObject({
+      resourceAdmissionIntent: 'queued_background',
+    });
   });
 
   test('refuses a foreground start without fabricating a session when provider creation is uncertain', async () => {
@@ -5298,7 +6154,9 @@ describe('#225 a delegated task usage event keeps every canonical usage field', 
       serviceTier: 'standard',
       contextTokens: 62000,
       contextWindowTokens: 200000,
+      contextPercent: 31,
       reportedCostUsd: 0.42,
+      reportedCost: { amount: 0.07, unit: 'credit', scope: 'turn' },
       pricingSnapshot: {
         id: 'catalog-1',
         capturedAt: '2026-10-11T00:00:00.000Z',
@@ -5326,7 +6184,11 @@ describe('#225 a delegated task usage event keeps every canonical usage field', 
       serviceTier: 'standard',
       contextTokens: 62000,
       contextWindowTokens: 200000,
+      contextPercent: 31,
     });
+    expect(
+      projectDelegatedTaskEvent(11, { ...usageEvent, contextPercent: 100.5 }),
+    ).not.toHaveProperty('contextPercent');
 
     const longTier = projectDelegatedTaskEvent(8, {
       ...usageEvent,
@@ -5819,5 +6681,565 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
         expectedInputRequest: PEER_BINDING,
       }),
     ).rejects.toMatchObject({ code: 'input_request_changed' });
+  });
+});
+
+describe('#5051 a session-list request folds the read model once', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  // Through the REAL route, the REAL refresh it starts, and a REAL
+  // OrchestrationService over a real EventStore: the refresh reads only the
+  // caller's peer delegation records, so the request pays for one full
+  // read-model build, and the refresh still advances peer Activity.
+  test('GET /sessions/read-model builds one full read model and still reconciles readable peer Activity', async () => {
+    const eventStore = new EventStore(
+      join(makeTempDir('delegation-peer-refresh-'), 'orchestration.sqlite'),
+    );
+    const service = new OrchestrationService({
+      adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+      eventBus: new EventBus(),
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    try {
+      service.initialize();
+      const authorityFor = (userId: string) =>
+        sessionReadAuthorityFromRequest(userId, undefined, undefined);
+      const dispatch = (taskId: string, userId: string) =>
+        service.recordPeerDelegationActivityDispatch({
+          taskId,
+          conversationId: taskId,
+          prompt: `Work on ${taskId}`,
+          userId,
+          environment: {
+            id: 'environment-remote',
+            name: 'Station B',
+            kind: 'peer',
+          },
+          target: { kind: 'agent', id: 'codex' },
+        });
+      const at = new Date().toISOString();
+      for (const threadId of ['owner-chat-1', 'owner-chat-2']) {
+        eventStore.upsertSession({
+          provider: 'codex',
+          threadId,
+          status: 'ready',
+          createdAt: at,
+          updatedAt: at,
+        });
+        eventStore.appendEvent({
+          eventId: `${threadId}-started`,
+          provider: 'codex',
+          threadId,
+          createdAt: at,
+          method: 'session.started',
+          sessionId: threadId,
+          metadata: { userId: 'owner-user' },
+        });
+      }
+      dispatch('task-peer-5051-mine', 'owner-user');
+      // Another person's record on the same peer: the owner's refresh must
+      // neither read it nor ask the peer about it.
+      dispatch('task-peer-5051-theirs', 'other-user');
+
+      const peerReads: string[] = [];
+      fetchMock.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === `${CURRENT_API}/.well-known/station/v1`)
+          return json({ environmentId: 'environment-current' });
+        const prefix = `${REMOTE_API}/api/orchestration/delegations/`;
+        if (url.startsWith(prefix)) {
+          const taskId = decodeURIComponent(url.slice(prefix.length));
+          peerReads.push(taskId);
+          return json({
+            success: true,
+            data: {
+              conversationId: taskId,
+              taskId,
+              sessionId: taskId,
+              currentSessionId: taskId,
+              status: 'running',
+              environment: {
+                id: 'environment-remote',
+                name: 'Station B',
+                kind: 'peer',
+              },
+              target: { kind: 'agent', id: 'codex' },
+              eventCount: 1,
+              canInterrupt: false,
+              resumable: false,
+            },
+          });
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      });
+
+      const reads: Array<{ purpose: string; scoped: boolean }> = [];
+      const listSessionReadModel = service.listSessionReadModel.bind(service);
+      vi.spyOn(service, 'listSessionReadModel').mockImplementation(
+        (authority, options) => {
+          reads.push({
+            purpose: options.purpose,
+            scoped: options.threadIds !== undefined,
+          });
+          return listSessionReadModel(authority, options);
+        },
+      );
+      const { refreshPeerDelegationActivity } = await import(
+        '../station-control-delegation.js'
+      );
+      const { createOrchestrationRoutes } = await import(
+        '../../routes/orchestration/orchestration.js'
+      );
+      const refreshes: Promise<void>[] = [];
+      const app = createOrchestrationRoutes(service, {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        getUserId: () => 'owner-user',
+        refreshDelegatedTaskActivity: (input) => {
+          const refresh = refreshPeerDelegationActivity(
+            { ...input, readAuthority: authorityFor(input.userId) },
+            service,
+          );
+          refreshes.push(refresh);
+          return refresh;
+        },
+      });
+
+      const response = await app.request('/sessions/read-model');
+      expect(response.status).toBe(200);
+      expect(refreshes).toHaveLength(1);
+      await refreshes[0];
+
+      // One full build for the request; the refresh's read is scoped.
+      expect(reads.filter((read) => !read.scoped)).toEqual([
+        { purpose: 'session-list', scoped: false },
+      ]);
+      expect(reads.filter((read) => read.scoped)).toEqual([
+        { purpose: 'peer-delegation-refresh', scoped: true },
+      ]);
+      const byPurpose = service.sessionReadModelMeasurement().byPurpose;
+      expect(byPurpose['session-list']).toMatchObject({
+        reads: 1,
+        threadScopedReads: 0,
+      });
+      expect(byPurpose['peer-delegation-refresh']).toMatchObject({
+        reads: 1,
+        threadScopedReads: 1,
+        threadsConsidered: 1,
+      });
+
+      // The refresh asked the peer about the caller's own record only, and
+      // advanced it; the unreadable record is untouched.
+      expect(peerReads).toEqual(['task-peer-5051-mine']);
+      const stateOf = async (userId: string, taskId: string) =>
+        (
+          await listSessionReadModel(authorityFor(userId), {
+            purpose: 'session-list',
+          })
+        ).find((session) => session.delegation?.taskId === taskId)
+          ?.lifecycleState;
+      expect(await stateOf('owner-user', 'task-peer-5051-mine')).toBe(
+        'running',
+      );
+      expect(await stateOf('owner-user', 'task-peer-5051-theirs')).toBe(
+        undefined,
+      );
+      expect(await stateOf('other-user', 'task-peer-5051-theirs')).toBe(
+        'queued',
+      );
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+});
+
+describe('#5077 task event cursors are bounded by the per-thread high water', () => {
+  const TASK_ID = 'task-events-gap';
+  const authority = sessionReadAuthorityFromRequest(
+    'shared-user',
+    undefined,
+    undefined,
+  );
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  /**
+   * A real EventStore + OrchestrationService holding one delegated task whose
+   * thread sequences run 1..8: session.started, the launch binding, then six
+   * text deltas (`delta-1`..`delta-6` at sequences 3..8).
+   */
+  async function withDelegatedTask(
+    run: (fixture: {
+      eventStore: EventStore;
+      service: OrchestrationService;
+      deleteEvents: (...eventIds: string[]) => void;
+    }) => Promise<void>,
+  ) {
+    const eventStore = new EventStore(
+      join(makeTempDir('task-events-gap-'), 'orchestration.sqlite'),
+    );
+    const service = new OrchestrationService({
+      adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+      eventBus: new EventBus(),
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    try {
+      service.initialize();
+      const at = '2026-11-16T00:00:00.000Z';
+      eventStore.upsertSession({
+        provider: 'claude',
+        threadId: TASK_ID,
+        status: 'ready',
+        createdAt: at,
+        updatedAt: at,
+      });
+      eventStore.appendEvent({
+        eventId: 'gap-started',
+        provider: 'claude',
+        threadId: TASK_ID,
+        sessionId: TASK_ID,
+        method: 'session.started',
+        metadata: { userId: 'shared-user' },
+        createdAt: at,
+      });
+      eventStore.appendEvent({
+        eventId: 'gap-configured',
+        provider: 'claude',
+        threadId: TASK_ID,
+        sessionId: TASK_ID,
+        method: 'session.configured',
+        metadata: {
+          taskId: TASK_ID,
+          conversationId: TASK_ID,
+          environmentId: 'environment-current',
+          environmentName: 'Current environment',
+          targetKind: 'agent',
+          targetId: 'reviewer',
+          userId: 'shared-user',
+        },
+        createdAt: at,
+      });
+      for (let index = 1; index <= 6; index += 1) {
+        eventStore.appendEvent({
+          eventId: `delta-${index}`,
+          provider: 'claude',
+          threadId: TASK_ID,
+          method: 'content.text-delta',
+          itemId: 'item-1',
+          delta: `part ${index}`,
+          createdAt: at,
+        });
+      }
+      const deleteEvents = (...eventIds: string[]) => {
+        const remove = eventStore['db'].prepare(
+          'DELETE FROM orchestration_events WHERE id = ?',
+        );
+        for (const eventId of eventIds) remove.run(eventId);
+      };
+      await run({ eventStore, service, deleteEvents });
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  }
+
+  async function pageThrough(
+    read: (cursor: string | undefined) => Promise<{
+      events: Array<{ sequence: number; eventId?: string }>;
+      eventCount: number;
+      nextCursor: string;
+      hasMore: boolean;
+    }>,
+  ) {
+    const seen: Array<{ sequence: number; eventId?: string }> = [];
+    const cursors: string[] = [];
+    let cursor: string | undefined;
+    for (let pages = 0; pages < 20; pages += 1) {
+      const page = await read(cursor);
+      seen.push(
+        ...page.events.map(({ sequence, eventId }) => ({ sequence, eventId })),
+      );
+      cursors.push(page.nextCursor);
+      cursor = page.nextCursor;
+      if (!page.hasMore) return { seen, cursors, eventCount: page.eventCount };
+    }
+    throw new Error('task event paging did not finish');
+  }
+
+  test('pages every remaining event in order across per-thread sequence gaps', async () => {
+    installCurrentStationFetch();
+    const { observeDelegatedTaskEvents } = await import(
+      '../station-control-delegation.js'
+    );
+    await withDelegatedTask(async ({ eventStore, service, deleteEvents }) => {
+      // Sequences 4 and 6 go; 8 (the thread's high water) stays. Six events
+      // remain, so the final page's nextSequence (8) exceeds the count.
+      deleteEvents('delta-2', 'delta-4');
+      expect(eventStore.countEventsByThread(TASK_ID)).toBe(6);
+
+      const { seen, cursors, eventCount } = await pageThrough((cursor) =>
+        observeDelegatedTaskEvents(
+          { taskId: TASK_ID, cursor, limit: 2, readAuthority: authority },
+          service as never,
+        ),
+      );
+
+      expect(seen).toEqual([
+        { sequence: 1, eventId: 'gap-started' },
+        { sequence: 2, eventId: 'gap-configured' },
+        { sequence: 3, eventId: 'delta-1' },
+        { sequence: 5, eventId: 'delta-3' },
+        { sequence: 7, eventId: 'delta-5' },
+        { sequence: 8, eventId: 'delta-6' },
+      ]);
+      expect(cursors).toEqual([
+        'station-task-events:v1:2',
+        'station-task-events:v1:5',
+        'station-task-events:v1:8',
+      ]);
+      expect(eventCount).toBe(6);
+
+      // A cursor above the count but within the high water is a valid resume.
+      await expect(
+        observeDelegatedTaskEvents(
+          {
+            taskId: TASK_ID,
+            cursor: 'station-task-events:v1:7',
+            readAuthority: authority,
+          },
+          service as never,
+        ),
+      ).resolves.toMatchObject({
+        events: [{ sequence: 8, eventId: 'delta-6' }],
+        nextCursor: 'station-task-events:v1:8',
+        hasMore: false,
+      });
+    });
+  });
+
+  test('still refuses a cursor beyond the high water of a gapped thread', async () => {
+    installCurrentStationFetch();
+    const { observeDelegatedTaskEvents } = await import(
+      '../station-control-delegation.js'
+    );
+    await withDelegatedTask(async ({ service, deleteEvents }) => {
+      deleteEvents('delta-2', 'delta-4');
+      await expect(
+        observeDelegatedTaskEvents(
+          {
+            taskId: TASK_ID,
+            cursor: 'station-task-events:v1:9',
+            readAuthority: authority,
+          },
+          service as never,
+        ),
+      ).rejects.toThrow(
+        'The task event cursor is ahead of the available task history; restart without a cursor',
+      );
+    });
+  });
+
+  test('pages a gap-free thread exactly as before', async () => {
+    installCurrentStationFetch();
+    const { observeDelegatedTaskEvents } = await import(
+      '../station-control-delegation.js'
+    );
+    await withDelegatedTask(async ({ service }) => {
+      const { seen, cursors, eventCount } = await pageThrough((cursor) =>
+        observeDelegatedTaskEvents(
+          { taskId: TASK_ID, cursor, limit: 3, readAuthority: authority },
+          service as never,
+        ),
+      );
+      expect(seen.map(({ sequence }) => sequence)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8,
+      ]);
+      expect(cursors).toEqual([
+        'station-task-events:v1:3',
+        'station-task-events:v1:6',
+        'station-task-events:v1:8',
+      ]);
+      expect(eventCount).toBe(8);
+      await expect(
+        observeDelegatedTaskEvents(
+          {
+            taskId: TASK_ID,
+            cursor: 'station-task-events:v1:9',
+            readAuthority: authority,
+          },
+          service as never,
+        ),
+      ).rejects.toThrow('ahead of the available task history');
+    });
+  });
+
+  // Every Station since the founding commit answers a remote task-events read
+  // through its own `/delegations/:taskId/events` route and validates the page
+  // against its own store; the calling client only relays the canonical page.
+  // So a client of any version paging a newer, gapped host never applies the
+  // count check itself. This drives the client's canonical path against the
+  // real route over a gapped store.
+  test('a client reading a gapped host through the canonical route pages without a client-side bound', async () => {
+    const { observeDelegatedTaskEvents } = await import(
+      '../station-control-delegation.js'
+    );
+    const { createOrchestrationRoutes } = await import(
+      '../../routes/orchestration/orchestration.js'
+    );
+    await withDelegatedTask(async ({ service, deleteEvents }) => {
+      deleteEvents('delta-2', 'delta-4');
+      const host = createOrchestrationRoutes(service, {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        getUserId: () => 'shared-user',
+        observeDelegatedTaskEvents: (input) =>
+          observeDelegatedTaskEvents(
+            { ...input, readAuthority: authority },
+            service as never,
+          ),
+      });
+      const routed: string[] = [];
+      fetchMock.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === `${CURRENT_API}/.well-known/station/v1`)
+          return json({ environmentId: 'environment-current' });
+        const prefix = `${CURRENT_API}/api/orchestration`;
+        if (url.startsWith(`${prefix}/delegations/`)) {
+          routed.push(url.slice(prefix.length));
+          return host.request(url.slice(prefix.length));
+        }
+        throw new Error(`Unexpected request: ${url}`);
+      });
+
+      // No local service: this is the relaying client, not the host.
+      const { seen, cursors } = await pageThrough((cursor) =>
+        observeDelegatedTaskEvents({ taskId: TASK_ID, cursor, limit: 2 }),
+      );
+      expect(seen.map(({ sequence }) => sequence)).toEqual([1, 2, 3, 5, 7, 8]);
+      expect(cursors.at(-1)).toBe('station-task-events:v1:8');
+      expect(routed).toHaveLength(3);
+    });
+  });
+
+  // A newer client reading a page from a host that predates
+  // `highWaterSequence` falls back to the count, which is that host's high
+  // water because its log has no gaps.
+  test('falls back to the event count for a page without a high water', async () => {
+    installCurrentStationFetch();
+    const { observeDelegatedTaskEvents } = await import(
+      '../station-control-delegation.js'
+    );
+    const binding = {
+      method: 'session.configured',
+      createdAt: '2026-11-16T00:00:00.000Z',
+      metadata: {
+        taskId: TASK_ID,
+        environmentId: 'environment-current',
+        environmentName: 'Current environment',
+        targetKind: 'agent',
+        targetId: 'reviewer',
+      },
+    };
+    const olderHost = (page: {
+      eventCount: number;
+      nextSequence: number;
+      sequences: number[];
+      highWaterSequence?: number;
+    }) => {
+      const session = {
+        threadId: TASK_ID,
+        lifecycleState: 'completed',
+        eventCount: page.eventCount,
+        delegation: {
+          taskId: TASK_ID,
+          environmentId: 'environment-current',
+          environmentName: 'Current environment',
+          targetKind: 'agent',
+          targetId: 'reviewer',
+        },
+      };
+      const detail = { session, events: [binding] };
+      return {
+        readSession: vi.fn(async () => detail),
+        readCurrentConversationSession: vi.fn(async () => detail),
+        readSessionEventPage: vi.fn(async () => ({
+          session,
+          events: page.sequences.map((sequence) => ({
+            sequence,
+            event: binding,
+          })),
+          nextSequence: page.nextSequence,
+          hasMore: false,
+          ...(page.highWaterSequence === undefined
+            ? {}
+            : { highWaterSequence: page.highWaterSequence }),
+        })),
+      };
+    };
+
+    await expect(
+      observeDelegatedTaskEvents(
+        { taskId: TASK_ID, readAuthority: authority },
+        olderHost({
+          eventCount: 2,
+          nextSequence: 2,
+          sequences: [1, 2],
+        }) as never,
+      ),
+    ).resolves.toMatchObject({ nextCursor: 'station-task-events:v1:2' });
+    await expect(
+      observeDelegatedTaskEvents(
+        {
+          taskId: TASK_ID,
+          cursor: 'station-task-events:v1:3',
+          readAuthority: authority,
+        },
+        olderHost({ eventCount: 2, nextSequence: 3, sequences: [] }) as never,
+      ),
+    ).rejects.toThrow('ahead of the available task history');
+    await expect(
+      observeDelegatedTaskEvents(
+        { taskId: TASK_ID, readAuthority: authority },
+        olderHost({
+          eventCount: 2,
+          nextSequence: 3,
+          sequences: [1, 3],
+        }) as never,
+      ),
+    ).rejects.toThrow('The selected Station returned invalid task event state');
+    // The same page with a high water is a valid gapped page.
+    await expect(
+      observeDelegatedTaskEvents(
+        { taskId: TASK_ID, readAuthority: authority },
+        olderHost({
+          eventCount: 2,
+          nextSequence: 3,
+          sequences: [1, 3],
+          highWaterSequence: 3,
+        }) as never,
+      ),
+    ).resolves.toMatchObject({
+      events: [{ sequence: 1 }, { sequence: 3 }],
+      nextCursor: 'station-task-events:v1:3',
+    });
   });
 });

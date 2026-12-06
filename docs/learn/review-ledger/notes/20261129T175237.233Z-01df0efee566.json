@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Changed the usage-disclosure sentence to name the Home card under the composer; checked against HomeCardSlot placement in HomeSurface.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx"]}
+  ]
+}

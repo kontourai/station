@@ -10,6 +10,8 @@ export async function scrollBrowserFixture(
   plugins: Plugin[] = [],
   /** Page options for a geometry that needs them (a coarse-pointer phone). */
   pageOptions: Parameters<Browser['newPage']>[0] = {},
+  beforeNavigate?: (page: Page) => Promise<void>,
+  launchOptions: Parameters<typeof chromium.launch>[0] = {},
 ) {
   const result = await build({
     stdin: { contents, loader: 'tsx', resolveDir: ROOT },
@@ -46,7 +48,7 @@ export async function scrollBrowserFixture(
   )!.text;
   const css =
     result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
-  const browser: Browser = await chromium.launch();
+  const browser: Browser = await chromium.launch(launchOptions);
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     ...pageOptions,
@@ -59,7 +61,9 @@ export async function scrollBrowserFixture(
     if (path === '/')
       return route.fulfill({
         contentType: 'text/html',
-        body: '<div id="root"></div><script type="module" src="/fixture.js"></script>',
+        // A device-width layout viewport: without it a mobile page lays out
+        // at Chromium's 980px fallback (#4810 gallery delta 2).
+        body: '<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/fixture.js"></script>',
       });
     if (path === '/fixture.js')
       return route.fulfill({
@@ -68,6 +72,7 @@ export async function scrollBrowserFixture(
       });
     return route.abort();
   });
+  await beforeNavigate?.(page);
   await page.goto('http://station.test/');
   if (css) await page.addStyleTag({ content: css });
   return { browser, page, errors };

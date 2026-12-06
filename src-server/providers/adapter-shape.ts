@@ -1,3 +1,4 @@
+import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import type { EngineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   parseEngineConnectionId,
@@ -6,6 +7,10 @@ import {
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import type { ConnectionRecoveryCapability } from '@kontourai/station-contracts/connection-recovery';
+import type {
+  EngineCommandOutcome,
+  EngineCommandRoute,
+} from '@kontourai/station-contracts/engine-commands';
 import type {
   InputRequestContent,
   SessionGrantScope,
@@ -23,6 +28,8 @@ import type {
   ProviderSessionSourceAffinity,
   ProviderSessionStartInput,
   ProviderTurnStartResult,
+  SessionLiveContinuity,
+  SessionRewindOutcome,
 } from '@kontourai/station-contracts/provider';
 import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
@@ -181,6 +188,25 @@ export class ProviderTurnInProgressError extends SendTurnRefusedError {
 }
 
 /**
+ * A send refused because the session's engine is rewinding its context in
+ * place and has not answered yet. It shares the provider-turn code: the
+ * engine is busy with work that is not this send's turn, the send never
+ * reached it, and the same send succeeds once that work ends, so the inbox
+ * holds it and clients send it then.
+ */
+export class SessionRewindingError extends SendTurnRefusedError {
+  readonly code = PROVIDER_TURN_IN_PROGRESS_CODE;
+
+  constructor() {
+    super(
+      'Station is rewinding this conversation; send again when it finishes.',
+      'busy',
+    );
+    this.name = 'SessionRewindingError';
+  }
+}
+
+/**
  * A send that waited for its session's engine start and gave up before the
  * start finished. Nothing reached the engine. Retryable: orchestration
  * forwards the code and clients keep the message queued.
@@ -274,6 +300,14 @@ export interface ProviderAdapterMetadata {
    * `engineIdForAdapter` (adapter-identity.ts).
    */
   engineId?: EngineId;
+  /**
+   * `acp-registry`: the adapter has no connection of its own. It runs saved
+   * ACP connection records (those {@link ProviderAdapterShape.claimsAcpConnection}
+   * accepts), so its engine id never reserves a connection id (#3355) and it
+   * is not listed as an engine connection of its own; its sessions run on
+   * the ACP connection they name.
+   */
+  connectionBacking?: 'acp-registry';
   /** Evidence-scoping identity for models launched through this adapter. */
   modelExecution?: ModelInventoryExecutionIdentity;
   /** Abort does not settle discovery until adapter-owned resources are closed. */
@@ -288,6 +322,16 @@ export interface ProviderAdapterMetadata {
   /** Optional bounded same-session recovery declaration; absence is unsupported. */
   recovery?: ConnectionRecoveryCapability;
   /**
+   * #2540 `complete`: {@link ProviderAdapterShape.hasOpenEngineWork} and
+   * {@link ProviderAdapterShape.earlyParkRefusal} together account for
+   * everything this engine keeps in its process past a turn (tasks,
+   * subagents, scheduled wakeups, stateful tool servers). Only then may
+   * Station park a finished-by-design Session seconds after its turn
+   * settles. Absent: the account is partial or there is none, and such
+   * Sessions wait for the ordinary idle park.
+   */
+  openEngineWork?: 'complete';
+  /**
    * Plugin-safe additive continuity declaration. Absent third-party adapters
    * are read as `none` until they opt in with a version they actually support.
    */
@@ -297,11 +341,13 @@ export interface ProviderAdapterMetadata {
   /** Native process sandbox can enforce Station's independent-review policy. */
   reviewIsolation?: 'read-only';
   /**
-   * The narrowing session-grant scopes this adapter honours. Absent: none.
-   * A `rule` answer to an adapter that does not declare it is a one-call
-   * accept, because the adapter would read it as its wider per-tool grant.
+   * The session-grant scopes this adapter honours. Absent: none. A `rule`
+   * answer to an adapter that does not declare it is a one-call accept,
+   * because the adapter would read it as its wider per-tool grant. An `all`
+   * answer to one that does not declare it is the per-tool grant, which is
+   * narrower.
    */
-  sessionGrantScopes?: readonly 'rule'[];
+  sessionGrantScopes?: readonly ('rule' | 'all')[];
   /**
    * Positive declaration of model omission and override behavior at each
    * lifecycle point. Absence is intentionally fail-closed for model input.
@@ -442,6 +488,8 @@ export interface ProviderAdapterShape {
   readonly adoptionLifecycle?: 'reported';
   readonly provider: EngineId;
   readonly metadata: ProviderAdapterMetadata;
+  /** Read-only runtime preflight; a restricted launch verifies its own handshake. */
+  assertContextSyncRuntime?(): Promise<void>;
 
   /** Absent means unsupported. Neither operation may materialize an engine session. */
   readonly goals?: {
@@ -500,15 +548,36 @@ export interface ProviderAdapterShape {
     threadId: string,
     turnId?: string,
   ): Promise<ProviderInterruptTurnResult>;
-  /** Present only when the adapter has a real additive-input channel for a running turn. */
+  /** Adds input to a running turn through native steering or a declared interrupting fallback. */
   steerTurn?(threadId: string, input: string, turnId: string): Promise<void>;
+  /**
+   * Whether this session can take a steer, for an adapter whose sessions
+   * differ (Muse: a `muse serve` session can, one on the `muse exec`
+   * fallback cannot). `false` refuses the steer as `unsupported-engine`
+   * before the adapter is called. Absent: every session of an adapter that
+   * declares steering can.
+   */
+  canSteerTurn?(threadId: string): boolean;
+  /** Observed transport fidelity for one live session. */
+  sessionDurability?(threadId: string): ProviderDurabilityProfile | undefined;
+  readonly childSteerImages?: true;
   /** Targets an observed child turn owned by this session, never the parent. */
   steerChildWork?(
     threadId: string,
     childId: string,
     turnId: string,
     input: string,
+    images?: import('@kontourai/station-contracts/chat-attachment').ChatAttachmentInput[],
   ): Promise<ProviderChildSteerResult>;
+  /**
+   * A child this adapter reports running still takes a steer after the turn
+   * that launched it ended (Muse: a workflow's turn ends at launch while its
+   * children run). Orchestration then admits a child steer with no active
+   * parent turn, but only for a child the child-work projection holds
+   * running with that steer token (`controls.steer.turnId`). Absent: a child
+   * steer needs a running parent turn.
+   */
+  readonly childSteerOutlivesParentTurn?: true;
   /**
    * Stop ONE provider-reported subagent, targeted rather than a blanket
    * turn interrupt.
@@ -531,6 +600,51 @@ export interface ProviderAdapterShape {
     threadId: string,
     taskId: string,
   ): Promise<ProviderTaskStopResult>;
+  /**
+   * Ask the session's engine to restart one MCP server it runs itself (one
+   * an `engine-mcp.status` event named), optionally starting that server's
+   * OAuth sign-in; the consent link then arrives as a URL input request.
+   * Present only where some engine the adapter runs has such a call; an
+   * engine of the adapter's without one answers `not-declared`.
+   */
+  reconnectMcpServer?(
+    threadId: string,
+    serverName: string,
+    options: { startOAuth: boolean },
+  ): Promise<EngineCommandOutcome>;
+  /**
+   * This live session's continuity as its own engine declared it. `live:
+   * false` when no engine process holds the session. Present only on an
+   * adapter some of whose engines can declare a native mechanism; absent
+   * reads as `none` for both.
+   */
+  sessionContinuity?(threadId: string): SessionLiveContinuity;
+  /**
+   * Rewind the engine's context in place to before `turnId`: that turn and
+   * every later one are hidden from the engine. The transcript keeps every
+   * turn. Refused with a typed reason before anything reaches the engine
+   * when the session declares no in-place rewind, is not live, is running a
+   * turn, or never reported an id for the turn.
+   */
+  rewindSession?(
+    threadId: string,
+    turnId: string,
+  ): Promise<SessionRewindOutcome>;
+  /**
+   * For an adapter whose `metadata.connectionBacking` is `acp-registry`:
+   * whether a new session on this saved ACP connection runs on this adapter
+   * now. Read when a connection is projected (its engine id and the provider
+   * a new chat starts with); a chat keeps the provider it started with.
+   * False hands the connection to the ACP adapter.
+   */
+  claimsAcpConnection?(config: ACPConnectionConfig): boolean;
+  /**
+   * Whether the provider inventory (`GET /api/orchestration/providers`)
+   * lists this adapter now. Absent: always. An adapter behind a Feature
+   * Preview answers false while it is off, so turning the preview on is the
+   * only thing that adds its row.
+   */
+  listedInProviderInventory?(): boolean;
   respondToRequest(
     threadId: string,
     requestId: string,
@@ -555,7 +669,8 @@ export interface ProviderAdapterShape {
        * command prefixes the engine suggested. Honoured only by the Claude
        * adapter, and only for a request that offered that scope (otherwise a
        * one-call accept); other adapters ignore it and grant as
-       * `acceptForSession` always did.
+       * `acceptForSession` always did. `all` reaches only an adapter that
+       * declares it (`metadata.sessionGrantScopes`): the session-wide grant.
        */
       sessionGrantScope?: SessionGrantScope;
     },
@@ -579,6 +694,25 @@ export interface ProviderAdapterShape {
    */
   hasSession(threadId: string): Promise<boolean>;
   /**
+   * True only when this adapter has itself observed that no engine process
+   * can still run a turn for the thread: none is bound in this process, or
+   * the bound one's own exit was seen. False whenever it cannot tell. A held
+   * turn start (one that may have reached the engine) is settled at runtime
+   * only on `true`; absent, such a start stays held until the next boot's
+   * interrupted-turn recovery. Never answer from durable state or a status
+   * label: a wrong `true` lets a second turn start beside a running one.
+   */
+  engineEnded?(threadId: string): boolean;
+  /**
+   * Positive declaration that `sendTurn` refuses every turn on a Session
+   * whose status is `error` (a failed stream or turn), so a binding in
+   * `error` takes no more turns. Absent: an engine may stay alive after a
+   * failed turn and keep accepting turns, so `error` is not an ended
+   * binding. Distinct from {@link engineEnded}, which reports an observed
+   * process exit, not whether a failed binding still accepts turns.
+   */
+  readonly refusesTurnsAfterFailure?: true;
+  /**
    * Whether the live engine for the thread still runs work past its turn
    * that dies with its process: background tasks, subagents, and commands
    * it has not reported an end for. An idle park never stops such an
@@ -586,6 +720,16 @@ export interface ProviderAdapterShape {
    * adapter cannot tell, and the child-work record alone decides.
    */
   hasOpenEngineWork?(threadId: string): boolean;
+  /** True only for an observed read-only or plan posture on this live Session. */
+  isSessionWorkspaceReadOnly?(threadId: string): boolean;
+  /**
+   * #2540: why the thread's engine must not be parked seconds after a
+   * finished turn, beyond {@link hasOpenEngineWork}: state it holds that a
+   * restart would lose, or facts it has not reported. `undefined` when
+   * nothing refuses. Read only by the finished-session park, never by the
+   * idle, recovery or relaunch parks.
+   */
+  earlyParkRefusal?(threadId: string): string | undefined;
   stopAll(): Promise<void>;
   /** Implementations must settle pending reads when the signal is aborted. */
   streamEvents(
@@ -600,6 +744,20 @@ export interface ProviderAdapterShape {
      * that own a single connection (Bedrock, Ollama, etc.).
      */
     connectionId?: string;
+    /**
+     * Detect without starting: read the path, files and what the engine's own
+     * files say, and run no program of the engine (no `--version`, no sign-in
+     * status command, no handshake). For an engine that is not added and
+     * turned on, which must never be started to be listed. Absent: the full
+     * check, which may run the engine's program.
+     */
+    detectOnly?: boolean;
+    /**
+     * For an adapter that runs several saved connections (ACP): whether one
+     * is added and turned on. A connection it says no for is detected only,
+     * as with `detectOnly`. Absent: the adapter's own per-connection switch.
+     */
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]>;
   /**
    * #3290: a pre-effect check the orchestrator runs before it claims the
@@ -611,8 +769,8 @@ export interface ProviderAdapterShape {
   /** Reads provider-reported connection quota data when the engine supports it. */
   readQuotaSnapshot?(options: {
     connectionId: string;
-    /** Server-only profile selector; never serialized into the snapshot. */
-    credentialProfileRef?: string;
+    /** Omitted follows the active profile. Null selects the default account. */
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult>;
   /** Drops a cached provider read after connection credentials/config change. */
   invalidateQuotaSnapshot?(options?: { connectionId?: string }): void;
@@ -622,6 +780,11 @@ export interface ProviderAdapterShape {
       description: string;
       argumentHint?: string;
       passthrough: boolean;
+      /**
+       * How the command runs on the engine: prompt text, or the engine's own
+       * request where the live session declared one. Absent: prompt text.
+       */
+      route?: EngineCommandRoute;
     }>
   >;
   listModels?(options?: { signal?: AbortSignal; maxEntries?: number }): Promise<

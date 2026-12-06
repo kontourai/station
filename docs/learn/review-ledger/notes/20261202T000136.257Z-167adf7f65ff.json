@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited for slice 1.10b: Check again's PATH sources per system (login shell on macOS and Linux; saved user and machine Path, the .local bin folder and the npm prefix bin on Windows) match cli-auth.ts and npm-prefix.ts; install is offered only on a completed lookup that found the program missing (system-status-routes.ts); the operator-only rule matches engine-setup-actions.ts.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-server/routes/system/system-status-routes.ts","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

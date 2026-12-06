@@ -16,7 +16,7 @@
  * per-row `borderBottom` and a pair of mouse handlers assigning
  * `style.background` because there was no selector to hang `:hover` on.
  *
- * The claim is that all of them now resolve to the SAME spec: 8px radius, 6px
+ * The claim is that all of them now resolve to the SAME spec: the card radius (10px since the role layer), 6px
  * padding, a 32px row floor, a 12px label inset over a 16px glyph slot, and no
  * per-row rule. Every one of those is a cascade outcome, not a declaration —
  * this file's predecessor (`RegionLayoutMenu.dividers.test.tsx`) exists because
@@ -267,6 +267,7 @@ import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
+const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
 /**
  * The Boards menu's own sheet, composed in beside the two above because it
@@ -340,8 +341,8 @@ const MENUS: readonly {
     // class, so the surface this shape has always measured is still measured.
     name: 'the header’s folded Regions menu',
     selector: '.app-toolbar__region-menu',
-    // Chat (held by `bottom`) and Activity (unplaced): the folded rows.
-    rowCount: 2,
+    // Chat (held by `bottom`) and Agents (unplaced): the folded rows.
+    rowCount: 1,
     open: () => {
       // The folded branch, which is the only one that renders this control.
       harness.bottomOnly = true;
@@ -354,7 +355,7 @@ const MENUS: readonly {
     name: 'the header’s ⋯ overflow menu',
     selector: '.app-toolbar__overflow-menu:not(.app-toolbar__region-menu)',
     // Connections, Profile, Help, Live work and the region rows.
-    rowCount: 6,
+    rowCount: 5,
     open: () => {
       // The coarse branch, so the region rows render inside it too — that
       // `fieldset` is the group whose leading hairline D4 replaced with a gap.
@@ -464,11 +465,11 @@ const MENUS: readonly {
   {
     // #2143: a tab's move menu, one more folded menu in the region bar. Opened
     // from the REAL strip's tab so the rows measured are the ones
-    // `RegionTabMoveMenu` renders. Activity declares every region, so from
+    // `RegionTabMoveMenu` renders. Agents declares every region, so from
     // `bottom` it is offered Left, Right and Main.
     name: 'a tab’s move menu',
     selector: '.region-tabs__move-menu',
-    rowCount: 3,
+    rowCount: 2,
     open: () => {
       render(
         <RegionChromeBar
@@ -477,12 +478,12 @@ const MENUS: readonly {
           tabs={[
             { surfaceId: 'chat', instanceId: 'workspace-chat', title: 'Chat' },
             {
-              surfaceId: 'activity',
-              instanceId: 'workspace-activity',
-              title: 'Activity',
+              surfaceId: 'workspace-agents',
+              instanceId: 'workspace-agents',
+              title: 'Agents',
             },
           ]}
-          selectedSurfaceId="activity"
+          selectedSurfaceId="workspace-agents"
           onSelectTab={() => {}}
           onCloseTab={undefined}
           onReorderTab={() => {}}
@@ -491,7 +492,7 @@ const MENUS: readonly {
           trailingSlotRef={() => {}}
         />,
       );
-      fireEvent.contextMenu(screen.getByRole('tab', { name: 'Activity' }));
+      fireEvent.contextMenu(screen.getByRole('tab', { name: 'Agents' }));
     },
   },
   ...boardMenuEntries(),
@@ -508,10 +509,6 @@ function moveMenuChrome(): DockShellChrome {
     dockWidth: 400,
     setDockHeight: noop,
     setDockWidth: noop,
-    previousDockHeight: 320,
-    setPreviousDockHeight: noop,
-    previousDockOpen: true,
-    setPreviousDockOpen: noop,
     isDragging: false,
     setIsDragging: noop,
     dockSnap: 'half',
@@ -525,12 +522,14 @@ function moveMenuChrome(): DockShellChrome {
     availableDockSlotPlacements: ['left', 'bottom', 'right'],
     effectiveDockSlotPlacement: 'bottom',
     surfaceShortcutId: 'dock.toggle',
-    surfaceTitle: 'Activity',
+    surfaceTitle: 'Agents',
     canMaximize: true,
     regionPanes: [],
     selectRegionPane: noop,
     ownsMaximizeShortcut: true,
     applyDockSnap: noop,
+    toggleDockMaximize: noop,
+    restoreDockFromMaximized: noop,
     setRegionOpen: noop,
     commitDesktopBottomHeight: noop,
     commitDockPlacement: noop,
@@ -647,7 +646,7 @@ function fixtureHtml(): string {
     cleanup();
   }
   document.body.innerHTML = '';
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
+  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>
@@ -823,10 +822,10 @@ describe.skipIf(!chromiumAvailable)(
       );
     });
 
-    test('one surface spec: 8px radius, 6px padding, a 4px group gap', () => {
+    test('one surface spec: the card radius (10px), 6px padding, a 4px group gap', () => {
       for (const menu of fine.menus) {
         expect(menu.surface, menu.name).toEqual({
-          radius: 8,
+          radius: 10,
           padding: 6,
           rowGap: 4,
         });

@@ -584,14 +584,14 @@ describe('the session reads over HTTP', () => {
   });
 
   async function runExpectingExit(args: string[]) {
-    const { runCli } = await import('../cli.js');
-    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
-      throw new Error('exit');
-    }) as never);
-    await expect(
-      runCli([...args, `--api-base=${apiBase}`, '--credential=test-person']),
-    ).rejects.toThrow('exit');
-    return exit.mock.calls[0]?.[0];
+    const originalExitCode = process.exitCode;
+    try {
+      process.exitCode = undefined;
+      await run(args);
+      return process.exitCode;
+    } finally {
+      process.exitCode = originalExitCode;
+    }
   }
   async function run(args: string[]) {
     const { runCli } = await import('../cli.js');
@@ -871,6 +871,20 @@ describe('the session reads over HTTP', () => {
     expect(JSON.parse(printed()).messages).toEqual([
       { id: 'm-1', index: 0, role: 'user', text: 'hello' },
     ]);
+  });
+
+  test('transcript --from=end asks the read route for the newest page', async () => {
+    await run(['sessions', 'transcript', 'c-1', '--from=end', '--json']);
+    expect(requests[0]!.pathname).toBe('/api/conversations/c-1/read');
+    expect(requests[0]!.search.get('from')).toBe('end');
+    expect(requests[0]!.search.has('cursor')).toBe(false);
+  });
+
+  test('transcript refuses --from=end beside --cursor before any request', async () => {
+    await expect(
+      run(['sessions', 'transcript', 'c-1', '--from=end', '--cursor=abc']),
+    ).rejects.toThrow('Use --from=end alone');
+    expect(requests).toHaveLength(0);
   });
 
   test('search asks unified search for Session and message hits only', async () => {

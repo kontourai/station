@@ -1,3 +1,4 @@
+import { useNewChatDefaultCapability } from '@kontourai/station-sdk';
 import React, {
   useEffect,
   useMemo,
@@ -5,7 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useAgents } from '../../contexts/AgentsContext';
+import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -13,31 +14,40 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
+import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
-import { useNewChatStartContext } from '../../hooks/useNewChatStartContext';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
+import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
-  useBindStartProject,
+  useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
+  type NewChatStartBinding,
   type NewChatStartSelection,
+  startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { useDockNewChatDraftOpen } from '../chat-dock/dockNewChatDraftPresence';
 import {
   type StartAgentChip,
   StartComposer,
   type StartProjectChip,
 } from '../chat-start/StartComposer';
-import { StartStationControl } from '../chat-start/StartStationControl';
+import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
+import {
+  StartStationControl,
+  useStartStationChoice,
+} from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
   appendDictation,
@@ -54,6 +64,8 @@ import {
 } from '../modals/new-chat-modal-utils';
 import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
+import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
+import { useFirstRunStart } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -167,16 +179,14 @@ export function reloadHeldHomeDraftsForTests() {
   for (const store of homeDraftStores.values()) store.reload();
 }
 
-type ChipMenu = {
-  kind: 'agents' | 'project' | 'model' | 'station';
-  trigger: HTMLElement | null;
-  agentSlug?: string;
-};
-
 /**
  * Home's start: the same `StartComposer`, chips and memory as the dock's
  * draft (`NewChatModal`), over the same start context
- * (`useNewChatStartContext`, the dock's remembered project).
+ * (`resolveStartContextFromProjectSlug`). Home starts in No project and
+ * changes only when the person picks a project in its chip; the dock's
+ * remembered project (which opening any project rebinds) is neither read
+ * nor written, so the chip is the only thing that decides where a chat from
+ * Home goes, and a pick on Home never moves the dock.
  *
  * Start hands the dock exactly what the chips show (context, Agent, Model
  * and runtime options) and the dock starts it through the same path its own
@@ -190,14 +200,32 @@ type ChipMenu = {
  */
 export function HomeStartComposer({
   compact = false,
+  firstSession = false,
+  chooseEngineFirst = false,
+  lede,
   projectSlug,
 }: {
   compact?: boolean;
+  firstSession?: boolean;
+  /**
+   * Nothing is installed and no engine can run: the cards above this composer
+   * ask for that choice (and hold the page's heading), so Start waits and says
+   * so beside itself.
+   */
+  chooseEngineFirst?: boolean;
+  /** What Station found, in one sentence under the first-run heading. */
+  lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
 }) {
   const { namespace, status } = useAuthorityPersistence();
-  const { setDockState, isDockOpen } = useNavigation();
+  const { setDockState, isDockOpen, activeChat } = useNavigation();
+  const dockDraftOpen = useDockNewChatDraftOpen();
+  // An open dock showing a chat or its New chat draft has a composer of its
+  // own, so Home's steps aside. An open dock with neither offers none, so
+  // Home keeps its own.
+  const dockHoldsComposer =
+    isDockOpen && (Boolean(activeChat) || dockDraftOpen);
   const visualSkillsEnabled = useSurfaceVisibilityFlags().has(
     VISUAL_SKILLS_PREVIEW_ID,
   );
@@ -233,9 +261,15 @@ export function HomeStartComposer({
     projectsQuery.isSuccess &&
     !projectsQuery.isPlaceholderData &&
     projectsQuery.data !== undefined;
-  // The chip IS the dock's binding (the project chip writes it), so Home and
-  // the dock read one value; a folderless project runs in the home folder.
-  const homeContext = useNewChatStartContext(projects, projectsLoaded);
+  // Home's own pick, not the dock's remembered binding: opening a project
+  // rebinds the dock silently, and a chat from Home must not follow that.
+  // A folderless project runs in the home folder.
+  const [pickedContext, chooseProject] = useHomeStartProject();
+  const homeContext = resolveStartContextFromProjectSlug(
+    pickedContext === GLOBAL_CONTEXT ? null : pickedContext,
+    projects,
+    projectsLoaded,
+  );
   const startContext = projectSlug
     ? projectsLoaded
       ? projectSlug
@@ -289,7 +323,6 @@ export function HomeStartComposer({
       return approvalPick ? { ...chosen, approvalMode: approvalPick } : chosen;
     },
   };
-  const bindProject = useBindStartProject();
   const [prompt, setPromptState] = useState('');
   // The field's current text, readable synchronously by a draft that comes
   // back while a dispatch is still running.
@@ -358,7 +391,7 @@ export function HomeStartComposer({
     return draftStore.subscribe(restoreIfEmpty);
   }, [draftStore]);
   const [pending, setPending] = useState(false);
-  const [menu, setMenu] = useState<ChipMenu | null>(null);
+  const [menu, setMenu] = useState<StartPickerMenu | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
@@ -369,7 +402,33 @@ export function HomeStartComposer({
     [],
   );
 
-  const agent = start.agent;
+  // First run: an engine that is installed but not signed in turns Start into
+  // "Sign in and start". The chip shows that engine, and the message waits here
+  // (it is never cleared) until the sign-in is done and it can be sent.
+  const firstRun = useFirstRunStart();
+  // The station a start would run on. A sign-in here signs in this Station's
+  // engine, so it only stands in for Start when the message runs on it.
+  const stationFor = (target: AgentData | undefined) =>
+    effectiveExecutionStationId(
+      target ? start.modelChoiceFor(target)?.environmentId : undefined,
+      viewModel.selectedProject?.defaultEnvironment,
+    );
+  // Asking for an engine comes first: there is no engine here to sign in to.
+  const signInCandidate =
+    firstSession && firstRun && !chooseEngineFirst
+      ? signInTargetFor({
+          rows: firstRun.found.rows,
+          agent: start.agent,
+          agentSource: start.agentSource,
+          agents: viewModel.flatList,
+        })
+      : undefined;
+  const signInTarget =
+    signInCandidate && stationFor(signInCandidate.agent) === 'current'
+      ? signInCandidate
+      : undefined;
+  const agent = signInTarget?.agent ?? start.agent;
+  const promptLinkActions = usePromptLinkActions({ prompt, context });
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
     selectedProjectSlug: viewModel.selectedProject?.slug,
@@ -471,7 +530,7 @@ export function HomeStartComposer({
   const effectiveChoice = agent ? start.modelFor(agent) : undefined;
   const modelLabel =
     effectiveChoice?.engineName && effectiveChoice.executionAgentId
-      ? `${effectiveChoice.engineName} · ${effectiveChoice.label}`
+      ? `${effectiveChoice.label} · ${effectiveChoice.engineName}`
       : effectiveChoice?.label;
   const agentChip: StartAgentChip = loading
     ? { status: 'loading' }
@@ -479,6 +538,11 @@ export function HomeStartComposer({
         status: 'ready',
         agent,
         modelLabel,
+        effortLabel: effectiveChoice?.effortLabel,
+        executionAgent:
+          agents.find(
+            (entry) => entry.slug === effectiveChoice?.executionAgentId,
+          ) ?? agent,
         executionAgentId: agent
           ? start.modelChoiceFor(agent)?.executionAgentId
           : undefined,
@@ -499,6 +563,7 @@ export function HomeStartComposer({
         approvalProjectDefaultUnavailable:
           selection.projectChatDefaultsUnavailable,
         approvalPick,
+        approvalConnections: acpConnections,
         onApprovalPick: setApprovalPick,
       };
   // The sidebar's colours, from the one project list it shows.
@@ -525,22 +590,274 @@ export function HomeStartComposer({
         accent: isGlobal ? undefined : accents.get(context),
         icon: isGlobal ? undefined : icons.get(context),
         folder: workspaceHintText(workspaceHint),
+        folderIsHelp: workspaceHint.kind === 'managed',
+        folderTitle:
+          'path' in workspaceHint
+            ? [
+                workspaceHint.kind === 'project'
+                  ? workspaceHint.repositoryRemote
+                  : undefined,
+                workspaceHint.path,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined,
       };
   const noAgentToOffer = !agent && !defaultSelection?.missingPreferredAgentSlug;
+  // Setup shows only for an Agent picked from the menu that cannot start.
+  // With no Agent to offer, Start hands the dock its automatic start, which
+  // prepares an engine; the dock's draft owns the setup card then.
+  // The sign-in sheet is the fix for an engine that needs one, so the setup
+  // guidance does not repeat it.
+  const setupAgents =
+    agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
   const canStart =
     Boolean(prompt.trim()) &&
+    !chooseEngineFirst &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
     !setupFetching &&
     !runtimeFetching &&
     !modelsFetching &&
-    (agent ? agentRunnability(agent).runnable : noAgentToOffer);
+    (Boolean(signInTarget) ||
+      (agent ? agentRunnability(agent).runnable : noAgentToOffer));
 
-  return (
-    <div hidden={!projectSlug && isDockOpen}>
+  const { choosable: stationChoosable } = useStartStationChoice({
+    environmentId: agent
+      ? start.modelChoiceFor(agent)?.environmentId
+      : undefined,
+    defaultEnvironment: viewModel.selectedProject?.defaultEnvironment,
+    canChoose: Boolean(agent),
+    projectSelected: Boolean(viewModel.selectedProject),
+  });
+  /**
+   * Start the message in the chat dock, on `target` (the chip's Agent unless a
+   * sign-in just made another ready). A start held for a sign-in carries what it
+   * was bound to; the dock checks it again before it starts the chat.
+   */
+  const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
+    if (inFlight.current) return;
+    // Whether the dock accepted the bound start and said so: after that the
+    // default belongs to the record, and nothing here releases it.
+    let committed = false;
+    if (projectSlug) setDockState(true);
+    const sentText = prompt;
+    const sentFiles = startFiles;
+    const sentPick = approvalPick;
+    const accepted = dispatchNewChatIntent({
+      startWithDefault: true,
+      initialPrompt: prompt,
+      ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
+      // No Agent to offer: the dock prepares one (first run).
+      selection: target
+        ? start.startSelection(target)
+        : { context: start.startSelection().context },
+      ...(bound
+        ? {
+            binding: bound,
+            // The dock reports whether it checked the start and took it: the
+            // default for new chats is recorded on its word, and only then.
+            onBoundStart: (result: 'verified' | 'refused') => {
+              if (result === 'verified') {
+                committed = true;
+                firstRun?.commitDefault(bound);
+              } else firstRun?.declineDefault();
+            },
+          }
+        : {}),
+      onClosed: (outcome, dockDraft) => {
+        inFlight.current = false;
+        // A bound start that was dismissed records nothing. One that started
+        // waits for the dock's word on its first send (it reports `verified`
+        // or `refused` itself), so the default is never recorded for a send
+        // that Station then refused.
+        if (bound && !committed && outcome !== 'started')
+          firstRun?.declineDefault();
+        if (outcome === 'dismissed') {
+          const returned = dockDraft ?? sentText;
+          // The field moved on (or Home is gone): the dock's draft
+          // waits behind Restore rather than being dropped.
+          if (!mounted.current || promptRef.current !== sentText)
+            draftStore.hold(returned);
+          // Untouched here: the dock's edits replace what was sent.
+          else if (returned.trim() && returned !== sentText)
+            setPrompt(returned);
+        }
+        if (!mounted.current) return;
+        setPending(false);
+        // Started: the message is in its chat now, so the text that was
+        // sent leaves the field (anything else there stays).
+        if (outcome === 'started') {
+          clearSent(sentText);
+          clearSentFiles(sentFiles);
+          // The pick was that chat's own; the next start begins from
+          // the defaults again, unless a newer pick was made meanwhile.
+          setApprovalPick((current) =>
+            current === sentPick ? undefined : current,
+          );
+        }
+      },
+    });
+    if (!accepted) {
+      noDock();
+      return;
+    }
+    inFlight.current = true;
+    setPending(true);
+    setNotice(null);
+  };
+
+  // The sign-in sheet says "Your message is kept" while there is one to keep.
+  const hasMessage = Boolean(prompt.trim());
+  const setMessageKept = firstRun?.setMessageKept;
+  useEffect(() => {
+    setMessageKept?.(hasMessage);
+  }, [hasMessage, setMessageKept]);
+
+  // The hint under Start says what signing in will decide: it names the default
+  // only when Station will record it (none is stored and it can be recorded).
+  const config = useConfig();
+  const recordsDefault =
+    useNewChatDefaultCapability(Boolean(signInTarget)).data === true &&
+    !config?.newChatDefault;
+  const signInNote = signInTarget ? (
+    <>
+      Your message is kept while you sign in.
+      {recordsDefault && (
+        <>
+          {' '}
+          <strong>{signInTarget.row.name}</strong> becomes the default for new
+          chats; you can change it any time.
+        </>
+      )}
+    </>
+  ) : undefined;
+
+  // A sign-in that Start opened has finished: the message goes on that
+  // engine's Agent as soon as Station sees it can run. Until then Start reads
+  // "Starting…", the message stays in the field, and Station keeps looking.
+  const pendingStart = firstRun?.pendingStart ?? null;
+  const finishPendingStart = firstRun?.finishPendingStart;
+  const resumeAgent = pendingStart
+    ? viewModel.flatList.find(
+        (entry) => entry.slug === pendingStart.binding.agentSlug,
+      )
+    : undefined;
+  const resumeReady =
+    Boolean(resumeAgent && agentRunnability(resumeAgent).runnable) &&
+    !loading &&
+    !fixedProjectMissing &&
+    !setupError &&
+    !setupFetching &&
+    !runtimeFetching &&
+    !modelsFetching;
+  const refreshSetupRef = useRef(refreshSetup);
+  refreshSetupRef.current = refreshSetup;
+  const resumeName = resumeAgent?.name ?? 'The engine';
+  // What the message was to go to still has to be what it would go to: the same
+  // Station (by its own identity, not "current"), connection, Agent and place to
+  // run. Otherwise it is kept and the person is told. The account is read again
+  // just before the send.
+  const refusal =
+    pendingStart && resumeAgent
+      ? startBindingRefusal(pendingStart.binding, {
+          stationKey: firstRun?.stationKey ?? '',
+          station: stationFor(resumeAgent),
+          connectionId: resumeAgent.execution?.agentConnectionId,
+          agentSlug: resumeAgent.slug,
+        })
+      : undefined;
+  const keepMessage = (reason: string) => {
+    firstRun?.declineDefault();
+    setNotice({
+      text: `Signed in, but your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
+      tone: 'status',
+    });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
+  useEffect(() => {
+    if (!pendingStart) return;
+    const giveUp = setTimeout(() => {
+      finishPendingStart?.(pendingStart.token);
+      // The wait ran out with the message unsent: the same outcome as a refusal.
+      firstRun?.declineDefault();
+      setNotice({
+        text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
+        tone: 'status',
+      });
+    }, 30_000);
+    return () => clearTimeout(giveUp);
+  }, [pendingStart?.token]);
+  // The readiness this start waits on is read here, on every beat of the wait
+  // the provider keeps (it also re-reads the connection inventory), not on a
+  // timer of this surface's own.
+  const beat = firstRun?.pendingBeat;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one read per beat of one wait.
+  useEffect(() => {
+    if (!pendingStart) return;
+    void refreshSetupRef.current().catch(() => undefined);
+  }, [pendingStart?.token, beat]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
+  useEffect(() => {
+    if (!pendingStart) return;
+    if (refusal) {
+      finishPendingStart?.(pendingStart.token);
+      keepMessage(refusal);
+      return;
+    }
+    if (!resumeReady) return;
+    const held = pendingStart;
+    // The account is read again here, at the send, not taken from the moment
+    // the sign-in finished: the engine must say it is signed in and chats must
+    // run on that default account.
+    finishPendingStart?.(held.token);
+    void (async () => {
+      const unverified = await firstRun?.verifyAccount(held.binding);
+      // The page went away during the read: the message was not sent.
+      if (!mounted.current) {
+        firstRun?.declineDefault();
+        return;
+      }
+      if (unverified) {
+        keepMessage(unverified);
+        return;
+      }
+      // The message was emptied while signing in: nothing is left to send.
+      if (!promptRef.current.trim()) {
+        firstRun?.declineDefault();
+        return;
+      }
+      startWith(resumeAgent, held.binding);
+    })();
+  }, [pendingStart, resumeReady, refusal]);
+
+  // "Use …" on a row: that engine becomes the chip's choice for this message.
+  const chosen = firstRun?.chosen;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one choice per click, keyed by its token.
+  useEffect(() => {
+    if (!chosen) return;
+    const target = engineAgentFor(chosen.connectionId, viewModel.flatList);
+    if (target) start.chooseAgent(target.slug);
+  }, [chosen?.token]);
+
+  const firstHeading =
+    firstSession && !chooseEngineFirst
+      ? 'Start your first conversation'
+      : undefined;
+  const startSurface = (
+    <div hidden={!projectSlug && dockHoldsComposer}>
       <StartComposer
         compact={compact}
+        heading={firstHeading}
+        headingLevel={firstSession ? 1 : 2}
+        hideHeading={chooseEngineFirst}
+        startBlockedReason={
+          chooseEngineFirst ? 'Choose an engine above to start' : undefined
+        }
+        lede={firstSession ? lede : undefined}
+        firstRun={firstSession}
+        hideLocation={firstSession && !stationChoosable}
         textareaRef={textareaRef}
         prompt={prompt}
         onPromptChange={(value) => {
@@ -560,6 +877,7 @@ export function HomeStartComposer({
             defaultEnvironment={viewModel.selectedProject?.defaultEnvironment}
             canChoose={Boolean(agent)}
             projectSelected={Boolean(viewModel.selectedProject)}
+            hideWhenFixed={firstSession}
             disabled={
               pending ||
               contextPending ||
@@ -577,22 +895,23 @@ export function HomeStartComposer({
           setMenu({ kind: 'agents', trigger });
         }}
         project={projectChip}
-        onClearProject={() => bindProject(GLOBAL_CONTEXT)}
+        onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
-        overflowActions={
-          visualSkillsEnabled
+        overflowActions={[
+          ...(visualSkillsEnabled
             ? [
                 {
                   key: 'skills',
                   label: 'Use a visual skill',
-                  haspopup: 'dialog',
+                  haspopup: 'dialog' as const,
                   onSelect: () => handOff({ kind: 'skills' }),
                 },
               ]
-            : []
-        }
+            : []),
+          ...promptLinkActions,
+        ]}
         canStart={canStart}
-        pending={pending}
+        pending={pending || Boolean(pendingStart)}
         files={{
           list: startFiles,
           onAdd: (files) => setStartFiles((current) => [...current, ...files]),
@@ -603,54 +922,19 @@ export function HomeStartComposer({
         }}
         voice={startVoice}
         onStart={() => {
-          if (inFlight.current) return;
-          if (projectSlug) setDockState(true);
-          const sentText = prompt;
-          const sentFiles = startFiles;
-          const sentPick = approvalPick;
-          const accepted = dispatchNewChatIntent({
-            startWithDefault: true,
-            initialPrompt: prompt,
-            ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
-            // No Agent to offer: the dock prepares one (first run).
-            selection: agent
-              ? start.startSelection()
-              : { context: start.startSelection().context },
-            onClosed: (outcome, dockDraft) => {
-              inFlight.current = false;
-              if (outcome === 'dismissed') {
-                const returned = dockDraft ?? sentText;
-                // The field moved on (or Home is gone): the dock's draft
-                // waits behind Restore rather than being dropped.
-                if (!mounted.current || promptRef.current !== sentText)
-                  draftStore.hold(returned);
-                // Untouched here: the dock's edits replace what was sent.
-                else if (returned.trim() && returned !== sentText)
-                  setPrompt(returned);
-              }
-              if (!mounted.current) return;
-              setPending(false);
-              // Started: the message is in its chat now, so the text that was
-              // sent leaves the field (anything else there stays).
-              if (outcome === 'started') {
-                clearSent(sentText);
-                clearSentFiles(sentFiles);
-                // The pick was that chat's own; the next start begins from
-                // the defaults again, unless a newer pick was made meanwhile.
-                setApprovalPick((current) =>
-                  current === sentPick ? undefined : current,
-                );
-              }
-            },
-          });
-          if (!accepted) {
-            noDock();
+          // An engine that needs a sign-in: sign in first; the message starts
+          // on that engine once it can run, and stays here until then.
+          if (signInTarget && firstRun) {
+            firstRun.signIn(signInTarget.row, {
+              agentSlug: signInTarget.agent.slug,
+              station: stationFor(signInTarget.agent),
+            });
             return;
           }
-          inFlight.current = true;
-          setPending(true);
-          setNotice(null);
+          startWith(agent);
         }}
+        signInFirst={Boolean(signInTarget)}
+        note={signInNote}
       >
         {fixedProjectMissing && (
           <p role="alert">
@@ -717,17 +1001,17 @@ export function HomeStartComposer({
                 // alert exists to hide.
                 onClick={() => void refreshSetup().catch(() => undefined)}
               >
-                Try again
+                Retry
               </Button>
             )}
           </p>
         )}
-        {!loading && agent && !agentRunnability(agent).runnable && (
+        {!loading && setupAgents.length > 0 && (
           <React.Suspense
             fallback={<SkeletonList count={1} label="Loading setup options" />}
           >
             <HomeChatSetupHelper
-              agents={[agent]}
+              agents={setupAgents}
               connections={agentConnections}
               busy={enabler.inFlight || setupFetching}
               onRepair={repair}
@@ -744,11 +1028,15 @@ export function HomeStartComposer({
                   : handOff({ kind: 'connections' })
               }
               onModels={() =>
-                handOff({
-                  kind: 'repair',
-                  agentSlug: agent.slug,
-                  route: 'models',
-                })
+                handOff(
+                  agent
+                    ? {
+                        kind: 'repair',
+                        agentSlug: agent.slug,
+                        route: 'models',
+                      }
+                    : { kind: 'connections' },
+                )
               }
               // A failed check leaves `setupError` saying so (with its own
               // retry); feedback here would outlive a later success.
@@ -772,12 +1060,26 @@ export function HomeStartComposer({
             onSetup={() => handOff({ kind: 'connections' })}
             onRepair={repair}
             enablePending={enabler.inFlight}
-            onChooseProject={bindProject}
+            onChooseProject={chooseProject}
+            canCreateProject={
+              effectiveExecutionStationId(
+                agent ? start.modelChoiceFor(agent)?.environmentId : undefined,
+                viewModel.selectedProject?.defaultEnvironment,
+              ) === 'current'
+            }
             icons={icons}
             accents={accents}
           />
         </React.Suspense>
       )}
     </div>
+  );
+  return (
+    <>
+      {firstHeading && !projectSlug && dockHoldsComposer && (
+        <h1>{firstHeading}</h1>
+      )}
+      {startSurface}
+    </>
   );
 }

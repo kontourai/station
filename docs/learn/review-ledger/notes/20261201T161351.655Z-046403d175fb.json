@@ -1,0 +1,9 @@
+{
+  "revision": "bf8b8e2ec36a628c95d4ea3ef08ca96582b77b87",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked Station Control registration and transcript projection. HTML preview returns PNG and console metadata, while publication returns a page reference. The two tools retain their existing IDs and admission behavior.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the clarification of static preview and interactive publication. The session API and execution semantics are unchanged.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

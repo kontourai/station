@@ -1,5 +1,4 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import { Fragment } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { orchestrationLifecycleLabel } from '../../utils/session-state';
@@ -7,6 +6,7 @@ import { sessionKindLabel } from '../../utils/sessionDisplay';
 import { sessionWorkStatus } from '../../views/sessions/sessions-lane-model';
 import { Button } from '../Button';
 import { sessionStateTone } from '../kontour/station-tones';
+import { StatusChip } from '../StatusChip';
 import {
   type SessionDetailMenuAction,
   SessionDetailMoreMenu,
@@ -21,7 +21,7 @@ import {
  * The raw thread id is not header content any more: it lives in the ⋯ menu
  * (copy) and in Details. The compact-viewport CSS contract
  * (`.sessions-detail--viewport-compact .sessions-detail__eyebrow` etc. in
- * SessionsView.css) depends on these class names staying put here.
+ * SessionDetail.css) depends on these class names staying put here.
  */
 export function SessionDetailHeader({
   session,
@@ -67,11 +67,12 @@ export function SessionDetailHeader({
         <p className="sessions-detail__eyebrow">{sessionKindLabel(session)}</p>
         <h2>{title}</h2>
         <div className="sessions-detail__status-line">
-          <StatusBadge
-            status={statusWord}
+          <StatusChip
             tone={sessionStateTone(state)}
             className="sessions-detail__status"
-          />
+          >
+            {statusWord}
+          </StatusChip>
           {!isStopped && (
             <span className="sessions-detail__live-indicator" role="status">
               {connectionLabel ?? (connected ? 'Live' : 'Connecting…')}

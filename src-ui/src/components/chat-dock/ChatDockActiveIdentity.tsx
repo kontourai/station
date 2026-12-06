@@ -3,6 +3,7 @@ import type { OrchestrationInputOrigin } from '@kontourai/station-contracts/orch
 import type { AgentData } from '../../contexts/AgentsContext';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useReportedDelegationStart } from '../../hooks/useReportedDelegationStart';
 import type { ChatSession } from '../../types';
 import {
   agentEngineDescriptor,
@@ -12,6 +13,7 @@ import {
 import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
+import { useChildChatTrail } from './ChildChatNavigationContext';
 
 interface ChatDockActiveIdentityProps {
   session: Pick<ChatSession, 'id' | 'title'> &
@@ -37,7 +39,12 @@ interface ChatDockActiveIdentityProps {
    */
   executionAgent?: AgentData | null;
   /** ACP connections, which alone name a Session on the generic ACP provider. */
-  acpConnections?: readonly { id: string; name: string }[];
+  acpConnections?: readonly {
+    id: string;
+    name: string;
+    registryId?: string;
+    icon?: string;
+  }[];
   originLabel?: string;
   originProvider?: string;
   onDetails?: () => void;
@@ -52,6 +59,7 @@ interface ChatDockActiveIdentityProps {
   routeLabel?: string;
   stationName?: string;
   inputOrigin?: OrchestrationInputOrigin;
+  reportedStartThreadId?: string;
   onClose: (id: string) => void;
 }
 
@@ -60,6 +68,18 @@ export function delegatedTaskLabel(origin: OrchestrationInputOrigin): string {
   return origin.title
     ? `Driven from delegated task: ${origin.title}`
     : 'Driven from a delegated task';
+}
+
+export function DelegationStart({
+  threadId,
+  compact = false,
+}: {
+  threadId: string;
+  compact?: boolean;
+}) {
+  const reported = useReportedDelegationStart(threadId);
+  if (compact) return reported ? `${reported} · ` : null;
+  return reported ? `Started from ${reported}` : 'Driven from delegation';
 }
 
 /** One line: the conversation title, then the agent and engine, muted; the engine and then the agent step aside before the title truncates. */
@@ -72,11 +92,13 @@ export function ChatDockActiveIdentity({
   originLabel,
   originProvider,
   inputOrigin,
+  reportedStartThreadId,
   acpConnections,
   executionAgent,
   onDetails,
   onClose,
 }: ChatDockActiveIdentityProps) {
+  const childTrail = useChildChatTrail();
   const closeTabShortcut = useShortcutDisplay('dock.closeTab');
 
   const bindingAgent = executionAgent === undefined ? agent : executionAgent;
@@ -137,21 +159,24 @@ export function ChatDockActiveIdentity({
   // (station#1424) — a deterministic rendering of the id we hold, not a claim
   // that this agent has artwork.
   //
-  // The engine mark (#3355) comes from an imported session's recorded
-  // provider, else from the catalog's engine for this agent. A local chat has
-  // no `originProvider`, so without the catalog fallback a Codex agent drew
-  // "CO" initials here even with the catalog healthy. This is not guaranteed
-  // to match every transcript avatar: a message row that carries its own
-  // `agentDisplayName` draws from that attribution, which has no engine id.
+  const sessionProvider = parseEngineId(session.orchestrationProvider);
+  const acpConnection =
+    sessionProvider === 'acp' && engineIdentity.relation !== 'unknown'
+      ? acpConnections?.find(({ id }) => id === session.agentConnectionId)
+      : undefined;
+  const connectionIcon = acpConnection?.icon;
+  const agentIcon = agent?.icon;
   const iconSubject = {
     name: agentName,
     slug: session.agentSlug,
-    icon: agent?.icon,
+    icon:
+      agentIcon?.startsWith('brand:') && connectionIcon
+        ? connectionIcon
+        : (agentIcon ?? connectionIcon),
     engineId:
       parseEngineId(originProvider) ??
-      (configurationNamesEngine
-        ? bindingAgent?.engineId
-        : parseEngineId(session.orchestrationProvider)),
+      parseEngineId(acpConnection?.registryId ?? acpConnection?.id) ??
+      (configurationNamesEngine ? bindingAgent?.engineId : sessionProvider),
   };
   // The bar shows the agent and the engine on the title's line; the model and
   // the route are the composer's (its model picker names them), so here they
@@ -174,8 +199,10 @@ export function ChatDockActiveIdentity({
   const delegationTitle = inputOrigin ? delegatedTaskLabel(inputOrigin) : null;
 
   return (
-    <div className="chat-dock__active-identity">
-      {!originLabel && (
+    <div
+      className={`chat-dock__active-identity${childTrail ? ' chat-dock__active-identity--child' : ''}`}
+    >
+      {!originLabel && !childTrail && (
         <AgentIcon
           agent={iconSubject}
           size={20}
@@ -191,7 +218,7 @@ export function ChatDockActiveIdentity({
             .filter(Boolean)
             .join('\n')}
         >
-          {session.title}
+          {childTrail ?? session.title}
         </span>
         <span
           className="chat-dock__active-identity-context"
@@ -221,7 +248,11 @@ export function ChatDockActiveIdentity({
             className="chat-dock__active-identity-engine"
             title={delegationTitle ?? undefined}
           >
-            Driven from delegation
+            {reportedStartThreadId && !childTrail ? (
+              <DelegationStart threadId={reportedStartThreadId} />
+            ) : (
+              'Driven from delegation'
+            )}
           </span>
         )}
       </div>

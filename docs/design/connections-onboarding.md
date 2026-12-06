@@ -15,9 +15,13 @@
 > shapes, and the capability-passthrough path (MCP tools, skills) for External agents. It is the
 > contract for follow-up slices; revise it — not just the code — when direction changes.
 >
-> The current Connections rail has **Models, Engines, Tools, Knowledge and Computers**,
-> owned by `connection-sections.ts`. `/connections` resolves to the first section needing
-> attention, or Models. The earlier unified Providers overview and its delivery tables
+> Connections is no longer a destination (first-release slice 1.2): **Engines, Providers,
+> Tools and Knowledge** are items on the Customize page, owned by `connection-sections.ts`,
+> and old `/connections` addresses open the matching item. Devices with access,
+> people and other Stations moved to the Station page (`/station`); Computers is no
+> longer listed, and `/connections/computers` still opens for the relay invites that name it. Resting states (such as a
+> saved, untested model connection or an engine the managed policy refuses) do not mark an
+> item. The earlier unified Providers overview and its delivery tables
 > below are historical interface direction. Model setup uses the Models detail pane;
 > engine setup has its own Add engine flow. Legacy URLs redirect to the corresponding
 > section. Provider presets and explicit configuration remain shared design rules.
@@ -25,9 +29,17 @@
 ## Connection status placement
 
 The Station control owns connection repair and pairing state. **Station details**
-keeps these facts and local-service recovery readable when the Station is offline;
+(opened from a Station notice, the workspace's Review Station action or the phone
+connection control; the Station menu no longer lists it) keeps these facts and
+local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
-the connection indicator. Setup-return guidance is inline on the current page,
+the connection indicator. After three failed checks, a toast names the previously
+connected Station and its loss reason, without showing its address. It remains
+until recovery or dismissal. Recovery replaces that notice after any active event
+stream catches up. If health recovers with a terminally closed stream, the loss
+notice clears without claiming event delivery recovered. A paused reconnect
+updates the notice to request attention. Decisions shown in Station details take
+over an existing loss notice and do not also raise a toast. Setup-return guidance is inline on the current page,
 and short action outcomes use toasts. No global banner stack is mounted.
 
 A fresh phone without a real saved Station instead shows the QR-first welcome
@@ -47,18 +59,25 @@ disabled apps are excluded, and the catalog is refreshed before dispatch.
 Credentials, account permissions, and a necessary target remain real user
 decisions. The full picker and configuration editors are optional customization.
 
-The usage disclosure is a separate decision. The automatic Home path returns to
-work after that choice; it does not proceed into engine or personalization
-questions or mark the optional setup run complete. **Personalize Station** opens
-that run explicitly after the work entry.
+Usage sharing is a separate decision, asked by a card under the Home composer
+that never blocks starting work (`first-run-01` change 6). It does not lead
+into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
+found (section 4.1), and About you is an optional section in Settings.
 
-New chat opens the start composer (Agent and project chips, Start) as a draft
-in the chat dock. A setup helper appears when the
-selected Agent cannot respond. It shows server-supplied prerequisites and links
-to engine installation instructions, existing account sign-in, or Model setup.
-For the built-in Station assistant, **Choose AI for Station** opens the existing
-engine chooser, including ready external apps, before requiring a new Model
-account. Installation commands are display guidance, never automatic execution. The
+New chat opens the start composer (Run setup, Project and Start) as a draft
+in the chat dock. A setup card appears when no Agent can respond (or the
+Agent picked in the menu cannot). Under each Agent's **Details** it shows the
+server's reason, server-supplied prerequisites and links
+to engine installation instructions, existing account sign-in, or **Add a
+model connection**. For Station's own agent, **Choose AI for Station** opens the
+existing engine chooser, including ready external engines, before requiring a
+new model connection. Detection never runs installation commands. The person
+can review a built-in installer and run it in a host terminal from the focused
+Add engine journey.
+The journey keeps installation, connection, sign-in and explicit Station-tool
+selection together; Done returns to Engines with a connected engine selected.
+See the [ACP setup guide](../guides/acp.md#set-up-an-engine-from-chat) for
+permissions, retained attempts and evidence limits. The
 existing setup-return owner retains the draft and revalidates the same Station
 access before returning. Choosing a ready replacement in the draft still waits
 for Send; Home’s automatic goal path continues to use a runnable recommendation.
@@ -88,8 +107,8 @@ Consequences:
 
 ## Connect an engine through a saved proxy
 
-In **Connections → Engines**, Claude Code and Codex offer **Connect through**. Choose
-**Your account** or an enabled OpenAI-compatible connection already saved under **Models**.
+In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choose
+the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
 The saved model connection owns the address and key; the engine stores only its connection
 reference. Choosing a route explicitly replaces custom connection environment/config-home
 overrides. Station never edits the user's global CLI configuration. A managed policy that
@@ -136,7 +155,8 @@ and CLI behavior below retains the probe's original version scope.
 |---|---|---|---|---|
 | Claude Code | SDK `query()` in `claude-adapter.ts` (`startTrackedSession` → `buildOptions`) — **verified-in-code** | Inherited full server env until this wave; now optionally layered with the app-home profile — **verified-in-code**. SDK contract: `Options.env` REPLACES the subprocess environment entirely (never merges with `process.env`) | `CLAUDE_CONFIG_DIR` (plain env var; default `~/.claude`) — **verified-in-code** | `claude-auth.ts` (injectable `env` param); `claude-transcript-session-source.ts`; in-process SDK helpers `listSessions`/`forkSession`/`deleteSession` resolve the config root from the *server's* `process.env` and have no per-call config-dir override — **verified-in-code** |
 | Codex | `spawnCodexProcess()` in `codex-adapter-transport.ts` (via `CodexAdapter.startReservedSession` → `resolveAppHomeEnv`) — **verified-in-code** | Full inherit by default; layered with the app-home profile (`{ CODEX_HOME: dir }`) when the `codex` connection's `config.useAppHome` is `true` — **verified-in-code** (archive#896 wave 2). Model discovery (`listModelCatalog`) deliberately keeps the byte-identical global env — the profile is scoped to the session's own process only | `CODEX_HOME` (plain env var; default `~/.codex`) — **verified-in-code**, now wired end-to-end (spawn seam, import allowlist, auth detection) | `filesystem-skill-registry.ts`'s `defaultSkillRoots()` now also lists both engines' app-home profile `skills/` dirs (`<STATION_HOME>/app-homes/{codex,claude}/skills`), alongside the pre-existing `~/.codex/skills`/`~/.claude/.agents/skills` — **verified-in-code** (archive#896 wave 2, closing §1.1's previously-named gap) |
-| opencode / ACP CLIs | `ACPProcess.start()` in `acp-process.ts` — `spawn(bin, args, {stdio, cwd, windowsHide, detached})`, no `env` key ⇒ full inherit — **verified-in-code** | Full inherit — **verified-in-code**. #3290: once Station applies an approval mode to the chat, an `opencode` command additionally gets `OPENCODE_CONFIG_CONTENT`, the inherited value merged under Station's approval rules (until then, and for other commands, the environment is unchanged) ([`opencode-approval-launch.ts`](../../src-server/services/acp/opencode-approval-launch.ts)) | XDG (`XDG_CONFIG_HOME`/`XDG_DATA_HOME`) + `OPENCODE_CONFIG` — **to-probe**: spawn the CLI with overridden `XDG_CONFIG_HOME`/`XDG_DATA_HOME` in a temp home and observe where config/auth are actually read/written; Windows XDG honoring is unknown and also **to-probe** | none |
+| Muse Code | `muse serve` host per session (`createMuseServeHost`) or a `muse exec` process per turn, both in `muse-adapter.ts` — **verified-in-code** (#1942) | Full inherit, layered with the selected credential profile's `{ XDG_CONFIG_HOME: dir }` through the shared `createCredentialProfileAppHomeEnvResolver`; a named profile that cannot be prepared refuses the start. A profile run drops an inherited `META_API_KEY`, which would otherwise sign every profile in as the key's account. Muse has no per-connection env layer. `XDG_DATA_HOME` (sessions) is not moved, and every tool the session runs inherits the overridden `XDG_CONFIG_HOME` — **verified-in-code** | `XDG_CONFIG_HOME` is a ROOT; the binary reads `<root>/muse` (default `~/.config/muse`). `MUSE_AUTH_PATH` is launcher-only — **verified-in-code**, live-observed on 1.4.18 | `muse-auth.ts` (credential presence only, never opened); import allowlist `settings.json` and `skills/`, `auth.json` opt-in, `trust.json` refused (`app-home-profiles.ts`) — **verified-in-code** |
+| opencode / ACP CLIs | `ACPProcess.start()` in `acp-process.ts` — `spawn(bin, args, {stdio, cwd, windowsHide, detached})`, no `env` key ⇒ full inherit — **verified-in-code** | Full inherit — **verified-in-code**. #3290: once Station applies an approval mode to an OpenCode 1.x chat, its `opencode` command additionally gets `OPENCODE_CONFIG_CONTENT`, the inherited value merged under Station's approval rules (OpenCode 2.x host Never ask sends no overlay; confined 2.x modes over ACP are refused; until a mode applies, and for other commands, the environment is unchanged) ([`opencode-approval-launch.ts`](../../src-server/services/acp/opencode-approval-launch.ts)) | XDG (`XDG_CONFIG_HOME`/`XDG_DATA_HOME`) + `OPENCODE_CONFIG` — **to-probe**: spawn the CLI with overridden `XDG_CONFIG_HOME`/`XDG_DATA_HOME` in a temp home and observe where config/auth are actually read/written; Windows XDG honoring is unknown and also **to-probe** | none |
 
 **The profile-dir contract:** `<STATION_HOME>/app-homes/<engineId>/`, keyed by the stable
 engine id (`claude`, `codex` — also the built-in `AppConfig.agentConnections` keys and
@@ -147,18 +167,26 @@ are wired to a live spawn path (archive#896 wave 2 wires Codex, mirroring wave 1
 `ClaudeAdapterOptions.getAppHomeEnv`, threaded through `startSession` → `buildOptions`, and
 `CodexAdapterOptions.getAppHomeEnv`, threaded through `startReservedSession` →
 `processFactory` (`spawnCodexProcess`) — each applied only when that connection's
-`config.useAppHome` is `true` — absent/false is the default, same "never silent" hygiene
-rule as `provideSkills`. Both adapters report `appHome: 'profile'|'global'` on
+`config.useAppHome` is `true` and a valid explicit `configHome` is absent.
+An explicitly selected credential profile takes precedence over both for a
+fresh session. Both adapters report `appHome: 'profile'|'global'` on
 `session.configured` and record the `station.providers.app_home_sessions` counter
 (attrs: `provider`, `applied`). A legacy base-profile lookup failure (or an absent `getAppHomeEnv`) degrades to
-`undefined` — global config — on both adapters, never blocking session start. Adoption
+`undefined` — global config — on both adapters, never blocking session start (the one
+exception is a first send that was shown an account: its expectation is judged here, and
+a lookup that fails or cannot be checked refuses the start with
+`execution_credential_changed` instead of running on an account it was not shown). Adoption
 (continuing a discovered Claude transcript) deliberately never applies the profile env — the
 server-process SDK helpers it calls (`forkSession`/`listSessions`/`deleteSession`) are bound
 to the server's own global config root with no per-call override, so running the forked
 child under a different config home would orphan it there. Codex had no analogous
 transcript-adoption path in that original wave. Current Codex adoption and resumes
 carrying source affinity resolve the recorded source home and refuse an unavailable
-home; that `CODEX_HOME` overrides profile and connection settings. The legacy
+home; that `CODEX_HOME` overrides profile and connection settings. When the
+source home is a credential profile's own home, that profile's env overlay is
+applied with it. An invalid overlay refuses the continuation, as does an app
+home that is not the legacy app home, the connection's config home or a
+current profile's (a deleted profile keeps its directory and credentials). The legacy
 toggle-boundary caveat below applies to cursors without that affinity.
 
 **Import-from-global rules (claude):** an explicit, dedicated user action —
@@ -270,9 +298,11 @@ that refuses if ANY component from the station home down to the profile dir is i
 symlink — the resolved-path check alone cannot catch a symlinked app-homes ROOT, since both
 sides of that comparison resolve through it consistently and still report "contained." The
 clear route 409s with `Turn off "Run sessions in a Station-managed app home" for this
-connection before clearing its app home.` while the connection's SAVED `useAppHome` is still
-`true` — a proxy for "no session should currently be relying on this profile," not a
-live-session check (Ambiguity F, accepted gap below). That 409 check is also not atomic with
+connection before clearing its app home.` while the saved connection still
+opts in and has no valid explicit `configHome`. The same precedence controls
+availability in **Advanced → App home**, where a configured home disables the
+toggle and snapshot import. The server guard checks the saved settings. Active
+sessions can still exist (Ambiguity F, accepted gap below). That 409 check is also not atomic with
 a concurrent connection save (security review 1a028fde MED, accepted — no serialization
 built): the window self-heals, since `getAppHomeEnv` recreates the profile lazily at the
 next session start, and the only actor able to race it is the user's own UI acting on their
@@ -355,12 +385,23 @@ a candidate whose env overlay differs from the active profile's (`environment_mi
 or an unsupported adapter all refuse. The selected recovery restart/resume follows the
 same stage → commit-on-live-success / rollback-on-failure protocol as manual adoption.
 
+**A person's "Continue on <label>".** A usage-limit stop still waiting offers each
+enrolled profile the same selector would choose, with the person's click replacing
+only the `automatic` opt-in (`consented`); every other refusal above still applies,
+and the stage, restart and replay are the automatic path's. Its list and action
+(`/api/orchestration/sessions/:threadId/usage-limit/continue-on`) take the
+`access:manage` pairing tier like the profile-management routes, are refused on a
+hosted Station, and need the Session's own person. The application metric records it
+as `source: recovery`, like the automatic path. Station does not know whether the chosen
+account is limited too.
+
 **Privacy and telemetry.** The bounded `station.credential_profile.application` metric
 contains only source, declared capability, outcome, classified scope, and bounded reason.
 It excludes profile refs, labels, profile paths, provider/engine identity, account identity,
 credential material, raw runtime errors, prompts, and attachments. The same exclusions
 apply to logs and recovery receipts. Profile refs and management-only labels appear only
-on explicit profile-management UI/API/CLI surfaces; those surfaces still exclude
+on explicit profile-management UI/API/CLI surfaces and the `access:manage`
+"Continue on" list on a usage-limit banner; those surfaces still exclude
 profile-home paths, account identity, credential material, and raw runtime data.
 
 **Current recovery boundary.** This is recovery from an observed failure, not proactive
@@ -459,11 +500,12 @@ type with prefilled config.
   Azure AI Foundry (the v1 `/openai/v1` surface is OpenAI-compatible with
   Bearer-header keys, so it presets; the base URL stays per-resource and is
   left for the user to paste), LM Studio, and LiteLLM presets over
-  `openai-compat` in the add-connection flow (`providerCatalog.tsx` presets →
-  provider picker pane → prefilled base URL/name in `ProviderConnectionForm`). The
-  add flow is a routed selection in the Models split pane: the list remains the
-  stable context while the provider picker occupies its detail pane. This is
-  modality-ladder rung 2 (contained pane), not a modal interruption.
+  `openai-compat` in the add-connection flow. Add provider is its own page at
+  `/customize/providers/new` (`provider-catalogue.ts` ways → key step → check →
+  verified step), not a pane beside the list: pick a service's way in, add its
+  key, address or region, and the key is checked before anything is saved
+  (`POST /api/connections/check`, the operator's alone). The catalogue's presets keep
+  the same prefilled base URL and name.
 - Target shape: a descriptor-driven catalog — `{ id, name, resolvesTo, prefill, fields,
   detection?, docsUrl }` — contributable by plugins the same way the ACP connection registry
   is, so new routers/providers are data, not adapters.
@@ -488,7 +530,7 @@ Mode 2 is per-environment by nature (see §2) and that is fine.
 ## 4. Recorded unified-hub direction
 
 The following unified Providers/Developer services layout describes the earlier delivery
-slice. The current five-section rail and resolver are described at the top of this
+slice. The current Customize items are described at the top of this
 document and in the [Connections guide](../guides/connections.md). Its readiness and
 explicit-Add principles remain useful; the category labels and single-dialog claim below
 must not be used as current navigation instructions.
@@ -504,6 +546,12 @@ The Connections hub answers four plain questions: **which computers can I use**,
 - **Readiness is finite.** Every row resolves to exactly one of **Ready**, **Sign in
   required**, **Found, not connected**, **Setup required**, **Limited**, **Disabled**, or
   **Unreachable**, with at most one primary action.
+  Amended by the first-release Engines list (slice 2.8): each state also has a group on that list,
+  and none is left without a label. Ready is **What can run now** only when Station verified a sign-in
+  (or a provider check for Station's own engine), otherwise **Installed, sign-in not checked**; Sign in
+  required, Setup required, Limited, Unreachable and a saved engine that never connected are **Needs
+  attention**; Turned off (Disabled) and **Not allowed** by policy are **Off**; Found, not connected is **Found on
+  this computer**. Off is a fifth group because a turned-off engine is a resting state, not a failure.
 - **Implementation kinds stay behind the interface.** The default overview does not ask the
   user to choose between model connections, runtimes, engines, or ACP transports. Compatibility
   routes still lead to the correct existing detail screen.
@@ -529,85 +577,95 @@ The Connections hub answers four plain questions: **which computers can I use**,
   setup detail where it helps.
 - **Knowledge stays** as the remaining capability tier.
 
-### 4.1 The first-run gate: a durable fact about the home, on a surface of its own
+### 4.1 First run is Home: a detected engine is a suggestion
 
-The guided first run — "which of the agent CLIs on this machine do you use", then
-the two "About you" questions — is gated on **one persisted field**,
-`AppConfig.firstRun.status` in `<STATION_HOME>/config/app.json`, and rendered as
-a dialog **on Home**.
+First run has no wizard, launcher card, "Set up Station" card or coachmark tour.
+Home is the first-run surface. Under the message field it lists what Station
+found on the computer it runs on, with the one step each row needs: **Sign in**
+for an installed engine that is signed out, **Add** for one that is detected but
+not connected, or a plain state. Plain links go on: **Change default** (shown once a
+default for new chats is recorded; it opens the same chooser as Customize's "New chats start on …" line, and only a pick writes anything), **Add a project** and
+**Connect something else**. A default that no listed row carries (Station's own
+assistant, or an Agent on a connection Station did not find) is
+named under the links instead of by the tag, and says when it cannot start. The
+line waits for the list: while it loads or could not be read, Station does not
+know whether the default can start, so it says nothing. When nothing is
+installed and nothing else can run chats, three engine cards stand above the
+composer instead, and the links are **Already installed one? Check again** and
+**See every engine Station supports**; the install opens in a dialog on Home
+(see [the first-run design](first-release-first-run.md), `first-run-05`).
+Customize › Engines is where setup lives afterwards.
+See [the first-run design](first-release-first-run.md).
 
-**Why not readiness.** The run used to activate from `sawSetupLauncher`: only a
-session that had SEEN the connect launcher counted as a first run. The
-launcher's own visibility is `shouldShowSetupBanner(status)`, and
-`setupBannerVariant` returns `hidden` as soon as **any** external engine reports
-`ready` — so on a machine with `claude` or `codex` installed the launcher never
-appeared and the entire guided run never ran (proved twice at runtime against
-fresh homes). `/api/system/status` also flaps between `cannot_verify` and
-`ready` under load, so a page load that landed in the `cannot_verify` window did
-start the run: about ten seconds in, as a bottom-right notice-layer card, on
-whatever route the user happened to be on, above modal scrims and the command
-palette. A readiness probe is not a fact about a home, and it cannot be made
-into one.
+**The principle kept: a detected engine is a suggestion, and nothing is written
+until the person explicitly adds it.** The detection rule in section 1 still
+holds: observing the computer never writes. The retired wizard broke the
+principle in its own way. It pre-ticked every detected engine ("Connect and set
+up 8") and wrote one Agent per engine as a batch, so a person who only meant to
+continue left with eight Agents they never chose, and "Set up" meant a
+housekeeping step nobody could reason about. It also dead-ended: the batch
+stayed on its first step after a partial failure, and "Continue without them"
+closed it. Home writes nothing on render. **Add** is the one explicit act: it
+connects the detected engine and creates its Agent through the same find-or-create
+route as the New Chat picker's per-row Enable, so a second device or a second
+choice adds no duplicate. For Claude Code or Codex found on the computer with
+no connection yet, **Add** opens the engine page's own Add flow, which turns the
+engine on and goes on to its sign-in; Home writes nothing there either.
 
-**The states, and what each means.**
+**Signing in keeps the message.** **Sign in** on a Claude Code or Codex row opens a
+sheet that starts the engine's own login for its default account (the
+account-login routes with no profile reference), shows the wait, and closes by itself
+once the engine says it is signed in; the engine's own command is the by-hand way,
+and Station checks again on its own. With installed engines and none signed in,
+**Start** reads **Sign in and start**: it opens that sheet, keeps the message in the
+field, and sends it on that engine once it can run. The hint under the field says
+Station will record that engine as the default for new chats, only when none is
+stored. The held message is bound, when the button is pressed, to the Station the page
+was connected to (its address and credential, not "current"), the connection, the
+Agent and the default account. The binding also names the
+default account and the credential namespace it was read in. Home checks it once
+the engine is signed in (reading the account again, not trusting the moment the
+sheet finished), the dock checks the Station and Agent on admission, the last
+owner before the chat starts reads the account again (signed in, no saved account
+active, same namespace; a read that cannot say is a refusal) as an early, friendly
+check, and the runtime enforces it: the first send carries the account and
+namespace that were signed in to, and the runtime refuses it when its own selection
+is another (it checks again where the engine's environment is built, and a replay of
+the held message from the outbox states the same account again, and the refusal is one
+plain sentence for its reason that says once that nothing was sent; a connection switched to
+a proxy key or an explicit credential since the sheet was shown is refused, because it no
+longer runs on the account that was signed in); otherwise the
+message stays in the field with the reason. The sheet keeps the Station it opened
+on and closes if the page moves to another. The default is recorded only once the
+chat's first send has been admitted by Station (the dock reports that, not the moment
+it opens the chat), and only for the engine signed in to; a start Station then
+refuses leaves no default behind; a refusal, a start that went nowhere, a wait that
+ran out or leaving Home with the start still undecided records nothing, and the
+ordinary first-signed-in rule leaves that engine (on that Station) alone only until
+a chat is next started on it, after which it applies again.
+**Use** on an engine whose sign-in Station cannot check starts with it
+without a sign-in.
 
-| `firstRun` | Means | Home |
-| --- | --- | --- |
-| absent | This home's config predates the field — it has already been in use | Nothing |
-| `pending` | The home was created and nobody has answered yet | Chapter opens; card present |
-| `skipped` | Offered, and deferred with "Not now" | Card only |
-| `completed` | Answered | Nothing |
+**A row never claims more than Station verified.** **Signed in** appears only
+when the engine's own sign-in check says so (its met `<command>-auth`
+prerequisite). An engine that is ready but has no sign-in check Station can run
+reads **Sign-in not checked**, with the reason, and is never shown as signed in.
+The share of the week's allowance left is shown only for Claude Code and Codex,
+and only when the provider reports a week-long window.
 
-`pending` is written in exactly one place: the branch of `loadAppConfigFile` that
-runs when there is no `config/app.json` at all, i.e. for a home being created
-right now. It is deliberately **not** back-filled onto an existing home — that
-would claim a Station already in use had never been set up, and re-run the
-chapter on every upgrade. `resolveFirstRunOffer`
-(`src-ui/src/components/first-run/first-run-gate.ts`) is the single read, and it
-fails closed for absent and for any status this build does not recognise.
+**Why the old gate is gone.** The guided run activated from `sawSetupLauncher`,
+then from `AppConfig.firstRun.status`, and rendered as a dialog and then a
+tour that followed the person between pages: it stayed on step 1 after
+"Set up 8", and the tour redirected Home to Notifications until it was skipped.
+A readiness probe is not a fact about a home, and a first-run surface that opens
+itself over the page cannot be made to stay out of the way. Home reads what is
+true now and offers it; it opens nothing.
 
-**Placement.** `FirstRunHomeChapter` is mounted by `HomeView`, so it cannot
-render on another route and cannot outlive the route the user left. It uses the
-shared `ResponsiveDialogSurface` (the New Project modal's chrome) at
-`--layer-dialog`, with that surface's scrim, focus trap and Escape handling —
-never the notice layer, and never its own placement CSS. Its controls are the
-shared `Checkbox` and `editor-btn`/`editor-btn--primary`; the amber primary and
-the raw OS checkboxes are gone. A row Station cannot act on renders as a state
-and a reason rather than as a disabled control, so the reason stays in the
-document instead of behind a skipped tab stop.
-
-**Ordering.** The connect launcher still goes first: while it covers the screen
-the chapter does not auto-open (the same suppression `ProjectNewViewGate`
-applies to the New Project modal). That decides only **when**, within one page
-load, an already-decided run opens — never **whether** — and because the
-auto-open is a one-shot latch it can only ever delay an open, never close a
-chapter that is already up. So a flapping status probe changes what the
-chapter's list says and nothing else.
-
-**Enabling the engines.** Every ticked row goes through the one server path the
-New Chat picker's per-row Enable uses: `POST /api/agents/materialize-engine`
-with the engine's connection id and nothing else (archive#3627). The chapter
-builds no draft and invents no name — it used to, and "Set up 2" then produced
-rows the picker's own Enable could not recognise as the same thing. Because the
-endpoint is find-or-create, a second confirm or a second device adds no
-duplicate, and its `created` flag is what lets the report distinguish "set up as
-X" from "already set up as X" without a second read.
-
-**Ending it.** "Not now" writes `skipped` and Home keeps offering the chapter
-from a card in the page (not a floating one) until it is completed. Completing
-writes `completed` and hands off to the tour, which `FirstRunFlow` still owns —
-the tour is the one genuinely cross-route part of the guided run, because it
-anchors coachmarks over real surfaces, and it is only ever entered on request.
-
-**Completion is derived from the outcome, never from reaching the end.** A batch
-in which any selected engine FAILED to materialise is not offered a plain
-"Continue": the report's two exits are "Try again" — which re-plans only the
-engines that failed — and "Continue without them", which writes `skipped` and
-leaves the Home card offering the run again. `completed` is written only when
-every selected engine was materialised (or none was selected); a warned
-materialisation counts, because the Agent saved and the user now has it. The
-questions are not even reachable from a failed batch, so the code path that
-writes `completed` cannot be entered over engines that do not exist.
+**What the record still is.** `AppConfig.firstRun.status` is still written
+`pending` when a home is created and still moves only through
+`POST /config/first-run`. Nothing reads or writes it any more: Home does
+not, and a Starter Work launch no longer waits for it
+([starter work](../guides/starter-work.md)).
 
 ## 5. Capability passthrough to External agents
 
@@ -734,7 +792,7 @@ gates, live receipts (partially reachable for Claude Code via hooks; out of scop
 | archive#896 wave 2: Codex `CODEX_HOME` wiring, import/auth/registry and bounded profile GC | Implemented; see §1.1 |
 | opencode/ACP XDG overrides and refused-materialization auto-fallback into app-home | Deferred; see §1.1 |
 | First-run gate: durable `AppConfig.firstRun`, Home dialog + re-offer card, shared dialog/Button/Checkbox (§4.1) | Shipped (UX audit RT-02, SHELL-12) |
-| Add engine as one journey in the Engines detail pane: one catalogue (not-connected, native, built-in Found/Not installed, custom), new catalogue choices confirmed, saved not-connected choices retried directly, Checking and the result in place, deep links to an entry; Not installed offers install and Check again only; Ready offers Start a chat | Built (engine add-flow lane, 2026-10-21) |
+| Add engine as one journey in the Engines detail pane: one searchable page in the rows Add provider uses (not-connected; Found on this computer, one click from Add; Install one, six rows with Show N more and the public registry folded in; custom), new catalogue choices confirmed, saved not-connected choices retried directly, Checking and the result in place, deep links to an entry; Not installed offers install and Check again only; Ready offers Start a chat | Built (engine add-flow lane, 2026-10-21; rebuilt on the Customize frame, 2026-12) |
 | Not connected yet engines listed on the Engines page with their repairs; Retry check only for a failed engine, Check connection for a Ready one | Built (engine add-flow lane, 2026-10-21) |
 | Engine sign-in from the engine page, a saved not-connected engine and the Setup required result | Built (engine sign-in lane); real vendor-account sign-in remains unverified |
 | Azure OpenAI / Vertex shapes | Target, unprioritized |

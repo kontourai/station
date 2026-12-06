@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against CustomizeLanding as changed; only the banner's one-problem sentence changed, and this guide states nothing about it.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "30d2fe6636656eaad67dba33a5775b72498109b1",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the opening, evidence levels and 'Check a connection in the UI' sections. They describe evidence levels, receipts and Customize → Engines → Check connection, none of which the Providers page changes. The deleted summary card was cited only as a Models-pane owner; the page makes no claim about it.","inputs":["docs/reference/agent-smoke-confidence.md","docs/learn/media.json#/captures/2","src-ui/src/views/provider-settings/ProviderStackOverview.tsx"]}
+  ]
+}

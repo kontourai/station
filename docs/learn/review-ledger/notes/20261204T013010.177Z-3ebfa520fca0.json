@@ -1,0 +1,47 @@
+{
+  "revision": "e3a45b11b295fdeb204824718e547625df524664",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Searched for shard-count, four-way, ci-pr-shards and concurrency-group claims against #5829 (plans above 1,600 files take up to sixteen shards; legs above the fourth use per-run groups); the page states none, so its prose stays accurate.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":".veritas/README.md","note":"Updated the zero-to-four planned shards claim to sixteen to match #5829; the rest of the hosted fast-checks description is unchanged.","inputs":[".veritas/README.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Updated the zero-to-four planned shards claim to sixteen to match #5829; job outcome and receipt checks are unchanged.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml","docs/guides/testing.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Updated the zero-to-four planned fast-checks-shard claim to sixteen to match #5829; local ci:fast stays unsharded.","inputs":["docs/guides/development.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Added that only the first four legs of a PR plan take a shard slot and legs above the fourth (plans over 1,600 files) run in per-run groups; the nine-slot PR bound and runner totals are unchanged.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Recorded the #5829 shard-count rule in the adaptive-shard paragraph: 301-1,600 files keep four shards, above 1,600 at most 400 files a shard up to sixteen, legs above the fourth in per-run groups. Evidence: the 2,758-file overrun runs and the 1,571-file 15.6 minute peak.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/fast-checks-shard-cli.test.ts","scripts/actionlint-gate.mjs","scripts/lib/fast-checks-shards.mjs"]}
+  ]
+}

@@ -170,6 +170,15 @@ const recordSchema = scopeSchema
       .object({ reason: z.string().min(1), at: z.number() })
       .strict()
       .optional(),
+    /** Idempotency identity for a server-owned setup command. */
+    operationId: z.string().max(128).optional(),
+    /** Persisted lifetime of a server-owned command, including core restarts. */
+    maxRuntimeMs: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 60 * 60_000)
+      .optional(),
     /** Ended because its in-process host stopped with the core, not by itself. */
     hostStopped: z.literal(true).optional(),
   })
@@ -195,6 +204,7 @@ function sessionView(
     projectId: record.projectId,
     bindingKey: record.bindingKey,
     terminalId: record.terminalId,
+    ...(record.operationId ? { operationId: record.operationId } : {}),
     cols: record.cols,
     rows: record.rows,
     status: record.status,
@@ -243,7 +253,14 @@ const outputCapSchema = z
   .max(1024 ** 3);
 type SessionJournal = Pick<
   TerminalJournal,
-  'read' | 'flush' | 'discard' | 'seal' | 'append' | 'backpressured' | 'drained'
+  | 'read'
+  | 'flush'
+  | 'discard'
+  | 'seal'
+  | 'append'
+  | 'resize'
+  | 'backpressured'
+  | 'drained'
 >;
 
 export class TerminalSessionRefusal extends Error {}
@@ -286,6 +303,32 @@ function terminalRestoreRefusedNote(reason: string): string {
  * directory changed, or `TerminalProgramUnavailable`'s.
  */
 export class TerminalCommandUnavailable extends TerminalSessionRefusal {}
+
+/**
+ * The project id of an engine installer's terminal. The installer route owns
+ * these terminals: it opens one, and ends it through `closeInternal`. Every
+ * other caller may watch one and nothing more, so no generic path (open,
+ * input, resize, close, restart, history list, usage or delete) reaches it.
+ */
+export const ENGINE_INSTALL_PROJECT_ID = '.engine-install';
+
+/**
+ * The authority the service consults, with the installer rule applied at its
+ * one seam: whatever the host's authority says, nobody may operate an
+ * installer's terminal through it. Watching is the host authority's decision
+ * (the runtime narrows it to the operator, never an agent).
+ */
+function withInstallerTerminalsReadOnly<Principal>(
+  authority: TerminalSessionAuthority<Principal>,
+): TerminalSessionAuthority<Principal> {
+  return {
+    ...authority,
+    authorize: (principal, scope, operation) =>
+      scope.projectId === ENGINE_INSTALL_PROJECT_ID && operation === 'operate'
+        ? false
+        : authority.authorize(principal, scope, operation),
+  };
+}
 
 interface TerminalSessionAuthority<Principal> {
   authorize(
@@ -386,7 +429,17 @@ export class TerminalSessions<Principal> {
   private records = new Map<string, SessionRecord>();
   private journals = new Map<string, Promise<SessionJournal>>();
   private live = new Map<string, LiveSession>();
+  private readonly runtimeDeadlines = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
   private stopping = new Map<string, Promise<void>>();
+  /**
+   * Launches whose process-tree termination ended in an error. The shell
+   * having exited does not show the tree is gone, so they stay active (and
+   * hold what they write to) until a later termination settles cleanly.
+   */
+  private unsettled = new Set<string>();
   private commands: Promise<unknown> = Promise.resolve();
   private persistence: Promise<void> = Promise.resolve();
   private readonly ready: Promise<void>;
@@ -399,10 +452,12 @@ export class TerminalSessions<Principal> {
   private readonly listeners = new Set<(terminalId: string) => void>();
   private readonly exits = new Map<string, (exit: TerminalExit) => void>();
 
+  private readonly authority: TerminalSessionAuthority<Principal>;
+
   constructor(
     private readonly home: string,
     private readonly host: ShellHost,
-    private readonly authority: TerminalSessionAuthority<Principal>,
+    authority: TerminalSessionAuthority<Principal>,
     journalOptions: Partial<TerminalJournalOptions> = {},
     limits: {
       maxSessions?: number;
@@ -417,6 +472,7 @@ export class TerminalSessions<Principal> {
     /** Keeps each journal's directory private to this user (Windows ACLs). */
     privacy?: TerminalJournalPrivacy,
   ) {
+    this.authority = withInstallerTerminalsReadOnly(authority);
     this.privacy =
       privacy ??
       new TerminalJournalPrivacy(defaultTerminalJournalDirectory(home));
@@ -499,6 +555,8 @@ export class TerminalSessions<Principal> {
         };
       }
       const profile = input.launch;
+      const maxRuntimeMs =
+        profile?.kind === 'repository-sign-in' ? 10 * 60 * 1000 : undefined;
       let launch: ShellLaunch | undefined;
       if (profile && profile.kind !== 'shell') {
         if (!this.authority.resolveLaunch)
@@ -554,7 +612,13 @@ export class TerminalSessions<Principal> {
         rows: input.rows,
         status: 'starting',
         createdAt: Date.now(),
-        ...(profile && { launch: profile }),
+        ...(maxRuntimeMs !== undefined && { maxRuntimeMs }),
+        ...(profile && {
+          launch:
+            profile.kind === 'repository-sign-in'
+              ? { kind: 'server' }
+              : profile,
+        }),
         ...(input.legacy && { legacy: { ...input.legacy, imported: false } }),
         ...(shellRequested && { ordinal: this.nextOrdinal(scope) }),
         ...this.storage(),
@@ -581,6 +645,7 @@ export class TerminalSessions<Principal> {
           rows: record.rows,
           journal: this.journalSpec(record),
           ...(launch && { launch }),
+          ...(maxRuntimeMs !== undefined && { maxRuntimeMs }),
         });
         this.track(record, proc, journal);
         record.status = 'running';
@@ -608,6 +673,8 @@ export class TerminalSessions<Principal> {
       cols: number;
       rows: number;
       launch: ShellLaunch;
+      operationId?: string;
+      maxRuntimeMs?: number;
       /**
        * `command`: no PTY, output capped at `outputCapBytes` (default 16
        * MiB). The caller confines `cwd`; this only canonicalizes it.
@@ -615,8 +682,9 @@ export class TerminalSessions<Principal> {
       kind?: 'command';
       outputCapBytes?: number;
     },
+    authorize?: () => Promise<void>,
   ): Promise<{ terminalId: string; exited: Promise<TerminalExit> }> {
-    return this.launchInternal(scope, input);
+    return this.launchInternal(scope, input, authorize);
   }
 
   /**
@@ -662,6 +730,8 @@ export class TerminalSessions<Principal> {
       cols: number;
       rows: number;
       launch: ShellLaunch;
+      operationId?: string;
+      maxRuntimeMs?: number;
       kind?: 'command';
       outputCapBytes?: number;
     },
@@ -684,6 +754,10 @@ export class TerminalSessions<Principal> {
       const record = recordSchema.parse({
         ...scopeSchema.parse(scope),
         terminalId: randomUUID(),
+        ...(input.operationId ? { operationId: input.operationId } : {}),
+        ...(input.maxRuntimeMs !== undefined
+          ? { maxRuntimeMs: input.maxRuntimeMs }
+          : {}),
         cwd,
         cols: input.cols,
         rows: input.rows,
@@ -712,7 +786,11 @@ export class TerminalSessions<Principal> {
           cols: record.cols,
           rows: record.rows,
           journal: this.journalSpec(record),
+          ...(input.maxRuntimeMs !== undefined
+            ? { maxRuntimeMs: input.maxRuntimeMs }
+            : {}),
           launch: input.launch,
+          ...(authorize ? { authorize } : {}),
           ...spawnKind,
         });
         this.track(record, proc, journal);
@@ -846,17 +924,58 @@ export class TerminalSessions<Principal> {
     }
   }
 
-  /** Ends a server-owned launch; refuses an id outside `scope`. */
-  closeInternal(scope: TerminalSessionScope, terminalId: string) {
+  /**
+   * Ends a server-owned launch; refuses an id outside `scope`.
+   *
+   * `authorize` is the caller's last look, run inside the service's own queue
+   * once the record is selected and just before the process is stopped, so a
+   * credential or scope that changed while this close waited behind other
+   * terminal work does not still end the launch. It throws to refuse.
+   * `attempt` is checked at the same point: the launch must still be the one
+   * the caller selected.
+   */
+  closeInternal(
+    scope: TerminalSessionScope,
+    terminalId: string,
+    authorize?: () => void | Promise<void>,
+    attempt?: { operationId: string },
+  ) {
     return this.serialize(async () => {
       await this.ready;
       const record = this.internalRecord(scope, terminalId);
+      if (attempt && record.operationId !== attempt.operationId)
+        throw new TerminalSessionRefusal('Terminal not found');
+      await authorize?.();
       await this.stop(terminalId);
       if (record.status !== 'failed') record.status = 'exited';
       record.endedAt ??= Date.now();
       await (await this.journal(record)).flush();
       await this.persist();
     });
+  }
+
+  /**
+   * Every record of one project, for the server component that owns it (the
+   * installer route's one-at-a-time rule reads the whole group). No principal:
+   * the caller has already decided who may ask.
+   */
+  async listInternal(projectId: string) {
+    await this.ready;
+    return [...this.records.values()]
+      .filter((record) => record.projectId === projectId)
+      .map((record) => ({
+        ...sessionView(record, false),
+        // The process, not the record's status: a launch marked `failed`
+        // (its output could not be written) can still be alive or still be
+        // ending, and what one of them writes to is not free until it is
+        // gone. The shell exiting is not that: the tracked process tree is
+        // still being stopped while `stopping` holds the launch, and a
+        // termination that ended in an error has not shown it is gone.
+        active:
+          this.live.has(record.terminalId) ||
+          this.stopping.has(record.terminalId) ||
+          this.unsettled.has(record.terminalId),
+      }));
   }
 
   /**
@@ -1071,6 +1190,10 @@ export class TerminalSessions<Principal> {
     });
     let writerFailed = false;
     let paused = false;
+    // A shell's output is written for its size (#4625); a hosted shell's
+    // host records it, and a command has none.
+    if (!hosted && record.kind !== 'command')
+      journal.resize(record.cols, record.rows).catch(() => undefined);
     const unsubscribeData = hosted
       ? hosted.onOutput(() => this.changed(record.terminalId))
       : proc.onData((data) => {
@@ -1113,6 +1236,9 @@ export class TerminalSessions<Principal> {
             });
         });
     const unsubscribeExit = proc.onExit((event) => {
+      const deadline = this.runtimeDeadlines.get(record.terminalId);
+      if (deadline) clearTimeout(deadline);
+      this.runtimeDeadlines.delete(record.terminalId);
       // node-pty can destroy a paused socket before publishing onExit.
       if (event.outputIncomplete) {
         record.status = 'failed';
@@ -1146,6 +1272,22 @@ export class TerminalSessions<Principal> {
       process: proc,
       exit: exited,
     });
+    if (record.maxRuntimeMs !== undefined && !isHostedShellProcess(proc)) {
+      const deadline = setTimeout(
+        () => {
+          void this.closeInternal(record, record.terminalId).catch(
+            (error: unknown) =>
+              logger.error('Terminal deadline cleanup failed', {
+                terminalId: record.terminalId,
+                error,
+              }),
+          );
+        },
+        Math.max(0, record.createdAt + record.maxRuntimeMs - Date.now()),
+      );
+      deadline.unref?.();
+      this.runtimeDeadlines.set(record.terminalId, deadline);
+    }
   }
 
   async list(principal: Principal, scope: TerminalSessionScope) {
@@ -1229,6 +1371,8 @@ export class TerminalSessions<Principal> {
     await this.ready;
     const visible: (TerminalSessionView & { pid: number | null })[] = [];
     for (const record of [...this.records.values()]) {
+      // An installer's terminal is read through the installer route only.
+      if (record.projectId === ENGINE_INSTALL_PROJECT_ID) continue;
       if (!(await this.authority.authorize(principal, record, 'observe')))
         continue;
       const operate = await this.authority.authorize(
@@ -1272,7 +1416,15 @@ export class TerminalSessions<Principal> {
       recordSchema.pick({ cols: true, rows: true }).parse({ cols, rows });
       const session = this.live.get(terminalId);
       if (!session) throw new TerminalSessionRefusal('Terminal has ended');
+      const journal =
+        isHostedShellProcess(session.process) || record.kind === 'command'
+          ? undefined
+          : await this.journal(record);
       session.process.resize(cols, rows);
+      // In the same turn as the resize, so output the PTY writes for the
+      // new size follows the record (#4625). A failed journal is reported
+      // by the output path.
+      journal?.resize(cols, rows).catch(() => undefined);
       record.cols = cols;
       record.rows = rows;
       await this.persist();
@@ -1302,6 +1454,9 @@ export class TerminalSessions<Principal> {
 
   async dispose(): Promise<void> {
     this.disposed = true;
+    for (const deadline of this.runtimeDeadlines.values())
+      clearTimeout(deadline);
+    this.runtimeDeadlines.clear();
     this.listeners.clear();
     await this.ready;
     await this.commands.catch(() => undefined);
@@ -1628,6 +1783,7 @@ export class TerminalSessions<Principal> {
         { projectId: string; terminals: number; running: number; bytes: number }
       >();
       for (const record of [...this.records.values()]) {
+        if (record.projectId === ENGINE_INSTALL_PROJECT_ID) continue;
         if (!(await this.authority.authorize(principal, record, 'observe')))
           continue;
         const entry = projects.get(record.projectId) ?? {
@@ -1899,9 +2055,17 @@ export class TerminalSessions<Principal> {
     if (pending) return pending;
     const session = this.live.get(id);
     if (!session) return Promise.resolve();
-    const task = this.terminate(session).finally(() =>
-      this.stopping.delete(id),
-    );
+    const task = this.terminate(session)
+      .then(
+        () => {
+          this.unsettled.delete(id);
+        },
+        (error: unknown) => {
+          this.unsettled.add(id);
+          throw error;
+        },
+      )
+      .finally(() => this.stopping.delete(id));
     this.stopping.set(id, task);
     return task;
   }
@@ -1910,11 +2074,15 @@ export class TerminalSessions<Principal> {
     if (session.process.terminate) {
       let deadline: ReturnType<typeof setTimeout> | undefined;
       const expired = new Promise<never>((_resolve, reject) => {
-        deadline = setTimeout(
-          () =>
-            reject(new Error('Terminal process-group cleanup did not settle')),
-          6000,
-        );
+        deadline = setTimeout(() => {
+          // Name the step still pending, so a missed deadline is evidence.
+          const pending = session.process.describeTermination?.();
+          reject(
+            new Error(
+              `Terminal process-group cleanup did not settle${pending ? ` (${pending})` : ''}`,
+            ),
+          );
+        }, 6000);
       });
       try {
         await Promise.race([

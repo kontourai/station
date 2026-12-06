@@ -15,6 +15,8 @@
  * fails here.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -168,3 +170,80 @@ test.each([false, true])(
     );
   },
 );
+
+// `usageKnown: false` covers a run whose usage was never reported (finished
+// or indeterminate), and the monitor stays paused until it is resolved.
+test('a monitor run that finished without usage says the monitor is paused and how to continue', () => {
+  schedulerJobs.mockReturnValue({
+    data: [
+      {
+        name: JOB_NAME,
+        provider: 'station',
+        prompt: '',
+        enabled: true,
+        monitor: {
+          kind: 'github-pull-request',
+          objective: 'review-ready',
+          target: 'https://github.com/kontourai/station/pull/1',
+          projectId: 'project-alpha',
+          agentId: 'reviewer',
+        },
+        monitorState: { usageKnown: false, triggerId: 'trigger-1' },
+      },
+    ],
+  });
+  renderWithRuns([]);
+  expect(
+    screen.getByText(
+      'This run’s usage wasn’t reported, so the monitor is paused. Resolve it from Task evidence to continue.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Resolve from Task evidence' }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/isn't final yet/)).toBeNull();
+});
+
+test("the run output's title names the job by its display name", async () => {
+  schedulerJobs.mockReturnValue({
+    data: [
+      {
+        name: JOB_NAME,
+        displayName: 'Nightly sync',
+        provider: 'station',
+        prompt: 'sync',
+        enabled: true,
+      },
+    ],
+  });
+  renderWithRuns([{ ...makeRun('failed', 'r-title'), failureMessage: 'x' }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Output' }));
+  expect(
+    await screen.findByRole('dialog', { name: 'Nightly sync — Run Output' }),
+  ).toBeTruthy();
+});
+
+describe('Run Output wrapping belongs to the run table', () => {
+  const sheet = (path: string) =>
+    readFileSync(join(import.meta.dirname, '..', path), 'utf8');
+  const outputRules = (css: string) =>
+    [...css.matchAll(/\.schedule__output-modal-body\s*\{([^}]*)\}/g)].map(
+      (match) => match[1],
+    );
+
+  test('a long unbroken output wraps by JobDetail.css alone, so a cold phone deep link fits its panel', () => {
+    // The surface that renders the output imports its own stylesheet…
+    expect(sheet('components/scheduler/JobDetail.tsx')).toContain(
+      "import './JobDetail.css';",
+    );
+    // …and that stylesheet wraps an unbroken line at any width.
+    const own = outputRules(sheet('components/scheduler/JobDetail.css'));
+    expect(own.some((rule) => /overflow-wrap:\s*anywhere/.test(rule))).toBe(
+      true,
+    );
+  });
+
+  test('the schedule list stylesheet does not carry a second, phone-only copy of the rule', () => {
+    expect(outputRules(sheet('views/ScheduleView.css'))).toEqual([]);
+  });
+});

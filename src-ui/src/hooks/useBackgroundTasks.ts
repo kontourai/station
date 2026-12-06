@@ -4,6 +4,12 @@
 // `activeChatsStore` for the existing provider-background-subagent
 // registry) and recomputes the merged selector only when either snapshot
 // actually changes.
+import {
+  type ChildWorkItem,
+  type ChildWorkRegistryState,
+  childWorkKey,
+} from '@kontourai/station-contracts/child-work';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useOptionalConversationConnection } from '../components/conversation/ConversationConnectionContext';
 import {
@@ -20,10 +26,18 @@ import {
   stationProviderTasks,
 } from '../contexts/background-tasks-store';
 import { childWorkGlobalStore } from '../contexts/child-work-global-store';
+import { withReportedChildWork } from '../workspace-panes/agents/reportedChildWork';
 
 const EMPTY_VIEW: ChatBackgroundTasksView = { running: [], finished: [] };
 
-function subscribeBoth(listener: () => void, apiBase?: string) {
+/**
+ * Subscribes to the stores a background-tasks read depends on, holding
+ * `apiBase`'s partitions while subscribed.
+ */
+export function subscribeBackgroundTasks(
+  listener: () => void,
+  apiBase?: string,
+) {
   const unsubscribeTasks = backgroundTasksStore.subscribe(listener);
   const unsubscribeChats = activeChatsStore.subscribe(listener);
   const unsubscribeChildren = childWorkGlobalStore.subscribe(listener);
@@ -45,6 +59,23 @@ function subscribeBoth(listener: () => void, apiBase?: string) {
 }
 
 /**
+ * The `backgroundTasksStore` partition a reader of `source` sees: the
+ * conversation's Station when `source` is absent or names that Station's
+ * API base, else `source` itself. Events are ingested under the same key
+ * (`station ?? apiBase`), so every reader resolves through here.
+ */
+export function useBackgroundTasksPartition(
+  source?: StationStateSource,
+): string | undefined {
+  const apiBase =
+    typeof source === 'object' ? stationPartitionKey(source) : source;
+  const target = useOptionalConversationConnection();
+  if (target?.station && (apiBase === undefined || apiBase === target.apiBase))
+    return stationPartitionKey(target.station);
+  return apiBase;
+}
+
+/**
  * This chat's background-tasks view (Running + Finished), or the empty view
  * for a null `chatThreadId` (no chat open) so callers never need a null
  * guard around the trigger badge / sheet content.
@@ -53,11 +84,7 @@ export function useChatBackgroundTasks(
   chatThreadId: string | null,
   source?: StationStateSource,
 ): ChatBackgroundTasksView {
-  let apiBase =
-    typeof source === 'object' ? stationPartitionKey(source) : source;
-  const target = useOptionalConversationConnection();
-  if (target?.station && (apiBase === undefined || apiBase === target.apiBase))
-    apiBase = stationPartitionKey(target.station);
+  const apiBase = useBackgroundTasksPartition(source);
 
   const cacheRef = useRef<{
     chatThreadId: string;
@@ -158,7 +185,7 @@ export function useChatBackgroundTasks(
   }, [chatThreadId, apiBase]);
 
   const subscribe = useCallback(
-    (listener: () => void) => subscribeBoth(listener, apiBase),
+    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
     [apiBase],
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -200,9 +227,44 @@ export function useChatStoreKey(chatId: string | null): string | null {
 }
 
 /** Running-count only, for the entry-point badge. */
+/**
+ * The chat's running engine subagents: those the stream bound to this chat,
+ * plus those its own session record reports that this window never saw
+ * (`withReportedChildWork`), each once.
+ */
+function chatProviderItems(
+  state: ReturnType<typeof backgroundTasksStore.getSnapshot>,
+  registry: ChildWorkRegistryState,
+  chatThreadId: string,
+  reported:
+    | Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'>
+    | null
+    | undefined,
+): ChildWorkItem[] {
+  if (!reported)
+    return selectStationProviderItems(state, registry, chatThreadId);
+  const merged = withReportedChildWork(registry, [reported]);
+  const bound = selectStationProviderItems(state, merged, chatThreadId);
+  const seen = new Set(bound.map(childWorkKey));
+  const own = Object.values(merged.items).filter(
+    (item) =>
+      item.producer === 'engine-subagent' &&
+      item.status === 'running' &&
+      item.reporterThreadId === reported.threadId &&
+      !seen.has(childWorkKey(item)),
+  );
+  return [...bound, ...own];
+}
+
 export function useChatBackgroundTasksRunningCount(
   chatThreadId: string | null,
   source?: StationStateSource,
+  /**
+   * The chat's own session record: subagents it reports count even when
+   * this window never saw them start (the same merge the status pill and
+   * the Agents pane read), so the counts never disagree.
+   */
+  reported?: Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'> | null,
 ): number {
   let apiBase =
     typeof source === 'object' ? stationPartitionKey(source) : source;
@@ -218,16 +280,17 @@ export function useChatBackgroundTasksRunningCount(
       apiBase === undefined
         ? activeChatsStore.getSnapshot()[chatThreadId]?.backgroundTasks
         : stationProviderTasks(
-            selectStationProviderItems(
+            chatProviderItems(
               backgroundTasksStore.getSnapshot(apiBase),
               childWorkGlobalStore.getPartition(apiBase).registry,
               chatThreadId,
+              reported,
             ),
           ),
     ).running.length;
-  }, [chatThreadId, apiBase]);
+  }, [chatThreadId, apiBase, reported]);
   const subscribe = useCallback(
-    (listener: () => void) => subscribeBoth(listener, apiBase),
+    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
     [apiBase],
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -252,7 +315,7 @@ export function useChatBackgroundTasksLimited(
     [chatThreadId, apiBase],
   );
   const subscribe = useCallback(
-    (listener: () => void) => subscribeBoth(listener, apiBase),
+    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
     [apiBase],
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);

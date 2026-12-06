@@ -13,17 +13,21 @@
       "count": 1,
       "reason": "The shared info-tip trigger shrinks its glyph box at 768px so the tip does not crowd the label it annotates."
     },
-    "src-ui/src/components/OnboardingGate.css": {
-      "count": 1,
-      "reason": "The setup launcher is fixed shell chrome; on a short viewport it is bounded against the live toolbar and dock heights."
-    },
     "src-ui/src/components/PathAutocomplete.css": {
       "count": 1,
       "reason": "The shared path field's dropdown drops absolute positioning on touch so it cannot open off-screen."
     },
+    "src-ui/src/components/ProjectTaskBoard.css": {
+      "count": 2,
+      "reason": "The Project Tasks board's own geometry: one container query puts five lanes across only when the board itself is wide enough (the Project page's navigation column makes viewport width the wrong measure), and one hover/fine-pointer query reveals a card's action without reflowing it. No shared primitive owns a lane board."
+    },
     "src-ui/src/components/TasksLayout.css": {
       "count": 1,
       "reason": "One tighter page gutter at 640px."
+    },
+    "src-ui/src/components/ChoiceTile.css": {
+      "count": 1,
+      "reason": "One block: `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as Toggle.css). The shared choice tile draws its own selected dot as a background, which forced colours repaint as Canvas, so a chosen tile read the same as an unchosen one until this block painted the dot in Highlight. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
     },
     "src-ui/src/components/Toggle.css": {
       "count": 2,
@@ -40,6 +44,14 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/home/HomeSlotNarrow.css": {
+      "count": 1,
+      "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
+    },
+    "src-ui/src/components/control-surfaces.css": {
+      "count": 6,
+      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and six responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
     },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,
@@ -58,8 +70,8 @@
       "reason": "The conversation timeline owns its compact mobile history header, 44px scrubber, and four-action row so transcript space remains usable at phone widths."
     },
     "src-ui/src/components/chat/chat.css": {
-      "count": 9,
-      "reason": "Nine surface-owned decisions: 480px toolbar region-button and turn-footer alignment; 600px mention targets; shared phone/coarse attachment, menu and picker touch floors; hover-only footer disclosure; phone/short-coarse composer and toolbar layout; 374px connection-label reachability; a 640px composer container query for centered status/scroll stacking and its popup; short-coarse focused drafting that hides settings while preserving activity; and a 48px container query on the phone chat bar's project control, which shows a folder glyph only where a long chat title leaves it 40px of content and both its caption and project name would truncate to an ellipsis (the width depends on the chat title beside it, so no viewport media query or shared primitive can decide it). Duplicate 480px and phone/coarse blocks were consolidated; counts and ceiling remain unchanged. These choices depend on chat/toolbar control composition or allocated pane width rather than a generic dialog or page primitive."
+      "count": 1,
+      "reason": "The conversation Details sheet keeps its compact title below 374px. Shared composer and transcript-action families, including their responsive overrides, are owned together by control-surfaces.css."
     },
     "src-ui/src/components/coding-layout/BranchToolbar.css": {
       "count": 1,
@@ -81,17 +93,9 @@
       "count": 1,
       "reason": "This IS the shared editor-button primitive's touch floor \u2014 the one other stylesheets defer to (station#3783 moved their copies here)."
     },
-    "src-ui/src/components/first-run/AboutYouStep.css": {
-      "count": 1,
-      "reason": "First-run step: its own option touch floor."
-    },
     "src-ui/src/components/first-run/Coachmark.css": {
       "count": 1,
       "reason": "First-run coachmark: its own action touch floors."
-    },
-    "src-ui/src/components/first-run/EnginesStep.css": {
-      "count": 1,
-      "reason": "First-run step: its own row touch floor and centring."
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "count": 2,
@@ -129,10 +133,6 @@
       "count": 1,
       "reason": "FORK: hand-rolled bottom sheet. Retire with the sheet primitive."
     },
-    "src-ui/src/components/setup/ExistingSetupImportStepper.css": {
-      "count": 1,
-      "reason": "The embedded setup-import workflow stacks its own heading and full-width Review import control inside both First Run and Settings; neither host nor the shared action-row primitive owns that internal heading geometry."
-    },
     "src-ui/src/components/status/live-status.css": {
       "count": 1,
       "reason": "The shared chat status pill owns its actionable 44px touch floor at phone width or on a coarse pointer. The host-qualified selector preserves that floor against the composer button reset. Stacked popup positioning is owned by the composer container rule in chat.css."
@@ -154,8 +154,8 @@
       "reason": "The voice pill lifts above the safe-area inset and its mute control takes a 44px box."
     },
     "src-ui/src/index.css": {
-      "count": 11,
-      "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between."
+      "count": 12,
+      "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between. The twelfth is a `(hover: hover) and (pointer: fine)` capability query on `.chat-scroll-to-bottom`, so a tap cannot leave the button scaled. It is not a layout breakpoint, and no other query in this file has that condition."
     },
     "src-ui/src/pages/NotificationsPage.css": {
       "count": 1,
@@ -189,6 +189,10 @@
       "count": 3,
       "reason": "Three blocks at two breakpoints: task grids single-column at 760px, then two that both open at 768px \u2014 the live-work row's touch floor, and the touch floors, card grid, git-commit rows and namespace config bar of the page's own content. The narrow gutters this reason used to name moved to project-page-frame.css with the frame itself (#1636); this file no longer declares them."
     },
+    "src-ui/src/views/apps/AppsView.css": {
+      "count": 1,
+      "reason": "Apps › Discover's own phone layout: one column with Works with as a row of chips, the other filters folded under a More filters control, then the apps. No shared primitive lays this out."
+    },
     "src-ui/src/views/project-page-frame.css": {
       "count": 1,
       "reason": "One narrow-gutter override on the shared project-surface frame: `.project-page__inner` drops from 2.5rem/2rem to 1.5rem/1rem so content does not overflow a phone. It moved out of ProjectPage.css with the frame (#1636) because two lazily loaded routes render that frame \u2014 the project page and the workspace pane route \u2014 and both import this file, so the gutter is declared once and both surfaces narrow together."
@@ -206,8 +210,8 @@
       "reason": "Three breakpoints: the two-up diff collapses at 900px (a content width, not a device), detail padding and action stretch at mobile, run-modal fields at 640px."
     },
     "src-ui/src/views/ScheduleView.css": {
-      "count": 2,
-      "reason": "The cron editor, detail fields and table scrollers; at 640px two table columns are dropped and the row name is clamped \u2014 a decision about THIS table's columns that no primitive can hold."
+      "count": 1,
+      "reason": "The cron editor, form fields and run-history scroller of the automation form and detail."
     },
     "src-ui/src/views/SessionsView.css": {
       "count": 2,
@@ -232,6 +236,10 @@
     "src-ui/src/views/editor-layout.css": {
       "count": 1,
       "reason": "The editor family's shared mobile geometry \u2014 grids to one column, field and control floors, label rows wrapping. This is where the agent editor's forked `agent-editor-mobile.css` was folded back to, and it applies to every editor rather than one page."
+    },
+    "src-ui/src/views/schedule/automations-list.css": {
+      "count": 1,
+      "reason": "On a phone the Next 7 days grid becomes the Next up list and each automation row stacks its columns: a decision about this list's own columns that no primitive can hold."
     },
     "src-ui/src/views/settings/KeyboardShortcutsSection.css": {
       "count": 1,

@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked against the connections-crud change; a fixme for one focus assertion, no smoke journey it lists added or removed.","inputs":["docs/reference/agent-smoke-confidence.md","tests/connections-crud.spec.ts"]}
+  ]
+}

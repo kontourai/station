@@ -9,7 +9,7 @@
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { openOverflow, overflowItems } from './helpers/overflow-menu';
 
@@ -50,6 +50,36 @@ const unregistered = [
     currentModel: null,
   },
 ];
+
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => undefined,
+}));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => undefined,
+}));
+
+// The page names itself in the Customize frame's header, and its actions go to
+// the frame's action slot. There is no frame here: the header is captured and
+// drawn as the frame draws it, and the actions are drawn in place.
+const published = vi.hoisted(() => ({
+  last: null as { title: unknown; subtitle?: unknown } | null,
+}));
+vi.mock('../views/CustomizeSectionFrame', () => ({
+  useCustomizeDetailHeader: (detail: {
+    title: unknown;
+    subtitle?: unknown;
+  }) => {
+    published.last = detail;
+  },
+}));
+vi.mock('../components/page-frame', () => ({
+  PageFrameActions: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+/** The frame's one h1, drawn from what the page published. */
+function frameTitle() {
+  render(<h1>{published.last?.title as ReactNode}</h1>);
+  return screen.getByRole('heading', { level: 1 });
+}
 
 vi.mock('../hooks/useACPConnections', () => ({
   useACPConnections: () => ({
@@ -113,12 +143,147 @@ describe('a saved engine that never connected', () => {
   test('reads as Not connected yet with safe recovery when launch fails', () => {
     render(<Page index={0} custom />);
 
-    expect(screen.getByRole('heading', { name: 'Stub Engine' })).toBeTruthy();
-    expect(screen.getByText('Not connected yet', { selector: 'strong' }));
+    // One title, the frame's: the engine's name with its state as a pill. The
+    // page draws no heading of its own for the engine.
+    const title = frameTitle();
+    expect(title.textContent).toMatch(/Stub EngineNot connected$/);
+    expect(title.querySelector('.status-pill--negative')?.textContent).toBe(
+      'Not connected',
+    );
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.queryAllByRole('heading', { name: /Stub Engine/ })).toEqual([
+      title,
+    ]);
+    // Its repairs are the frame's actions: Retry check, and Remove engine.
+    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Station saved this engine but couldn't connect. Its agent appears once it connects.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Check connection' }),
     ).toBeNull();
+  });
+
+  test('the body is the page’s filled error callout, then titled sections: no untitled card, no outlined notice', () => {
+    const { container } = render(<Page index={0} custom />);
+    const main = container.querySelector('.page-columns__main') as HTMLElement;
+    const callout = main.firstElementChild as HTMLElement;
+    expect(callout.classList.contains('page-callout')).toBe(true);
+    expect(callout.classList.contains('page-callout--error')).toBe(true);
+    expect(callout.classList.contains('page-callout--filled')).toBe(true);
+    // The title matches the header's pill; the words say why, then the cause.
+    expect(
+      within(callout).getByRole('heading', {
+        level: 2,
+        name: 'Not connected',
+      }),
+    ).toBeTruthy();
+    expect(callout.textContent).toContain(
+      "Station saved this engine but couldn't connect.",
+    );
+    expect(callout.textContent).toContain('Try again in a moment.');
+    // Retry check is the header's: the callout offers only Troubleshoot.
+    expect(
+      within(callout).queryByRole('button', { name: 'Retry check' }),
+    ).toBeNull();
+    expect(
+      within(callout).getByRole('button', { name: 'Troubleshoot' }),
+    ).toBeTruthy();
+    expect(container.querySelector('.acp-add-dialog__result')).toBeNull();
+    // Every section on the page is titled; the sign-in one says so.
+    const sections = Array.from(container.querySelectorAll('.page-section'));
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections)
+      expect(section.querySelector('.page-section__title')).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Sign-in' }),
+    ).toBeTruthy();
+  });
+
+  test('an engine that is slow to connect is a warning callout under its own title', () => {
+    const original = unregistered[0];
+    unregistered[0] = { ...unregistered[0], status: 'slow' } as never;
+    try {
+      const { container } = render(<Page index={0} custom />);
+      const callout = container.querySelector('.page-columns__main')
+        ?.firstElementChild as HTMLElement;
+      expect(callout.classList.contains('page-callout--warning')).toBe(true);
+      expect(callout.classList.contains('page-callout--error')).toBe(false);
+      expect(
+        within(callout).getByRole('heading', { level: 2 }).textContent,
+      ).toBe(frameTitle().querySelector('.status-pill')?.textContent);
+    } finally {
+      unregistered[0] = original!;
+    }
+  });
+
+  test('a saved registry engine shows its own mark in the header, not initials', () => {
+    const original = unregistered[1];
+    unregistered[1] = {
+      ...unregistered[1],
+      id: 'goose-2',
+      name: 'Goose',
+      icon: '',
+      registryId: 'goose',
+    } as never;
+    try {
+      render(<Page index={1} custom={false} />);
+      const title = frameTitle();
+      expect(title.querySelector('[data-brand-key="goose"]')).not.toBeNull();
+      expect(title.querySelector('.brand-icon__initials')).toBeNull();
+    } finally {
+      unregistered[1] = original!;
+    }
+  });
+
+  test('an engine install older than Station supports says which version and how to update', () => {
+    const original = unregistered[0];
+    const message =
+      'Google Antigravity 1.4.4 is installed, and Station needs 1.5.0 or later. Run agy update on the computer Station runs on, then check again.';
+    unregistered[0] = {
+      ...unregistered[0],
+      name: 'Google Antigravity',
+      lastError: {
+        phase: 'initialize',
+        code: 'engine-update-required',
+        message,
+      },
+    } as never;
+    try {
+      render(<Page index={0} custom={false} />);
+      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+    } finally {
+      unregistered[0] = original!;
+    }
+  });
+
+  test('a managed engine that is not installed says so, rather than "try again"', () => {
+    const original = unregistered[0];
+    unregistered[0] = {
+      ...unregistered[0],
+      name: 'Kiro (KAS, no CLI)',
+      lastError: {
+        phase: 'spawn',
+        code: 'managed-runtime-not-installed',
+        message:
+          "Kiro (KAS, no CLI) isn't installed yet. Install it from the engine's sign-in panel in Customize › Engines.",
+      },
+    } as never;
+    try {
+      render(<Page index={0} custom={false} />);
+      expect(
+        screen.getByText(
+          "Kiro (KAS, no CLI) isn't installed yet. Install it from its sign-in panel.",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+    } finally {
+      unregistered[0] = original!;
+    }
   });
 
   // #4470.
@@ -183,7 +348,7 @@ describe('a saved engine that never connected', () => {
     const { unmount } = render(<Page index={1} custom={false} />);
     expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
     expect(overflowItems(openOverflow('Manage Kiro CLI'))).toEqual([
-      { name: 'Remove', danger: true },
+      { name: 'Remove engine', danger: true },
     ]);
     unmount();
 
@@ -191,11 +356,11 @@ describe('a saved engine that never connected', () => {
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
     fireEvent.click(
       within(openOverflow('Manage Stub Engine')).getByRole('menuitem', {
-        name: 'Remove',
+        name: 'Remove engine',
       }),
     );
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
+      within(screen.getByRole('alertdialog')).getByRole('button', {
         name: 'Remove',
       }),
     );
@@ -212,7 +377,11 @@ describe('a saved engine that never connected', () => {
     render(<Page index={0} custom />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit setup' }));
-    expect(screen.getByRole('heading', { name: 'Edit engine' })).toBeTruthy();
+    const edit = frameTitle();
+    expect(edit.textContent).toMatch(/Stub Engine$/);
+    expect((published.last?.subtitle as string) ?? '').toBe(
+      "Change this engine's setup, then check it.",
+    );
     fireEvent.change(screen.getByLabelText('Command'), {
       target: { value: 'stub-acp-fixed' },
     });

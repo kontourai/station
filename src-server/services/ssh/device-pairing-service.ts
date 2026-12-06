@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { deriveDefaultDeviceName } from '@kontourai/station-connect/device-label';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   DEVICE_PAIRING_PROTOCOL_VERSION,
@@ -40,6 +41,7 @@ import {
   parsePairingScope,
   type TailscaleServeRequester,
   type WebPushSubscription,
+  webPushRegistrationFingerprintInput,
 } from '@kontourai/station-contracts';
 import {
   deviceRequestedExtraScopes,
@@ -184,9 +186,15 @@ const DEVICE_RECORD_KEYS = new Set([
   // registry that older Stations can still read. Registrations now live in
   // `native-push-registrations.json`.
   'nativePush',
+  // Tolerated, never written: a built pre-release revision marked a renamed
+  // record `nameSettled: true` in a current-version registry. It is dropped on
+  // load and the cleaned shape persisted, never reading as a name change.
+  'nameSettled',
 ]);
 const PRE_CREDENTIAL_ALIAS_DEVICE_RECORD_KEYS = new Set(
-  [...DEVICE_RECORD_KEYS].filter((key) => key !== 'credentialAliases'),
+  [...DEVICE_RECORD_KEYS].filter(
+    (key) => key !== 'credentialAliases' && key !== 'nameSettled',
+  ),
 );
 const PRE_ACTIVITY_DEVICE_RECORD_KEYS = new Set([
   'id',
@@ -554,6 +562,10 @@ export class DevicePairingError extends Error {
       // editing it. Its whole-scope replacement is refused rather than
       // silently reverting someone else's decision.
       | 'scope_changed'
+      // Another live device or pending request already has the name a rename
+      // asked for; two devices a person cannot tell apart is what a rename
+      // exists to end.
+      | 'device_name_taken'
       // #4519: the managed policy allows no remote clients.
       | typeof MANAGED_POLICY_REMOTE_CLIENTS_CODE,
   ) {
@@ -824,6 +836,61 @@ function safeRequesterText(value: string, maxLength: number): boolean {
 }
 
 /**
+ * The name a browser gets when a sign-in link pairs it and nobody chose one
+ * ("Windows · Chrome"), read from its own `User-Agent` with the same rules the
+ * pairing form uses for its default. A header that names nothing readable, or
+ * carries something unsafe to print, falls back to "Browser".
+ */
+export async function deviceNameFromUserAgent(
+  userAgent: string | undefined,
+): Promise<string> {
+  const label = userAgent
+    ? (await deriveDefaultDeviceName({ userAgent, coarse: true })).trim()
+    : '';
+  return label && label !== 'This browser' && safeDeviceLabel(label)
+    ? label
+    : 'Browser';
+}
+
+/** Longest device name, shared by pairing requests and a rename. */
+const MAX_DEVICE_NAME_LENGTH = 64;
+
+/**
+ * Text a person typed to name a device. Stricter than a pairing request's
+ * label: the approver and the device list print it back, so a bidirectional
+ * override or other invisible format character (which can make one device
+ * read as another) is refused as well as control characters.
+ */
+function safeDeviceLabel(value: string): boolean {
+  return (
+    safeRequesterText(value, MAX_DEVICE_NAME_LENGTH) &&
+    // Control characters (C0 and C1), every invisible or directional format
+    // character, lone surrogates, private-use code points and line or
+    // paragraph separators. Written as property escapes: a literal invisible
+    // character in a regex survives into the server bundle, which refuses it.
+    !/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u.test(value)
+  );
+}
+
+/** `name`, or `name (2)`, `name (3)`... the first one `taken` does not hold. */
+function firstFreeName(
+  name: string,
+  taken: ReadonlySet<string>,
+): string | null {
+  if (!taken.has(name)) return name;
+  for (let suffix = 2; suffix < 1000; suffix += 1) {
+    const suffixText = ` (${suffix})`;
+    const base =
+      name.length + suffixText.length > MAX_DEVICE_NAME_LENGTH
+        ? truncateToCodeUnits(name, MAX_DEVICE_NAME_LENGTH - suffixText.length)
+        : name;
+    const candidate = `${base}${suffixText}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
  * Same shape check {@link pairingProvenance} applies to an incoming request,
  * reused for a persisted {@link PairedDevice.requester} on registry load
  * (archive#1878) so a corrupted or hand-edited record fails closed
@@ -1041,6 +1108,10 @@ function validateRegistry(
       // A present value that is not the one token is corruption.
       (device.locality !== undefined &&
         device.locality !== 'home-possession') ||
+      // Only the historical `true`: a pre-release revision wrote exactly that.
+      // Any other value is corruption.
+      (Object.hasOwn(deviceRecord, 'nameSettled') &&
+        deviceRecord.nameSettled !== true) ||
       // archive#3677 PR 3, same posture as `locality`: absent on every
       // historical record; a present value outside the two mint kinds is
       // corruption. And a kind WITHOUT the possession proof is refused at
@@ -1112,8 +1183,12 @@ function validateRegistry(
         issuedAt,
         lastUsedAt,
         nativePush: _retiredNativePush,
+        nameSettled: _retiredNameSettled,
         ...device
-      } = rawDevice as typeof rawDevice & { nativePush?: unknown };
+      } = rawDevice as typeof rawDevice & {
+        nativePush?: unknown;
+        nameSettled?: unknown;
+      };
       return {
         ...device,
         // R4/AC3 migration: a pre-scoping device reads as full access, in
@@ -1230,6 +1305,9 @@ function isSameReplacementDomain(
 
 export class DevicePairingService {
   readonly #registryPath: string;
+  // Only in-flight sends in this process hold these identities. Legacy
+  // subscriptions loaded from disk start without a generation.
+  readonly #pushSubscriptionGenerations = new Map<string, symbol>();
   #environmentId: string;
   readonly #now: () => number;
   readonly #offerTtlMs: number;
@@ -1434,8 +1512,9 @@ export class DevicePairingService {
       throw new DevicePairingError('offer_unavailable');
     const name = input.deviceName.trim();
     if (
-      !name ||
-      name.length > 64 ||
+      // The one rule every entry point names a device by: a request, a
+      // browser's own default and a rename read alike.
+      !safeDeviceLabel(name) ||
       (input.clientInstanceId !== undefined &&
         !CLIENT_INSTANCE_ID_PATTERN.test(input.clientInstanceId)) ||
       (input.offerId !== '' && !OFFER_ID_PATTERN.test(input.offerId)) ||
@@ -1538,6 +1617,7 @@ export class DevicePairingService {
         proof: offer.challenge,
         requestId: request.requestId,
         expiresAt: offer.expiresAt,
+        deviceName: request.deviceName,
         ...(request.accountCandidate
           ? { accountCandidate: structuredClone(request.accountCandidate) }
           : {}),
@@ -2086,15 +2166,16 @@ export class DevicePairingService {
       }
     }
     const issuedAt = this.#now();
+    const issuedName = this.#uniqueDeviceName(
+      request.deviceName,
+      input.clientInstanceId,
+      requestProvenance,
+      offer.principalBinding,
+      offer.offerId,
+    );
     const device: StoredDevice = {
       id: relayReservation?.deviceId ?? randomUUID(),
-      name: this.#uniqueDeviceName(
-        request.deviceName,
-        input.clientInstanceId,
-        requestProvenance,
-        offer.principalBinding,
-        offer.offerId,
-      ),
+      name: issuedName,
       scope: sessionScope,
       kind: offer.kind,
       createdAt: issuedAt,
@@ -2857,16 +2938,24 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
     for (const token of scope) {
       if (!PAIRING_SCOPES.includes(token)) {
         throw new DevicePairingError('invalid_scope');
       }
       const paths = PAIRING_SCOPE_GRANT_PATHS[token] ?? [];
-      if (paths.length === 1 && paths[0] === 'default-grant') {
+      // A token only the frozen default grant carries is never added. A device
+      // that already holds it may keep it, so an edit of its base level does
+      // not silently strip an authority the editor never showed (a host-issued
+      // browser loses its standing with it).
+      if (
+        paths.length === 1 &&
+        paths[0] === 'default-grant' &&
+        !(device && pairingScopeIncludes(device.scope, token))
+      ) {
         throw new DevicePairingError('scope_not_grantable');
       }
     }
-    const device = this.#registry.devices.find((item) => item.id === deviceId);
     if (!device) throw new DevicePairingError('device_not_found');
     if (
       approval.kind === 'device-access' &&
@@ -2980,42 +3069,77 @@ export class DevicePairingService {
     const nextRegistry = cloneRegistry(this.#registry);
     const device = nextRegistry.devices.find((item) => item.id === deviceId);
     if (!device) throw new DevicePairingError('device_not_found');
-    if (device.pendingEnrollmentId !== undefined)
+    if (
+      device.pendingEnrollmentId !== undefined ||
+      device.revokedAt !== null ||
+      this.#signedOutByPolicy(device)
+    )
       throw new DevicePairingError('device_not_found');
-    device.pushSubscription = subscription;
-    // Persist before exposing (archive#3324): a subscription live in memory but
-    // absent on disk stops receiving pushes at the next restart, with no
-    // signal to the device that registered it.
+    device.pushSubscription = {
+      endpoint: subscription.endpoint,
+      ...(subscription.expirationTime !== undefined
+        ? { expirationTime: subscription.expirationTime }
+        : {}),
+      keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
+    };
     this.#persistRegistry(nextRegistry);
     this.#registry = nextRegistry;
+    this.#pushSubscriptionGenerations.set(deviceId, Symbol());
     return publicDevice(device);
   }
 
-  /** Idempotent: clearing an already-cleared subscription is a no-op write. */
-  clearPushSubscription(deviceId: string): PairedDevice {
-    const nextRegistry = cloneRegistry(this.#registry);
-    const device = nextRegistry.devices.find((item) => item.id === deviceId);
-    if (!device) throw new DevicePairingError('device_not_found');
-    if (device.pendingEnrollmentId !== undefined)
+  /** An observed endpoint or in-flight delivery generation may clear only itself. */
+  clearPushSubscription(
+    deviceId: string,
+    observed?: { endpoint: string } | { generation: symbol | undefined },
+  ): PairedDevice {
+    const current = this.#registry.devices.find((item) => item.id === deviceId);
+    if (!current || current.pendingEnrollmentId !== undefined)
       throw new DevicePairingError('device_not_found');
-    if (device.pushSubscription === null) return publicDevice(device);
+    if (
+      !current.pushSubscription ||
+      (observed &&
+        (current.revokedAt !== null ||
+          this.#signedOutByPolicy(current) ||
+          ('endpoint' in observed
+            ? current.pushSubscription.endpoint !== observed.endpoint
+            : this.#pushSubscriptionGenerations.get(deviceId) !==
+              observed.generation)))
+    )
+      return publicDevice(current);
+    const nextRegistry = cloneRegistry(this.#registry);
+    const device = nextRegistry.devices.find((item) => item.id === deviceId)!;
     device.pushSubscription = null;
-    // Persist before exposing (archive#3324). This direction is the one revocation
-    // depends on — "a subscription must never survive its device record" is
-    // only as durable as this write.
     this.#persistRegistry(nextRegistry);
     this.#registry = nextRegistry;
+    this.#pushSubscriptionGenerations.delete(deviceId);
     return publicDevice(device);
+  }
+
+  readPushSubscriptionFingerprint(deviceId: string): string | null {
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
+    if (
+      !device?.pushSubscription ||
+      device.revokedAt !== null ||
+      device.pendingEnrollmentId !== undefined ||
+      this.#signedOutByPolicy(device)
+    )
+      return null;
+    return createHash('sha256')
+      .update(webPushRegistrationFingerprintInput(device.pushSubscription))
+      .digest('hex');
   }
 
   /** Fan-out source for the Web Push sender — active devices only. */
   listPushSubscriptions(): Array<{
     deviceId: string;
     subscription: WebPushSubscription;
+    generation?: symbol;
   }> {
     const results: Array<{
       deviceId: string;
       subscription: WebPushSubscription;
+      generation?: symbol;
     }> = [];
     for (const device of this.#registry.devices) {
       if (
@@ -3027,6 +3151,7 @@ export class DevicePairingService {
         results.push({
           deviceId: device.id,
           subscription: device.pushSubscription,
+          generation: this.#pushSubscriptionGenerations.get(device.id),
         });
       }
     }
@@ -3848,17 +3973,145 @@ export class DevicePairingService {
     return this.#findActiveCredential(registry, candidate)?.device;
   }
 
-  #uniqueDeviceName(
-    name: string,
-    clientInstanceId?: string,
-    provenance?: PairingProvenance,
-    requestedBinding?: ReplacementBinding,
-    excludeOfferId?: string,
+  /**
+   * Renames a live paired device (#5774). Operator-only, on the same terms as
+   * {@link DevicePairingService.setDeviceScope}: the operator, an operator
+   * passkey, or a current device explicitly granted `access:devices`, and a
+   * delegated administrator may not touch anything but an ordinary device.
+   * It changes the label only: scope, credential and sessions are untouched.
+   * A name another live device or pending request already carries is refused
+   * rather than suffixed, so a rename never leaves two look-alikes.
+   */
+  renameDevice(
+    deviceId: string,
+    requestedName: string,
+    approval: DeviceAccessApproval,
+  ): PairedDevice {
+    const name = this.validateDeviceRename(deviceId, requestedName, approval);
+    const nextRegistry = cloneRegistry(this.#registry);
+    const device = nextRegistry.devices.find((item) => item.id === deviceId)!;
+    if (device.name === name) return publicDevice(device);
+    device.name = name;
+    // Persisted before it is exposed in memory, as a scope change is: a write
+    // fault must not leave the list and the file disagreeing about a name.
+    this.#persistRegistry(nextRegistry);
+    this.#registry = nextRegistry;
+    return publicDevice(device);
+  }
+
+  /**
+   * Preflights a rename under the same policy {@link renameDevice} applies, so
+   * a route can refuse before opening a passkey review. Returns the trimmed
+   * name it would apply.
+   */
+  validateDeviceRename(
+    deviceId: string,
+    requestedName: string,
+    approval: DeviceAccessApproval,
   ): string {
+    this.#assertMayRename(approval);
+    const name = requestedName.trim();
+    if (!safeDeviceLabel(name)) throw new DevicePairingError('invalid_request');
+    const device = this.#assertMayRenameDevice(deviceId, approval);
+    if (
+      device.name !== name &&
+      this.#reservedDeviceNames({ excludeDeviceId: deviceId }).has(name)
+    )
+      throw new DevicePairingError('device_name_taken');
+    return name;
+  }
+
+  /**
+   * Whether {@link renameDevice} would let this caller rename this device to
+   * some name: the same two checks the rename applies before it looks at the
+   * name, so an interface can offer Rename only where it would go through.
+   * Which name is another matter (a taken or malformed one is refused on its
+   * own).
+   */
+  mayRenameDevice(deviceId: string, approval: DeviceAccessApproval): boolean {
+    try {
+      this.#assertMayRename(approval);
+      this.#assertMayRenameDevice(deviceId, approval);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Who may rename at all: the operator, its passkey, or a device allowed to manage device access. */
+  #assertMayRename(approval: DeviceAccessApproval): void {
+    if (
+      approval.kind !== 'presented-credential' &&
+      approval.kind !== 'local-grant' &&
+      approval.kind !== 'operator-passkey' &&
+      !(
+        approval.kind === 'device-access' &&
+        this.deviceAccessAdministrator(approval.credential)
+      )
+    )
+      throw new DevicePairingError('approval_requires_operator');
+  }
+
+  /** What this caller may rename: a live, ordinary record, and for a delegated caller never its own or the operator's. */
+  #assertMayRenameDevice(
+    deviceId: string,
+    approval: DeviceAccessApproval,
+  ): StoredDevice {
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
+    if (!device || device.pendingEnrollmentId !== undefined)
+      throw new DevicePairingError('device_not_found');
+    if (
+      approval.kind === 'device-access' &&
+      !this.#delegatedRenameMayTarget(approval.credential, device)
+    )
+      throw new DevicePairingError('approval_requires_operator');
+    if (device.revokedAt !== null)
+      throw new DevicePairingError('device_revoked');
+    return device;
+  }
+
+  /**
+   * What a delegated caller (a device admitted by an explicit `access:devices`
+   * grant, a host-issued browser or an owner device) may rename, whatever its
+   * own standing: an ordinary device record and nothing else. Never a
+   * delegation, never the operator's own credentials (a host-issued browser or
+   * the desktop's local grant, both stamped `home-possession`), and never the
+   * caller itself, so a name cannot be used to relabel the record that holds
+   * the authority. The operator's own approvals are not limited here.
+   */
+  #delegatedRenameMayTarget(
+    callerCredential: string,
+    target: StoredDevice,
+  ): boolean {
+    return (
+      target.kind === 'device' &&
+      target.locality !== 'home-possession' &&
+      this.identifyDevice(callerCredential)?.id !== target.id
+    );
+  }
+
+  /**
+   * The names live devices and still-open pairing requests already hold. With
+   * a `clientInstanceId` and provenance, a device or request that the new
+   * request would replace does not reserve its name (see
+   * {@link DevicePairingService.requestPairing}).
+   */
+  #reservedDeviceNames(
+    input: {
+      clientInstanceId?: string;
+      provenance?: PairingProvenance;
+      requestedBinding?: ReplacementBinding;
+      excludeOfferId?: string;
+      excludeDeviceId?: string;
+    } = {},
+  ): Set<string> {
+    const { clientInstanceId, provenance, requestedBinding, excludeOfferId } =
+      input;
     const existingNames = new Set(
       this.#registry.devices
         .filter(
           (device) =>
+            device.id !== input.excludeDeviceId &&
             device.revokedAt === null &&
             (!clientInstanceId ||
               !provenance ||
@@ -3895,18 +4148,25 @@ export class DevicePairingService {
         existingNames.add(offer.request.deviceName);
       }
     }
-    if (!existingNames.has(name)) return name;
-    const maxLength = 64;
-    for (let suffix = 2; suffix < 1000; suffix += 1) {
-      const suffixText = ` (${suffix})`;
-      const base =
-        name.length + suffixText.length > maxLength
-          ? truncateToCodeUnits(name, maxLength - suffixText.length)
-          : name;
-      const candidate = `${base}${suffixText}`;
-      if (!existingNames.has(candidate)) return candidate;
-    }
-    throw new DevicePairingError('invalid_request');
+    return existingNames;
+  }
+
+  #uniqueDeviceName(
+    name: string,
+    clientInstanceId?: string,
+    provenance?: PairingProvenance,
+    requestedBinding?: ReplacementBinding,
+    excludeOfferId?: string,
+  ): string {
+    const existingNames = this.#reservedDeviceNames({
+      clientInstanceId,
+      provenance,
+      requestedBinding,
+      excludeOfferId,
+    });
+    const free = firstFreeName(name, existingNames);
+    if (free === null) throw new DevicePairingError('invalid_request');
+    return free;
   }
 
   #activeOffer(offerId: string): PairingOfferState {
@@ -3986,7 +4246,13 @@ export class DevicePairingService {
       // The retired pre-release native push field: rewrite now, so the file
       // an older Station may read next is clean without waiting for an
       // unrelated write.
-      rawDevices.some((device) => Object.hasOwn(device, 'nativePush'));
+      rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
+      // The same for a built pre-release revision's `nameSettled` marker,
+      // which an earlier release's validator refuses. Rollback is supported
+      // to released builds only: an intermediate build of this work was never
+      // released, and is not a supported rollback target, so the cleanup does
+      // not try to keep that build's marker protection.
+      rawDevices.some((device) => Object.hasOwn(device, 'nameSettled'));
     return registry;
   }
 
@@ -4004,7 +4270,12 @@ export class DevicePairingService {
       );
       if (process.platform !== 'win32')
         fchmodSync(descriptor, PRIVATE_FILE_MODE);
-      writeFileSync(descriptor, `${JSON.stringify(registry)}\n`, 'utf8');
+      writeFileSync(
+        descriptor,
+        `${JSON.stringify(registry)}
+`,
+        'utf8',
+      );
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;

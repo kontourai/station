@@ -1,0 +1,7 @@
+{
+  "revision": "def381de825a47241c7584e173080a4562969f49",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked: the changed test only pins the failed-Enable sentence (the generic retry line now points at Customize > Engines when Station has no cause). The composer design makes no claim about that copy.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

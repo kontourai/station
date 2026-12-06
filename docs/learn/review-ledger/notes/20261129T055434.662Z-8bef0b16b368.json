@@ -1,0 +1,7 @@
+{
+  "revision": "64cebb6036d943e6bf114138d8fe9f284f68fa5d",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed against the output-limit stop reporters: Claude Code, OpenCode, Copilot, ACP, the Station agent, Ollama and Bedrock report it; Codex and Muse Code carry no stop reason. ChildWorkItem.cutOff beside completed is documented in child-work.ts.","inputs":["docs/reference/contracts.md","packages/contracts/src/child-work.ts"]}
+  ]
+}

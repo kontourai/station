@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { readClientReleaseVersion } from '../../build-info';
+import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { ConnectedServerUpdates } from '../../views/settings/ConnectedServerUpdates';
 import { DesktopUpdateCheck } from '../../views/settings/DesktopUpdateCheck';
@@ -9,6 +11,7 @@ import { Dialog } from '../Dialog';
 import { StatusSummary } from '../StatusSummary';
 import { ChangelogPreference } from './ChangelogPreference';
 import { ReleaseHistory, ReleaseNotes } from './ReleaseNotes';
+import { SavedStationUpdates } from './SavedStationUpdates';
 import { type UpdateTarget, useUpdateNotices } from './updatesEvents';
 import '../../views/SettingsView.css';
 
@@ -28,6 +31,8 @@ export function UpdatesPanel({
   requestSequence: number;
 }) {
   const profile = usePlatformProfile();
+  const { stationUpdates } = useDeveloperFeatures();
+  const nativeApp = profile.isDesktop || profile.isMobile;
   const notices = useUpdateNotices();
   const appUpdate = notices.find(
     (notice) =>
@@ -68,7 +73,7 @@ export function UpdatesPanel({
           )}
           {!notice.href && notice.onAction && (
             <Button onClick={notice.onAction}>
-              {notice.actionLabel ?? 'Try again'}
+              {notice.actionLabel ?? 'Retry'}
             </Button>
           )}
         </div>
@@ -80,23 +85,35 @@ export function UpdatesPanel({
       closeLabel="Close Updates"
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
-      size="md"
+      size={stationUpdates ? 'lg' : 'md'}
       footer={
-        <Button
-          onClick={() =>
-            onNavigate(
-              settingsDeepLinkUrl({
-                view: 'system',
-                highlight:
-                  target === 'desktop'
-                    ? 'desktop-app-updates'
-                    : 'core-app-updates',
-              }),
-            )
-          }
-        >
-          Update policies and details
-        </Button>
+        <>
+          {stationUpdates && (
+            <Button
+              onClick={() => {
+                onClose();
+                openConnectionsModal({ mode: 'list' });
+              }}
+            >
+              Manage Stations
+            </Button>
+          )}
+          <Button
+            onClick={() =>
+              onNavigate(
+                settingsDeepLinkUrl({
+                  view: 'system',
+                  highlight:
+                    target === 'desktop'
+                      ? 'desktop-app-updates'
+                      : 'core-app-updates',
+                }),
+              )
+            }
+          >
+            Update policies and details
+          </Button>
+        </>
       }
     >
       <div className="updates-panel content-stack content-stack--sections">
@@ -112,9 +129,11 @@ export function UpdatesPanel({
               <StatusSummary
                 headingId={`${id}-desktop`}
                 title={
-                  profile.channel
-                    ? `Station app · ${profile.channel}`
-                    : 'Station app'
+                  stationUpdates
+                    ? 'This app'
+                    : profile.channel
+                      ? `Station app · ${profile.channel}`
+                      : 'Station app'
                 }
                 current={readClientReleaseVersion() ?? 'Version unavailable'}
                 target={appUpdate?.releaseVersion}
@@ -129,6 +148,7 @@ export function UpdatesPanel({
             {profile.isDesktop && (
               <DesktopUpdateCheck
                 active={open}
+                title={stationUpdates ? 'This app' : undefined}
                 showPolicy={false}
                 showReleaseNotes
                 headingId={`${id}-desktop`}
@@ -136,18 +156,34 @@ export function UpdatesPanel({
             )}
           </section>
         )}
-        <section ref={serverRef} tabIndex={-1} aria-labelledby={`${id}-server`}>
+        <section
+          className={stationUpdates ? 'content-stack' : undefined}
+          ref={serverRef}
+          tabIndex={-1}
+          aria-labelledby={stationUpdates ? `${id}-stations` : `${id}-server`}
+        >
+          {stationUpdates && <h3 id={`${id}-stations`}>Stations</h3>}
           <ConnectedServerUpdates
             active={open}
+            showUpdateOwnership={stationUpdates}
             showReleaseNotes
             headingId={`${id}-server`}
             notices={noticesFor('server')}
           />
+          {stationUpdates && open && (
+            <SavedStationUpdates
+              onSwitched={() => serverRef.current?.focus()}
+            />
+          )}
         </section>
-        <ReleaseHistory
-          active={open}
-          nativeApp={profile.isDesktop || profile.isMobile}
-        />
+        {stationUpdates ? (
+          <>
+            {nativeApp && <ReleaseHistory active={open} kind="app" />}
+            <ReleaseHistory active={open} kind="server" />
+          </>
+        ) : (
+          <ReleaseHistory active={open} nativeApp={nativeApp} />
+        )}
         <ChangelogPreference />
       </div>
     </Dialog>

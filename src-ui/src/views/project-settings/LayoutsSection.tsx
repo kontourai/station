@@ -16,7 +16,6 @@ import {
 } from '../../components/ResponsiveDialogSurface';
 import { ProjectLayoutCatalog } from '../../components/registry/ProjectLayoutCatalog';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
-import { trackRecentLayout } from '../../hooks/useRecentLayouts';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 export function LayoutsSection({ slug }: { slug: string }) {
@@ -52,7 +51,6 @@ export function LayoutsSection({ slug }: { slug: string }) {
     setApplyError(null);
     try {
       await applyLayoutMutation.mutateAsync(item.id);
-      trackRecentLayout(item.id);
       setShowAdd(false);
     } catch (error: unknown) {
       // 4-HOME-014: this was `catch { /* ignore */ }`. The picker stayed open
@@ -75,7 +73,6 @@ export function LayoutsSection({ slug }: { slug: string }) {
     <PageSection
       id="section-layouts"
       className="project-settings__section knowledge-section"
-      eyebrow="Workspace views"
       title="Layouts"
       description="Add focused views for the work this project needs."
       actions={
@@ -161,6 +158,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
             Choose an installed, enabled workspace view from this distribution.
           </p>
           <ProjectLayoutCatalog
+            projectSlug={slug}
             available={availableLayouts}
             appliedLayouts={projectLayouts}
             adding={adding}

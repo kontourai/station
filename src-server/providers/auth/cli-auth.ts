@@ -1,12 +1,13 @@
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
+import { currentNpmPrefix, npmPrefixBinDirectory } from './npm-prefix.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
@@ -74,7 +75,26 @@ function dedupe(dirs: string[]): string[] {
 // Exported unfiltered (#2663) so a test that needs "this CLI is nowhere" can
 // check exactly the directories the search reads, not a hand-kept copy.
 export function wellKnownInstallDirCandidates(): string[] {
-  if (isWindows()) return [];
+  const prefix = currentNpmPrefix();
+  const prefixBin = prefix
+    ? [npmPrefixBinDirectory(prefix, process.platform)]
+    : [];
+  if (isWindows()) {
+    // A native Claude Code lands in `%USERPROFILE%\.local\bin` and its
+    // installer never adds that folder to Path; Node.js and npm's global
+    // folder are where Get Node.js and `npm install -g` put theirs. The
+    // process PATH is fixed when Station starts, so these are looked in
+    // whether or not it names them.
+    const profile = process.env.USERPROFILE ?? homedir();
+    return [
+      join(profile, '.local', 'bin'),
+      ...(process.env.ProgramFiles
+        ? [join(process.env.ProgramFiles, 'nodejs')]
+        : []),
+      ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm')] : []),
+      ...prefixBin,
+    ];
+  }
   const home = homedir();
   return [
     '/run/current-system/sw/bin',
@@ -84,6 +104,7 @@ export function wellKnownInstallDirCandidates(): string[] {
     `${home}/.opencode/bin`,
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
+    ...prefixBin,
   ];
 }
 
@@ -193,8 +214,32 @@ let recapturePromise: Promise<void> | null = null;
 //
 // `now` is a test seam for the clock the rate limit compares against; it
 // defaults to the time after any startup capture has settled.
-export function recaptureLoginShellPath(now?: number): Promise<void> {
-  if (isWindows() || isLoginPathResolveDisabled()) return Promise.resolve();
+//
+// `fresh` is for the one caller whose answer is a "not installed" read taken
+// against the PATH it just captured (the registry re-check). It reads the PATH
+// again whatever the last capture's age, and says whether that read gave a
+// usable PATH: `false` when the read failed, came back empty, or (on Windows)
+// read only one of the machine and user Path, so the caller never certifies a
+// miss from a PATH it only half saw or from the one it already held. A `signal`
+// that has aborted by the time its turn comes stops the read before it starts.
+// Each fresh call starts
+// its own read after the one before it finishes, so none is answered by a
+// sample taken before it arrived. Without `fresh` the minimum interval holds.
+export function recaptureLoginShellPath(
+  now?: number,
+  options?: { fresh?: false },
+): Promise<void>;
+export function recaptureLoginShellPath(
+  now: number | undefined,
+  options: { fresh: true; signal?: AbortSignal },
+): Promise<boolean>;
+export function recaptureLoginShellPath(
+  now?: number,
+  options: { fresh?: boolean; signal?: AbortSignal } = {},
+): Promise<unknown> {
+  if (options.fresh) return recaptureFreshPath(now, options.signal);
+  if (isLoginPathResolveDisabled()) return Promise.resolve();
+  if (isWindows()) return recaptureWindowsPersistedPath(now);
   // Claimed synchronously, before any await, so every caller that arrives
   // while one is pending (including during the startup capture) joins it.
   if (recapturePromise) return recapturePromise;
@@ -204,6 +249,180 @@ export function recaptureLoginShellPath(now?: number): Promise<void> {
     if (at - lastLoginPathCaptureAt < LOGIN_PATH_RECAPTURE_MIN_INTERVAL_MS)
       return;
     const resolved = await resolveLoginShellPath();
+    lastLoginPathCaptureAt = Math.max(at, Date.now());
+    if (resolved) cachedLoginPathValue = resolved;
+  })().finally(() => {
+    recapturePromise = null;
+  });
+  return recapturePromise;
+}
+
+// The fresh reads in the order they were asked for. A caller that arrives
+// while one runs waits for it and then starts a read of its own: that read may
+// have begun before the caller's change, so it cannot answer for it.
+let freshReads: Promise<unknown> = Promise.resolve();
+
+function recaptureFreshPath(
+  now?: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  // With login-path resolution switched off nothing reads a PATH to refresh,
+  // and the PATH Station holds is the one it will use.
+  if (isLoginPathResolveDisabled()) return Promise.resolve(true);
+  const read = freshReads.then(async (): Promise<boolean> => {
+    try {
+      // The caller gave up while this read waited its turn: nobody will read
+      // the answer, so no read starts.
+      if (signal?.aborted) return false;
+      // An ordinary capture that began earlier may hold a sample from before
+      // the change; let it finish so it cannot overwrite this read.
+      await recapturePromise;
+      if (signal?.aborted) return false;
+      if (!isWindows()) await ensureLoginPathResolutionStarted();
+      if (signal?.aborted) return false;
+      const resolved = isWindows()
+        ? // A miss is certified from this read, so it must be the whole Path.
+          await persistedPathReader({ complete: true })
+        : await resolveLoginShellPath();
+      // A read that names no directory (blank, or only separators) is not a
+      // PATH Station could search, so a miss certified from it would be false.
+      if (!hasUsablePathDirectory(resolved, isWindows() ? ';' : ':')) {
+        return false;
+      }
+      lastLoginPathCaptureAt = Math.max(now ?? 0, Date.now());
+      cachedLoginPathValue = resolved;
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  freshReads = read;
+  return read;
+}
+
+function hasUsablePathDirectory(
+  value: string | null | undefined,
+  separator: ';' | ':',
+): boolean {
+  return (value ?? '')
+    .split(separator)
+    .some((directory) => directory.trim() !== '');
+}
+
+// Windows fixes a process's PATH when it starts, so a program installed after
+// Station started (Node.js from "Get Node.js", an npm global) is on the person's
+// persisted Path but not on Station's. An explicit re-check reads the machine
+// and user Path from the registry, the Windows twin of the login-shell capture
+// above, and searches those folders too. Bounded, rate-limited, never throws.
+type PersistedPathReader = (options?: {
+  complete?: boolean;
+}) => Promise<string>;
+const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
+  {
+    key: 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment',
+    user: false,
+  },
+  { key: 'HKCU\\Environment', user: true },
+];
+
+/** The text `reg query` prints for a key and value, or throws as it failed. */
+type RegistryQuery = (key: string) => Promise<string>;
+
+const queryWindowsRegistry: RegistryQuery = async (key) => {
+  const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
+    encoding: 'utf-8',
+    timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    windowsHide: true,
+  });
+  return stdout;
+};
+let registryQuery: RegistryQuery = queryWindowsRegistry;
+
+/** Test seam: what `reg query` answers for a key. Returns a restore function. */
+export function setRegistryQueryForTest(query: RegistryQuery): () => void {
+  const previous = registryQuery;
+  registryQuery = query;
+  return () => {
+    registryQuery = previous;
+  };
+}
+
+/** `reg query` says so when the key or its Path value simply is not there. */
+function registryValueIsAbsent(error: unknown): boolean {
+  const detail = error as { stderr?: unknown; message?: unknown } | null;
+  return /unable to find the specified registry key or value/i.test(
+    `${String(detail?.stderr ?? '')} ${String(detail?.message ?? '')}`,
+  );
+}
+
+/**
+ * The machine and user Path joined. A read that must be `complete` (a fresh
+ * one, which certifies a miss) throws unless both were read: the machine Path
+ * must be there, and the user Path is either read or genuinely absent. A
+ * denied, timed-out or unparseable query is not an absent one. The ordinary
+ * cached read stays best-effort: a key that cannot be read leaves the other
+ * to speak.
+ */
+async function readWindowsPersistedPath(
+  options: { complete?: boolean } = {},
+): Promise<string> {
+  const parts: string[] = [];
+  let complete = true;
+  for (const { key, user } of REGISTRY_PATH_KEYS) {
+    try {
+      const stdout = await registryQuery(key);
+      // Blanks stay on their own line: a Path value with nothing after the
+      // type must not read the next line as its value.
+      const match =
+        /^[ \t]*Path[ \t]+REG_(?:EXPAND_)?SZ(?:[ \t]+(.*))?$/im.exec(stdout);
+      if (match) {
+        const value = (match[1] ?? '').trim();
+        const usable = hasUsablePathDirectory(value, ';');
+        if (usable) parts.push(value);
+        // A machine Path that names no directory is a failed read, never an
+        // empty one; a user Path may be blank while the machine Path speaks.
+        if (!user && !usable) complete = false;
+      } else complete = false;
+    } catch (error) {
+      if (!(user && registryValueIsAbsent(error))) complete = false;
+    }
+  }
+  if (options.complete && !complete) {
+    throw new Error('The persisted Path could not be read in full.');
+  }
+  const joined = parts.join(';');
+  return joined.replace(/%([^%]+)%/g, (whole, name: string) => {
+    const found = Object.entries(process.env).find(
+      ([key]) => key.toUpperCase() === name.toUpperCase(),
+    );
+    return found?.[1] ?? whole;
+  });
+}
+
+let persistedPathReader: PersistedPathReader = readWindowsPersistedPath;
+
+/** Test seam: what the registry's Path reads as. Returns a restore function. */
+export function setPersistedPathReaderForTest(
+  reader: PersistedPathReader,
+): () => void {
+  const previous = persistedPathReader;
+  persistedPathReader = reader;
+  return () => {
+    persistedPathReader = previous;
+  };
+}
+
+function recaptureWindowsPersistedPath(now?: number): Promise<void> {
+  if (recapturePromise) return recapturePromise;
+  recapturePromise = (async () => {
+    const at = now ?? Date.now();
+    if (
+      lastLoginPathCaptureAt !== 0 &&
+      at - lastLoginPathCaptureAt < LOGIN_PATH_RECAPTURE_MIN_INTERVAL_MS
+    )
+      return;
+    const resolved = await persistedPathReader();
     lastLoginPathCaptureAt = Math.max(at, Date.now());
     if (resolved) cachedLoginPathValue = resolved;
   })().finally(() => {
@@ -276,6 +495,18 @@ export async function augmentedSpawnEnv(
   });
 }
 
+// #4774: `augmentedSpawnEnv` without its two derived keys, for a read that
+// needs only the inherited variables (the confinement preflight's credential
+// check) and must not act: the PATH augmentation may spawn a login shell, and
+// the Station TMPDIR is created on the spot. Scrubbed the same way, so every
+// key but PATH and TMPDIR (left as inherited) matches what that helper
+// returns.
+export function inheritedSpawnEnv(
+  baseEnv: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  return scrubBootInternalSecrets({ ...baseEnv });
+}
+
 /**
  * Answers the absolute-path case only, so both twins can share one answer
  * without either of them paying for PATH resolution it does not need.
@@ -329,6 +560,17 @@ export function findCliBinary(command: string): string | null {
   // call once resolution lands. Acceptable -- see the degrade-then-
   // self-heal test in cli-auth-login-path.test.ts.
   void ensureLoginPathResolutionStarted();
+  return findCliBinaryWithoutLoginShell(command);
+}
+
+/**
+ * The same answer as {@link findCliBinary} from what is already known: the
+ * process PATH, the well-known install folders and a login-shell capture that
+ * has already landed. It starts no capture, so a detect-only readiness read of
+ * a turned-off engine runs no child process; a relative command found only
+ * through the login shell reads as missing until something else has captured.
+ */
+function findCliBinaryWithoutLoginShell(command: string): string | null {
   const direct = resolveAbsoluteCommand(command);
   if (direct !== undefined) return direct;
   const suffixes = isWindows() ? ['.cmd', '.exe', '.bat', ''] : [''];
@@ -391,6 +633,13 @@ export async function runCliCommand(
     timeoutMs?: number;
     maxBuffer?: number;
     killSignal?: NodeJS.Signals;
+    /** The folder to run in, for a CLI whose answer depends on it. */
+    cwd?: string;
+    /**
+     * Inherited variables the child must not see at all (an overlay can only
+     * mask one with an empty value), e.g. an ambient key a profile run drops.
+     */
+    omitEnv?: readonly string[];
   },
 ): Promise<CliCommandResult | null> {
   try {
@@ -401,7 +650,8 @@ export async function runCliCommand(
           ...envOverlay,
           TMPDIR: augmented.TMPDIR,
         })
-      : augmented;
+      : { ...augmented };
+    for (const key of bounds?.omitEnv ?? []) delete env[key];
     const invocation = cliInvocation(command, args);
     const { stdout, stderr } = await execFile(
       invocation.command,
@@ -414,6 +664,7 @@ export async function runCliCommand(
         timeout: bounds?.timeoutMs ?? CLI_PROBE_TIMEOUT_MS,
         ...(bounds?.maxBuffer ? { maxBuffer: bounds.maxBuffer } : {}),
         ...(bounds?.killSignal ? { killSignal: bounds.killSignal } : {}),
+        ...(bounds?.cwd ? { cwd: bounds.cwd } : {}),
         windowsHide: true,
         signal,
         env,
@@ -536,18 +787,54 @@ export async function buildCliRuntimePrerequisites(input: {
    * sign-in is unverified, and is optional so it never gates a chat.
    */
   unverifiedAuthDescription?: string;
+  /**
+   * `managed`: Station installs and runs this engine's runtime, so it is not
+   * a CLI the person installs. Absent: a command-line program.
+   */
+  runtime?: 'managed';
+  /**
+   * `station`: Station keeps this engine's sign-in (its host-auth vault), so
+   * the row names Station's sign-in, not the program's own login.
+   */
+  signIn?: 'station';
+  /**
+   * Detect only: report whether the program is found, and never run it. The
+   * `--version` and sign-in commands are skipped, and `detectAuthState` is not
+   * called (it may run the program). The sign-in row comes from
+   * `detectAuthStateFromFiles` when the adapter can answer from files alone;
+   * absent, it reads "could not be verified".
+   */
+  detectOnly?: boolean;
+  /** Used only with `detectOnly`: a sign-in answer that reads files and starts nothing. */
+  detectAuthStateFromFiles?: () => Promise<CliAuthState>;
   signal?: AbortSignal;
 }): Promise<Prerequisite[]> {
   throwIfAborted(input.signal);
-  const binary = (input.findBinary ?? findCliBinary)(input.command);
+  const binary = (
+    input.findBinary ??
+    (input.detectOnly ? findCliBinaryWithoutLoginShell : findCliBinary)
+  )(input.command);
   const installStatus = binary ? 'installed' : 'missing';
+  const program =
+    input.runtime === 'managed'
+      ? `${input.displayName} runtime`
+      : `${input.displayName} CLI`;
+  const signedInDescription =
+    input.signIn === 'station'
+      ? `Station holds a sign-in for ${input.displayName}.`
+      : `${input.displayName} CLI credentials are present on this Station.`;
+  const signedOutDescription =
+    input.signIn === 'station'
+      ? `Sign in to ${input.displayName} from its sign-in panel in Customize › Engines.`
+      : `${input.displayName} CLI is not authenticated.`;
 
   const prerequisites: Prerequisite[] = [
     {
       id: `${input.command}-cli`,
-      name: `${input.displayName} CLI`,
-      description: `Required to launch the ${input.displayName} runtime.`,
+      name: program,
+      description: `Required to launch the ${input.displayName} engine.`,
       status: installStatus,
+      ...(binary ? { found: true } : {}),
       category: 'required',
       installGuide: {
         steps: [input.installStep],
@@ -559,7 +846,7 @@ export async function buildCliRuntimePrerequisites(input: {
     prerequisites.push({
       id: `${input.command}-auth`,
       name: `${input.displayName} login`,
-      description: `${input.displayName} CLI must be installed before authentication can be verified.`,
+      description: `${program} must be installed before authentication can be verified.`,
       status: 'missing',
       category: 'required',
       installGuide: {
@@ -575,9 +862,17 @@ export async function buildCliRuntimePrerequisites(input: {
   // connection inventory latency. Some runtimes use the version command as
   // their capability probe, so reuse identical requests instead of
   // spawning the same launcher twice.
-  const versionProbe = execute(binary, input.versionArgs, input.signal);
-  const authProbe = input.detectAuthState
-    ? input.detectAuthState()
+  //
+  // Detect only: found on the path is all that is read, so nothing is run.
+  const versionProbe: Promise<CliCommandResult | null> = input.detectOnly
+    ? Promise.resolve({ stdout: '', stderr: '', code: 0 })
+    : execute(binary, input.versionArgs, input.signal);
+  const authFromFiles = input.detectOnly
+    ? (input.detectAuthStateFromFiles ?? (async () => 'unknown' as const))
+    : undefined;
+  const authDetector = authFromFiles ?? input.detectAuthState;
+  const authProbe = authDetector
+    ? authDetector()
     : !input.authArgs
       ? Promise.resolve(null)
       : JSON.stringify(input.authArgs) === JSON.stringify(input.versionArgs)
@@ -591,7 +886,7 @@ export async function buildCliRuntimePrerequisites(input: {
     prerequisites.push({
       id: `${input.command}-auth`,
       name: `${input.displayName} login`,
-      description: `${input.displayName} CLI readiness could not be verified safely.`,
+      description: `${program} readiness could not be verified safely.`,
       status: 'error',
       category: 'required',
       installGuide: {
@@ -607,17 +902,32 @@ export async function buildCliRuntimePrerequisites(input: {
     // observation only when this probe produced no information.
     prerequisites[0] = {
       ...prerequisites[0],
-      description: `${input.displayName} CLI is installed but failed to run cleanly.`,
+      description: `${program} is installed but failed to run cleanly.`,
       status: 'error',
     };
     return prerequisites;
   }
 
-  const authState = input.detectAuthState
+  const authState = authDetector
     ? (authResult as CliAuthState)
     : authResult
       ? parseCliAuthState(authResult as CliCommandResult, input.command)
       : 'unknown';
+
+  // Detect only and no sign-in answer from files: Station has not asked, which
+  // is not a sign-in problem. The row is optional, so it blocks nothing and
+  // adds no sign-in remedy; the full check, once the engine is turned on, owns
+  // the required row.
+  if (authState === 'unknown' && input.detectOnly) {
+    prerequisites.push({
+      id: `${input.command}-auth`,
+      name: `${input.displayName} login`,
+      description: `Station checks the ${input.displayName} sign-in once this engine is turned on.`,
+      status: 'error',
+      category: 'optional',
+    });
+    return prerequisites;
+  }
 
   if (authState === 'unknown' && input.unverifiedAuthDescription) {
     prerequisites.push({
@@ -638,10 +948,10 @@ export async function buildCliRuntimePrerequisites(input: {
     name: `${input.displayName} login`,
     description:
       authState === 'authenticated'
-        ? `${input.displayName} CLI credentials are present on this Station.`
+        ? signedInDescription
         : authState === 'unauthenticated'
-          ? `${input.displayName} CLI is not authenticated.`
-          : `${input.displayName} CLI authentication could not be verified safely.`,
+          ? signedOutDescription
+          : `${program} authentication could not be verified safely.`,
     status:
       authState === 'authenticated'
         ? 'installed'

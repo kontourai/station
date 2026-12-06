@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { hasCameraApi } from '../../core/cameraSupport';
 import { connectionFailureCopy } from '../../core/environmentProfiles';
 import type { SavedConnection } from '../../core/types';
 import { ConnectionStatusDot } from '../ConnectionStatusDot';
@@ -20,6 +21,7 @@ import {
   connectionNeedsAccessRequest,
   injectedConnectionDotStatus,
   injectedConnectionStateLabel,
+  savedStationStateWord,
 } from '../connection-manager-modal-utils';
 import { requestExpiryLabel } from '../DevicePairingPanel';
 import { usePendingPairingApproval } from '../usePendingPairingApproval';
@@ -85,6 +87,7 @@ interface ConnectionListPanelProps {
   hasLocalStation?: boolean;
   onViewDevices: () => void;
   onDiscover: () => void;
+  discoverTriggerRef?: Ref<HTMLButtonElement>;
   /**
    * station#1794 (part A): the "Other Stations" entry point is hidden
    * entirely while no discovery provider is registered
@@ -99,6 +102,18 @@ interface ConnectionListPanelProps {
   listFooterContent?: ReactNode;
   /** Host-owned controls for the expanded saved Station row. */
   renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
+  /**
+   * The name a row shows for a saved Station, when the host knows one better
+   * than the stored label (the Station's own name for the entry that opened
+   * this page, where the stored label is the seeded "Default").
+   */
+  connectionLabel?: (connection: SavedConnection) => string | undefined;
+  /**
+   * `page` (the Station page): the list stands alone. The groups that hand
+   * out access to another computer or to this Station's devices have their
+   * own places there (the inline form and Devices with access).
+   */
+  presentation?: 'dialog' | 'page';
 }
 
 /**
@@ -131,6 +146,8 @@ function ConnectionRow({
   sharedProfilesVisibleToCli,
   busy,
   renderConnectionDetails,
+  label,
+  presentation = 'dialog',
 }: {
   connection: SavedConnection;
   detailsTriggerRef: Ref<HTMLButtonElement>;
@@ -139,6 +156,10 @@ function ConnectionRow({
   sharedProfilesVisibleToCli?: boolean;
   busy?: boolean;
   renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
+  /** The name to show in place of the stored label; see `connectionLabel`. */
+  label?: string;
+  /** On the page, a row says how to use it without being opened first. */
+  presentation?: 'dialog' | 'page';
   activeConnectionId?: string;
   pendingConnectionId?: string;
   onCancelPendingApproval?: () => void;
@@ -162,6 +183,7 @@ function ConnectionRow({
   // Saying it only in the moment a reader is about to act on it is the more
   // honest home for a fact that was previously true of every row, all the
   // time, whether or not anyone was about to tap Forget.
+  const display = label || connectionDisplayLabel(connection);
   const [forgetArmed, setForgetArmed] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState<string>();
@@ -235,7 +257,29 @@ function ConnectionRow({
   const dotStatus = isPendingApproval
     ? 'connecting'
     : (injectedConnectionDotStatus(connection) ?? getStatus(connection));
-  const meta = connectionCardMeta(connection, isPendingApproval);
+  const onPage = presentation === 'page';
+  const isCurrent = connection.id === activeConnectionId;
+  // On the page a row says one state word (the header menu's words), where
+  // the dialog keeps its longer chip and the sentence under the name.
+  const pageStateWord = savedStationStateWord(connection, dotStatus);
+  // A row still checking has no state word and no Switch yet: it says so, in
+  // muted text, rather than offering a button that cannot work.
+  const checking =
+    onPage &&
+    !isPendingApproval &&
+    !isLocalServerDown &&
+    dotStatus === 'connecting' &&
+    !connectionNeedsAccessRequest(connection);
+  const rawMeta = connectionCardMeta(connection, isPendingApproval);
+  // A row that needs access draws the menu's triangle, not a red or green dot,
+  // and its one action is Request access, in the action slot. The Station in
+  // use has no action slot, so its button stays in the meta line.
+  const pageNeedsAccess = onPage && pageStateWord === 'Needs access';
+  const pageRequestsAccess =
+    pageNeedsAccess && rawMeta?.action === 'request-access';
+  // The page drops the failure sentence the state word already says; a line
+  // that carries an action (Request access, Pair again) stays with its button.
+  const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
   const pendingApproval = usePendingPairingApproval(connection.url);
 
   return (
@@ -248,7 +292,7 @@ function ConnectionRow({
           className="station-connect-row__select"
           disabled={busy}
           ref={detailsTriggerRef}
-          aria-label={`View details for ${connectionDisplayLabel(connection)}`}
+          aria-label={`View details for ${display}`}
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((open) => !open)}
         />
@@ -259,27 +303,33 @@ function ConnectionRow({
           dotStatus === 'idle' && !isLocalServerDown ? true : undefined
         }
       >
-        <ConnectionStatusDot status={dotStatus} size={8} />
+        <ConnectionStatusDot
+          status={pageNeedsAccess ? 'needs-credential' : dotStatus}
+          size={8}
+        />
       </span>
       <div className="station-connect-row__body">
         <div className="station-connect-row__name-line">
-          <div className="station-connect-row__name">
-            {connection.name || connection.url}
-          </div>
-          {!isLocalServerDown && (
+          <div className="station-connect-row__name">{display}</div>
+          {!isLocalServerDown && !(checking && !isCurrent) && (
             <span className="station-connect-chip">
-              {connection.id === activeConnectionId ? 'Current · ' : ''}
-              {dotStatus === 'idle'
-                ? 'Not checked'
-                : dotStatus === 'connected'
-                  ? connection.id === activeConnectionId
-                    ? 'Connected'
-                    : 'Reachable'
-                  : dotStatus === 'error'
-                    ? "Can't connect"
-                    : isPendingApproval && meta
-                      ? meta.line
-                      : 'Connecting'}
+              {isCurrent ? 'Current · ' : ''}
+              {onPage && !isPendingApproval
+                ? // The Station in use says Connected, as the header does.
+                  isCurrent && pageStateWord === 'Online'
+                  ? 'Connected'
+                  : (pageStateWord ?? 'Checking…')
+                : dotStatus === 'idle'
+                  ? 'Not checked'
+                  : dotStatus === 'connected'
+                    ? isCurrent
+                      ? 'Connected'
+                      : 'Reachable'
+                    : dotStatus === 'error'
+                      ? "Can't connect"
+                      : isPendingApproval && rawMeta
+                        ? rawMeta.line
+                        : 'Connecting'}
             </span>
           )}
         </div>
@@ -307,7 +357,7 @@ function ConnectionRow({
                     event.stopPropagation();
                     onCancelPendingApproval();
                   }}
-                  aria-label={`Stop waiting for ${connectionDisplayLabel(connection)}`}
+                  aria-label={`Stop waiting for ${display}`}
                   className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
                 >
                   Stop waiting
@@ -320,7 +370,7 @@ function ConnectionRow({
             <button
               type="button"
               className="station-connect-btn station-connect-btn--primary"
-              aria-label={`Switch to ${connectionDisplayLabel(connection)}`}
+              aria-label={`Switch to ${display}`}
               disabled={
                 busy ||
                 connection.id === activeConnectionId ||
@@ -406,9 +456,15 @@ function ConnectionRow({
          * region gets announced as part of the status update, which is not
          * what a live region is for.
          */}
-        {meta && !isPendingApproval && (
+        {meta && !isPendingApproval && !(pageRequestsAccess && !isCurrent) && (
           <div className="station-connect-row__meta station-connect-row__meta--warning">
-            <span role="status">{meta.line}</span>
+            {/* On the page the state word says "Needs access" already; only the
+                action stays. */}
+            {!(
+              onPage &&
+              meta.action === 'request-access' &&
+              pageStateWord === 'Needs access'
+            ) && <span role="status">{meta.line}</span>}
             {meta.action === 'request-access' && (
               <button
                 type="button"
@@ -481,7 +537,7 @@ function ConnectionRow({
                 setForgetArmed(false);
                 onRemove(connection.id);
               }}
-              aria-label={`Confirm forgetting ${connectionDisplayLabel(connection)}`}
+              aria-label={`Confirm forgetting ${display}`}
               className="station-connect-btn station-connect-btn--danger station-connect-btn--inline"
             >
               Confirm
@@ -499,6 +555,46 @@ function ConnectionRow({
           </>
         ) : (
           <>
+            {/* The row's one main action, in view: Switch when the Station
+                answered, Retry when it did not. The rest stay in the menu. */}
+            {checking && !isCurrent && (
+              <span className="station-connect-row__checking" role="status">
+                Checking…
+              </span>
+            )}
+            {pageRequestsAccess && !isCurrent && meta && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRequestAccess(connection);
+                }}
+                aria-label={meta.actionAriaLabel}
+                className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline station-connect-row__main-action"
+              >
+                {meta.actionLabel}
+              </button>
+            )}
+            {onPage &&
+              !checking &&
+              !isCurrent &&
+              !isLocalServerDown &&
+              !isPendingApproval &&
+              !pageRequestsAccess && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (dotStatus === 'error') onCheck(connection);
+                    else onSelect(connection);
+                  }}
+                  disabled={busy || dotStatus === 'connecting'}
+                  aria-label={`${dotStatus === 'error' ? 'Retry' : 'Switch to'} ${display}`}
+                  className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline station-connect-row__main-action"
+                >
+                  {dotStatus === 'error' ? 'Retry' : 'Switch'}
+                </button>
+              )}
             {onMakeDefaultProfile && isSharedStationProfile && (
               <button
                 type="button"
@@ -507,7 +603,7 @@ function ConnectionRow({
                   onMakeDefaultProfile(connection);
                 }}
                 title="Make this the CLI default"
-                aria-label={`Make ${connectionDisplayLabel(connection)} the CLI default`}
+                aria-label={`Make ${display} the CLI default`}
                 className="station-connect-icon-btn"
               >
                 ★
@@ -521,7 +617,7 @@ function ConnectionRow({
                 setActionsOpen((open) => !open);
               }}
               title="More Station actions"
-              aria-label={`More actions for ${connectionDisplayLabel(connection)}`}
+              aria-label={`More actions for ${display}`}
               disabled={busy}
               aria-expanded={actionsOpen}
               aria-controls={actionsOpen ? actionsMenuId : undefined}
@@ -535,7 +631,7 @@ function ConnectionRow({
                 id={actionsMenuId}
                 ref={actionsMenuRef}
                 role="menu"
-                aria-label={`Actions for ${connectionDisplayLabel(connection)}`}
+                aria-label={`Actions for ${display}`}
                 className="station-connect-row__menu"
                 onKeyDown={onActionsMenuKeyDown}
               >
@@ -659,9 +755,12 @@ export function ConnectionListPanel({
   hasLocalStation = true,
   onViewDevices,
   onDiscover,
+  discoverTriggerRef,
   discoveryAvailable,
   listFooterContent,
   renderConnectionDetails,
+  presentation = 'dialog',
+  connectionLabel,
 }: ConnectionListPanelProps) {
   const editNameRef = useRef<HTMLInputElement>(null);
   const detailsTriggersRef = useRef(new Map<string, HTMLButtonElement>());
@@ -845,6 +944,8 @@ export function ConnectionListPanel({
               sharedProfilesVisibleToCli={sharedProfilesVisibleToCli}
               busy={editPending}
               renderConnectionDetails={renderConnectionDetails}
+              label={connectionLabel?.(connection)}
+              presentation={presentation}
               onRestartInjectedConnection={onRestartInjectedConnection}
               localStationOwnerId={localStationOwnerId}
               getStatus={getStatus}
@@ -882,52 +983,59 @@ export function ConnectionListPanel({
             </button>
           </section>
         )}
-        <section
-          className="station-connect-footer__group"
-          aria-label="Connect to another Station"
-        >
-          <h3>Connect to another computer</h3>
-          <p>
-            Use its Station address, or a QR code or pairing code created there.
-          </p>
-          <button
-            type="button"
-            onClick={onAddManual}
-            className="station-connect-btn station-connect-btn--secondary"
+        {presentation === 'dialog' && (
+          <section
+            className="station-connect-footer__group"
+            aria-label="Connect to another Station"
           >
-            {addStationLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onScanQr}
-            className="station-connect-btn station-connect-btn--secondary"
-          >
-            Scan a QR code
-          </button>
-          <button
-            ref={enterPairingCodeRef}
-            type="button"
-            onClick={onEnterPairingCode}
-            className="station-connect-btn station-connect-btn--secondary"
-          >
-            Enter a pairing code
-          </button>
-          {discoveryAvailable && (
+            <h3>Connect to another computer</h3>
+            <p>
+              {hasCameraApi()
+                ? 'Use its Station address, or a QR code or pairing code created there.'
+                : 'Use its Station address, or a pairing code created there.'}
+            </p>
             <button
               type="button"
-              onClick={onDiscover}
+              onClick={onAddManual}
               className="station-connect-btn station-connect-btn--secondary"
             >
-              Find nearby Stations
+              {addStationLabel}
             </button>
-          )}
-        </section>
-        {hasLocalStation && (
+            {hasCameraApi() && (
+              <button
+                type="button"
+                onClick={onScanQr}
+                className="station-connect-btn station-connect-btn--secondary"
+              >
+                Scan a QR code
+              </button>
+            )}
+            <button
+              ref={enterPairingCodeRef}
+              type="button"
+              onClick={onEnterPairingCode}
+              className="station-connect-btn station-connect-btn--secondary"
+            >
+              Enter a pairing code
+            </button>
+            {discoveryAvailable && (
+              <button
+                ref={discoverTriggerRef}
+                type="button"
+                onClick={onDiscover}
+                className="station-connect-btn station-connect-btn--secondary"
+              >
+                Find nearby Stations
+              </button>
+            )}
+          </section>
+        )}
+        {presentation === 'dialog' && hasLocalStation && (
           <section
             className="station-connect-footer__group"
             aria-label="Manage access to this Station"
           >
-            <h3>Connect another device to this Station</h3>
+            <h3>Connect a device to this Station</h3>
             {pairingRefusal != null ? (
               <div id="connection-list-pairing-refusal">{pairingRefusal}</div>
             ) : (
@@ -951,7 +1059,7 @@ export function ConnectionListPanel({
                 }
                 className="station-connect-btn station-connect-btn--primary"
               >
-                Connect another device
+                Connect a device
               </button>
             )}
             <button

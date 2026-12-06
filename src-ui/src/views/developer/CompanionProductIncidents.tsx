@@ -190,7 +190,7 @@ function IncidentIssueLinks({
     if (!authority.isCurrent()) return;
     const url = issueUrl.trim();
     if (!workItemRefFromGitHubIssueUrl(url)) {
-      setNotice('Use a canonical GitHub issue URL without query parameters.');
+      setNotice('Use a plain GitHub issue URL without query parameters.');
       return;
     }
     const current =
@@ -270,7 +270,7 @@ function IncidentIssueLinks({
                     {link.issue.workItemRef}
                   </a>{' '}
                   <Button
-                    variant="danger-outline"
+                    variant="danger"
                     disabled={mutation.isPending}
                     onClick={() => void unlink(link.id)}
                   >

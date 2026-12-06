@@ -1,4 +1,5 @@
 import type {
+  DeviceFfmpegState,
   DevicePlatformReadiness,
   DeviceToolchainStatus,
   DeviceToolState,
@@ -7,6 +8,7 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { ArrowLeftGlyph } from '../../components/icons/Glyph';
 import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { DeviceShares } from './DeviceShares';
@@ -18,6 +20,7 @@ import {
   useDeviceToolchainStatus,
 } from './deviceToolchainApi';
 import './DeviceSetupWizard.css';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 /**
  * Three-step device setup (#1970, D11): the device hub, simulator/emulator
@@ -26,7 +29,7 @@ import './DeviceSetupWizard.css';
  * status line is the server's derived state, polled while it moves.
  */
 
-const STEPS = ['Device hub', 'Simulators', 'Agent access'] as const;
+const STEPS = ['Device helper', 'Simulators', 'Agent access'] as const;
 
 const PHASE_LABEL = {
   preparing: 'preparing',
@@ -47,6 +50,9 @@ const PLATFORM_COPY: Record<
     'android-sdk-missing': 'iOS support was not detected.',
     'adb-missing': 'iOS support was not detected.',
     'emulator-missing': 'iOS support was not detected.',
+    'android-cmdline-tools-missing': 'iOS support was not detected.',
+    'java-missing': 'iOS support was not detected.',
+    'ffmpeg-missing': 'iOS support was not detected.',
   },
   android: {
     ready: 'The Android SDK and Emulator are available.',
@@ -58,6 +64,12 @@ const PLATFORM_COPY: Record<
       "Android SDK Platform-Tools are missing. Install them in Android Studio's SDK Manager.",
     'emulator-missing':
       "The Android Emulator is missing. Install it in Android Studio's SDK Manager.",
+    'android-cmdline-tools-missing':
+      "Android SDK Command-line Tools are missing. Install them in Android Studio's SDK Manager.",
+    'java-missing':
+      'Java was not found. Install Android Studio, which includes Java, or set Java location in Settings › Advanced.',
+    'ffmpeg-missing':
+      'ffmpeg was not found, so Android screens cannot be shown. Install ffmpeg, then check again.',
   },
 };
 
@@ -73,6 +85,12 @@ function installLine(
   retry: DeviceToolchainAction,
 ): Line | undefined {
   switch (tool.state) {
+    case 'not-installed':
+      return {
+        tone: 'problem',
+        text: `Install ${name} ${tool.requiredVersion} to finish setup.`,
+        action: { label: 'Install', run: retry },
+      };
     case 'installing':
       return {
         tone: 'progress',
@@ -102,10 +120,10 @@ function hubStatusLine(status: DeviceToolchainStatus): Line | undefined {
   if (status.hubSource === 'configured')
     return {
       tone: 'ready',
-      text: 'Using the device hub configured in Settings (Device helper URL).',
+      text: 'Using the device helper set in Settings (Device helper URL).',
     };
   if (!status.hubEnabled && status.hub.state !== 'installing') return undefined;
-  const install = installLine(status.hub, 'the device hub', {
+  const install = installLine(status.hub, 'the device helper', {
     kind: 'hub',
     enabled: true,
     consent: true,
@@ -114,11 +132,11 @@ function hubStatusLine(status: DeviceToolchainStatus): Line | undefined {
   if (status.hub.state !== 'installed') return undefined;
   switch (status.hubProcess.state) {
     case 'starting':
-      return { tone: 'progress', text: 'Starting the device hub…' };
+      return { tone: 'progress', text: 'Starting the device helper…' };
     case 'restarting':
       return {
         tone: 'progress',
-        text: 'The device hub stopped; Station is restarting it…',
+        text: 'The device helper stopped; Station is restarting it…',
       };
     case 'blocked':
       return {
@@ -129,15 +147,15 @@ function hubStatusLine(status: DeviceToolchainStatus): Line | undefined {
     case 'crashed':
       return {
         tone: 'problem',
-        text: `The device hub stopped after repeated failures. ${status.hubProcess.detail}`,
+        text: `The device helper stopped after repeated failures. ${status.hubProcess.detail}`,
         action: { label: 'Start again', run: { kind: 'start-hub' } },
       };
     case 'running':
-      return { tone: 'ready', text: 'The device hub is ready.' };
+      return { tone: 'ready', text: 'The device helper is ready.' };
     case 'stopped':
       return {
         tone: 'ready',
-        text: 'The device hub is installed and starts when a device view needs it.',
+        text: 'The device helper is installed and starts when a device view needs it.',
       };
   }
 }
@@ -149,6 +167,56 @@ function hubReady(status: DeviceToolchainStatus): boolean {
       status.hub.state === 'installed' &&
       status.hubProcess.state !== 'crashed' &&
       status.hubProcess.state !== 'blocked')
+  );
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}
+
+/**
+ * Offer Station's pinned ffmpeg for Android screens. Clicking Install is the
+ * consent, stated beside it as for the device helper. Where Station cannot
+ * offer one, the caller shows the install-it-yourself message instead.
+ */
+function FfmpegInstall({
+  ffmpeg,
+  pending,
+  onRun,
+}: {
+  ffmpeg: Exclude<
+    DeviceFfmpegState,
+    { state: 'ready' } | { state: 'unavailable' }
+  >;
+  pending: boolean;
+  onRun: (action: DeviceToolchainAction) => void;
+}) {
+  if (ffmpeg.state === 'installing')
+    return (
+      <span role="status">
+        Installing ffmpeg… {megabytes(ffmpeg.receivedBytes)} of{' '}
+        {megabytes(ffmpeg.totalBytes)}
+      </span>
+    );
+  return (
+    <span className="device-setup__ffmpeg">
+      <span>
+        {ffmpeg.state === 'failed'
+          ? `ffmpeg did not install: ${ffmpeg.detail}`
+          : 'Android screens need ffmpeg, which was not found.'}
+      </span>
+      <span>
+        Clicking Install is your consent to download ffmpeg {ffmpeg.version} (
+        {megabytes(ffmpeg.bytes)}) into Station’s own folder, not system-wide.
+      </span>
+      <Button
+        size="sm"
+        pending={pending}
+        onClick={() => onRun({ kind: 'install-ffmpeg', consent: true })}
+      >
+        {ffmpeg.state === 'failed' ? 'Retry install' : 'Install ffmpeg'}
+      </Button>
+    </span>
   );
 }
 
@@ -228,6 +296,7 @@ export default function DeviceSetupWizard({
   requestScope: ApiRequestScope;
   onClose: () => void;
 }) {
+  useDecisionSurface('device-agent-control');
   const [step, setStep] = useState(0);
   const status = useDeviceToolchainStatus(requestScope);
   const action = useDeviceToolchainAction(requestScope);
@@ -263,8 +332,8 @@ export default function DeviceSetupWizard({
     if (step === 0) {
       body = (
         <Choice
-          title="Enable the device hub"
-          label="Enable device hub"
+          title="Turn on the device helper"
+          label="Turn on device helper"
           checked={data.hubEnabled || data.hubSource === 'configured'}
           disabled={busy || data.hubSource === 'configured'}
           description={
@@ -274,9 +343,9 @@ export default function DeviceSetupWizard({
                 {data.hub.state === 'installed'
                   ? data.hub.version
                   : data.hub.requiredVersion}{' '}
-                from npm into its own home. Station runs the device hub locally
-                and only answers requests from Station itself. It lets you open
-                simulators and emulators here.
+                from npm into its own home. Station runs the device helper
+                locally and only answers requests from Station itself. It lets
+                you open simulators and emulators here.
               </p>
               <p>Turning this on is your consent to that download.</p>
             </>
@@ -309,7 +378,21 @@ export default function DeviceSetupWizard({
                 <strong>
                   {platform.platform === 'ios' ? 'iOS' : 'Android'}
                 </strong>
-                <span>{PLATFORM_COPY[platform.platform][platform.reason]}</span>
+                {platform.platform === 'android' &&
+                platform.reason === 'ffmpeg-missing' &&
+                data.ffmpeg &&
+                data.ffmpeg.state !== 'unavailable' &&
+                data.ffmpeg.state !== 'ready' ? (
+                  <FfmpegInstall
+                    ffmpeg={data.ffmpeg}
+                    pending={action.isPending}
+                    onRun={run}
+                  />
+                ) : (
+                  <span>
+                    {PLATFORM_COPY[platform.platform][platform.reason]}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -400,9 +483,13 @@ export default function DeviceSetupWizard({
       footer={
         <>
           {step === 0 ? (
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose} variant="ghost">
+              Cancel
+            </Button>
           ) : (
-            <Button onClick={() => setStep(step - 1)}>Back</Button>
+            <Button onClick={() => setStep(step - 1)} variant="ghost">
+              <ArrowLeftGlyph /> Back
+            </Button>
           )}
           {step < STEPS.length - 1 ? (
             <Button

@@ -1,0 +1,7 @@
+{
+  "revision": "8b680fc26628f98b4356863df2143f870a94d1b2",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Added the Signing in keeps the message paragraph to section 4.1 and checked the section against FoundEngines (Sign in, Use), first-run-start, EngineAccountSignInSheet, HomeStartComposer and the account-login routes.","inputs":["docs/design/connections-onboarding.md","src-server/routes/connections/app-home.ts","src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

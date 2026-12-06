@@ -25,6 +25,8 @@ import {
   type OllamaFixtureStream,
   startOllamaFixture,
 } from './ollama-fixture';
+import { closeRunSetup, runSetupControl } from './run-setup';
+import { openStationDetailsDialog, openStationsDialog } from './station-chrome';
 
 const CONNECTION_AGENT = 'connection-qualification';
 const RECEIVER_PROJECT = 'receiver-work';
@@ -171,6 +173,8 @@ interface PeerChatStations {
     station: 'source' | 'receiver';
     stream: OllamaFixtureStream;
     offeredTools: string[];
+    /** The model request as the engine sent it (its messages carry any seed). */
+    request: unknown;
   }>;
 }
 
@@ -312,6 +316,7 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
               streams.push({
                 station,
                 stream,
+                request: body,
                 offeredTools:
                   request.tools?.flatMap((tool) =>
                     tool.function?.name ? [tool.function.name] : [],
@@ -459,7 +464,7 @@ export async function startConnectionChat(
   const mobileHeader = page.getByTestId('chat-dock-mobile-header');
   const startOwner = (await mobileHeader.isVisible())
     ? mobileHeader
-    : page.getByRole('complementary', { name: 'Inbox chats' });
+    : page.getByRole('complementary', { name: 'Chats' });
   await startOwner
     .getByRole('button', { name: 'New chat', exact: true })
     .click();
@@ -467,8 +472,13 @@ export async function startConnectionChat(
     .getByRole('region', { name: 'New chat', exact: true })
     .getByRole('form', { name: 'Start work' });
   await expect(form).toBeVisible();
-  await form.getByRole('button', { name: /^(Agent:|Choose an agent)/ }).click();
+  await (
+    await runSetupControl(form, (panel) =>
+      panel.getByRole('button', { name: /^Agent:/ }),
+    )
+  ).click();
   await page.locator(`[data-agent-slug="${CONNECTION_AGENT}"]`).click();
+  await closeRunSetup(page);
   if (route === 'relay') {
     await form.getByRole('button', { name: /Runs on .*Choose where/ }).click();
     await page
@@ -477,16 +487,22 @@ export async function startConnectionChat(
       .click();
     const modelPicker = page.getByRole('dialog', { name: 'Engine & model' });
     if (!(await modelPicker.isVisible()))
-      await form.getByRole('button', { name: /^Model:/ }).click();
+      await (
+        await runSetupControl(form, (panel) =>
+          panel.getByRole('button', { name: /^Model:/ }),
+        )
+      ).click();
     await modelPicker
-      .getByRole('option', { name: new RegExp(CONNECTION_MODEL) })
+      .getByRole('button', { name: new RegExp('^' + CONNECTION_MODEL) })
       .click();
+    await closeRunSetup(page);
     await form.getByRole('button', { name: /^Project:/ }).click();
     await page
       .getByRole('dialog', { name: 'Choose project', exact: true })
       .getByRole('button', { name: /^Receiver work/ })
       .click();
   }
+  await closeRunSetup(page);
   await form
     .getByRole('textbox', { name: 'What would you like done?' })
     .fill(text);
@@ -529,11 +545,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
       approval: 'on-request',
     },
   );
-  await page.getByTestId('app-toolbar-connection').click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await openStationsDialog(page);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -578,11 +590,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     }),
   ).toBeVisible();
   await setup.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByTestId('app-toolbar-connection').click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: /^Station details/ })
-    .click();
+  await openStationDetailsDialog(page);
   const details = page.getByRole('dialog', {
     name: 'Station details',
     exact: true,
@@ -608,11 +616,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     .getByRole('button', { name: 'Close Station details', exact: true })
     .click();
   expect(page.url()).toBe(sourceUrl);
-  await page.getByTestId('app-toolbar-connection').click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await openStationsDialog(page);
   const manager = page.getByRole('dialog');
   await manager
     .getByRole('button', {
@@ -770,9 +774,9 @@ export async function ensureConnectionInboxOpen(page: Page) {
     mobileHeader.or(page.getByRole('button', { name: /^(Show|Hide) inbox/ })),
   ).toBeVisible();
   if (await mobileHeader.isVisible()) {
-    const inbox = page.getByRole('region', { name: 'Inbox', exact: true });
+    const inbox = page.getByRole('region', { name: 'Chats', exact: true });
     const entry = mobileHeader.getByRole('button', {
-      name: 'Inbox',
+      name: 'Chats',
       exact: true,
     });
     await expect(entry.or(inbox)).toBeVisible();
@@ -780,9 +784,9 @@ export async function ensureConnectionInboxOpen(page: Page) {
     await expect(inbox).toBeVisible();
     return inbox;
   }
-  const entry = page.getByRole('button', { name: /^Show inbox/ });
+  const entry = page.getByRole('button', { name: /^Show chats/ });
   if (await entry.isVisible()) await entry.click();
-  const inbox = page.getByRole('complementary', { name: 'Inbox chats' });
+  const inbox = page.getByRole('complementary', { name: 'Chats' });
   await expect(inbox).toBeVisible();
   return inbox;
 }

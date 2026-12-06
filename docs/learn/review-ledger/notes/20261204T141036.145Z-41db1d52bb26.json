@@ -1,0 +1,19 @@
+{
+  "revision": "46f097507586603cef009025161f13bab4f2bf4b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rewrote the ACP connection settings paragraph: a legacy model under the global entry is moved (written to the own key and removed from the global entry in one locked write), no placeholder key is kept, and a failed record write restores both fields while keeping peer commits. Checked against saveACPConnectionSettings in src-server/routes/connections/acp.ts.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added the operator-facing statement that the first saved change of an engine called acp moves its legacy default model off the global setting, leaving the switch and other fields, so a cleared model stays cleared and a re-added engine starts with none. Matches the route test cases for rename, clear, app-config round trip and re-add.","inputs":["docs/guides/connections.md","src-server/services/connections/connection-service-helpers.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rewrote the PUT /acp/connections/:id settings paragraph: the legacy model is consumed from the global entry in the same locked write, an empty own key is removed, a set model clears a leftover one, and a failed acp.json write restores both fields and keeps peer keys. Checked against the route and registered-acp-connection-save.routes.test.ts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites docs/reference/api.md for terminal route claims only. The api.md change is limited to the ACP connection save paragraph; no terminal claim was touched.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites docs/reference/api.md for integration claims. The api.md change is limited to where the ACP route keeps a legacy default model; no integration claim here depends on it.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites docs/guides/connections.md for machine relationship claims. The connections.md change is one paragraph about the acp engine default model migration; no machine relationship claim is affected.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Cites the generated Station docs bundle; regenerated it with docs:mcp:generate after the three edited pages, and docs:mcp:check validates 139 topics with the same digest.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

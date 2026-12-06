@@ -1,0 +1,7 @@
+{
+  "revision": "a234a4fc1a3afc1761a25c43fa78b1a0bab7cef8",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Round 3: a failed launch stays active until its process tree is confirmed gone, not only until the shell exits, and not after a cleanup that ended in an error; matches terminal-sessions.ts (live, stopping, unsettled) and the real-service route test.","inputs":["docs/design/terminal.md","src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

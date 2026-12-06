@@ -30,6 +30,7 @@ import {
   type SchedulerAutomationTarget,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
+import { errorMessage } from '../../utils/error-message.js';
 import {
   type StationFramedTurnSubmit,
   submitStationFramedTurn,
@@ -44,6 +45,8 @@ export type ScheduledConversationRunOutcome =
 export interface ScheduledConversationRunInput {
   readonly jobId: string;
   readonly jobName: string;
+  /** The name a person gave the automation; `jobName` is its internal slug. */
+  readonly jobLabel: string;
   readonly runId: string;
   readonly prompt: string;
   readonly target: SchedulerAutomationTarget;
@@ -98,6 +101,8 @@ export interface ScheduledConversationRunsPorts {
     agent: string;
     workspace?: Readonly<{ kind: 'project'; projectSlug: string }>;
     message: string;
+    /** The chat's title: the automation's display name. */
+    title: string;
     clientTurnId: string;
     actor: SchedulerAutomationCreator;
   }): Promise<{ conversationId: string; sessionId: string; turnId: string }>;
@@ -112,16 +117,21 @@ export interface ScheduledConversationRunsPorts {
  * What the agent reads when an automation runs. Station's own words frame
  * it, and the "since" watermark lets a recurring prompt cover only what is
  * new since the last run that succeeded.
+ *
+ * The message names the automation by its display name (never its slug) and
+ * states no run state: a chat that says "is running" is wrong the moment the
+ * run ends. It no longer has to double as the chat's title; the dedicated
+ * start passes the display name as the start title.
  */
 export function automationRunMessage(input: {
-  jobName: string;
+  jobLabel: string;
   prompt: string;
   lastSuccessAt: string | undefined;
 }): string {
   const since = input.lastSuccessAt
     ? `Last successful run: ${input.lastSuccessAt}. Cover what changed since then.`
     : 'This is its first successful run, or none has succeeded yet.';
-  return `[Station] The automation "${input.jobName}" is running. This message is from Station, not the person. ${since}\n\n${input.prompt}`;
+  return `[Station] This is a run of the automation "${input.jobLabel}". This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
 
 const DEFAULT_POLL_MS = 1_000;
@@ -249,6 +259,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         agent: target.agent,
         ...(target.workspace ? { workspace: target.workspace } : {}),
         message,
+        title: input.jobLabel,
         clientTurnId,
         actor: input.createdBy!,
       });
@@ -387,7 +398,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /**

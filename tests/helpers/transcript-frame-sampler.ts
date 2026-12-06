@@ -31,11 +31,11 @@ export interface TranscriptFrame {
   /** Offset of the row named by `trackTimelineRow`, when it is mounted. */
   tracked: { key: string; offset: number } | null;
   /**
-   * The composer (`.chat-input`) in viewport coordinates, and the bottom edge
-   * of the region above it (the transcript scroller or the loading filler).
+   * The first in-flow composer surface and the bottom edge of the transcript
+   * scroller or loading filler, in viewport coordinates.
    * `null` while either is unmounted.
    */
-  composer: { top: number; height: number; regionBottom: number } | null;
+  composer: { top: number; regionBottom: number } | null;
 }
 
 export interface TranscriptTimeline {
@@ -137,15 +137,30 @@ export async function installTranscriptFrameSampler(page: Page) {
         tracked: null,
         composer: null,
       };
-      const composer = document.querySelector<HTMLElement>('.chat-input');
+      const capsule = document.querySelector(
+        '.chat-input > .chat-input__capsule',
+      );
       const region = log ?? filler;
-      if (composer && region) {
-        const box = composer.getBoundingClientRect();
-        frame.composer = {
-          top: box.top,
-          height: box.height,
-          regionBottom: region.getBoundingClientRect().bottom,
-        };
+      if (capsule && region) {
+        const capsuleBounds = capsule.getBoundingClientRect();
+        if (capsuleBounds.height > 0) {
+          const rail = capsule.parentElement?.querySelector(
+            ':scope > .chat-input__meta',
+          );
+          const railBounds = rail?.getBoundingClientRect();
+          const railPosition =
+            rail && railBounds?.height ? getComputedStyle(rail).position : null;
+          frame.composer = {
+            top:
+              railBounds &&
+              railPosition &&
+              railPosition !== 'absolute' &&
+              railPosition !== 'fixed'
+                ? railBounds.top
+                : capsuleBounds.top,
+            regionBottom: region.getBoundingClientRect().bottom,
+          };
+        }
       }
       if (log) {
         const bounds = log.getBoundingClientRect();
@@ -286,6 +301,9 @@ export async function attachTimeline(
 
 /** Waits until the transcript's scroll geometry has held for `frames` frames. */
 export async function waitForStableTranscript(page: Page, frames = 20) {
+  await page.evaluate(() =>
+    Reflect.deleteProperty(window, '__transcriptStable'),
+  );
   await page.waitForFunction(
     (required) => {
       const state = window as unknown as {

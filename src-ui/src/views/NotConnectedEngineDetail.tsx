@@ -1,17 +1,76 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import { useDeleteACPConnectionMutation } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { ACPConnectionSetupPanel } from '../components/acp-connections/ACPConnectionSetupPanel';
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
 import { useACPConnectionSetupOwner } from '../components/acp-connections/useACPConnectionSetupOwner';
 import { useStartChatWithEngine } from '../components/acp-connections/useStartChatWithEngine';
+import {
+  ACP_SLOW_DETAIL,
+  ACP_SLOW_LABEL,
+} from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
-import { DetailHeader } from '../components/DetailHeader';
+import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { EngineSignInDisclosure } from '../components/engine-sign-in/EngineSignInDisclosure';
+import { WarningGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { PageCallout } from '../components/PageCallout';
+import { PageSection } from '../components/PageSection';
+import { PageFrameActions } from '../components/page-frame';
+import { StatusChip } from '../components/StatusChip';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeEngineProbeFailure,
+  describeStationFailure,
+} from '../utils/stationFailure';
+import { useCustomizeDetailHeader } from './CustomizeSectionFrame';
+import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
 import type { NotConnectedEngine } from './EngineAddFlow';
+import './page-layout.css';
+
+/**
+ * Names the page in the Customize frame's header: the engine's mark, name and
+ * state as the one title. Rendered only while the page itself is on screen, so
+ * a check or edit running in place keeps the header its own step publishes.
+ */
+function NotConnectedHeader({
+  connection,
+  slow,
+}: {
+  connection: NotConnectedEngine['connection'];
+  slow: boolean;
+}) {
+  const { id, name, icon } = connection;
+  // A saved registry engine shows the mark it showed while it was being added.
+  const markId = parseEngineId(connection.registryId ?? id);
+  const detail = useMemo(
+    () => ({
+      title: (
+        <CustomizeDetailTitle
+          icon={
+            <ConnectionIcon
+              icon={icon}
+              name={name}
+              id={id}
+              engineId={markId}
+              size={24}
+            />
+          }
+          name={name}
+          status={
+            <StatusChip tone={slow ? 'caution' : 'negative'}>
+              {slow ? ACP_SLOW_LABEL : 'Not connected'}
+            </StatusChip>
+          }
+        />
+      ),
+    }),
+    [id, name, icon, markId, slow],
+  );
+  useCustomizeDetailHeader(detail);
+  return null;
+}
 
 /**
  * A saved engine that never connected (a failed first add), on the Engines
@@ -32,6 +91,7 @@ export function NotConnectedEngineDetail({
   onRemoved: () => void;
 }) {
   const { connection, custom } = engine;
+  const slow = connection.status === 'slow';
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
   const remove = useDeleteACPConnectionMutation();
@@ -61,53 +121,12 @@ export function NotConnectedEngineDetail({
   }
 
   return (
-    <div className="editor-layout">
-      <DetailHeader
-        title={connection.name}
-        icon={
-          <ConnectionIcon
-            icon={connection.icon}
-            name={connection.name}
-            id={connection.id}
-            size={28}
-          />
-        }
-        badge={{ label: 'Not connected yet', variant: 'warning' }}
-      />
-      <div className="agent-editor__section">
-        <div className="acp-add-dialog__result" role="status">
-          <strong>Not connected yet</strong>
-          <span>
-            Station saved this engine but has not connected to it. Its Agent is
-            added once it connects.
-          </span>
-          {connection.lastError ? (
-            <span className="acp-add-dialog__result-reason">
-              {describeStationFailure(connection.lastError).body}
-            </span>
-          ) : null}
-          <span>
-            <TroubleshootAction
-              size="sm"
-              request={{
-                code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
-                message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
-              }}
-            />
-          </span>
-        </div>
-        <EngineSignInDisclosure
-          connectionId={connection.id}
-          engineName={connection.name}
-        />
+    <>
+      <NotConnectedHeader connection={connection} slow={slow} />
+      <PageFrameActions>
         <ActionRow
-          className="engine-setup__actions"
-          overflowLabel={`Manage ${connection.name}`}
           primary={
-            <Button
-              variant="primary"
-              onClick={() => onRepairingChange('recheck')}
-            >
+            <Button onClick={() => onRepairingChange('recheck')}>
               Retry check
             </Button>
           }
@@ -121,13 +140,72 @@ export function NotConnectedEngineDetail({
           overflow={[
             {
               key: 'remove',
-              label: 'Remove',
+              label: 'Remove engine',
               tone: 'danger',
               onSelect: () => setConfirmRemove(true),
             },
           ]}
+          overflowLabel={`Manage ${connection.name}`}
         />
-        {removeError ? <p className="editor-error">{removeError}</p> : null}
+      </PageFrameActions>
+      <div className="page-columns">
+        <div className="page-columns__main">
+          {/* The verdict is the page's filled callout, as on a connected
+              engine that is failing. Retry check is in the header. */}
+          <PageCallout
+            calloutId="engine-not-connected"
+            tone={slow ? 'warning' : 'error'}
+            filled
+            icon={<WarningGlyph />}
+            titleAs="h2"
+            title={slow ? ACP_SLOW_LABEL : 'Not connected'}
+            ariaLabel={`${connection.name} is not connected`}
+            action={
+              <TroubleshootAction
+                size="sm"
+                request={{
+                  code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
+                  message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
+                }}
+              />
+            }
+          >
+            <div>
+              {slow
+                ? ACP_SLOW_DETAIL
+                : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
+            </div>
+            {connection.lastError ? (
+              <div>
+                {describeEngineProbeFailure(
+                  connection.lastError,
+                  connection.name,
+                )}
+              </div>
+            ) : null}
+          </PageCallout>
+          {removeError ? (
+            <p className="editor-error" role="alert">
+              {removeError}
+            </p>
+          ) : null}
+          {connection.installerId ? (
+            <PageSection title="Install" headingAs="h2">
+              <EngineInstallTerminal
+                id={connection.installerId}
+                installNeeded={connection.installerDetected !== true}
+                onFinished={() => onRepairingChange('recheck')}
+              />
+            </PageSection>
+          ) : null}
+          <PageSection title="Sign-in" headingAs="h2">
+            <EngineSignInDisclosure
+              connectionId={connection.id}
+              engineName={connection.name}
+              onSignedIn={() => onRepairingChange('recheck')}
+            />
+          </PageSection>
+        </div>
       </div>
       <ConfirmModal
         isOpen={confirmRemove}
@@ -147,6 +225,6 @@ export function NotConnectedEngineDetail({
         }}
         onCancel={() => setConfirmRemove(false)}
       />
-    </div>
+    </>
   );
 }

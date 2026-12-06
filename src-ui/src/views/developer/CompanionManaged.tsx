@@ -15,6 +15,7 @@ import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { CompanionProductTrends } from './CompanionProductTrends';
 import { newCompanionOperationId } from './companion-operation-id';
@@ -82,13 +83,90 @@ export function CompanionManaged({
     { requestScope: authority },
   );
   const pending = install.isPending || control.isPending;
-  const check = () => {
-    void state.refetch();
-    void preparation.refetch();
-    if (install.isError && install.variables)
-      void installationReceipt.refetch();
-    if (control.isError && control.variables) void actionReceipt.refetch();
+  const check = async () => {
+    const [nextState] = await Promise.all([
+      state.refetch(),
+      preparation.refetch(),
+      ...(install.isError && install.variables
+        ? [installationReceipt.refetch()]
+        : []),
+      ...(control.isError && control.variables
+        ? [actionReceipt.refetch()]
+        : []),
+    ]);
+    const latest = nextState.data;
+    if (
+      nextState.isSuccess &&
+      latest &&
+      !latest.hasOperationLock &&
+      latest.installation?.phase !== 'preparing' &&
+      (!latest.latestAction || latest.latestAction.phase === 'completed')
+    )
+      return 'settled' as const;
+    return 'pending' as const;
   };
+  const current = state.data;
+  const installed = current?.installation;
+  const prepared = !preparation.isError ? preparation.data : undefined;
+  const directInstall =
+    !installationReceipt.isError &&
+    installationReceipt.data &&
+    install.variables &&
+    installationReceipt.data.installationId === install.variables.installationId
+      ? installationReceipt.data
+      : null;
+  const directAction =
+    !actionReceipt.isError &&
+    actionReceipt.data &&
+    control.variables &&
+    actionReceipt.data.action === control.variables.action
+      ? actionReceipt.data
+      : null;
+  const recoveredInstall =
+    current?.installation &&
+    install.variables &&
+    current.installation.installationId === install.variables.installationId
+      ? current.installation
+      : directInstall;
+  const recoveredAction =
+    current?.latestAction &&
+    control.variables &&
+    current.latestAction.operationId === control.variables.operationId &&
+    current.latestAction.installationId === control.variables.installationId &&
+    current.latestAction.action === control.variables.action
+      ? current.latestAction
+      : directAction;
+  const installUnknown =
+    install.isError &&
+    !refused(install.error) &&
+    (!recoveredInstall || recoveredInstall.phase === 'preparing');
+  const actionUnknown =
+    control.isError && !refused(control.error) && !recoveredAction;
+  const unknown = installUnknown || actionUnknown;
+  const uncertainAction =
+    current?.latestAction && current.latestAction.phase !== 'completed';
+  const uncertainRecovered =
+    control.isError &&
+    recoveredAction !== null &&
+    recoveredAction.phase !== 'completed';
+  const companionState = current?.runtime;
+  const needsBackgroundCheck = Boolean(
+    current &&
+      !pending &&
+      (current.hasOperationLock ||
+        installed?.phase === 'preparing' ||
+        uncertainAction ||
+        uncertainRecovered ||
+        unknown ||
+        preparation.isError),
+  );
+  const reconcile = useBackgroundStatusReconciliation({
+    active: Boolean(current && !pending),
+    resetKey: `${authority.apiBase}:${authority.authorityKey}:${needsBackgroundCheck ? 'poll' : 'idle'}:${current?.hasOperationLock ? '1' : '0'}:${unknown ? 'u' : 'c'}:${companionState ?? ''}`,
+    initialDelayMs: needsBackgroundCheck ? 1_500 : null,
+    intervalsMs: [2_500, 5_000, 8_000],
+    check,
+  });
   const checkButton = (
     <Button
       variant="secondary"
@@ -98,7 +176,7 @@ export function CompanionManaged({
         installationReceipt.isFetching ||
         actionReceipt.isFetching
       }
-      onClick={check}
+      onClick={() => void check()}
     >
       Check companion status
     </Button>
@@ -123,52 +201,13 @@ export function CompanionManaged({
         {checkButton}
       </section>
     );
-  if (!state.data || state.isFetching)
+  if (!current)
     return (
       <section className="companion-managed" aria-label="Managed companion">
         {pendingText}
         <SkeletonBlock count={1} label="Checking managed companion" />
       </section>
     );
-  const current = state.data;
-  const installed = current.installation;
-  const prepared =
-    !preparation.isError && !preparation.isFetching
-      ? preparation.data
-      : undefined;
-  const directInstall =
-    !installationReceipt.isError &&
-    !installationReceipt.isFetching &&
-    installationReceipt.data &&
-    installationReceipt.data?.installationId ===
-      install.variables?.installationId
-      ? installationReceipt.data
-      : null;
-  const directAction =
-    !actionReceipt.isError &&
-    !actionReceipt.isFetching &&
-    actionReceipt.data &&
-    actionReceipt.data?.action === control.variables?.action
-      ? actionReceipt.data
-      : null;
-  const recoveredInstall =
-    current.installation?.installationId === install.variables?.installationId
-      ? current.installation
-      : directInstall;
-  const recoveredAction =
-    current.latestAction?.operationId === control.variables?.operationId &&
-    current.latestAction?.installationId ===
-      control.variables?.installationId &&
-    current.latestAction?.action === control.variables?.action
-      ? current.latestAction
-      : directAction;
-  const installUnknown =
-    install.isError &&
-    !refused(install.error) &&
-    (!recoveredInstall || recoveredInstall.phase === 'preparing');
-  const actionUnknown =
-    control.isError && !refused(control.error) && !recoveredAction;
-  const unknown = installUnknown || actionUnknown;
   const cryptoAvailable =
     typeof globalThis.crypto?.getRandomValues === 'function';
   const hasProfile =
@@ -189,12 +228,6 @@ export function CompanionManaged({
     !pending &&
     !unknown &&
     cryptoAvailable;
-  const uncertainAction =
-    current.latestAction && current.latestAction.phase !== 'completed';
-  const uncertainRecovered =
-    control.isError &&
-    recoveredAction !== null &&
-    recoveredAction.phase !== 'completed';
   const canStart =
     current.supported &&
     installed?.phase === 'installed' &&
@@ -234,10 +267,9 @@ export function CompanionManaged({
       <details>
         <summary>Prepare a person's private storage</summary>
         <p>
-          Ask the receiving person to request storage preparation after
-          confirming their source address. Review their request here. This
-          prepares an empty private vault; the person retains source and sync
-          authority.
+          Ask the person to confirm their source address and request storage
+          preparation, then review their request here. This creates an empty
+          private vault that only they control.
         </p>
         <label>
           Storage preparation request ID
@@ -326,42 +358,41 @@ export function CompanionManaged({
       </details>
       <h3>Install and run</h3>
       <p>
-        Operations affect the selected Station host. Installing or starting does
-        not enable sending or approve disclosure.
+        These actions run on the selected Station. Installing or starting
+        doesn't turn on sending or share any data.
       </p>
       {pendingText}
       {!current.supported ? (
-        <p>
-          This Station host does not support managed companion installation.
-        </p>
+        <p>This Station doesn't support installing the companion.</p>
       ) : null}
       {installed ? (
         <>
           <p>
             Companion {installed.version}:{' '}
             {installed.phase === 'installed'
-              ? 'installation recorded'
+              ? 'installed'
               : installed.phase === 'preparing'
-                ? 'installation intent recorded'
-                : 'installation needs reconciliation'}
+                ? 'installation started'
+                : 'installation state unclear, check status'}
             .
           </p>
           <p role="status">
             {current.runtime === 'running'
               ? current.storage === 'ready'
-                ? 'Running. Receiver storage is ready.'
-                : 'Running. Receiver storage readiness is unavailable.'
+                ? 'Running. Storage is ready.'
+                : 'Running. Storage status is unavailable.'
               : current.runtime === 'stopped'
                 ? 'Stopped. Stored data is retained.'
                 : current.runtime === 'partial'
                   ? 'Some services are running. Storage is not verified.'
-                  : 'Current runtime state is unavailable; recorded installation is not proof of liveness.'}
+                  : "Can't tell whether the companion is running. Check status."}
           </p>
           {uncertainAction ? (
             <p role="alert">
-              The last {current.latestAction?.action} outcome needs
-              reconciliation. Check status; an explicit stop can confirm owned
-              services are stopped when custody is available.
+              Station didn't confirm the last {current.latestAction?.action}.{' '}
+              {canStop
+                ? 'Check status, or stop the companion to make sure its services are stopped.'
+                : 'Check status before trying again.'}
             </p>
           ) : null}
         </>
@@ -375,14 +406,13 @@ export function CompanionManaged({
             Install on the selected Station using managed Docker volumes
           </Checkbox>
           <p>
-            Database and diagnostic data stay in that host's managed volumes.
-            Stopping services preserves them.
+            Data stays in that Station's managed volumes and is kept when the
+            companion stops.
           </p>
           {!hasProfile ? (
             <p>
-              A prepared archive with a qualified profile declaration for this
-              host is required. Diagnostic success alone does not qualify an
-              artifact.
+              Prepare an archive that supports this Station's architecture
+              before installing.
             </p>
           ) : null}
           {preparation.isError ? (
@@ -394,26 +424,25 @@ export function CompanionManaged({
       )}
       {current.hasOperationLock ? (
         <p>
-          An operation lock is recorded. It does not prove a live operation;
-          check its retained outcome.
+          Another operation may still be running. Check status before
+          continuing.
         </p>
       ) : null}
       {unknown ? (
         <p role="alert">
-          The request outcome is unconfirmed. Check its receipt before another
-          mutation; no request will be repeated automatically.
+          Station didn't confirm the result. Check status before retrying.
+          Nothing is retried automatically.
         </p>
       ) : null}
       {install.isError && !unknown ? (
         <p role="alert">
-          The install request was not confirmed. Current state and any retained
-          receipt are shown above; no automatic retry was made.
+          The install wasn't confirmed. Current status is shown above; nothing
+          was retried.
         </p>
       ) : null}
       {control.isError && !unknown ? (
         <p role="alert">
-          The control request was not confirmed. Review current state and its
-          retained outcome before another action.
+          The request wasn't confirmed. Check status before trying again.
         </p>
       ) : null}
       {!cryptoAvailable ? (
@@ -424,7 +453,9 @@ export function CompanionManaged({
       <ActionRow
         label="Companion controls"
         overflowLabel="More companion controls"
-        secondary={checkButton}
+        secondary={
+          needsBackgroundCheck && reconcile.exhausted ? checkButton : undefined
+        }
         primary={
           installed ? (
             <Button
@@ -462,8 +493,8 @@ export function CompanionManaged({
         <CompanionProductTrends authority={authority} />
       ) : null}
       <p>
-        Observed {new Date(current.observedAt).toLocaleString()}. Service and
-        storage observations do not prove all telemetry was delivered.
+        Checked {new Date(current.observedAt).toLocaleString()}. Healthy
+        services don't guarantee every event was delivered.
       </p>
     </section>
   );

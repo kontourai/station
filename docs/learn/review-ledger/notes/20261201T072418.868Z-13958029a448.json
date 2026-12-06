@@ -1,0 +1,7 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Read the Connections topic summary and the page that bundles topics. The summary now says Customize separates Providers from external Engines, matching the edited reference page; no other topic or tag changed.","inputs":["docs/learn/mcp-topics.json"]}
+  ]
+}

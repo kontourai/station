@@ -7,7 +7,10 @@ import type {
 } from '@kontourai/station-contracts/environment-security';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
+import {
+  openStationDetailsDialog,
+  openStationsDialog,
+} from './helpers/station-chrome';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = 'env-e2e-stable-301';
@@ -46,7 +49,7 @@ async function openConnections(page: Page) {
     name: 'Station access required',
   });
   const requestAccess = accessRequired.getByRole('button', {
-    name: 'Enter a host address',
+    name: 'Enter Station address',
     exact: true,
   });
   const otherWays = accessRequired.getByText('Other ways to connect', {
@@ -63,7 +66,7 @@ async function openConnections(page: Page) {
     exact: true,
   });
   const controlThisStation = page.getByRole('button', {
-    name: /Control this Station from another device/,
+    name: /Connect a device/,
   });
   // `/connections` is a resolver, not a page: it redirects to whichever
   // section needs attention, else Models (`views/ConnectionsHub.tsx:14-21`).
@@ -93,9 +96,10 @@ async function openConnections(page: Page) {
     }
   }
   if (await addressInput.isVisible()) return dialog;
+  // The Connect a phone or computer step closes with Done (it was Back); both
+  // return to the panel the dialog was opened from.
   const backToConnections = dialog.getByRole('button', {
-    name: 'Back',
-    exact: true,
+    name: /^(?:Back|Done)$/,
   });
   for (let depth = 0; depth < 2; depth += 1) {
     if (await managerControl.first().isVisible()) break;
@@ -290,7 +294,7 @@ for (const fixture of [
       .getByText('Other ways to connect', { exact: true })
       .click();
     const pairingAction = page
-      .getByRole('button', { name: 'Enter a host address' })
+      .getByRole('button', { name: 'Enter Station address' })
       .first();
     await expect(pairingAction).toBeVisible({ timeout: 15_000 });
     // The access gate must not probe protected routes before a credential is
@@ -556,7 +560,6 @@ for (const fixture of [
     await page.goto('/');
     await expect(page.locator('body')).toBeVisible();
     await expect(page.getByTestId('app-toolbar-connection')).toBeVisible();
-    await dismissSetupLauncher(page);
     const activeBeforeSetup = await page.evaluate(() =>
       localStorage.getItem('station-connect-connections-active'),
     );
@@ -568,10 +571,7 @@ for (const fixture of [
       return profiles.find((profile) => profile.id === activeId)?.url;
     }, activeBeforeSetup);
     expect(controllerUrl).toBe(new URL(page.url()).origin);
-    await page.getByTestId('app-toolbar-connection').click();
-    await page
-      .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-      .click();
+    await openStationsDialog(page);
     const setupDialog = page.getByRole('dialog');
     await setupDialog
       .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -616,8 +616,7 @@ for (const fixture of [
       .getByRole('button', { name: 'Done', exact: true })
       .click();
     // This keeper recovers a previously held credential, not a new receiver grant.
-    await page.getByTestId('app-toolbar-connection').click();
-    await page.getByRole('menuitem', { name: /^Station details/ }).click();
+    await openStationDetailsDialog(page);
     const stationDetails = page.getByRole('dialog', {
       name: 'Station details',
       exact: true,
@@ -634,10 +633,7 @@ for (const fixture of [
     await stationDetails
       .getByRole('button', { name: 'Close Station details', exact: true })
       .click();
-    await page.getByTestId('app-toolbar-connection').click();
-    await page
-      .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-      .click();
+    await openStationsDialog(page);
     const connectionsCard = page.getByRole('dialog');
     await (await openConnectionActionsMenu(connectionsCard, FIRST_ENDPOINT))
       .getByRole('menuitem', { name: 'Check reachability', exact: true })
@@ -831,7 +827,6 @@ for (const fixture of [
       };
     });
     expect(activeAfterReload.activeName).toBe('Phone Station');
-    await dismissSetupLauncher(page);
     await openConnections(page);
     await expect(
       connectionsCard.getByText('Phone Station', { exact: true }),

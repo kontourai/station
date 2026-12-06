@@ -70,6 +70,25 @@ describe('component and style policy', () => {
       ),
     ).toEqual([{ file: 'new.css', key: 'legacy-token:--space-4', added: 1 }]);
   });
+  it('counts the pre-k status and shadow families, but not Station role tokens or component properties', () => {
+    expect(
+      inspectComponentStyle(
+        'panel.css',
+        '.x { color: var(--error-text); border-color: var(--warning-border); background: var(--success-bg); box-shadow: var(--shadow-md); }',
+      ).map(({ key }) => key),
+    ).toEqual([
+      '--error-text',
+      '--warning-border',
+      '--success-bg',
+      '--shadow-md',
+    ]);
+    expect(
+      inspectComponentStyle(
+        'panel.css',
+        '.x { z-index: var(--layer-dialog); transition: opacity var(--motion-fast) var(--ease-out); padding: var(--panel-gap); color: var(--k-negative); }',
+      ),
+    ).toEqual([]);
+  });
   it('refuses malformed inventories instead of accepting missing debt limits', () => {
     for (const baseline of [
       null,
@@ -128,6 +147,204 @@ describe('component and style policy', () => {
     ]) {
       expect(inspectComponentStyle('pane.tsx', source)).toEqual([]);
     }
+  });
+  it('flags the kit state badge in the shell and the retired Button variants, and nothing StatusChip or a current variant', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><Badge value="Off" tone="neutral" /><StatusBadge status="Failed" tone="negative" /></>',
+      ),
+    ).toEqual([
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'state-badge', key: 'StatusBadge' },
+    ]);
+    // A pane imports published packages only, so it keeps the kit's badge.
+    expect(
+      inspectComponentStyle(
+        'packages/basis-pane/src/Pane.tsx',
+        '<StatusBadge status="Failed" tone="negative" />',
+      ),
+    ).toEqual([]);
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.tsx',
+        '<><Button variant="link">Edit</Button><Button variant={"danger-outline"}>Remove</Button><ActionControl variant="success" size="lg" /></>',
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+      { kind: 'retired-button', key: 'size="lg"' },
+    ]);
+    for (const source of [
+      '<StatusChip tone="positive">Signed in</StatusChip>',
+      '<Tag>Local</Tag>',
+      '<Button variant="ghost" tone="link" size="sm">Edit</Button>',
+      '<Button variant="danger">Remove</Button>',
+      '<Dialog title="x" size="lg" />',
+      '<AgentIcon size="large" />',
+    ]) {
+      expect(
+        inspectComponentStyle('src-ui/src/views/Panel.tsx', source),
+      ).toEqual([]);
+    }
+  });
+  it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
+    const file = 'src-ui/src/views/Panel.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Badge as StateMarker, StatusBadge as Marker } from '@kontourai/ui/react';
+import { Button as Action } from '../components/Button';
+const row = <><StateMarker value="Off" tone="neutral" /><Marker status="x" /><Action variant="link" /></>;`,
+      ),
+    ).toEqual([
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'state-badge', key: 'StatusBadge' },
+      { kind: 'retired-button', key: 'variant="link"' },
+    ]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as Kit from '@kontourai/ui/react';
+import { Button } from '../components/Button';
+const Marker = Kit.Badge;
+const Edit = Button;
+const row = <><Kit.Badge value="Off" /><Kit.StatusBadge status="x" /><Marker value="y" /><Edit size="lg" /></>;`,
+      ),
+    ).toEqual([
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'state-badge', key: 'StatusBadge' },
+      { kind: 'state-badge', key: 'Badge' },
+      { kind: 'retired-button', key: 'size="lg"' },
+    ]);
+    // A retired value behind a conditional, `||`, a cast or a template literal.
+    expect(
+      inspectComponentStyle(
+        file,
+        '<><Button variant={open ? "danger-outline" : "ghost"} /><Button variant={(mode || "link") as ButtonVariant} /><Button variant={`success`} /></>',
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+    ]);
+    // A namespace import of a Button owner and an alias written inside a
+    // function are read like the top-level forms.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components/Button';
+import * as Sdk from '@kontourai/station-sdk/action-control';
+import { Button } from '../components/Button';
+export function Row() {
+  const Edit = Button;
+  const Remove = UI.Button;
+  return <><UI.Button variant="link" /><Sdk.ActionControl size="lg" /><Edit variant="danger-outline" /><Remove variant="success" /></>;
+}`,
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'size="lg"' },
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+    ]);
+    // An alias is read from the syntax tree, so spacing around the dot does not
+    // hide it, and a kit namespace alias reads the same way.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components/Button';
+import * as Kit from '@kontourai/ui/react';
+const Action = UI . Button;
+const Marker = Kit
+  .Badge;
+const row = <><Action variant="link" /><Marker value="x" /></>;`,
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'state-badge', key: 'Badge' },
+    ]);
+    // An alias belongs to the scope that declares it: the same name as a
+    // parameter, a local or a callback parameter elsewhere is not the Button,
+    // and an inner declaration hides an outer alias.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function Row() {
+  const Edit = Button;
+  return <Edit size="sm" />;
+}
+export function Other({ Edit }: { Edit: Component }) {
+  return <Edit size="lg" variant="link" />;
+}
+export function Third(Edit: Component) {
+  return <Edit size="lg" />;
+}
+export function Fourth() {
+  const Edit = Local;
+  return <Edit variant="link" />;
+}
+export function Fifth() {
+  return items.map((Edit) => <Edit size="lg" />);
+}`,
+      ),
+    ).toEqual([]);
+    // An outer alias still reaches an inner function that does not redeclare it.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+const Edit = Button;
+export function Row() {
+  return items.map((item) => <Edit key={item} size="lg" />);
+}
+export function Shadow(Edit: Component) {
+  return <Edit size="lg" />;
+}`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // Only an expression that can supply the prop value counts: the guard of
+    // `&&`, a comparison and a conditional's condition never become it.
+    expect(
+      inspectComponentStyle(
+        file,
+        `<><Button variant={mode === "link" && "primary"} /><Button variant={mode === "link" ? "primary" : "ghost"} /><Button size={size === "lg" ? "md" : "sm"} /><Button variant={"link" && variant} /></>`,
+      ),
+    ).toEqual([]);
+    // The right of `&&`, both sides of `||` and `??`, and a comma's last value
+    // can supply it.
+    expect(
+      inspectComponentStyle(
+        file,
+        `<><Button variant={open && "link"} /><Button variant={mode ?? "danger-outline"} /><Button variant={"success" || mode} /><Button variant={(touch(), "link")} /></>`,
+      ),
+    ).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+      { kind: 'retired-button', key: 'variant="danger-outline"' },
+      { kind: 'retired-button', key: 'variant="success"' },
+      { kind: 'retired-button', key: 'variant="link"' },
+    ]);
+    // A Button from a namespace that is not a Button owner, or from a name the
+    // file never imported, is not this component.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as Forms from '../forms';
+const Edit = Forms.Button;
+const row = <><Forms.Button variant="link" /><Edit size="lg" /></>;`,
+      ),
+    ).toEqual([]);
+    // A renamed Badge that is not the kit's, and a current variant behind a
+    // conditional, stay clean.
+    for (const source of [
+      `import { Badge as Marker } from './Local';
+const row = <Marker />;`,
+      `import { Button as Action } from '../components/Button';
+const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
+    ])
+      expect(inspectComponentStyle(file, source), source).toEqual([]);
   });
   describe('as a child process against a disposable repository', () => {
     const makeTempDir = trackTempDirs({ lifetime: 'test' });

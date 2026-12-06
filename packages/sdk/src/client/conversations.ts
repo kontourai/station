@@ -27,13 +27,20 @@ interface ConversationEnvelope<T> {
 export async function readConversation(
   apiBase: string,
   conversationId: string,
-  query: { cursor?: string; aroundMessageId?: string; limit?: number } = {},
+  query: {
+    cursor?: string;
+    aroundMessageId?: string;
+    /** `end` reads the newest page first; not with cursor or aroundMessageId. */
+    from?: 'start' | 'end';
+    limit?: number;
+  } = {},
   opts?: ClientRequestOptions,
 ): Promise<ConversationReadPage> {
   const params = new URLSearchParams();
   if (query.cursor !== undefined) params.set('cursor', query.cursor);
   if (query.aroundMessageId !== undefined)
     params.set('aroundMessageId', query.aroundMessageId);
+  if (query.from !== undefined) params.set('from', query.from);
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   const response = await getJson(
     `${apiBase}/api/conversations/${encodeURIComponent(conversationId)}/read${params.size ? `?${params}` : ''}`,
@@ -106,7 +113,8 @@ export async function searchConversationMessages(
     // A non-2xx keeps its status; an unreadable 2xx is a protocol failure
     // with no failure status to carry (#2708, as `readEnvelopeOrThrow`).
     if (!response.ok) throw envelopeError(response, undefined, unreadable);
-    throw new Error(unreadable);
+    // The cause keeps why the body was unreadable (a byte ceiling, say).
+    throw Object.assign(new Error(unreadable), { cause: error });
   }
   if (!response.ok || !result.success) {
     // #2708: a 2xx `success:false` is a refusal too, and keeps its observed
@@ -188,9 +196,10 @@ export async function listAgentConversations(
 export async function listAgentConversationPage(
   apiBase: string,
   agentSlug: string,
-  opts?: ConversationInventoryOptions,
+  opts?: ConversationInventoryOptions & { source?: 'runtime' },
 ): Promise<ConversationInventoryPage> {
   const params = new URLSearchParams();
+  if (opts?.source) params.set('source', opts.source);
   if (opts?.cursor) params.set('cursor', opts.cursor);
   if (opts?.limit !== undefined) params.set('limit', String(opts.limit));
   const query = params.size ? `?${params.toString()}` : '';
@@ -296,19 +305,23 @@ export async function listConversationInventory(
 /**
  * Marks the exact version of a globally-addressable conversation as opened.
  * `updatedAt` must be the value returned by the inventory, never a client
- * wall-clock timestamp, so a later turn becomes unseen again deterministically.
+ * wall-clock timestamp: it is the "last viewed" record. `readVersion` is the
+ * content version the client rendered (`readState.version`); the server
+ * marks exactly that content read. Without it the server records only "last
+ * viewed" and marks nothing read (#3075).
  */
 export async function acknowledgeConversation(
   apiBase: string,
   conversationId: string,
   updatedAt: string,
   opts?: ClientRequestOptions,
+  readVersion?: number,
 ): Promise<void> {
   const response = await mutateJson(
     `${apiBase}/api/conversations/${encodeURIComponent(conversationId)}/acknowledgement`,
     'POST',
     opts,
-    { updatedAt },
+    { updatedAt, ...(readVersion === undefined ? {} : { readVersion }) },
   );
   const result = await readConversationEnvelope<never>(response);
   if (!result.success) {
@@ -316,19 +329,26 @@ export async function acknowledgeConversation(
   }
 }
 
-/** Personal explicit resolution. A 404 means this host does not offer the preview. */
+/**
+ * Personal explicit resolution. A 404 means this host does not offer the
+ * preview. `hidden` (third-party Session thread id to when it was hidden) is
+ * absent from a host that cannot hide third-party Sessions.
+ */
+export interface ConversationWorkState {
+  settled: Record<string, string>;
+  hidden?: Record<string, string>;
+}
 export async function getConversationWorkState(
   apiBase: string,
   opts?: ClientRequestOptions,
-): Promise<{ settled: Record<string, string> } | null> {
+): Promise<ConversationWorkState | null> {
   const response = await getJson(
     `${apiBase}/api/conversations/work-state`,
     opts,
   );
   if (response.status === 404) return null;
-  const result = await readConversationEnvelope<{
-    settled: Record<string, string>;
-  }>(response);
+  const result =
+    await readConversationEnvelope<ConversationWorkState>(response);
   if (!response.ok || !result.success || !result.data)
     throw envelopeError(response, result, 'Could not read inbox resolution');
   return result.data;
@@ -356,6 +376,32 @@ export async function setConversationWorkState(
     );
 }
 
+/**
+ * Hide or unhide a third-party Session (by thread id) in the caller's own
+ * inbox, on every device. Call only against a host whose work state carries
+ * `hidden`.
+ */
+export async function setConversationInboxHidden(
+  apiBase: string,
+  sessionId: string,
+  hidden: boolean,
+  opts?: ClientRequestOptions,
+): Promise<void> {
+  const response = await mutateJson(
+    `${apiBase}/api/conversations/${encodeURIComponent(sessionId)}/inbox-hidden`,
+    'PUT',
+    opts,
+    { hidden },
+  );
+  const result = await readConversationEnvelope<unknown>(response);
+  if (!response.ok || !result.success)
+    throw envelopeError(
+      response,
+      result,
+      'Could not update this session in your inbox',
+    );
+}
+
 /** Metadata-only turn directory, backed by the host's indexed Session digest. */
 export interface ConversationTurnDirectory {
   session: { conversationId: string; turnCount: number };
@@ -371,18 +417,23 @@ export async function getConversationTurnDirectory(
   apiBase: string,
   conversationId: string,
   cursor?: string,
-  opts?: ClientRequestOptions,
+  opts?: ClientRequestOptions & { turnCountSnapshot?: number },
 ): Promise<ConversationTurnDirectory | null> {
-  const params = new URLSearchParams({ turnLimit: '25' });
+  const { turnCountSnapshot, ...requestOptions } = opts ?? {};
+  const params = new URLSearchParams({ turnLimit: '100' });
   if (cursor) params.set('cursor', cursor);
+  if (turnCountSnapshot !== undefined) params.set('includeCount', 'false');
   const response = await getJson(
-    `${apiBase}/api/orchestration/session-reads/${encodeURIComponent(conversationId)}/digest?${params}`,
-    opts,
+    `${apiBase}/api/orchestration/session-reads/${encodeURIComponent(conversationId)}/turn-directory?${params}`,
+    requestOptions,
   );
   if (response.status === 404) return null;
   const result =
     await readConversationEnvelope<ConversationTurnDirectory>(response);
   if (!response.ok || !result.success || !result.data)
     throw envelopeError(response, result, 'Could not read the turn directory');
-  return result.data;
+  const turnCount = result.data.session.turnCount ?? turnCountSnapshot;
+  if (turnCount === undefined)
+    throw new Error('Turn directory count was not supplied');
+  return { ...result.data, session: { ...result.data.session, turnCount } };
 }

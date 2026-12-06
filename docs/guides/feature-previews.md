@@ -67,12 +67,18 @@ The existing composition example is
 [`bindFleetConsumerProbesPreview` and `fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts).
 Its disabled branch skips optional probe work and continues ordinary routing.
 
-A preview with no server branch, whose only consumer is the UI (`task-review`,
-`continue-interrupted-turn`), is offered by the
+A preview with no server branch, whose only consumer is the UI
+(`continue-interrupted-turn`), is offered by the
 [registry's](../../src-server/services/feature-previews/feature-preview-registry.ts)
 own constructor through `rememberConsumer`, not a composition bind. The UI reads
 its choice from the catalog at each entry point; any server operation it uses
 keeps its ordinary access checks and is not gated by the preview.
+
+Task review keeps its constructor-owned catalog definition and its existing
+anchored-feedback access checks. The independent code-review leaves additionally
+bind that same definition in runtime composition and select the current choice
+before requests, reviewer effects and result delivery. When off, these new leaves
+return the typed 404 below. The switch grants no execution authority.
 
 ## Gate every entry point
 
@@ -199,6 +205,16 @@ the bind, selector plumbing, disabled branches, preview-only registrations and
 `previewFlag`; retain ordinary access checks. Move the usage and cost guidance
 into its canonical user guide and remove the offered-preview row. Revisit
 tests for the supported behavior and run the sync check and documentation review.
+
+A client released before the promotion may keep the feature's controls behind
+the preview's presence in the list. If it would lose them when its host
+upgrades, the preview list route keeps a literal entry for the graduated id,
+marked `enabled` and `transitional`. It has no bind and no toggle, a current
+client drops every `transitional` entry, and it is removed once no supported
+client still reads it. Guided engine setup is the first. The quiet sidebar is
+the case that needs none: an older client that stops finding it draws its own
+old sidebar, which still reaches every destination, so nothing is lost and no
+entry is kept.
 
 Removal deletes the bind, all consumers/entry points, and the table row, and
 updates incoming docs links. Explain handling of persisted feature data and

@@ -36,7 +36,7 @@ installed package defines the roles (equal to the shipped brand), so the
 `--k-brand` fallback written beside them does not apply. The focus-visible
 outline reads `--k-focus` only where something chose a focus colour: a
 white-label theme that sets it for the current mode (the root then carries
-`data-brand-focus`) or a Dev, Beta or Nightly build. Everywhere else it reads
+`data-brand-focus`) or a Dev or Nightly build. Everywhere else it reads
 `--accent-primary`, so a device accent recolours buttons, links and the focus
 ring. The package always defines `--k-focus`, which is why the choice is keyed
 on that marker instead of on the property being defined.
@@ -44,7 +44,8 @@ on that marker instead of on the property being defined.
 measures the resolved roles and contrast-checks every channel value in a real
 browser against the rules a white-label theme must pass, including the brand
 as text. The sidebar channel badge and the package `.eyebrow` paint the brand
-as text; interactive text such as the Readiness and Trust panel links reads
+as text, and Station's mark on its own tool calls paints it as a glyph
+(`.tool-call__glyph--station` in `StationToolGlyph.css`); interactive text such as the Readiness and Trust panel links reads
 the action role. Where a channel's own hue fails as text in a mode, that mode
 uses a nearby shade for the brand and the roles.
 [channel-text-contrast.test.tsx](../../src-ui/src/__tests__/channel-text-contrast.test.tsx)
@@ -80,7 +81,10 @@ app. A failed app import, or a first render deferred behind a color-theme
 stylesheet whose React root cannot be created or rendered, releases animation
 and provides a reload action. The initial HTML loads only splash styles and the published font/token foundations; full app styles retain their original main-entry import order, so mobile layout overrides continue to win. The
 bundle budget still counts the immediately loaded app's static JS/CSS closure
-through its Vite manifest, in addition to the visible boot assets. The mark begins centered,
+through its Vite manifest, in addition to the visible boot assets. The Models
+connection view and Project Settings load their own styles with their route
+modules, while shared form controls remain available to the shell.
+The mark begins centered,
 then moves left while Fraunces reveals `tation`, using the river as the S. The
 selected wordmark uses the Original spacing from the reviewed motion study.
 Water falls into a track and spreads across it, then remains an indeterminate
@@ -107,9 +111,13 @@ the underlying root is also hidden from assistive technology. Handoff
 restores access and removes the animation and observers.
 The mobile detail view retains its initial Back-button focus request until
 handoff restores interaction; unmounting the view cancels that request.
-Later connection, authority and route waits use state primitives and do not replay the launch
-intro. Warm resume of the same document does not recreate it. Route-level waits still use the state
-primitives. The imagery remains the committed Station mark, in the install's channel
+After launch, connecting to a Station (switching Stations) and its later
+preparing stages draw the same mark, animation and stage label in React
+([StationPreparingSurface](../../src-ui/src/components/StationPreparingSurface.tsx)),
+titled with what the Station is doing by name, such as "Connecting to Kontour".
+It plays the intro afresh for that wait; the launch presentation itself is not
+recreated. Warm resume of the same document does not recreate it. Route-level
+waits still use the state primitives. The imagery remains the committed Station mark, in the install's channel
 colours: the host reports the channel only after the app loads, so
 [startup-theme.js](../../src-ui/public/startup-theme.js) applies the mark the
 install last reported before first paint (a first launch shows the stable
@@ -160,8 +168,8 @@ white-label branding, a custom accent and islands. A picker lists
 (load it lazily: it carries the full catalog) and writes the `colorTheme`,
 `colorThemeFlavor` and `colorThemeAccent` device settings.
 
-The picker is the Appearance page (`/appearance`, listed in Customize and the
-command palette): [AppearancePage](../../src-ui/src/pages/AppearancePage.tsx)
+The picker is the Appearance page (`/appearance`, opened from the command
+palette and from Settings' Theme and Accent color rows): [AppearancePage](../../src-ui/src/pages/AppearancePage.tsx)
 holds the System/Light/Dark mode, a gallery of every theme drawn from the catalog
 swatches for the current mode, the family's dark flavors, and its named
 accents (Station's own presets and custom color when Station is selected).
@@ -169,12 +177,87 @@ Choosing a family resets flavor and accent to that family's defaults, and
 choosing a named accent clears a custom `accentColor`, which would otherwise
 win. A different family's sheet loads first, so until the applier names it
 on the root the chosen card reads "Loading…" with no tick. A sheet that fails
-leaves the card reading "Not loaded" under a warning with Try again, which
+leaves the card reading "Not loaded" under a warning with Retry, which
 applies the selection once more; rapid choices end on the last one ([AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx),
 and with real delayed sheets in
 [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)).
 Settings keeps its Theme and Accent color rows as links to the page, so
 their search terms and `highlight=` links still land.
+
+## Density and motion
+
+The Appearance page's Display section holds two more choices (#4692), saved
+like the mode: in the device envelope, or in the signed-in person's account
+preferences, which keep them in the same sibling file as the color theme so
+an older server never parses them.
+
+- **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
+  which reads the shared kit's `--k-text-sm`, and the legacy `--text-base` and
+  `--text-md` that alias it. Compact is the kit's 12.5px body; `--st-meta`
+  stays 12px, the floor for times, counts and second lines (#4403). Compact
+  also tightens the rhythm roles: row padding (`--st-row-y`), control height
+  (`--st-control-h`), section gap, card padding and the page gutter.
+  [tokens.css](../../src-ui/src/tokens.css) keys all of them on `data-density`
+  on the root; Comfortable also applies when the attribute is absent. Only a
+  rule that reads a rhythm role changes with it: today that is the shared
+  Button, the chip and `StatusChip` heights (32px to 28px for a default
+  button), and each screen adopts the row, card and gutter roles as it is
+  redone, so most panel spacing is the same in both densities for now. Density
+  changes no touch target: `--st-touch` stays 44px and the 44px coarse-pointer
+  floors in [responsive UI](responsive-ui.md) are set separately.
+- **Motion.** System, the default, follows the device's
+  `prefers-reduced-motion`. Reduced sets `data-motion="reduce"`, which applies
+  the same motion rules as the device setting. CSS transitions get zero
+  duration; keyframe animations retain one near-instant iteration so they
+  can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
+  reports the preference to script-driven motion. Component stylesheets that
+  key their own rules directly on the media query still follow only the device.
+  There is no choice that overrides a device asking for reduced motion.
+
+[startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
+first paint, from the same envelope or account cache as the mode, and
+[display-preferences.ts](../../src-ui/src/lib/display-preferences.ts), bound
+with the color theme, keeps them following the settings store. Evidence:
+[density-tokens.browser.test.tsx](../../src-ui/src/__tests__/density-tokens.browser.test.tsx)
+measures the applied sizes and the startup stamp in Chromium;
+[AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx)
+and [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)
+cover the controls, keyboard use, 44px hit areas and a reload.
+
+## Custom appearance
+
+A signed-in person can add their own palette and CSS on top of everything
+above, and an agent can propose one for them to preview and keep
+([decision](../decisions/custom-appearance.md), [user guide](../user/appearance.md)).
+The palette sets `APPEARANCE_ROLE_PROPERTIES` (the same list the color-theme
+catalog reads, now owned by the contracts) and an accent per mode, as one
+adopted sheet of `!important` values, so it wins over Station's tokens, a
+named theme, white-label branding and a device accent for what it sets. The
+CSS is an adopted sheet, parsed and walked by
+[sanitize-css.ts](../../src-ui/src/lib/custom-appearance/sanitize-css.ts)
+before it is adopted, and switched off while any approval or consent surface
+is mounted. `main.tsx` applies the last applied copy before the first render,
+after the color theme is bound. Custom CSS should select only the stable hooks
+in `APPEARANCE_HOOKS`; a component that owns one of them keeps its attribute,
+and its suite renders it. A component that shows a decision (a person granting
+authority) calls `useDecisionSurface` with an id added to `DECISION_SURFACES`. Contrast is rated
+on the palette over the theme with the CSS out of the cascade, so CSS that
+sets a background without its text colour is not caught (a restyled button's
+disabled label can vanish); the agent guide asks for both.
+[custom-appearance.browser.test.ts](../../src-ui/src/__tests__/custom-appearance.browser.test.ts)
+measures the guard, the palette over a named theme, suspension, the keep bar
+against hostile CSS and the countdown in Chromium.
+
+Appearance studio adds typed visual settings through a separate generated sheet
+([visual-css.ts](../../src-ui/src/lib/custom-appearance/visual-css.ts)). Its
+background is validated raster data, never an arbitrary URL. That sheet pauses
+with CSS during decisions and is omitted from palette contrast measurements.
+The existing free-form CSS sandbox keeps its no-fetch policy and 50,000-character
+limit. The studio editor and saved library reuse the protected preview bar;
+inline chat actions additionally bind the exact proposal, Session, Station and
+current request authority. Proposal references survive event spill and history
+excerpts so a restored conversation can still show the exact pending card.
+
 
 ## White-label branding theme
 
@@ -232,11 +315,61 @@ per mode in [index.css](../../src-ui/src/index.css); the light mode has a light
 terminal. Monitoring's agent and conversation accents use the `--series-*`
 palette.
 
+## Station roles
+
+[tokens.css](../../src-ui/src/tokens.css) holds one layer between the kit's
+`--k-*` tokens and the components: the Station roles, `--st-*`. Components read
+roles only, and roles read the kit only, so the kit's modes, a colour theme and
+the device accent recolour every screen without per-screen work. A role built
+from `--k-*` colours is redeclared on every `[data-theme]` scope, because a
+`var()`-derived token resolves where it is declared; sizes, rhythm and shape
+are declared on `:root` only, so a nested theme scope cannot reset the person's
+density.
+
+| Group | Roles |
+| --- | --- |
+| Type | `--st-hero`, `--st-title`, `--st-heading`, `--st-body`, `--st-meta`, `--st-label` (the uppercase label above a live list), `--st-prose` (chat answers and the composer), `--st-mono`; weights `--st-w-regular`, `-medium`, `-strong` |
+| Rhythm | `--st-space-page`, `--st-space-section`, `--st-space-label`, `--st-row-y`, `--st-row-x`, `--st-card-pad`, `--st-control-h`, `--st-control-h-sm`, `--st-chip-h`, `--st-touch` |
+| Surfaces and text | `--st-canvas`, `--st-surface`, `--st-sunken`, `--st-hover`, `--st-selected`, `--st-line`, `--st-line-strong`, `--st-text`, `-muted`, `-faint` |
+| Accent | `--st-accent`, `--st-on-accent`, `--st-accent-hover`, `--st-link`, `--st-focus-ring`: the one primary button, keyboard focus, the selected indicator and links, and nothing else |
+| State | five tones, `--st-success`, `--st-warning`, `--st-danger`, `--st-info`, `--st-neutral`, each with `-ink`, `-soft` and `-line`; `--st-danger-fill` for a confirmation's confirming button |
+| Shape and lift | `--st-radius-control`, `--st-radius-card`, `--st-radius-pill`; `--st-elev-1` (in the page) and `--st-elev-2` (overlays) |
+
+The legacy aliases for the same jobs point at the roles in `index.css`:
+`--success-*`, `--error-*`, `--warning-*` and `--health-*` at the five tones,
+`--shadow-*` at the two elevations, `--radius-*` at the three radii and
+`--text-*` at the type roles. The one exception is the colour themes: the
+catalog still writes its own `--error-*`, `--success-*`, `--warning-*` and
+`--health-*` values for each flavor (13 properties in
+[color-theme-catalog.ts](../../src-ui/src/lib/color-theme-catalog.ts)), and a
+generated theme sheet loads after `index.css`, so under a named theme a rule
+that still reads an old status name gets the catalog's tuned value while a
+`StatusChip` gets the role tone. Both clear the same contrast rules, but the
+hue can differ a little. The entries go when the last reader of the old names
+does; `npm run lint:component-style` already refuses new readers. New CSS reads
+`--st-*`; that gate and `npm run ui-css-slop:ratchet` count the old names and
+the literal sizes, weights, radii and shadows (also inside a `var()` fallback
+and a `font` shorthand), and neither count may rise.
+
+The state ink is the tone pulled toward the mode's own text colour (`CanvasText`),
+not toward `--k-text`: a theme whose text is only just legible on its page, such
+as Tokyo Night day at 5.1:1, cannot hold 4.5:1 on a tinted chip otherwise.
+[color-theme-contrast.test.ts](../../src-ui/src/__tests__/color-theme-contrast.test.ts)
+rates each tone's ink on its soft fill over the page, the panel and the raised
+panel, in every flavor; a `Count` is the neutral (or, for attention, warning)
+ink on its soft fill, and a quiet `Count` is `--st-text-faint`, so those are
+covered by the same rating and measured painted in
+[Count.chromium.test.tsx](../../src-ui/src/components/__tests__/Count.chromium.test.tsx).
+
 ## Components and evidence
 
 Shared package primitives are used in surfaces such as Trust, Readiness and
-Flow views. Shell `Button` and SDK `Button` now share the SDK's focused
-`action-control` export and canonical token-based stylesheet. This is a Station
+Flow views. State shows as a `StatusChip`, a kind or scope as a `Tag` and a
+number as a `Count` (a pill by default, `attention` when it needs the person,
+`quiet` as a plain faint numeral for a row's own count). Shell `Button` and SDK
+`Button` now share the SDK's focused
+`action-control` export and canonical token-based stylesheet, which has four
+variants (`primary`, `secondary`, `ghost`, `danger`) in two sizes. This is a Station
 contract: the published UI Button does not supply its pending and sizing API.
 `Toggle`, `Dialog` and the responsive shell retain their Station owners.
 Follow [responsive UI contracts](responsive-ui.md) for local dialog composition,

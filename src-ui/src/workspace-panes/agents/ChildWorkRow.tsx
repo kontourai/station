@@ -1,33 +1,38 @@
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
+  type ChildWorkItem,
+  childWorkCutOff,
   childWorkDisplayStatus,
+  childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
-  useOrchestrationSessionQuery,
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
-import {
-  cacheInclusiveTotalTokens,
-  foldUsageEvents,
-} from '@kontourai/station-shared/usage-fold';
-import { type CSSProperties, useId, useMemo, useState } from 'react';
-import { Button } from '../../components/Button';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
 import {
+  ArrowRightGlyph,
+  TerminalGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
+import type { StationConnection } from '../../connections/station-connection';
+import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
-  CHILD_WORK_STATUS_LABEL,
+  childWorkKindLabel,
+  childWorkResultText,
+  childWorkStatusLabel,
   childWorkSummaryLabel,
   childWorkUsageClauses,
   formatChildWorkElapsed,
   latestChildTool,
 } from '../../utils/child-work-display';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
-import { ChildWorkTranscript } from './ChildWorkTranscript';
 import type {
   ChildWorkProvenance,
   ChildWorkRowModel,
@@ -58,40 +63,6 @@ function provenanceText(provenance: ChildWorkProvenance): string {
     case 'none':
       return 'No parent';
   }
-}
-
-/**
- * Lifetime accounting is read only on expansion.
- */
-function DelegateUsage({
-  threadId,
-  running,
-}: {
-  threadId: string;
-  running: boolean;
-}) {
-  const detail = useOrchestrationSessionQuery(threadId, {
-    enabled: true,
-    staleTime: running ? 0 : 30_000,
-    refetchInterval: running ? 2_000 : undefined,
-    retry: false,
-    cancelWhenInactive: true,
-  });
-  const usage = useMemo(
-    () => (detail.data ? foldUsageEvents(detail.data.events) : null),
-    [detail.data],
-  );
-  if (!usage) return null;
-  // station#4196/#3201: a provider-declared cache-inclusive total, else the
-  // provider's own total — and no clause at all when neither was reported.
-  const tokens =
-    cacheInclusiveTotalTokens(usage.provider, usage) ?? usage.totalTokens;
-  return (
-    <p className="child-work-row__usage">
-      {tokens !== undefined && `${tokens.toLocaleString()} tokens · `}
-      {usage.toolCalls} tool {usage.toolCalls === 1 ? 'use' : 'uses'}
-    </p>
-  );
 }
 
 function DelegateActivity({
@@ -126,21 +97,24 @@ export function ChildWorkRow({
   now,
   showProvenance,
   onOpenSession,
+  onOpenChild,
   agent,
   stationName,
+  station,
 }: {
+  /** The chat's Station when the list is that chat's sheet (see the pane). */
+  station?: StationConnection;
   row: ChildWorkRowModel;
   stationName?: string;
   agent?: SessionIconAgent;
   now: number;
   showProvenance: boolean;
   onOpenSession: (threadId: string) => void;
+  onOpenChild?: (item: ChildWorkItem, title: string) => void;
 }) {
   const target = useOptionalConversationConnection();
   const owningStationName = target?.station?.binding.stationName ?? stationName;
   const [expanded, setExpanded] = useState(false);
-  const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const transcriptId = useId();
   const { item } = row;
   const running = item.status === 'running';
   const interrupt = useInterruptDelegatedTaskMutation();
@@ -168,22 +142,24 @@ export function ChildWorkRow({
           ? row.endedAtMs - row.startedAtMs
           : undefined;
   const isDelegate = item.producer === 'station-delegate';
-  const kind = item.kindLabel ?? (isDelegate ? 'Delegate' : 'Subagent');
-  const meta = [
-    kind,
-    ...(elapsedMs !== undefined ? [formatChildWorkElapsed(elapsedMs)] : []),
-  ].join(' · ');
+  const workKind = childWorkKindOf(item);
+  const isAgent = workKind === 'agent';
+  const kind = isAgent
+    ? (childWorkKindLabel(item) ?? (isDelegate ? 'Delegate' : 'Subagent'))
+    : workKind === 'monitor'
+      ? 'Background monitor'
+      : 'Background command';
   // #3163: an engine subagent's OWN model, or the plain fact that its engine
   // did not report one. Never the parent's. A delegate is a session of its
   // own, whose model that session shows.
-  const model = isDelegate ? undefined : (item.model ?? null);
+  // A shell command has no model to report.
+  const model = isDelegate || !isAgent ? undefined : (item.model ?? null);
   const transcript = isDelegate ? undefined : item.transcript;
-  const summary = item.result?.summary;
+  const summary = childWorkResultText(item, row.title);
   const handle = item.result?.handle;
   const sessionHandle = handle?.kind === 'session' ? handle : undefined;
   const usage = childWorkUsageClauses(item.usage);
-  const expandable =
-    !running || Boolean(summary) || isDelegate || usage.length > 0;
+  const expandable = !running || Boolean(summary) || usage.length > 0;
 
   const stop = () => {
     if (row.stop === 'delegate-interrupt')
@@ -194,11 +170,47 @@ export function ChildWorkRow({
         taskId: item.childId,
       });
   };
+  // One "open": a delegate opens its own session, running or settled, and an
+  // engine subagent its transcript (#3163). A row that can open does so on a
+  // tap, like a chat in a list; one that cannot (a command, a monitor)
+  // expands its details.
+  // Child-task operations are outside the peer conversation protocol, as
+  // for `TaskRow`: on a peer, or a Station no longer current, they wait for
+  // that Station's own window.
+  const unavailable =
+    !!station && (station.routeKind !== 'host' || !station.isCurrent());
+  const unavailableHint = (action: string) =>
+    unavailable && station
+      ? `Open on ${station.stationName} to ${action}`
+      : undefined;
+  const openable =
+    (isDelegate || Boolean(sessionHandle || transcript)) && !unavailable;
+  const open = () => {
+    if (onOpenChild) onOpenChild(item, row.title);
+    else onOpenSession(sessionHandle?.threadId ?? item.childId);
+  };
+  // A finished delegate whose reply stopped at the output limit keeps its own
+  // styling hook: it is not a finished child.
+  const status = childWorkCutOff(item)
+    ? 'cut-off'
+    : childWorkDisplayStatus(item);
+  // What ran it, in the words the composer uses: the model, then the kind.
+  // A command or monitor has no model; its kind says it is not an agent.
+  const identity = [
+    model === null
+      ? 'Model not reported'
+      : model
+        ? modelIdentityLabel(model.id)
+        : undefined,
+    isDelegate ? undefined : kind,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <li
       className="child-work-row"
-      data-status={childWorkDisplayStatus(item)}
+      data-status={status}
       style={
         row.level > 0
           ? ({ '--child-work-level': row.level } as CSSProperties)
@@ -208,25 +220,38 @@ export function ChildWorkRow({
       <button
         type="button"
         className="child-work-row__main"
-        aria-expanded={expandable ? expanded : undefined}
-        disabled={!expandable}
-        onClick={() => expandable && setExpanded((current) => !current)}
+        aria-expanded={!openable && expandable ? expanded : undefined}
+        title={unavailableHint('view this work')}
+        disabled={!openable && !expandable}
+        onClick={() =>
+          openable ? open() : expandable && setExpanded((current) => !current)
+        }
       >
+        {/* The name is what the row shows, led by its verb: a name that stops
+            at the title leaves out words on screen (Label in Name). */}
+        {openable && (
+          <>
+            <span className="sr-only">Open</span>{' '}
+          </>
+        )}
         <span className="child-work-row__glyph">
-          <ChildWorkIdentity provider={row.provider} agent={agent} />
+          {/* A shell command is not an agent: it borrows no engine's mark. */}
+          {isAgent ? (
+            <ChildWorkIdentity provider={row.provider} agent={agent} />
+          ) : (
+            <TerminalGlyph />
+          )}
         </span>
         <span className="child-work-row__text">
           <strong className="child-work-row__title">{row.title}</strong>
-          <span className="child-work-row__meta">{meta}</span>
-          {model !== undefined && (
+          {identity && (
             <span
-              className="child-work-row__model"
-              data-reported={model ? 'true' : 'false'}
+              className="child-work-row__meta"
               title={
                 model ? CHILD_WORK_MODEL_SOURCE_TEXT[model.source] : undefined
               }
             >
-              {model ? model.id : 'model not reported'}
+              {identity}
             </span>
           )}
           {running && isDelegate ? (
@@ -239,10 +264,11 @@ export function ChildWorkRow({
               tool={item.latestTool}
               progress={item.progress}
             />
+          ) : summary || usage.length > 0 ? (
+            <span className="child-work-row__summary-preview">
+              {summary ?? usage.join(' · ')}
+            </span>
           ) : null}
-          {item.status === 'completed' && !summary && (
-            <span className="child-work-row__note">Summary not reported</span>
-          )}
           {showProvenance && (
             <span className="child-work-row__provenance">
               {provenanceText(row.provenance)}
@@ -250,27 +276,63 @@ export function ChildWorkRow({
             </span>
           )}
         </span>
-        <span
-          className={`child-work-row__chip child-work-row__chip--${childWorkDisplayStatus(item)}`}
-        >
-          {CHILD_WORK_STATUS_LABEL[childWorkDisplayStatus(item)]}
+        <span className="child-work-row__status" data-status={status}>
+          {/* Finished, but the reply stopped short: the warning mark beside the word. */}
+          {status === 'cut-off' ? (
+            <span className="child-work-row__status-label">
+              <WarningGlyph />
+              {childWorkStatusLabel(item)}
+            </span>
+          ) : (
+            childWorkStatusLabel(item)
+          )}
+          {elapsedMs !== undefined && (
+            <small>{formatChildWorkElapsed(elapsedMs)}</small>
+          )}
         </span>
-        {expandable && (
+        {(openable || expandable) && (
           <span className="child-work-row__chevron" aria-hidden="true">
-            {expanded ? '▾' : '▸'}
+            {openable ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
           </span>
         )}
       </button>
-      {expanded && (
+      {row.stop && (
+        <span className="child-work-row__stop">
+          <ConversationStopControl
+            intent={
+              isDelegate ? { kind: 'task', name: row.title } : { kind: 'turn' }
+            }
+            iconLabel={
+              unavailableHint('stop this work') ??
+              (row.stopEndsParentTurn
+                ? `Stop ${row.title} and the turn that started it`
+                : `Stop ${row.title}`)
+            }
+            onCancel={stop}
+            stopPending={stopRequested}
+            disabled={unavailable}
+          />
+        </span>
+      )}
+      {noActiveTask && (
+        <span className="child-work-row__hint" role="status">
+          Nothing to stop yet — try again.
+        </span>
+      )}
+      {expanded && !openable && (
         <div className="child-work-row__detail">
           {summary && (
             <p className="child-work-row__summary">
-              <strong>{childWorkSummaryLabel(item.result?.source)}</strong>
+              <strong>
+                {isAgent
+                  ? childWorkSummaryLabel(item.result?.source)
+                  : 'Result'}
+              </strong>
               {' · '}
               <span>{summary}</span>
             </p>
           )}
-          {!running && !isDelegate && item.result?.source !== 'tool-return' && (
+          {!running && item.result?.source !== 'tool-return' && (
             <p className="child-work-row__note">
               No returned result was reported.
             </p>
@@ -279,87 +341,11 @@ export function ChildWorkRow({
             <p className="child-work-row__note">
               Summary cut at {CHILD_WORK_SUMMARY_MAX_CHARS.toLocaleString()}{' '}
               characters.
-              {sessionHandle ? ' Open the session for the full output.' : ''}
             </p>
           )}
           {usage.length > 0 && (
             <p className="child-work-row__usage">{usage.join(' · ')}</p>
           )}
-          {isDelegate && (
-            <DelegateUsage threadId={item.childId} running={running} />
-          )}
-        </div>
-      )}
-      {(sessionHandle || transcript || row.stop) && (
-        <div className="child-work-row__actions">
-          {/* One "open" action: a delegate opens its own session, an engine
-              subagent its read-only transcript (#3163). A child has at most
-              one of the two. */}
-          {(sessionHandle || transcript) && (
-            <Button
-              size="sm"
-              className="tap-target"
-              {...(sessionHandle
-                ? {}
-                : {
-                    'aria-expanded': transcriptOpen,
-                    'aria-controls': transcriptId,
-                  })}
-              onClick={() =>
-                sessionHandle
-                  ? onOpenSession(sessionHandle.threadId)
-                  : setTranscriptOpen((current) => !current)
-              }
-            >
-              {sessionHandle
-                ? 'Open session'
-                : transcriptOpen
-                  ? 'Hide transcript'
-                  : 'View transcript'}
-            </Button>
-          )}
-          {row.stop && (
-            <span
-              title={
-                row.stopEndsParentTurn
-                  ? 'Stop this subagent and the turn that started it'
-                  : undefined
-              }
-            >
-              <ConversationStopControl
-                intent={
-                  isDelegate
-                    ? { kind: 'task', name: row.title }
-                    : { kind: 'turn' }
-                }
-                title={
-                  row.stopEndsParentTurn
-                    ? 'Stop this subagent and the turn that started it'
-                    : undefined
-                }
-                onCancel={stop}
-                stopPending={stopRequested}
-              >
-                Stop
-              </ConversationStopControl>
-            </span>
-          )}
-          {noActiveTask && (
-            <span className="child-work-row__hint" role="status">
-              Nothing to stop yet — try again.
-            </span>
-          )}
-        </div>
-      )}
-      {transcript && transcriptOpen && (
-        <div className="child-work-row__detail">
-          <ChildWorkTranscript
-            id={transcriptId}
-            threadId={item.reporterThreadId}
-            childId={item.childId}
-            running={running}
-            revision={JSON.stringify([item.status, item.progress, item.usage])}
-          />
         </div>
       )}
     </li>

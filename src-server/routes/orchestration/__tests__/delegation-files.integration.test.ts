@@ -626,6 +626,22 @@ describe('CLI delegation files through staging, route and real orchestration', (
     },
   );
 
+  test('refuses valid staged files when a second writer requires a separate worktree', async () => {
+    expect((await post({})).status).toBe(200);
+    const reference = stage();
+
+    const response = await post({ attachmentRefs: [reference] });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'parallel_writer_refused',
+      error: expect.stringContaining('separate worktree'),
+    });
+    expect(adapter.sessions.size).toBe(1);
+    expect(turns).toHaveLength(1);
+    expect(await readdir(workspace)).toEqual([]);
+  });
+
   test('staging refuses a declared size max+1 before issuing upload authority', async () => {
     const response = await fetch(
       `${apiBase}/api/orchestration/attachment-staging/prepare`,

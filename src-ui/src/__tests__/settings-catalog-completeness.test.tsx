@@ -4,12 +4,17 @@ import {
   DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
   DEVICE_SETTINGS_REGISTRY,
 } from '@kontourai/station-contracts/device-settings';
+import { DEVICE_SETUP_SETTINGS_PATH } from '@kontourai/station-contracts/device-toolchain';
 import type {
   TelemetryChoiceCapabilities,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
+import type { StorageReport } from '@kontourai/station-contracts/system-status';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
-import { authenticatedFetch } from '@kontourai/station-sdk';
+import {
+  authenticatedFetch,
+  type CoreUpdateStatus,
+} from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -20,8 +25,9 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
   matchingSettingsRows,
   OPERATOR_ONLY_SECTION_IDS,
@@ -33,6 +39,9 @@ import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
+vi.mock('../views/settings/DeviceHostsPanel', () => ({
+  DeviceHostsPanel: () => null,
+}));
 vi.mock('@kontourai/station-connect', () => ({
   QRDisplay: () => <div />,
   useConnections: () => ({
@@ -55,7 +64,17 @@ vi.mock('@kontourai/station-connect', () => ({
   describeDeviceGrant: () => 'full device access',
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
+let storagePreviewEnabled = false;
 const systemStatusRead = vi.hoisted(() => vi.fn());
+// Host options' workload status. The ordinary case has no cleanup backlog,
+// so the abandoned-workloads block renders nothing unless a test sets one.
+const workloadCleanup = vi.hoisted(() => ({
+  current: { pending: [], abandoned: [], abandonedDropped: 0 } as {
+    pending: unknown[];
+    abandoned: unknown[];
+    abandonedDropped: number;
+  },
+}));
 vi.mock('@kontourai/station-sdk', async () => {
   const { defaultNotificationPreferences } = await import(
     '@kontourai/station-contracts/notification-preferences'
@@ -84,14 +103,32 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
     }),
     usePairedDevicesQuery: () => ({ data: [] }),
-    // ConnectedServerUpdates reads the shared core-update answer (it never
-    // fetches it). No answer yet is the neutral case for the catalog.
-    useCoreUpdateStatusQuery: () => ({ data: undefined }),
+    useAutomationSources: () => ({
+      data: { configurationFingerprint: 'f'.repeat(64), sources: [] },
+    }),
+    useAutomationRules: () => ({
+      data: { configurationFingerprint: 'f'.repeat(64), rules: [] },
+    }),
+    useAutomationEpisodes: () => ({ data: { episodes: [] } }),
+    useAutomationDeliveries: () => ({ data: { deliveries: [], polls: [] } }),
+    // Exercise the catalog with a server that supports staged updates.
+    useCoreUpdateStatusQuery: () => ({
+      data: {
+        installKind: 'archive-service',
+        applyMethod: 'service-update',
+        releaseCheck: 'verified',
+        stagedUpdates: true,
+        updateAvailable: false,
+      } satisfies CoreUpdateStatus,
+    }),
     StationReadOnlyError: class extends Error {},
     // #4402: "New Muse chats" renders only with a Muse engine; the catalog
     // lists it, so this Station has one and every row renders.
     useEngineConnectionsQuery: () => ({
-      data: [{ id: 'muse', config: { engineId: 'muse' } }],
+      data: ['muse', 'opencode', 'acp', 'antigravity'].map((id) => ({
+        id,
+        config: { engineId: id },
+      })),
     }),
     useModelConnectionsQuery: () => ({ data: modelConnections }),
     useModelsQuery: () => ({ data: [] }),
@@ -106,38 +143,52 @@ vi.mock('@kontourai/station-sdk', async () => {
     // the route's answer to a non-operator, which is how the real query reports
     // one (no data, a forbidden error, settled).
     usePluginVisibilityQuery: () =>
-      pluginVisibilityRefused
+      pluginVisibilityStale
         ? {
-            data: undefined,
-            error: new Error('forbidden'),
+            // What the real query reports when a refresh fails after an
+            // earlier success: the last success's data stays, and the failure
+            // sits beside it. `isSuccess` is what says it no longer answers.
+            data: { principals: [] },
+            error: pluginVisibilityStale.error,
+            isSuccess: false,
             isError: true,
             isLoading: false,
             isPending: false,
+            refetch: vi.fn(),
           }
-        : pluginVisibilityFailed
+        : pluginVisibilityRefused
           ? {
-              // A settled failure that is NOT a refusal: what an operator sees
-              // when the one request (the query does not retry) hits a 5xx.
               data: undefined,
-              error: new Error('network down'),
+              error: new Error('forbidden'),
               isError: true,
               isLoading: false,
               isPending: false,
-              refetch: vi.fn(),
             }
-          : {
-              data: {
-                principals: [
-                  {
-                    id: 'human:device:paired',
-                    display: 'Paired device',
-                    revoked: false,
-                    plugins: [],
-                    operator: false,
-                  },
-                ],
+          : pluginVisibilityFailed
+            ? {
+                // A settled failure that is NOT a refusal: what an operator sees
+                // when the one request (the query does not retry) hits a 5xx.
+                data: undefined,
+                error: new Error('network down'),
+                isError: true,
+                isLoading: false,
+                isPending: false,
+                refetch: vi.fn(),
+              }
+            : {
+                isSuccess: true,
+                data: {
+                  principals: [
+                    {
+                      id: 'human:device:paired',
+                      display: 'Paired device',
+                      revoked: false,
+                      plugins: [],
+                      operator: false,
+                    },
+                  ],
+                },
               },
-            },
     usePluginsQuery: () => ({ data: [] }),
     useSetPluginVisibilityMutation: () => ({ mutate: vi.fn(), isError: false }),
     // Discriminates on the refusal, not on "any error": a failure that is not
@@ -250,6 +301,21 @@ vi.mock('@kontourai/station-sdk', async () => {
         isLoading: false,
       };
     },
+    WorkloadBudgetsUnsupportedError: class extends Error {},
+    useWorkloadBudgetsQuery: () => ({
+      isLoading: false,
+      error: null,
+      data: {
+        enforcement: { state: 'ready', platform: 'linux' },
+        hostMemoryBytes: 16 * 1024 ** 3,
+        settings: {},
+        settingsWritable: true,
+        applies: 'new-scopes',
+        activeScopes: 0,
+        cleanup: workloadCleanup.current,
+      },
+      refetch: vi.fn(),
+    }),
     useFeaturePreviewsQuery: () => ({
       isLoading: false,
       error: null,
@@ -260,6 +326,16 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
+        ...(storagePreviewEnabled
+          ? [
+              {
+                id: 'storage-report',
+                label: 'Database storage report',
+                description: 'Show database sizes.',
+                enabled: true,
+              },
+            ]
+          : []),
       ],
       refetch: vi.fn(),
     }),
@@ -302,10 +378,11 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
+let deviceSetupScope: { apiBase: string; authorityKey: string } | null = null;
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   // This catalog fixture has no request-scoped account administration authority.
-  useHostRequestAuthorityScope: () => null,
+  useHostRequestAuthorityScope: () => deviceSetupScope,
 }));
 const updateConfig = vi.fn();
 const INITIAL_CONFIG = { logLevel: 'info', templateVariables: [] };
@@ -474,7 +551,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     featureSettings: deviceFeatureSettings,
     hapticsEnabled: true,
     accentColor: null,
-    developerToolsEnabled: false,
+    developerToolsEnabled,
     // #2144 slice 6 item E: the Confirmations group (in Chat since #2182).
     confirmConversationDelete: true,
     sidebarSections: {
@@ -490,10 +567,12 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     resetDeviceSettings,
   }),
 }));
+let developerToolsEnabled = false;
 let isMobile = false;
 let isDesktop = false;
 let pluginVisibilityRefused = false;
 let pluginVisibilityFailed = false;
+let pluginVisibilityStale: { error: Error } | null = null;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile, isDesktop }),
 }));
@@ -572,11 +651,29 @@ vi.mock('../components/header/ThemeToggle', () => ({
   ThemeToggle: () => <button type="button">theme</button>,
 }));
 vi.mock('../views/settings/CoreUpdateCheck', () => ({
-  CoreUpdateCheck: () => <button type="button">check</button>,
+  CoreUpdateCheck: ({
+    downloadPolicy,
+  }: ComponentProps<typeof CoreUpdateCheck>) => (
+    <>
+      <button type="button">check</button>
+      {downloadPolicy}
+    </>
+  ),
 }));
+
+/**
+ * The save error's own Retry. A settings section that failed to load shows a
+ * Retry of its own on the same page, so the save one is asked for by its alert.
+ */
+const saveRetry = () =>
+  within(screen.getByRole('alert', { name: 'Settings save error' })).getByRole(
+    'button',
+    { name: 'Retry' },
+  );
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
+    storagePreviewEnabled = false;
     telemetryDisclosureRevision = 'settings-revision';
     telemetryAuthorDestination = undefined;
     vi.mocked(authenticatedFetch).mockReset();
@@ -586,6 +683,7 @@ describe('settings catalog completeness', () => {
     isDesktop = false;
     pluginVisibilityRefused = false;
     pluginVisibilityFailed = false;
+    pluginVisibilityStale = null;
     updateConfig.mockReset();
     systemStatusRead.mockClear();
     exerciseModelSelection = false;
@@ -617,6 +715,11 @@ describe('settings catalog completeness', () => {
     resetDeviceSetting.mockClear();
     resetDeviceSettings.mockClear();
     window.history.replaceState({}, '', '/settings?view=overview');
+    workloadCleanup.current = {
+      pending: [],
+      abandoned: [],
+      abandonedDropped: 0,
+    };
   });
 
   async function renderSettings() {
@@ -646,6 +749,63 @@ describe('settings catalog completeness', () => {
       applyServerSnapshot: () => act(() => result.rerender(tree())),
     };
   }
+
+  test('Diagnostics opens a database storage report and shows the store warning', async () => {
+    storagePreviewEnabled = true;
+    window.history.replaceState({}, '', '/settings?view=diagnostics');
+    const report: StorageReport = {
+      sampledAt: 1795000000000,
+      inventoryComplete: true,
+      stores: [
+        {
+          path: 'data/orchestration.sqlite',
+          fileBytes: 3 * 1024 ** 3,
+          walBytes: 4096,
+          growth1DayBytes: 1024 ** 3,
+          growth7DaysBytes: null,
+          warnings: ['size', 'daily_growth'],
+          pages: { count: 786432, size: 4096, freelistCount: 0 },
+          largestTables: [
+            { name: 'orchestration_events', bytes: 4096, rows: 14 },
+          ],
+        },
+      ],
+      largestSessions: [{ sessionId: 'fixture-session', estimatedBytes: 1024 }],
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url).pathname !== '/api/diagnostics/storage')
+        throw new Error(`Unexpected Diagnostics request ${url}`);
+      return Response.json({ success: true, data: report });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await renderSettings();
+      const open = await screen.findByRole('button', {
+        name: 'Storage report',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(open);
+
+      const store = await screen.findByText(
+        /orchestration\.sqlite.*Storage warning/,
+      );
+      fireEvent.click(store);
+      expect(screen.getByText('Database and log exceed 2 GiB.')).toBeTruthy();
+      expect(
+        screen.getByText(
+          'Storage grew by more than 500 MiB since yesterday’s sample.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/orchestration_events.*14 rows/)).toBeTruthy();
+      fireEvent.click(
+        screen.getByText('Largest Sessions by stored event size'),
+      );
+      expect(screen.getByText(/fixture-session/)).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
@@ -712,6 +872,42 @@ describe('settings catalog completeness', () => {
 
     expect(container.querySelector('.settings__skeleton')).toBeTruthy();
     expect(screen.queryByText('Unable to load settings')).toBeNull();
+  });
+
+  test('Host options lists engine workloads Station couldn’t stop, with the budget preview off', async () => {
+    workloadCleanup.current = {
+      pending: [],
+      abandoned: [
+        {
+          unit: 'station-engine-abandoned.scope',
+          attempts: 3,
+          errorKind: 'bus_unavailable',
+          lastError: 'Failed to connect to bus',
+          firstFailedAt: '2026-11-10T11:00:00.000Z',
+          abandonedAt: '2026-11-10T12:00:00.000Z',
+        },
+      ],
+      abandonedDropped: 0,
+    };
+    window.history.replaceState({}, '', '/settings?view=host-runtime');
+    const { container } = await renderSettings();
+    const section = container.querySelector('#section-host-runtime');
+    expect(section).toBeTruthy();
+    const heading = within(section as HTMLElement).getByRole('heading', {
+      name: 'Workloads Station couldn’t stop',
+    });
+    expect(
+      within(heading.closest('section') as HTMLElement).getByText(
+        'station-engine-abandoned.scope',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('Host options adds nothing when no workload is abandoned', async () => {
+    window.history.replaceState({}, '', '/settings?view=host-runtime');
+    const { container } = await renderSettings();
+    expect(container.querySelector('#section-host-runtime')).toBeTruthy();
+    expect(screen.queryByText('Workloads Station couldn’t stop')).toBeNull();
   });
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
@@ -833,6 +1029,8 @@ describe('settings catalog completeness', () => {
       .filter((key) => operator || !OPERATOR_ONLY_SECTION_IDS.has(key))
       // Routes renders only behind the Station routes preview, off here.
       .filter((key) => key !== 'station-routes')
+      // SSH device hosts are hidden for the first release (Developer tools).
+      .filter((key) => key !== 'device-hosts')
       .map((key) => `section-${key}`);
     // The expectation itself must not be empty, or the comparison below is
     // satisfied by an empty page.
@@ -866,7 +1064,13 @@ describe('settings catalog completeness', () => {
     );
     const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.map(
       (key) => idForKey.get(key as string) as string,
-    ).filter((id) => id !== 'surface-trust');
+    ).filter(
+      (id) =>
+        id !== 'surface-trust' &&
+        id !== 'station-routes' &&
+        // Hidden for the first release (Developer tools).
+        id !== 'device-helper-url',
+    );
     expect(expected.filter(Boolean)).toHaveLength(expected.length);
     const domOrder = () =>
       [...container.querySelectorAll('[data-catalog-id]')]
@@ -1075,7 +1279,7 @@ describe('settings catalog completeness', () => {
       'debug',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(saveRetry());
     await waitFor(() => expect(sdk.updateAppLogLevel).toHaveBeenCalledTimes(2));
     expect(updateConfig).not.toHaveBeenCalled();
   });
@@ -1117,7 +1321,7 @@ describe('settings catalog completeness', () => {
       revision: 'revision-2',
       operationId: 'config-edit-00000001',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(saveRetry());
     await waitFor(() => expect(sdk.updateAppLogLevel).toHaveBeenCalledTimes(2));
     expect(updateConfig).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Unsaved changes')).toBeNull();
@@ -1145,7 +1349,7 @@ describe('settings catalog completeness', () => {
     await screen.findByText(
       /Some settings were saved. Unsaved changes are kept here/,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(saveRetry());
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
     expect(sdk.updateAppLogLevel).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Unsaved changes')).toBeNull();
@@ -1303,6 +1507,66 @@ describe('settings catalog completeness', () => {
     );
   });
 
+  describe('Past conversations in Knowledge (knowledgeStores)', () => {
+    test('renders in the My knowledge store card, off by default, and saving writes knowledgeStores', async () => {
+      window.history.replaceState(
+        {},
+        '',
+        '/settings?view=knowledge&highlight=knowledge-conversation-history',
+      );
+      updateConfig.mockResolvedValueOnce(undefined);
+      const { container } = await renderSettings();
+
+      const card = container.querySelector('#section-knowledge');
+      if (!card) throw new Error('Missing the My knowledge store card');
+      const row = card.querySelector(
+        '[data-catalog-id="knowledge-conversation-history"]',
+      );
+      if (!(row instanceof HTMLElement))
+        throw new Error('Missing the past conversations row');
+      const toggle = within(row).getByRole('switch', {
+        name: 'Past conversations in Knowledge',
+      });
+      // Nothing stored: the registry default, off.
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      // Before turning it on, a person sees without opening Details that it
+      // needs a reindex and cannot be undone by turning it off.
+      const visible = row.cloneNode(true) as HTMLElement;
+      for (const details of visible.querySelectorAll('details'))
+        details.remove();
+      expect(visible.textContent).toContain(
+        'Searchable after a Knowledge reindex',
+      );
+      expect(visible.textContent).toContain(
+        'Turning it off later does not remove them',
+      );
+
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
+      expect(updateConfig).toHaveBeenCalledWith({ knowledgeStores: true });
+    });
+
+    test('shows a stored true as on and turning it off saves false', async () => {
+      configSnapshot.config = { ...INITIAL_CONFIG, knowledgeStores: true };
+      window.history.replaceState({}, '', '/settings?view=knowledge');
+      updateConfig.mockResolvedValueOnce(undefined);
+      await renderSettings();
+
+      const toggle = screen.getByRole('switch', {
+        name: 'Past conversations in Knowledge',
+      });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
+      expect(updateConfig).toHaveBeenCalledWith({ knowledgeStores: false });
+    });
+  });
+
   test('imported settings save without transferring first-run progress', async () => {
     configSnapshot.config = {
       ...INITIAL_CONFIG,
@@ -1379,7 +1643,7 @@ describe('settings catalog completeness', () => {
       revision: 'revision-2',
       operationId: 'config-edit-00000001',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(saveRetry());
 
     await waitFor(() =>
       expect(
@@ -1429,7 +1693,8 @@ describe('settings catalog completeness', () => {
   });
 
   test('a save that never settles is released at the deadline with its drafts kept', async () => {
-    vi.useFakeTimers();
+    // Keep JSDOM's rendering/focus interval alive across timer restoration.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     try {
       const sdk = await import('@kontourai/station-sdk/app-config');
       const { SETTINGS_SAVE_DEADLINE_MS } = await import(
@@ -1545,7 +1810,7 @@ describe('settings catalog completeness', () => {
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        container.querySelector('#core-app-updates'),
+        screen.getByRole('combobox', { name: 'Automatic server download' }),
       ),
     );
     expect(window.location.search).toBe('?keep=1&view=system');
@@ -1554,6 +1819,100 @@ describe('settings catalog completeness', () => {
         .querySelector('#core-app-updates')
         ?.classList.contains('settings__highlight-pulse'),
     ).toBe(true);
+  });
+
+  describe('Device hosts needs the operator and Developer tools', () => {
+    const hostsSection = (container: HTMLElement) =>
+      container.querySelector('#section-device-hosts');
+    afterEach(() => {
+      developerToolsEnabled = false;
+    });
+
+    test('is mounted for an operator whose operator read answered, with Developer tools on', async () => {
+      developerToolsEnabled = true;
+      window.history.replaceState({}, '', '/settings?view=device-hosts');
+      const { container } = await renderSettings();
+      await waitFor(() => expect(hostsSection(container)).toBeTruthy());
+    });
+
+    // The page asks for this view by name, so a section that is not mounted is
+    // refused by the page's own rule, not absent because nothing selected it.
+    const mountedHosts = async () => {
+      window.history.replaceState({}, '', '/settings?view=device-hosts');
+      const { container } = await renderSettings();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      return hostsSection(container);
+    };
+
+    test('is not mounted with Developer tools off, whatever the operator read says', async () => {
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    test('is not mounted when the operator read is refused (403)', async () => {
+      developerToolsEnabled = true;
+      pluginVisibilityRefused = true;
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    test('is not mounted when the operator read failed (500); the section that owns the read keeps its Retry', async () => {
+      developerToolsEnabled = true;
+      pluginVisibilityFailed = true;
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    // The same read, answered once and then refreshed into a failure in the
+    // same session: the query keeps the earlier data, so the mount has to ask
+    // whether the read succeeded, not whether it has data.
+    test.each([
+      ['refused (403)', 'forbidden'],
+      ['failed (500)', 'Server error'],
+    ])(
+      'stops being mounted when a refresh of an answered operator read is %s',
+      async (_label, message) => {
+        developerToolsEnabled = true;
+        window.history.replaceState({}, '', '/settings?view=device-hosts');
+        const { container, applyServerSnapshot } = await renderSettings();
+        await waitFor(() => expect(hostsSection(container)).toBeTruthy());
+
+        pluginVisibilityStale = { error: new Error(message) };
+        await applyServerSnapshot();
+
+        await waitFor(() => expect(hostsSection(container)).toBeNull());
+      },
+    );
+  });
+
+  test('the device setup link scrolls to the row with Open device setup', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    deviceSetupScope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'device-setup',
+    };
+    // Device setup is hidden for the first release unless Developer tools are on.
+    developerToolsEnabled = true;
+    try {
+      window.history.replaceState({}, '', DEVICE_SETUP_SETTINGS_PATH);
+      const { SettingsView } = await import('../views/SettingsView');
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <SettingsView onBack={vi.fn()} />
+        </QueryClientProvider>,
+      );
+      const button = await screen.findByRole('button', {
+        name: 'Open device setup',
+      });
+      const row = button.closest('#device-setup');
+      expect(row).not.toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(row));
+      expect(scroll.mock.instances).toContain(row);
+      expect(window.location.search).toBe('?view=browser-devices');
+    } finally {
+      deviceSetupScope = null;
+      developerToolsEnabled = false;
+    }
   });
 
   test('the desktop-only update row deep-links and pulses when desktop', async () => {
@@ -1608,9 +1967,15 @@ describe('settings catalog completeness', () => {
       const target = trayNavigationTarget(destination);
       expect(target?.pathname).toBe('/settings');
       navigationStore.navigate(target!.pathname, target!.params);
-      await waitFor(() =>
-        expect(document.activeElement).toBe(container.querySelector(`#${id}`)),
-      );
+      await waitFor(() => {
+        const target =
+          destination === 'serverUpdates'
+            ? screen.getByRole('combobox', {
+                name: 'Automatic server download',
+              })
+            : container.querySelector(`#${id}`);
+        expect(document.activeElement).toBe(target);
+      });
       expect(
         container
           .querySelector(`#${id}`)
@@ -2085,7 +2450,8 @@ describe('settings catalog completeness', () => {
   });
 
   test('keeps a cold target timeout visible while Settings is still loading', async () => {
-    vi.useFakeTimers();
+    // Keep JSDOM's rendering/focus interval alive across timer restoration.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     try {
       configSnapshot = { config: null, dataUpdatedAt: 0 };
       window.history.replaceState(
@@ -2094,6 +2460,12 @@ describe('settings catalog completeness', () => {
         '/settings?view=system&highlight=log-level',
       );
       const { container } = await renderSettings();
+      // Let the mounted target observer register its timeout on a real frame.
+      await act(async () => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+      });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_100);
       });
@@ -2170,6 +2542,31 @@ describe('settings catalog completeness', () => {
       });
     });
 
+    // A required setting is outside the reset plan, so "every setting uses
+    // its default" would be false while it still holds a stored value.
+    test('an empty plan says only the clearable settings are at their defaults', async () => {
+      configProvenance = { defaultModel: { source: 'file' } };
+      await renderSettings();
+
+      expect(
+        screen.getByText(
+          'Restores most Station settings to their defaults. Device settings are kept.',
+        ),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Reset Station settings' }),
+      );
+      expect(
+        screen.getByText(
+          'Nothing to reset. The settings a reset can clear already use their defaults.',
+        ),
+      ).toBeTruthy();
+      expect(
+        (screen.getByRole('button', { name: 'Reset' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+    });
+
     test('is refused while the form holds an unsaved draft', async () => {
       // A reset writes what the SERVER stores; the draft is not part of it,
       // so a Save afterwards would re-store the very values just cleared.
@@ -2186,9 +2583,7 @@ describe('settings catalog completeness', () => {
       }) as HTMLButtonElement;
       expect(reset.disabled).toBe(true);
       expect(
-        screen.getByText(
-          'Save or discard your unsaved changes first. Discard is always available.',
-        ),
+        screen.getByText('Save or discard your changes first.'),
       ).toBeTruthy();
       fireEvent.click(reset);
       expect(updateConfig).not.toHaveBeenCalled();
@@ -2441,102 +2836,52 @@ describe('settings catalog completeness', () => {
     expect(persisted).toEqual({ kontour: 'lite', operator: 'off' });
   });
 
-  test.each([true, false])(
-    'viewing Privacy records nothing; Save records only a visible combined notice (visible %s)',
-    async (noticeVisible) => {
+  test.each([
+    { label: 'Operator telemetry', publisher: 'operator' },
+    { label: 'fixture telemetry', publisher: 'publisher:fixture' },
+  ])(
+    'viewing Privacy writes nothing; Save submits only the changed choice for $publisher',
+    async ({ label, publisher }) => {
       window.history.replaceState({}, '', '/settings?view=telemetry');
       configSnapshot = {
         config: {
           ...INITIAL_CONFIG,
           telemetryTier: {
-            kontour: 'lite',
-            operator: 'lite',
+            kontour: 'off',
+            operator: 'off',
             'publisher:fixture': 'off',
           },
         },
         dataUpdatedAt: 1,
       };
-      const original = vi.mocked(authenticatedFetch).getMockImplementation()!;
-      vi.mocked(authenticatedFetch).mockImplementation(async (...args) =>
-        String(args[0]).endsWith('/lite-notices')
-          ? new Response(JSON.stringify({ success: true }), { status: 200 })
-          : original(...args),
-      );
-      const rect = vi
-        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-        .mockImplementation(function (this: HTMLElement) {
-          const clipped =
-            !noticeVisible &&
-            (this.getAttribute('aria-label') === 'Usage sharing choices' ||
-              (this.classList.contains('telemetry-publisher') &&
-                !this.textContent?.includes('fixture telemetry')));
-          return {
-            top: clipped ? -400 : 100,
-            bottom: clipped ? -200 : 300,
-            height: 200,
-            left: 0,
-            right: 390,
-            width: 390,
-            x: 0,
-            y: 100,
-            toJSON: () => ({}),
-          };
-        });
-      const view = await renderSettings();
-      const notices = () =>
+      await renderSettings();
+      fireEvent.click(screen.getByText('Advanced', { selector: 'summary' }));
+      const choice = screen.getByRole('combobox', {
+        name: label,
+      });
+      const telemetryPosts = () =>
         vi
           .mocked(authenticatedFetch)
-          .mock.calls.filter(([url]) => String(url).endsWith('/lite-notices'));
-      try {
-        fireEvent.click(screen.getByText('Advanced', { selector: 'summary' }));
-        await act(async () => {
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          .mock.calls.filter(
+            ([url, init]) =>
+              String(url).includes('/api/usage-telemetry/') &&
+              init?.method === 'POST',
           );
-        });
-        expect(notices()).toHaveLength(0);
-        if (noticeVisible) {
-          for (const name of ['Kontour telemetry', 'Operator telemetry']) {
-            fireEvent.change(screen.getByRole('combobox', { name }), {
-              target: { value: 'off' },
-            });
-            fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-          }
-        } else {
-          fireEvent.change(
-            screen.getByRole('combobox', { name: 'fixture telemetry' }),
-            {
-              target: { value: 'lite' },
-            },
-          );
-        }
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        await waitFor(() =>
-          expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
-        );
-        expect(notices()).toHaveLength(noticeVisible ? 2 : 0);
-        expect(updateConfig.mock.calls.map(([patch]) => patch)).toEqual(
-          noticeVisible
-            ? [
-                { telemetryTier: { kontour: 'off' } },
-                { telemetryTier: { operator: 'off' } },
-              ]
-            : [{ telemetryTier: { 'publisher:fixture': 'lite' } }],
-        );
-        if (noticeVisible) {
-          const firstNotice = vi
-            .mocked(authenticatedFetch)
-            .mock.calls.findIndex(([url]) =>
-              String(url).endsWith('/lite-notices'),
-            );
-          expect(updateConfig.mock.invocationCallOrder.at(-1)).toBeLessThan(
-            vi.mocked(authenticatedFetch).mock.invocationCallOrder[firstNotice],
-          );
-        }
-      } finally {
-        view.unmount();
-        rect.mockRestore();
-      }
+      expect((choice as HTMLSelectElement).value).toBe('off');
+      expect(updateConfig).not.toHaveBeenCalled();
+      expect(telemetryPosts()).toEqual([]);
+
+      fireEvent.change(choice, { target: { value: 'lite' } });
+      expect(updateConfig).not.toHaveBeenCalled();
+      expect(telemetryPosts()).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
+      );
+      expect(updateConfig.mock.calls).toEqual([
+        [{ telemetryTier: { [publisher]: 'lite' } }],
+      ]);
+      expect(telemetryPosts()).toEqual([]);
     },
   );
 
@@ -3070,7 +3415,7 @@ describe('settings catalog completeness', () => {
         noData: true,
         disabled: [false, true, true],
         limit:
-          'Sharing options could not be loaded. You can try turning sharing off, or try again. Try again',
+          'Sharing options could not be loaded. You can try turning sharing off, or try again. Retry loading',
       },
       {
         // An older host already answered without capabilities; a failed
@@ -3183,7 +3528,7 @@ describe('settings catalog completeness', () => {
       },
     );
 
-    test('after a failed main read, Try again re-reads the disclosure', async () => {
+    test('after a failed main read, Retry loading re-reads the disclosure', async () => {
       telemetryEndpointConfigured = undefined;
       telemetryDisclosureIsError = true;
       telemetryDisclosureReadError = true;
@@ -3192,7 +3537,7 @@ describe('settings catalog completeness', () => {
       invalidateQuery.mockClear();
       fireEvent.click(
         within(screen.getByTestId('usage-sharing-limit')).getByRole('button', {
-          name: 'Try again',
+          name: 'Retry loading',
         }),
       );
       expect(invalidateQuery).toHaveBeenCalledWith([
@@ -3413,7 +3758,7 @@ describe('settings catalog completeness', () => {
       });
     }
 
-    test('choosing a project model edits only that project and preserves its model connection', async () => {
+    test('choosing a project model edits only that project and preserves its provider', async () => {
       exerciseModelSelection = true;
       configSnapshot.config = {
         ...INITIAL_CONFIG,
@@ -3629,7 +3974,7 @@ describe('settings catalog completeness', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Reset Station settings' }),
       );
-      const dialog = screen.getByRole('dialog');
+      const dialog = screen.getByRole('alertdialog');
       expect(dialog.textContent).not.toContain(WORKSPACE_ROW);
       fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 

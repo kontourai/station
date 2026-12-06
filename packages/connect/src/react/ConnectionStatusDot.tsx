@@ -12,13 +12,14 @@ const COLOR: Record<ConnectionIndicatorState, string> = {
   // waiting for you. The colour is the *last* channel it is distinguished by
   // — see the shape below.
   'needs-credential': '#f59e0b',
-  // station#4512 — also amber: neither is a broken host either. A pending
-  // approval is the ordinary shape of "still waiting" (never a failure to
-  // explain, per `ConnectionFailureReason`'s own `awaiting-approval` doc);
-  // an identity mismatch is a host that answered but changed underneath the
-  // connection, not one that stopped answering.
-  'awaiting-approval': '#f59e0b',
+  // station#4512 — an identity mismatch is a host that answered but changed
+  // underneath the connection, not one that stopped answering, so it is
+  // amber too.
   'needs-repair': '#f59e0b',
+  // A pending approval is the ordinary shape of "still waiting" (never a
+  // failure to explain, per `ConnectionFailureReason`'s own
+  // `awaiting-approval` doc): information, not a warning, so blue.
+  'awaiting-approval': '#3b82f6',
   // station#2327 — the "still trying" yellow, not the error red: the Station
   // is answering, just slowly, and nothing here needs the reader.
   busy: '#eab308',

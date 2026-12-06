@@ -4,7 +4,7 @@ import { expect, type Locator } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { test } from './helpers/fixture-audit';
-import { dismissSetupLauncher, seedActiveChats } from './helpers/orchestration';
+import { seedActiveChats } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
 const json = (data: unknown) => ({
@@ -255,7 +255,6 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
   );
 
   await page.goto('/?dock=open&maximize=true&chat=restore-chat');
-  await dismissSetupLauncher(page);
   const restoreAnswer = page
     .locator('[id="transcript-message-turn-29-started%3Aassistant"]')
     .locator('.message-row');
@@ -411,7 +410,6 @@ test('conversation timeline crosses execution history, preserves the live draft,
   );
 
   await page.goto('/?dock=open&maximize=true&chat=conversation-timeline');
-  await dismissSetupLauncher(page);
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   await composer.fill('Keep this live draft');
   const liveTranscript = page.getByRole('log', {
@@ -592,7 +590,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
     .selectOption('older-execution');
   await page.getByRole('button', { name: 'Fork from here…' }).click();
   await expect(
-    page.getByRole('region', { name: 'Fork from here' }),
+    page.getByRole('dialog', { name: 'Fork from here' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cancel fork' }).click();
   await expect(composer).toHaveValue('Keep this live draft');

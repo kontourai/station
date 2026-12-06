@@ -1,0 +1,9 @@
+{
+  "revision": "50e6de86657a1c8faa50c5c01b3af4aec70cf5fc",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Compared the agent list route and first-run picker callers. The new explicit runtime source forwards the existing authority-scoped history cursor; the default compatibility inventory and picker window are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the agent list route and first-run picker callers. The new explicit runtime source forwards the existing authority-scoped history cursor; the default compatibility inventory and picker window are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

@@ -145,6 +145,31 @@ describe('PUT /config/app with a managed policy', () => {
     });
   });
 
+  test('a locked Station name is refused as managed, not as an operator question, and the stored name stays', async () => {
+    const s = await station({ stationName: 'Studio Mac' });
+    installManagedAppSettings(
+      policy({ stationName: { value: 'Acme Station', locked: true } }),
+    );
+    const before = s.raw();
+    const response = await s.routes.request(
+      '/config/app',
+      put({ stationName: 'Renamed' }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      success: false,
+      code: 'managed_setting_locked',
+      key: 'stationName',
+      error: DENIAL,
+    });
+    expect(s.raw()).toBe(before);
+    // Readers see the policy's name, never the one in the user's file.
+    const read = await s.routes.request('/config/app');
+    const body = (await read.json()) as ConfigBody;
+    expect(body.data.stationName).toBe('Acme Station');
+    expect(s.stored().stationName).toBe('Studio Mac');
+  });
+
   test('a managed default stays changeable', async () => {
     const s = await station({});
     installManagedAppSettings(

@@ -258,7 +258,7 @@ export function ComputersSection() {
           <Empty
             variant="compact"
             label="No other computers yet"
-            description="Add a computer to pair a device, reach another Station, or run work over SSH."
+            description="Add a computer to connect a device, reach another Station, or run work over SSH."
           />
         ) : (
           rows.map((row) => {
@@ -405,7 +405,8 @@ export function ComputersSection() {
             ? `${removeTarget.name} will be disconnected and removed from this Station. Your SSH configuration and remote files are not changed.`
             : ''
         }
-        confirmLabel={remove.isPending ? 'Removing…' : 'Remove'}
+        confirmLabel="Remove"
+        pending={remove.isPending}
         onConfirm={confirmRemove}
         onCancel={() => setRemoveTarget(null)}
         variant="danger"

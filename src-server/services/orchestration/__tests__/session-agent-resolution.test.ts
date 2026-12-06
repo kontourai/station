@@ -847,6 +847,30 @@ describe('createSessionAgentResolver', () => {
     });
   });
 
+  test('an opencode session gets the same tool servers an acp session does (both transports deliver them)', async () => {
+    const toolDef: ToolDef = {
+      id: 'station-control',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'node',
+      args: [builtinStationControlServerPath()],
+      env: { STATION_API_BASE: 'http://127.0.0.1:3141' },
+    };
+    const resolver = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({ tools: { mcpServers: ['station-control'] } }),
+      resolveToolServer: async (id) =>
+        id === 'station-control' ? toolDef : null,
+      resolveSkillDir: async () => null,
+    });
+    const acp = await resolver(baseInput({ provider: 'acp' }));
+    const opencode = await resolver(baseInput({ provider: 'opencode' }));
+    expect(opencode.agent?.toolServers).toEqual(acp.agent?.toolServers);
+    expect(opencode.agent?.toolServers?.map((server) => server.id)).toEqual([
+      'station-control',
+    ]);
+  });
+
   test('SECURITY station#1684: a same-id impostor of station-control is still rejected for acp (isBuiltinStationControl gate, not a bare id match)', async () => {
     const impostor: ToolDef = {
       id: 'station-control',
@@ -1177,7 +1201,7 @@ describe('createSessionAgentResolver', () => {
   test("resolves a real agent's authored non-empty prompt into input.agent.systemPrompt for a claude session (delivered report, source agent)", async () => {
     const resolver = createSessionAgentResolver({
       loadAgentSpec: async () =>
-        agentSpec({ prompt: 'You are a specialized writing assistant.' }),
+        agentSpec({ prompt: 'You are a writing assistant for {{project}}.' }),
       resolveToolServer: async () => null,
       resolveSkillDir: async () => null,
     });
@@ -1185,7 +1209,7 @@ describe('createSessionAgentResolver', () => {
     const result = await resolver(baseInput({ provider: 'claude' }));
 
     expect(result.agent?.systemPrompt).toBe(
-      'You are a specialized writing assistant.',
+      'You are a writing assistant for {{project}}.',
     );
     const report = result.metadata?.[
       SESSION_CAPABILITY_DELIVERY_METADATA_KEY
@@ -1567,8 +1591,9 @@ describe('Station orchestration instructions (resolution receipt)', () => {
   function resolverFor(
     spec: Partial<AgentSpec>,
     options: {
-      enabled?: () => boolean;
       codexBound?: () => boolean;
+      families?: () => Promise<boolean>;
+      isCoordinatorSession?: () => boolean;
     } = {},
   ) {
     const { selfIntegration } = createRuntimeSelfIntegration();
@@ -1585,8 +1610,9 @@ describe('Station orchestration instructions (resolution receipt)', () => {
             } as ToolDef)
           : null,
       resolveSkillDir: async () => null,
-      stationInstructionsEnabled: options.enabled ?? (() => true),
       codexBoundToolsEnabled: options.codexBound,
+      codexToolFamiliesAdmitted: options.families,
+      isCoordinatorSession: options.isCoordinatorSession,
     });
   }
 
@@ -1613,10 +1639,34 @@ describe('Station orchestration instructions (resolution receipt)', () => {
       ).has('device_open'),
       delegated: false,
       harness: provider,
-      toolSearch: provider === 'claude',
+      // The default spec names no `mcpLoading`, so Station does not turn
+      // Claude's tool search on and says nothing about loading.
+      toolSearch: false,
       progressiveFamilies: false,
     });
   }
+
+  test.each([
+    [undefined, false],
+    ['on-demand', true],
+    ['always', false],
+  ] as const)(
+    'Claude with mcpLoading %s: the on-demand loading line is %s, matching what the adapter sets',
+    async (mcpLoading, says) => {
+      const result = await resolverFor({
+        prompt: 'Authored.',
+        tools: {
+          mcpServers: ['station-control'],
+          ...(mcpLoading ? { mcpLoading } : {}),
+        },
+      })(baseInput({ provider: 'claude' }));
+      expect(result.agent?.toolServerLoading).toBe(mcpLoading);
+      const text = result.agent?.stationInstructions ?? '';
+      expect(text.length).toBeGreaterThan(0);
+      expect(text.includes('Station tools load on demand')).toBe(says);
+      expect(text.includes('ToolSearch')).toBe(says);
+    },
+  );
 
   test('Claude with an authored prompt appends: definition.stationInstructions plus a system-prompt-append receipt', async () => {
     const result = await resolverFor({ prompt: 'Authored.' })(
@@ -1635,6 +1685,7 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receipt.sections.length).toBeGreaterThan(0);
     expect(receipt.sections).toEqual(composed?.sections.map((s) => s.id));
     expect(receipt.firstTurnText).toBeUndefined();
+    expect(receipt.appendText).toBe(result.agent?.stationInstructions);
     // The authored prompt's own receipt is untouched: never reads as Agent text.
     expect(
       (result.metadata as Record<string, any>)[
@@ -1697,7 +1748,7 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receipt.firstTurnText).toContain(composedFor('codex')?.text);
   });
 
-  test('Codex with both previews on names the device tools its bound channel offers; device preview off names none', async () => {
+  test('Codex with the bound tools preview on names the device tools its bound channel offers; device preview off names none', async () => {
     const on = receiptOf(
       await resolverFor(
         { prompt: '' },
@@ -1717,6 +1768,82 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(off.firstTurnText).not.toContain('device_open');
   });
 
+  test('Codex on the bound catalog is told the bound tools it is offered; on the header channel, only delegated ones', async () => {
+    const bound = receiptOf(
+      await resolverFor(
+        { prompt: '' },
+        { codexBound: () => true },
+      )(baseInput({ provider: 'codex' })),
+    );
+    // Both channels expose local target discovery.
+    expect(
+      effectiveStationControlTools({}, catalog(), 'delegated-custody').has(
+        'list_delegation_targets',
+      ),
+    ).toBe(true);
+    expect(bound.firstTurnText).toContain('`list_delegation_targets`');
+    const header = receiptOf(
+      await resolverFor(
+        { prompt: '' },
+        { codexBound: () => false },
+      )(baseInput({ provider: 'codex' })),
+    );
+    expect(header.firstTurnText).toContain('`list_delegation_targets`');
+    expect(header.firstTurnText).toContain('`list_agents`');
+  });
+
+  test('only an admitted Codex header-token Session is told to load tool families', async () => {
+    const families = 'list_tool_families';
+    const textFor = async (
+      provider: 'claude' | 'codex' | 'acp',
+      codexBound: boolean,
+      admitted: boolean,
+    ) =>
+      receiptOf(
+        await resolverFor(
+          { prompt: '' },
+          {
+            codexBound: () => codexBound,
+            families: async () => admitted,
+          },
+        )(baseInput({ provider })),
+      )?.firstTurnText ?? '';
+    // The header channel is HTTP station-control, where families exist.
+    expect(await textFor('codex', false, true)).toContain(families);
+    // Not admitted (preview off, or an unqualified Codex version).
+    expect(await textFor('codex', false, false)).not.toContain(families);
+    // The bound catalog is served without disclosure.
+    expect(await textFor('codex', true, true)).not.toContain(families);
+    // Claude keeps native tool search; ACP engines are unqualified.
+    expect(await textFor('claude', false, true)).not.toContain(families);
+    expect(await textFor('acp', false, true)).toContain('delegate_task');
+    expect(await textFor('acp', false, true)).not.toContain(families);
+  });
+
+  test.each([
+    ['coordinator Session', 'my-agent', true],
+    ['reserved Station Agent', 'station', false],
+  ] as const)(
+    '%s respects the Agent opt-out while retaining Station Control',
+    async (_role, agentSlug, coordinator) => {
+      const result = await resolverFor(
+        {
+          prompt: 'Authored.',
+          tools: { mcpServers: [], stationInstructions: false },
+        },
+        { isCoordinatorSession: () => coordinator },
+      )(baseInput({ provider: 'claude', metadata: { agentSlug } }));
+      expect(result.agent?.toolServers?.map(({ id }) => id)).toContain(
+        'station-control',
+      );
+      expect(result.agent?.stationInstructions).toBeUndefined();
+      expect(receiptOf(result)).toMatchObject({
+        channel: 'none',
+        reason: 'agent-disabled',
+      });
+    },
+  );
+
   test('no station-control means no receipt and no stationInstructions', async () => {
     const result = await resolverFor({
       prompt: 'Authored.',
@@ -1734,49 +1861,28 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receiptOf(result)).toBeUndefined();
   });
 
-  test('preview off stamps nothing at all, and is read at each resolution', async () => {
-    let on = false;
-    const resolver = resolverFor(
-      { prompt: 'Authored.' },
-      { enabled: () => on },
+  test('OpenCode records the missing guidance assurance even with Station Control configured', async () => {
+    const result = await resolverFor({ prompt: 'Authored.' })(
+      baseInput({ provider: 'opencode' }),
     );
-    for (const provider of ['claude', 'codex'] as const) {
-      const off = await resolver(baseInput({ provider }));
-      expect(receiptOf(off)).toBeUndefined();
-      expect(off.agent?.stationInstructions).toBeUndefined();
-    }
-    on = true;
-    expect(
-      receiptOf(await resolver(baseInput({ provider: 'codex' }))),
-    ).toBeDefined();
-    on = false;
-    expect(
-      receiptOf(await resolver(baseInput({ provider: 'codex' }))),
-    ).toBeUndefined();
-    // An absent selector is off as well.
-    const { selfIntegration } = createRuntimeSelfIntegration();
-    const unwired = createSessionAgentResolver({
-      loadAgentSpec: async () =>
-        agentSpec({ prompt: 'x', tools: { mcpServers: ['station-control'] } }),
-      resolveToolServer: async () =>
-        ({
-          ...selfIntegration,
-          command: 'node',
-          args: [builtinStationControlServerPath()],
-          env: { STATION_PORT: '7777' },
-        }) as ToolDef,
-      resolveSkillDir: async () => null,
+    expect(result.agent?.toolServers?.map(({ id }) => id)).toContain(
+      'station-control',
+    );
+    expect(result.agent?.stationInstructions).toBeUndefined();
+    expect(receiptOf(result)).toEqual({
+      version: 1,
+      sections: [],
+      bytes: 0,
+      channel: 'none',
+      delivered: false,
+      reason: 'opencode-assurance-unavailable',
     });
-    expect(
-      receiptOf(await unwired(baseInput({ provider: 'codex' }))),
-    ).toBeUndefined();
   });
 
-  test('a resumed engine thread is stamped with no first-turn text', async () => {
+  test('an engine without a fresh-session fallback prepares no guidance on resume', async () => {
     const resume = { resumeCursor: { nativeSession: 'x' } };
     for (const [provider, prompt] of [
       ['codex', 'Authored.'],
-      ['acp', 'Authored.'],
       ['claude', ''],
     ] as const) {
       const result = await resolverFor({ prompt })(

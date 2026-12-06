@@ -42,7 +42,7 @@
       "concern": "inbox",
       "file": "src-ui/src/components/chat-dock/useInboxPanelController.ts",
       "symbol": "useInboxPanelController",
-      "reason": "Shared activation currency, filtering and Inbox actions for both shells."
+      "reason": "Shared activation currency, filtering and Chat list actions for both shells."
     },
     {
       "concern": "failure",
@@ -109,6 +109,11 @@
       "reason": "P2.1 attached conversation and read-only continuation adapter."
     },
     {
+      "file": "src-ui/src/components/remote-session/RemoteSessionReader.tsx",
+      "requires": ["body", "failure"],
+      "reason": "Read-only history of a session on a connected SSH environment's Station; the shell resolves this Station as the owning connection."
+    },
+    {
       "file": "src-ui/src/components/chat/ChildWorkInstructionPanel.tsx",
       "requires": ["delivery"],
       "reason": "Child instruction protocol retains its exact child/turn form and consumes shared delivery actions."
@@ -167,11 +172,6 @@
       "file": "src-ui/src/components/chat-dock/MobileInboxPanel.tsx",
       "requires": ["inbox"],
       "reason": "P2.4 mobile Inbox adapter."
-    },
-    {
-      "file": "src-ui/src/views/SessionsView.tsx",
-      "requires": ["stop"],
-      "reason": "P2.1/P2.2 Activity work controls."
     },
     {
       "file": "src-ui/src/components/acp-connections/ACPChatPanel.tsx",
@@ -245,7 +245,9 @@
     "src-ui/src/hooks/orchestration/approvalHandlers.ts",
     "src-ui/src/components/conversation/ConversationReader.tsx",
     "src-ui/src/components/conversation/useRecordConversationController.ts",
-    "src-ui/src/components/conversation/task-conversation-actions.ts"
+    "src-ui/src/components/conversation/task-conversation-actions.ts",
+    "src-ui/src/workspace-panes/agents/ChildWorkTranscript.tsx",
+    "src-ui/src/components/chat-dock/ChildChatNavigation.tsx"
   ],
   "contracts": [
     {
@@ -567,13 +569,6 @@
       "reason": "DeviceCodeLoginRefusal carries locally authored protocol refusal copy; unknown outcomes keep the sign-in recovery warning."
     },
     {
-      "file": "src-ui/src/views/SessionsView.tsx",
-      "rule": "G1",
-      "symbols": ["useAgents"],
-      "fingerprints": ["11197e6de9c1b1f756f5", "11165bb14189ab6ab359"],
-      "reason": "Host Activity inventory shell; individual conversations mount the resolved record boundary."
-    },
-    {
       "file": "src-ui/src/views/SettingsView.tsx",
       "rule": "G3",
       "symbols": ["raw failure sink"],
@@ -780,14 +775,6 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/first-run/FirstRunHomeChapter.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/components/first-run/first-run-engines.ts",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
       "file": "src-ui/src/components/flow/FlowRunConsole.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
@@ -900,6 +887,10 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
+      "file": "src-ui/src/hooks/useRoomAttachments.ts",
+      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
+    },
+    {
       "file": "src-ui/src/hooks/useSessionManagementMenu.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
@@ -909,10 +900,6 @@
     },
     {
       "file": "src-ui/src/hooks/useSlashCommandHandler.ts",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/hooks/useTaskRoomAttachments.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -980,14 +967,6 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/views/RegistryView.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/views/SessionsView.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
       "file": "src-ui/src/views/SkillsView.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
@@ -1034,6 +1013,10 @@
     {
       "file": "src-ui/src/views/plugin-management/WorkspaceHomeRoleSection.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
+    },
+    {
+      "file": "src-ui/src/views/plugin-management/usePluginCatalogInstall.tsx",
+      "reason": "The catalogue install flow the Registry page and Apps › Discover share reports a failed activation refresh through the shared translator."
     },
     {
       "file": "src-ui/src/views/plugin-management/useStartPluginFlow.ts",
@@ -1117,10 +1100,6 @@
     },
     {
       "file": "src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/workspace-panes/RegionActivityReviewPane.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {

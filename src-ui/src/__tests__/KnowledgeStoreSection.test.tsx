@@ -146,6 +146,62 @@ describe('KnowledgeStoreSection', () => {
     expect(screen.getByText('Personal knowledge is off')).toBeTruthy();
     expect(screen.queryByText('/private-memory')).toBeNull();
   });
+  // Past conversations in Knowledge registers this root at startup. It is
+  // personal-scoped, read-only and cannot be removed, so it must never stand
+  // in for the store a person creates.
+  const conversationRoot = {
+    id: 'root:conversations',
+    scope: { kind: 'personal' as const },
+    adapterId: 'conversation-store',
+    storeRoot: '/home/data/orchestration.sqlite',
+    displayName: 'Conversation history',
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+
+  test('does not present the conversation history root as the personal store', () => {
+    rootsQueryResult.data = [conversationRoot];
+    render(<KnowledgeStoreSection />);
+    expect(screen.getByText('Personal knowledge is off')).toBeTruthy();
+    expect(screen.queryByText('/home/data/orchestration.sqlite')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create recommended store' }),
+    );
+    expect(createRootMutate).toHaveBeenCalledWith({
+      scope: { kind: 'personal' },
+      adapterId: 'kit-default-store',
+    });
+  });
+
+  test('shows the first ordinary personal store when multiple roots are registered', () => {
+    rootsQueryResult.data = [
+      conversationRoot,
+      {
+        id: 'root:personal',
+        scope: { kind: 'personal' },
+        adapterId: 'kit-default-store',
+        storeRoot: '/home/knowledge/personal',
+        displayName: 'Personal knowledge',
+        createdAt: '2026-01-02T00:00:00Z',
+      },
+      {
+        id: 'root:personal:2',
+        scope: { kind: 'personal' },
+        adapterId: 'kit-obsidian-store',
+        storeRoot: '/home/knowledge/other',
+        displayName: 'Other personal store',
+        createdAt: '2026-01-03T00:00:00Z',
+      },
+    ];
+    render(<KnowledgeStoreSection />);
+    expect(screen.getByText(/Personal knowledge is on/)).toBeTruthy();
+    expect(screen.getByText('/home/knowledge/personal')).toBeTruthy();
+    expect(screen.queryByText('/home/data/orchestration.sqlite')).toBeNull();
+    expect(screen.queryByText('/home/knowledge/other')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Create recommended store' }),
+    ).toBeNull();
+  });
+
   beforeEach(() => {
     createRootMutate.mockReset();
     validateRootMutateAsync.mockReset();
@@ -348,7 +404,7 @@ describe('KnowledgeStoreSection', () => {
 
   // archive#settings-revamp 1.
   describe('unsaved-guard wiring for the "Open Knowledge infrastructure" cross-link', () => {
-    test('navigates to /connections/knowledge when the page is not dirty', () => {
+    test('navigates to /customize/knowledge when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
@@ -357,8 +413,8 @@ describe('KnowledgeStoreSection', () => {
         screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
       );
 
-      expect(navigateMock).toHaveBeenCalledWith('/connections/knowledge');
-      expect(window.location.pathname).toBe('/connections/knowledge');
+      expect(navigateMock).toHaveBeenCalledWith('/customize/knowledge');
+      expect(window.location.pathname).toBe('/customize/knowledge');
       expect(screen.queryByText('Unsaved Changes')).toBeNull();
     });
 

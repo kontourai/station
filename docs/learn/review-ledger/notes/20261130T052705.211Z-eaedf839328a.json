@@ -1,0 +1,7 @@
+{
+  "revision": "2e2e7fd270dfd7d23ae9bb223bd399c632508df5",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed fixture-fidelity, engine identity, unknown-request audit, ordinary-user-action, profiling and mutation guidance against tests/task-first-home.spec.ts and helpers/task-first-home.ts at 2e2e7fd27. Native fixture receipt/open/history use station-agent with the same shared model; completion events match it; GET/PATCH preferences retain typed values; explicit Show Chat reaches the dock and exact provider filter avoids ambiguous matches. No force-click, timeout expansion, assertion removal or live-provider claim. The guide remains accurate; frozen qualification and fault-injection outcomes must be reported independently. No prose change needed.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

@@ -7,10 +7,7 @@
  * Uses page.route to mock API responses for isolation from backend state.
  */
 import { expect, type Page, test } from '@playwright/test';
-import {
-  CODING_STARTER_CATALOG,
-  ORGANIZATION_LAYOUT_CATALOG,
-} from './fixtures/project-layout-catalog';
+import { CODING_STARTER_CATALOG } from './fixtures/project-layout-catalog';
 import {
   chatDockShell,
   documentFitsViewportWidth,
@@ -277,14 +274,16 @@ function alphaProjectButton(page: Page) {
   return page.getByRole('button', { name: 'Alpha', exact: true });
 }
 
+/** Opens the Customize page from the sidebar and returns its item list. */
 async function openCustomize(page: Page) {
   await page
     .getByRole('navigation', { name: 'Primary navigation' })
     .getByRole('button', { name: 'Customize', exact: true })
     .click();
-  const chooser = page.getByRole('dialog', { name: 'Customize' });
-  await expect(chooser).toBeVisible();
-  return chooser;
+  await expect(page).toHaveURL(/\/customize$/);
+  const list = page.getByRole('navigation', { name: 'Customize' });
+  await expect(list).toBeVisible();
+  return list;
 }
 
 test.describe('Project Sidebar', () => {
@@ -316,19 +315,17 @@ test.describe('Project Sidebar', () => {
         navigation.getByRole('button', { name: gone, exact: true }),
       ).toHaveCount(0);
     }
-    // …and the configuration destinations are behind Customize. Connections is
-    // listed as 'Engines & Models' (#2144 decision 7): the row names what a
-    // reader is looking for and opens the hub at that tab.
+    // …and the configuration destinations are items on the Customize page.
+    // Connections is not one of them: its parts are.
     const sections = await openCustomize(page);
+    for (const item of ['Agents', 'Skills', 'Engines', 'Providers', 'Tools']) {
+      await expect(
+        sections.getByRole('link', { name: new RegExp(`^${item}\\b`) }),
+      ).toBeVisible();
+    }
     await expect(
-      sections.getByRole('link', { name: 'Agents', exact: true }),
-    ).toBeVisible();
-    await expect(
-      sections.getByRole('link', {
-        name: 'Engines & Models',
-        exact: true,
-      }),
-    ).toBeVisible();
+      sections.getByRole('link', { name: /^Connections/ }),
+    ).toHaveCount(0);
   });
 
   test('the fullscreen chat layout publishes no dock-slot clearance', async ({
@@ -597,75 +594,46 @@ test.describe('Project Navigation', () => {
   test('new project form renders', async ({ page }) => {
     await page.getByRole('button', { name: /New Project/ }).click();
     await expect(page).toHaveURL(/\/projects\/new/);
-    await expect(page.getByPlaceholder('My Project')).toBeVisible({
+    await expect(page.locator('#new-project-name')).toBeVisible({
       timeout: 5000,
     });
     await expect(
-      page.getByRole('button', { name: 'Create', exact: true }),
+      page.getByRole('button', { name: 'Create project', exact: true }),
     ).toBeVisible();
   });
 
-  test('layout browser preserves the draft, supports back and close, and restores focus', async ({
+  test('switching the source keeps the typed name and folder', async ({
     page,
   }) => {
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: ORGANIZATION_LAYOUT_CATALOG,
-        }),
-      }),
-    );
-
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Delivery notes');
+    await page.locator('#new-project-name').fill('Delivery notes');
+    // Drive the tiles the way a person does: click what is drawn.
+    const tile = (title: string) =>
+      page.locator('.new-project-modal__intent', { hasText: title });
+    await tile('A folder').click();
     await page
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/delivery-notes');
-    const browse = page.getByRole('button', { name: 'Browse all' });
-    await browse.click();
-    const browser = page.getByRole('dialog', {
-      name: 'Browse installed layouts',
-    });
-    await expect(browser).toBeVisible();
-    await expect(
-      browser.getByText('Organization delivery receipt layout.'),
-    ).toBeVisible();
-
-    await browser.getByRole('button', { name: 'Back to project' }).click();
-    await expect(browser).toHaveCount(0);
-    await expect(page.getByPlaceholder('My Project')).toHaveValue(
+    await tile('Start empty').click();
+    await expect(page.locator('#new-project-name')).toHaveValue(
       'Delivery notes',
     );
+    await tile('A folder').click();
     await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
       '/tmp/delivery-notes',
     );
-    await expect(
-      page.getByRole('heading', { name: 'New Project' }),
-    ).toBeFocused();
-
-    await browse.click();
-    await browser.getByRole('button', { name: 'Close layout browser' }).click();
-    await expect(browser).toHaveCount(0);
-    await expect(
-      page.getByRole('heading', { name: 'New Project' }),
-    ).toBeFocused();
+    // No layout is chosen at creation, so there is nothing to browse.
+    await expect(page.getByRole('button', { name: 'Browse all' })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(/Starter layout/i)).toHaveCount(0);
   });
 
-  test('Git-aware coding setup stays contained on phone and preserves an explicit opt-out', async ({
+  test('a folder that is a Git repository says so, stays contained on phone and creates no layout', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     let layoutPosts = 0;
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: CODING_STARTER_CATALOG }),
-      }),
-    );
     await page.route('**/api/coding/repos**', (route) =>
       route.fulfill({
         status: 200,
@@ -675,7 +643,15 @@ test.describe('Project Navigation', () => {
           data: {
             workspace: '/tmp/git-workspace',
             workspaceIsRepo: true,
-            repos: [{ root: '/tmp/git-workspace', name: 'git-workspace' }],
+            repos: [
+              {
+                root: '/tmp/git-workspace',
+                name: 'git-workspace',
+                relativePath: '.',
+                branch: 'main',
+              },
+            ],
+            workspaceStatus: { branch: 'main', uncommittedChanges: 2 },
           },
         }),
       }),
@@ -690,14 +666,18 @@ test.describe('Project Navigation', () => {
     });
 
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('New Project');
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await page
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/git-workspace/');
+    // What the server found in the folder, before anything is created.
+    await expect(
+      page.getByText('Git repository · branch main · 2 uncommitted changes'),
+    ).toBeVisible();
     const identityIcon = page.getByRole('button', {
       name: 'Choose project icon',
     });
-    const identityName = page.getByLabel('Project name');
+    const identityName = page.getByLabel('Name');
     await expect(identityIcon).toBeVisible();
     await expect(identityName).toBeVisible();
     await expect
@@ -709,153 +689,34 @@ test.describe('Project Navigation', () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
-    const noLayout = page.getByRole('button', {
-      name: /Start without a layout/,
-    });
-    await noLayout.click();
-    await expect(noLayout).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(identityName).toHaveValue('Git Workspace');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/projects\/new-project$/);
     expect(layoutPosts).toBe(0);
   });
 
-  /**
-   * #1536 E4. This used to type a path with no trailing slash and assert that
-   * Coding was applied — while the modal still showed "Start without a layout"
-   * as the pressed option, because the recommendation was resolved at SUBMIT
-   * and never rendered. Repo discovery is now gated on the SHAPE of the typed
-   * path (idle-settled), so the recommendation appears first and Create applies
-   * exactly what the picker shows.
-   */
-  test('a manually typed path shows the Git recommendation, and Create applies what is shown', async ({
+  test('a malformed Git URL is caught on the form and makes no request', async ({
     page,
   }) => {
-    let createdLayoutBody: unknown = null;
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: CODING_STARTER_CATALOG }),
-      }),
-    );
-    await page.route('**/api/coding/repos**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            workspace: '/tmp/typed-workspace',
-            workspaceIsRepo: true,
-            repos: [{ root: '/tmp/typed-workspace', name: 'typed-workspace' }],
-          },
-        }),
-      }),
-    );
-    // `seedRoutes`' POST /api/projects answers `slug: 'new-project'` whatever
-    // the body says, and the submission applies the starter to the slug the
-    // SERVER returned (`useNewProjectSubmit` uses `created.slug`: the create
-    // route is the authority on the slug). Routing this at the typed name would
-    // never match, and `createdLayoutBody` would stay null for a submission
-    // that applied the layout correctly.
-    await page.route('**/api/projects/new-project/layouts/apply', (route) => {
-      createdLayoutBody = route.request().postDataJSON();
-      return route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: { slug: 'coding' } }),
-      });
+    const acquisitionRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/repository-acquisitions'))
+        acquisitionRequests.push(request.url());
     });
-
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Typed Workspace');
-    // No trailing slash: the shape a user who pastes a path actually types.
+    await page.getByRole('radio', { name: /^Clone from Git/ }).check();
+    await page.getByLabel('Repository URL').fill('github.com owner repo');
     await page
-      .getByPlaceholder('~/code/my-project')
-      .fill('/tmp/typed-workspace');
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
 
-    // The recommendation is ON SCREEN before anything is created.
-    await expect(
-      page.getByText('Recommended for this Git directory'),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    await expect(page.getByRole('alert')).toHaveText(
+      "That doesn't look like a Git URL",
     );
-    await expect(
-      page.getByRole('button', { name: /Start without a layout/ }),
-    ).toHaveAttribute('aria-pressed', 'false');
-
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-
-    await expect
-      .poll(() => createdLayoutBody)
-      .toMatchObject({ layoutId: 'builtin:coding' });
-  });
-
-  /**
-   * The other half of the same contract, and the E4 report itself: declining
-   * the recommendation that is now visible must create no layout at all.
-   */
-  test('declining the recommendation for a typed path creates no layout', async ({
-    page,
-  }) => {
-    let layoutPosts = 0;
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: CODING_STARTER_CATALOG }),
-      }),
-    );
-    await page.route('**/api/coding/repos**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            workspace: '/tmp/typed-workspace',
-            workspaceIsRepo: true,
-            repos: [{ root: '/tmp/typed-workspace', name: 'typed-workspace' }],
-          },
-        }),
-      }),
-    );
-    // The slug the seeded create route returns — see the note in the test
-    // above. Pointed anywhere else, `layoutPosts` counts a route that can
-    // never be hit and the assertion below passes without proving anything.
-    await page.route('**/api/projects/new-project/layouts/apply', (route) => {
-      layoutPosts += 1;
-      return route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: { slug: 'coding' } }),
-      });
-    });
-
-    await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Typed Workspace');
-    await page
-      .getByPlaceholder('~/code/my-project')
-      .fill('/tmp/typed-workspace');
-
-    const noLayout = page.getByRole('button', {
-      name: /Start without a layout/,
-    });
-    // Wait for the recommendation to arrive before declining it, so this
-    // cannot pass merely by racing the discovery it is meant to override.
-    await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await noLayout.click();
-    await expect(noLayout).toHaveAttribute('aria-pressed', 'true');
-
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    // Created, navigated, and no starter applied. The slug is the server's.
-    await expect(page).toHaveURL(/\/projects\/new-project$/);
-    expect(layoutPosts).toBe(0);
+    expect(acquisitionRequests).toEqual([]);
+    await expect(page).toHaveURL(/\/projects\/new/);
   });
 });
 
@@ -869,17 +730,15 @@ test.describe('Provider Settings', () => {
     });
   });
 
-  test('connections view renders', async ({ page }) => {
+  test('the Engines item renders from the Customize list', async ({ page }) => {
     const sections = await openCustomize(page);
-    await sections
-      .getByRole('link', { name: 'Engines & Models', exact: true })
-      .click();
-    // The row opens the hub AT its Engines tab, so the landed page is the
-    // section — 'Engines' is the h1 there, with 'Connections' as the eyebrow
-    // (src-ui/src/app-shell/page-frame-registry.ts). Asserting the section
-    // rather than the hub root is what would catch the row quietly reverting
-    // to /connections and leaving the reader a redirect short.
-    await expect(page).toHaveURL(/\/connections\/engines$/);
+    await sections.getByRole('link', { name: /^Engines\b/ }).click();
+    // 'Engines' is the h1 there, under a Customize eyebrow; the item stays
+    // marked current in the list beside it.
+    await expect(page).toHaveURL(/\/customize\/engines$/);
+    await expect(
+      sections.getByRole('link', { name: /^Engines\b/ }),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(
       page.getByRole('heading', { name: 'Engines', exact: true }),
     ).toBeVisible({ timeout: 5000 });

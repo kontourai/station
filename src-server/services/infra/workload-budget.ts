@@ -10,6 +10,7 @@
 import { readFile as fsReadFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const MIB = 1024 * 1024;
 
@@ -262,8 +263,45 @@ export interface ScopeMemoryReading {
   swapMaxBytes?: number | 'max';
   /** `oom_kill` from `memory.events`. */
   oomKills?: number;
+  /**
+   * `memory.current` less `memory.stat` `inactive_file`: the memory that
+   * reclaim cannot cheaply return. Absent when `memory.stat` is unreadable.
+   */
+  workingSetBytes?: number;
+  /**
+   * `memory.events` counts: `max` and `high` count allocations that hit that
+   * limit and reclaimed (routine when page cache fills the scope), `oom`
+   * counts reclaims that failed.
+   */
+  memoryEvents?: { high: number; max: number; oom: number };
   tasksCurrent?: number;
   tasksMax?: number | 'max';
+}
+
+/** `key value` lines (`memory.events`, `memory.stat`) by key. */
+function keyedCounters(text: string | undefined): Map<string, string> {
+  const values = new Map<string, string>();
+  for (const line of text?.split('\n') ?? []) {
+    const [key, value] = line.trim().split(/\s+/);
+    if (key && value !== undefined) values.set(key, value);
+  }
+  return values;
+}
+
+/** `memory.events` `high`, `max` and `oom`, when all three are present. */
+function memoryEventCounts(
+  events: Map<string, string>,
+): ScopeMemoryReading['memoryEvents'] {
+  const high = events.get('high');
+  const max = events.get('max');
+  const oom = events.get('oom');
+  if (high === undefined || max === undefined || oom === undefined)
+    return undefined;
+  return {
+    high: counter(high, 'memory.events high'),
+    max: counter(max, 'memory.events max'),
+    oom: counter(oom, 'memory.events oom'),
+  };
 }
 
 type ReadText = (path: string) => Promise<string>;
@@ -289,6 +327,63 @@ async function optional<T>(read: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
+/** The live monitor and close verdict only need memory.events for OOM counts. */
+export async function readScopeMemoryEvents(directory: string): Promise<{
+  oomKills?: number;
+  memoryEvents?: ScopeMemoryReading['memoryEvents'];
+}> {
+  const text = await optional(() => readText(join(directory, 'memory.events')));
+  const startedAt = beginSyncWork();
+  try {
+    const events = keyedCounters(text);
+    const kills = events.get('oom_kill');
+    return {
+      oomKills:
+        kills === undefined
+          ? undefined
+          : counter(kills, 'memory.events oom_kill'),
+      memoryEvents: memoryEventCounts(events),
+    };
+  } finally {
+    endSyncWork('workload.monitor', startedAt);
+  }
+}
+
+/** Avoid reading memory.stat when the raw charge is already below the threshold. */
+export async function readScopePressure(
+  directory: string,
+  minimumPercent: number,
+  launchedLimit: number | undefined,
+): Promise<
+  Pick<ScopeMemoryReading, 'currentBytes' | 'maxBytes' | 'workingSetBytes'>
+> {
+  const [current, max] = await Promise.all([
+    readText(join(directory, 'memory.current')),
+    readText(join(directory, 'memory.max')),
+  ]);
+  const currentBytes = counter(current, 'memory.current');
+  const maxBytes = limit(max, 'memory.max');
+  const pressureLimit = typeof maxBytes === 'number' ? maxBytes : launchedLimit;
+  if (!pressureLimit || (currentBytes / pressureLimit) * 100 < minimumPercent)
+    return { currentBytes, maxBytes };
+
+  const stat = await optional(() => readText(join(directory, 'memory.stat')));
+  const startedAt = beginSyncWork();
+  try {
+    const inactiveFile = keyedCounters(stat).get('inactive_file');
+    return {
+      currentBytes,
+      maxBytes,
+      workingSetBytes:
+        inactiveFile !== undefined && /^\d+$/.test(inactiveFile)
+          ? Math.max(0, currentBytes - Number(inactiveFile))
+          : undefined,
+    };
+  } finally {
+    endSyncWork('workload.monitor', startedAt);
+  }
+}
+
 /**
  * Reads one cgroup v2 directory's memory and task counters. `memory.current`
  * and `memory.max` are required; the others are optional because older
@@ -299,23 +394,39 @@ export async function readScopeMemory(
   read: ReadText = readText,
 ): Promise<ScopeMemoryReading> {
   const file = (name: string) => join(directory, name);
-  const [current, max, peak, swapCurrent, swapMax, events, pids, pidsMax] =
-    await Promise.all([
-      read(file('memory.current')),
-      read(file('memory.max')),
-      optional(() => read(file('memory.peak'))),
-      optional(() => read(file('memory.swap.current'))),
-      optional(() => read(file('memory.swap.max'))),
-      optional(() => read(file('memory.events'))),
-      optional(() => read(file('pids.current'))),
-      optional(() => read(file('pids.max'))),
-    ]);
-  const oomKill = events
-    ?.split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .find(([key]) => key === 'oom_kill')?.[1];
+  const [
+    current,
+    max,
+    peak,
+    swapCurrent,
+    swapMax,
+    events,
+    stat,
+    pids,
+    pidsMax,
+  ] = await Promise.all([
+    read(file('memory.current')),
+    read(file('memory.max')),
+    optional(() => read(file('memory.peak'))),
+    optional(() => read(file('memory.swap.current'))),
+    optional(() => read(file('memory.swap.max'))),
+    optional(() => read(file('memory.events'))),
+    optional(() => read(file('memory.stat'))),
+    optional(() => read(file('pids.current'))),
+    optional(() => read(file('pids.max'))),
+  ]);
+  const eventCounts = keyedCounters(events);
+  const oomKill = eventCounts.get('oom_kill');
+  const currentBytes = counter(current, 'memory.current');
+  const inactiveFile = keyedCounters(stat).get('inactive_file');
+  const memoryEvents = memoryEventCounts(eventCounts);
   return {
-    currentBytes: counter(current, 'memory.current'),
+    currentBytes,
+    ...(inactiveFile === undefined || !/^\d+$/.test(inactiveFile)
+      ? {}
+      : {
+          workingSetBytes: Math.max(0, currentBytes - Number(inactiveFile)),
+        }),
     maxBytes: limit(max, 'memory.max'),
     ...(peak === undefined ? {} : { peakBytes: counter(peak, 'memory.peak') }),
     ...(swapCurrent === undefined
@@ -327,6 +438,7 @@ export async function readScopeMemory(
     ...(oomKill === undefined
       ? {}
       : { oomKills: counter(oomKill, 'memory.events oom_kill') }),
+    ...(memoryEvents ? { memoryEvents } : {}),
     ...(pids === undefined
       ? {}
       : { tasksCurrent: counter(pids, 'pids.current') }),

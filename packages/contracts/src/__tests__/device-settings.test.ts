@@ -16,10 +16,15 @@ import {
   DEVICE_SETTINGS_REGISTRY,
   DIRECT_MANIPULATION_DEVICE_KEYS,
   extractPriorDeviceSettingsRoot,
+  INBOX_SECTION_IDS,
   PREFERENCE_DEVICE_KEYS,
 } from '../device-settings.js';
 
 describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
+  test('the pin shelf precedes work shelves in the default Inbox order', () => {
+    expect(INBOX_SECTION_IDS[0]).toBe('pinned');
+  });
+
   test('registry keys are unique', () => {
     const keys = DEVICE_SETTINGS_REGISTRY.map((definition) => definition.key);
     expect(new Set(keys).size).toBe(keys.length);
@@ -190,7 +195,9 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'experimentalTrustEnabled',
         // Station routes preview (docs/design/station-routes.md).
         'experimentalStationRoutesEnabled',
+        'experimentalStationUpdatesEnabled',
         'experimentalSheetGesturesEnabled',
+        'experimentalInboxRowActionsEnabled',
         // station#4525 — the chat dock's remembered project binding.
         'chatDockProjectSlug',
         // #928 D — which surface occupies which region on this device.
@@ -206,6 +213,9 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'colorTheme',
         'colorThemeFlavor',
         'colorThemeAccent',
+        // #4692 — density and motion, synced per account.
+        'density',
+        'motion',
         // #3994 — terminal screen reader mode, off by default.
         'terminalScreenReader',
       ].sort(),
@@ -226,6 +236,9 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
     expect(byKey.get('colorTheme')).toBe('station');
     expect(byKey.get('colorThemeFlavor')).toBeNull();
     expect(byKey.get('colorThemeAccent')).toBeNull();
+    // #4692: Comfortable (13px) is the default; motion follows the device.
+    expect(byKey.get('density')).toBe('comfortable');
+    expect(byKey.get('motion')).toBe('system');
     expect(byKey.get('hapticsEnabled')).toBe(true);
     expect(byKey.get('terminalScreenReader')).toBe(false);
     expect(byKey.get('featureSettings')).toEqual({

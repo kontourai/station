@@ -1,0 +1,7 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Added detection to the POST /acp/registry/recheck paragraph: one engine discovery looked at once after the PATH is re-read, at most one scan at a time, observed rows only, the budget stops the work, a turned-off engine is detected not started. Checked against acp.ts, system-status-routes.ts and registry.ts; the rest of the page is unchanged.","inputs":["docs/guides/acp.md"]}
+  ]
+}

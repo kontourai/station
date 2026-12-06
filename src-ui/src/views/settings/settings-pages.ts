@@ -22,7 +22,7 @@ export const SETTINGS_PAGES = [
   {
     id: 'devices',
     title: 'Devices',
-    sections: ['pairing', 'station-routes', 'people'],
+    sections: ['pairing', 'station-routes'],
   },
   {
     id: 'privacy',
@@ -36,6 +36,7 @@ export const SETTINGS_PAGES = [
     sections: [
       'system',
       'feature-previews',
+      'github-automations',
       'browser-devices',
       'device-hosts',
       'host-runtime',

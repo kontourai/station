@@ -14,31 +14,39 @@ import type {
   ConversationTurnActivity,
 } from '@kontourai/station-contracts/orchestration';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 
-export interface ConversationOpenResolver {
+export interface ConversationOpenResolver<Prefetched = never> {
   resolve(input: {
     conversation: ConversationListItem;
     authority: SessionReadAuthority;
     expectedSessionId?: string;
+    /**
+     * The current child the caller already read for this request under the
+     * same authority, handed to `readCurrent` so one open does not replay the
+     * Session's history twice. The child-changed checks still run around it.
+     */
+    prefetched?: Prefetched;
   }): Promise<ConversationOpenResolution>;
 }
 
-export function createConversationOpenResolver(deps: {
+export function createConversationOpenResolver<Prefetched = never>(deps: {
   currentSessionId(conversationId: string): string;
   readCurrent(input: {
     conversationId: string;
     authority: SessionReadAuthority;
+    prefetched?: Prefetched;
   }): Promise<{
     sessionId: string;
     /**
      * #2424: set when `sessionId` is the authorized predecessor of a reserved
      * lineage child that has not started yet. The conversation is then
-     * described by that predecessor; the reservation is the next send's.
+     * described by that predecessor. Continuation eligibility is reported
+     * separately.
      */
     reservedSuccessorSessionId?: string;
     execution?: ConversationOpenExecution;
-    messages: readonly ConversationMessage[];
+    /** Transcript message count; the bytes stay behind the window APIs. */
+    messageCount: number;
     answerability: ConversationListItem['answerability'];
     canContinue: boolean;
     continuationPending?: boolean;
@@ -47,10 +55,10 @@ export function createConversationOpenResolver(deps: {
     /** #2309: the conversation's activity, read with the current child. */
     activity?: ConversationTurnActivity;
   } | null>;
-  reportUnavailable?(error: unknown): void;
-}): ConversationOpenResolver {
+  reportUnavailable?(conversationId: string, error: unknown): void;
+}): ConversationOpenResolver<Prefetched> {
   return {
-    async resolve({ conversation, authority, expectedSessionId }) {
+    async resolve({ conversation, authority, expectedSessionId, prefetched }) {
       if (conversation.source === 'store') {
         // The runtime picker filters store rows and the point-read route never
         // guesses their owner. Keep this defensive arm total if another caller
@@ -74,6 +82,7 @@ export function createConversationOpenResolver(deps: {
         const current = await deps.readCurrent({
           conversationId: conversation.id,
           authority,
+          ...(prefetched !== undefined ? { prefetched } : {}),
         });
         if (!current) {
           return {
@@ -105,7 +114,7 @@ export function createConversationOpenResolver(deps: {
           transcript: {
             available: true,
             owner: 'runtime',
-            messageCount: current.messages.length,
+            messageCount: current.messageCount,
           },
           canContinue: current.canContinue,
           ...(!current.canContinue && current.continuationPending
@@ -119,7 +128,7 @@ export function createConversationOpenResolver(deps: {
           recoveryActions: [],
         };
       } catch (error) {
-        deps.reportUnavailable?.(error);
+        deps.reportUnavailable?.(conversation.id, error);
         return {
           status: 'unavailable',
           conversation,

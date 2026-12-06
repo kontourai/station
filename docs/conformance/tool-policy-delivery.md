@@ -3,17 +3,23 @@
 This page combines current source contracts with historical provider probes.
 The recorded Claude 2.1.224 / Agent SDK 0.3.224 experiments below were not rerun.
 The earlier dependency review inspected Agent SDK 0.3.302. The current lockfile
-selects 0.3.318; source inspection of its installed `sdk.d.ts` still finds that
+selects 0.3.331; source inspection of its installed `sdk.d.ts` still finds that
 omitted `settingSources` loads all filesystem settings. That type declaration
 is not a fresh live test of permission-rule precedence, workspace trust, or
 memory/MCP discovery.
 
 Version-specific observations below retain the SDK and CLI versions actually
-inspected or executed. They are not new provider results for SDK 0.3.318.
+inspected or executed. They are not new provider results for SDK 0.3.331.
 
 `EngineCapabilityMatrix.toolPolicy` declares only whether Station can make a
 pre-tool blocking or grant decision on the actual tool-call path. It does not
 claim that post-hoc configuration, quality, or uniform-stop gates are absent.
+
+Station owns the chat approval for diagnostics log reads. The owner must answer
+the current request in its active turn. A session answer authorizes later
+`read_logs` calls in that same session while the preview is enabled. Both
+approval choices force redaction. Session teardown, reset, and server restart
+clear the in-memory chat grant. Form elicitation has no session grant.
 
 The managed Station engine delivers its full pre-tool chain through
 `beforeToolCall`. Claude Code is partial. For a session with a resolved Agent
@@ -35,7 +41,8 @@ opinion, and the engine asks `canUseTool` for anything it does not allow
 itself.
 
 An approval-guardian allow is handled the same way (#2947). The guardian is
-shown the Agent's name, the tool's name and the call's arguments. On ACP it
+shown what the person typed in the conversation (#4827; never a tool result
+or a reply), the Agent's name, the tool's name and the call's arguments. On ACP it
 is also shown the call's title as the tool description; the Claude hook
 passes no description. It is not shown the session's working directories, its permission
 mode, or why the engine would ask, so its allow speaks for the call as
@@ -56,7 +63,9 @@ is not applied the adapter logs that and why. An escalation, a plan exit or a qu
 call the engine allows itself never consults the allow. The guardian is asked
 once per call. At most 256 unanswered allows are kept per session; beyond
 that the oldest is dropped, and a call whose allow was dropped prompts. A
-guardian deny (enforce mode) is still a `PreToolUse` deny. What a hook allow
+guardian deny (enforce mode) is still a `PreToolUse` deny, except the
+escalation after repeated denials (#4827), which is a required ask: a
+`PreToolUse` `ask`, which reaches `canUseTool` and a person. What a hook allow
 skipped was read in the bundled 2.1.278 binary and not reproduced in a live
 session: after one the engine re-checks deny rules, ask rules, user-interaction
 tools, safety checks, the MCP organization ceiling and a sandbox override, and
@@ -101,9 +110,22 @@ ACP is partial at its protocol `requestPermission` callback through the same
 staged evaluator. It has the unattended gap above and an additional coverage
 limit: only calls that invoke that callback and report a tool name enter the
 policy check, and the external engine reports that identity. Which calls
-invoke the callback is the engine's own configuration; for OpenCode, Station
-sets that configuration from the chat's approval mode
-([which side decides](../guides/acp.md#which-side-decides-which-calls-ask)). Codex
+invoke the callback is the engine's own configuration. Station's approval
+mode can answer those requests without changing that configuration. For
+verified OpenCode 1.x over ACP, Station also sets the launch configuration.
+For OpenCode 2.x over ACP, host Never ask answers the engine's own requests
+without a launch overlay; confined modes remain refused
+([which side decides](../guides/acp.md#which-side-decides-which-calls-ask)).
+The `opencode` engine delivers the same staged evaluator on both transports.
+Over ACP it is the `requestPermission` path above. On its native transport it
+runs on each OpenCode permission ask, the session's or a descendant's, in
+ACP's order, with OpenCode's own name for the asking tool (the name its ACP
+layer reports). The same coverage limit applies: only calls OpenCode asks
+about, whose tool it names, enter the check. An unnamed ask, or one that does
+not fit the tool recorded for its call (a Code Mode nested call names the
+`execute` call), goes to a person, or is rejected in a delegated session that
+may not grant approvals. A native deny reaches the model as the tool's failure with its reason
+([OpenCode native transport](../decisions/opencode-native-transport.md#governance)). Codex
 has no general Station pre-tool interception seam. Its preview bound browser
 and device dynamic calls pass through the staged evaluator and Station's
 approval path before execution; that narrow path does not cover other Codex
@@ -111,16 +133,27 @@ tools. Muse is also unsupported. An
 unknown engine receives an unsupported matrix entry; that does not mean Station
 intercepts or blocks all of that engine's tool calls.
 
-Child fan-out is the one denial Station also enforces server-side for every
-engine. A delegated child that calls `delegate_task` or `send_message` is
-refused at the routes behind them (`POST /api/orchestration/delegations`, and
-`/chat`, `/chat/delegated` and `/chat/background`) with `403` and
-`delegated_tool_blocked`, before the depth limit is read. The decision uses the
-calling session's own recorded delegation context and the built-in denial list,
-so an Agent's `allowedTools` cannot re-allow it. It needs a verified
-station-control caller: a Codex URL token, an ACP header token or the Claude
-in-process server. A shell `station` CLI run under an operator credential is not
-that caller, so this is not coverage of every way a child could start work.
+Inherited delegation allowlists are conjunctive. Each group is an allowlist
+from an ancestor, and the tool must match every group as well as the child's
+own allowlist. An empty group permits no tool. Station preserves the groups
+in delegated requests and binds them to the runtime attestation. Station
+refuses execution of requests or recorded sessions carrying inherited groups,
+including managed Station execution and forwarding to a peer or SSH target.
+When reusing a Session, Station checks that the recorded policy retains the
+requested tool allowlist, blocked tools, and approval denial before sending a
+turn. The durable Task and foreground create claims include the requested tool
+restrictions in their identity. A retry with different restrictions conflicts
+before dispatch. An older receipt without a policy binding also conflicts with
+a policy-bound retry. Inherited groups still require proof of enforcement at
+the actual tool effect before execution can be enabled.
+
+Station Control derives the dispatch caller from its verified session.
+A child can start another child only on this Station in the caller's own
+scope, within the recorded depth limit and inherited tool policy. Station
+refuses a child that calls `send_message` with `delegated_tool_blocked`.
+The calling session's recorded context controls both decisions. This
+covers verified ACP, Codex, and Claude callers. Commands issued with an
+operator credential have their own authority.
 
 ### Codex approval policy and reviewer
 
@@ -146,10 +179,12 @@ approval paths.
 
 With `approvals_reviewer: auto_review`, Codex can review eligible sandbox
 escalations of a `host` session automatically without opening a Station
-approval card. The Ask
-chip confirms the approval-policy mapping only; Station does not currently
-report the effective reviewer. Its picker and chip disclosure name that gap.
-Ask alone is not evidence that a person must approve every sandbox escalation.
+approval card. The approval sheet shows the reviewer Codex reported for the
+current native thread as You, Automatic, or Unknown. Station records startup,
+resume, fork, and subsequent settings reports independently of the approval
+mode. The last report is restored on reconnect. An explicit workspace start
+is refused if Codex reports an automatic reviewer in conflict with the
+human-reviewer configuration.
 See OpenAI's [Auto-review documentation](https://learn.chatgpt.com/docs/sandboxing/auto-review).
 
 This mapping was checked against Codex CLI 0.162.1's generated app-server
@@ -231,12 +266,64 @@ passes only on a person's recorded approval of that tool. Calls an engine
 makes to a server it connects to itself are not enforced
 ([design](../design/mcp-subregistry-curation.md#coverage-and-gaps)).
 
+Under full access the `ask` is not raised: full access is the person's own
+standing answer, so the external evaluator records it as that person's
+approval for the seam and leaves the call to the engine. Each engine's
+adapter says when it runs at full access: Claude Code at
+`bypassPermissions`, Codex at an applied `never` (which also answers its
+Station-bound browser and station-control calls), and an OpenCode or other
+Station-governed ACP session at `never`. `deny` still refuses, and the
+persistence protection below still applies.
+
+## Built-in tools that change authority
+
+Owner decision (2026-11-16): full access trusts an agent with the work,
+never with widening its own trust. The station-control tools that change who
+or what holds authority (`STATION_AUTHORITY_TOOLS`: Station configuration,
+creating or updating Agents, plugins, deleting integrations, skills and SSH
+hosts) are a required question on every engine, in any name the engine gives
+them: the staged evaluator asks a person before any grant, pattern or full
+access is read, and `toolRequestNeedsPerson` offers and honours no session
+answer for them. On Station's own engine (voice and other unattended runs
+included) an approval guardian the operator enabled may still allow one, as
+it may any mutation there (archive#2016); on an external engine, which would
+run a guardian-allowed call unasked at full access, a person is always asked.
+Tools that run host code or store credentials
+stay person-only at the station-control guard and never reach an agent.
+
+Engine-native web reads set the same mark (#4828): Claude Code through an
+in-process `PostToolUse` hook on every session (`WebFetch`, `WebSearch`), Codex
+from a completed `webSearch` item, ACP from a tool call of kind `fetch`, the
+Station engine's HTTP request in `afterToolCall`, and Station's browser tools
+at the browser-agent route. Muse is not covered. In a marked conversation the
+staged evaluator then runs one more stage before the untrusted-content
+permission, a best-effort early check by path. A write, move, rename or copy
+that reaches a known agent-instruction file or git-hook or git configuration
+location (including the `core.hooksPath` git reports) is refused with
+`untrusted_persistence_protection`. A shell command naming one, or giving git
+a configuring global option, is a required Ask. This check does not contain
+git hook execution: an external absolute hooks path, a bare repository, a
+repository nested in a hooks folder, a symlinked hooks folder, a writable
+`[include]` that retargets the hooks path, and git inside a quoted `sh -c` or
+shell alias have each run a planted hook. OS-level enforcement is
+[#4860](https://github.com/kontourai/station/issues/4860). A delegated child
+takes its ancestors' marks, and a child's read marks its parent when the
+result returns. The stage reads a loaded MCP tool's original name from loader
+provenance. It runs wherever the staged evaluator runs (Station engine, Claude
+`PreToolUse`, ACP permission requests, OpenCode native asks). ACP edit, move
+and delete requests are also checked by kind when unnamed, at the absolute
+locations OpenCode's ACP layer reports. The OpenCode native transport checks
+its `edit` asks' files the same way, before the evaluator: OpenCode names them
+relative to the asking session's directory, so each is also checked at its
+absolute path there, where a custom `core.hooksPath` is read. It does not run
+for Codex's own file changes and commands.
+
 Claude's staged evaluator returns a required Ask as a `PreToolUse` permission
 ask; `canUseTool` also excludes it from automatic, guardian and session grants.
 Adapter tests exercise both callbacks, including repeated calls after a session
 answer. This is not fresh live-provider proof of every Claude permission mode;
-the earlier quota-blocked live run did not execute a tool. Codex, Muse and ACP
-cannot deliver this contract and refuse resolved Agents with nonempty Ask rules.
+the earlier quota-blocked live run did not execute a tool. Codex, Muse, ACP
+and the GitHub Copilot (SDK) preview engine cannot deliver this contract and refuse resolved Agents with nonempty Ask rules.
 Their picker labels approval as **Engine controlled**.
 
 ## Selected MCP tools
@@ -322,7 +409,8 @@ with a real turn in `permissionMode: 'default'`:
   `hasTrustDialogAccepted`), the same rule did **not** shadow the callback. The
   user tier carries no such precondition: `~/.claude/settings.json` applies to
   every session regardless, because the operator wrote it for themselves.
-  A full-access session Station runs inside its Seatbelt profile (#2494) reads
+  A full-access session Station runs inside its Seatbelt profile (#2494), or
+  on Linux its bubblewrap sandbox (#4770), reads
   both the user tier and that trust from a Station-owned configuration
   directory instead, never the operator's
   ([confinement providers](../design/approval-posture-server-ordered.md#410-confinement-providers-2494)).
@@ -345,7 +433,7 @@ do not already allow, rather than claiming a floor Station does not impose.
 The standing grant covers calls to the tool, never an escalation beyond the
 call (#2915; #2911 set the same rule for Codex). The recorded escalation
 inspection used Agent SDK 0.3.278, which bundled Claude Code 2.1.278.
-This checkout now resolves SDK 0.3.318 as noted above; the historical
+This checkout now resolves SDK 0.3.331 as noted above; the historical
 2.1.261 and 2.1.278 observations below were not freshly rerun against it.
 That inspected engine signals escalations in several shapes. Read, Glob, Grep and LSP ask for a path outside
 the session's working directories without a `blockedPath`. They carry a session
@@ -383,6 +471,21 @@ its request sheet's overflow item, #3331) and inbox card label it:
   session and no authored server using the id. It is offered beside the
   per-tool grant, never instead of it, and changes nothing in the #90 N2
   auto-approval rule.
+- Claude, Codex, ACP, and native OpenCode mark eligible approvals with
+  `sessionGrantAll: true`. The marker offers "Allow everything for this
+  session", read by
+  `toolRequestAllGrantFromPayload` and answered with `acceptForSession` plus
+  the typed `sessionGrantScope: 'all'`. The adapter keeps one session-wide
+  grant and nothing else (the answered request is sent allow-once and mints
+  no tool grant) and answers every later request with allow-once only (an
+  ACP request offering allow-always alone goes to a person, and an `all`
+  answer leaves it open), after Station's
+  rejections and staged policy, never for a request addressed to a person,
+  an OpenCode configuration edit Station gives a person, or a delegated
+  child that may not grant approvals. A change of approval mode or the end
+  of the session drops the grant.
+  An adapter that does not declare the scope receives the plain per-tool
+  answer.
 - A plain Claude file edit (Edit, Write, MultiEdit, NotebookEdit), outside plan
   mode and full access, allows the call and forwards only the engine's
   `acceptEdits` mode change ("Auto-accept file edits for this session"). The
@@ -492,7 +595,7 @@ Claude Code writes why it asks on each `can_use_tool` control request:
 `workingDir`, `safetyCheck`, `classifier`, `other`), `classifier_approvable`,
 `decision_reason_code` and `requires_user_interaction`. The installed Agent
 SDK 0.3.289 was observed forwarding reason type, reason code and interaction
-fields, but not `classifier_approvable`. The current 0.3.318 type contract exposes
+fields, but not `classifier_approvable`. The current 0.3.331 type contract exposes
 `requestId`, `decisionReason` and `matchedAskRule`; Station obtains the structured
 reason fields from its frame tap below. A test runs the real installed SDK against a stand-in
 CLI and verifies the reason values, request identities and classifier facts
@@ -515,6 +618,21 @@ different reasons leave it unrecorded, so it reads as missing; the same
 request seen twice is kept once. At most 256 unread records are kept; the
 oldest is dropped beyond that. A stdout line longer than 8 MiB is forwarded
 without being read.
+
+A person's own session answer is offered on every tool approval, an
+escalation included (owner decision, 2026-11-16): where a narrower grant
+below does not apply (an acceptEdits mode change, a folder), the whole-tool
+grant is offered. Only a request addressed to a person (a plan exit, a
+question, a per-host sandbox network ask, a built-in tool that changes
+authority) offers none. A grant covers what it was given on: one given on a
+plain call answers later plain calls of the tool, and only one given on an
+escalation also answers the tool's later escalations. A grant widened onto
+an escalation is Station's own and forwards none of the engine's
+suggestions, so it never switches a full-access or plan-mode session to
+acceptEdits. The command-prefix and server-wide browser choices are offered
+for a plain call only. What follows decides which requests escalate, and so
+whether a pattern, the guardian or a delegated child may answer the call
+(`toolRequestIsPlainCall`).
 
 `claudeAskEscalates` in the shared computation then decides, for both the
 session grant and `toolRequestIsPlainCall`:
@@ -726,7 +844,7 @@ promising more than it does:
 The conversation opens one approval sheet for its current tool requests. It
 shows each command in full and gives each request its own decision controls.
 Closing the sheet hides it without answering; that prompt remains dismissed
-until Answer or Needs approval reopens it. A newly opened prompt can open the
+until Answer, Needs input or Needs approval reopens it. A newly opened prompt can open the
 sheet again. Sending and failure state survive hiding the sheet. When Station
 answers a decision with "already settled", the view missed that request's
 resolution: the sheet drops the request and its count at once and refetches
@@ -745,18 +863,24 @@ match. A per-tool choice and a server-wide choice remain distinct. Its
 15-second send deadline is followed by a bounded 5-second inspection when the
 send fails. A resolved request is shown as settled without claiming a local
 grant. If a lost response or a refusal from a proxy cannot be inspected, delivery remains unconfirmed:
-Check status reads the request before another decision can be sent. An accepted
+the controls automatically re-inspect the request on a bounded background schedule and on visibility or online recovery, and also offer Check status to read the request before another decision can be sent. An accepted
 decision stays locked across hiding or remounting the controls while its
 confirmed receipt is retained, until the request resolves or inspection
 confirms it is still answerable. The shared cache holds at most 256 decisions;
 confirmed receipts may age out to admit a new request, while uncertain
 deliveries stay locked. The controls show
-sending and accepted state; an accepted decision also offers Check status while
-waiting for the tool to continue. Desktop controls and delivery feedback follow
+sending and accepted state; an accepted decision waits quietly on its pending
+button without adding an extra row, inspects status in the background after a
+short grace period if settlement does not arrive, and offers Check status only
+if those background checks exhaust without settling. Desktop controls and delivery feedback follow
 the command preview, with technical details in a disclosure. A failed status
 read keeps the decision locked and does not resend it.
 While delivery is unconfirmed, all further decisions remain locked regardless
-of their decision or grant scope until inspection settles the uncertainty.
+of their decision or grant scope until inspection settles the uncertainty. An
+approval toast whose decision is unconfirmed therefore offers Check status
+rather than its decisions again: it offers the request again only once
+inspection finds it open and answerable, says so when it is resolved, and
+keeps Check status while the state is still unknown.
 The shared state retains the chosen server scope while delivery is unconfirmed
 and after inspection finds the request settled; that settled result sends no
 additional decision and does not establish which grant the server recorded.

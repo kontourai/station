@@ -1,0 +1,7 @@
+{
+  "revision": "3eca3a6d698264221c6b21395fa0fb303ac012ff",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"API reference gained the telemetryConsent description; the integration guide only routes readers to the usage telemetry reference, which is current.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

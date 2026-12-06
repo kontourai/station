@@ -1,18 +1,13 @@
-import { readProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import './TaskChatStart.css';
-import {
-  ENGINE_CAPABILITY_MATRICES,
-  resolveEngineCapabilityMatrix,
-  UNKNOWN_EXTERNAL_ENGINE_MATRIX,
-} from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import type { InstalledSkillExperienceV1 } from '@kontourai/station-contracts/skill-experience';
 import {
   type DelegatedTaskHandle,
   useSkillExperienceInventoryQuery,
 } from '@kontourai/station-sdk';
+import { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import {
   applyReturnFocus,
   captureReturnFocus,
@@ -37,25 +32,34 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
+import {
+  effectiveExecutionStationId,
+  useExecutionStations,
+} from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
-import { resolveStartContextFromProjectSlug } from '../../hooks/useNewChatStartContext';
+import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
   trackContextAgent,
   trackRecentAgent,
 } from '../../hooks/useRecentAgents';
+import { clearDeclinedNewChatDefault } from '../../hooks/useRecordNewChatDefault';
 import {
   useBindStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
-import type {
-  NewChatHandoff,
-  NewChatStartSelection,
+import {
+  accountBindingRefusal,
+  type NewChatHandoff,
+  type NewChatStartBinding,
+  type NewChatStartSelection,
+  startBindingRefusal,
+  stationIdentityKey,
 } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
@@ -78,7 +82,10 @@ import {
 } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
-import { AgentPickerGroups } from '../chat-start/AgentPickerRow';
+import {
+  AgentPickerGroups,
+  NO_AGENT_SETUP_HINT,
+} from '../chat-start/AgentPickerRow';
 import {
   ContextLabelSeparator,
   ContextPickerOptions,
@@ -90,6 +97,7 @@ import {
   StartComposer,
   type StartProjectChip,
 } from '../chat-start/StartComposer';
+import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import { StartStationControl } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
@@ -162,16 +170,6 @@ export { ContextPickerOptions };
 
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
 
-export interface NewChatModalMode {
-  kind: 'fork';
-  /** The current Agent is the default target; alternates are explicit. */
-  preferredAgentSlug: string;
-  sourceModel?: string;
-  disclosure: string;
-  pending?: boolean;
-  error?: string | null;
-}
-
 interface NewChatModalProps {
   agents: AgentData[];
   projects: ProjectMetadata[];
@@ -218,7 +216,6 @@ interface NewChatModalProps {
     },
   ) => void;
   draftContext?: CodingChatContextDraft | null;
-  mode?: NewChatModalMode;
   requestAuthority?: NewChatSetupAuthority;
   startWithDefault?: boolean;
   initialPrompt?: string;
@@ -235,8 +232,24 @@ interface NewChatModalProps {
   handoff?: NewChatHandoff;
   /** Home sent choices that did not parse: say so, keep the message. */
   selectionInvalid?: boolean;
-  /** The draft's text as it changes, so a dismissal can hand it back. */
-  onDraftChange?: (text: string) => void;
+  /**
+   * What a start held for a sign-in was bound to. The automatic start runs only
+   * while the Agent it would start, its connection, the Station it would run on
+   * and the connected Station all still match; otherwise the composer opens
+   * with the message kept and says why.
+   */
+  startBinding?: NewChatStartBinding;
+  /** The binding Home sent did not parse: no automatic start. */
+  startBindingInvalid?: boolean;
+  /** Called once, when the bound start has been checked and is about to start. */
+  onBoundStart?: (result: 'verified' | 'refused') => void;
+  /** The dock already refused the bound start when it took the request. */
+  startRefusal?: string;
+  /**
+   * The draft's text as it changes, so a dismissal can hand it back, and
+   * whether it holds attachments (a draft of files alone is still a draft).
+   */
+  onDraftChange?: (text: string, hasFiles: boolean) => void;
   /**
    * Whether the project chip may rebind the dock (`chatDockProjectSlug`).
    * False for a dock scoped to one project, which never moves the ambient
@@ -281,7 +294,6 @@ export function NewChatModal({
   onTaskStarted,
   onConversationStarted,
   draftContext = null,
-  mode,
   requestAuthority,
   startWithDefault = false,
   initialPrompt,
@@ -291,6 +303,10 @@ export function NewChatModal({
   startSelection,
   handoff,
   selectionInvalid = false,
+  startBinding,
+  startBindingInvalid = false,
+  onBoundStart,
+  startRefusal,
   onDraftChange,
   projectBindable = false,
   projectsLoaded = true,
@@ -307,12 +323,12 @@ export function NewChatModal({
   const [approvalPick, setApprovalPick] = useState<ApprovalMode | undefined>(
     startSelection?.approvalMode,
   );
-  const automaticMode = startWithDefault && !mode && !showChatOptions;
+  const automaticMode = startWithDefault && !showChatOptions;
   // Visual skills are a Feature Preview: off, nothing here offers or fetches them.
   const previewFlags = useSurfaceVisibilityFlags();
   const visualSkillsEnabled = previewFlags.has(VISUAL_SKILLS_PREVIEW_ID);
   const experienceInventory = useSkillExperienceInventoryQuery({
-    enabled: visualSkillsEnabled && !mode && !automaticMode,
+    enabled: visualSkillsEnabled && !automaticMode,
     refetchOnMount: 'always',
   });
   const [skillsOpen, setSkillsOpen] = useState(false);
@@ -351,10 +367,13 @@ export function NewChatModal({
   const startVoice = useStartDictation((text) =>
     setPrompt((current) => appendDictation(current, text)),
   );
-  const reportDraft = useEffectEvent((text: string) => onDraftChange?.(text));
+  const reportDraft = useEffectEvent((text: string, hasFiles: boolean) =>
+    onDraftChange?.(text, hasFiles),
+  );
+  const draftHasFiles = startFiles.length > 0;
   useEffect(() => {
-    reportDraft(prompt);
-  }, [prompt]);
+    reportDraft(prompt, draftHasFiles);
+  }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
   const submitInFlight = useRef(false);
   // A Start handed the chat to the dock; its composer takes focus, not the
@@ -378,16 +397,12 @@ export function NewChatModal({
   // The start composer is the dock's whole start surface: drafts with
   // context, visual skills and hand-offs from Home all open in it. Only a
   // fork keeps the Agent list (it forks; it does not start).
-  const composerFirst = startSurface && !mode;
+  const composerFirst = startSurface;
   const showStart = composerFirst && !automaticMode;
   // The Station list (for "on <Station>" and the Station control) is read
   // only while the composer shows; a fork's Agent list does not use it.
   // Which chip menu is open, and the control that opened it.
-  const [chipMenu, setChipMenu] = useState<{
-    kind: 'agents' | 'project' | 'model' | 'station';
-    trigger: HTMLElement | null;
-    agentSlug?: string;
-  } | null>(null);
+  const [chipMenu, setChipMenu] = useState<StartPickerMenu | null>(null);
   const taskScope = useHostRequestAuthorityScope();
   const [remoteLaunch, setRemoteLaunch] = useState<{
     profile: AgentData;
@@ -519,6 +534,10 @@ export function NewChatModal({
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
+  const promptLinkActions = usePromptLinkActions({
+    prompt,
+    context: selectedContext,
+  });
   const startEnvironmentId = draftAgent
     ? start.modelChoiceFor(draftAgent)?.environmentId
     : undefined;
@@ -547,12 +566,9 @@ export function NewChatModal({
     (resolvedStartContext === undefined ||
       (selectedContext === GLOBAL_CONTEXT &&
         resolvedStartContext !== GLOBAL_CONTEXT));
-  const preferredAgentSlug = mode?.preferredAgentSlug;
-  const preferredAgentIndex = preferredAgentSlug
-    ? flatList.findIndex((agent) => agent.slug === preferredAgentSlug)
-    : 0;
   const setupReturn = useNewChatSetupReturn({
     authority: requestAuthority,
+    collapseDockForSetup: true,
     readyToResume:
       startWithDefault &&
       !runtimeFetching &&
@@ -574,12 +590,12 @@ export function NewChatModal({
       ),
     onCancel: onClose,
     onLeave,
-    allowedPaths: ['/registry', '/connections', '/agents'],
+    allowedPaths: ['/apps', '/registry', '/customize', '/agents'],
     revalidate: async () => {
       // Visual skills can show in the composer (opened there, or handed
       // over from Home with a message), so a Registry round trip refetches
       // them whenever this is not a fork.
-      if (!mode && visualSkillsEnabled) await experienceInventory.refetch();
+      if (visualSkillsEnabled) await experienceInventory.refetch();
       if (refreshSetup) await refreshSetup();
       else
         await Promise.all([
@@ -612,7 +628,9 @@ export function NewChatModal({
     },
   });
   const beginSetup = (path: string, agentSlug?: string) => {
-    if (showStart && agentSlug) start.chooseAgent(agentSlug);
+    // Shown once setup makes it ready; backing out leaves the working choice.
+    if (showStart && agentSlug)
+      start.chooseAgent(agentSlug, { untilReady: true });
     if (!setupReturn.begin(path)) {
       setSelectFeedback('Reconnect to this Station before opening setup.');
       return;
@@ -660,12 +678,6 @@ export function NewChatModal({
     setSelectFeedback,
   ]);
 
-  // A fork starts on the current Agent even when recency would normally put
-  // another row first. The user may still choose any other eligible row.
-  useEffect(() => {
-    if (!preferredAgentSlug || agentSearch) return;
-    if (preferredAgentIndex >= 0) setSelectedAgentIndex(preferredAgentIndex);
-  }, [agentSearch, preferredAgentIndex, preferredAgentSlug]);
   // archive#1089: the directory the highlighted agent will actually be
   // launched in. Derived from the agent, not just the project, because an
   // engine connection's own Working Directory outranks `$HOME` for a project
@@ -677,20 +689,6 @@ export function NewChatModal({
     // #4389: a No project chat's own folder on this Station.
     noProjectChatFolder: isGlobal ? noProjectChatFolder : undefined,
   });
-  const forkAgent = flatList[selectedAgentIndex];
-  const forkConnection = agentConnections.find(
-    (connection) => connection.id === forkAgent?.execution?.agentConnectionId,
-  );
-  const forkProfile = forkAgent
-    ? forkAgent.engineId
-      ? (ENGINE_CAPABILITY_MATRICES[forkAgent.engineId] ??
-        UNKNOWN_EXTERNAL_ENGINE_MATRIX)
-      : resolveEngineCapabilityMatrix(
-          forkAgent.execution?.agentConnectionId,
-          forkConnection,
-        )
-    : undefined;
-  const forkDurability = readProviderDurabilityProfile(forkProfile);
   // Where a project with no folder would run with this Agent.
   const folderlessHint = resolveNewChatWorkspaceHint({
     agent: showStart ? draftAgent : flatList[selectedAgentIndex],
@@ -712,7 +710,11 @@ export function NewChatModal({
   useEffect(() => {
     // Opening a picker must never summon the software keyboard before a phone
     // user asks to type. Desktop keeps the fast keyboard-first flow.
-    if (!isMobile && !contextOpen) {
+    if (
+      !isMobile &&
+      !contextOpen &&
+      !document.activeElement?.closest('[role="menu"]')
+    ) {
       if (showStart) promptRef.current?.focus();
       else agentInputRef.current?.focus();
     }
@@ -776,7 +778,7 @@ export function NewChatModal({
       setSelectedContext(
         resolveNewChatInitialContext(activeProjectSlug, projects),
       );
-      setSelectedAgentIndex(Math.max(0, preferredAgentIndex));
+      setSelectedAgentIndex(0);
       return;
     }
     if (
@@ -789,7 +791,7 @@ export function NewChatModal({
       );
       if (preferredContext !== GLOBAL_CONTEXT) {
         setSelectedContext(preferredContext);
-        setSelectedAgentIndex(Math.max(0, preferredAgentIndex));
+        setSelectedAgentIndex(0);
       }
     }
   }, [
@@ -800,7 +802,6 @@ export function NewChatModal({
     projectCatalogResolved,
     projectsLoaded,
     startSelection,
-    preferredAgentIndex,
     setSelectFeedback,
   ]);
 
@@ -811,6 +812,8 @@ export function NewChatModal({
       composer?: boolean;
       /** Home's Model choice, used as given (a start from Home). */
       choice?: NewChatModelChoice;
+      /** Called once with whether the dock accepted the start (its handler resolved). */
+      onOutcome?: (accepted: boolean) => void;
     } = {},
   ) => {
     const composer = options.composer === true;
@@ -831,7 +834,7 @@ export function NewChatModal({
       (initialAuthority.current && !initialAuthority.current.isCurrent())
     )
       return;
-    if (mode?.pending || setupReturn.pending) return;
+    if (setupReturn.pending) return;
     if (
       composer &&
       (runtimeError ||
@@ -979,13 +982,8 @@ export function NewChatModal({
       openModelPicker(agent);
       return;
     }
-    const isPreferredForkAgent =
-      mode?.kind === 'fork' && agent.slug === mode.preferredAgentSlug;
     const sessionModel =
-      choice?.modelId ??
-      (isPreferredForkAgent ? mode.sourceModel : undefined) ??
-      defaultEffectiveModel.id ??
-      undefined;
+      choice?.modelId ?? defaultEffectiveModel.id ?? undefined;
     const modelSource = choice?.modelId
       ? ('session override' as const)
       : defaultEffectiveModel.source;
@@ -1108,6 +1106,15 @@ export function NewChatModal({
           ),
         )
           .then(() => {
+            options.onOutcome?.(true);
+            // A chat was started on this engine: if a held start for it did not
+            // go earlier, the ordinary default rule applies to it again.
+            if (taskScope && agent.execution?.agentConnectionId)
+              clearDeclinedNewChatDefault({
+                agentSlug: agent.slug,
+                connectionId: String(agent.execution.agentConnectionId),
+                stationKey: stationIdentityKey(taskScope),
+              });
             try {
               trackContextAgent(namespace, selectedContext, agent.slug);
             } catch {
@@ -1115,20 +1122,17 @@ export function NewChatModal({
             }
           })
           .catch((error) => {
+            options.onOutcome?.(false);
             submitInFlight.current = false;
             startedRef.current = false;
             setSubmitting(false);
-            console.error(
-              mode?.kind === 'fork'
-                ? 'Conversation fork failed:'
-                : 'New chat start failed:',
-              error,
-            );
+            console.error('New chat start failed:', error);
             setSelectFeedback(
               'Could not start the chat. Try again; if it keeps failing, restart Station.',
             );
           });
       } catch (error) {
+        options.onOutcome?.(false);
         submitInFlight.current = false;
         startedRef.current = false;
         setSubmitting(false);
@@ -1164,11 +1168,6 @@ export function NewChatModal({
       modelChoiceFor(agent),
       defaultEffectiveModelForAgent(agent),
       modelsForAgent(agent),
-      mode?.kind === 'fork' &&
-        agent.slug === mode.preferredAgentSlug &&
-        !modelChoiceFor(agent)?.modelId
-        ? mode.sourceModel
-        : undefined,
     );
 
   const updateModelChoice = (
@@ -1228,16 +1227,58 @@ export function NewChatModal({
       route === 'edit'
         ? `/agents/${encodeURIComponent(agent.slug)}`
         : route === 'models'
-          ? '/connections/models'
+          ? '/customize/providers'
           : agent.execution?.agentConnectionId
-            ? `/connections/engines/${encodeURIComponent(agent.execution.agentConnectionId)}`
-            : '/connections/engines',
+            ? `/customize/engines/${encodeURIComponent(agent.execution.agentConnectionId)}`
+            : '/customize/engines',
       agent.slug,
     );
   };
 
   const startWorkingDefaults = useEffectEvent(
     (ready?: AgentData, prepare?: AgentData) => {
+      // The last owner before the chat starts: a start held for a sign-in
+      // checks what it was bound to once more, on what is true now.
+      if (ready && (startBinding || startBindingInvalid)) {
+        const unbound = boundStartRefusal(ready);
+        if (unbound) {
+          refuseBoundStart(unbound);
+          return;
+        }
+        // The account is read here, at the last owner before the chat starts:
+        // the default account must be signed in, chats must run on it, and it
+        // must still be in the credential namespace it was signed in under.
+        // A read that cannot say is a refusal. Only a start the dock accepts is
+        // reported as verified.
+        const binding = startBinding;
+        const scope = taskScope;
+        void (async () => {
+          const refusal = await readBoundAccountRefusal(binding, scope);
+          if (
+            !requestActive.current ||
+            (initialAuthority.current && !initialAuthority.current.isCurrent())
+          )
+            return refuseBoundStart(
+              refusal ?? 'this request is no longer current',
+            );
+          if (refusal) return refuseBoundStart(refusal);
+          let decided = false;
+          // Only a refusal is the dialog's to report: an accepted start is
+          // reported by the dock once the first send is admitted.
+          const decide = (accepted: boolean) => {
+            if (decided) return;
+            decided = true;
+            if (!accepted) onBoundStart?.('refused');
+          };
+          handleSelect(ready, {
+            choice: startSelection?.model,
+            onOutcome: decide,
+          });
+          // A start the dialog turned back (feedback shown, nothing dispatched).
+          if (!startedRef.current) decide(false);
+        })();
+        return;
+      }
       if (ready) handleSelect(ready, { choice: startSelection?.model });
       else if (prepare) void handleEnable(prepare);
     },
@@ -1250,6 +1291,60 @@ export function NewChatModal({
       'The Agent you chose is not ready here. Choose an Agent to continue; your message is kept.',
     );
   });
+
+  // A start held for a sign-in goes ahead only on exactly what it was bound to.
+  // Checked here, where the Agent list and Station choice are, at the moment
+  // the start would be sent.
+  const boundStartRefusal = useEffectEvent((pinned: AgentData | undefined) =>
+    startBinding
+      ? startBindingRefusal(startBinding, {
+          stationKey: taskScope ? stationIdentityKey(taskScope) : '',
+          station: effectiveExecutionStationId(
+            startSelection?.model?.environmentId,
+            selectedProject?.defaultEnvironment,
+          ),
+          connectionId: pinned?.execution?.agentConnectionId,
+          agentSlug: pinned?.slug,
+        })
+      : startBindingInvalid
+        ? 'what the start was bound to could not be read'
+        : undefined,
+  );
+  const readBoundAccountRefusal = async (
+    binding: NewChatStartBinding | undefined,
+    scope: typeof taskScope,
+  ): Promise<string | undefined> => {
+    if (!binding || !scope) return 'Station could not confirm the sign-in';
+    try {
+      const accounts = await fetchEngineAccounts(binding.connectionId, scope);
+      if (
+        !scope.isCurrent() ||
+        stationIdentityKey(scope) !== binding.stationKey
+      )
+        return 'this page is connected to a different Station than the one you signed in on';
+      return accountBindingRefusal(binding, accounts);
+    } catch {
+      return 'Station could not confirm the sign-in';
+    }
+  };
+  const refuseBoundStart = useEffectEvent((reason: string) => {
+    onBoundStart?.('refused');
+    setShowChatOptions(true);
+    setSelectFeedback(
+      `Your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
+    );
+  });
+  // The dock refused a bound start when it took the request: the composer
+  // shows the message and says why, with nothing started.
+  const refusalShown = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: shown once per request; the setter is stable.
+  useEffect(() => {
+    if (!startRefusal || refusalShown.current) return;
+    refusalShown.current = true;
+    setSelectFeedback(
+      `Your message was not sent: ${startRefusal}. It is kept here; choose where it should go and press Start.`,
+    );
+  }, [startRefusal]);
 
   const refuseMissingProject = useEffectEvent(() => {
     setShowChatOptions(true);
@@ -1267,8 +1362,12 @@ export function NewChatModal({
     if (seededSelection.current || !startSelection?.agentSlug || automaticMode)
       return;
     seededSelection.current = true;
-    start.chooseAgent(startSelection.agentSlug);
-  }, [start, startSelection, automaticMode]);
+    // A hand-off for setup carries an Agent that is not ready yet; the draft
+    // shows it once it is, and the working default until then.
+    start.chooseAgent(startSelection.agentSlug, {
+      untilReady: handoff?.kind === 'repair',
+    });
+  }, [start, startSelection, automaticMode, handoff?.kind]);
   const seededModel = useRef(false);
   useEffect(() => {
     if (
@@ -1313,9 +1412,14 @@ export function NewChatModal({
       refuseMissingProject();
       return;
     }
-    if (pinnedSlug) {
+    if (pinnedSlug || startBinding || startBindingInvalid) {
       const pinned = flatList.find((agent) => agent.slug === pinnedSlug);
       automaticStartAttempted.current = true;
+      const unbound = boundStartRefusal(pinned);
+      if (unbound) {
+        refuseBoundStart(unbound);
+        return;
+      }
       if (pinned && agentRunnability(pinned).runnable)
         startWorkingDefaults(pinned);
       else refusePinnedStart();
@@ -1356,6 +1460,8 @@ export function NewChatModal({
     projectsLoaded,
     defaultSelection?.agent,
     flatList,
+    startBinding,
+    startBindingInvalid,
   ]);
 
   // A hand-off from Home's composer: run the setup journey (or open visual
@@ -1365,7 +1471,7 @@ export function NewChatModal({
     (agent: AgentData, route: AgentFixRoute) => repairAgent(agent, route),
   );
   const runHandoffSetup = useEffectEvent(() =>
-    beginSetup('/connections/engines'),
+    beginSetup('/customize/engines'),
   );
   useEffect(() => {
     if (!handoff || handoffRan.current || !showStart) return;
@@ -1406,7 +1512,7 @@ export function NewChatModal({
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
   const draftModelLabel =
     draftModel?.engineName && draftModel.executionAgentId
-      ? `${draftModel.engineName} · ${draftModel.label}`
+      ? `${draftModel.label} · ${draftModel.engineName}`
       : draftModel?.label;
   const agentChip: StartAgentChip =
     runtimeLoading ||
@@ -1418,6 +1524,11 @@ export function NewChatModal({
           status: 'ready',
           agent: draftAgent,
           modelLabel: draftModelLabel,
+          effortLabel: draftModel?.effortLabel,
+          executionAgent:
+            agents.find(
+              (entry) => entry.slug === draftModel?.executionAgentId,
+            ) ?? draftAgent,
           executionAgentId: draftAgent
             ? start.modelChoiceFor(draftAgent)?.executionAgentId
             : undefined,
@@ -1441,6 +1552,7 @@ export function NewChatModal({
           approvalProjectDefaultUnavailable:
             selectionModel.projectChatDefaultsUnavailable,
           approvalPick,
+          approvalConnections: acpConnections,
           onApprovalPick: setApprovalPick,
         };
   const projectChip: StartProjectChip = targetStart.active
@@ -1471,6 +1583,18 @@ export function NewChatModal({
           accent: isGlobal ? undefined : accents.get(selectedContext),
           icon: isGlobal ? undefined : projectIconBySlug.get(selectedContext),
           folder: workspaceHintText(workspaceHint),
+          folderIsHelp: workspaceHint.kind === 'managed',
+          folderTitle:
+            'path' in workspaceHint
+              ? [
+                  workspaceHint.kind === 'project'
+                    ? workspaceHint.repositoryRemote
+                    : undefined,
+                  workspaceHint.path,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : undefined,
         };
   const contextSelected = Boolean(
     draftContext?.items.some((item) =>
@@ -1506,7 +1630,8 @@ export function NewChatModal({
     setSelectedContext(value);
     setSelectedAgentIndex(0);
     // The project chip is remembered: it rebinds the dock, as the project
-    // switcher does, so Home and the dock open on the same project next.
+    // switcher does, so the dock's next draft opens on it. Home keeps its own
+    // pick and never reads this.
     if (projectBindable) bindProject(value);
   };
   const closeChatRequest = () => {
@@ -1552,7 +1677,7 @@ export function NewChatModal({
           {readError || (selectFeedback && !enableInFlight) ? (
             <ErrorState
               variant="compact"
-              title="Could not prepare your chat"
+              title="Station couldn't start this chat"
               description={
                 selectFeedback?.text ?? describeReadFailure(readError)
               }
@@ -1570,7 +1695,7 @@ export function NewChatModal({
                     }
                   }}
                 >
-                  Try again
+                  Retry
                 </Button>
               }
             />
@@ -1608,16 +1733,16 @@ export function NewChatModal({
             <SkeletonList
               count={1}
               label={
-                enableInFlight ? 'Preparing your AI app' : 'Opening your chat'
+                enableInFlight ? 'Preparing the engine' : 'Opening your chat'
               }
             />
           ) : preparedStillStarting ? (
             <Empty
               variant="compact"
-              label="Your AI app is still starting"
+              label="The engine is still starting"
               description={startingNotice}
               action={
-                <Button onClick={() => beginSetup('/connections/engines')}>
+                <Button onClick={() => beginSetup('/customize/engines')}>
                   Open engines
                 </Button>
               }
@@ -1637,16 +1762,20 @@ export function NewChatModal({
           ) : (
             <Empty
               variant="compact"
-              label="Connect an AI account"
-              description="Station needs access to an AI account before it can help."
+              label="Connect an engine"
+              description="Station needs an engine or provider before it can help."
               action={
-                <Button onClick={() => beginSetup('/connections/engines')}>
-                  Connect an AI app
+                <Button onClick={() => beginSetup('/customize/engines')}>
+                  Connect an engine
                 </Button>
               }
             />
           )}
-          <Button variant="link" onClick={() => setShowChatOptions(true)}>
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={() => setShowChatOptions(true)}
+          >
             Chat options
           </Button>
         </div>
@@ -1656,15 +1785,7 @@ export function NewChatModal({
 
   return (
     <NewChatDraftSurface
-      ariaLabel={
-        mode?.kind === 'fork'
-          ? 'Fork from here'
-          : showStart
-            ? shaping
-              ? 'New Task'
-              : 'New chat'
-            : 'New Chat'
-      }
+      ariaLabel={showStart ? (shaping ? 'New Task' : 'New chat') : 'New Chat'}
       className={taskShaping ? 'task-chat-start' : undefined}
       // A Task's shaping draft takes focus even on a phone, as it did when
       // it covered the dock; the plain draft focuses on desktop only (the
@@ -1683,27 +1804,8 @@ export function NewChatModal({
       onClose={closeChatRequest}
     >
       <div className="new-chat-modal__header">
-        {mode?.kind === 'fork' && (
-          <div className="new-chat-modal__compat-warning" role="note">
-            <strong>New independent conversation.</strong> {mode.disclosure}{' '}
-            {forkProfile && (
-              <span>
-                {forkDurability?.fork.state === 'native'
-                  ? 'Native engine fork declared'
-                  : forkDurability?.fork.state === 'emulated'
-                    ? 'Engine fork is emulated'
-                    : 'Native engine fork unavailable'}
-              </span>
-            )}{' '}
-            <Button variant="link" onClick={closeChatRequest}>
-              Cancel fork
-            </Button>
-          </div>
-        )}
-
         {visualSkillsEnabled &&
           !showStart &&
-          !mode &&
           !startWithDefault &&
           !initialPrompt && (
             <SkillExperiencePicker
@@ -1730,7 +1832,7 @@ export function NewChatModal({
               onBrowse={() => {
                 preservedAgentSlug.current = flatList[selectedAgentIndex]?.slug;
                 preserveSetupContext.current = true;
-                setupReturn.begin('/registry');
+                setupReturn.begin('/apps/discover');
               }}
             />
           )}
@@ -1866,7 +1968,7 @@ export function NewChatModal({
             <input
               ref={agentInputRef}
               type="text"
-              placeholder="Search agents..."
+              placeholder="Search agents…"
               value={agentSearch}
               onChange={(e) => {
                 preservedAgentSlug.current = undefined;
@@ -1956,7 +2058,8 @@ export function NewChatModal({
                 <p>
                   Choose a project on the selected Station, or{' '}
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     onClick={() => targetStart.choose(GLOBAL_CONTEXT)}
                   >
                     start without a project
@@ -2009,7 +2112,8 @@ export function NewChatModal({
                 </span>
                 {!selectFeedback && refreshSetup && (
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     onClick={() => {
                       if (returnedFromSetup) {
                         if (!setupReturn.retry())
@@ -2021,7 +2125,7 @@ export function NewChatModal({
                       void refreshSetup().catch(() => undefined);
                     }}
                   >
-                    Try again
+                    Retry
                   </Button>
                 )}
               </p>
@@ -2054,13 +2158,13 @@ export function NewChatModal({
                   onSetup={(agent) =>
                     beginSetup(
                       agent?.execution?.agentConnectionId
-                        ? `/connections/engines/${encodeURIComponent(agent.execution.agentConnectionId)}`
-                        : '/connections/engines',
+                        ? `/customize/engines/${encodeURIComponent(agent.execution.agentConnectionId)}`
+                        : '/customize/engines',
                       agent?.slug ?? draftAgent?.slug,
                     )
                   }
                   onModels={() =>
-                    beginSetup('/connections/models', draftAgent?.slug)
+                    beginSetup('/customize/providers', draftAgent?.slug)
                   }
                   onCheck={() => {
                     if (refreshSetup)
@@ -2128,8 +2232,8 @@ export function NewChatModal({
             onOpenProject={(trigger) =>
               setChipMenu({ kind: 'project', trigger })
             }
-            overflowActions={
-              visualSkillsEnabled
+            overflowActions={[
+              ...(visualSkillsEnabled
                 ? [
                     {
                       key: 'skills',
@@ -2138,8 +2242,9 @@ export function NewChatModal({
                       onSelect: () => setSkillsOpen((open) => !open),
                     },
                   ]
-                : []
-            }
+                : []),
+              ...promptLinkActions,
+            ]}
             skill={
               experience
                 ? {
@@ -2208,7 +2313,7 @@ export function NewChatModal({
                 onBrowse={() => {
                   preservedAgentSlug.current = draftAgent?.slug;
                   preserveSetupContext.current = true;
-                  setupReturn.begin('/registry');
+                  setupReturn.begin('/apps/discover');
                 }}
               />
             )}
@@ -2221,17 +2326,13 @@ export function NewChatModal({
               <WarningGlyph /> {compatibilityMessage}
             </div>
           )}
-          {(selectFeedback || mode?.error || mode?.pending) && (
+          {selectFeedback && (
             <div
-              key={selectFeedback?.nonce ?? mode?.error ?? 'pending'}
+              key={selectFeedback.nonce}
               className="new-chat-modal__compat-warning new-chat-modal__select-feedback"
-              role={mode?.pending ? 'status' : 'alert'}
-              aria-busy={mode?.pending || undefined}
+              role="alert"
             >
-              <WarningGlyph />{' '}
-              {mode?.pending
-                ? 'Creating the fork…'
-                : (mode?.error ?? selectFeedback?.text)}
+              <WarningGlyph /> {selectFeedback.text}
             </div>
           )}
           {flatList.length === 0 &&
@@ -2280,14 +2381,14 @@ export function NewChatModal({
               <Empty
                 variant="compact"
                 label="Nothing to chat with yet"
-                description="Connect an engine (Claude Code, Codex, OpenCode…) or add a Model connection."
+                description={NO_AGENT_SETUP_HINT}
                 action={
                   <button
                     type="button"
                     className="new-chat-modal__setup-action"
-                    onClick={() => beginSetup('/connections')}
+                    onClick={() => beginSetup('/customize')}
                   >
-                    Set up Connections
+                    Open Customize
                   </button>
                 }
               />
@@ -2342,9 +2443,7 @@ export function NewChatModal({
                 modelsForAgent(agent).length === 0 && !modelsLoading
               }
               onOpenModel={(agent, trigger) => openModelPicker(agent, trigger)}
-              interactionDisabled={
-                mode?.pending || checkingSetup || setupReturn.pending
-              }
+              interactionDisabled={checkingSetup || setupReturn.pending}
               fixDisabledFor={(agent) =>
                 agentFixRoute(agent) === 'enable' &&
                 resolveNewChatAgentEnable(agent)
@@ -2352,6 +2451,7 @@ export function NewChatModal({
                   : undefined
               }
               onFix={repairAgent}
+              newChatDefaultSlug={selectionModel.newChatDefaultSlug}
             />
           )}
         </div>
@@ -2368,7 +2468,7 @@ export function NewChatModal({
             search={agentSearch}
             onSearch={setAgentSearch}
             onFeedbackClear={() => setSelectFeedback(null)}
-            onSetup={() => beginSetup('/connections')}
+            onSetup={() => beginSetup('/customize')}
             onRepair={repairAgent}
             enablePending={enableInFlight}
             interactionDisabled={checkingSetup || setupReturn.pending}
@@ -2477,15 +2577,9 @@ export function NewChatModal({
                   pickerChoiceFor(modelPickerAgent)?.executionAgentId
                 }
                 defaultModel={modelPickerDefault?.id ?? undefined}
-                // Names what reset restores: a fork's preferred Agent returns
-                // to the source turn's Model, not the Agent default.
-                defaultSourceLabel={
-                  mode?.kind === 'fork' &&
-                  modelPickerAgent.slug === mode.preferredAgentSlug &&
-                  mode.sourceModel
-                    ? 'source turn'
-                    : modelResetSourceLabel(modelPickerDefault?.source)
-                }
+                defaultSourceLabel={modelResetSourceLabel(
+                  modelPickerDefault?.source,
+                )}
                 runtimeOptions={
                   pickerChoiceFor(modelPickerAgent)?.providerOptions
                 }

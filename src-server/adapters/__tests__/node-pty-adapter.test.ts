@@ -2,7 +2,9 @@ import { ChildProcess, execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   captureOwnedProcessOutput,
@@ -106,6 +108,192 @@ describe('NodePtyAdapter no-pty configuration (#1244)', () => {
   });
 });
 
+/** A node-pty stand-in whose output and exit the test drives. */
+function drivenPty() {
+  const data = new Set<(data: string) => void>();
+  const exits = new Set<(event: { exitCode: number }) => void>();
+  const pty = {
+    pid: 4243,
+    onData: vi.fn((cb: (data: string) => void) => {
+      data.add(cb);
+      return { dispose: () => data.delete(cb) };
+    }),
+    onExit: vi.fn((cb: (event: { exitCode: number }) => void) => {
+      exits.add(cb);
+      return { dispose: () => exits.delete(cb) };
+    }),
+    write: vi.fn(),
+    resize: vi.fn(),
+    kill: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+  };
+  // A stand-in for the module's spawn only.
+  const nodePty = { spawn: () => pty } as never;
+  const adapter = new NodePtyAdapter(() => Promise.resolve(nodePty));
+  return {
+    adapter,
+    pty,
+    output: (text: string) => {
+      for (const cb of [...data]) cb(text);
+    },
+    exit: () => {
+      for (const cb of [...exits]) cb({ exitCode: 0 });
+    },
+  };
+}
+
+describe('termination report (#4626)', () => {
+  // Its fake taskkill call must not reach a later test's execFile history,
+  // even when an assertion here fails.
+  afterEach(() => {
+    vi.mocked(execFile).mockReset();
+  });
+
+  test('says whether the exit event and output have arrived', async () => {
+    const { adapter, output, exit } = drivenPty();
+    const proc = await adapter.spawn(SPAWN_INPUT);
+    expect(proc.describeTermination?.()).toBe(
+      'no exit event yet; last output never',
+    );
+    output('x');
+    proc.pause?.();
+    expect(proc.describeTermination?.()).toMatch(
+      /^no exit event yet; last output \d+ ms ago; output paused$/,
+    );
+    proc.resume?.();
+    exit();
+    expect(proc.describeTermination?.()).toMatch(
+      /^exit event \d+ ms ago; last output \d+ ms ago$/,
+    );
+  });
+
+  test.runIf(process.platform === 'win32').each([false, true])(
+    'retains native cleanup and failure evidence when taskkill resolution refuses (#5627), fallback throws: %s',
+    async (fallbackThrows) => {
+      const { adapter, pty, exit } = drivenPty();
+      const proc = await adapter.spawn(SPAWN_INPUT);
+      if (fallbackThrows) {
+        pty.kill.mockImplementation(() => {
+          throw new Error('native kill refused');
+        });
+      }
+      vi.stubEnv('SystemRoot', 'relative-windows');
+      try {
+        const ending = proc.terminate!();
+        await expect(ending).rejects.toThrow(
+          /Terminal process-tree cleanup failed: Windows SystemRoot must be a local absolute path.*helper pid=unassigned.*spawn=pending/,
+        );
+        if (fallbackThrows) {
+          await expect(ending).rejects.toThrow(
+            'native cleanup failed: native kill refused',
+          );
+        }
+        expect(pty.kill).toHaveBeenCalledExactlyOnceWith();
+        expect(execFile).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllEnvs();
+        exit();
+      }
+    },
+  );
+
+  test.runIf(process.platform === 'win32')(
+    'retains bounded taskkill timeout evidence before and after helper settlement (#5627)',
+    async () => {
+      const { adapter, exit } = drivenPty();
+      const proc = await adapter.spawn(SPAWN_INPUT);
+      const helper = new ChildProcess();
+      const stdout = new PassThrough();
+      const stderr = new PassThrough();
+      helper.stdout = stdout;
+      helper.stderr = stderr;
+      Object.defineProperty(helper, 'pid', { value: 5627 });
+      let finish!: (error: Error) => void;
+      vi.mocked(execFile).mockImplementationOnce(((
+        _file: string,
+        _args: string[],
+        _options: object,
+        callback: (error: Error) => void,
+      ) => {
+        finish = callback;
+        return helper;
+      }) as never);
+      const ending = proc.terminate!();
+      const rejected = expect(ending).rejects.toThrow(
+        /Terminal process-tree cleanup failed:.*signal=SIGTERM.*killed=true.*stdout=.*stdout-tail.*stderr=.*stderr-tail/s,
+      );
+      try {
+        helper.emit('spawn');
+        stdout.write(`${'x'.repeat(10_000)}stdout-tail`);
+        stderr.write(`${'y'.repeat(10_000)}stderr-tail`);
+        Object.defineProperties(helper, {
+          exitCode: { value: null },
+          signalCode: { value: 'SIGTERM' },
+          killed: { value: true },
+        });
+        helper.emit('exit', null, 'SIGTERM');
+        const pending = proc.describeTermination!();
+        expect(pending).toContain(
+          JSON.stringify(
+            join(
+              process.env.SystemRoot ?? process.env.WINDIR ?? 'C:\\Windows',
+              'System32',
+              'taskkill.exe',
+            ),
+          ),
+        );
+        expect(pending).toContain('helper pid=5627');
+        expect(pending).toContain('spawn=observed');
+        expect(pending).toContain('exit=observed');
+        expect(pending).toContain('close=pending');
+        expect(pending).toContain('killed=true');
+        expect(pending).toContain('stdout-tail');
+        expect(pending).toContain('stderr-tail');
+        expect(pending.length).toBeLessThan(5_000);
+      } finally {
+        helper.emit('close', null, 'SIGTERM');
+        finish(
+          Object.assign(new Error('Command failed: taskkill'), {
+            code: null,
+            signal: 'SIGTERM',
+            killed: true,
+          }),
+        );
+        exit();
+        await rejected;
+      }
+      expect(proc.describeTermination!()).toContain('close=observed');
+    },
+  );
+
+  test.runIf(process.platform === 'win32')(
+    'a Windows ending reports the tree kill and an exit that has not followed it',
+    async () => {
+      const { adapter, exit } = drivenPty();
+      const proc = await adapter.spawn(SPAWN_INPUT);
+      // No real taskkill: the fake pid could name a real process.
+      vi.mocked(execFile).mockImplementationOnce(((
+        _file: string,
+        _args: string[],
+        _options: object,
+        callback: (error: Error | null) => void,
+      ) => {
+        setTimeout(() => callback(null), 20);
+        return new ChildProcess();
+      }) as never);
+      const ending = proc.terminate!();
+      await vi.waitFor(() =>
+        expect(proc.describeTermination?.()).toMatch(
+          /^taskkill exited 0 after \d+ ms; no exit event yet; last output never; utility=/,
+        ),
+      );
+      exit();
+      await ending;
+    },
+  );
+});
+
 describe('pending native PTY startup admission', () => {
   afterEach(() => {
     workloads.prepare.mockReset();
@@ -206,7 +394,7 @@ describe('pending native PTY startup admission', () => {
       expect(output).toHaveBeenCalledExactlyOnceWith('after admission');
       await proc.terminate!();
       expect(taskkill).toHaveBeenCalledExactlyOnceWith(
-        'taskkill',
+        windowsSystemUtilityPath('taskkill'),
         ['/T', '/F', '/PID', '9321'],
         { timeout: 5_000, windowsHide: true },
         expect.any(Function),

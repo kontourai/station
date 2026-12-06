@@ -18,10 +18,11 @@
  * as list changes rather than only as calls — and the mutation payloads are
  * recorded, because the payload is what the server acts on.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { boardSlugFromName, nextBoardSlug } from '../app-shell/board-slug';
+import { nextBoardSlug } from '../app-shell/board-slug';
 import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 
 const showSurfaceStub = vi.hoisted(() => vi.fn());
@@ -62,6 +63,7 @@ const {
   reactApi,
   viewport,
   createOutcome,
+  deleteOutcome,
   readState,
 } = vi.hoisted(() => ({
   /**
@@ -72,6 +74,8 @@ const {
   viewport: { isMobile: false },
   /** Whether the next create is refused; see the create mock below. */
   createOutcome: { rejects: false },
+  /** Whether the next delete is refused; see the delete mock below. */
+  deleteOutcome: { rejects: false },
   readState: { status: 'success', refetch: vi.fn() },
   boards: [] as Array<{
     id: string;
@@ -125,7 +129,6 @@ vi.mock('../contexts/open-chats-store', () => ({
   }),
   openChatsStore: {
     focus: vi.fn(),
-    openCollection: vi.fn(),
     registerNavigation: () => vi.fn(),
   },
 }));
@@ -144,6 +147,27 @@ vi.mock('../contexts/NavigationContext', () => {
     useNavigationActions: navigation,
   };
 });
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { name: 'Ada Lovelace' } }),
+}));
+vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useConnectedServerUpdateContext')
+  >()),
+  useConnectedServerUpdateContext: () => ({
+    apiBase: '',
+    scopeKey: 'boards-test',
+    connectionName: 'Test Station',
+    kind: 'remote-server',
+    reachability: 'unknown',
+    identity: null,
+    identityReady: false,
+    identitySettled: false,
+    nativeObservationPending: false,
+    claimedOwnerUnresolved: false,
+    isCurrent: () => false,
+  }),
+}));
 vi.mock('../hooks/useBranding', () => ({
   useBranding: () => ({ appName: 'Station' }),
 }));
@@ -194,6 +218,15 @@ vi.mock('@kontourai/station-sdk', () => {
     useProjectLayoutsQuery: () => ({ data: [] }),
     useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
     useFeaturePreviewsQuery: () => ({ data: [] }),
+    useCoreUpdateStatusQuery: () => ({ data: undefined }),
+    useAgentsQuery: () => ({ data: [] }),
+    useSkillsQuery: () => ({ data: [] }),
+    useModelConnectionsQuery: () => ({ data: [] }),
+    useEngineConnectionsQuery: () => ({ data: [] }),
+    useIntegrationsQuery: () => ({ data: [] }),
+    useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
+    useACPConnectionsQuery: () => ({ data: [] }),
+    useACPConnectionRegistryQuery: () => ({ data: [] }),
     useBoardAvailabilityQuery: () => ({ data: undefined }),
     useAttentionQuery: () => ({ data: { pendingCount: 0 } }),
     usePersonalLayoutsQuery: () => {
@@ -272,31 +305,51 @@ vi.mock('@kontourai/station-sdk', () => {
         notify();
       },
     }),
-    useDeletePersonalLayoutMutation: () => ({
-      mutate: (slug: string) => {
+    useDeletePersonalLayoutMutation: () => {
+      const remove = (slug: string) => {
         calls.remove.push(slug);
         const index = boards.findIndex((row) => row.slug === slug);
         if (index >= 0) boards.splice(index, 1);
         notify();
-      },
-    }),
-    usePromotePersonalLayoutMutation: () => ({
-      mutate: (input: { layoutSlug: string; projectSlug: string }) => {
+      };
+      return {
+        mutate: remove,
+        // #4688: the row menu's delete is deferred behind Undo and awaits it.
+        mutateAsync: async (slug: string) => {
+          if (deleteOutcome.rejects) {
+            calls.remove.push(slug);
+            throw new Error('Board storage is unavailable');
+          }
+          remove(slug);
+        },
+      };
+    },
+    usePromotePersonalLayoutMutation: () => {
+      const promote = (input: { layoutSlug: string; projectSlug: string }) => {
         calls.promote.push(input);
         // Promote is a MOVE: the record leaves the personal list. A mock that
         // left it there would let a panel that treats promote as a copy pass.
         const index = boards.findIndex((row) => row.slug === input.layoutSlug);
         if (index >= 0) boards.splice(index, 1);
         notify();
-      },
-    }),
+      };
+      return {
+        mutate: promote,
+        mutateAsync: async (input: {
+          layoutSlug: string;
+          projectSlug: string;
+        }) => promote(input),
+      };
+    },
   };
 });
 
 import * as React from 'react';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
-import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
+import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
 
@@ -333,8 +386,17 @@ function setViewportWidth(width: number) {
  * would fail these tests rather than reading as "hidden when empty".
  */
 async function renderSidebar(ui: ReactElement) {
+  // The quiet chunk's footer reads the Customize items' signals through the
+  // query client.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const result = render(
-    <KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>,
+    <QueryClientProvider client={queryClient}>
+      <KeyboardShortcutsProvider>
+        <UndoableActionShortcut>{ui}</UndoableActionShortcut>
+      </KeyboardShortcutsProvider>
+    </QueryClientProvider>,
   );
   // The panel's own rows are synchronous; this is the lazy boundary settling.
   await act(async () => {
@@ -357,6 +419,9 @@ beforeEach(() => {
   setViewportWidth(DESKTOP_WIDTH);
   openSurfaceInRegion.mockClear();
   createOutcome.rejects = false;
+  deleteOutcome.rejects = false;
+  resetUndoableActionsForTest();
+  toastStore.clear();
   boards.length = 0;
   projects.length = 0;
   pathname.value = '/';
@@ -383,16 +448,56 @@ function boardMenu(name: string) {
   fireEvent.click(screen.getByRole('button', { name: `${name} actions` }));
 }
 
+/** Closes every notice, which is when a deferred Board write runs (#4688). */
+async function closeUndoWindow() {
+  await act(async () => {
+    toastStore.dismissAll();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+/** The Undo notice's message, or undefined when none is showing. */
+function notice(message: string) {
+  return toastStore.getSnapshot().find((toast) => toast.message === message);
+}
+
+/** Mod+Z from outside any text field. */
+function pressUndo() {
+  act(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+  });
+}
+
+function deleteFromMenu(name: string) {
+  boardMenu(name);
+  act(() => {
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  });
+  act(() => {
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  });
+}
+
 describe('Apps stay discoverable after Projects', () => {
-  test('keeps the group and first-create action visible when empty', async () => {
+  test('keeps the group, its hint and Discover visible when empty, with no plus to add a Board', async () => {
     await renderSidebar(<ProjectSidebar />);
     expect(boardsHeader()).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'New Board' })).toBeTruthy();
-    expect(screen.getByText('Dashboards across projects.')).toBeTruthy();
+    // Discover is how apps are added; the palette's New Board is the only
+    // other way to make a Board. The old section's `+` and its line have no
+    // way back.
+    expect(screen.queryByRole('button', { name: 'New Board' })).toBeNull();
+    expect(screen.queryByText('Boards across Projects.')).toBeNull();
+    expect(
+      screen.getByText('Apps you add get their own screen here.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     act(() => sdk.notify());
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
-    expect(screen.queryByText('Dashboards across projects.')).toBeNull();
+    expect(
+      screen.queryByText('Apps you add get their own screen here.'),
+    ).toBeNull();
   });
 
   test('one Board brings the section back, after Projects', async () => {
@@ -409,97 +514,26 @@ describe('Apps stay discoverable after Projects', () => {
       projectsHeader.compareDocumentPosition(header!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const activityRow = screen.getByRole('button', { name: 'Activity' });
-    expect(
-      activityRow.compareDocumentPosition(header!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
   });
 });
 
 describe('collapsed Apps navigation', () => {
-  test('opens the list, returns focus on Escape, and dismisses after selecting a Board', async () => {
+  test('the rail lists each app in place, with no Apps button or popup, and selecting one opens it', async () => {
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     await renderSidebar(<ProjectSidebar />);
     act(() => {
       window.dispatchEvent(new Event('toggle-sidebar'));
     });
-    const trigger = screen.getByRole('button', {
-      name: 'Apps',
-    });
-    trigger.focus();
-    fireEvent.click(trigger);
-    const popup = screen.getByRole('dialog', { name: 'Apps' });
-    expect(
-      within(popup).getByRole('button', { name: 'Daily brief' }),
-    ).toBeTruthy();
-    fireEvent.keyDown(popup, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole('button', { name: 'Daily brief' }));
-    expect(navigate).toHaveBeenCalledWith('/boards/daily');
-    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
-  });
-
-  test('retires the popup when the selected Station authority changes', async () => {
-    const panel = (namespace: string) => (
-      <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace, observation: null }}
-      >
-        <ProjectSidebar />
-      </AuthorityPersistenceContext.Provider>
-    );
-    const view = await renderSidebar(panel('station-a'));
-    act(() => {
-      window.dispatchEvent(new Event('toggle-sidebar'));
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
-    expect(screen.getByRole('dialog', { name: 'Apps' })).toBeTruthy();
-    await act(async () => {
-      view.rerender(
-        <KeyboardShortcutsProvider>
-          {panel('station-b')}
-        </KeyboardShortcutsProvider>,
-      );
-    });
-    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
     expect(
       screen
-        .getByRole('button', { name: 'Apps' })
-        .getAttribute('aria-expanded'),
-    ).toBe('false');
-  });
-
-  test('creates and names the first Board inside the collapsed popup', async () => {
-    await renderSidebar(<ProjectSidebar />);
-    act(() => {
-      window.dispatchEvent(new Event('toggle-sidebar'));
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-    const input = screen.getByRole('textbox', {
-      name: 'Rename Untitled Board',
-    });
-    expect(document.activeElement).toBe(input);
-    expect(screen.getByRole('dialog', { name: 'Apps' }).contains(input)).toBe(
-      true,
-    );
-    fireEvent.change(input, { target: { value: 'My desk' } });
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
-    });
-    // #4405 (A28): the new Board's first name is its address; the
-    // placeholder it was made under is gone, not renamed.
-    expect(calls.create.at(-1)).toEqual({ slug: 'my-desk', name: 'My desk' });
-    expect(calls.update).toEqual([]);
-    expect(calls.remove).toEqual(['untitled-board']);
-    // Naming finishes the gesture, so the new Board opens and the popup that
-    // created it closes.
-    expect(navigate).toHaveBeenCalledWith('/boards/my-desk');
+        .getByRole('navigation', { name: 'Primary navigation' })
+        .classList.contains('sidebar--collapsed'),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Apps' })).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Daily brief' }));
+    expect(navigate).toHaveBeenCalledWith('/boards/daily');
   });
 
   test('palette creation with the rail collapsed opens the Board without a hidden rename', async () => {
@@ -527,11 +561,6 @@ describe('Apps read recovery', () => {
     async (status) => {
       readState.status = status;
       await renderSidebar(<ProjectSidebar />);
-      expect(
-        screen
-          .getByRole('button', { name: 'New Board' })
-          .hasAttribute('disabled'),
-      ).toBe(true);
       act(() => {
         requestNewBoard();
       });
@@ -553,20 +582,6 @@ describe('Apps read recovery', () => {
 });
 
 describe('creating a Board from the panel', () => {
-  test('creates the first Board from the visible + and focuses its name', async () => {
-    await renderSidebar(<ProjectSidebar />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-    expect(calls.create).toEqual([
-      { slug: 'untitled-board', name: 'Untitled Board' },
-    ]);
-    expect(document.activeElement).toBe(
-      screen.getByRole('textbox', { name: 'Rename Untitled Board' }),
-    );
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
   /**
    * #2062 review MED-6. The panel half of the command-palette entry: the REAL
    * `ProjectSidebar` answering the REAL trigger the palette's `run` calls.
@@ -582,9 +597,7 @@ describe('creating a Board from the panel', () => {
    * them going red.
    */
   test('the command palette trigger creates the first Board and opens it', async () => {
-    // The command palette remains an alternative to the visible first-create action.
     await renderSidebar(<ProjectSidebar />);
-    expect(screen.getByRole('button', { name: 'New Board' })).toBeTruthy();
 
     // Two steps, not one `await act(async ...)`, and the split is what gives
     // the focus assertion below its power. The palette's row click is a
@@ -667,10 +680,9 @@ describe('creating a Board from the panel', () => {
   });
 
   /**
-   * #2062 review L3 — the drawer-OPEN mobile case, which is reachable:
-   * `ProjectSidebarFooter.tsx` dispatches `open-command-palette` from inside
-   * the drawer without closing it, so a phone user can run New Board with the
-   * panel still covering the screen.
+   * #2062 review L3 — the drawer-OPEN mobile case: the palette's New Board
+   * can arrive while the drawer is open, with the panel still covering the
+   * screen.
    *
    * The first pass at F1 dropped `onAfterNavigate` along with rename mode,
    * which left that user on a Board hidden behind the panel that made it.
@@ -763,13 +775,7 @@ describe('creating a Board from the panel', () => {
     ).toBeDefined();
   });
 
-  /**
-   * #2062 review F2. `openOnCreate` is set before the mutation and cleared
-   * when it succeeds; a create the server refuses never reaches `onSuccess`,
-   * so the flag stayed true and the NEXT create — an ordinary `+` — behaved
-   * like a palette one and navigated the user away from where they were.
-   */
-  test('a refused palette create does not make the next + navigate', async () => {
+  test('a palette create the server refuses creates and opens nothing', async () => {
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     createOutcome.rejects = true;
     await renderSidebar(<ProjectSidebar />);
@@ -778,22 +784,13 @@ describe('creating a Board from the panel', () => {
       requestNewBoard();
     });
     await act(async () => {});
-    // Nothing was created and nothing was opened.
     expect(navigate).not.toHaveBeenCalled();
-
-    // Now an ordinary `+`, which succeeds.
-    createOutcome.rejects = false;
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-
-    expect(calls.create).toHaveLength(2);
-    // The `+` never navigates. Before the fix this fired once, carrying the
-    // user to a Board they had not asked to open.
-    expect(navigate).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('textbox', { name: 'Rename Untitled Board' }),
+    ).toBeNull();
   });
 
-  test('a palette-created Board takes the next free slug like the + does', async () => {
+  test('a palette-created Board takes the next free slug', async () => {
     boards.push({
       id: boardId('untitled-board'),
       slug: 'untitled-board',
@@ -811,65 +808,6 @@ describe('creating a Board from the panel', () => {
     expect(calls.create).toEqual([
       { slug: 'untitled-board-2', name: 'Untitled Board' },
     ]);
-  });
-
-  test('+ does not navigate away from the list the new row joins', async () => {
-    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
-    await renderSidebar(<ProjectSidebar />);
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-
-    expect(calls.create).toHaveLength(1);
-    // The two origins differ ONLY here, so the difference is pinned on both
-    // sides: the palette case above asserts the navigate, this asserts its
-    // absence. Without this, `openOnCreate` could be stuck true and only the
-    // happy path would notice.
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  test('#4405 (A28): naming a + Board with Enter opens it', async () => {
-    await renderSidebar(<ProjectSidebar />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-    expect(navigate).not.toHaveBeenCalled();
-    const input = screen.getByRole('textbox', {
-      name: 'Rename Untitled Board',
-    });
-    fireEvent.change(input, { target: { value: 'UX audit board' } });
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
-    });
-    // Its address comes from the first name, and the placeholder goes.
-    expect(calls.create.at(-1)).toEqual({
-      slug: 'ux-audit-board',
-      name: 'UX audit board',
-    });
-    expect(calls.remove).toEqual(['untitled-board']);
-    expect(navigate).toHaveBeenCalledWith('/boards/ux-audit-board');
-    expect(boards.map((board) => board.slug)).toEqual(['ux-audit-board']);
-  });
-
-  test('#4405 (A28): a refused re-address keeps the placeholder and renames it', async () => {
-    await renderSidebar(<ProjectSidebar />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-    createOutcome.rejects = true;
-    const input = screen.getByRole('textbox', {
-      name: 'Rename Untitled Board',
-    });
-    fireEvent.change(input, { target: { value: 'UX audit board' } });
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
-    });
-    expect(calls.update).toEqual([
-      { layoutSlug: 'untitled-board', update: { name: 'UX audit board' } },
-    ]);
-    expect(calls.remove).toEqual([]);
-    expect(navigate).toHaveBeenCalledWith('/boards/untitled-board');
   });
 
   test('#4405 (A28): renaming an existing Board keeps its address', async () => {
@@ -891,40 +829,6 @@ describe('creating a Board from the panel', () => {
     expect(calls.remove).toEqual([]);
   });
 
-  test('#4405 (A28): a first name becomes a server-valid, free address', () => {
-    expect(boardSlugFromName('UX audit board', [])).toBe('ux-audit-board');
-    expect(boardSlugFromName('Café  Plans!', [])).toBe('cafe-plans');
-    expect(boardSlugFromName('2027 roadmap', [])).toBe('board-2027-roadmap');
-    expect(boardSlugFromName('Daily', ['daily'])).toBe('daily-2');
-    expect(boardSlugFromName('!!!', [])).toBeUndefined();
-    expect(boardSlugFromName('x'.repeat(80), [])).toHaveLength(56);
-  });
-
-  test('+ on an existing section creates the next free slug and enters rename', async () => {
-    boards.push({
-      id: boardId('untitled-board'),
-      slug: 'untitled-board',
-      name: 'Untitled Board',
-    });
-    await renderSidebar(<ProjectSidebar />);
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-    });
-
-    // The slug is derived, not typed: `untitled-board` is taken, so the
-    // create must not repeat it (the server answers 409 for a repeat).
-    expect(calls.create).toEqual([
-      { slug: 'untitled-board-2', name: 'Untitled Board' },
-    ]);
-    // ...and the panel puts the caret in the new Board's name, because a
-    // placeholder name is only half the gesture.
-    const input = screen.getAllByRole('textbox', {
-      name: 'Rename Untitled Board',
-    })[0];
-    expect(document.activeElement).toBe(input);
-  });
-
   test('the slug derivation skips every taken name in order', async () => {
     expect(nextBoardSlug([])).toBe('untitled-board');
     expect(nextBoardSlug(['untitled-board'])).toBe('untitled-board-2');
@@ -936,9 +840,9 @@ describe('creating a Board from the panel', () => {
     expect(nextBoardSlug(['untitled-board', 'untitled-board-3'])).toBe(
       'untitled-board-2',
     );
-    // The create control answers to "New Board". No derived slug may collide
-    // with a Board a user could plausibly have named that, which is why the
-    // placeholder is "Untitled" — pinned here so a future rename of the
+    // The palette's create answers to "New Board". No derived slug may
+    // collide with a Board a user could plausibly have named that, which is why
+    // the placeholder is "Untitled" — pinned here so a future rename of the
     // placeholder has to look at this.
     expect(nextBoardSlug([]).startsWith('new-board')).toBe(false);
   });
@@ -1439,10 +1343,19 @@ describe('deleting a Board from the panel', () => {
     act(() => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     });
+    // #4688: gone from the panel at once, deleted when the Undo window closes.
+    expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
+    expect(calls.remove).toEqual([]);
+    await closeUndoWindow();
     expect(calls.remove).toEqual(['daily']);
-    // The first-create action remains after the last Board is removed.
+    expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
+    // The section remains after the last Board is removed, with its hint and
+    // Discover.
     expect(boardsHeader()).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'New Board' })).toBeTruthy();
+    expect(
+      screen.getByText('Apps you add get their own screen here.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
   });
 
   test('Cancel in the confirm deletes nothing', async () => {
@@ -1485,6 +1398,8 @@ describe('promoting a Board from the panel', () => {
     act(() => {
       fireEvent.click(within(menu).getByRole('menuitem', { name: 'Other' }));
     });
+    expect(calls.promote).toEqual([]);
+    await closeUndoWindow();
 
     expect(calls.promote).toEqual([
       { layoutSlug: 'daily', projectSlug: 'other' },
@@ -1693,5 +1608,145 @@ describe('a Board pill opens into a region (#2158)', () => {
     expect(openSurfaceInRegion).toHaveBeenCalledWith(`board:${DAILY_ID}`, {
       region: 'bottom',
     });
+  });
+});
+
+/**
+ * #4688 — Delete and Move to project are offered with General Undo. The
+ * server write is deferred until the notice closes, so Undo is the absence of
+ * a write: `calls` is what the server would have been asked to do.
+ */
+describe('undoing a Board delete or move', () => {
+  test('Mod+Z brings a deleted Board back and nothing is ever deleted', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
+    expect(notice('Deleted Daily brief')?.actions?.[0]?.label).toBe('Undo');
+
+    pressUndo();
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    expect(notice('Restored Daily brief')).toBeDefined();
+    await closeUndoWindow();
+    expect(calls.remove).toEqual([]);
+    expect(boards.map((board) => board.slug)).toEqual(['daily']);
+  });
+
+  test('a change made elsewhere during the window survives the Undo', async () => {
+    boards.push(
+      { id: boardId('daily'), slug: 'daily', name: 'Daily brief' },
+      { id: boardId('weekly'), slug: 'weekly', name: 'Weekly' },
+    );
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    // Another device renames the pending Board, and this one renames another.
+    boards[0]!.name = 'Morning brief';
+    act(() => sdk.notify());
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Weekly actions' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    });
+    const input = screen.getByRole('textbox', { name: 'Rename Weekly' });
+    fireEvent.change(input, { target: { value: 'Weekly review' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    act(() => {
+      toastStore.runAction(notice('Deleted Daily brief')!.id, 0);
+    });
+    // No snapshot is written back: both edits stand.
+    expect(screen.getByRole('button', { name: 'Morning brief' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Weekly review' })).toBeTruthy();
+    expect(calls.update).toEqual([
+      { layoutSlug: 'weekly', update: { name: 'Weekly review' } },
+    ]);
+    expect(calls.create).toEqual([]);
+    await closeUndoWindow();
+    expect(calls.remove).toEqual([]);
+  });
+
+  test('deleting the open Board leaves it, and Undo returns to it (#4458)', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    pathname.value = '/boards/daily';
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    expect(navigate).toHaveBeenLastCalledWith('/');
+    pressUndo();
+    expect(navigate).toHaveBeenLastCalledWith('/boards/daily');
+  });
+
+  test('moving the open Board leaves it, and Undo returns to it', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    projects.push({ id: '1', slug: 'demo', name: 'Demo' });
+    pathname.value = '/boards/daily';
+    await renderSidebar(<ProjectSidebar />);
+    boardMenu('Daily brief');
+    act(() => {
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Move to project…' }),
+      );
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Demo' }));
+    });
+    expect(navigate).toHaveBeenLastCalledWith('/');
+    pressUndo();
+    expect(navigate).toHaveBeenLastCalledWith('/boards/daily');
+    await closeUndoWindow();
+    expect(calls.promote).toEqual([]);
+  });
+
+  test('a refused delete is shown and the Board comes back', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    deleteOutcome.rejects = true;
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    await closeUndoWindow();
+    expect(calls.remove).toEqual(['daily']);
+    const failure = notice('Could not delete Daily brief.');
+    expect(failure?.type).toBe('error');
+    expect(failure?.metadata?.detail).toBe('Board storage is unavailable');
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+  });
+
+  test('Undo keeps a moved Board in Apps and nothing is moved', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    projects.push({ id: '1', slug: 'demo', name: 'Demo' });
+    await renderSidebar(<ProjectSidebar />);
+    boardMenu('Daily brief');
+    act(() => {
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Move to project…' }),
+      );
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Demo' }));
+    });
+    expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
+    expect(notice('Moved Daily brief to Demo')).toBeDefined();
+    pressUndo();
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    await closeUndoWindow();
+    expect(calls.promote).toEqual([]);
+  });
+
+  test('Mod+Z inside the rename field stays with the field', async () => {
+    boards.push(
+      { id: boardId('daily'), slug: 'daily', name: 'Daily brief' },
+      { id: boardId('weekly'), slug: 'weekly', name: 'Weekly' },
+    );
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Weekly actions' }));
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    });
+    const input = screen.getByRole('textbox', { name: 'Rename Weekly' });
+    act(() => input.focus());
+    expect(fireEvent.keyDown(input, { key: 'z', ctrlKey: true })).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
   });
 });

@@ -1,0 +1,41 @@
+{
+  "revision": "002c913154633f18bd7fbf111dc4ca8bb662a9a6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the device settings delta. The new key controls Updates in the sidebar. Composer preferences, keyboard behavior and persistence use their existing keys.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The Station updates choice is a separate device setting. The update consumes it at the dialog entry point. Panel placement, pane selection and their stored device preferences follow the same paths.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced the added opt-in through the device setting, Developer previews row, and Updates panel. Developer tools and the individual switch both gate the Stations list and the separate release histories.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/DeveloperFeatures.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The dated launch inventory still describes its recorded controls. The new Station updates switch follows the same default-off device registry and developer visibility rule.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the changed wording in Settings and its update-history callers. The preview adds no provider work, agent tooling or workspace readiness settings.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"The switcher shares the existing public probe lifecycle with Updates and still uses the navigation guard and selected profile for switching. The new probe version is a reported value, and does not supply connection authority.","inputs":["docs/guides/connections.md","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced the desktop download, restart and changelog paths through Updates. The preview changes the list and release browsing. The native installer bridge and the selected-server update gates are the same. Chromium fixture evidence covers layout only.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesControl.tsx","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the device preview contract against the registry, Settings switch and Updates consumer. The preview is opt-in, and disabling Developer tools removes the preview content and its inactive Station probes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/nightly.md","note":"The current and offered release notes still resolve by exact version. The new preview browses desktop Nightly and server Nightly releases separately and includes shared releases in both histories. It does not alter the signed delivery or restart path.","inputs":["docs/guides/nightly.md","src-ui/src/components/updates/PostUpdateChangelog.tsx","src-ui/src/components/updates/ReleaseNotes.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The new Updates key shares the device settings registry. It is independent of first-run state, the Developer tools prerequisite for Starter Work and the readiness path.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The campaign table describes its recorded preview families. The added Updates choice uses the same device preview scope and makes no change to the delivery or status of those campaign slices.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/hooks/developer-features.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the documented opt-in from the Developer tools switch to the Updates dialog. Confirmed shared saved-profile data, the local service label, public version reporting, switch behavior and separate release histories. Chromium layout checks used simulated native and release state.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/components/updates/PostUpdateChangelog.tsx","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/components/updates/SavedStationUpdates.tsx","src-ui/src/hooks/useStationProbes.ts"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"The historical comparison still shows the earlier Updates state at its captured revision. Kept the image and source date as recorded. The new Stations view is an opt-in and has separate Chromium layout evidence.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The image shows the default Updates layout at its recorded revision. The device preview gates the added Stations list and split history, so this frame remains evidence for the default path. Separate Chromium captures exercised the opt-in.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"The historical comparison still shows the earlier Updates state at its captured revision. Kept the image and source date as recorded. The new Stations view is an opt-in and has separate Chromium layout evidence.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The image shows the default Updates layout at its recorded revision. The device preview gates the added Stations list and split history, so this frame remains evidence for the default path. Separate Chromium captures exercised the opt-in.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The image shows the default Updates layout at its recorded revision. The device preview gates the added Stations list and split history, so this frame remains evidence for the default path. Separate Chromium captures exercised the opt-in.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"This image records the installed server notes and title at its capture revision. The dialog now names the updated app or Station in the title. The existing notes body and exact-release selection remain relevant to the captured journey.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx"]}
+  ]
+}

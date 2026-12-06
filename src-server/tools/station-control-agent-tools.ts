@@ -5,6 +5,7 @@ import {
   fetchAgentsBare,
   forkConversation,
   getConversationMessages,
+  listAgentConversationPage,
   listAgentConversations,
   updateAgentRaw,
 } from '@kontourai/station-sdk/client';
@@ -42,6 +43,9 @@ function controlApiBase(): string {
   return resolveControlApiBase();
 }
 
+const LIST_CONVERSATIONS_UNPAGED_NOTICE =
+  'This listing is incomplete. On a personal Station, use source: runtime to page indexed conversations. The default first page may also contain file-only conversations.';
+
 export function buildAgentPayload(params: {
   name?: string;
   slug?: string;
@@ -49,6 +53,7 @@ export function buildAgentPayload(params: {
   systemPrompt?: string;
   skills?: string[];
   mcpServers?: string[];
+  stationInstructions?: boolean;
 }) {
   return {
     ...(typeof params.name === 'string' ? { name: params.name } : {}),
@@ -58,7 +63,16 @@ export function buildAgentPayload(params: {
       ? { prompt: params.systemPrompt }
       : {}),
     ...(params.skills ? { skills: params.skills } : {}),
-    ...(params.mcpServers ? { tools: { mcpServers: params.mcpServers } } : {}),
+    ...(params.mcpServers || params.stationInstructions !== undefined
+      ? {
+          tools: {
+            ...(params.mcpServers ? { mcpServers: params.mcpServers } : {}),
+            ...(params.stationInstructions !== undefined
+              ? { stationInstructions: params.stationInstructions }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -111,6 +125,10 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .optional()
         .describe('Agent system prompt'),
       skills: z.array(z.string()).optional(),
+      stationInstructions: z
+        .boolean()
+        .optional()
+        .describe('Include Station tool guidance'),
       mcpServers: z
         .array(z.string())
         .optional()
@@ -143,6 +161,10 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .optional()
         .describe('Agent system prompt'),
       skills: z.array(z.string()).optional(),
+      stationInstructions: z
+        .boolean()
+        .optional()
+        .describe('Include Station tool guidance'),
       mcpServers: z.array(z.string()).optional(),
     },
     async ({ slug, ...updates }) =>
@@ -172,18 +194,70 @@ export function registerAgentTools(server: StationControlToolRegistry) {
 
   server.tool(
     'list_conversations',
-    'List conversations for an agent',
-    { agent: z.string().describe('Agent slug') },
-    async ({ agent }) =>
-      jsonToolResult(
-        await toAgentEnvelope(
-          listAgentConversations(
-            controlApiBase(),
-            agent,
-            controlRequestOptions(),
+    'List Agent conversations. Filter by inboxState (preview). Page with source: runtime and nextCursor.',
+    {
+      agent: z.string().describe('Agent slug'),
+      inboxState: z.enum(['open', 'settled']).optional(),
+      source: z.literal('runtime').optional(),
+      cursor: z.string().min(1).max(512).optional(),
+    },
+    async ({ agent, inboxState, source, cursor }) => {
+      const apiBase = controlApiBase();
+      const options = controlRequestOptions();
+      if (!inboxState && !source && !cursor) {
+        return jsonToolResult(
+          await toAgentEnvelope(
+            listAgentConversations(apiBase, agent, options),
           ),
-        ),
-      ),
+        );
+      }
+
+      const inventory = toAgentEnvelope(
+        listAgentConversationPage(apiBase, agent, {
+          ...options,
+          source,
+          cursor,
+        }),
+      );
+      const [page, workState] = await Promise.all([
+        inventory,
+        inboxState ? api('/api/conversations/work-state') : undefined,
+      ]);
+      if (!page.success) return jsonToolResult(page);
+      if (workState?.success === false) return jsonToolResult(workState);
+
+      const settled = z
+        .record(z.string(), z.string())
+        .safeParse(workState?.data?.settled);
+      if (inboxState && !settled.success) {
+        return jsonToolResult({
+          success: false,
+          error: 'Inbox work state is unavailable',
+        });
+      }
+      const items =
+        inboxState && settled.success
+          ? page.data.items.filter(
+              (item) =>
+                typeof item === 'object' &&
+                item !== null &&
+                'id' in item &&
+                typeof item.id === 'string' &&
+                Object.hasOwn(settled.data, item.id) ===
+                  (inboxState === 'settled'),
+            )
+          : page.data.items;
+      return jsonToolResult({
+        success: true,
+        data: items,
+        hasMore: page.data.hasMore,
+        ...(page.data.nextCursor
+          ? { nextCursor: page.data.nextCursor }
+          : page.data.hasMore
+            ? { notice: LIST_CONVERSATIONS_UNPAGED_NOTICE }
+            : {}),
+      });
+    },
   );
 
   server.tool(
@@ -244,6 +318,10 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .describe(
           'Start at this message: the messageId of a search_sessions hit. Not with cursor.',
         ),
+      from: z
+        .enum(['start', 'end'])
+        .optional()
+        .describe("'end': newest page first"),
       limit: z
         .number()
         .int()
@@ -254,7 +332,14 @@ export function registerAgentTools(server: StationControlToolRegistry) {
           `Messages per page, 1 to ${READ_CONVERSATION_MAX_LIMIT} (default ${READ_CONVERSATION_DEFAULT_LIMIT})`,
         ),
     },
-    async ({ conversationId, sessionId, cursor, aroundMessageId, limit }) => {
+    async ({
+      conversationId,
+      sessionId,
+      cursor,
+      aroundMessageId,
+      from,
+      limit,
+    }) => {
       const id = conversationId ?? sessionId;
       if (!id || (conversationId !== undefined && sessionId !== undefined))
         return jsonToolResult({
@@ -266,6 +351,7 @@ export function registerAgentTools(server: StationControlToolRegistry) {
       if (cursor !== undefined) query.set('cursor', cursor);
       if (aroundMessageId !== undefined)
         query.set('aroundMessageId', aroundMessageId);
+      if (from !== undefined) query.set('from', from);
       if (limit !== undefined) query.set('limit', String(limit));
       const search = query.size > 0 ? `?${query.toString()}` : '';
       return jsonToolResult(

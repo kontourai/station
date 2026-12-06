@@ -5,12 +5,13 @@ import {
   useTrustBundlesQuery,
   useTrustReportQuery,
 } from '@kontourai/station-sdk';
-import { Badge, toneClass } from '@kontourai/ui/react';
+import { toneClass } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { surfaceClaimTone } from '../kontour/station-tones';
 import { Empty, SkeletonBlock } from '../state';
 import './TrustPanel.css';
+import { StatusChip } from '../StatusChip';
 
 // ─── TrustPanel ───────────────────────────────────────────────────────────────
 // Surface trust state for project artifacts (roadmap). Renders the trust
@@ -55,11 +56,12 @@ function ClaimRow({
   return (
     <li className="trust-panel__claim">
       <div className="trust-panel__claim-row">
-        <Badge
-          value={claim.status}
+        <StatusChip
           tone={surfaceClaimTone(claim.status)}
           className="trust-panel__claim-status"
-        />
+        >
+          {claim.status}
+        </StatusChip>
         <span className="trust-panel__claim-type">{claim.claimType}</span>
         <button
           type="button"
@@ -252,9 +254,8 @@ export function TrustPanel({ projectSlug }: { projectSlug: string }) {
               label="No trust bundles yet"
               description={
                 <>
-                  Plugins and tools project verified state into{' '}
-                  <code>.station/trust-bundles/</code> in the project workspace.
-                  Complete a review or projection to see trust state here.
+                  Run a review to see trust state here. Plugins and tools save
+                  it in <code>.station/trust-bundles/</code>.
                 </>
               }
             />

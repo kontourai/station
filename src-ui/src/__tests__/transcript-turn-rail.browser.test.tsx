@@ -248,7 +248,7 @@ test('Previous and Next turn step from the turn in view and keep focus', async (
   }
 });
 
-test('phone turn steps stay clear of message text and keep touch-sized controls', async () => {
+test('phone turn steps appear at the top right only while reading away from the latest message', async () => {
   const { browser, page, errors } = await turnRailBrowserFixture(PHONE);
   try {
     await page.waitForSelector('.chat-messages');
@@ -258,12 +258,15 @@ test('phone turn steps stay clear of message text and keep touch-sized controls'
         .locator('.transcript-turn-rail')
         .evaluate((rail) => getComputedStyle(rail).display),
     ).toBe('none');
+    // At the latest message nothing floats over the text, and the text is
+    // not held back from a column the steps used to reserve (390 - 16px
+    // gutter - 44px step = 330).
     expect(
-      await page.getByRole('button', { name: 'Previous turn' }).count(),
-    ).toBe(1);
-    expect(await page.getByRole('button', { name: 'Next turn' }).count()).toBe(
-      1,
-    );
+      await page.getByRole('button', { name: 'Previous turn' }).isVisible(),
+    ).toBe(false);
+    expect(
+      await page.getByRole('button', { name: 'Next turn' }).isVisible(),
+    ).toBe(false);
     const textEdge = await page
       .locator('.message')
       .evaluateAll((messages) =>
@@ -271,12 +274,24 @@ test('phone turn steps stay clear of message text and keep touch-sized controls'
           ...messages.map((message) => message.getBoundingClientRect().right),
         ),
       );
-    for (const name of ['Previous turn', 'Next turn']) {
-      const step = await page.getByRole('button', { name }).boundingBox();
-      expect(step!.width).toBeGreaterThanOrEqual(44);
-      expect(step!.height).toBeGreaterThanOrEqual(44);
-      expect(textEdge).toBeLessThanOrEqual(step!.x);
+    expect(textEdge).toBeGreaterThan(340);
+    await page.evaluate(() =>
+      (
+        window as unknown as { __setAnswerText(value: string): void }
+      ).__setAnswerText(
+        'The latest reply still has more to read. '.repeat(160),
+      ),
+    );
+    await page.getByRole('button', { name: 'Browse turns' }).click();
+    const latestDialog = page.getByRole('dialog', { name: 'Browse turns' });
+    await latestDialog.getByRole('button', { name: /Turn 36:/ }).click();
+    await latestDialog.waitFor({ state: 'hidden' });
+    await settledScrollTop(page);
+    await page.getByRole('button', { name: 'Previous turn' }).waitFor();
+    for (const name of ['Next turn', 'Scroll to bottom']) {
+      expect(await page.getByRole('button', { name }).isVisible()).toBe(false);
     }
+
     await page.getByRole('button', { name: 'Browse turns' }).click();
     const browserDialog = page.getByRole('dialog', { name: 'Browse turns' });
     await browserDialog.waitFor();
@@ -284,12 +299,43 @@ test('phone turn steps stay clear of message text and keep touch-sized controls'
     await browserDialog.waitFor({ state: 'hidden' });
     await settledScrollTop(page);
     await page.getByRole('button', { name: 'Scroll to bottom' }).waitFor();
+    // Scrolled away: the steps show, but only one with a turn to go to,
+    // touch-sized, on screen and clear of Scroll to bottom.
     const box = (await page
       .getByRole('button', { name: 'Scroll to bottom' })
       .boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
+    const transcript = (await page.locator('.chat-messages').boundingBox())!;
+    let shown = 0;
+    for (const name of ['Previous turn', 'Next turn']) {
+      const step = page.getByRole('button', { name });
+      if (!(await step.isVisible())) continue;
+      shown += 1;
+      expect(await step.getAttribute('aria-disabled')).toBeNull();
+      const rect = (await step.boundingBox())!;
+      expect(rect.width).toBeGreaterThanOrEqual(44);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(390);
+      expect(
+        transcript.x + transcript.width - rect.x - rect.width,
+      ).toBeLessThanOrEqual(24);
+      expect(rect.y).toBeGreaterThan(transcript.y);
+      expect(rect.y + rect.height).toBeLessThan(
+        transcript.y + transcript.height / 2,
+      );
+      expect(
+        box.x + box.width <= rect.x ||
+          rect.y + rect.height <= box.y ||
+          box.y + box.height <= rect.y,
+      ).toBe(true);
+    }
+    expect(shown).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Scroll to bottom' }).click();
+    for (const name of ['Previous turn', 'Next turn']) {
+      await page.getByRole('button', { name }).waitFor({ state: 'hidden' });
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -438,16 +484,31 @@ test.each([
       expect(await rail.isVisible()).toBe(width >= 560);
       expect(await page.locator('.transcript-turn-rail__tick').count()).toBe(2);
       if (width < 560) {
+        // A phone at the latest message draws no step over the text.
         expect(
-          await page.getByRole('button', { name: 'Previous turn' }).count(),
-        ).toBe(1);
+          await page.getByRole('button', { name: 'Previous turn' }).isVisible(),
+        ).toBe(false);
         await page.getByRole('button', { name: 'Browse turns' }).click();
         const dialog = page.getByRole('dialog', { name: 'Browse turns' });
         await dialog.waitFor();
         await dialog.getByRole('button', { name: /Turn 1:/ }).click();
         await dialog.waitFor({ state: 'hidden' });
         await settledScrollTop(page);
-        await page.getByRole('button', { name: 'Scroll to bottom' }).waitFor();
+        const transcript = (await page
+          .locator('.chat-messages')
+          .boundingBox())!;
+        const latestPrompt = (await page
+          .getByText(/^Turn 2: can you look at/)
+          .boundingBox())!;
+        expect(latestPrompt.y + latestPrompt.height).toBeGreaterThan(
+          transcript.y,
+        );
+        expect(latestPrompt.y).toBeLessThan(transcript.y + transcript.height);
+        for (const name of ['Next turn', 'Scroll to bottom']) {
+          expect(await page.getByRole('button', { name }).isVisible()).toBe(
+            false,
+          );
+        }
       }
       expect(errors).toEqual([]);
     } finally {

@@ -1,0 +1,7 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Rewrote the card save, failure and visibility paragraphs for the journal, startup recovery, the bundledConsent capability, own-records-only restore and the Home-only visibility latch; corrected the Full acknowledgement sentences. Checked against usage-telemetry-service.ts, config.ts, useTelemetryNotice.ts and the consent tests.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/components/UsageTelemetryDisclosure.css","src-ui/src/hooks/useTelemetryNotice.ts","src-ui/src/hooks/useTelemetryStatus.ts"]}
+  ]
+}

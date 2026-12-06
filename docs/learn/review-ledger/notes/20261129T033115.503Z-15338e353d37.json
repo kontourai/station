@@ -1,0 +1,31 @@
+{
+  "revision": "a9aa252d1ed092e2a9b8a15efdb7599780f5fdeb",
+
+  "notes": [
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked after the follow-up: ACP resume that falls back to a fresh session re-delivers Station guidance under the current Agent switch, the first-turn digest and bytes describe the delivered wrapped text, and the Copilot SDK engine receives no Station guidance. Nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/acp-adapter.ts"]}
+  ]
+}

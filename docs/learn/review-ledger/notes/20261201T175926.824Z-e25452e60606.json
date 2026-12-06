@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Read what cites page-layout.css (knowledge pages). This round added linked-row, facts and chevron rules scoped to .page-row--linked, .page-row__facts, .page-row__link and .page-row__chevron; no knowledge page uses them, and the page's behaviour claims are unaffected.","inputs":["docs/guides/knowledge.md","src-ui/src/views/page-layout.css"]}
+  ]
+}

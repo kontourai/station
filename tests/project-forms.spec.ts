@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { STARTER_CATALOG } from './fixtures/project-layout-catalog';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -314,7 +313,7 @@ test.describe('Project forms', () => {
     await seedProjectFormRoutes(page);
   });
 
-  test('new project prioritizes working directory and derives the name from the path leaf', async ({
+  test('an existing folder suggests a name from its path leaf', async ({
     page,
   }) => {
     const nonexistentProjectRequests: string[] = [];
@@ -330,13 +329,16 @@ test.describe('Project forms', () => {
     ).toBeVisible();
     await expect.poll(() => nonexistentProjectRequests).toEqual([]);
 
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp');
 
-    const nameInput = page.locator('input[placeholder="My Project"]');
+    const nameInput = page.locator('#new-project-name');
     await expect(nameInput).toHaveValue('Tmp');
 
-    await fillStable(page, 'input[placeholder="My Project"]', 'Launchpad');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await fillStable(page, '#new-project-name', 'Launchpad');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
 
     await expect(page).toHaveURL(/\/projects\/launchpad$/);
     expect(nonexistentProjectRequests).toEqual([]);
@@ -576,15 +578,6 @@ test.describe('Project forms', () => {
       });
       await page.setViewportSize(viewport);
       await installVisualViewportFixture(page);
-      await page.addInitScript(() => {
-        localStorage.setItem(
-          'recentLayouts',
-          JSON.stringify(['plugin:planning-board']),
-        );
-      });
-      await page.route('**/api/projects/layouts/available', (route) =>
-        route.fulfill(json({ success: true, data: STARTER_CATALOG })),
-      );
       await page.goto('/projects/new');
 
       await page.evaluate(() => {
@@ -599,25 +592,16 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('height', '360px');
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
-      await page.getByPlaceholder('My Project').fill('Keyboard-safe project');
+      await page.locator('#new-project-name').fill('Keyboard-safe project');
+      await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
         .fill('/tmp/keyboard-safe');
-      await expect(page.getByText('Recent on this device')).toBeVisible();
-      await page.getByRole('button', { name: 'Browse all' }).click();
-      const browser = page.getByRole('dialog', {
-        name: 'Browse installed layouts',
-      });
-      await expect(browser).toBeVisible();
-      const browserBox = await browser.boundingBox();
-      expect(browserBox?.height).toBeLessThanOrEqual(360);
-      expect(browserBox?.x).toBeGreaterThanOrEqual(0);
-      expect(
-        (browserBox?.x ?? 0) + (browserBox?.width ?? 0),
-      ).toBeLessThanOrEqual(viewport.width);
-      await browser.getByRole('button', { name: /Planning board/ }).click();
-      await expect(browser).toHaveCount(0);
-      await expect(page.getByPlaceholder('My Project')).toHaveValue(
+      await expect(page.getByText('Recent on this device')).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Browse all' }),
+      ).toHaveCount(0);
+      await expect(page.locator('#new-project-name')).toHaveValue(
         'Keyboard-safe project',
       );
       await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
@@ -634,12 +618,12 @@ test.describe('Project forms', () => {
         expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
           MIN_TOUCH_TARGET_PX,
         );
-        await page.getByPlaceholder('My Project').click();
+        await page.locator('#new-project-name').click();
         await expect(option).toBeHidden();
       }
 
       const create = page.getByRole('button', {
-        name: 'Create',
+        name: 'Create project',
         exact: true,
       });
       await create.scrollIntoViewIfNeeded();
@@ -696,10 +680,9 @@ test.describe('Project forms', () => {
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();
 
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     const directory = page.getByPlaceholder('~/code/my-project');
-    const browseButton = page.getByRole('button', {
-      name: 'Browse for a folder',
-    });
+    const browseButton = page.getByRole('button', { name: 'Browse…' });
     const browseBox = await browseButton.boundingBox();
     expect(browseBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(browseBox?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
@@ -741,25 +724,19 @@ test.describe('Project forms', () => {
     { width: 390, height: 844 },
     { width: 360, height: 800 },
   ]) {
-    test(`new project footer clears the starter card at ${viewport.width}x${viewport.height} (#959)`, async ({
+    test(`new project footer clears the last control at ${viewport.width}x${viewport.height} (#959)`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await page.addInitScript(() => {
-        localStorage.setItem(
-          'recentLayouts',
-          JSON.stringify(['plugin:planning-board']),
-        );
-      });
-      await page.route('**/api/projects/layouts/available', (route) =>
-        route.fulfill(json({ success: true, data: STARTER_CATALOG })),
-      );
       await page.goto('/projects/new');
 
-      const starter = page.locator('.new-project-modal__starter');
+      // Clone with More options open is the tallest form the dialog has.
+      await page.getByRole('radio', { name: /^Clone from Git/ }).check();
+      await page.getByText('More options').click();
+      const last = page.locator('.new-project-modal__options');
+      await expect(last).toBeVisible();
+      await last.scrollIntoViewIfNeeded();
       const footer = page.locator('.new-project-modal__actions');
-      await expect(starter).toBeVisible();
-      await starter.scrollIntoViewIfNeeded();
 
       const geometry = await page.evaluate(() => {
         const overlay = document.querySelector('.responsive-surface-overlay');
@@ -768,22 +745,24 @@ test.describe('Project forms', () => {
         const scroll = document.querySelector(
           '.new-project-modal__draft-scroll',
         );
-        const card = document.querySelector('.new-project-modal__starter');
+        const lastControl = document.querySelector(
+          '.new-project-modal__options',
+        );
         const actions = document.querySelector('.new-project-modal__actions');
-        if (!overlay || !panel || !form || !scroll || !card || !actions)
+        if (!overlay || !panel || !form || !scroll || !lastControl || !actions)
           return null;
         const overlayBox = overlay.getBoundingClientRect();
         const panelBox = panel.getBoundingClientRect();
         const formBox = form.getBoundingClientRect();
         const scrollBox = scroll.getBoundingClientRect();
-        const cardBox = card.getBoundingClientRect();
+        const lastBox = lastControl.getBoundingClientRect();
         const actionsBox = actions.getBoundingClientRect();
         return {
           overlayBottom: overlayBox.bottom,
           panelBottom: panelBox.bottom,
           formBottom: formBox.bottom,
           scrollBottom: scrollBox.bottom,
-          cardBottom: cardBox.bottom,
+          lastBottom: lastBox.bottom,
           footerTop: actionsBox.top,
           footerBottom: actionsBox.bottom,
           scrollHeight: scroll.scrollHeight,
@@ -799,17 +778,81 @@ test.describe('Project forms', () => {
       expect(geometry!.formBottom).toBeLessThanOrEqual(geometry!.panelBottom);
       expect(geometry!.overflowY).toBe('auto');
       expect(geometry!.scrollHeight).toBeGreaterThan(geometry!.clientHeight);
-      // The card must be reachable and clear of the footer; an exact scroll
-      // offset is incidental and changes when fonts or viewport metrics settle.
-      expect(geometry!.cardBottom).toBeLessThanOrEqual(
+      // The last control must be reachable and clear of the footer; an exact
+      // scroll offset is incidental and changes when fonts or viewport
+      // metrics settle.
+      expect(geometry!.lastBottom).toBeLessThanOrEqual(
         geometry!.scrollBottom + 1,
       );
       expect(geometry!.scrollBottom).toBeLessThanOrEqual(geometry!.footerTop);
-      expect(geometry!.cardBottom).toBeLessThanOrEqual(geometry!.footerTop);
+      expect(geometry!.lastBottom).toBeLessThanOrEqual(geometry!.footerTop);
       expect(geometry!.footerBottom).toBeLessThanOrEqual(geometry!.panelBottom);
       await expect(footer).toBeInViewport();
     });
   }
+
+  test('a clone failure keeps Details a full touch target, with its reason beside the address, on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const records = new Map<string, unknown>();
+    await page.route(
+      '**/api/projects/repository-acquisitions**',
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          const body = request.postDataJSON() as { requestId: string };
+          const record = {
+            request: body,
+            phase: 'failed',
+            checkoutPath: '',
+            error: 'Repository acquisition failed.',
+          };
+          records.set(body.requestId, record);
+          return route.fulfill(json({ success: true, data: record }));
+        }
+        const id = decodeURIComponent(
+          new URL(request.url()).pathname.split('/').pop() ?? '',
+        );
+        const record = records.get(id);
+        return route.fulfill(
+          record
+            ? json({ success: true, data: record })
+            : json({ success: false, error: 'not found' }, 404),
+        );
+      },
+    );
+    await page.goto('/projects/new');
+    await page
+      .locator('.new-project-modal__intent', { hasText: 'Clone from Git' })
+      .click();
+    await page
+      .getByLabel('Repository URL')
+      .fill('https://git.example.com/acme/notes-api.git');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
+
+    await expect(
+      page.getByText("Station couldn't clone this repository."),
+    ).toBeVisible();
+    const details = page.getByRole('button', { name: 'Details', exact: true });
+    await expect(details).toBeVisible();
+    expect((await details.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    // The footer's primary is Try again; the block does not repeat it.
+    await expect(
+      page.getByRole('button', { name: 'Try again', exact: true }),
+    ).toHaveCount(1);
+    await expect(page.getByLabel('Repository URL')).toHaveAttribute(
+      'aria-describedby',
+      /.+/,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+  });
 
   /**
    * #765 residue (F7-class): two independent audit passes saw real pointer
@@ -834,13 +877,12 @@ test.describe('Project forms', () => {
 
     // A trailing slash keeps every mocked suggestion eligible, so the
     // dropdown is genuinely open when the pointer goes for the footer.
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp/');
     await expect(page.locator('.path-autocomplete__option')).toBeVisible();
-    await expect(page.locator('input[placeholder="My Project"]')).toHaveValue(
-      'Tmp',
-    );
+    await expect(page.locator('#new-project-name')).toHaveValue('Tmp');
 
-    for (const name of ['Cancel', 'Create']) {
+    for (const name of ['Cancel', 'Create project']) {
       const control = page.getByRole('button', { name, exact: true });
       const box = await control.boundingBox();
       expect(box, `${name} rendered no box`).toBeTruthy();
@@ -858,7 +900,10 @@ test.describe('Project forms', () => {
       await control.click({ trial: true, timeout: 3_000 });
     }
 
-    const create = page.getByRole('button', { name: 'Create', exact: true });
+    const create = page.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
     const createBox = (await create.boundingBox())!;
     await page.mouse.click(
       createBox.x + createBox.width / 2,

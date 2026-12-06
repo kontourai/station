@@ -7,6 +7,7 @@ import {
   type ToolRequestRuleGrant,
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
+  toolRequestAllGrantFromPayload,
   toolRequestFromPayload,
   toolRequestRuleGrantFromPayload,
   toolRequestServerGrantFromPayload,
@@ -43,6 +44,8 @@ export interface ApprovalContentGate {
   serverGrant?: ToolRequestServerGrant;
   /** `null`: the resolved request offers no command-prefix grant. */
   ruleGrant?: ToolRequestRuleGrant | null;
+  /** Whether the resolved request offers the session-wide grant. */
+  allGrant?: boolean;
   retry: () => void;
 }
 
@@ -103,7 +106,7 @@ export function useApprovalContent(
         target.station.capabilities.approvalAnswer.state === 'allowed'),
     ...(target?.station &&
     target.station.capabilities.approvalTrustTool.state !== 'allowed'
-      ? { sessionGrant: 'none', ruleGrant: null }
+      ? { sessionGrant: 'none', ruleGrant: null, allGrant: false }
       : {}),
     ...(target?.station &&
     target.station.capabilities.approvalTrustServer.state !== 'allowed'
@@ -123,6 +126,7 @@ export function useApprovalContent(
       <ApprovalContentLoader
         key={key}
         toolCall={toolCall}
+        refreshVersion={marked}
         onChange={(next) => setGate({ key, gate: next })}
       />
     ),
@@ -131,9 +135,11 @@ export function useApprovalContent(
 
 function ApprovalContentLoader({
   toolCall,
+  refreshVersion,
   onChange,
 }: {
   toolCall: ToolCallData;
+  refreshVersion: number;
   onChange: (gate: ApprovalContentGate) => void;
 }) {
   const threadId = toolCall.approvalThreadId;
@@ -150,6 +156,7 @@ function ApprovalContentLoader({
     requestId: toolCall.approvalId,
     requestEventId,
     shownRefs,
+    refreshVersion,
   });
   const { data, isError, refetch } = query;
   // biome-ignore lint/correctness/useExhaustiveDependencies: onChange is a fresh closure per render; the query state and request identity are what matter.
@@ -179,13 +186,14 @@ function ApprovalContentLoader({
       status: 'ready',
       allowable: true,
       args:
+        commandOnlyArgs(payload) ??
         data.args ??
         toolRequestFromPayload(payload).toolInput ??
-        commandOnlyArgs(payload) ??
         toolCall.args,
       sessionGrant: toolRequestSessionGrantFromPayload(payload),
       serverGrant: toolRequestServerGrantFromPayload(payload),
       ruleGrant: toolRequestRuleGrantFromPayload(payload) ?? null,
+      allGrant: toolRequestAllGrantFromPayload(payload),
       retry,
     });
   }, [data, isError, refetch, threadId, requestEventId, target]);

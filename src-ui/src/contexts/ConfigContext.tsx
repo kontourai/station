@@ -11,6 +11,9 @@ type ConfigData = AppConfig & {
   defaultMaxSteps?: number;
 };
 
+/** A partial update where `null` clears a field (`PUT /config/app`). */
+type ConfigUpdate = { [K in keyof ConfigData]?: ConfigData[K] | null };
+
 // archive#198: `apiBase` was previously defaulted here too, but it had zero real
 // consumers (the actual resolved API base is `useApiBase` /
 // `ApiBaseContext.tsx`, which implements the real same-origin-default
@@ -97,8 +100,9 @@ export function useConfigActions() {
   });
 
   return {
-    updateConfig: (config: Partial<ConfigData>) =>
-      updateMutation.mutateAsync(config),
+    // A key set to `null` is cleared: the route removes the field.
+    updateConfig: (config: ConfigUpdate) =>
+      updateMutation.mutateAsync(config as Partial<ConfigData>),
     recordFirstRunDecision: (next: FirstRunTransitionRequest) =>
       firstRunMutation.mutateAsync(next),
     isSaving: updateMutation.isPending,

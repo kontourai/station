@@ -295,7 +295,15 @@ describe('ConnectionListPanel', () => {
   });
 
   it('keeps every connection method visible without an advanced disclosure', () => {
-    renderPanel();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn() },
+    });
+    try {
+      renderPanel();
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
 
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
     expect(
@@ -303,9 +311,30 @@ describe('ConnectionListPanel', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
     expect(
+      screen.getByText(
+        'Use its Station address, or a QR code or pairing code created there.',
+      ),
+    ).toBeTruthy();
+    expect(
       screen.getByRole('button', { name: 'Enter a pairing code' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /advanced/i })).toBeNull();
+  });
+
+  it('does not offer QR scanning without a camera API, keeping code entry', () => {
+    expect(navigator.mediaDevices).toBeUndefined();
+    renderPanel();
+
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Use its Station address, or a pairing code created there.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/a QR code or pairing code/)).toBeNull();
   });
 
   it('hides the host-only Station-access section on a client-only device', () => {
@@ -340,9 +369,7 @@ describe('ConnectionListPanel', () => {
       />,
     );
 
-    expect(
-      screen.queryByText('Connect another device to this Station'),
-    ).toBeNull();
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
     // The client-side sections stay: joining another Station and requesting
     // access to one are the phone's real capabilities (station#2205).
@@ -354,9 +381,7 @@ describe('ConnectionListPanel', () => {
 
   it('renders the Station-access section by default so host surfaces are unchanged', () => {
     renderPanel();
-    expect(
-      screen.getByText('Connect another device to this Station'),
-    ).toBeTruthy();
+    expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Paired devices' })).toBeTruthy();
   });
 

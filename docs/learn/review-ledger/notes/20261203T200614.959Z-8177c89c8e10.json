@@ -1,0 +1,31 @@
+{
+  "revision": "31de887fcc5bef5463b405330d71640c565876eb",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Re-read the save and delete paragraphs against the server code: a refusal before the delete began carries persisted: false and an error once it began is a 500 with connection_delete_outcome_unknown, on both DELETE routes, matching connections.ts, providers.ts and connection-service.ts (onWriteBegin). The save paragraph is unchanged.","inputs":["docs/reference/api.md","packages/sdk/src/query-domains/workspaceConnections.ts","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the added delete paragraph against workspaceConnections.ts: a failed useDeleteModelConnectionMutation rejects with a StationHttpError keeping status, code and persisted, a persisted: false refusal leaves the lists alone, and any other failure refreshes them.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the changed sentence against provider-check-words.ts saveRefusalWords and useProviderCheck.ts: a marked refusal is worded as the Station refusing the save and is final, and a found row counts as added only when name, type and address match the submitted attempt.","inputs":["docs/guides/connections.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Cites connections.ts and connection-service.ts; module responsibilities are unchanged. Only the delete answer and an optional onWriteBegin callback on deleteConnection changed.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites api.md; the changed section is the provider delete answer, unrelated to terminal launches. No claim changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Cites connection-service.ts; the coverage rows for provider checks and deletes are unchanged, and no spec was added or removed.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites api.md and sdk.md; the added text covers the delete marker for callers of the connection routes, which this guide does not restate. No claim changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Cites ProviderSettingsView.tsx; the walkthrough steps and screens are unchanged. Only the wording of a refused edit and the failure path of a delete changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Cites workspaceConnections.ts; the pattern it documents (mutation hooks owning cache invalidation) holds: the delete mutation now also refreshes the lists after a failure that may have followed the delete.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cites ConnectionService and ProviderSettingsView; smoke admission, matching and durable results are unchanged. deleteConnection gained an optional callback and no source line reference in this page moved.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Cites sdk.md; the added delete paragraph agrees with the package rules on keeping the observed status and never reading message text.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the capture against ProviderSettingsView.tsx: the change adds the wording of a refused plain edit and the failure path after a delete; no layout, control or state shown in this capture changed.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the capture against ProviderSettingsView.tsx: the change adds the wording of a refused plain edit and the failure path after a delete; no layout, control or state shown in this capture changed.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/ProviderSettingsView.tsx"]}
+  ]
+}

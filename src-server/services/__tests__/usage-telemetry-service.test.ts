@@ -3,6 +3,7 @@ import {
   access,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   writeFile,
@@ -14,6 +15,7 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import type {
   ProductTelemetryBatch,
   ProductTelemetryCommitReceipt,
+  TelemetryOutboxEntry,
 } from '@kontourai/station-contracts/product-telemetry';
 import {
   PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION,
@@ -132,7 +134,8 @@ async function service(
 
 describe('UsageTelemetryService', () => {
   test.each([
-    ['beta', 'preview'],
+    // #4929 retired Beta; an unknown channel is omitted.
+    ['beta', undefined],
     ['stable', 'stable'],
     ['preview', 'preview'],
     ['nightly', 'nightly'],
@@ -670,6 +673,22 @@ describe('UsageTelemetryService', () => {
       fetch,
       setInterval: vi.fn() as typeof setInterval,
     });
+    // Every reconfigure that changes the choice refreshes the daily state
+    // beneath the home in the background. Hold each write open so the test can
+    // tell "shutdown joined it" from "shutdown returned while it was in flight".
+    const local = (subject as any).publishers.local;
+    const realDaily = local.daily.bind(local);
+    let dailyStarted = 0;
+    let dailySettled = 0;
+    local.daily = async (...args: unknown[]) => {
+      dailyStarted++;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return await realDaily(...args);
+      } finally {
+        dailySettled++;
+      }
+    };
     try {
       await subject.stationStarted();
       const flushing = subject.flush();
@@ -694,6 +713,27 @@ describe('UsageTelemetryService', () => {
       subject.reconfigure(configuredApp({ telemetryEnabled: false }));
       await subject.shutdown();
     }
+    // Nothing the service started may still be writing once shutdown returns,
+    // and nothing may start afterwards: a late write would recreate state under
+    // the home that the withdrawal just removed.
+    const configDir = join((subject as any).options.homeDir, 'config');
+    const snapshot = async () =>
+      Promise.all(
+        (await readdir(configDir))
+          .sort()
+          .map(async (name) => [
+            name,
+            await readFile(join(configDir, name), 'utf8').catch(() => null),
+          ]),
+      );
+    expect(dailyStarted).toBeGreaterThan(0);
+    expect(dailySettled).toBe(dailyStarted);
+    const settledSnapshot = await snapshot();
+    subject.reconfigure(configuredApp({ telemetryEnabled: true }));
+    subject.reconfigure(configuredApp({ telemetryEnabled: false }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(dailyStarted).toBe(dailySettled);
+    expect(await snapshot()).toEqual(settledSnapshot);
   });
 
   test('non-full checkout hashes remain missing on terminal events', async () => {
@@ -719,6 +759,7 @@ describe('UsageTelemetryService', () => {
   });
 
   test('lost response retry preserves observation IDs, time and build on real delivery', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const bodies: ProductTelemetryBatch[] = [];
     const receivedKeys: Array<string | string[] | undefined> = [];
     const receiver = createServer(async (request, response) => {
@@ -763,6 +804,8 @@ describe('UsageTelemetryService', () => {
       });
       await subject.flush();
       expect(subject.bufferedCount).toBe(1);
+      // The first retry waits out at most one flush interval (#4994).
+      vi.setSystemTime(Date.now() + 10_000);
       await subject.flush();
       expect(subject.bufferedCount).toBe(0);
       expect(await subject.deliveryStatus()).toMatchObject({
@@ -942,36 +985,47 @@ describe('UsageTelemetryService', () => {
     });
   });
 
-  test('DISCLOSURE GATE DEFECT: configured telemetry does not buffer, timer, or request before acknowledgement', async () => {
-    const fetch = vi.fn();
-    const setInterval = vi.fn();
-    const subject = new UsageTelemetryService({
-      homeDir: await home(),
-      appConfig: { telemetryTier: { operator: 'full' } } as any,
-      version: '1.2.3',
-      logger: logger(),
-      env: {
-        STATION_TELEMETRY_ENDPOINT: 'https://ingest.test',
-        STATION_STDOUT_HANDSHAKE: '1',
-      },
-      fetch,
-      setInterval: setInterval as any,
-    });
-    await subject.stationStarted();
-    await subject.shutdown();
-    expect(
-      fetch,
-      'telemetry request attempted before disclosure acknowledgement',
-    ).not.toHaveBeenCalled();
-    expect(
-      setInterval,
-      'telemetry timer started before disclosure acknowledgement',
-    ).not.toHaveBeenCalled();
-    expect(
-      subject.bufferedCount,
-      'telemetry buffered data before disclosure acknowledgement',
-    ).toBe(0);
-  });
+  test.each([
+    ['no saved choice', undefined, 0],
+    ['saved Full awaiting acknowledgement', { operator: 'full' } as const, 1],
+  ] as const)(
+    'configured telemetry keeps Full paused with %s',
+    async (_case, telemetryTier, timerCount) => {
+      const fetch = vi.fn();
+      const setInterval = vi.fn();
+      const subject = new UsageTelemetryService({
+        homeDir: await home(),
+        appConfig: {
+          defaultModel: '',
+          invokeModel: '',
+          structureModel: '',
+          telemetryTier,
+        },
+        version: '1.2.3',
+        logger: logger(),
+        env: {
+          STATION_TELEMETRY_ENDPOINT: 'https://ingest.test',
+          STATION_STDOUT_HANDSHAKE: '1',
+        },
+        fetch,
+        setInterval,
+      });
+      await subject.stationStarted();
+      expect(
+        subject.bufferedCount,
+        'telemetry buffered data before disclosure acknowledgement',
+      ).toBe(0);
+      await subject.shutdown();
+      expect(
+        fetch,
+        'telemetry request attempted before disclosure acknowledgement',
+      ).not.toHaveBeenCalled();
+      expect(
+        setInterval,
+        'only a saved choice should schedule Lite delivery',
+      ).toHaveBeenCalledTimes(timerCount);
+    },
+  );
   test('DISCLOSURE RECEIPT DEFECT: acknowledgement persists and permits emission', async () => {
     const fetch = vi.fn().mockImplementation(acceptProductBatch);
     const subject = new UsageTelemetryService({
@@ -1298,12 +1352,15 @@ describe('UsageTelemetryService', () => {
       fetch,
       setInterval: vi.fn() as any,
     });
+    vi.useFakeTimers({ toFake: ['Date'] });
     await subject.stationStarted();
     await subject.flush();
     expect(
       subject.bufferedCount,
       'failed telemetry batch was dropped instead of requeued',
     ).toBe(1);
+    // The first retry waits out at most one flush interval (#4994).
+    vi.setSystemTime(Date.now() + 10_000);
     await expect(
       subject.flush(),
       'permanently failing telemetry endpoint threw into caller',
@@ -1776,7 +1833,7 @@ describe('UsageTelemetryService', () => {
       'shutdown returned while a track-started flush was still writing the dropped ledger',
     ).toBe(0);
   }, 10_000);
-  test('SHUTDOWN LIFETIME DEFECT: a flush cut at the deadline settles its ledger before shutdown returns', async () => {
+  test('SHUTDOWN LIFETIME DEFECT: a flush cut at the deadline leaves its batch recorded as dropped once, settled before shutdown returns', async () => {
     // The request never answers until shutdown's 1s budget aborts it.
     const fetch = vi.fn(
       (_url: string, init?: RequestInit) =>
@@ -1791,18 +1848,18 @@ describe('UsageTelemetryService', () => {
       fetch: fetch as any,
       setInterval: vi.fn() as any,
     });
-    // The aborted batch's local ledger write takes a moment to land under the
-    // home, like a loaded runner. Shutdown must join it, not leave it running.
-    // Only the flush's own write passes its wire ID; shutdown's write for the
-    // still-buffered events does not, and must not satisfy this probe.
-    let transportLedgerSettled = false;
-    const recordFull = (subject as any).recordFull.bind(subject);
-    (subject as any).recordFull = async (...args: unknown[]) => {
-      if (args[1] !== 'dropped' || args[2] !== 'transport' || args.length < 4)
-        return recordFull(...args);
+    // The dropped record's local write takes a moment to land under the home,
+    // like a loaded runner. Shutdown must join it, not leave it running.
+    const local = (subject as any).publishers.local;
+    const record = local.record.bind(local);
+    const dropped: unknown[] = [];
+    let droppedLedgerSettled = false;
+    local.record = async (entry: TelemetryOutboxEntry) => {
+      if (entry.outcome !== 'dropped') return record(entry);
+      dropped.push({ reason: entry.reason, payload: entry.payload });
       await new Promise((resolve) => setTimeout(resolve, 200));
-      await recordFull(...args);
-      transportLedgerSettled = true;
+      await record(entry);
+      droppedLedgerSettled = true;
     };
     for (let index = 0; index < 20; index++)
       await subject.track('station_started', {
@@ -1812,10 +1869,22 @@ describe('UsageTelemetryService', () => {
       });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     await subject.shutdown();
+    // #5053: the cut attempt is not itself a drop; the batch is dropped once,
+    // when shutdown abandons the queue.
+    expect(dropped).toEqual([
+      {
+        reason: 'transport',
+        payload: { event: 'telemetry_dropped', count: 20 },
+      },
+    ]);
     expect(
-      transportLedgerSettled,
-      'shutdown returned while an aborted flush was still writing under the home',
+      droppedLedgerSettled,
+      'shutdown returned while its dropped record was still writing under the home',
     ).toBe(true);
+    expect(await subject.deliveryStatus()).toMatchObject({
+      queued: 0,
+      counts: { shutdownDropped: 20 },
+    });
   }, 10_000);
   test('IDENTITY RACE DEFECT: concurrent creation converges on one UUID', async () => {
     const root = await home();

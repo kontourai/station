@@ -30,10 +30,12 @@
  *   `crashed` and restarts stop until a person starts it again.
  */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import type { Readable } from 'node:stream';
 import type { DeviceHubProcessState } from '@kontourai/station-contracts/device-toolchain';
+import { errorMessage } from '../../../utils/error-message.js';
+import { sleep } from '../../../utils/sleep.js';
 import { spawnOwnedChild } from '../../infra/process-utils.js';
 import {
   createDeviceHubConnection,
@@ -51,6 +53,14 @@ import {
   killOwnedHubHelper,
   readHubHelpers,
 } from './device-hub-helpers.js';
+import {
+  defaultJavaLookupDeps,
+  findJavaRuntime,
+} from './device-java-runtime.js';
+import {
+  configuredAndroidSdkRoot,
+  findAndroidSdkRoot,
+} from './device-platform-readiness.js';
 import {
   type DeviceToolRuntime,
   type DeviceToolRuntimeOptions,
@@ -92,15 +102,113 @@ export const HUB_ENV_ALLOWLIST: readonly string[] = [
   'ProgramFiles',
 ];
 
+interface HubEnvironmentOptions {
+  platform?: NodeJS.Platform;
+  exists?: (path: string) => boolean;
+  /** Directory listing for system JDK discovery; defaults to readdir. */
+  listDir?: (path: string) => string[];
+  /** Defaults to the registered Station setting (`androidSdkPath`). */
+  configuredAndroidSdk?: string | undefined;
+  /** Defaults to the registered Station setting (`javaHomePath`). */
+  configuredJavaHome?: string | undefined;
+}
+
 export function deviceHubEnvironment(
   source: NodeJS.ProcessEnv = process.env,
+  options: HubEnvironmentOptions = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const key of HUB_ENV_ALLOWLIST) {
     const value = source[key];
     if (value !== undefined) env[key] = value;
   }
+  return withJavaRuntime(withAndroidSdk(env, source, options), options);
+}
+
+/**
+ * avdmanager, which the hub lists Android emulators with, is a Java program.
+ * Give the hub the Java runtime the readiness probe found. An environment
+ * whose JAVA_HOME or PATH already provides Java is passed through unchanged.
+ */
+function withJavaRuntime(
+  env: NodeJS.ProcessEnv,
+  options: HubEnvironmentOptions,
+): NodeJS.ProcessEnv {
+  const platform = options.platform ?? process.platform;
+  const runtime = findJavaRuntime({
+    ...defaultJavaLookupDeps(env, platform, options.exists ?? existsSync),
+    ...(options.listDir ? { listDir: options.listDir } : {}),
+    ...('configuredJavaHome' in options
+      ? { configured: options.configuredJavaHome }
+      : {}),
+  });
+  if (runtime.kind !== 'home' || runtime.source === 'env') return env;
+  const runtimeDir = runtime.home;
+  env.JAVA_HOME = runtimeDir;
+  const bin = join(runtimeDir, 'bin');
+  const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
+  env.PATH = [bin, ...path.filter((dir) => dir !== bin)].join(delimiter);
   return env;
+}
+
+function withAndroidSdk(
+  env: NodeJS.ProcessEnv,
+  source: NodeJS.ProcessEnv,
+  options: HubEnvironmentOptions,
+): NodeJS.ProcessEnv {
+  const exists = options.exists ?? existsSync;
+  // The Station setting is the most explicit choice, so it wins over the
+  // environment Station was started with.
+  const configured =
+    'configuredAndroidSdk' in options
+      ? options.configuredAndroidSdk
+      : configuredAndroidSdkRoot();
+  if (configured) {
+    // A configured folder that does not exist is reported missing by the
+    // readiness probe; the hub gets no other SDK in its place.
+    if (!exists(configured)) return env;
+    env.ANDROID_HOME = configured;
+    if (env.ANDROID_SDK_ROOT !== undefined) env.ANDROID_SDK_ROOT = configured;
+    return withAndroidSdkOnPath(env, configured);
+  }
+  // The hub finds adb and the emulator through ANDROID_HOME and PATH. Station
+  // started from a desktop launcher or service often has neither, while the
+  // readiness probe still finds the SDK at Android Studio's default location
+  // and reports Android ready. Give the hub that same SDK (SSH device hosts
+  // already do this in their launch script). An environment that names an
+  // SDK is passed through unchanged, PATH included.
+  if (env.ANDROID_HOME || env.ANDROID_SDK_ROOT) return env;
+  const platform = options.platform ?? process.platform;
+  const sdk = findAndroidSdkRoot({
+    platform,
+    env: source,
+    homeDir: platform === 'win32' ? source.USERPROFILE : source.HOME,
+    exists,
+    configured: undefined,
+  });
+  if (!sdk) return env;
+  env.ANDROID_HOME = sdk;
+  return withAndroidSdkOnPath(env, sdk);
+}
+
+function withAndroidSdkOnPath(
+  env: NodeJS.ProcessEnv,
+  sdk: string,
+): NodeJS.ProcessEnv {
+  const dirs = [join(sdk, 'platform-tools'), join(sdk, 'emulator')];
+  const path = (env.PATH ?? '').split(delimiter).filter(Boolean);
+  env.PATH = [...dirs.filter((dir) => !path.includes(dir)), ...path].join(
+    delimiter,
+  );
+  return env;
+}
+
+/**
+ * The Android SDK and Java a hub launched with `env` uses, for change
+ * detection: a changed Station setting for either restarts an idle hub.
+ */
+function hubAndroidSdk(env: NodeJS.ProcessEnv): string {
+  return `${env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT ?? ''}\n${env.JAVA_HOME ?? ''}`;
 }
 
 /** A dead loopback port: npm/prebuild-install downloads cannot go anywhere. */
@@ -132,10 +240,17 @@ export const HUB_LAUNCH_ARGS: readonly string[] = [
 /** The hub's full environment: allowlist + guard preload + private temp. */
 export function deviceHubLaunchEnvironment(
   source: NodeJS.ProcessEnv,
-  launch: { guardPath: string; secret: string; tmpDir: string },
+  launch: {
+    guardPath: string;
+    secret: string;
+    tmpDir: string;
+    /** The hub's Android screenshots and video encode with this ffmpeg. */
+    ffmpeg?: string;
+  },
 ): NodeJS.ProcessEnv {
   return {
     ...deviceHubEnvironment(source),
+    ...(launch.ffmpeg ? { SERVE_EMU_FFMPEG: launch.ffmpeg } : {}),
     NODE_OPTIONS: `--require ${JSON.stringify(launch.guardPath)}`,
     [HUB_GUARD_SECRET_ENV]: launch.secret,
     TMPDIR: launch.tmpDir,
@@ -222,6 +337,18 @@ export interface DeviceHubSupervisorOptions {
   env?: NodeJS.ProcessEnv;
   /** As for the installer, so the hub runs on the Node that installed it. */
   bundledNodePath?: DeviceToolRuntimeOptions['bundledNodePath'];
+  /**
+   * Whether a running hub may be restarted to pick up a changed Android SDK
+   * location: true only while it serves no open device. Absent: never; the
+   * change applies when the hub next starts.
+   */
+  mayRestartForSdkChange?: () => boolean;
+  /**
+   * The ffmpeg the hub's Android screenshots and video run on, from
+   * Station's own resolver (host install or consented pinned copy; never a
+   * download). Null when there is none. Absent: the hub looks on its PATH.
+   */
+  resolveFfmpeg?: () => Promise<string | null>;
 }
 
 async function defaultProbeReady(
@@ -241,7 +368,7 @@ async function defaultProbeReady(
     } catch {
       // Not listening yet.
     }
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await sleep(200);
   }
   return false;
 }
@@ -259,6 +386,10 @@ interface Running {
   launch: HubLaunch;
   port: number;
   startedAtMs: number;
+  /** The Android SDK and Java this hub was launched with. */
+  androidSdk: string;
+  /** The ffmpeg path this hub was launched with, or null for none. */
+  ffmpeg: string | null;
 }
 
 export class DeviceHubSupervisor {
@@ -266,10 +397,17 @@ export class DeviceHubSupervisor {
   readonly #options: Required<
     Omit<
       DeviceHubSupervisorOptions,
-      'resolveLaunch' | 'env' | 'bundledNodePath'
+      | 'resolveLaunch'
+      | 'env'
+      | 'bundledNodePath'
+      | 'mayRestartForSdkChange'
+      | 'resolveFfmpeg'
     >
   > &
-    Pick<DeviceHubSupervisorOptions, 'resolveLaunch' | 'env'>;
+    Pick<
+      DeviceHubSupervisorOptions,
+      'resolveLaunch' | 'env' | 'mayRestartForSdkChange' | 'resolveFfmpeg'
+    >;
   #state: DeviceHubProcessState = { state: 'stopped' };
   #running: Running | undefined;
   #starting: Promise<DeviceHubConnection> | undefined;
@@ -301,6 +439,8 @@ export class DeviceHubSupervisor {
       readyTimeoutMs: options.readyTimeoutMs ?? HUB_READY_TIMEOUT_MS,
       killHelper: options.killHelper ?? killOwnedHubHelper,
       env: options.env,
+      mayRestartForSdkChange: options.mayRestartForSdkChange,
+      resolveFfmpeg: options.resolveFfmpeg,
     };
   }
 
@@ -361,7 +501,7 @@ export class DeviceHubSupervisor {
    */
   ensureStarted(): Promise<DeviceHubConnection> {
     const live = this.connection();
-    if (live) return Promise.resolve(live);
+    if (live) return this.#reuseOrRestart(live);
     if (this.#starting) return this.#starting;
     this.#stopped = false;
     if (
@@ -375,6 +515,44 @@ export class DeviceHubSupervisor {
       this.#timer = undefined;
     }
     return this.#start();
+  }
+
+  /**
+   * The Android SDK location changed since this hub launched, and it serves
+   * no open device, so restarting it loses nothing. A hub serving a device
+   * keeps its SDK until that device closes.
+   */
+  async #launchInputsChangedWhileIdle(): Promise<boolean> {
+    const running = this.#running;
+    if (!running || this.#starting) return false;
+    const sdk = hubAndroidSdk(
+      deviceHubEnvironment(this.#options.env ?? process.env),
+    );
+    const ffmpeg = await this.#ffmpeg();
+    if (sdk === running.androidSdk && ffmpeg === running.ffmpeg) return false;
+    // Re-read: a stop, restart or crash during the ffmpeg lookup wins, so of
+    // several concurrent callers only the first restarts the hub.
+    if (this.#running !== running || this.#starting) return false;
+    try {
+      return this.#options.mayRestartForSdkChange?.() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  async #reuseOrRestart(
+    live: DeviceHubConnection,
+  ): Promise<DeviceHubConnection> {
+    return (await this.#launchInputsChangedWhileIdle()) ? this.restart() : live;
+  }
+
+  async #ffmpeg(): Promise<string | null> {
+    if (!this.#options.resolveFfmpeg) return null;
+    try {
+      return (await this.#options.resolveFfmpeg()) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** Stop and start again, e.g. after an update installed a new version. */
@@ -424,9 +602,7 @@ export class DeviceHubSupervisor {
         ) {
           this.#state = { state: 'blocked', detail: error.message };
         } else if (generation === this.#generation)
-          this.#scheduleRestart(
-            error instanceof Error ? error.message : String(error),
-          );
+          this.#scheduleRestart(errorMessage(error));
       },
     );
     return attempt;
@@ -449,6 +625,13 @@ export class DeviceHubSupervisor {
     const secret = randomBytes(32).toString('hex');
     const tmpDir = hubTmpDir(launch.runDir);
     const guardPath = join(launch.runDir, 'hub-guard.cjs');
+    const ffmpeg = await this.#ffmpeg();
+    if (generation !== this.#generation)
+      throw new DeviceHubStartError('The device hub start was cancelled.');
+    const launchEnv = deviceHubLaunchEnvironment(
+      this.#options.env ?? process.env,
+      { guardPath, secret, tmpDir, ...(ffmpeg ? { ffmpeg } : {}) },
+    );
     let child: SupervisedChild;
     try {
       mkdirSync(tmpDir, { recursive: true, mode: 0o700 });
@@ -458,11 +641,7 @@ export class DeviceHubSupervisor {
         [launch.entry, ...HUB_LAUNCH_ARGS],
         {
           cwd: launch.cwd,
-          env: deviceHubLaunchEnvironment(this.#options.env ?? process.env, {
-            guardPath,
-            secret,
-            tmpDir,
-          }),
+          env: launchEnv,
         },
       );
     } catch (error) {
@@ -536,6 +715,8 @@ export class DeviceHubSupervisor {
         launch,
         port,
         startedAtMs: this.#options.now(),
+        androidSdk: hubAndroidSdk(launchEnv),
+        ffmpeg,
       };
       this.#running = running;
       this.#portsCache = undefined;

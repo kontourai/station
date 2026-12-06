@@ -184,6 +184,13 @@ function git(args) {
 // expression from acquiring the same exception elsewhere in the file.
 const REVIEWED_PROTOCOL_BRANCHES = [
   {
+    file: 'src-server/services/orchestration/session-agent-resolution.ts',
+    expression: "provider !== 'acp'",
+    count: 1,
+    reason:
+      'Only the ACP adapter withholds a prepared first-turn Station guidance receipt while resuming and republishes it when the resume falls back to a fresh native session (#5703); other engines resume their transcript or start fresh, so a resume needs no first-turn guidance.',
+  },
+  {
     file: 'packages/sdk/src/device-code-login.ts',
     expression: "value.engine !== 'codex'",
     count: 1,
@@ -196,6 +203,13 @@ const REVIEWED_PROTOCOL_BRANCHES = [
     count: 1,
     reason:
       'Validates the two sign-in response wire formats; no conversation durability decision.',
+  },
+  {
+    file: 'src-server/providers/sessions/acp-session-list-source.ts',
+    expression: "session.provider !== 'acp'",
+    count: 1,
+    reason:
+      'Decodes only the ACP-owned session cursor for this attached-session source.',
   },
   {
     file: 'src-server/providers/sessions/grok-session-source.ts',
@@ -213,7 +227,7 @@ const REVIEWED_PROTOCOL_BRANCHES = [
   },
   {
     file: 'src-server/routes/connections/app-home.ts',
-    expression: "target.engine.provider === 'claude'",
+    expression: "at.engine === 'claude'",
     count: 1,
     reason:
       'Cancels the matching browser-code or device-code sign-in protocol.',
@@ -224,6 +238,20 @@ const REVIEWED_PROTOCOL_BRANCHES = [
     count: 1,
     reason:
       'Reads the ACP initialize/loadSession handshake for that connection; not a fidelity default.',
+  },
+  {
+    file: 'src-server/runtime/bootstrap/station-runtime.ts',
+    expression: "input.provider === 'claude'",
+    count: 1,
+    reason:
+      'Selects which connection settings a launch binds (engine settings and credential profile, or an ACP connection record) for the pre-tool policy fingerprint; no conversation durability decision.',
+  },
+  {
+    file: 'src-server/runtime/bootstrap/station-runtime.ts',
+    expression: "input.provider === 'codex'",
+    count: 1,
+    reason:
+      'Selects which connection settings a launch binds (engine settings and credential profile, or an ACP connection record) for the pre-tool policy fingerprint; no conversation durability decision.',
   },
   {
     file: 'src-server/services/orchestration/event-store.ts',
@@ -258,13 +286,6 @@ const REVIEWED_PROTOCOL_BRANCHES = [
     count: 1,
     reason:
       'Decodes Codex retriable runtime.error as advisory rather than a terminal; preserves the shared event protocol.',
-  },
-  {
-    file: 'src-ui/src/hooks/useChatInput.ts',
-    expression: "activeChatState?.provider === 'acp'",
-    count: 1,
-    reason:
-      'Applies ACP wire model-selection restrictions; not a durability capability or fallback.',
   },
 ];
 

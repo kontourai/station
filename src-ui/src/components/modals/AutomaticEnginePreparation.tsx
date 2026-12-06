@@ -1,3 +1,4 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   useConnectAndMaterializeEngineMutation,
   useMaterializeEngineAgentMutation,
@@ -6,6 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import {
   buildFirstRunEngineOptions,
   isEngineStillStarting,
@@ -50,6 +52,8 @@ export function AutomaticEnginePreparation({
   const attempted = useRef(false);
   const active = useRef(true);
   const [error, setError] = useState<string | null>(null);
+  // The engine Station was setting up when it failed, to name in the title.
+  const [engineName, setEngineName] = useState<string | undefined>();
   useEffect(() => {
     active.current = true;
     return () => {
@@ -70,6 +74,9 @@ export function AutomaticEnginePreparation({
     for (const candidate of candidates) {
       if (!active.current || !isCurrent()) return;
       lastEngine = candidate.engineId;
+      setEngineName(
+        engineDisplayLabel(candidate.engineId) ?? candidate.engineId,
+      );
       try {
         const result = candidate.registryEntryId
           ? await connect.mutateAsync(candidate.registryEntryId)
@@ -91,7 +98,7 @@ export function AutomaticEnginePreparation({
         if (isEngineStillStarting(failure)) {
           startingNotice = userFacingErrorMessage(failure);
         } else {
-          failureMessage = userFacingErrorMessage(failure);
+          failureMessage = describeEngineSetupFailure(failure);
         }
       }
     }
@@ -119,7 +126,11 @@ export function AutomaticEnginePreparation({
     return (
       <ErrorState
         variant="compact"
-        title="Could not prepare an AI app"
+        title={
+          engineName
+            ? `Station couldn't set up ${engineName}`
+            : "Station couldn't set up an engine"
+        }
         description={error ?? userFacingErrorMessage(status.error)}
       />
     );

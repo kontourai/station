@@ -1,29 +1,50 @@
+import type { ACPPublicRegistrySourceStatus } from '@kontourai/station-contracts/acp';
 import { engineId as toEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { AgentConnectionView as AgentConnectionViewData } from '@kontourai/station-contracts/tool';
-import { useSaveAgentConnectionMutation } from '@kontourai/station-sdk';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  useConnectAndMaterializeEngineMutation,
+  useSaveAgentConnectionMutation,
+} from '@kontourai/station-sdk';
+import { Field, Input } from '@kontourai/ui/react';
+import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { ACPConnectionSetupPanel } from '../components/acp-connections/ACPConnectionSetupPanel';
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
+import { EngineStepHeader } from '../components/acp-connections/EngineStepHeader';
 import { useACPConnectionSetupOwner } from '../components/acp-connections/useACPConnectionSetupOwner';
 import { useStartChatWithEngine } from '../components/acp-connections/useStartChatWithEngine';
+import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
-import { DetailHeader } from '../components/DetailHeader';
-import {
-  PublicRegistryCatalogGroup,
-  PublicRegistryFacts,
-} from '../components/engine-install/PublicRegistry';
-import { RegistryEntryInstallHint } from '../components/engine-install/RegistryEntryInstallHint';
+import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
+import { PublicRegistrySourceLine } from '../components/engine-install/PublicRegistry';
 import { registryEntryDiscovery } from '../components/engine-install/registryEntryDiscovery';
+import { hostLabel } from '../components/host-action/host-action-copy';
+import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
-import { Empty } from '../components/state';
-import type {
-  ACPConnectionInfo,
-  ACPConnectionRegistryEntry,
+import { PageGroup, PageGroupList } from '../components/PageGroup';
+import { PageRow } from '../components/PageRow';
+import {
+  Empty,
+  ErrorState,
+  FilteredEmpty,
+  SkeletonBlock,
+} from '../components/state';
+import { Tag } from '../components/Tag';
+import {
+  type ACPConnectionInfo,
+  type ACPConnectionRegistryEntry,
+  useACPPublicRegistrySource,
 } from '../hooks/useACPConnections';
+import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { connectionEngineId } from '../utils/execution';
-import { describeStationFailure } from '../utils/stationFailure';
+import { joinNames } from '../utils/joinNames';
+import {
+  describeEngineProbeFailure,
+  describeEngineSetupFailure,
+  describeStationFailure,
+} from '../utils/stationFailure';
 import { resolveProviderPresentation } from './provider-settings/providerCatalog';
+import './page-layout.css';
 import './EngineAddFlow.css';
 
 /** A catalogue choice opens setup; a saved engine opens its retry check. */
@@ -60,225 +81,468 @@ function nativePresentation(connection: AgentConnectionViewData) {
   });
 }
 
-function commandPresentation(entry: ACPConnectionRegistryEntry) {
-  return resolveProviderPresentation({
-    id: entry.id,
-    kind: 'command',
-    type: 'acp',
-    name: entry.name,
-    enabled: true,
-    status: 'unknown',
-    setup: null,
-    discovery: registryEntryDiscovery(entry),
-    description: entry.description,
-    href: '',
-  });
+/** A native engine Station can add now: found on this computer. */
+function isFoundNative(connection: AgentConnectionViewData): boolean {
+  const readiness = nativePresentation(connection).readiness;
+  return readiness === 'Ready' || readiness === 'Found, not connected';
 }
 
-function CatalogRow({
-  icon,
-  name,
-  tag,
-  detail,
-  children,
-  action,
-}: {
-  icon?: ReactNode;
-  name: string;
-  tag: string;
-  detail?: string;
-  children?: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <li className="engine-catalog__row">
-      <div className="engine-catalog__identity">
-        {icon}
-        <div className="engine-catalog__info">
-          <div className="engine-catalog__name">
-            {name}
-            <span className="plugins__cap plugins__cap--ref">{tag}</span>
-          </div>
-          {detail ? (
-            <div className="engine-catalog__detail">{detail}</div>
-          ) : null}
-          {children}
-        </div>
-      </div>
-      {action ? <div className="engine-catalog__action">{action}</div> : null}
-    </li>
-  );
+/** What a row says about an engine's sign-in: its own, when the entry names one. */
+function entryFacts(entry: ACPConnectionRegistryEntry): string {
+  const listing = entry.publicRegistry;
+  if (listing && !listing.hostLaunch)
+    return listing.unavailableReason ?? "It can't run on this computer.";
+  if (listing)
+    return [
+      listing.version ? `Version ${listing.version}` : null,
+      listing.publishers.length > 0
+        ? `by ${listing.publishers.join(', ')}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  return entry.description ?? (entry.auth ? 'Its own sign-in' : '');
 }
+
+/** What a found engine says about itself: its version where it reports one, and that it signs in on its own. */
+function foundFacts(entry: ACPConnectionRegistryEntry): string {
+  const version = entry.publicRegistry?.version;
+  return version ? `Version ${version} · its own sign-in` : 'Its own sign-in';
+}
+
+/** How many engines the first view of "Install one" shows before "Show N more". */
+const INSTALL_SHOWN = 6;
 
 /**
- * The Engines tab's one Add catalogue: saved engines that have not connected
- * yet, this Station's native engines, the built-in command engines and a
- * custom command. Choosing a row opens its setup in place (`EngineAddFlow`).
- * An engine that is not installed offers its install command and Check again,
- * not a connect action: connecting is offered once Station finds it, or
- * through Custom engine.
+ * The Add engine page: engines Station found on this computer first, each one
+ * click from Add; then the ones to install, with the public registry's listings
+ * folded behind "Show N more"; then a custom engine. The groups are the same
+ * rows as Add provider, so the two add flows read as one. Choosing an engine to
+ * install opens its setup in place (`EngineAddFlow`).
  */
 function EngineAddCatalog({
   notConnected,
   connections,
   commandEntries,
-  error,
+  added,
   onChoose,
+  onOpenEngine,
 }: {
   notConnected: NotConnectedEngine[];
   connections: AgentConnectionViewData[];
   commandEntries: ACPConnectionRegistryEntry[];
-  error?: string | null;
+  /** The names of the engines Station already has, for the footer line. */
+  added: readonly string[];
   onChoose: (choice: EngineAddChoice) => void;
+  onOpenEngine: (id: string) => void;
 }) {
-  const stationEntries = commandEntries.filter(
-    (entry) => entry.source !== 'registry',
+  const [query, setQuery] = useState('');
+  const [more, setMore] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [addError, setAddError] = useState<{
+    id: string;
+    words: string;
+    retry: () => void;
+  } | null>(null);
+  const hostName = useDevicePresentation()?.hostName;
+  const saveNative = useSaveAgentConnectionMutation({
+    onSuccess: (saved: AgentConnectionViewData) => {
+      setAddingId(null);
+      onOpenEngine(saved.id);
+    },
+    onError: (error: Error, submitted) => {
+      setAddingId(null);
+      const connection = (submitted as { connection: AgentConnectionViewData })
+        ?.connection;
+      if (!connection) return;
+      setAddError({
+        id: connection.id,
+        words: `${connection.name} couldn't be added. ${describeStationFailure(error).body}`,
+        retry: () => addFoundNative(connection),
+      });
+    },
+  });
+  const connectEntry = useConnectAndMaterializeEngineMutation();
+  const { data: registryStatus, refetch: refetchRegistryStatus } =
+    useACPPublicRegistrySource() as {
+      data?: ACPPublicRegistrySourceStatus;
+      refetch: () => unknown;
+    };
+  const searching = query.trim() !== '';
+  const matches = (name: string, command = '', id = '') =>
+    `${name} ${command} ${id}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+  const visibleConnections = connections.filter((entry) =>
+    matches(entry.name, '', entry.id),
   );
-  const publicEntries = commandEntries.filter(
+  const visibleNotConnected = notConnected.filter(({ connection }) =>
+    matches(connection.name, connection.command, connection.id),
+  );
+  // An engine Station already saved (a failed add) has exactly one way back:
+  // its "Not connected yet" item. It is never offered to add a second time.
+  const savedIds = new Set(
+    notConnected.map(
+      ({ connection }) => connection.registryId ?? connection.id,
+    ),
+  );
+  const visibleEntries = commandEntries.filter(
+    (entry) =>
+      matches(entry.name, entry.command, entry.id) && !savedIds.has(entry.id),
+  );
+
+  // Found: on this computer, nothing to install. One click adds it.
+  const foundNative = visibleConnections.filter(isFoundNative);
+  // A public registry listing is reviewed before it connects, so it is never a
+  // one-click add: it sits with the registry's other listings.
+  const foundEntries = visibleEntries.filter(
+    (entry) =>
+      entry.source !== 'registry' &&
+      registryEntryDiscovery(entry) === 'detected-unconfigured',
+  );
+  const toInstallNative = visibleConnections.filter(
+    (connection) => !foundNative.includes(connection),
+  );
+  const toInstallEntries = visibleEntries.filter(
+    (entry) => entry.source !== 'registry' && !foundEntries.includes(entry),
+  );
+  const registryEntries = visibleEntries.filter(
     (entry) => entry.source === 'registry',
   );
+  const installRows = [
+    ...toInstallNative.map((connection) => ({ native: connection })),
+    ...toInstallEntries.map((entry) => ({ entry })),
+  ];
+  const shown = searching ? installRows : installRows.slice(0, INSTALL_SHOWN);
+  const folded = searching ? [] : installRows.slice(INSTALL_SHOWN);
+  const foldedCount = folded.length + (searching ? 0 : registryEntries.length);
+  const cannotRun = (searching ? [] : registryEntries).filter(
+    (entry) => !entry.publicRegistry?.hostLaunch,
+  ).length;
+  const open = more || searching;
+  // The subgroup holds the registry's source line, so an enabled registry that
+  // listed nothing still shows it once "Show N more" is open: a failed read
+  // says so there instead of the group vanishing.
+  const showRegistry =
+    open &&
+    (registryEntries.length > 0 ||
+      (registryStatus?.enabled === true && more && !searching));
   const hasCatalogEntries = connections.length > 0 || commandEntries.length > 0;
-  return (
-    <div className="editor-layout engine-catalog">
-      <DetailHeader
-        title="Add engine"
-        subtitle="Station checks local apps and commands before showing them as ready."
+  const nothingMatches =
+    searching &&
+    foundNative.length +
+      foundEntries.length +
+      installRows.length +
+      registryEntries.length +
+      visibleNotConnected.length ===
+      0;
+
+  function addFoundNative(connection: AgentConnectionViewData) {
+    if (addingId) return;
+    setAddingId(connection.id);
+    setAddError(null);
+    saveNative.mutate({ connection, isNew: false });
+  }
+
+  function addFoundEntry(entry: ACPConnectionRegistryEntry) {
+    if (addingId) return;
+    setAddingId(entry.id);
+    setAddError(null);
+    connectEntry.mutate(entry.id, {
+      onSuccess: () => onOpenEngine(entry.id),
+      onError: (error) =>
+        setAddError({
+          id: entry.id,
+          words: `${entry.name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
+          retry: () => addFoundEntry(entry),
+        }),
+      onSettled: () => setAddingId(null),
+    });
+  }
+
+  const installRow = (row: (typeof installRows)[number]) =>
+    'native' in row ? (
+      <PageRow
+        key={`native-${row.native.id}`}
+        icon={
+          <BrandIcon
+            name={row.native.name}
+            id={row.native.id}
+            engineId={connectionEngineId(row.native)}
+            size={24}
+          />
+        }
+        title={row.native.name}
+        description={nativePresentation(row.native).detail}
+        onSelect={() => onChoose({ kind: 'native', connection: row.native })}
       />
-      {error ? <div className="editor-error">{error}</div> : null}
-      {!hasCatalogEntries && (
+    ) : (
+      <PageRow
+        key={row.entry.id}
+        icon={
+          <BrandIcon
+            name={row.entry.name}
+            id={row.entry.id}
+            engineId={toEngineId(row.entry.id)}
+            size={24}
+          />
+        }
+        title={row.entry.name}
+        description={entryFacts(row.entry) || undefined}
+        onSelect={() => onChoose({ kind: 'command', entry: row.entry })}
+      />
+    );
+
+  return (
+    <div className="engine-catalog">
+      <Field
+        label="Find an engine"
+        htmlFor="engine-catalog-search"
+        className="engine-catalog__search"
+      >
+        <Input
+          id="engine-catalog-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder='Search, e.g. "Claude", "Kiro", "goose"'
+        />
+      </Field>
+      {nothingMatches ? (
+        <FilteredEmpty
+          query={query}
+          noun="engines"
+          onClear={() => setQuery('')}
+        />
+      ) : null}
+      {!hasCatalogEntries && !searching && (
         <Empty
-          variant="prominent"
+          variant="compact"
           label="Every supported engine is already listed"
           description="Connect a custom command below, or install another supported app."
         />
       )}
-      <ul className="engine-catalog__list" aria-label="Engines to add">
-        {notConnected.map(({ connection, custom }) => (
-          <CatalogRow
-            key={`not-connected-${connection.id}`}
-            icon={
-              <ConnectionIcon
-                icon={connection.icon}
-                name={connection.name}
-                id={connection.id}
-                size={28}
-              />
-            }
-            name={connection.name}
-            tag="Not connected yet"
-            detail={
-              connection.lastError
-                ? describeStationFailure(connection.lastError).body
-                : 'Saved, but Station has not connected to it yet.'
-            }
-            action={
-              <Button
-                aria-label={`Retry check ${connection.name}`}
-                onClick={() =>
-                  onChoose({ kind: 'recheck', connection, custom })
-                }
-              >
-                Retry check
-              </Button>
-            }
-          />
-        ))}
-        {connections.map((connection) => {
-          const presentation = nativePresentation(connection);
-          // The row still needing setup continues there, so the label says so.
-          const addLabel =
-            presentation.readiness === 'Ready' ||
-            presentation.readiness === 'Found, not connected'
-              ? 'Add'
-              : 'Add and set up';
-          return (
-            <CatalogRow
-              key={connection.id}
-              icon={
-                <BrandIcon
-                  name={connection.name}
-                  id={connection.id}
-                  engineId={connectionEngineId(connection)}
-                  size={28}
-                />
-              }
-              name={connection.name}
-              tag={presentation.readiness}
-              detail={presentation.detail}
-              action={
-                <Button
-                  aria-label={`${addLabel} ${connection.name}`}
-                  onClick={() => onChoose({ kind: 'native', connection })}
-                >
-                  {addLabel}
-                </Button>
-              }
-            />
-          );
-        })}
-        {stationEntries.map((entry) => {
-          const presentation = commandPresentation(entry);
-          const notInstalled =
-            registryEntryDiscovery(entry) === 'not-installed';
-          return (
-            <CatalogRow
-              key={entry.id}
-              icon={
-                <BrandIcon
-                  name={entry.name}
-                  id={entry.id}
-                  engineId={toEngineId(entry.id)}
-                  size={28}
-                />
-              }
-              name={entry.name}
-              tag={presentation.readiness}
-              detail={presentation.detail}
-              action={
-                notInstalled ? undefined : (
-                  <Button
-                    aria-label={`${presentation.actionLabel} ${entry.name}`}
-                    onClick={() => onChoose({ kind: 'command', entry })}
-                  >
-                    {presentation.actionLabel}
-                  </Button>
-                )
-              }
-            >
-              {entry.publicRegistry ? (
-                <PublicRegistryFacts listing={entry.publicRegistry} />
-              ) : null}
-              <RegistryEntryInstallHint entry={entry} />
-            </CatalogRow>
-          );
-        })}
-        <CatalogRow
-          name="Custom engine"
-          tag="Your command"
-          detail="Connect an engine that runs its own tools from a local command."
+      {addError && (
+        <ErrorState
+          variant="compact"
+          title={addError.words}
+          // Once Station has saved the engine, the saved item below is the
+          // one repair; a second Retry here would be a second way to one fix.
           action={
-            <Button
-              aria-label="Set up custom engine"
-              onClick={() => onChoose({ kind: 'custom' })}
-            >
-              Set up
-            </Button>
+            savedIds.has(addError.id) ? undefined : (
+              <Button size="sm" onClick={addError.retry}>
+                Retry
+              </Button>
+            )
           }
         />
-      </ul>
-      <PublicRegistryCatalogGroup
-        entries={publicEntries}
-        onChoose={(entry) => onChoose({ kind: 'command', entry })}
-      />
+      )}
+      {visibleNotConnected.length > 0 && (
+        <PageGroup
+          label="Not connected yet"
+          description="Saved, but Station couldn't connect"
+        >
+          <PageGroupList>
+            {visibleNotConnected.map(({ connection, custom }) => (
+              <PageRow
+                key={`not-connected-${connection.id}`}
+                icon={
+                  <ConnectionIcon
+                    icon={connection.icon}
+                    name={connection.name}
+                    id={connection.id}
+                    size={24}
+                  />
+                }
+                title={connection.name}
+                tag={
+                  connection.status === 'slow' ? (
+                    <Tag>{ACP_SLOW_LABEL}</Tag>
+                  ) : undefined
+                }
+                description={
+                  connection.lastError
+                    ? describeEngineProbeFailure(
+                        connection.lastError,
+                        connection.name,
+                      )
+                    : "Station saved this engine but couldn't connect."
+                }
+                control={
+                  <Button
+                    size="sm"
+                    aria-label={`Retry check ${connection.name}`}
+                    onClick={() =>
+                      onChoose({ kind: 'recheck', connection, custom })
+                    }
+                  >
+                    Retry check
+                  </Button>
+                }
+              />
+            ))}
+          </PageGroupList>
+        </PageGroup>
+      )}
+      {foundNative.length + foundEntries.length > 0 && (
+        <PageGroup
+          label="Found on this computer"
+          description="Ready to add, nothing to install"
+        >
+          <PageGroupList>
+            {foundNative.map((connection) => (
+              <PageRow
+                key={`found-native-${connection.id}`}
+                icon={
+                  <BrandIcon
+                    name={connection.name}
+                    id={connection.id}
+                    engineId={connectionEngineId(connection)}
+                    size={24}
+                  />
+                }
+                title={connection.name}
+                description="Its own sign-in"
+                control={
+                  <Button
+                    size="sm"
+                    pending={addingId === connection.id}
+                    aria-label={`Add ${connection.name}`}
+                    onClick={() => addFoundNative(connection)}
+                  >
+                    Add
+                  </Button>
+                }
+              />
+            ))}
+            {foundEntries.map((entry) => (
+              <PageRow
+                key={`found-${entry.id}`}
+                icon={
+                  <BrandIcon
+                    name={entry.name}
+                    id={entry.id}
+                    engineId={toEngineId(entry.id)}
+                    size={24}
+                  />
+                }
+                title={entry.name}
+                description={foundFacts(entry)}
+                control={
+                  <Button
+                    size="sm"
+                    pending={addingId === entry.id}
+                    aria-label={`Add ${entry.name}`}
+                    onClick={() => addFoundEntry(entry)}
+                  >
+                    Add
+                  </Button>
+                }
+              />
+            ))}
+          </PageGroupList>
+        </PageGroup>
+      )}
+      {installRows.length + registryEntries.length > 0 && (
+        <PageGroup
+          label="Install one"
+          description="Station runs the official install command after you confirm"
+        >
+          <PageGroupList>
+            {shown.map(installRow)}
+            {open && folded.map(installRow)}
+          </PageGroupList>
+          {foldedCount > 0 && !open && (
+            <p className="engine-catalog__more">
+              <Button
+                size="sm"
+                variant="ghost"
+                tone="link"
+                onClick={() => setMore(true)}
+              >
+                {`Show ${foldedCount} more`}
+              </Button>
+              {cannotRun > 0 && (
+                <span className="engine-catalog__quiet">
+                  {` · ${cannotRun} can't run here, each with the reason`}
+                </span>
+              )}
+            </p>
+          )}
+          {showRegistry && (
+            <PageGroup
+              label="From the public registry"
+              description="Listed by their publishers"
+            >
+              <PageGroupList>
+                {registryEntries.map((entry) => (
+                  <PageRow
+                    key={entry.id}
+                    data-catalog-id={`public-registry-entry-${entry.id}`}
+                    icon={
+                      <BrandIcon
+                        name={entry.name}
+                        id={entry.id}
+                        engineId={toEngineId(entry.id)}
+                        size={24}
+                      />
+                    }
+                    title={entry.name}
+                    description={entryFacts(entry) || undefined}
+                    {...(entry.publicRegistry?.hostLaunch
+                      ? {
+                          onSelect: () => onChoose({ kind: 'command', entry }),
+                        }
+                      : {})}
+                  />
+                ))}
+              </PageGroupList>
+              {registryStatus ? (
+                <PublicRegistrySourceLine
+                  className="engine-catalog__quiet engine-catalog__source"
+                  status={registryStatus}
+                  refetch={refetchRegistryStatus}
+                />
+              ) : null}
+            </PageGroup>
+          )}
+        </PageGroup>
+      )}
+      <PageGroup label="Your own">
+        <PageGroupList>
+          <PageRow
+            title="Custom engine"
+            description="Any app that speaks the agent protocol"
+            onSelect={() => onChoose({ kind: 'custom' })}
+          />
+        </PageGroupList>
+      </PageGroup>
+      {added.length > 0 && (
+        <p className="engine-catalog__quiet">
+          Already added: {joinNames([...added])}.{' '}
+          <InlineLink to="/customize/engines">Back to Engines</InlineLink>
+        </p>
+      )}
     </div>
   );
 }
 
 type NativeSetupStage = 'confirm' | 'checking' | 'result' | 'error';
 
+/** The mark, name and one sentence a native engine's step names itself with. */
+function nativeHeader(connection: AgentConnectionViewData) {
+  return {
+    id: connection.id,
+    name: connection.name,
+    engineId: connectionEngineId(connection),
+  };
+}
+
 /**
  * A native engine's setup: confirm, then turn it on (the same save the
  * engine's own page makes), then its readiness from the saved connection.
+ * Only an engine Station found gets here; one it did not find has the install
+ * step first, and nothing is saved until it is on this computer.
  */
 function NativeEngineSetup({
   connection,
@@ -288,7 +552,7 @@ function NativeEngineSetup({
 }: {
   connection: AgentConnectionViewData;
   onBack: () => void;
-  onDone: () => void;
+  onDone: (connectionId?: string) => void;
   onOpenEngine: (id: string) => void;
 }) {
   const [stage, setStage] = useState<NativeSetupStage>('confirm');
@@ -316,25 +580,27 @@ function NativeEngineSetup({
   };
   const presentation = saved ? nativePresentation(saved) : null;
   const ready = presentation?.readiness === 'Ready';
-  const done = <Button onClick={onDone}>Done</Button>;
+  const done = (
+    <Button onClick={() => onDone(ready ? saved?.id : undefined)}>Done</Button>
+  );
   return (
     <section
       ref={sectionRef}
       tabIndex={-1}
-      className="engine-setup editor-layout"
+      className="engine-setup page-measure"
       aria-label="Engine setup"
     >
-      <DetailHeader
-        title={`Add ${connection.name}`}
+      <EngineStepHeader
+        engine={nativeHeader(connection)}
+        // The checking and result stages say what is happening in their own
+        // status block, so only the confirm stage needs a subtitle.
         subtitle={
           stage === 'confirm'
             ? 'Review what adding this engine changes.'
-            : stage === 'checking'
-              ? 'Station is checking this engine now.'
-              : 'Here is the current readiness result.'
+            : undefined
         }
       />
-      <div className="agent-editor__section">
+      <div className="engine-setup__body">
         {stage === 'confirm' && (
           <div className="acp-add-dialog__confirm">
             <p className="acp-add-dialog__confirm-lead">
@@ -347,22 +613,20 @@ function NativeEngineSetup({
               <li>Checks whether it is ready to run work.</li>
             </ul>
             <p className="acp-add-dialog__confirm-note">
-              You can reset it from its engine page at any time.
+              To undo this, reset it from its engine page.
             </p>
           </div>
         )}
         {stage === 'checking' && (
           <div className="acp-add-dialog__result" role="status">
             <strong>Checking</strong>
-            <span>Adding {connection.name} and checking its readiness.</span>
+            <span>Checking {connection.name}…</span>
           </div>
         )}
         {stage === 'result' && presentation && (
           <div className="acp-add-dialog__result" role="status">
             <strong>{presentation.readiness}</strong>
-            <span>
-              {ready ? 'This engine is ready to use.' : presentation.detail}
-            </span>
+            <span>{ready ? null : presentation.detail}</span>
           </div>
         )}
         {stage === 'error' && (
@@ -381,6 +645,7 @@ function NativeEngineSetup({
         ) : null}
         <ActionRow
           className="engine-setup__actions"
+          primaryFirst
           overflowLabel={`More actions for ${connection.name}`}
           secondary={
             stage === 'confirm' ? (
@@ -396,7 +661,7 @@ function NativeEngineSetup({
               </Button>
             ) : stage === 'error' ? (
               <Button variant="primary" onClick={add}>
-                Try again
+                Retry
               </Button>
             ) : stage === 'result' && ready && saved ? (
               <Button
@@ -419,6 +684,56 @@ function NativeEngineSetup({
   );
 }
 
+/**
+ * A native engine Station did not find (Claude Code, Codex and the like): the
+ * same install review and re-check a command-backed engine has. Where Station
+ * can run the installer, its confirm shows the exact command; where it cannot,
+ * the step says to install it yourself and check again. Nothing is saved here:
+ * once Station finds the engine the step becomes its add confirmation.
+ */
+function NativeInstallStep({
+  connection,
+  onBack,
+  onRefresh,
+}: {
+  connection: AgentConnectionViewData;
+  onBack: () => void;
+  onRefresh: () => void;
+}) {
+  const host = hostLabel(useDevicePresentation());
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sectionRef.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      className="engine-setup page-measure"
+      aria-label="Engine setup"
+    >
+      <EngineStepHeader
+        engine={nativeHeader(connection)}
+        subtitle={`Not on ${host} yet.`}
+      />
+      <div className="engine-setup__body">
+        <NativeEngineInstall
+          addStep
+          engineId={connectionEngineId(connection) ?? connection.id}
+          engineName={connection.name}
+          onChecked={onRefresh}
+        />
+        <ActionRow
+          className="engine-setup__actions"
+          primaryFirst
+          overflowLabel={`More actions for ${connection.name}`}
+          secondary={<Button onClick={onBack}>Back</Button>}
+        />
+      </div>
+    </section>
+  );
+}
+
 /** A built-in or custom command engine's setup, in place. */
 function CommandEngineSetup({
   choice,
@@ -427,7 +742,7 @@ function CommandEngineSetup({
 }: {
   choice: Exclude<EngineAddChoice, { kind: 'native' }>;
   onBack: () => void;
-  onDone: () => void;
+  onDone: (connectionId?: string) => void;
 }) {
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
@@ -460,25 +775,35 @@ function CommandEngineSetup({
 }
 
 /**
- * Add engine, start to finish, inside the Engines detail pane: the catalogue,
- * then the chosen engine's confirm step, Checking and its result. Choosing
- * changes no route, so the list beside it stays put; a deep link
- * (`/connections/engines/new/<id>`) opens on that entry's confirm step.
+ * The focused Add engine journey. A deep link opens the chosen engine's setup;
+ * Done returns to Engines with the connected engine selected.
  */
 export function EngineAddFlow({
   initialChoiceId,
+  catalogPending = false,
+  catalogError,
+  onRetryCatalog,
   notConnected,
   connections,
   commandEntries,
+  added = [],
   onDone,
   onOpenEngine,
+  onRefresh,
 }: {
   initialChoiceId?: string;
+  catalogPending?: boolean;
+  catalogError?: unknown;
+  onRetryCatalog?: () => void;
   notConnected: NotConnectedEngine[];
   connections: AgentConnectionViewData[];
   commandEntries: ACPConnectionRegistryEntry[];
-  onDone: () => void;
+  /** The names of the engines Station already has. */
+  added?: readonly string[];
+  onDone: (connectionId?: string) => void;
   onOpenEngine: (id: string) => void;
+  /** Read the catalogue and connections again after Station looked for an engine. */
+  onRefresh?: () => void;
 }) {
   const [choice, setChoice] = useState<EngineAddChoice | null>(null);
   const handledChoiceId = useRef<string | undefined>(undefined);
@@ -505,23 +830,61 @@ export function EngineAddFlow({
 
   const back = () => setChoice(null);
   if (!choice) {
+    if (catalogPending) return <SkeletonBlock />;
+    if (catalogError)
+      return (
+        <ErrorState
+          title="Couldn't load engine setup"
+          action={<Button onClick={onRetryCatalog}>Retry</Button>}
+        />
+      );
+    if (initialChoiceId && handledChoiceId.current !== initialChoiceId) {
+      // The effect opens a known entry after render. Only a missing choice
+      // needs recovery; never silently substitute a custom engine form.
+      const known =
+        initialChoiceId === 'custom' ||
+        commandEntries.some((entry) => entry.id === initialChoiceId) ||
+        connections.some((entry) => entry.id === initialChoiceId);
+      if (!known)
+        return (
+          <ErrorState
+            title="Engine not found"
+            description="Choose an engine from this Station's catalog."
+            action={<Button onClick={() => onDone()}>Browse engines</Button>}
+          />
+        );
+    }
     return (
       <EngineAddCatalog
         notConnected={notConnected}
         connections={connections}
         commandEntries={commandEntries}
+        added={added}
         onChoose={setChoice}
+        onOpenEngine={onOpenEngine}
       />
     );
   }
   if (choice.kind === 'native') {
-    return (
+    // The catalogue's own copy is the live one: an engine found since the
+    // choice was made turns the install step into its add confirmation.
+    const live =
+      connections.find((candidate) => candidate.id === choice.connection.id) ??
+      choice.connection;
+    return isFoundNative(live) ? (
       <NativeEngineSetup
-        key={choice.connection.id}
-        connection={choice.connection}
+        key={live.id}
+        connection={live}
         onBack={back}
         onDone={onDone}
         onOpenEngine={onOpenEngine}
+      />
+    ) : (
+      <NativeInstallStep
+        key={live.id}
+        connection={live}
+        onBack={back}
+        onRefresh={onRefresh ?? (() => undefined)}
       />
     );
   }

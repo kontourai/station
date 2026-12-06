@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type React from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
@@ -109,8 +109,10 @@ function renderComposer(
 }
 
 describe('ChatInputArea: one capability contract while a turn runs', () => {
-  test('unavailable steering stays disabled and explains the missing host profile', async () => {
+  test('unavailable steering explains the missing host profile and keeps Queue selected', async () => {
     renderComposer({
+      // The picker is a choice about a draft; it appears once there is one.
+      input: 'A follow-up',
       busyFollowUp: 'queue',
       busySteeringUnavailableReason:
         'Steering unavailable: the host did not report a durability profile.',
@@ -118,15 +120,45 @@ describe('ChatInputArea: one capability contract while a turn runs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send mode: Queue' }));
     expect(
       (
-        (await screen.findByRole('button', {
+        await screen.findByRole<HTMLButtonElement>('button', {
           name: 'Steer this turn',
-        })) as HTMLButtonElement
+        })
       ).disabled,
     ).toBe(true);
     expect(
       screen.getByText(/host did not report a durability profile/),
     ).toBeTruthy();
   });
+
+  test.each([
+    ['queue', 'Queueing…'],
+    ['steer', 'Sending steer…'],
+  ] as const)(
+    'shows %s feedback while the request is pending',
+    async (mode, status) => {
+      let resolveRequest!: () => void;
+      const request = new Promise<void>((resolve) => {
+        resolveRequest = resolve;
+      });
+      renderComposer({
+        input: 'A follow-up',
+        busyFollowUp: 'steer',
+        onQueueFollowUp: () => request,
+        onSend: () => request,
+      });
+      if (mode === 'steer') {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Send mode: Queue' }),
+        );
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+      expect(screen.getByText(status).getAttribute('role')).toBe('status');
+
+      await act(async () => resolveRequest());
+      expect(screen.queryByText(status)).toBeNull();
+    },
+  );
 
   test('dictation and the paperclip stay usable during a running turn', async () => {
     const props = renderComposer();
@@ -178,6 +210,20 @@ describe('ChatInputArea: one capability contract while a turn runs', () => {
       within(composer).getByRole('button', { name: 'Remove attachments' }),
     );
     expect(props.onClearAttachments).toHaveBeenCalledTimes(1);
+  });
+
+  test('on a host that queues files, a running turn’s draft with files queues', () => {
+    const props = renderComposer({
+      input: 'with a file',
+      attachments: [FILE],
+      busyQueueTakesFiles: true,
+    });
+    expect(screen.queryByText(/running turn/)).toBeNull();
+    const send = screen.getByRole('button', { name: 'Send' });
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(send);
+    expect(props.onQueueFollowUp).toHaveBeenCalledOnce();
+    expect(props.onSend).not.toHaveBeenCalled();
   });
 
   test('the same draft sends once no turn is running', () => {
@@ -238,19 +284,21 @@ describe('ChatInputArea: Stop beside the hidden Send', () => {
 describe('ChatInputArea: Agent chip identity', () => {
   test('the route is its own part of the chip and stays in the accessible name', () => {
     renderComposer({
-      agentLabel: 'Codex',
-      agentRoute: 'via model-proxy (home-server · Claude + Codex)',
+      agentLabel: 'Codex · via model-proxy (home-server · Claude + Codex)',
+      agentRoute: 'model-proxy (home-server · Claude + Codex)',
       onOpenAgentHandoff: vi.fn(),
       turnInFlight: false,
     });
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     const chip = screen.getByRole('button', { name: /^Agent: / });
     expect(chip.getAttribute('aria-label')).toBe(
-      'Agent: Codex · via model-proxy (home-server · Claude + Codex). Change Agent',
+      'Agent: Codex. Connection: model-proxy (home-server · Claude + Codex). Change Agent',
     );
+    expect(chip.querySelector('.composer-choice__icon svg')).toBeTruthy();
     const name = chip.querySelector('.chat-input__agent-name');
     expect(name?.firstChild?.textContent).toBe('Codex');
     expect(chip.querySelector('.chat-input__agent-route')?.textContent).toBe(
-      ' · via model-proxy (home-server · Claude + Codex)',
+      ' · Connection: model-proxy (home-server · Claude + Codex)',
     );
   });
 });

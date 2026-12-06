@@ -1,4 +1,5 @@
 import { describeStationFailure } from '../utils/stationFailure';
+
 /**
  * Durable offline message dispatch.
  *
@@ -13,9 +14,15 @@ import { describeStationFailure } from '../utils/stationFailure';
  * Terminal reconciliation is exact `(sessionId, providerTurnId)` only. Its
  * one-shot terminal evidence is part of the same locked queue state as the
  * accepted row, so tabs cannot consume another session's evidence or race a
- * second terminal mutation.
+ * second terminal mutation. A browser that was away for the terminal settles
+ * the accepted row from the server's conversation record instead, which
+ * names the open turn exactly (`completeAcceptedTurnsNotOpen`).
  */
 
+import type {
+  ExpectedCredentialSelection,
+  ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type TurnDeliveryInspection,
@@ -25,6 +32,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { createStore, get, promisifyRequest, set, update } from 'idb-keyval';
 import type { ChatStationBindingV1 } from '../connections/station-connection';
 import type { FileAttachment } from '../types';
+import { registerAcceptedTurnSettler } from './outboundAcceptedTurnObservations';
 import { requestPersistentStorage } from './persistentStorage';
 
 export type OutboundDispatchStatus =
@@ -45,6 +53,16 @@ export interface QueuedOutboundTurn {
   executionAgentId?: string;
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
+  /**
+   * What a chat's first send was shown, kept with its row so a replay of the
+   * same text states it again unchanged: the engine the composer's snapshot
+   * showed the Agent on, and the account the person signed in to. Preconditions
+   * only: the server refuses a replay whose selection is no longer this one
+   * (`execution_engine_changed`, `execution_credential_changed`), and nothing
+   * here ever chooses an engine or an account. Absent on every follow-up.
+   */
+  expectedEngine?: ResolvedExecutionEngine;
+  expectedCredential?: ExpectedCredentialSelection;
   conversationId?: string;
   /**
    * The Project the chat was sending in, so a chat restored from this row
@@ -282,6 +300,22 @@ export interface OutboundDispatchModule {
     providerTurnId: string,
     station?: OutboundStationIdentity,
   ): Promise<void>;
+  /**
+   * The other way an accepted row leaves, for a browser that never receives
+   * its terminal event (it was reloaded, closed or cut off while the turn
+   * ran). `records` are the server's own conversation records as this
+   * renderer read them at `observedAt`, each naming the conversation's open
+   * turn exactly. An accepted row recorded before then, whose conversation's
+   * record names another open turn or none, has ended and is settled as its
+   * terminal would settle it. A row whose turn is still the open one, whose
+   * conversation has no record here, or that was accepted after the read is
+   * left for its terminal.
+   */
+  completeAcceptedTurnsNotOpen(
+    records: readonly { conversationId: string; openTurnId?: string }[],
+    observedAt: number,
+    station?: OutboundStationIdentity,
+  ): Promise<void>;
   discard(
     clientTurnId: string,
     station?: OutboundStationIdentity,
@@ -328,7 +362,8 @@ export interface OutboundDispatchModule {
    * `not-received` → pending (sent again with the SAME key), `started` →
    * removed (delivered), `received`/`queued` → left to ask again later,
    * `indeterminate`/`expired` → may-have-started (never resent). A lookup
-   * that fails three times pauses in may-have-started. Returns how many rows Station still
+   * that fails three times pauses in may-have-started; one that throws
+   * `OutboundLookupPausedError` ends the pass uncounted. Returns how many rows Station still
    * reports as received or queued and failed lookups still unresolved, so the caller can
    * ask again with backoff.
    */
@@ -526,6 +561,19 @@ export type OutboundDeliveryLookup = (
     }
 >;
 
+/**
+ * Thrown by a delivery lookup its caller stopped before Station could answer
+ * (the window was hidden, the browser went offline, the connection was lost).
+ * Nothing was learned about the row, so `reconcile` ends its pass without
+ * counting a failed lookup.
+ */
+export class OutboundLookupPausedError extends Error {
+  constructor() {
+    super('Automatic delivery observation paused');
+    this.name = 'OutboundLookupPausedError';
+  }
+}
+
 /** The live send's hold on its own row; see `beginLive`. */
 export interface LiveOutboundDispatch {
   readonly clientTurnId: string;
@@ -604,7 +652,8 @@ export interface OutboundQueueStorage {
 /**
  * One readwrite transaction over the queue's object store: both keys are
  * read, the updater decides, and both are put before the transaction
- * commits. An updater that throws writes nothing.
+ * commits. An updater that throws writes nothing, and a value it hands back
+ * untouched is not put again.
  */
 export function updateRecordAndRetired(
   objectStore: Pick<IDBObjectStore, 'get' | 'put' | 'transaction'>,
@@ -622,7 +671,9 @@ export function updateRecordAndRetired(
       if (pending > 0) return;
       try {
         const next = updater(record.result, retired.result);
-        objectStore.put(next.record, STORAGE_KEY);
+        // A record handed back untouched (a read) is not written again.
+        if (next.record !== record.result)
+          objectStore.put(next.record, STORAGE_KEY);
         if (next.retired !== retired.result)
           objectStore.put(next.retired, RETIRED_STORAGE_KEY);
         resolve(promisifyRequest(objectStore.transaction));
@@ -959,7 +1010,7 @@ const drainInFlight = new Set<string>();
  * abandoned attempt (its write landed late and a re-send adopted the row)
  * must not clear the flag of the attempt that adopted it.
  */
-const liveClaimOf = new Map<string, number>();
+const liveClaimOf = new Map<string, symbol>();
 
 function queueState(stored: unknown): OutboundQueueState {
   if (stored === undefined || stored === null) {
@@ -1424,10 +1475,39 @@ async function mutateState<T>(
   /** The caller already holds the queue lock (it is not re-entrant). */
   options: { locked?: boolean } = {},
 ): Promise<T> {
-  const locked = <R>(run: () => Promise<R>) =>
-    options.locked ? run() : withQueueLock(run);
+  const retiringOwners = new Map<string, symbol>();
+  const releaseRetired = () => {
+    for (const [key, owner] of retiringOwners) {
+      if (liveClaimOf.get(key) !== owner) continue;
+      liveClaimOf.delete(key);
+      liveOwned.delete(key);
+    }
+  };
+  const locked = <R>(run: () => Promise<R>) => {
+    const commit = async () => {
+      const result = await run();
+      releaseRetired();
+      return result;
+    };
+    return options.locked ? commit() : withQueueLock(commit);
+  };
   let result!: T;
   let changed = false;
+  const applyOperation = (state: OutboundQueueState) => {
+    const outcome = operation(state);
+    result = outcome.result;
+    changed = outcome.changed;
+    if (changed && outcome.state.retired !== state.retired) {
+      const previousRetired = new Set(state.retired);
+      for (const retired of outcome.state.retired ?? []) {
+        if (previousRetired.has(retired)) continue;
+        const key = outboundTurnKey(retired);
+        const owner = liveClaimOf.get(key);
+        if (owner) retiringOwners.set(key, owner);
+      }
+    }
+    return outcome;
+  };
   // The retired list is read and written beside the queue record, inside
   // the same lock (see RETIRED_STORAGE_KEY).
   const persisted = (state: OutboundQueueState) => {
@@ -1438,12 +1518,12 @@ async function mutateState<T>(
   const applyAtomic = () =>
     storage.updateWithRetired!((stored, storedRetired) => {
       const retired = parseRetired(storedRetired);
-      const outcome = operation({ ...queueState(stored), retired });
-      result = outcome.result;
-      changed = outcome.changed;
+      const outcome = applyOperation({ ...queueState(stored), retired });
       const nextRetired = outcome.state.retired ?? retired;
       return {
-        record: persisted(outcome.state),
+        // Unchanged (every read of the queue is one): the stored record is
+        // handed back as it was, so the transaction puts nothing.
+        record: changed ? persisted(outcome.state) : stored,
         retired: nextRetired === retired ? storedRetired : nextRetired,
       };
     });
@@ -1451,9 +1531,7 @@ async function mutateState<T>(
     const retired = parseRetired(await retiredStorage.get());
     let nextRetired = retired;
     await storage.updateItem!(STORAGE_KEY, (stored) => {
-      const outcome = operation({ ...queueState(stored), retired });
-      result = outcome.result;
-      changed = outcome.changed;
+      const outcome = applyOperation({ ...queueState(stored), retired });
       nextRetired = outcome.state.retired ?? retired;
       return persisted(outcome.state);
     });
@@ -1466,14 +1544,13 @@ async function mutateState<T>(
   } else {
     await serialize(async () => {
       const retired = parseRetired(await retiredStorage.get());
-      const outcome = operation({ ...(await readState()), retired });
-      result = outcome.result;
-      changed = outcome.changed;
+      const outcome = applyOperation({ ...(await readState()), retired });
       if (changed) {
         await storage.setItem(STORAGE_KEY, persisted(outcome.state));
         if ((outcome.state.retired ?? retired) !== retired)
           await retiredStorage.set(outcome.state.retired ?? retired);
       }
+      releaseRetired();
     });
   }
   if (changed) notify();
@@ -2137,6 +2214,12 @@ async function merge(
     if (nextTurn.status !== 'pending')
       throw mutationRefusal(nextTurn, 'merged');
     if (current.heldBy || nextTurn.heldBy) throw heldCopyRefusal('merged');
+    // A first send carries what it was shown; a merge keeps the earlier row's
+    // and would silently drop the later one's, so it is refused instead.
+    if (nextTurn.expectedEngine || nextTurn.expectedCredential)
+      throw new Error(
+        'A message held for the engine or account it was shown cannot be merged under another.',
+      );
     if (
       current.sessionId !== nextTurn.sessionId ||
       !sameOwner(current, nextTurn)
@@ -2388,6 +2471,67 @@ async function completeAcceptedTurn(
   });
 }
 
+async function completeAcceptedTurnsNotOpen(
+  records: readonly { conversationId: string; openTurnId?: string }[],
+  observedAt: number,
+  station = currentStation,
+): Promise<void> {
+  const openTurnOf = new Map(
+    records.map((record) => [record.conversationId, record.openTurnId]),
+  );
+  const ended = (entry: QueuedOutboundTurn) => {
+    const conversationId = entry.conversationId ?? entry.sessionId;
+    return (
+      entry.status === 'accepted' &&
+      sameOwner(entry, { station }) &&
+      // Accepted before the record was read: a record read first cannot
+      // know this turn.
+      (entry.lastAttemptAt ?? entry.createdAt) < observedAt &&
+      openTurnOf.has(conversationId) &&
+      openTurnOf.get(conversationId) !== entry.providerTurnId
+    );
+  };
+  // Every snapshot comes here, and nearly always finds nothing to settle.
+  if (!(await readStored()).some(ended)) return;
+  await mutateState((state) => {
+    const settled = state.turns.filter(ended);
+    if (settled.length === 0)
+      return { state, result: undefined, changed: false };
+    const same = (candidate: TerminalEvidence) =>
+      settled.some(
+        (entry) =>
+          sameOwner(candidate, entry) &&
+          candidate.sessionId === entry.sessionId &&
+          candidate.providerTurnId === entry.providerTurnId,
+      );
+    // The same bounded tombstone a terminal leaves, so that turn's own
+    // terminal, arriving late, is not kept as evidence for a later row.
+    const completedTerminals = [
+      ...state.completedTerminals.filter((candidate) => !same(candidate)),
+      ...settled.map((entry) => ({
+        station: entry.station,
+        sessionId: entry.sessionId,
+        providerTurnId: entry.providerTurnId!,
+        observedAt: Date.now(),
+      })),
+    ]
+      .sort((left, right) => right.observedAt - left.observedAt)
+      .slice(0, TERMINAL_EVIDENCE_MAX_ENTRIES);
+    return {
+      state: {
+        ...state,
+        turns: state.turns.filter((entry) => !settled.includes(entry)),
+        terminalEvidence: state.terminalEvidence.filter(
+          (candidate) => !same(candidate),
+        ),
+        completedTerminals,
+      },
+      result: undefined,
+      changed: true,
+    };
+  });
+}
+
 async function reconcileAcceptedTerminals(): Promise<void> {
   await mutateState((state) => {
     const matches = (evidence: TerminalEvidence, turn: QueuedOutboundTurn) =>
@@ -2501,16 +2645,19 @@ async function beginLive(
     deferredAt?: unknown;
   };
   safeIntent.station ??= currentStation;
-  const bootId = await rendererBootId();
-  await holdRendererLiveness();
-  const claimedAt = Date.now();
   const clientTurnId = safeIntent.clientTurnId;
   const key = outboundTurnKey(safeIntent);
+  if (liveClaimOf.has(key)) throw new OutboundRowInFlightError();
+  const owner = Symbol();
   // Before the write: the write notifies observers, and a projection must
   // never list this send a second time beside its own bubble.
+  liveClaimOf.set(key, owner);
   liveOwned.add(key);
   let claimed: QueuedOutboundTurn;
   try {
+    const bootId = await rendererBootId();
+    await holdRendererLiveness();
+    const claimedAt = Date.now();
     claimed = await mutateState((state) => {
       const retired = retiredReason(state, safeIntent);
       if (retired) throw new OutboundKeyRetiredError(retired);
@@ -2553,14 +2700,15 @@ async function beginLive(
       };
     });
   } catch (error) {
-    // Only when no attempt of this renderer holds the key's claim.
-    if (!liveClaimOf.has(key)) liveOwned.delete(key);
+    if (liveClaimOf.get(key) === owner) {
+      liveClaimOf.delete(key);
+      liveOwned.delete(key);
+    }
     throw error;
   }
-  liveClaimOf.set(key, claimed.claimedAt!);
   /** Clears the in-flight flag only while this attempt is the current one. */
   const releaseLive = () => {
-    if (liveClaimOf.get(key) !== claimed.claimedAt) return;
+    if (liveClaimOf.get(key) !== owner) return;
     liveClaimOf.delete(key);
     liveOwned.delete(key);
   };
@@ -2842,6 +2990,9 @@ async function reconcile(
     try {
       outcome = await askStation(row, lookup);
     } catch (error) {
+      // The caller stopped observing, here and for every row after this one:
+      // Station was not asked, so no lookup of it failed.
+      if (error instanceof OutboundLookupPausedError) break;
       failure = error instanceof Error ? error.message : String(error);
     }
     if (!outcome) {
@@ -3153,6 +3304,7 @@ export const outboundDispatch: OutboundDispatchModule = {
   subscribeRemoteChange,
   flush,
   completeAcceptedTurn,
+  completeAcceptedTurnsNotOpen,
   discard,
   dismissUnconfirmed,
   rowStatus: async (clientTurnId, station = currentStation, conversationId) =>
@@ -3221,6 +3373,15 @@ export function _setOutboundQueueStorage(
   drainInFlight.clear();
   liveClaimOf.clear();
 }
+
+// The stream snapshot publishes what the server reports open; this module
+// settles from it, including what was published before it loaded.
+registerAcceptedTurnSettler(({ records, observedAt, station }) => {
+  void completeAcceptedTurnsNotOpen(records, observedAt, station).catch(() => {
+    // The row stays as it was, for its terminal event or the next snapshot;
+    // the outbox reports its own storage outage.
+  });
+});
 
 /** Test-only: drop the cross-tab channel so one test's stub cannot outlive it. */
 export function _resetOutboundQueueChangeChannel(): void {

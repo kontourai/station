@@ -8,11 +8,13 @@ import {
   ACPStatus,
   type ACPStatusValue,
 } from '@kontourai/station-contracts/acp';
+import type { CatalogModelRoute } from '@kontourai/station-contracts/tool';
 import {
   type AcpDeclaredHandshake,
   acpAdvertisedModelCatalog,
 } from './acp-handshake-facts.js';
 import type { AcpSessionModelState } from './acp-process.js';
+import { openCodeCatalogModel } from './opencode-model-capabilities.js';
 
 /** archive#895 wave B: per-connection session-surface evidence projected from a
  * live ACP `initialize` handshake.
@@ -109,8 +111,10 @@ interface ACPProbeLike {
    */
   isProbeInFlight?(): boolean;
   lastProbeAt: number;
+  deadlineMissStreak?: number;
+  lastProbeDurationMs?: number;
   /** Why the most recent probe failed; `null`/absent when the last probe succeeded or never ran. */
-  lastError?: { message: string; phase: string } | null;
+  lastError?: { message: string; phase: string; code?: string } | null;
 }
 
 export function getACPManagerStatus(
@@ -153,13 +157,19 @@ export function getACPManagerStatus(
      * The model catalog the composer offers, by the same rule a session start
      * applies (`acpAdvertisedModelCatalog`).
      */
-    advertisedModels: Array<{ id: string; name: string }>;
+    advertisedModels: Array<{
+      id: string;
+      name: string;
+      catalogRoute?: CatalogModelRoute;
+    }>;
     /**
-     * Why the connection is unavailable, from the probe's most recent
+     * Why the check failed, from the probe's most recent
      * failure. Absent whenever the connection is available or no probe has
      * failed.
      */
-    lastError?: { message: string; phase: string };
+    lastError?: { message: string; phase: string; code?: string };
+    deadlineMissStreak?: number;
+    lastProbeDurationMs?: number;
   }>;
   activeSessions: number;
 } {
@@ -206,15 +216,24 @@ export function getACPManagerStatus(
           ? ACPStatus.AVAILABLE
           : firstHandshakeStillOutstanding
             ? ACPStatus.PROBING
-            : probe.lastProbeAt > 0
-              ? ACPStatus.UNAVAILABLE
-              : ACPStatus.PROBING,
+            : probe.deadlineMissStreak === 1
+              ? ACPStatus.SLOW
+              : probe.lastProbeAt > 0
+                ? ACPStatus.UNAVAILABLE
+                : ACPStatus.PROBING,
         modes: probe.getModes().map((mode) => mode.id),
         sessionId: null,
         mcpServers: [],
         configOptions,
         currentModel: modelCatalog.currentModelId ?? null,
-        advertisedModels: modelCatalog.models,
+        advertisedModels: modelCatalog.models.map((model) => {
+          const catalogRoute = openCodeCatalogModel(
+            id,
+            model.id,
+            config,
+          )?.catalogRoute;
+          return catalogRoute ? { ...model, catalogRoute } : model;
+        }),
         capabilities,
         providerRouting:
           providerRouting === null
@@ -226,6 +245,8 @@ export function getACPManagerStatus(
         ...(declaredHandshake ? { declaredHandshake } : {}),
         ...(sessionModels ? { sessionModels } : {}),
         lastError: probe.lastError ?? undefined,
+        deadlineMissStreak: probe.deadlineMissStreak,
+        lastProbeDurationMs: probe.lastProbeDurationMs,
       };
     }),
     activeSessions,

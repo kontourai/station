@@ -17,6 +17,7 @@ import {
   getRegistryItemId,
   getRegistrySkillInstallRefusal,
   getRegistrySourceLabel,
+  getRegistryTabCopy,
   type RegistryItem,
 } from './registryCatalogModel';
 
@@ -30,9 +31,7 @@ interface ItemActions {
     action: RegistryLayoutAction,
   ) => void;
   onUseLayout: (id: string) => void;
-  managePlugins?: () => void;
   openSkill?: (name: string) => void;
-  openProjects?: () => void;
 }
 
 export function RegistryCatalogDetail({
@@ -61,18 +60,19 @@ export function RegistryCatalogDetail({
     (mcpServer ? null : installRefusal) ??
     (tab === 'skills'
       ? installed
-        ? 'Removing deletes the workspace copy so the skill is no longer selectable in agent definitions.'
-        : 'Installing copies this skill into the workspace so it becomes selectable in agent definitions.'
+        ? 'Removing it means agents can no longer use this skill.'
+        : 'Adds this skill to your workspace so agents can use it.'
       : null);
   const source = getRegistrySourceLabel(item);
-  const isInstalledPlugin = tab === 'plugins' && installed;
   return (
     <section
       className="page__card-loose registry-catalog__detail"
       data-testid="registry-detail"
       aria-labelledby={`registry-detail-${id}`}
     >
-      <div className="page__section-label">Selected {tab.slice(0, -1)}</div>
+      <div className="page__section-label">
+        Selected {getRegistryTabCopy(tab).noun.slice(0, -1)}
+      </div>
       <RegistryItemHeading
         item={item}
         installed={installed}
@@ -91,7 +91,7 @@ export function RegistryCatalogDetail({
         </div>
       )}
       {item.catalogFreshness === 'stale' && (
-        <p role="status">Offline marketplace · last successful catalog</p>
+        <p role="status">Offline source · last successful catalog</p>
       )}
       {item.version && !mcpServer && (
         <div className="page__subtitle">v{item.version}</div>
@@ -108,12 +108,6 @@ export function RegistryCatalogDetail({
         <RegistrySkillInstructions id={id} />
       )}
       {skillHint && <div className="page__subtitle">{skillHint}</div>}
-      {isInstalledPlugin && (
-        <div className="page__subtitle">
-          This plugin is installed. Add its enabled layout to a project, or
-          manage its settings in Plugins.
-        </div>
-      )}
       <div className="page__card-footer">
         {tab === 'layouts' ? (
           <RegistryLayoutActions
@@ -139,34 +133,6 @@ export function RegistryCatalogDetail({
               Remove from workspace
             </Button>
           </>
-        ) : isInstalledPlugin ? (
-          <>
-            <Button variant="primary" size="sm" onClick={actions.openProjects}>
-              Open a Project to Add Layout
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={actions.managePlugins}
-            >
-              Manage Plugin
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={pending || checkingInstalled}
-              onClick={() => {
-                actions.clearMessage();
-                actions.runAction(item, id, true);
-              }}
-            >
-              {checkingInstalled
-                ? 'Checking installed status...'
-                : pending
-                  ? 'Working...'
-                  : 'Remove Plugin'}
-            </Button>
-          </>
         ) : (
           <Button
             // A refused item has no primary action; a muted control reads
@@ -182,9 +148,9 @@ export function RegistryCatalogDetail({
             {installRefusal
               ? 'Unavailable'
               : checkingInstalled
-                ? 'Checking installed status...'
+                ? 'Checking installed status…'
                 : pending
-                  ? 'Working...'
+                  ? 'Working…'
                   : getRegistryActionLabel(tab, installed, item)}
           </Button>
         )}
@@ -230,13 +196,16 @@ export function RegistryCatalogCard({
             <McpQualificationBadge listing={item.mcpServer} />
           )}
         </div>
+        {/* A short visible label so a long name cannot overflow the card;
+            the accessible name still names the item. */}
         <Button
           variant="secondary"
           size="sm"
           aria-pressed={selected}
+          aria-label={`View ${item.displayName || item.name || id} details`}
           onClick={choose}
         >
-          View {item.displayName || item.name || id} details
+          Details
         </Button>
       </div>
     </article>

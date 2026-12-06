@@ -4,9 +4,9 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
-import { useTelemetryNotice } from '../hooks/useTelemetryNotice';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
@@ -35,7 +35,6 @@ import { ThemeToggle } from '../components/header/ThemeToggle';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
 import type { SectionNavItem } from '../components/SectionNav';
-import { ExistingSetupImportStepper } from '../components/setup/ExistingSetupImportStepper';
 import {
   describeReadFailure,
   Empty,
@@ -77,7 +76,9 @@ import { AboutSection } from './settings/AboutSection';
 import { AccountSharingSection } from './settings/AccountSharingSection';
 import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
+import { AutomationsSection } from './settings/AutomationsSection';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
+import { DelegationGrantSettings } from './settings/DelegationGrantSettings';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
 import { downloadDiagnosticsBundle } from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
@@ -85,10 +86,10 @@ import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
 import { LocalAccountsSection } from './settings/LocalAccountsSection';
+import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow';
 import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
 import { PairingSection } from './settings/PairingSection';
-import { PeopleSection } from './settings/PeopleSection';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
 import {
   buildProjectOverrideUpdate,
@@ -102,12 +103,14 @@ import { SettingsPageRow as PageRow } from './settings/SettingsPageRow';
 import { SettingsSection as Section } from './settings/SettingsSection';
 import { StationConfigSection } from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
+import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
 import {
   formatSettingsMessage,
   localizedSettingsTargetLabel,
   matchingSettingsRows,
   OPERATOR_ONLY_SECTION_IDS,
+  OPERATOR_PROOF_SECTION_IDS,
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
   type SettingsNavGroup,
@@ -264,13 +267,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
   const { isMobile, isDesktop } = usePlatformProfile();
   const developerFeatures = useDeveloperFeatures();
+  const stationRoutesEnabled = useStationRoutesPreview();
   // #2144 slice 6 item D. The same query the disclosure card reads; React
   // Query dedupes on its key so there is one request, not two answers.
   const telemetryDisclosure = useUsageTelemetryDisclosureState();
   const telemetryStatus = useTelemetryStatus();
-  const telemetryNotice = useTelemetryNotice(
-    !!telemetryStatus.data?.liteInventoryRevision,
-  );
   const [telemetryConsentRevision, setTelemetryConsentRevision] = useState<
     string | null
   >(null);
@@ -378,8 +379,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // collaborator a jump to a section the server will refuse to populate.
   // `isOperator` false until the directory resolves is the fail-closed
   // direction, and matches the section, which renders nothing until then.
+  // Only a SUCCESSFUL read is proof: after a refresh fails (a refusal or a
+  // server error) the query keeps the data of the last success, so `data`
+  // alone would go on showing what the server has just stopped vouching for.
   const pluginVisibilityDirectory = usePluginVisibilityQuery();
-  const isOperator = pluginVisibilityDirectory.data !== undefined;
+  const isOperator = pluginVisibilityDirectory.isSuccess;
   // What the PAGE may select is not the same question as `isOperator`: it
   // mirrors what `PluginVisibilitySection` itself renders. The section draws
   // nothing while pending and nothing on the server's refusal, but on any
@@ -396,15 +400,20 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Keyed on the CONDITIONAL, not on one section id: a second
   // operator-conditional section would otherwise leak the day somebody adds
   // it.
+  // A section that does not own the operator read needs that read to have
+  // answered: a refusal and a failed read both leave it hidden, and the Retry
+  // stays on the section that owns the failing request.
   const operatorMayView = (section: string) =>
-    operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
+    OPERATOR_PROOF_SECTION_IDS.has(section)
+      ? isOperator
+      : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const visibleSections = new Set(
     searchQuery.trim()
       ? matchingSettingsRows(searchQuery, {
           isOperator,
           developerToolsEnabled,
           experimentalTrustEnabled: developerFeatures.trust,
-          experimentalStationRoutesEnabled: developerFeatures.stationRoutes,
+          experimentalStationRoutesEnabled: stationRoutesEnabled,
         }).map((entry) => entry.section)
       : activeSection === 'overview'
         ? ALL_LEAF_SECTION_IDS.filter(operatorMayView)
@@ -458,7 +467,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       (entry.conditional === 'experimental-trust' &&
         !developerFeatures.trust) ||
       (entry.conditional === 'experimental-station-routes' &&
-        !developerFeatures.stationRoutes)
+        !stationRoutesEnabled)
     ) {
       setHighlightAnnouncement(
         'This experimental tool is off. Enable it in Advanced → Developer tools.',
@@ -601,7 +610,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     locale,
     developerToolsEnabled,
     developerFeatures.trust,
-    developerFeatures.stationRoutes,
+    stationRoutesEnabled,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -707,7 +716,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   };
 
   const saveConfig = async () => {
-    const recordSharingNotice = telemetryNotice.prepareShown();
     if (!isValid || saveInFlightRef.current) return;
     const changed = Object.fromEntries(
       Object.keys({ ...savedConfig, ...config })
@@ -768,6 +776,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   throw new SharingDetailsChangedError();
                 const author = data.authorDisclosure;
                 if (
+                  telemetryConsentPublishers.includes('kontour') &&
+                  telemetryTier?.kontour === 'full' &&
+                  dntAtSave?.kontour?.reason !== 'DNT' &&
                   telemetryStatus.data?.authorEndpoint &&
                   (!author ||
                     author.inventoryRevision !== telemetryConsentRevision ||
@@ -858,7 +869,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   ),
                 );
               }
-              await recordSharingNotice?.().catch(() => {});
             } finally {
               if (telemetryTier) {
                 void invalidate(['telemetry-status']);
@@ -1217,13 +1227,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       hasUnsavedChanges={hasChanges}
                       provenance={stationProvenance}
                     />
-                    <ExistingSetupImportStepper />
-                    {/* #2182: who may sign in to this Station. It has no
-                  catalog row of its own (giving it one is out of scope —
-                  see the epic), so it had to be placed by hand when the card
-                  it used to sit in was dissolved. System is where this page
-                  already keeps Station administration: updates, log level,
-                  export and import, and the two resets. */}
                     {/* #4305: whether this Station shares Projects with local
                   accounts at all; the account list below manages them. */}
                     <AccountSharingSection />
@@ -1242,6 +1245,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               of it sees the same list. */}
                 {sectionVisible('answer-shares') && <AnswerSharesSection />}
 
+                {/* #4513: GitHub automation sources, rules, open episodes and
+              deliveries; each count is the length of the list it heads. */}
+                {sectionVisible('github-automations') && <AutomationsSection />}
+
                 {/* #2067: per-principal plugin visibility. Station scope — the
               grants live on this Station — and the section renders nothing
               for a caller the route refuses as a non-operator. */}
@@ -1251,11 +1258,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {sectionVisible('browser-devices') && <BrowserDevicesSection />}
                 {/* #1973: SSH device hosts. Operator-only (the same gate as
               plugin visibility); the panel itself is lazy-loaded. */}
-                {sectionVisible('device-hosts') && <DeviceHostsSection />}
-                {/* #3557: people, their Station group and their tokens.
-              Operator-only (the same gate as device hosts); the section
-              renders nothing for a caller the route refuses. */}
-                {sectionVisible('people') && <PeopleSection />}
+                {sectionVisible('device-hosts') && developerToolsEnabled && (
+                  <DeviceHostsSection />
+                )}
                 {sectionVisible('host-runtime') && (
                   <EnvironmentStatus apiBase={currentApiBase}>
                     {/* #2182: three settings whose subject is the machine,
@@ -1272,9 +1277,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       projectOverride={projectOverride}
                     />
                     <TerminalHistoryUsage />
-                    {/* Behind the workload-budget-settings Feature Preview;
-                  renders nothing while it is off. */}
+                    {/* The budget editor is behind the
+                  workload-budget-settings Feature Preview; workloads Station
+                  couldn't stop show either way. */}
                     <WorkloadBudgetSettings />
+                    <DelegationGrantSettings />
                   </EnvironmentStatus>
                 )}
 
@@ -1320,8 +1327,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                         void invalidate(['usage-telemetry-disclosure'])
                       }
                       telemetryCounts={telemetryStatus.data?.liteInventory}
-                      telemetryNoticeRef={telemetryNotice.element}
-                      telemetryNoticeError={telemetryNotice.isError}
                       onTelemetryDetailedIntent={(publisher) => {
                         setTelemetryConsentPublishers((current) =>
                           publisher
@@ -1394,6 +1399,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     title="Diagnostics"
                     id="section-diagnostics"
                   >
+                    {isOperator && (
+                      <StorageReportPanel apiBase={currentApiBase} />
+                    )}
                     <PageRow
                       {...settingsRow('diagnostics-bundle')}
                       description="Redacted health, configuration, and recent logs when logging is enabled."
@@ -1663,6 +1671,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       containerScope="device"
                       projectOverride={projectOverride}
                     />
+                    <ModelPickerPreferencesRow />
                     {/* #585: one control names all device-local delivery
                   outcomes. The in-chat gear panel renders the same options
                   from the same mapping module. */}
@@ -1879,7 +1888,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 <div className="settings__scope-caption">
                   <SettingsScopeBadge scope="station" />
                 </div>
-                <KnowledgeStoreSection />
+                <KnowledgeStoreSection>
+                  <StationConfigSection
+                    section="knowledge"
+                    embedded
+                    config={config}
+                    provenance={provenance}
+                    onChange={setConfig}
+                    containerScope="station"
+                    projectOverride={projectOverride}
+                  />
+                </KnowledgeStoreSection>
               </section>
             )}
           </div>
@@ -1921,8 +1940,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         title="Reset Station settings"
         message={
           resetPlan.keys.length === 0
-            ? 'No Station setting currently has a stored value, so there is nothing to reset. Settings on this device are not affected.'
-            : `This clears ${resetPlan.keys.length} stored Station setting${resetPlan.keys.length === 1 ? '' : 's'} and lets Station use its default again: ${resetPlan.labels.join(', ')}. The required model settings (Default model, Invoke model, Structure model) and the built-in agent engine choice are kept. Usage telemetry is not changed by a reset. Settings on this device are not affected. This cannot be undone.`
+            ? 'Nothing to reset. The settings a reset can clear already use their defaults.'
+            : `This clears ${resetPlan.keys.length} stored Station setting${resetPlan.keys.length === 1 ? '' : 's'} and lets Station use its default again: ${resetPlan.labels.join(', ')}. The required model settings (Default model, Invoke model, Structure model) and the engine choice for Station's agent are kept. Usage telemetry is not changed by a reset. Settings on this device are not affected. This cannot be undone.`
         }
         confirmLabel="Reset"
         confirmDisabled={resetPlan.keys.length === 0}

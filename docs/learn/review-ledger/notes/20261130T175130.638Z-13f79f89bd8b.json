@@ -1,0 +1,25 @@
+{
+  "revision": "ce43ab7dfd236dc736f897ecaa75b2e697c77c6a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Adds the lock-and-recover wrapper for tier writes, an error scope, and an undo that tolerates a home with no daily state. No change to what is collected, how it is identified or where it is sent; the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]}
+  ]
+}

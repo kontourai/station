@@ -190,10 +190,10 @@ test.describe('New agent — Use a model connection', () => {
 
       // §4: "the fixing action is shown inline instead of a validation error
       // after submit". The repair is what makes the disabled button honest.
-      // archive#4521 LOW-1: canonical copy is CONNECTION_SECTIONS' own
-      // `addLabel` ("Add model connection"), not this file's prior wording.
+      // archive#4521 LOW-1: canonical copy is CustomizeSectionFrame's own
+      // `addLabel` ("Add provider"), not this file's prior wording.
       await expect(
-        page.getByRole('button', { name: 'Add model connection' }),
+        page.getByRole('button', { name: 'Add provider' }),
       ).toBeVisible();
     } finally {
       await setConnectionsEnabled(authenticatedRequest, enabled, true);

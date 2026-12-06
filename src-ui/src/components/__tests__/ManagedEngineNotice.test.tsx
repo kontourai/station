@@ -34,7 +34,7 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
 import { ManagedPolicyProvider } from '../../contexts/ManagedPolicyContext';
 import {
   ManagedEngineNotice,
-  managedEngineSubtitle,
+  managedEngineFact,
   managedEnvironmentLocked,
 } from '../ManagedEngineNotice';
 
@@ -138,9 +138,11 @@ describe('#4520: managed engines in the UI', () => {
     const claude = managedEngineState(view, 'claude');
     expect(claude).toMatchObject({ disallowed: false, pin: { locked: true } });
     expect(managedEnvironmentLocked(claude)).toBe(true);
-    expect(managedEngineSubtitle(managedEngineState(view, 'codex'))).toBe(
-      'Managed: not allowed · ',
+    expect(managedEngineFact(managedEngineState(view, 'codex'))).toBe(
+      'Managed',
     );
+    expect(managedEngineFact(claude)).toBe('Managed launch');
+    expect(managedEngineFact(null)).toBeNull();
     expect(managedEngineIdFor('station', false)).toBe('station-agent');
     expect(managedEngineIdFor('opencode', true)).toBe('acp');
   });
@@ -160,7 +162,7 @@ describe('#4520: managed engines in the UI', () => {
     const note = screen.getByTestId('managed-engine-notice').textContent ?? '';
     expect(note).toContain('program, environment (ANTHROPIC_BASE_URL)');
     expect(note).toContain(
-      'Connect through and connection environment do not apply.',
+      'Runs through and connection environment do not apply.',
     );
   });
 

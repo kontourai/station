@@ -71,12 +71,27 @@ export function extractTokenFigure(value: unknown): number | null {
 export function isResumeCursor(value: unknown): value is {
   codexThreadId: string;
   sourceAffinity?: ProviderSessionSourceAffinity;
+  /**
+   * #2376 slice 2: the thread started with the station-control catalog as
+   * `dynamicTools`. Codex persists those with the thread and accepts no
+   * others on resume, so only such a thread can continue on the bound
+   * channel without the header-token server.
+   */
+  boundCatalog?: true;
+  /**
+   * #2376 slice 3: the thread started with station-control as tool
+   * families. Its history may name family tools; a continuation keeps
+   * families (and a fresh credential that starts at the index) only then.
+   */
+  toolFamilies?: true;
 } {
   return (
     isRecord(value) &&
     typeof value.codexThreadId === 'string' &&
     value.codexThreadId.length > 0 &&
     Buffer.byteLength(value.codexThreadId) <= 512 &&
+    (value.boundCatalog === undefined || value.boundCatalog === true) &&
+    (value.toolFamilies === undefined || value.toolFamilies === true) &&
     (value.sourceAffinity === undefined ||
       isSessionSourceAffinity(value.sourceAffinity))
   );
@@ -90,11 +105,21 @@ export function codexResumeCursor(
   codexThreadId: string;
   turnId?: string;
   sourceAffinity?: ProviderSessionSourceAffinity;
+  boundCatalog?: true;
+  toolFamilies?: true;
 } {
   const prior = isResumeCursor(previous) ? previous : undefined;
   return {
     codexThreadId,
     ...(turnId ? { turnId } : {}),
+    // Only for the same native thread: the marker describes what Codex
+    // persisted for it.
+    ...(prior?.boundCatalog && prior.codexThreadId === codexThreadId
+      ? { boundCatalog: true as const }
+      : {}),
+    ...(prior?.toolFamilies && prior.codexThreadId === codexThreadId
+      ? { toolFamilies: true as const }
+      : {}),
     ...(prior?.sourceAffinity
       ? { sourceAffinity: { ...prior.sourceAffinity } }
       : {}),
@@ -190,6 +215,13 @@ export function mapThreadStatusToState(
   return 'idle';
 }
 
+/**
+ * Codex's `turn/completed` carries a status (`completed`, `interrupted`,
+ * `failed`), the turn's error and its timings, and no stop reason, so a reply
+ * it cut short at the output limit cannot be told from a finished one here
+ * and never maps to `max-tokens`. A context-window overflow arrives as a
+ * `failed` turn with `codexErrorInfo`, which is a failure, not a cut-off reply.
+ */
 export function mapTurnFinishReason(
   status: unknown,
 ): 'stop' | 'cancelled' | 'other' {
@@ -218,6 +250,7 @@ const STATION_SET_PAYLOAD_FIELDS = [
   'inputRequest',
   'mcpElicitation',
   'questionnaire',
+  'sessionGrantAll',
 ] as const;
 
 function withoutStationFields(
@@ -709,6 +742,19 @@ export function resolveSessionGrantAutoApproval(
     return null;
   }
   return outcome.result;
+}
+
+/**
+ * An empty MCP tool-call gate can be accepted once without user content.
+ * Other elicitations use the same RPC method and belong to a person.
+ */
+export function codexApprovalOffersSessionWideGrant(
+  method: string,
+  payload: Record<string, unknown>,
+): boolean {
+  if (method !== 'mcpServer/elicitation/request') return true;
+  const meta = payload._meta;
+  return isRecord(meta) && meta.codex_approval_kind === 'mcp_tool_call';
 }
 
 export function deriveToolName(item: Record<string, unknown>): string | null {

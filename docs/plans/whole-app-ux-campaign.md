@@ -1,5 +1,11 @@
 # Whole-app UX campaign
 
+> **Activity retirement amendment:** Activity and its Quick review pane are
+> removed. Home and the inbox list work; Session links and child transcripts
+> open in Chat. The Activity-specific delivery notes below describe the earlier
+> design. See [placement](../design/placement.md) for migration and URL compatibility.
+
+
 This execution plan belongs to [#4506](https://github.com/kontourai/station/issues/4506).
 The issue owns changing runner grants, journey results, prerequisites, findings and
 PR state. This document owns scope, source routing, acceptance and handoff rules.
@@ -32,7 +38,7 @@ IDs below let results survive thread/context changes without copying live status
 
 | Lane | User journeys | Source and guide route |
 | --- | --- | --- |
-| UX-01 Entry | Access, fresh setup, import review/apply, tour, Home start/continue, sidebar, palette/search, deep links and guarded navigation | `src-ui/src/components/first-run/`, `components/setup/`, `views/home/`, `app-shell/destination-registry.ts`, `app-shell/routing.ts`; [getting started](../user/getting-started.md) |
+| UX-01 Entry | Access, fresh setup (Home's list of the engines Station found), import review/apply, Home start/continue, sidebar, palette/search, deep links and guarded navigation; the labelled sample walkthrough a phone shows before it is paired | `src-ui/src/components/home/` (found engines and the first-run composer), `components/first-run/` (the pre-pairing sample only), `components/setup/` (Codex prompt import), `views/home/`, `app-shell/destination-registry.ts`, `app-shell/routing.ts`; [getting started](../user/getting-started.md) |
 | UX-02 Chat | Compose/attachments/drafts, stream/Stop/steer/queue, retry/reconnect, history/import/lineage, approvals/goals, inventory/Basis and answer-share launch | `components/chat-dock/`, `chatDraftsStore`, queue drain and conversation recovery owners; [chat composer](../design/chat-composer.md) |
 | UX-03 Connections | Models/Engines/Tools/Knowledge/Computers, account/OAuth recovery, Agent create/edit/copy/readiness/defaults, authority and capability admission | `views/connections-hub/`, `ProviderSettingsView`, `AgentConnectionView`, Agent editor; [connections](../guides/connections.md), [Agent configuration](../guides/agent-configuration.md) |
 | UX-04 Projects | Project lifecycle and bindings, Task create/shape/accept/dispatch/status, list/board/collections, room documents/drafts/review/checkpoints, references and return | Project settings/page, `TaskWorkspaceView`, `TaskRoomPage`, Task room editor/conversation; [workspaces](../user/workspace-checkpoints.md) |
@@ -58,8 +64,8 @@ connection children, project creation/editing/layouts/panes, Task and Board URLs
 Include legacy redirects and browser Back/Forward; palette aliases are entry
 paths, not additional features.
 
-Registry's implemented categories are Agents, Skills, Integrations, Plugins,
-Layouts and Kits; marketplace sources and installed-state queries are separate
+The catalogue's categories are Agents, Skills, Integrations, Plugins (Apps ›
+Discover), Layouts and Kits, each a page of its own; marketplace sources and installed-state queries are separate
 failure/retry owners. A catalog response is not proof of installation or use.
 
 The [built-in renderer registry](../../src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx)

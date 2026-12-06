@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked section 4.1 against FoundEngines: rows end in the shared status pill, the default sentence waits for the engines read.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}
