@@ -120,3 +120,33 @@ test('scoped task destination failures stay generic and withhold cache', async (
   observer.unmount();
   client.clear();
 });
+
+test('bounded recent Tasks use a separate cache entry and send the limit through the hook', async () => {
+  setClientCredentialResolver(() => ({
+    origin: scopeA.apiBase,
+    requestAuthority: { ...scopeA, isCurrent: () => true },
+  }));
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(response([{ id: 'recent' }, { id: 'older' }]))
+    .mockResolvedValueOnce(response([{ id: 'recent' }]));
+  vi.stubGlobal('fetch', fetch);
+  const { client, wrapper } = harness();
+  const observer = renderHook(
+    () => ({
+      all: useTasksQuery('project-a', { requestScope: scopeA }),
+      recent: useTasksQuery('project-a', { requestScope: scopeA, limit: 1 }),
+    }),
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(observer.result.current.all.data).toHaveLength(2);
+    expect(observer.result.current.recent.data).toEqual([{ id: 'recent' }]);
+  });
+  expect(String(fetch.mock.calls[1][0])).toBe(
+    'http://same-station.test/api/tasks?projectId=project-a&limit=1',
+  );
+  expect(fetch).toHaveBeenCalledTimes(2);
+  observer.unmount();
+  client.clear();
+});

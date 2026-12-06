@@ -273,15 +273,19 @@ export const orchestrationQueries = {
 };
 
 export const taskQueries = {
-  list: (projectId?: string, requestScope?: ApiRequestScope) => ({
-    queryKey: requestScope
-      ? [
-          'tasks',
-          projectId ?? 'all',
-          requestScope.apiBase,
-          requestScope.authorityKey,
-        ]
-      : ['tasks', projectId ?? 'all'],
+  list: (
+    projectId?: string,
+    requestScope?: ApiRequestScope,
+    limit?: number,
+  ) => ({
+    queryKey: [
+      'tasks',
+      projectId ?? 'all',
+      ...(requestScope
+        ? [requestScope.apiBase, requestScope.authorityKey]
+        : []),
+      ...(limit === undefined ? [] : ['limit', limit]),
+    ],
     staleTime: 10 * 1000,
   }),
   task: (taskId: string) => ({

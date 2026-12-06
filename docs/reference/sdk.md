@@ -5197,6 +5197,11 @@ content, while retaining the observed HTTP status (usually 200).
 - `useTasksQuery` accepts `TaskDestinationQueryConfig` for a scoped Keep
   destination picker. `TaskDestinationRequestError` identifies a rejected
   destination read; both are exported from the SDK root and query barrel.
+  Pass `limit: 4` in the query config or `fetchTasks` input to request only the
+  four most recently updated Tasks. The optional integer limit accepts 1–100,
+  applies after Project scope and before list enrichment, and has its own
+  cache entry. Omitting it preserves the complete list. Older hosts may ignore
+  the limit, so consumers showing a fixed number of rows still slice locally.
   It returns `TaskListRecord[]`: a `TaskRecord` plus `openQuestionCount`
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical
