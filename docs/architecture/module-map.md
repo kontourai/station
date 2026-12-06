@@ -2490,6 +2490,13 @@ ownership, or an implicit change to completed-session behavior.
 
 ## SessionCommandModule
 
+The dormant [Ensemble preparation owner](../../src-server/services/orchestration/ensemble-presets.ts)
+reads the selected preset and holds its file identity and caller binding
+through local inventory resolution. It assembles member briefs with
+observed Agent, Engine, and model bindings. Catalog validation of authored
+model options, authentication in the selected context, and launch
+admission have separate owners.
+
 The [CLI Session group owner](../../src-server/services/orchestration/cli-session-group.ts)
 is reachable through the personal Station's **Session groups** preview. It
 captures the plan before acquiring the storage lock and reserves each member
@@ -3484,6 +3491,9 @@ polls an active task only while a client has read it lately, storing a
 bounded window of its messages under `<home>/remote-task-engines/tasks/`, and
 [`remote-task-engine-routes.ts`](../../src-server/routes/remote-task-engines/remote-task-engine-routes.ts)
 serves them under `/remote-task-engines`.
+[`remote-task-adapter.ts`](../../src-server/providers/adapters/remote-task-adapter.ts)
+is the same work as a chat: the `remote-task` engine, whose model picker lists
+the ready connections, polling only inside an open turn.
 
 [Exact-set tests](../../src-shared/__tests__/extension-notification-bindings.test.ts),
 ACP mapper tests and UI handler tests check lookup and current handling.
