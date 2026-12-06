@@ -199,7 +199,7 @@ test('supervision pause and stop use the displayed generation and retain visible
   expect(api.mutate).toHaveBeenCalledTimes(2);
 });
 
-test('missing Houston opens Work chats without enabling supervision', async () => {
+test('missing coordinator opens Work chats without enabling supervision', async () => {
   window.history.replaceState(null, '', '/tasks/task?taskView=overview');
   api.get.mockImplementation(async () =>
     response({ intent: null, serverNow: Date.now(), wakes: [] }),

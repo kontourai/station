@@ -22,6 +22,7 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openNewChatDraft } from '../../lib/newChatIntent';
+import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime } from '../../utils/relativeTime';
 import './TaskSupervisionPanel.css';
@@ -220,8 +221,9 @@ function SupervisionControls({
           {!query.data.coordinatorConversationId && (
             <div>
               <p>
-                Choose a chat as Houston before enabling supervision. In the
-                chat’s More menu, select Make this Houston.
+                Choose a chat as {COORDINATOR_PRODUCT_NAME} before enabling
+                supervision. In the chat’s More menu, select Make this{' '}
+                {COORDINATOR_PRODUCT_NAME}.
               </p>
               <div className="task-supervision-actions">
                 <Button
