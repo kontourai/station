@@ -873,8 +873,7 @@ live in `src-server/services/search/unified-search-service.ts`. Initial local
 Adapters map the existing authority-filtered Session message index and the
 personal-mode TaskGraph list. The Task Adapter is deliberately not eligible for
 hosted composition until a tenant-bound Task store exists. The runtime/API/SDK
-slice below adds read-only transport and the palette's separate Workspace-search
-mode. File scans, output/receipt providers, and a published Console adapter are
+slice below adds read-only transport for the palette’s Task and message results. File scans, output/receipt providers, and a published Console adapter are
 not part of this composition. Focused behavioral evidence lives in
 `src-server/services/search/__tests__/`. **Do not reintroduce:** a universal
 resource graph, sibling-repository scraping, provider-supplied owner stamping,
@@ -997,9 +996,10 @@ storage. Retry constructs a fresh Orchestration reader; old wrappers and old
 async authorizers remain stopped and cannot borrow its worker. No broad provider
 shutdown or source replacement is inferred from a failed search cleanup.
 
-**Exact-message inspector (#1436).** The palette has an explicit local
-Workspace-search mode, separate from existing command/remote-message search;
-the inactive search mode sends no queries. A lazy read-only inspector consumes
+**Exact-message inspector (#1436).** The Global find preview combines local work results with
+the shell’s command registry. Connected message search remains an explicit
+choice. With the preview off, the command palette offers local Workspace
+search as a separate mode. A lazy read-only inspector consumes
 `POST /api/search/read-message` through the public SDK with captured authority.
 The same isolated transcript owner selects prompt/output text from the exact
 canonical event, bounded in SQL before JavaScript materialization. Search-index

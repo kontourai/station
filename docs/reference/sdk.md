@@ -2089,10 +2089,13 @@ content and recorded metadata; changed content refuses continuation instead of
 splicing revisions. Missing Agent identity is optional, never a default Agent.
 The read-only inspector does not adopt, resume, fork, or send to a Session.
 
-The palette's explicit **Search Tasks and messages** mode consumes local
-Task/message results and this exact inspector. Command/legacy remote search is
-preserved as a separate mode; only the selected mode dispatches search queries.
-This is a local tracer, not completion of the broader multi-source search issue.
+With the **Global find** preview enabled, the header, command shortcut and
+Project Search use the same palette. Shell matches appear immediately.
+Task and message matches use the scoped query below. Selecting a message
+revalidates its locator and opens the exact inspector. **Messages → Search
+connected Stations** switches to the existing connected message search.
+With the preview off, **Search Tasks and messages** opens the local work search
+from the command palette.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected
 React wrapper. A host-captured `ApiRequestScope` is required: no scope means no
