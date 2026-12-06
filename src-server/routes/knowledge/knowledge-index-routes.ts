@@ -90,13 +90,6 @@ interface RebuildRootReport {
   error?: string;
 }
 
-/**
- * Said when no embedding provider connection can serve the index: none is
- * turned on, or the ones that are cannot be used (a saved connection missing
- * its server URL is skipped, never chosen). Released clients match this exact
- * wording to recognise the case (`examples/meeting-notes`), so it is not
- * reworded.
- */
 const NO_EMBEDDER_ERROR =
   'No embedding provider connection is configured — enable one before rebuilding or migrating the knowledge index';
 
