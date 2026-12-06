@@ -86,6 +86,7 @@ vi.mock('../../../components/home/HomeCardSlot', () => ({
   ),
 }));
 
+import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
 import { HomeSurface } from '../HomeSurface';
 
@@ -635,7 +636,7 @@ describe('HomeSurface composition', () => {
     });
     expect(screen.getByText('Held work')).toBeTruthy();
     const note = screen.getByRole('status', { name: '' });
-    expect(note.textContent).toMatch(/^From .+ · Refresh$/);
+    expect(note.textContent).toMatch(/^From .+·Refresh$/);
     expect(screen.queryByText(/last known/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(m.retryWork).toHaveBeenCalledTimes(1);
@@ -666,6 +667,16 @@ describe('HomeSurface composition', () => {
     });
     expect(screen.queryByText(/^From /)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('the New Project card names itself, so closing the route can return focus to it', () => {
+    const { onNavigate } = renderHome({
+      workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /New Project/ }));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
+    expect(peekOpener()).toBe('home-new-project');
+    forgetOpener();
   });
 
   test('an empty list renders no chart, only the one-line empty state', () => {

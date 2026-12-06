@@ -987,7 +987,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       expect(screen.getByText('weekly-report')).toBeTruthy();
       expect(screen.queryByText("Couldn't load automations")).toBeNull();
       expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
-        /^From .+ · Refresh$/,
+        /^From .+·Refresh$/,
       );
       // One answer, not the status notice as well.
       expect(

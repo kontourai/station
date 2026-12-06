@@ -430,9 +430,9 @@ describe('ProjectTasksSection', () => {
     test('a failed refresh keeps the rows and says From {time} with Refresh, not "last known results"', () => {
       heldFor(new Error('tasks read failed'));
       render(<ProjectTasksSection slug="project-alpha" />);
-      expect(screen.getByText('Existing task')).toBeTruthy();
+      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
       expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
-        /^From .+ · Refresh$/,
+        /^From .+·Refresh$/,
       );
       expect(screen.queryByText(/last known/i)).toBeNull();
       expect(screen.queryByText("Couldn't load tasks")).toBeNull();
@@ -442,7 +442,7 @@ describe('ProjectTasksSection', () => {
       heldFor(new Error('tasks read failed'));
       await act(async () => onlineManager.setOnline(false));
       render(<ProjectTasksSection slug="project-alpha" />);
-      expect(screen.getByText('Existing task')).toBeTruthy();
+      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
       expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
         /^Offline · from /,
       );
@@ -453,7 +453,7 @@ describe('ProjectTasksSection', () => {
     test('a healthy read carries no note', () => {
       heldFor(undefined);
       render(<ProjectTasksSection slug="project-alpha" />);
-      expect(screen.getByText('Existing task')).toBeTruthy();
+      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
       expect(screen.queryByText(/^From /)).toBeNull();
     });
   });

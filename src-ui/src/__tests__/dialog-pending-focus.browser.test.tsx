@@ -15,11 +15,11 @@ const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
   import {Dialog} from './src-ui/src/components/Dialog';
+  window.__closes = 0;
   function App() {
     const [open, setOpen] = React.useState(false);
     const [pending, setPending] = React.useState(false);
     const [gone, setGone] = React.useState(false);
-    window.__closes = 0;
     return (
       <>
         <main>
