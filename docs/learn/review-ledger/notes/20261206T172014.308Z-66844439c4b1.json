@@ -1,0 +1,7 @@
+{
+  "revision": "05c7b299f90522e96142826f1a98b4325395dda1",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the Global find entry points against its cross-source ordering. Exact commands and Task IDs remain directly reachable, literal chat titles and matched work precede weak command matches, and a deliberate selection keeps its position.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}
