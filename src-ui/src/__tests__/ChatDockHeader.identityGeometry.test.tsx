@@ -391,18 +391,7 @@ describe.skipIf(!chromiumAvailable).each(['dark', 'light'])(
                 }}
                 extentToggle={{ maximized: false, onToggle: () => {} }}
                 onNewChat={() => {}}
-                overflow={{
-                  onOpenConversation: () => {},
-                  onOpenChatSettings: () => {},
-                  onOpenProject: null,
-                  openProjectName: null,
-                  onOpenProfile: () => {},
-                  onOpenAppSettings: () => {},
-                  onCollapseDock: () => {},
-                  onExpandDock: () => {},
-                  onRestoreDock: () => {},
-                  isDockMaximized: false,
-                }}
+                overflow={{ actions: [] }}
               />
             </div>,
           );

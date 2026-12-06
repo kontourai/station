@@ -15,6 +15,10 @@ import {
   type ChatDockMobileExtentToggle,
   ChatDockMobileHeader,
 } from '../components/chat-dock/ChatDockMobileHeader';
+import {
+  actionsForSurface,
+  buildChatActions,
+} from '../components/chat-dock/chatHeaderActions';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
@@ -174,11 +178,6 @@ function renderHeader(
         sessionTitle="New chat"
         reportedStart={overrides.reportedStart}
         sessionProjectMismatchLabel={overrides.sessionProjectMismatchLabel}
-        projectScope={
-          overrides.projectScope === null
-            ? undefined
-            : (overrides.projectScope ?? { name: 'Kontour AI', onClear })
-        }
         dockToggle={
           overrides.dockToggle !== undefined
             ? overrides.dockToggle
@@ -202,25 +201,58 @@ function renderHeader(
         onDragClickCapture={vi.fn()}
         onNewChat={overrides.onNewChat ?? vi.fn()}
         overflow={{
-          onTurnIntoTask: overrides.onTurnIntoTask,
-          onOpenInventory: overrides.onOpenInventory,
-          onOpenConversation: vi.fn(),
-          onOpenInbox: vi.fn(),
-          onOpenChatSettings: vi.fn(),
-          onOpenProject: overrides.onOpenProject ?? null,
-          openProjectName: overrides.openProjectName ?? null,
-          onOpenProfile: vi.fn(),
-          onOpenAppSettings: vi.fn(),
-          onCollapseDock: vi.fn(),
-          onExpandDock: vi.fn(),
-          onRestoreDock: vi.fn(),
-          isDockMaximized: false,
-          regionPanes: overrides.regionPanes,
-          onSelectRegionPane: overrides.onSelectRegionPane,
-          onOpenBackgroundTasks: overrides.onOpenBackgroundTasks,
-          backgroundTasksRunningCount: overrides.backgroundTasksRunningCount,
-          copyActions: overrides.copyActions,
-          panelActions: overrides.panelActions,
+          // The rows come from the real shared builder, so the sheet is
+          // tested against what ChatDock hands it, not a second fixture.
+          actions: [
+            ...actionsForSurface(
+              buildChatActions({
+                turnIntoTask: overrides.onTurnIntoTask && {
+                  shaping: false,
+                  onSelect: overrides.onTurnIntoTask,
+                },
+                inventory: overrides.onOpenInventory && {
+                  ready: true,
+                  open: false,
+                  onSelect: overrides.onOpenInventory,
+                },
+                backgroundTasks: overrides.onOpenBackgroundTasks && {
+                  runningCount: overrides.backgroundTasksRunningCount ?? 0,
+                  open: false,
+                  onSelect: overrides.onOpenBackgroundTasks,
+                },
+                copy: overrides.copyActions,
+                phone: {
+                  onNewChat: overrides.onNewChat ?? vi.fn(),
+                  onOpenChats: vi.fn(),
+                  openProject: overrides.onOpenProject
+                    ? {
+                        name: overrides.openProjectName ?? null,
+                        onSelect: overrides.onOpenProject,
+                      }
+                    : undefined,
+                  clearScope:
+                    overrides.projectScope === null
+                      ? undefined
+                      : (overrides.projectScope ?? { name: 'Kontour AI' }) && {
+                          name: overrides.projectScope?.name ?? 'Kontour AI',
+                          onSelect: overrides.projectScope?.onClear ?? onClear,
+                        },
+                  conversationStats: overrides.conversationStats && {
+                    label: 'Conversation stats',
+                    onSelect: overrides.conversationStats.onOpen,
+                  },
+                  fullScreen: { maximized: false, onSelect: vi.fn() },
+                  regionPanes: overrides.regionPanes && {
+                    panes: overrides.regionPanes,
+                    onSelect: overrides.onSelectRegionPane ?? vi.fn(),
+                  },
+                },
+                onChatSettings: vi.fn(),
+              }),
+              'phone',
+            ),
+            ...(overrides.panelActions ?? []),
+          ],
           conversationStats: overrides.conversationStats && {
             agentSlug: 'codex',
             conversationId: 'c-1',

@@ -1,0 +1,72 @@
+/*
+ * The chat switcher popover (ChatSwitcher.tsx): the dock's Chats list under
+ * the header's title, with the full picker one row below it.
+ */
+.chat-switcher {
+  position: fixed;
+  z-index: var(--layer-navigation, 40);
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - var(--k-space-4)));
+  max-height: min(70vh, 560px);
+  border: 1px solid var(--k-line-strong);
+  border-radius: var(--k-radius-overlay);
+  background: var(--k-panel);
+  color: var(--k-text);
+  box-shadow: var(--shadow-menu);
+  overflow: hidden;
+}
+
+.chat-switcher__list {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The Chats column, without the column's own width, edge and entrance. */
+.chat-switcher .chat-dock-inbox {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  border-right: 0;
+  background: transparent;
+  animation: none;
+}
+
+.chat-switcher__footer {
+  flex: none;
+  padding: var(--k-space-1);
+  border-top: 1px solid var(--k-line);
+}
+
+.chat-switcher__all {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* The title that opens the switcher. */
+.chat-dock__title-switch {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding: 0 var(--k-space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-dock__title-switch:hover,
+.chat-dock__title-switch:focus-visible,
+.chat-dock__title-switch[aria-expanded="true"] {
+  background: var(--bg-tertiary);
+}
+
+.chat-dock__title-switch .chat-dock__active-identity-title {
+  min-width: 0;
+}

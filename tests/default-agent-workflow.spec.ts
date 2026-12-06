@@ -814,7 +814,8 @@ test.describe('Default agent workflow', () => {
     await openDefaultAgentSession(page);
     await dragDockTo(page, 'right');
     const dock = page.locator('#chat-dock');
-    const more = dock.getByRole('button', { name: /^More dock actions/ });
+    // "Open chat…" is the chat switcher's "All chats…" row now.
+    const more = dock.getByRole('button', { name: /^Switch chat/ });
     const picker = page.getByRole('dialog', { name: 'Open chat' });
     const row = picker.getByRole('button', {
       name: /Authoritative conversation/,
@@ -828,7 +829,7 @@ test.describe('Default agent workflow', () => {
     await expect(dock).toHaveClass(/chat-dock--right/);
     await expect.poll(savedPlacement).toBe('right');
     await more.click();
-    await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
+    await page.getByRole('button', { name: /^All chats…/ }).press('Enter');
     await expect(row).toBeVisible();
     await expect(dock).toHaveClass(/chat-dock--right/);
     await expect.poll(savedPlacement).toBe('right');
@@ -836,7 +837,7 @@ test.describe('Default agent workflow', () => {
     await expect(picker).toBeHidden();
     await expect(more).toBeFocused();
     await more.press('Enter');
-    await page.getByRole('menuitem', { name: /^Open chat…/ }).click();
+    await page.getByRole('button', { name: /^All chats…/ }).click();
     await row.press('Enter');
 
     await expect(picker).not.toBeVisible();

@@ -12,6 +12,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  actionsForSurface,
+  buildChatActions,
+  type ChatActionsInput,
+} from '../components/chat-dock/chatHeaderActions';
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
@@ -59,6 +64,18 @@ function workspaceControls(
   };
 }
 
+/**
+ * The rows ChatDock hands the header: the one shared list
+ * (`buildChatActions`) for the desktop surface. The header adds only the
+ * region's rows; it builds none of the chat's own.
+ */
+function chatRows(input: Partial<ChatActionsInput> = {}) {
+  return actionsForSurface(
+    buildChatActions({ onChatSettings: vi.fn(), ...input }),
+    'desktop',
+  );
+}
+
 function renderHeader(
   overrides: Partial<React.ComponentProps<typeof ChatDockHeader>> = {},
 ) {
@@ -66,14 +83,15 @@ function renderHeader(
     chatControls: {
       sessions: [],
       unreadCount: 0,
-      focusSession: vi.fn(),
       onNewChat: vi.fn(),
-      setShowChatSettings: vi.fn(),
     },
     // The region's controls (placement, maximize, visibility) left this
     // header for the region bar with #2046 2b; only the pane's own toolbar
     // props remain.
     regionVisible: true,
+    moreActions: chatRows({
+      backgroundTasks: { runningCount: 0, open: false, onSelect: vi.fn() },
+    }),
     ...overrides,
   };
   return {
@@ -165,8 +183,13 @@ describe('header inbox toggle (from #1064 AC1/AC2)', () => {
 
 describe('header background tasks button (from #1064 AC3)', () => {
   test('keeps its label and the dialog semantics its row promises', async () => {
-    const controls = workspaceControls({ isBackgroundTasksOpen: true });
-    renderHeader({ workspaceControls: controls });
+    const toggle = vi.fn();
+    renderHeader({
+      workspaceControls: workspaceControls({ isBackgroundTasksOpen: true }),
+      moreActions: chatRows({
+        backgroundTasks: { runningCount: 0, open: true, onSelect: toggle },
+      }),
+    });
     openMoreMenu();
 
     const row = await screen.findByRole('menuitem', {
@@ -175,7 +198,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     expect(row.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(row);
-    expect(controls.onToggleBackgroundTasks).toHaveBeenCalledTimes(1);
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 
   /**
@@ -187,11 +210,21 @@ describe('header background tasks button (from #1064 AC3)', () => {
    * spread in `ChatDockHeader` reds both assertions.
    */
   test('drops the dialog semantics when the row opens the Agents pane', async () => {
-    const controls = workspaceControls({
-      isBackgroundTasksOpen: true,
-      backgroundTasksOpensPane: true,
+    const toggle = vi.fn();
+    renderHeader({
+      workspaceControls: workspaceControls({
+        isBackgroundTasksOpen: true,
+        backgroundTasksOpensPane: true,
+      }),
+      moreActions: chatRows({
+        backgroundTasks: {
+          runningCount: 0,
+          opensPane: true,
+          open: true,
+          onSelect: toggle,
+        },
+      }),
     });
-    renderHeader({ workspaceControls: controls });
     openMoreMenu();
 
     const row = await screen.findByRole('menuitem', {
@@ -200,13 +233,16 @@ describe('header background tasks button (from #1064 AC3)', () => {
     expect(row.getAttribute('aria-haspopup')).toBeNull();
     expect(row.getAttribute('aria-expanded')).toBeNull();
     fireEvent.click(row);
-    expect(controls.onToggleBackgroundTasks).toHaveBeenCalledTimes(1);
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 
   test('shows the running-count variant label when tasks are running', async () => {
     renderHeader({
       workspaceControls: workspaceControls({
         backgroundTasksRunningCount: 3,
+      }),
+      moreActions: chatRows({
+        backgroundTasks: { runningCount: 3, open: false, onSelect: vi.fn() },
       }),
     });
     openMoreMenu();
@@ -270,23 +306,13 @@ describe('header background tasks button (from #1064 AC3)', () => {
    */
   test('the session inventory row refuses to look pressable before its host registers', () => {
     renderHeader({
-      workspaceControls: workspaceControls({
-        sessionInventory: {
-          hostId: 'session-inventory:test',
-          chatStoreId: 'chat-1',
-          executionId: 'exec-1',
-          executionRead: 'present',
-          mountRef: createRef<HTMLDivElement>(),
-          dockMode: 'bottom',
-          fullscreen: false,
-        },
+      moreActions: chatRows({
+        inventory: { ready: false, open: false, onSelect: vi.fn() },
       }),
     });
     openMoreMenu();
 
-    // The label says why, rather than leaving a dead row to guess at. The host
-    // never registers here: this suite's `useHostRequestAuthorityScope` stub
-    // returns undefined, which is also the real "no authority yet" case.
+    // The label says why, rather than leaving a dead row to guess at.
     const row = screen.getByRole('menuitem', {
       name: 'Chat inventory — loading',
     });
@@ -311,7 +337,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
 });
 
 describe('one-bar rule (#3309)', () => {
-  test('New is the bar’s one labelled action; Open is the ⋯ menu’s first row (B1)', async () => {
+  test('New is the bar’s one labelled action; Open chat… is the switcher’s, not a ⋯ row (B1)', async () => {
     const controls = workspaceControls({ isInboxOpen: false });
     renderHeader({ workspaceControls: controls });
 
@@ -320,10 +346,9 @@ describe('one-bar rule (#3309)', () => {
     expect(screen.queryByTitle('Open Conversation')).toBeNull();
 
     const menu = openMoreMenu();
-    fireEvent.click(
-      within(menu).getByRole('menuitem', { name: /^Open chat…/ }),
-    );
-    expect(controls.onOpenConversation).toHaveBeenCalledTimes(1);
+    expect(
+      within(menu).queryByRole('menuitem', { name: /^Open chat…/ }),
+    ).toBeNull();
   });
 
   test('keeps left workspace controls before identity and New in right actions', async () => {
@@ -356,7 +381,13 @@ describe('one-bar rule (#3309)', () => {
       await screen.findByRole('button', { name: 'New chat' }),
     ).toBeTruthy();
     expect(screen.queryByTitle('Open Conversation')).toBeNull();
-    rerender(<ChatDockHeader {...props} workspaceControls={undefined} />);
+    rerender(
+      <ChatDockHeader
+        {...props}
+        workspaceControls={undefined}
+        moreActions={chatRows()}
+      />,
+    );
 
     expect(screen.queryByTitle('New chat')).toBeNull();
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
@@ -388,9 +419,7 @@ describe('one-bar rule (#3309)', () => {
       chatControls: {
         sessions: [session('a')],
         unreadCount: 0,
-        focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -400,9 +429,7 @@ describe('one-bar rule (#3309)', () => {
       chatControls: {
         sessions: [session('a'), session('b')],
         unreadCount: 0,
-        focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -428,12 +455,24 @@ describe('one-bar rule (#3309)', () => {
 
     // The collapse: `ChatDock` stops passing `workspaceControls` while the pane
     // is closed, which leaves Chat settings as the only folded command.
-    rerender(<ChatDockHeader {...props} workspaceControls={undefined} />);
+    rerender(
+      <ChatDockHeader
+        {...props}
+        workspaceControls={undefined}
+        moreActions={chatRows()}
+      />,
+    );
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
 
     // And back. Nothing pressed the trigger, so nothing should be open.
-    rerender(<ChatDockHeader {...props} workspaceControls={controls} />);
+    rerender(
+      <ChatDockHeader
+        {...props}
+        workspaceControls={controls}
+        moreActions={props.moreActions}
+      />,
+    );
     expect(screen.queryByRole('menu')).toBeNull();
     expect(
       screen
@@ -455,6 +494,8 @@ describe('one-bar rule (#3309)', () => {
   test('an open pane offers exactly these controls, by accessible name', async () => {
     renderHeader({ workspaceControls: workspaceControls() });
     await screen.findByRole('button', { name: /^More dock actions/ });
+    // New arrives with its lazily loaded chunk.
+    await screen.findByRole('button', { name: 'New chat' });
 
     expect(
       screen
@@ -469,16 +510,15 @@ describe('one-bar rule (#3309)', () => {
       // bracket these are the REGION's since #2046 2b and render in the
       // region bar (`RegionChromeBar.test.tsx` pins them there).
       'Hide chats',
-      // Chat settings came back out of the menu as the bar's one gear.
-      'Chat settings',
+      'New chat',
       'More dock actions',
     ]);
     expect(screen.queryByLabelText('Hide Chat')).toBeNull();
-    // Chat settings is the bar's gear, and so not also a row of the menu.
+    // Chat settings moved into the menu, under the chat's own rows.
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     expect(
-      screen.queryByRole('menuitem', { name: 'Chat settings' }),
-    ).toBeNull();
+      screen.getByRole('menuitem', { name: 'Chat settings' }),
+    ).toBeTruthy();
   });
 
   test('the context meter is not a header control: it lives in the composer', () => {
@@ -488,14 +528,15 @@ describe('one-bar rule (#3309)', () => {
   });
 });
 
-describe('New chat belongs to the visible inbox toolbar', () => {
-  test('omits a duplicate header action while the inbox is open', async () => {
+describe('one New chat', () => {
+  test('the header’s New stays while the inbox is open: the Chats column has none', async () => {
     const { props, rerender } = renderHeader({
       workspaceControls: workspaceControls(),
     });
     await screen.findByRole('button', { name: /^More dock actions/ });
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
-    expect(document.querySelector('.chat-dock__project-context')).toBeNull();
+    expect(
+      await screen.findAllByRole('button', { name: 'New chat' }),
+    ).toHaveLength(1);
     rerender(
       <ChatDockHeader
         {...props}
@@ -503,12 +544,12 @@ describe('New chat belongs to the visible inbox toolbar', () => {
       />,
     );
     expect(
-      await screen.findByRole('button', { name: 'New chat' }),
-    ).toBeTruthy();
+      await screen.findAllByRole('button', { name: 'New chat' }),
+    ).toHaveLength(1);
   });
 });
 
-describe('working chats ride the inbox toggle and the one More menu', () => {
+describe('working chats ride the inbox toggle and the More trigger', () => {
   const working = (id: string, title: string) => ({
     id,
     title,
@@ -519,7 +560,6 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     controls: Partial<WorkspaceControls> = {},
     unreadCount = 0,
   ) {
-    const focusSession = vi.fn();
     renderHeader({
       chatControls: {
         sessions: [
@@ -528,13 +568,10 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
           working('b', 'Second chat'),
         ],
         unreadCount,
-        focusSession,
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
       },
       workspaceControls: workspaceControls(controls),
     });
-    return { focusSession };
   }
 
   test('the inbox toggle shows the working count and names it', async () => {
@@ -553,19 +590,15 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     expect(document.querySelector('.chat-dock__badge')).toBeNull();
   });
 
-  test('the working chats are the More menu’s first rows, and choosing one focuses it', async () => {
-    const { focusSession } = renderWorking();
+  test('the working chats are the chat switcher’s, not rows of the More menu', async () => {
+    renderWorking();
     await screen.findByRole('button', { name: /^More dock actions/ });
     const menu = openMoreMenu();
     const rows = within(menu)
       .getAllByRole('menuitem')
       .map((row) => row.textContent);
-    expect(rows.slice(0, 2)).toEqual(['First chat', 'Second chat']);
-    expect(rows).not.toContain('Idle chat');
-    fireEvent.click(
-      within(menu).getByRole('menuitem', { name: 'Second chat' }),
-    );
-    expect(focusSession).toHaveBeenCalledWith('b');
+    expect(rows).not.toContain('First chat');
+    expect(rows).not.toContain('Second chat');
   });
 
   test('the toggle’s number is the inbox’s Running rows when the dock has them, not the open tabs', async () => {
@@ -621,8 +654,8 @@ describe('the region’s commands fold into the More menu', () => {
           regionMenu: {
             actions: [
               {
-                key: 'region-maximize',
-                label: 'Maximize',
+                key: 'region-move-left',
+                label: 'Move to Left',
                 separatorBefore: true,
                 onSelect: maximize,
               },
@@ -635,12 +668,11 @@ describe('the region’s commands fold into the More menu', () => {
           chatControls={{
             sessions: [],
             unreadCount: 0,
-            focusSession: vi.fn(),
             onNewChat: vi.fn(),
-            setShowChatSettings: vi.fn(),
           }}
           workspaceControls={workspaceControls()}
           regionVisible
+          moreActions={chatRows()}
         />
       </RegionChromeSlotsContext.Provider>,
     );
@@ -651,8 +683,15 @@ describe('the region’s commands fold into the More menu', () => {
     );
     const menu = screen.getByRole('menu', { name: 'More dock actions' });
     const rows = within(menu).getAllByRole('menuitem');
-    expect(rows.at(-1)?.textContent).toBe('Maximize');
-    fireEvent.click(rows.at(-1)!);
+    // The region's rows sit under "Dock", before Chat settings.
+    const labels = rows.map((row) => row.textContent);
+    expect(labels.indexOf('Move to Left')).toBeLessThan(
+      labels.indexOf('Chat settings'),
+    );
+    expect(within(menu).getByText('Dock')).toBeTruthy();
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Move to Left' }),
+    );
     expect(maximize).toHaveBeenCalledTimes(1);
     unmount();
     expect(release).toHaveBeenCalledTimes(1);
@@ -662,17 +701,13 @@ describe('the region’s commands fold into the More menu', () => {
 });
 
 describe('ChatDockHeader More menu groups', () => {
-  test('while the This chat card is beside the transcript, the menu drops what the card carries', () => {
+  test('while the This chat card is beside the transcript the caller drops what the card carries; the header repeats none of it', () => {
     renderHeader({
       workspaceControls: workspaceControls(),
       backgroundTasksBadgeHidden: true,
-      moreActions: [
-        {
-          key: 'turn-into-task',
-          label: 'New Task from this',
-          onSelect: vi.fn(),
-        },
-      ],
+      moreActions: chatRows({
+        turnIntoTask: { shaping: false, onSelect: vi.fn() },
+      }),
     });
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     const menu = screen.getByRole('menu');
@@ -680,61 +715,42 @@ describe('ChatDockHeader More menu groups', () => {
       within(menu).queryByRole('menuitem', { name: /Background tasks/ }),
     ).toBeNull();
     expect(
-      within(menu).queryByRole('menuitem', { name: 'Chat settings' }),
-    ).toBeNull();
-    // Chat settings is the bar's gear instead, one press.
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+      within(menu).getByRole('menuitem', { name: 'Chat settings' }),
+    ).toBeTruthy();
   });
 
-  test('rows render by group — switch, this chat, copy, about — with one separator per boundary', () => {
+  test('rows render under "This chat", then "Dock", then Chat settings, set off by one separator per section', () => {
     renderHeader({
       workspaceControls: workspaceControls(),
       // Listed out of order on purpose: the header owns the order.
       moreActions: [
-        {
-          key: 'copy-thread-id',
-          group: 'copy',
-          label: 'Copy chat ID',
-          onSelect: vi.fn(),
-        },
-        {
-          key: 'input-origin',
-          group: 'about',
-          label: 'From a Task',
-          disabled: true,
-          onSelect: vi.fn(),
-        },
-        {
-          key: 'panel-files',
-          group: 'chat',
-          label: 'Changed files',
-          checked: false,
-          onSelect: vi.fn(),
-        },
-        {
-          key: 'turn-into-task',
-          label: 'New Task from this',
-          onSelect: vi.fn(),
-        },
-      ],
+        ...chatRows({
+          copy: [
+            { key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() },
+          ],
+          origin: 'From a Task',
+          changedFiles: { count: 0, checked: false, onToggle: vi.fn() },
+          turnIntoTask: { shaping: false, onSelect: vi.fn() },
+        }),
+      ].reverse(),
     });
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     const menu = screen.getByRole('menu');
     const rows = Array.from(
       menu.querySelectorAll(
-        '[role^="menuitem"], hr.action-overflow__separator',
+        '[role^="menuitem"], hr.action-overflow__separator, .action-overflow__heading',
       ),
-    ).map((node) => (node.tagName === 'HR' ? '—' : node.textContent?.trim()));
+    ).map((node) =>
+      node.tagName === 'HR' ? '—' : (node.textContent?.trim() ?? ''),
+    );
     expect(rows).toEqual([
-      expect.stringMatching(/^Open chat…/),
-      '—',
-      'Changed files',
+      'This chat',
       'New Task from this',
-      'Background tasks',
-      '—',
+      'Changed files',
       'Copy chat ID',
-      '—',
       'From a Task',
+      '—',
+      'Chat settings',
     ]);
     // A panel toggle reports its state.
     expect(

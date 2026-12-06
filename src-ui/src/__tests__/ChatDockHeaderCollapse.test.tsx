@@ -8,7 +8,16 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const setDockState = vi.fn();
 const onNewChat = vi.fn();
-const setShowChatSettings = vi.fn();
+const openChatSettings = vi.fn();
+// The one row every chat's list ends with (`buildChatActions`): Chat settings.
+const SETTINGS_ONLY = [
+  {
+    key: 'chat-settings',
+    group: 'settings' as const,
+    label: 'Chat settings',
+    onSelect: () => openChatSettings(),
+  },
+];
 let isDockOpen = true;
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -63,13 +72,12 @@ function renderHeader({
       chatControls={{
         sessions: [],
         unreadCount: 0,
-        focusSession: vi.fn(),
         onNewChat,
-        setShowChatSettings,
       }}
       fullscreen={fullscreen}
       regionVisible={isDockOpen}
       workspaceControls={workspaceControls}
+      moreActions={SETTINGS_ONLY}
     />,
   );
 }
@@ -82,7 +90,7 @@ describe('collapsed dock New chat action (#800)', () => {
   beforeEach(() => {
     setDockState.mockClear();
     onNewChat.mockClear();
-    setShowChatSettings.mockClear();
+    openChatSettings.mockClear();
     window.localStorage.clear();
     isDockOpen = true;
   });
@@ -120,14 +128,14 @@ describe('collapsed dock New chat action (#800)', () => {
     isDockOpen = false;
     renderHeader();
 
-    // The bar's named gear (it was #1536 F's lone folded row): one press,
-    // and no ⋯ opening a list with nothing else in it.
+    // The lone row of the shared list: one press, and no ⋯ opening a list
+    // with nothing else in it.
     expect(
       screen.queryByRole('button', { name: /^More dock actions/ }),
     ).toBeNull();
     const settings = screen.getByRole('button', { name: 'Chat settings' });
     fireEvent.click(settings);
-    expect(setShowChatSettings).toHaveBeenCalledTimes(1);
+    expect(openChatSettings).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -148,7 +156,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
   beforeEach(() => {
     setDockState.mockClear();
     onNewChat.mockClear();
-    setShowChatSettings.mockClear();
+    openChatSettings.mockClear();
     isDockOpen = true;
   });
 
@@ -186,11 +194,10 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
             chatControls={{
               sessions: [],
               unreadCount: 0,
-              focusSession: vi.fn(),
               onNewChat,
-              setShowChatSettings,
             }}
             regionVisible={false}
+            moreActions={SETTINGS_ONLY}
           />
         </RegionChromeSlotsContext.Provider>,
       );
@@ -207,11 +214,10 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
             chatControls={{
               sessions: [],
               unreadCount: 0,
-              focusSession: vi.fn(),
               onNewChat,
-              setShowChatSettings,
             }}
             regionVisible
+            moreActions={SETTINGS_ONLY}
           />
         </RegionChromeSlotsContext.Provider>,
       );

@@ -298,7 +298,7 @@ function maximizeLabel(isDockMaximized: boolean): string {
  * The region's commands as overflow rows, for a pane that folds them into
  * its own menu (`RegionMenu`). The same gates as the bar's buttons: move and
  * add only on a fine pointer, move only where the shown pane has somewhere
- * to go, maximize only where the shell offers it.
+ * to go. Maximize is not one of them: it and Hide stay buttons in the bar.
  */
 function useRegionMenuActions({
   chrome,
@@ -313,16 +313,11 @@ function useRegionMenuActions({
   onMoveTab?: (surfaceId: string, region: RegionId) => void;
   onAddPane?: (trigger: HTMLButtonElement) => void;
 }): OverflowAction[] {
-  const registeredMaximizeShortcut = useShortcutDisplay('dock.maximize');
-  const maximizeShortcut = chrome.ownsMaximizeShortcut
-    ? registeredMaximizeShortcut
-    : '';
   const selectedTab = tabs.find((tab) => tab.surfaceId === selectedSurfaceId);
   const targets =
     selectedTab && onMoveTab && !chrome.isMobile
       ? regionMoveTargets(chrome, selectedTab.surfaceId)
       : [];
-  const { toggleDockMaximize, isDockMaximized } = chrome;
   const rows: OverflowAction[] = [
     ...targets.map((region) => ({
       key: `region-move-${region}`,
@@ -338,16 +333,6 @@ function useRegionMenuActions({
             label: 'Add pane…',
             onSelect: (trigger: HTMLElement) =>
               onAddPane(trigger as HTMLButtonElement),
-          },
-        ]
-      : []),
-    ...(chrome.canMaximize
-      ? [
-          {
-            key: 'region-maximize',
-            label: isDockMaximized ? 'Restore size' : 'Maximize',
-            ...(maximizeShortcut ? { shortcut: maximizeShortcut } : {}),
-            onSelect: () => toggleDockMaximize(),
           },
         ]
       : []),
@@ -942,7 +927,7 @@ export function RegionChromeBar({
             <RegionAddGlyph />
           </button>
         ) : null}
-        {chrome.canMaximize && !regionActionsAbsorbed ? (
+        {chrome.canMaximize ? (
           <button
             type="button"
             className="chat-dock__maximize-btn"

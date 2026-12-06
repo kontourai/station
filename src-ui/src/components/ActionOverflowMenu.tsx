@@ -43,6 +43,8 @@ export interface OverflowAction {
   exclusive?: boolean;
   /** Draw a separator above this row: the commands after a set of choices. */
   separatorBefore?: boolean;
+  /** Name the run of rows that starts here, in a heading above this row. */
+  heading?: string;
   /** For a row that opens a surface of its own. */
   haspopup?: 'dialog';
   /**
@@ -630,6 +632,14 @@ export function ActionOverflowMenu({
                         (action.separatorBefore && index > 0)) && (
                         <hr className="action-overflow__separator" />
                       )}
+                      {action.heading ? (
+                        <div
+                          className="action-overflow__heading"
+                          role="presentation"
+                        >
+                          {action.heading}
+                        </div>
+                      ) : null}
                       <button
                         type="button"
                         className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}

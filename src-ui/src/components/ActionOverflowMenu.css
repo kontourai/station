@@ -51,6 +51,15 @@
 /* One rule line, before the destructive rows. `.menu-surface` deliberately has
    no per-row dividers so that the one division carrying meaning is not lost
    among six that do not; this is that one division. */
+/* The name of a run of rows ("This chat", "Dock"): a label, not a row. */
+.action-overflow__heading {
+  padding: var(--k-space-1) var(--k-space-2);
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .action-overflow__separator {
   width: 100%;
   height: 0;
