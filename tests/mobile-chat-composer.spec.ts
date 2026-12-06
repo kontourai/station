@@ -49,6 +49,8 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
+const retryHistoryId = 'retry-with-history';
+
 // These conversations have an event window and open receipt but no scheduled
 // work, terminal commands, or indexed turn directory in this fixture.
 const mobileFixtureConversations = new Set([
@@ -58,6 +60,7 @@ const mobileFixtureConversations = new Set([
   'draft-send-conversation',
   'paste-thread',
   'refused-first-send',
+  retryHistoryId,
   'staged-attachment-thread',
   'thread-long-transcript',
   'thread-reference-dispatch',
@@ -6906,12 +6909,29 @@ async function openPendingQueue(page: Page, name: string | RegExp) {
 async function queueSendForRetry(
   page: Page,
   viewport: { width: number; height: number },
-  options: { maximize?: boolean } = {},
+  options: { maximize?: boolean; withHistory?: boolean } = {},
 ) {
   await page.setViewportSize(viewport);
   await installMockOrchestrationSse(page);
   await mockChatShell(page);
-  const textarea = await openComposer(page, false, 'station');
+  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  if (options.withHistory) {
+    const threadId = retryHistoryId;
+    const turns = buildLongSessionTurns({ threadId, turnCount: 8 });
+    await mockLongTranscriptConversation(page, {
+      threadId,
+      title: 'Retry with history',
+      turns: () => turns,
+    });
+    await page.goto(`/?dock=open&chat=${threadId}`);
+    await expect(
+      page.getByText('Transcript fixture 7: prompt.', {
+        exact: true,
+      }),
+    ).toBeVisible();
+  } else {
+    await openComposer(page, false, 'station');
+  }
   // Station stops answering: the send and the queue's replays never arrive,
   // and the connection check fails. A queued send is replayed the moment the
   // connection reads as healthy, so the state under test (queued, waiting)
@@ -7023,7 +7043,10 @@ for (const [name, viewport, maximize] of [
     page,
   }, testInfo) => {
     test.setTimeout(60_000);
-    const { textarea } = await queueSendForRetry(page, viewport, { maximize });
+    const { textarea } = await queueSendForRetry(page, viewport, {
+      maximize,
+      withHistory: !maximize,
+    });
     if (!maximize) await setVisualViewport(page, 250);
     await expect
       .poll(async () => {
@@ -7046,11 +7069,34 @@ for (const [name, viewport, maximize] of [
     const priority =
       (await page.locator('.chat-dock__body[data-composer-priority]').count()) >
       0;
-    if (!maximize)
+    if (!maximize) {
       expect(
         priority,
         'a transcript too short for Discard can still keep its own layout',
       ).toBe(false);
+      const transcript = page.getByRole('log', {
+        name: 'Conversation transcript',
+      });
+      const scrollPosition = () =>
+        transcript.evaluate((element) => element.scrollTop);
+      const reconnectWarning = page.getByTestId('toast-card').filter({
+        hasText: /lost\. Reconnecting/,
+      });
+      await reconnectWarning
+        .getByRole('button', { name: 'Dismiss notification' })
+        .click();
+      await expect(reconnectWarning).toBeHidden();
+      await expect.poll(scrollPosition).toBeGreaterThan(120);
+      await transcript.hover();
+      const bottom = await scrollPosition();
+      await page.mouse.wheel(0, -120);
+      await expect
+        .poll(scrollPosition, {
+          message:
+            'the reader can still scroll back while compact Discard is present',
+        })
+        .toBeLessThan(bottom - 60);
+    }
     const hasComposerDiscard = !maximize || priority;
     if (hasComposerDiscard) {
       // The composer carries Discard. It takes no room of its own: it sits in
