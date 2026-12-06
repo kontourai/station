@@ -493,10 +493,31 @@ export interface AutomationLedger {
   /**
    * The intents a tick looks at. Three scans, each with its own bound, so
    * none can crowd out another (#5869): work in flight (`invoking`, `queued`,
-   * `running`, `indeterminate`), runs waiting for a person, and pending
-   * intents. Each is oldest first, at most `ACTION_SCAN_LIMIT` rows.
+   * `running`, and `indeterminate` runs that still hold a slot), runs
+   * waiting for a person, and pending intents.
+   *
+   * `scope` names what the caller can act on, and is applied in the query,
+   * before any limit: rows it would only skip never take a place. `actionKind`
+   * keeps one consumer's intents out of the other's scan; `steppedPending:
+   * false` leaves out pending stepped intents (held while their preview is
+   * off). The pending scan is also fair between rules: it reads the oldest
+   * pending intent of every rule, then every rule's second oldest, and so
+   * on, up to `maxRules` rows. So one rule's backlog cannot hide another
+   * rule's work, and every rule's oldest is always read.
    */
-  listActionIntents(): AutomationActionIntent[];
+  listActionIntents(
+    scope?: Readonly<{
+      actionKind?: AutomationActionIntent['action']['kind'];
+      steppedPending?: boolean;
+    }>,
+  ): AutomationActionIntent[];
+  /**
+   * #5869: an `indeterminate` run stops holding an execution slot. The
+   * caller has established, from durable facts, that nothing of it is
+   * running or queued. The run stays `indeterminate`: fenced against replay
+   * as before. Returns whether it applied.
+   */
+  releaseIndeterminateSlot(intentId: string, now: number): boolean;
   /**
    * Records why a pending intent's claim was held (#4513): its delivery row
    * becomes `suppressed(reason)` while the delivery is still `matched` or
@@ -741,8 +762,17 @@ function deliveryEffect(
 const LIVE_INTENT_STATES_SQL =
   "('pending','invoking','queued','running','waiting','indeterminate')";
 
-/** Rows each of a tick's three scans reads (see `listActionIntents`). */
+/** Rows each of a tick's scans reads (see `listActionIntents`). */
 const ACTION_SCAN_LIMIT = 200;
+
+/**
+ * Which intents hold an execution slot. An `indeterminate` run holds one
+ * until the runtime releases it (`releaseIndeterminateSlot`): its outcome is
+ * unknown and it is never replayed, but once its Session is quiescent
+ * nothing of it is running, so it must not keep other work out for ever.
+ */
+const HOLDS_SLOT_SQL =
+  "(state IN ('queued', 'running') OR (state = 'indeterminate' AND json_extract(body, '$.slotReleasedAt') IS NULL))";
 
 const SEMANTIC_OUTCOMES_SQL = AUTOMATION_SEMANTIC_DEDUPE_OUTCOMES.map(
   (outcome) => `'${outcome}'`,
@@ -1272,13 +1302,13 @@ class SqliteAutomationLedger implements AutomationLedger {
       'SELECT COUNT(*) AS count FROM automation_action_claims',
     );
     const active = count(
-      "SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('queued', 'running', 'indeterminate')",
+      `SELECT COUNT(*) AS count FROM automation_action_intents WHERE ${HOLDS_SLOT_SQL}`,
     );
     if (claims + active >= limits.maxConcurrentActions)
       return { outcome: 'suppressed', reason: 'concurrency-limit' };
     const ruleActive =
       count(
-        "SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND state IN ('queued', 'running', 'indeterminate')",
+        `SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND ${HOLDS_SLOT_SQL}`,
         candidate.ruleId,
       ) +
       count(
@@ -1326,21 +1356,49 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
-  listActionIntents(): AutomationActionIntent[] {
+  listActionIntents(
+    scope: Readonly<{
+      actionKind?: AutomationActionIntent['action']['kind'];
+      steppedPending?: boolean;
+    }> = {},
+  ): AutomationActionIntent[] {
     return this.transaction(() => {
       this.reconcileDeadClaims(Date.now());
-      // Each kind of work has its own bounded scan: unanswered waits can
-      // never fill the list ahead of pending intents, nor the reverse.
-      const scan = (states: string) =>
+      // What the caller cannot act on is left out here, in the query, so it
+      // can never fill a scan ahead of work the caller can act on.
+      const kind = scope.actionKind
+        ? " AND json_extract(body, '$.action.kind') = ?"
+        : '';
+      const args = scope.actionKind ? [scope.actionKind] : [];
+      type Row = { intent_id: string; state: string; body: string };
+      const scan = (where: string) =>
         this.db
           .prepare(
-            `SELECT intent_id, state, body FROM automation_action_intents WHERE state IN ${states} ORDER BY created_ms, intent_id LIMIT ${ACTION_SCAN_LIMIT}`,
+            `SELECT intent_id, state, body FROM automation_action_intents WHERE ${where}${kind} ORDER BY created_ms, intent_id LIMIT ${ACTION_SCAN_LIMIT}`,
           )
-          .all() as { intent_id: string; state: string; body: string }[];
+          .all(...args) as Row[];
+      const pending = this.db
+        .prepare(
+          `SELECT intent_id, state, body FROM (
+             SELECT intent_id, state, body, created_ms,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY rule_id ORDER BY created_ms, intent_id
+                    ) AS rule_rank
+               FROM automation_action_intents
+              WHERE state = 'pending'${kind}${
+                scope.steppedPending === false
+                  ? " AND json_extract(body, '$.action.steps') IS NULL"
+                  : ''
+              }
+           )
+           ORDER BY rule_rank, created_ms, intent_id
+           LIMIT ${AUTOMATION_EXECUTION_LIMITS.maxRules}`,
+        )
+        .all(...args) as Row[];
       const rows = [
-        ...scan("('invoking','queued','running','indeterminate')"),
-        ...scan("('waiting')"),
-        ...scan("('pending')"),
+        ...scan(`(state = 'invoking' OR ${HOLDS_SLOT_SQL})`),
+        ...scan("state = 'waiting'"),
+        ...pending,
       ];
       return rows.map((row) => {
         const decoded = decodeAutomationActionIntent(row.body);
@@ -1348,6 +1406,20 @@ class SqliteAutomationLedger implements AutomationLedger {
           throw new Error('Retained Automation intent binding mismatch');
         return decoded;
       });
+    });
+  }
+
+  releaseIndeterminateSlot(intentId: string, now: number): boolean {
+    return this.transaction(() => {
+      const current = this.readIntent(intentId);
+      if (current?.state !== 'indeterminate' || current.slotReleasedAt)
+        return false;
+      this.writeStepTransition(
+        current,
+        { ...current, slotReleasedAt: iso(now) },
+        now,
+      );
+      return true;
     });
   }
 
@@ -1576,7 +1648,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       const active =
         count('SELECT COUNT(*) AS count FROM automation_action_claims') +
         count(
-          "SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('queued', 'running', 'indeterminate')",
+          `SELECT COUNT(*) AS count FROM automation_action_intents WHERE ${HOLDS_SLOT_SQL}`,
         );
       if (active >= AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions)
         return { kind: 'busy', reason: 'concurrency-limit' };
@@ -1586,7 +1658,7 @@ class SqliteAutomationLedger implements AutomationLedger {
           current.ruleId,
         ) +
         count(
-          "SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND state IN ('queued', 'running', 'indeterminate')",
+          `SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND ${HOLDS_SLOT_SQL}`,
           current.ruleId,
         );
       if (ruleActive >= AUTOMATION_EXECUTION_LIMITS.maxActivePerRule)
@@ -1818,7 +1890,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       (
         this.db
           .prepare(
-            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('invoking','queued','running','waiting','indeterminate') AND intent_id <> ? AND json_extract(body, '$.action.steps') IS NOT NULL${sql}`,
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE (state IN ('invoking', 'waiting') OR ${HOLDS_SLOT_SQL}) AND intent_id <> ? AND json_extract(body, '$.action.steps') IS NOT NULL${sql}`,
           )
           .get(intent.intentId, ...args) as { count: number }
       ).count;
@@ -2323,14 +2395,14 @@ class SqliteAutomationLedger implements AutomationLedger {
           .get() as { count: number };
         const active = this.db
           .prepare(
-            "SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('queued', 'running', 'indeterminate')",
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE ${HOLDS_SLOT_SQL}`,
           )
           .get() as { count: number };
         if (claims.count + active.count >= input.maxConcurrentActions)
           return { kind: 'busy', reason: 'concurrency-limit' };
         const perRule = this.db
           .prepare(
-            "SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = (SELECT rule_id FROM automation_episodes WHERE episode_key = ? AND state <> 'closed') AND state IN ('queued', 'running', 'indeterminate')",
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = (SELECT rule_id FROM automation_episodes WHERE episode_key = ? AND state <> 'closed') AND ${HOLDS_SLOT_SQL}`,
           )
           .get(input.episodeKey) as { count: number };
         const reserved = this.db

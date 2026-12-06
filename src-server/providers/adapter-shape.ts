@@ -724,6 +724,17 @@ export interface ProviderAdapterShape {
    */
   hasSession(threadId: string): Promise<boolean>;
   /**
+   * #5869: whether the adapter, or the engine behind it, now holds for
+   * `threadId` a permission that outlives the request that gave it: a tool,
+   * server or all-tools grant from an answer "for this session", or anything
+   * the engine itself remembers after a one-call allow (a network host).
+   * Read by a stepped automation before its next step, which never starts
+   * with such a grant. Absent: the adapter keeps a grant only from an answer
+   * "for this session", which the orchestration service narrows to one
+   * request for such a run before the adapter hears it.
+   */
+  holdsStandingSessionGrants?(threadId: string): boolean;
+  /**
    * True only when this adapter has itself observed that no engine process
    * can still run a turn for the thread: none is bound in this process, or
    * the bound one's own exit was seen. False whenever it cannot tell. A held

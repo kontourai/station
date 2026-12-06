@@ -5,7 +5,6 @@ import {
   type AutomationActionsUnavailable,
   type AutomationRevocationCause,
   type AutomationRule,
-  type AutomationRunPosture,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import { PROVIDER_SESSION_START_FAILED_CODE } from '@kontourai/station-contracts/provider';
@@ -36,6 +35,7 @@ import type {
   FeaturePreviewSelector,
 } from '../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
+import type { EffectiveApprovalPosture } from '../services/orchestration/approval-posture.js';
 import { canonicalTerminalOutcome } from '../services/orchestration/canonical-terminal-outcome.js';
 import { isConversationSameSessionRequired } from '../services/orchestration/conversation-same-session.js';
 import type { EventBus } from '../services/orchestration/event-bus.js';
@@ -98,7 +98,10 @@ interface AutomationActionsOptions {
     | 'recordPersonTakeover'
     | 'hasActiveTurn'
     | 'currentConversationSessionId'
-    | 'sessionApprovalStanding'
+    | 'registerPostureAdmission'
+    | 'registerStartApprovalCarrier'
+    | 'registerSessionGrantPolicy'
+    | 'sessionHoldsStandingGrants'
   >;
   eventStore: Pick<
     EventStore,
@@ -217,19 +220,39 @@ const STEP_STOP_MESSAGE = 'A person chose to stop here.';
 const STEP_TAKEOVER_REASON = 'person_takeover';
 const STEP_TAKEOVER_MESSAGE =
   'A person took over this chat, so the automation stopped.';
-const STEP_SESSION_REPLACED_REASON = 'step_session_replaced';
-const STEP_SESSION_REPLACED_MESSAGE =
-  'Stopped: this automation’s chat moved to a new Session, so its next step was not sent.';
+const STEP_WAIT_HELD_MESSAGE = `Stopped: this automation’s next step could not start within ${AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs / 86_400_000} days of its question.`;
 const STEP_SESSION_ENDED_REASON = 'step_session_ended';
 const STEP_SESSION_ENDED_MESSAGE =
-  'Stopped: this automation’s Session ended while it waited, so its next step was not sent.';
+  'Stopped: this automation’s Session ended or was replaced, so its next step was not sent.';
 const STEP_POSTURE_REASON = 'step_posture_changed';
 const STEP_POSTURE_MESSAGE =
-  'Stopped: this chat’s approval setting changed while the automation waited.';
+  'Stopped: this chat’s approval setting is no longer the one this automation started under.';
+const STEP_GRANTS_REASON = 'step_grants_changed';
+const STEP_GRANTS_MESSAGE =
+  'Stopped: this chat holds a permission given for the whole session, which this automation’s next step may not start with.';
 const STEP_BUDGET_REASON = 'step_budget_exhausted';
 const STEP_BUDGET_MESSAGE =
   'Stopped: this automation’s budget was used up before its next step.';
 const STEP_AUTHORITY_MESSAGE = 'Stopped: this automation may no longer act.';
+const STEP_ENDED_MESSAGE = 'This automation run ended.';
+/** What a question left open by a settled run is retired with. */
+const STEP_END_MESSAGES: Readonly<Record<string, string | undefined>> = {
+  [STEP_WAIT_CEILING_REASON]: STEP_WAIT_CEILING_MESSAGE,
+  [STEP_STOP_REASON]: STEP_STOP_MESSAGE,
+  [STEP_TAKEOVER_REASON]: STEP_TAKEOVER_MESSAGE,
+  [STEP_SESSION_ENDED_REASON]: STEP_SESSION_ENDED_MESSAGE,
+  [STEP_POSTURE_REASON]: STEP_POSTURE_MESSAGE,
+  [STEP_GRANTS_REASON]: STEP_GRANTS_MESSAGE,
+  [STEP_BUDGET_REASON]: STEP_BUDGET_MESSAGE,
+  policy_changed: STEP_AUTHORITY_MESSAGE,
+  stale_event: STEP_AUTHORITY_MESSAGE,
+};
+/**
+ * How long a run with an unknown outcome must have been untouched before a
+ * quiet Session lets it give up its slot: longer than an engine takes to
+ * report a turn it did accept.
+ */
+const INDETERMINATE_QUIET_MS = 60_000;
 
 /** The intent reason when no one answered within the waiting ceiling. */
 const PERSON_WAIT_REASON = 'person_wait_ceiling';
@@ -250,6 +273,10 @@ class AutomationActionsRuntime implements AutomationActions {
   private readonly sessionIntents = new Map<string, string>();
   /** Runs waiting for a person: held so ticks reach them, never armed. */
   private readonly waiting = new Set<string>();
+  /** Open questions a sweep could not close, so each is logged once. */
+  private readonly questionsNotClosed = new Set<string>();
+  /** #5869: this runtime's registrations with the orchestration service. */
+  private readonly unregister: (() => void)[] = [];
   private busy = false;
   private closed = false;
   private journalObserved = false;
@@ -316,20 +343,14 @@ class AutomationActionsRuntime implements AutomationActions {
                     ? `${intent.revocation.message} Automation turns are no longer admitted.`
                     : 'Automation authority changed before turn dispatch.',
                 };
-              // #5869: the last check before the provider is asked. A
-              // stepped run's turn runs only under the approval posture and
-              // confinement captured at its first turn; nothing is restored.
-              if (this.postureChanged(intent)) {
-                this.failStep(
-                  intent,
-                  STEP_POSTURE_REASON,
-                  STEP_POSTURE_MESSAGE,
-                );
-                return {
-                  allowed: false,
-                  reason: `${STEP_POSTURE_MESSAGE} No automation turn was sent.`,
-                };
-              }
+              // #5869: asked when the turn is accepted and again as it is
+              // handed to the provider. A stepped run's turn goes only to
+              // the run's own Session while it is the conversation's
+              // current one, and a later step starts with no permission
+              // kept from an earlier one. What the engine runs under is
+              // compared separately (`admitPosture`).
+              const refusal = this.stepTurnRefusal(intent);
+              if (refusal) return { allowed: false, reason: refusal };
             } catch {
               return {
                 allowed: false,
@@ -350,11 +371,24 @@ class AutomationActionsRuntime implements AutomationActions {
       personWait: { ceilingMs: AUTOMATION_PERSON_WAIT_CEILING_MS },
     });
     if (!options.hosted) {
+      this.unregister.push(
+        options.orchestration.registerPostureAdmission((effective) =>
+          this.admitPosture(effective),
+        ),
+        options.orchestration.registerStartApprovalCarrier((threadId) =>
+          this.startApprovalMode(threadId),
+        ),
+        options.orchestration.registerSessionGrantPolicy((threadId) =>
+          this.sessionGrantPolicy(threadId),
+        ),
+      );
       try {
         const existing = options.existingLedger();
         if (existing) {
           this.journalObserved = true;
-          for (const intent of existing.listActionIntents()) {
+          for (const intent of existing.listActionIntents({
+            actionKind: 'dispatch-task',
+          })) {
             if (intent.state === 'waiting') {
               // Nothing is armed or sent for a run that waits for a person.
               this.holdWaiting(intent);
@@ -611,6 +645,7 @@ class AutomationActionsRuntime implements AutomationActions {
       payload: {
         message: this.amendmentNotice(intent),
         serverAutomationIntentId: intent.intentId,
+        ...this.sessionPin(intent),
         actor: {
           userId: LOCAL_OPERATOR_PRINCIPAL_ID,
           ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
@@ -618,6 +653,19 @@ class AutomationActionsRuntime implements AutomationActions {
         clientOrigin: { ...UNKNOWN_CLIENT_ORIGIN, actor: { kind: 'internal' } },
       },
     });
+  }
+
+  /**
+   * #5869: a stepped run's entries name the run's own Session. The inbox
+   * and the continuation both compare it with the conversation's current
+   * Session, so an entry is never sent to any other.
+   */
+  private sessionPin(intent: AutomationActionIntent): {
+    expectedInboxSessionId?: string;
+  } {
+    return automationSteps(intent) && intent.sessionId
+      ? { expectedInboxSessionId: intent.sessionId }
+      : {};
   }
 
   private amendmentNotice(intent: AutomationActionIntent): string {
@@ -813,10 +861,11 @@ class AutomationActionsRuntime implements AutomationActions {
         intent.deadlineAt !== undefined &&
         !this.deadlinePassed(intent) &&
         this.options.ledger().episode(intent.episodeKey) !== undefined &&
-        // #5869: a stepped run's later turns are placed only under the
-        // approval posture and confinement its first turn was placed under.
-        (input.clientTurnId === startTurnKey(intent.intentId) ||
-          !this.postureChanged(intent))
+        // #5869: a stepped run's entry carries the run's own Session and
+        // is placed only while that is the conversation's current one.
+        (!automationSteps(intent) ||
+          (input.payload.expectedInboxSessionId === intent.sessionId &&
+            this.sessionCurrent(intent)))
       )
         return undefined;
     } catch {
@@ -844,31 +893,17 @@ class AutomationActionsRuntime implements AutomationActions {
     if (refusal) throw new Error(refusal.reason);
     const intentId = input.payload.serverAutomationIntentId;
     if (!intentId) throw new Error('Automation intent is missing.');
-    let intent = this.options.ledger().readIntent(intentId);
+    const intent = this.options.ledger().readIntent(intentId);
     if (!nativeIntent(intent) || intent.sessionId !== input.threadId)
       throw new Error('Automation execution binding changed.');
     const stepped = automationSteps(intent) !== undefined;
-    if (stepped) {
-      if (
-        input.clientTurnId === startTurnKey(intent.intentId) &&
-        !intent.posture
-      ) {
-        // #5869: what the run's Session is allowed as its first turn is
-        // placed, written once. Every later turn is compared with it.
-        this.options
-          .ledger()
-          .updateIntent(
-            intent.intentId,
-            { posture: this.capturePosture(intent) },
-            Date.now(),
-          );
-        intent = this.options.ledger().readIntent(intentId) ?? intent;
-        if (!nativeIntent(intent))
-          throw new Error('Automation execution binding changed.');
-      } else if (this.postureChanged(intent)) {
-        this.failStep(intent, STEP_POSTURE_REASON, STEP_POSTURE_MESSAGE);
-        throw new Error(STEP_POSTURE_MESSAGE);
-      }
+    if (stepped && !this.sessionCurrent(intent)) {
+      this.failStep(
+        intent,
+        STEP_SESSION_ENDED_REASON,
+        STEP_SESSION_ENDED_MESSAGE,
+      );
+      throw new Error(STEP_SESSION_ENDED_MESSAGE);
     }
     this.arm(intent);
     const placed = intent;
@@ -882,7 +917,15 @@ class AutomationActionsRuntime implements AutomationActions {
         () => start(stepped ? { sameSessionOnly: true } : undefined),
       );
     } catch (error) {
-      if (stepped && isConversationSameSessionRequired(error))
+      // The continuation refused to start a Session for this turn, or the
+      // lineage moved between the check above and the handoff. Either way
+      // the turn reached no other Session. A run already failed for another
+      // reason keeps that reason.
+      if (
+        stepped &&
+        (isConversationSameSessionRequired(error) ||
+          !this.sessionCurrent(placed))
+      )
         this.failStep(
           placed,
           STEP_SESSION_ENDED_REASON,
@@ -921,9 +964,16 @@ class AutomationActionsRuntime implements AutomationActions {
     this.busy = true;
     try {
       const ledger = this.options.ledger();
-      const intents = ledger.listActionIntents();
+      // #5869: what this runtime would only skip is left out by the query,
+      // before its limits apply: another consumer's intents, and pending
+      // stepped intents while their preview is off.
+      const intents = ledger.listActionIntents({
+        actionKind: 'dispatch-task',
+        steppedPending: this.stepsEnabled(),
+      });
       this.journalObserved = true;
       this.recoveryUnavailable = false;
+      this.sweepStepQuestions();
       for (const intent of intents) {
         if (!nativeIntent(intent)) continue;
         if (
@@ -933,6 +983,7 @@ class AutomationActionsRuntime implements AutomationActions {
         ) {
           this.arm(intent);
           await this.reconcile(intent);
+          this.releaseQuietSlot(intent.intentId);
           continue;
         }
         if (intent.state === 'waiting') {
@@ -1570,6 +1621,7 @@ class AutomationActionsRuntime implements AutomationActions {
       payload: {
         message,
         serverAutomationIntentId: intent.intentId,
+        ...this.sessionPin(intent),
         actor: {
           userId: LOCAL_OPERATOR_PRINCIPAL_ID,
           ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
@@ -1647,6 +1699,9 @@ class AutomationActionsRuntime implements AutomationActions {
     const ledger = this.options.ledger();
     intent = ledger.readIntent(intent.intentId) ?? intent;
     if (!nativeIntent(intent)) return;
+    // Settled, or waiting, since the caller listed it: nothing to reconcile,
+    // and its recorded reason is not overwritten.
+    if (!['queued', 'running', 'indeterminate'].includes(intent.state)) return;
     const sessionId = intent.sessionId;
     if (!sessionId) return;
     const stepIndex = intent.stepIndex ?? 0;
@@ -1659,10 +1714,20 @@ class AutomationActionsRuntime implements AutomationActions {
           )
       : undefined;
     if (entry?.state === 'refused' || entry?.state === 'cancelled') {
-      // #5869: placement refused a step because the Session's approval
-      // posture is no longer the one the run started under.
-      if (entry.state === 'refused' && this.postureChanged(intent)) {
-        this.failStep(intent, STEP_POSTURE_REASON, STEP_POSTURE_MESSAGE);
+      // #5869: the inbox refused a step's entry because the conversation's
+      // current Session is no longer the run's.
+      if (
+        entry.state === 'refused' &&
+        automationSteps(intent) &&
+        (intent.state === 'queued' || intent.state === 'running') &&
+        (entry.reasonCode === 'conversation_binding_changed' ||
+          !this.sessionCurrent(intent))
+      ) {
+        this.failStep(
+          intent,
+          STEP_SESSION_ENDED_REASON,
+          STEP_SESSION_ENDED_MESSAGE,
+        );
         return;
       }
       ledger.updateIntent(
@@ -1952,57 +2017,293 @@ class AutomationActionsRuntime implements AutomationActions {
   }
 
   /**
-   * #5869: what `intent`'s Session is allowed now, as its first turn is
-   * placed. `approvalMode` is the conversation's recorded decision when
-   * there is one (it wins over what a start carries); otherwise what the
-   * rule's action stated, which is what this runtime started the Session
-   * with. A rule that leaves approval to the Agent's own settings states
-   * none, and none is recorded.
+   * #5869: the retained stepped run that owns `threadId` while it may still
+   * act there: not taken over by a person and not settled. Undefined for
+   * any other Session. Throws when the ledger or the Task binding cannot be
+   * read.
    */
-  private capturePosture(intent: NativeAutomationIntent): AutomationRunPosture {
-    const standing = this.options.orchestration.sessionApprovalStanding(
-      intent.sessionId!,
-    );
-    const stated = intent.action.approvalMode ?? 'ask';
-    const approvalMode = standing.decision
-      ? standing.decision.approvalMode
-      : stated;
-    return {
-      ...(approvalMode !== 'connection-default' ? { approvalMode } : {}),
-      ...(standing.decision
-        ? { decisionSequence: standing.decision.sequence }
-        : {}),
-      confinement: standing.confinement,
-    };
+  private steppedRunOf(threadId: string): NativeAutomationIntent | undefined {
+    const id = this.sessionIntentId(threadId);
+    if (!id) return undefined;
+    const intent = this.options.ledger().readIntent(id);
+    return nativeIntent(intent) &&
+      automationSteps(intent) !== undefined &&
+      !intent.personTakeoverAt &&
+      !['completed', 'failed', 'stopped', 'refused'].includes(intent.state)
+      ? intent
+      : undefined;
   }
 
   /**
-   * #5869: whether a stepped run's Session may no longer be given the run's
-   * next turn, because its approval posture or its confinement is not what
-   * the first turn was placed under. Fails closed: a stepped run with no
-   * captured posture, or a Session whose posture cannot be read, counts as
-   * changed. Never true for an action without steps, or before the capture.
+   * #5869: every start and turn of a stepped run's Session passes here with
+   * the values its engine is about to run under, as the approval resolution
+   * settled them, before the provider is started or sent anything.
    *
-   * Compared from durable state only (`sessionApprovalStanding`), so a
-   * restart changes nothing: the confinement; and the recorded decision,
-   * where a decision recorded since the capture counts as unchanged only
-   * when it names exactly the captured level.
+   * The run's first turn records them, once. Every later start, respawn and
+   * turn is compared with that record: the mode handed to the engine (or
+   * the absence of one) and the confinement. Any difference fails the run
+   * `step_posture_changed` and refuses that start or turn, and so does a
+   * turn whose engine this process has resolved no start for, because what
+   * it runs under cannot be established. Nothing is repaired: the run ends.
+   *
+   * Only the run's own work is judged (`queued` or `running`). While the run
+   * waits, a start is somebody else's, and the next step's turn is compared
+   * when it comes.
    */
-  private postureChanged(intent: AutomationActionIntent): boolean {
-    if (!nativeIntent(intent) || !automationSteps(intent)) return false;
-    if (!intent.firstTurnId && !intent.posture) return false;
-    const captured = intent.posture;
-    if (!captured || !intent.sessionId) return true;
+  private admitPosture(
+    effective: EffectiveApprovalPosture,
+  ): { allowed: true } | { allowed: false; reason: string } {
+    let intent: NativeAutomationIntent | undefined;
     try {
-      const standing = this.options.orchestration.sessionApprovalStanding(
-        intent.sessionId,
-      );
-      if (standing.confinement !== captured.confinement) return true;
-      if (standing.decision?.sequence === captured.decisionSequence)
-        return false;
-      return standing.decision?.approvalMode !== captured.approvalMode;
+      intent = this.steppedRunOf(effective.threadId);
     } catch {
-      return true;
+      // Whose Session this is cannot be read. A turn is refused, as turn
+      // admission refuses it; an engine start alone sends nothing, and a
+      // Task's first start comes before its intent names the Session.
+      return effective.phase === 'turn'
+        ? { allowed: false, reason: 'Automation authority is unavailable.' }
+        : { allowed: true };
+    }
+    if (!intent || (intent.state !== 'queued' && intent.state !== 'running'))
+      return { allowed: true };
+    const refused = {
+      allowed: false as const,
+      reason: `${STEP_POSTURE_MESSAGE} Nothing was sent.`,
+    };
+    const recorded = intent.posture;
+    if (!recorded) {
+      // A run with a first turn and no record is from before the record
+      // existed: what it started under is not known.
+      if (intent.firstTurnId || !effective.established) {
+        this.failStep(intent, STEP_POSTURE_REASON, STEP_POSTURE_MESSAGE);
+        return refused;
+      }
+      // The engine's start is settled before the first turn; the turn's own
+      // values are what the run records.
+      if (effective.phase !== 'turn') return { allowed: true };
+      try {
+        this.options.ledger().updateIntent(
+          intent.intentId,
+          {
+            posture: {
+              ...(effective.approvalMode &&
+              effective.approvalMode !== 'connection-default'
+                ? { approvalMode: effective.approvalMode }
+                : {}),
+              confinement: effective.confinement,
+            },
+          },
+          Date.now(),
+        );
+      } catch {
+        return {
+          allowed: false,
+          reason: 'Automation authority is unavailable.',
+        };
+      }
+      return { allowed: true };
+    }
+    if (
+      effective.established &&
+      effective.approvalMode === recorded.approvalMode &&
+      effective.confinement === recorded.confinement
+    )
+      return { allowed: true };
+    this.failStep(intent, STEP_POSTURE_REASON, STEP_POSTURE_MESSAGE);
+    return refused;
+  }
+
+  /**
+   * #5869: the approval mode a stepped run's own start carried (what its
+   * rule states; none when the rule leaves approval to the Agent), for a
+   * respawn or recovery of that Session's engine, which is rebuilt without
+   * it. It is the same start input again, read from the retained action,
+   * never from what was recorded at the first turn; `admitPosture` then
+   * compares what that start resolves to. Only while the run's own work
+   * needs the engine.
+   */
+  private startApprovalMode(threadId: string): 'ask' | 'auto' | undefined {
+    const intent = this.steppedRunOf(threadId);
+    if (!intent || (intent.state !== 'queued' && intent.state !== 'running'))
+      return undefined;
+    const stated = intent.action.approvalMode ?? 'ask';
+    return stated === 'connection-default' ? undefined : stated;
+  }
+
+  /**
+   * #5869: an approval answered "for this session" on a stepped run's
+   * Session applies to that one request. The run's later steps therefore
+   * start with no permission a person gave during an earlier step.
+   */
+  private sessionGrantPolicy(threadId: string): 'request-only' | undefined {
+    return this.steppedRunOf(threadId) ? 'request-only' : undefined;
+  }
+
+  /** Whether the run's Session is still its conversation's current one. */
+  private sessionCurrent(intent: AutomationActionIntent): boolean {
+    return (
+      !!intent.conversationId &&
+      !!intent.sessionId &&
+      this.options.orchestration.currentConversationSessionId(
+        intent.conversationId,
+      ) === intent.sessionId
+    );
+  }
+
+  /**
+   * #5869: the checks a stepped run's turn passes at provider handoff, after
+   * placement: its Session is still the conversation's current one, and a
+   * later step's turn starts with no permission that outlives a request.
+   * Returns why the turn is refused, having failed the run with that
+   * reason; undefined when it may be sent.
+   */
+  private stepTurnRefusal(intent: AutomationActionIntent): string | undefined {
+    if (!automationSteps(intent) || !intent.sessionId) return undefined;
+    if (!this.sessionCurrent(intent)) {
+      this.failStep(
+        intent,
+        STEP_SESSION_ENDED_REASON,
+        STEP_SESSION_ENDED_MESSAGE,
+      );
+      return `${STEP_SESSION_ENDED_MESSAGE} Nothing was sent.`;
+    }
+    // `queued` is a step whose own turn has not started yet.
+    if (
+      (intent.stepIndex ?? 0) > 0 &&
+      intent.state === 'queued' &&
+      this.options.orchestration.sessionHoldsStandingGrants(intent.sessionId)
+    ) {
+      this.failStep(intent, STEP_GRANTS_REASON, STEP_GRANTS_MESSAGE);
+      return `${STEP_GRANTS_MESSAGE} Nothing was sent.`;
+    }
+    return undefined;
+  }
+
+  /**
+   * #5869: whether nothing of the run is running or queued in its Session,
+   * from durable facts: every turn the Session's event log started has
+   * ended, and neither the step's inbox entry nor an amendment notice is
+   * still to be sent. The in-memory turn state is read as well and can only
+   * say "not quiet".
+   */
+  private sessionQuiescent(intent: AutomationActionIntent): boolean {
+    const { sessionId, conversationId } = intent;
+    const inbox = this.options.inbox();
+    if (!sessionId || !conversationId || !inbox) return false;
+    if (this.options.orchestration.hasActiveTurn(sessionId)) return false;
+    const open = new Set<string>();
+    for (const { payload } of this.options.eventStore.listEvents(sessionId)) {
+      if (!payload.turnId) continue;
+      if (payload.method === 'turn.started') open.add(payload.turnId);
+      else if (canonicalTerminalOutcome(payload) !== undefined)
+        open.delete(payload.turnId);
+    }
+    if (open.size > 0) return false;
+    const amendments = intent.amendments?.length ?? 0;
+    return [
+      stepTurnKey(intent.intentId, intent.stepIndex ?? 0),
+      ...(amendments > 0
+        ? [amendmentTurnKey(intent.intentId, amendments)]
+        : []),
+    ].every((key) => {
+      const state = inbox.entry(conversationId, key)?.state;
+      return state !== 'queued' && state !== 'sending';
+    });
+  }
+
+  /**
+   * #5869: a stepped run whose handoff has an unknown outcome stays
+   * `indeterminate`, and is never replayed, but it stops holding an
+   * execution slot once its Session is quiet and has been for
+   * {@link INDETERMINATE_QUIET_MS}. Nothing can start under the run after
+   * that: an `indeterminate` run admits no automation turn.
+   */
+  private releaseQuietSlot(intentId: string): void {
+    const ledger = this.options.ledger();
+    const intent = ledger.readIntent(intentId);
+    if (
+      !nativeIntent(intent) ||
+      !automationSteps(intent) ||
+      intent.state !== 'indeterminate' ||
+      intent.slotReleasedAt ||
+      Date.now() - intent.updatedAt < INDETERMINATE_QUIET_MS ||
+      !this.sessionQuiescent(intent)
+    )
+      return;
+    if (!ledger.releaseIndeterminateSlot(intent.intentId, Date.now())) return;
+    this.releaseKnown(intent.intentId);
+    this.options.logger.warn(
+      'Automation run with an unknown outcome no longer holds a slot; it stays unreplayed',
+      { intentId: intent.intentId },
+    );
+  }
+
+  /**
+   * #5869: closes every open question an automation run wrote that is not
+   * its run's open wait any more: the run settled, moved on, or is gone.
+   * Settling a run never waits for this; it is retried here on every tick
+   * until Task memory takes it. A question whose wait has a recorded answer
+   * is answered with the choice's label, as the person who chose; any other
+   * is retired with why the run ended.
+   */
+  private sweepStepQuestions(): void {
+    try {
+      const memory = this.options.eventStore.taskMemoryStore();
+      for (const open of memory.listOpenAutomationQuestions()) {
+        const mark = open.record.automation;
+        if (!mark) continue;
+        try {
+          const intent = this.options.ledger().readIntent(mark.runId);
+          if (intent?.state === 'waiting' && intent.wait?.id === mark.waitId)
+            continue;
+          const answer = intent?.stepAnswers?.find(
+            (entry) => entry.waitId === mark.waitId,
+          );
+          const choice =
+            intent &&
+            answer &&
+            automationStepChoice(intent, answer.stepIndex, answer.choiceId);
+          const written = memory.writeAutomationQuestion({
+            projectId: open.projectId,
+            taskId: open.incarnation.taskId,
+            taskCreatedAt: open.incarnation.taskCreatedAt,
+            author:
+              answer && choice
+                ? { kind: 'person', principalId: answer.principalId }
+                : open.record.author,
+            key: open.record.key,
+            mark,
+            write:
+              answer && choice
+                ? { action: 'answer', text: choice.label }
+                : {
+                    action: 'retire',
+                    reason:
+                      intent?.revocation?.message ??
+                      STEP_END_MESSAGES[intent?.reason ?? ''] ??
+                      STEP_ENDED_MESSAGE,
+                  },
+          });
+          if (written.kind !== 'recorded')
+            throw new Error(`Task memory answered ${written.kind}`);
+          this.questionsNotClosed.delete(open.record.key);
+        } catch (error) {
+          // Once per question, not once per tick.
+          if (!this.questionsNotClosed.has(open.record.key))
+            this.options.logger.warn(
+              'Automation step question is still open; closing it is retried',
+              {
+                intentId: mark.runId,
+                error: error instanceof Error ? error.message : 'unknown',
+              },
+            );
+          this.questionsNotClosed.add(open.record.key);
+        }
+      }
+    } catch (error) {
+      this.options.logger.warn('Automation step questions could not be read', {
+        error: error instanceof Error ? error.message : 'unknown',
+      });
     }
   }
 
@@ -2051,35 +2352,7 @@ class AutomationActionsRuntime implements AutomationActions {
       if (!question || question.record) return;
       // The run has one question slot. An earlier wait's question that is
       // still open (its answer could not be written then) is closed first.
-      for (const { record } of question.memory.listOpenQuestions({
-        taskId: question.task.id,
-        taskCreatedAt: question.task.createdAt,
-      })) {
-        const mark = record.automation;
-        if (mark?.runId !== intent.intentId || mark.waitId === wait.id)
-          continue;
-        const answer = intent.stepAnswers?.find(
-          (entry) => entry.waitId === mark.waitId,
-        );
-        const choice =
-          answer &&
-          automationStepChoice(intent, answer.stepIndex, answer.choiceId);
-        question.memory.writeAutomationQuestion({
-          projectId: question.task.projectId,
-          taskId: question.task.id,
-          taskCreatedAt: question.task.createdAt,
-          author:
-            answer && choice
-              ? { kind: 'person', principalId: answer.principalId }
-              : question.session,
-          key: record.key,
-          mark,
-          write:
-            answer && choice
-              ? { action: 'answer', text: choice.label }
-              : { action: 'retire', reason: 'The run moved on.' },
-        });
-      }
+      this.sweepStepQuestions();
       const written = question.write(question.session, { text: ask.question });
       if (written.kind !== 'recorded')
         this.options.logger.warn('Automation step question was not written', {
@@ -2147,9 +2420,10 @@ class AutomationActionsRuntime implements AutomationActions {
   }
 
   /**
-   * Ends a waiting run. The question is closed first: a run that has ended
-   * never leaves one open, and a pass that could not close it ends nothing
-   * and is repeated on the next tick.
+   * Ends a waiting run. The ledger settles it whatever Task memory does:
+   * closing the question is tried here, and when that fails the run is
+   * settled all the same and `sweepStepQuestions` closes the question on a
+   * later tick.
    */
   private async endWaiting(
     intent: AutomationActionIntent,
@@ -2162,7 +2436,7 @@ class AutomationActionsRuntime implements AutomationActions {
     }>,
   ): Promise<void> {
     const ledger = this.options.ledger();
-    if (!this.retireStepQuestion(intent, end.message)) return;
+    this.retireStepQuestion(intent, end.message);
     if (
       !ledger.endStepWait(
         intent.intentId,
@@ -2221,20 +2495,24 @@ class AutomationActionsRuntime implements AutomationActions {
     }
     // An amendment adopted just now changes the action, never the wait.
     intent = ledger.readIntent(intent.intentId) ?? intent;
+    // The ceiling counts from when the wait opened, whatever happened since:
+    // an answer that could not be acted on (no free slot) does not stop it.
+    if (
+      Date.now() - Date.parse(wait.openedAt) >=
+      AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
+    ) {
+      await this.endWaiting(intent, {
+        state: 'failed',
+        reason: STEP_WAIT_CEILING_REASON,
+        message: wait.answer
+          ? STEP_WAIT_HELD_MESSAGE
+          : STEP_WAIT_CEILING_MESSAGE,
+        blocked: true,
+      });
+      return;
+    }
     const answer = wait.answer;
     if (!answer) {
-      if (
-        Date.now() - Date.parse(wait.openedAt) >=
-        AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
-      ) {
-        await this.endWaiting(intent, {
-          state: 'failed',
-          reason: STEP_WAIT_CEILING_REASON,
-          message: STEP_WAIT_CEILING_MESSAGE,
-          blocked: true,
-        });
-        return;
-      }
       // The crash point between recording the wait and writing its question.
       this.openStepQuestion(intent);
       return;
@@ -2242,19 +2520,6 @@ class AutomationActionsRuntime implements AutomationActions {
     const continues =
       automationStepChoice(intent, wait.stepIndex, answer.choiceId)?.next ===
       'continue';
-    // The Session may run the next step only under the approval posture and
-    // confinement the run started with. Changed while it waited: the step
-    // is not placed and nothing is restored; the run fails and says why.
-    // The recorded choice settles with it.
-    if (continues && this.postureChanged(intent)) {
-      await this.endWaiting(intent, {
-        state: 'failed',
-        reason: STEP_POSTURE_REASON,
-        message: STEP_POSTURE_MESSAGE,
-        blocked: true,
-      });
-      return;
-    }
     this.answerStepQuestion(intent);
     if (!continues) {
       await this.endWaiting(intent, {
@@ -2264,18 +2529,28 @@ class AutomationActionsRuntime implements AutomationActions {
       });
       return;
     }
-    // A step never continues in a successor Session.
+    // A step never continues in a successor Session. The same is checked
+    // again when the step's entry is placed and when its turn is handed to
+    // the provider.
+    if (!intent.sessionId || !this.sessionCurrent(intent)) {
+      await this.endWaiting(intent, {
+        state: 'failed',
+        reason: STEP_SESSION_ENDED_REASON,
+        message: STEP_SESSION_ENDED_MESSAGE,
+        blocked: true,
+      });
+      return;
+    }
+    // A later step starts with no permission that outlives a request. One
+    // the Session holds now was given while an earlier step ran or while
+    // the run waited; nothing is taken back, the run ends.
     if (
-      !intent.conversationId ||
-      !intent.sessionId ||
-      this.options.orchestration.currentConversationSessionId(
-        intent.conversationId,
-      ) !== intent.sessionId
+      this.options.orchestration.sessionHoldsStandingGrants(intent.sessionId)
     ) {
       await this.endWaiting(intent, {
         state: 'failed',
-        reason: STEP_SESSION_REPLACED_REASON,
-        message: STEP_SESSION_REPLACED_MESSAGE,
+        reason: STEP_GRANTS_REASON,
+        message: STEP_GRANTS_MESSAGE,
         blocked: true,
       });
       return;
@@ -2406,6 +2681,7 @@ class AutomationActionsRuntime implements AutomationActions {
 
   close(): void {
     this.closed = true;
+    for (const unregister of this.unregister.splice(0)) unregister();
     for (const controller of this.active.values()) controller.abort();
     this.active.clear();
     this.sessionIntents.clear();

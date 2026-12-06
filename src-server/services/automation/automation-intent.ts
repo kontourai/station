@@ -533,6 +533,10 @@ export function decodeAutomationActionIntent(
       throw new Error('Invalid Automation execution binding');
   const progress = decodeStepProgress(value, mandate, isoText);
   const posture = decodeRunPosture(value.posture);
+  if (value.slotReleasedAt !== undefined && !isoText(value.slotReleasedAt))
+    throw new Error('Invalid Automation slot release');
+  const slotReleasedAt =
+    typeof value.slotReleasedAt === 'string' ? value.slotReleasedAt : undefined;
   if (
     value.taskCreatedAt !== undefined &&
     (typeof value.taskCreatedAt !== 'string' ||
@@ -594,6 +598,7 @@ export function decodeAutomationActionIntent(
       ? { firstTurnId: value.firstTurnId }
       : {}),
     ...(posture ? { posture } : {}),
+    ...(slotReleasedAt ? { slotReleasedAt } : {}),
     ...progress,
   };
 }
@@ -607,26 +612,18 @@ function decodeRunPosture(input: unknown): AutomationRunPosture | undefined {
   const raw = input as Record<string, unknown>;
   if (
     Object.keys(raw).some(
-      (key) =>
-        !['approvalMode', 'decisionSequence', 'confinement'].includes(key),
+      (key) => !['approvalMode', 'confinement'].includes(key),
     ) ||
     (raw.confinement !== 'workspace' && raw.confinement !== 'host') ||
     (raw.approvalMode !== undefined &&
       raw.approvalMode !== 'ask' &&
       raw.approvalMode !== 'auto' &&
-      raw.approvalMode !== 'never') ||
-    (raw.decisionSequence !== undefined &&
-      (typeof raw.decisionSequence !== 'number' ||
-        !Number.isSafeInteger(raw.decisionSequence) ||
-        raw.decisionSequence < 0))
+      raw.approvalMode !== 'never')
   )
     throw invalid();
   return {
     ...(raw.approvalMode !== undefined
       ? { approvalMode: raw.approvalMode }
-      : {}),
-    ...(raw.decisionSequence !== undefined
-      ? { decisionSequence: raw.decisionSequence }
       : {}),
     confinement: raw.confinement,
   };

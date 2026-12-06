@@ -323,7 +323,9 @@ export class IsolatedRepairController {
       }
       if (!this.options.enabled()) return;
       const ledger = this.options.ledger();
-      for (const intent of ledger.listActionIntents()) {
+      for (const intent of ledger.listActionIntents({
+        actionKind: 'isolated-repair',
+      })) {
         if (
           !repairIntent(intent) ||
           intent.state !== 'pending' ||

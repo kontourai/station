@@ -404,11 +404,18 @@ export interface AutomationActionIntent {
    */
   stepAnswers?: readonly AutomationStepAnswer[];
   /**
-   * The approval posture and confinement the run's Session had when its
-   * first turn was placed (#5869), written once with the first turn. A
-   * later step is placed only while the Session's posture still equals it.
+   * What the run's engine was actually started and sent with at the run's
+   * first turn (#5869), written once. Every later start, respawn and send
+   * of the run's Session is compared with it before anything reaches the
+   * provider.
    */
   posture?: AutomationRunPosture;
+  /**
+   * Set once on an `indeterminate` run whose Session is quiescent: it no
+   * longer holds an execution slot. The run stays `indeterminate` and is
+   * never replayed.
+   */
+  slotReleasedAt?: string;
 }
 
 /** A person's recorded choice at one step's question (#5869). */
@@ -439,16 +446,14 @@ export type AutomationStepWait = Readonly<{
 }>;
 
 /**
- * What a stepped run's Session was allowed when its first turn was placed
- * (#5869). `approvalMode` is the effective level Station decided (absent
- * while the engine's own settings decide); `decisionSequence` is the
- * conversation's recorded approval decision in force then, absent when
- * there was none; `confinement` is whether the Session ran inside its
- * workspace or with full access.
+ * The effective values a stepped run's engine ran under at its first turn
+ * (#5869): the approval mode handed to the provider (absent while the
+ * engine's own settings decide) and the confinement. These are the resolved
+ * values the adapter received, not what the rule declared or which decision
+ * was recorded.
  */
 export type AutomationRunPosture = Readonly<{
   approvalMode?: 'ask' | 'auto' | 'never';
-  decisionSequence?: number;
   confinement: 'workspace' | 'host';
 }>;
 

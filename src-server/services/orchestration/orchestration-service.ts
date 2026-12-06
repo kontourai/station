@@ -425,6 +425,7 @@ import {
   ApprovalPosture,
   type ApprovalPostureDecision,
   approvalKnobSupported,
+  type EffectiveApprovalPosture,
 } from './approval-posture.js';
 import {
   type AdoptionConfinement,
@@ -1694,6 +1695,37 @@ function peerDelegationLifecyclePath(
  * intentionally opt-in: ordinary Tasks and interactive Sessions have no
  * registered observer and retain their existing command path.
  */
+/**
+ * #5869: server-only observer of what each start and turn is about to run
+ * under (`EffectiveApprovalPosture`), called after the values are settled
+ * and before the provider is started or sent anything. A refusal stops that
+ * start or turn. Opt-in, like the turn admission: with no observer the path
+ * is unchanged.
+ */
+export type OrchestrationPostureAdmission = (
+  effective: EffectiveApprovalPosture,
+) => { allowed: true } | { allowed: false; reason: string };
+
+/**
+ * #5869: server-only policy for an approval answered "for this session".
+ * `request-only` applies the answer to that one request: no adapter and no
+ * Station record keeps a grant from it.
+ */
+export type OrchestrationSessionGrantPolicy = (
+  threadId: string,
+) => 'request-only' | undefined;
+
+/**
+ * #5869: server-only source of the approval mode a Session's own start
+ * carried, for a respawn or recovery of its engine, which otherwise rebuilds
+ * the start without it. Read only when the respawn carries no mode. It is
+ * the start's input again, not a decision: a recorded decision still wins,
+ * and the result passes `OrchestrationPostureAdmission` like any start.
+ */
+export type OrchestrationStartApprovalCarrier = (
+  threadId: string,
+) => ApprovalMode | undefined;
+
 export type OrchestrationTurnAdmission = (input: {
   threadId: string;
   /**
@@ -3341,6 +3373,11 @@ export class OrchestrationService {
   /** Threads whose missing configuration has already been logged for monitoring. */
   private readonly monitoringUnconfiguredThreads = new Set<string>();
   private readonly turnAdmissions = new Set<OrchestrationTurnAdmission>();
+  private readonly postureAdmissions = new Set<OrchestrationPostureAdmission>();
+  private readonly sessionGrantPolicies =
+    new Set<OrchestrationSessionGrantPolicy>();
+  private readonly startApprovalCarriers =
+    new Set<OrchestrationStartApprovalCarrier>();
   private started = false;
   /**
    * #2540: threads whose engine this service is parking. Their engine's
@@ -3524,6 +3561,12 @@ export class OrchestrationService {
               ?.payload as { metadata?: Record<string, unknown> } | undefined
           )?.metadata?.[STATION_CONFINEMENT_RECORD_METADATA_KEY],
         ),
+      admitEffective: (effective) => {
+        for (const admission of this.postureAdmissions) {
+          const result = admission(effective);
+          if (!result.allowed) throw new Error(result.reason);
+        }
+      },
     });
     this.nativeOutputDeclarations = createNativeOutputDeclarationOperation({
       authority: this.nativeOutputGrants,
@@ -10731,6 +10774,61 @@ export class OrchestrationService {
     return () => this.turnAdmissions.delete(admission);
   }
 
+  /** Register an observer of every start's and turn's effective posture. */
+  registerPostureAdmission(
+    admission: OrchestrationPostureAdmission,
+  ): () => void {
+    this.postureAdmissions.add(admission);
+    return () => this.postureAdmissions.delete(admission);
+  }
+
+  /** Register a source of the approval mode a Session's start carried. */
+  registerStartApprovalCarrier(
+    carrier: OrchestrationStartApprovalCarrier,
+  ): () => void {
+    this.startApprovalCarriers.add(carrier);
+    return () => this.startApprovalCarriers.delete(carrier);
+  }
+
+  /** Register a policy for approvals answered "for this session". */
+  registerSessionGrantPolicy(
+    policy: OrchestrationSessionGrantPolicy,
+  ): () => void {
+    this.sessionGrantPolicies.add(policy);
+    return () => this.sessionGrantPolicies.delete(policy);
+  }
+
+  /**
+   * #5869: whether an answer "for this session" on `threadId` is applied to
+   * that one request only. A policy that cannot decide (it throws) is read
+   * as `request-only`: the narrower answer.
+   */
+  private sessionGrantsRequestOnly(threadId: string): boolean {
+    for (const policy of this.sessionGrantPolicies) {
+      try {
+        if (policy(threadId) === 'request-only') return true;
+      } catch {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * #5869: whether `threadId` holds a permission that outlives the request
+   * that gave it: Station's own session-wide server-log grant, or anything
+   * its engine adapter reports keeping (`holdsStandingSessionGrants`, which
+   * includes what the engine itself remembers). Reads only.
+   */
+  sessionHoldsStandingGrants(threadId: string): boolean {
+    return (
+      this.serverLogReadGrants.has(threadId) ||
+      this.sessionAdapters
+        .get(threadId)
+        ?.holdsStandingSessionGrants?.(threadId) === true
+    );
+  }
+
   private assertTurnAdmitted(
     threadId: string,
     dispatchOrigin?: TurnDispatchOrigin,
@@ -13491,7 +13589,10 @@ export class OrchestrationService {
                 'request_verification_unavailable',
                 'Station could not record the server log decision.',
               );
-            if (command.decision === 'acceptForSession')
+            if (
+              command.decision === 'acceptForSession' &&
+              !this.sessionGrantsRequestOnly(command.threadId)
+            )
               this.serverLogReadGrants.add(command.threadId);
             this.persistReceipt(receipt);
             return { receipt, result: undefined };
@@ -13725,6 +13826,14 @@ export class OrchestrationService {
           const requestedScope = allElsewhere
             ? undefined
             : command.sessionGrantScope;
+          // #5869: on a Session whose policy says so (a stepped automation
+          // run's), a session answer is for this one request. It is narrowed
+          // here, before the adapter hears it and before the edit-mode
+          // answer could record Auto, so no adapter and no Station record
+          // keeps a grant a later step would inherit.
+          const requestOnly =
+            command.decision === 'acceptForSession' &&
+            this.sessionGrantsRequestOnly(command.threadId);
           const editModeAnswer = this.isEditModeSessionAnswer(
             allElsewhere
               ? {
@@ -13736,7 +13845,8 @@ export class OrchestrationService {
             adapter.provider,
           )
             ? context?.approvalModeAuthority === true &&
-              !managedCeilingRefuses('auto')
+              !managedCeilingRefuses('auto') &&
+              !requestOnly
               ? { standing: this.approvalPosture.decision(command.threadId) }
               : 'downgrade'
             : undefined;
@@ -13749,7 +13859,7 @@ export class OrchestrationService {
             command.sessionGrantScope === 'rule' &&
             !adapter.metadata.sessionGrantScopes?.includes('rule');
           const decision =
-            editModeAnswer === 'downgrade' || ruleElsewhere
+            editModeAnswer === 'downgrade' || ruleElsewhere || requestOnly
               ? 'accept'
               : command.decision;
           // #2344: an adapter that records the decision itself (the Station
@@ -17653,37 +17763,6 @@ export class OrchestrationService {
   }
 
   /**
-   * #5869: what `threadId`'s next turn would be allowed, from durable state
-   * only, exactly as that turn reads it: the conversation's recorded
-   * approval decision (`ApprovalPosture.decision`, which wins over anything
-   * a turn carries), and the confinement that stands
-   * (`ApprovalPosture.standingConfinement` over the start stamp). Reads
-   * only; survives a restart. A stepped automation compares it with what it
-   * captured at its first turn, so nothing recorded while the run waited
-   * for a person can change what its next step runs under.
-   */
-  sessionApprovalStanding(threadId: string): {
-    decision?: { approvalMode: ApprovalMode; sequence: number };
-    confinement: StationConfinement;
-  } {
-    const decision = this.approvalPosture.decision(threadId);
-    return {
-      ...(decision
-        ? {
-            decision: {
-              approvalMode: decision.approvalMode,
-              sequence: decision.sequence,
-            },
-          }
-        : {}),
-      confinement: this.approvalPosture.standingConfinement(
-        threadId,
-        this.readStartConfinementStamp(threadId),
-      ),
-    };
-  }
-
-  /**
    * #2898: whether `threadId`'s engine last ran a turn unconfined (`host`)
    * while `workspace` applies now: a NARROWING, such as a host stamp whose
    * device grantor lost `approval:full-access`. The turn's confinement is
@@ -17858,6 +17937,19 @@ export class OrchestrationService {
     const inheritedApproval = this.readDelegationApprovalDefaultStamp(
       input.threadId,
     );
+    // #5869: a respawn that carries no mode is given the one its Session's
+    // own start carried, where a registered carrier holds it. A carrier that
+    // cannot answer leaves the respawn as it was built.
+    let carried: ApprovalMode | undefined;
+    if (input.modelOptions?.approvalMode === undefined)
+      for (const carrier of this.startApprovalCarriers) {
+        try {
+          carried = carrier(input.threadId);
+        } catch {
+          carried = undefined;
+        }
+        if (carried) break;
+      }
     const modelOptions = await this.approvalPosture.resolve({
       threadId: input.threadId,
       provider,
@@ -17873,7 +17965,9 @@ export class OrchestrationService {
       ...(typeof input.metadata?.agentSlug === 'string'
         ? { agentSlug: input.metadata.agentSlug }
         : {}),
-      modelOptions: input.modelOptions,
+      modelOptions: carried
+        ? { ...input.modelOptions, approvalMode: carried }
+        : input.modelOptions,
       confinement,
     });
     const {

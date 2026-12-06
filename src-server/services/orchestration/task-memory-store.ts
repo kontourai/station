@@ -242,6 +242,17 @@ export interface TaskMemoryStore {
   writeAutomationQuestion(
     input: AutomationQuestionWrite,
   ): TaskRecordWriteResult;
+  /**
+   * #5869: open questions that automation runs wrote, across Tasks, oldest
+   * first, at most `limit`. The automation runtime reads it to close a
+   * question whose run has settled or moved on, separately from settling
+   * the run.
+   */
+  listOpenAutomationQuestions(limit?: number): {
+    projectId: string;
+    incarnation: TaskMemoryIncarnation;
+    record: TaskMemoryRecord;
+  }[];
   /** The newest version of every key, in the order keys were first set. */
   listRecords(input: TaskMemoryIncarnation): TaskMemoryRecord[];
   /** Every version of one record, oldest first. */
@@ -987,6 +998,32 @@ export function createSqliteTaskMemoryStore(
         runId: input.mark.runId,
         waitId: input.mark.waitId,
       });
+    },
+
+    listOpenAutomationQuestions(limit = 256) {
+      const bound = Math.min(256, Math.max(1, Math.trunc(limit)));
+      return (
+        db
+          .prepare(
+            `SELECT ${RECORD_COLUMNS}, v.task_created_at, v.project_id
+               FROM task_record_versions v
+              WHERE v.kind = 'question' AND v.state = 'open'
+                AND ${IS_CURRENT_VERSION}
+                AND EXISTS (SELECT 1 ${AUTOMATION_MARK_OF_V})
+              ORDER BY v.created_at, v.task_id, v.ordinal LIMIT ?`,
+          )
+          .all(bound) as (RecordRow & {
+          task_created_at: string;
+          project_id: string;
+        })[]
+      ).map((row) => ({
+        projectId: row.project_id,
+        incarnation: {
+          taskId: row.task_id,
+          taskCreatedAt: row.task_created_at,
+        },
+        record: recordFromRow(row),
+      }));
     },
 
     listRecords,
