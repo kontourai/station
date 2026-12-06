@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { htmlReplyReference } from '@kontourai/station-shared/html-reply-document';
@@ -22,7 +23,7 @@ import { EventBus } from '../orchestration/event-bus.js';
 import { EventStore } from '../orchestration/event-store.js';
 import { OrchestrationService } from '../orchestration/orchestration-service.js';
 
-const makeTempDir = trackTempDirs();
+const makeTempDir = trackTempDirs({ base: homedir() });
 test('MCP html_render publishes into the EventStore, reopens with its transcript reference, and deletes with its session', async () => {
   const root = makeTempDir('html-mcp-persistence-');
   const file = join(root, 'events.sqlite');
