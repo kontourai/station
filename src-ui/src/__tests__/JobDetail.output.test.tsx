@@ -86,7 +86,11 @@ function outputButton(runId: string) {
 
 const download = () => screen.getByRole('button', { name: 'Download' });
 
-beforeEach(() => fetchOutput.mockReset());
+// A block body: a returned function would be run as this hook's teardown, and
+// the mock returns a pending promise.
+beforeEach(() => {
+  fetchOutput.mockReset();
+});
 afterEach(cleanup);
 
 describe('run output', () => {
