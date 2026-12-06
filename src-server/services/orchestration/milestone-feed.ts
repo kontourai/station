@@ -806,8 +806,9 @@ export function scheduledRunMilestones(scheduler: {
 
 /**
  * Runs the feed with its Feature Preview. `sync` turns the feed on or off to
- * match the preview: it is called when the preview changes and before every
- * read, so a change made any other way is caught by the next request.
+ * match the preview: it is called when the preview changes, before every
+ * read and at every moment a subscribed source reports, so a change made any
+ * other way is caught by the next request or the next moment.
  *
  * On: the feed starts empty and every source subscribes. Off: every source
  * unsubscribes, the feed drops everything and every waiting reader ends, so
@@ -828,8 +829,14 @@ export function runMilestoneFeed(
 } {
   const sources: MilestoneSource[] = [];
   const stops: (() => void)[] = [];
+  /**
+   * A source's way in. It asks the preview again at every moment, so a change
+   * nobody announced still keeps the moment out, and it publishes only into
+   * the run of the feed it was subscribed in.
+   */
   const fenced = (generation: number) => (fact: MilestoneFact) => {
     try {
+      sync();
       if (feed.active && feed.generation === generation) feed.publish(fact);
     } catch {
       // The feed's failure is never its publisher's.
@@ -866,8 +873,10 @@ export function runMilestoneFeed(
   };
   return {
     sync,
-    // Off, this returns at once: nothing is read, not even the preview.
-    record: (fact) => fenced(feed.generation)(fact),
+    record: (fact) => {
+      // Off, this returns at once: nothing is read, not even the preview.
+      if (feed.active) fenced(feed.generation)(fact);
+    },
     addSource: (source) => {
       sources.push(source);
       if (feed.active) subscribe(source);

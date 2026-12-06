@@ -16,6 +16,7 @@
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import type { Milestone } from '@kontourai/station-contracts/milestone-feed';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   MilestoneFeedUnsupportedError,
   readMilestones,
@@ -66,6 +67,13 @@ const SESSIONS = [
 ];
 const HOST = new Set(['in-viewable-host']);
 const TURN = (n: number) => `turn:${String(n).padStart(64, '0')}`;
+/** A scheduled job as the scheduler lists it. */
+const JOB: SchedulerJob = {
+  name: 'nightly',
+  provider: 'built-in',
+  prompt: 'p',
+  enabled: true,
+};
 
 /** As in production: only the deployment account (Dana) is held to memberships. */
 const personMayView = (userId: string, projectId: string) =>
@@ -455,7 +463,7 @@ describe('a conversation the reader cannot read as a whole', () => {
       sessionId: 'global',
       conversationId: 'conversation-of-global',
       runId: 'run-1',
-      run: { job: { name: 'j', provider: 'built-in', prompt: 'p' } },
+      run: { job: JOB },
     });
     expect((await read(h.root, PERSON)).body.data.milestones).toEqual([
       {
@@ -477,7 +485,7 @@ describe('a scheduled run is held to the scheduler’s own read rule as well', (
     conversationId: `conversation-of-${sessionId}`,
     runId,
     run: {
-      job: { name: 'nightly', provider: 'built-in', prompt: 'p' },
+      job: JOB,
       jobId: 'job-1',
       runTarget: {
         kind: 'conversation',
@@ -616,7 +624,9 @@ describe('authority is the request’s as it stands at delivery', () => {
     while (Date.now() < deadline) {
       const chunk = await Promise.race([
         reader.read(),
-        new Promise<undefined>((resolve) => setTimeout(resolve, 300)),
+        new Promise<undefined>((resolve) =>
+          setTimeout(() => resolve(undefined), 300),
+        ),
       ]);
       if (!chunk || chunk.done) break;
       rest += decoder.decode(chunk.value);

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest';
+import { nativeStationControlToolCatalog } from '../../runtime/mcp/station-control-native-tools.js';
 import {
   createSelectedStationControlMcpServer,
   offerStationControlToolWhen,
@@ -44,6 +45,31 @@ describe('a tool offered only while a condition holds', () => {
     // The condition is read each time a server is built.
     on = true;
     expect(listedForSession()).toContain('list_milestones');
+  });
+
+  test('the native engine’s tool list follows the condition each time a Session’s list is made, not the first time it was read', async () => {
+    let on = false;
+    offerStationControlToolWhen('list_milestones', () => on);
+    const names = async () =>
+      (await nativeStationControlToolCatalog()).map(
+        (tool) => tool.originalName,
+      );
+    // First read with the preview off: the definitions are cached here.
+    const whileOff = await names();
+    expect(whileOff).not.toContain('list_milestones');
+    expect(whileOff).toContain('list_active_work');
+    on = true;
+    const whileOn = await names();
+    expect(whileOn.filter((name) => !whileOff.includes(name))).toEqual([
+      'list_milestones',
+    ]);
+    on = false;
+    expect(await names()).toEqual(whileOff);
+    // A condition that cannot be read withholds its tool.
+    offerStationControlToolWhen('list_milestones', () => {
+      throw new Error('preview state unavailable');
+    });
+    expect(await names()).toEqual(whileOff);
   });
 
   test('the static catalog lists the tool whatever the condition, as read-only', () => {

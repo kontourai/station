@@ -905,6 +905,7 @@ describe('a scheduled run', () => {
     name: 'nightly',
     provider: 'built-in',
     prompt: 'p',
+    enabled: true,
     unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
   };
   const ENTRY: SchedulerLogEntry = {

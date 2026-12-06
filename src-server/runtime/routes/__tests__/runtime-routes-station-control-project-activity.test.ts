@@ -21,6 +21,7 @@
  *    record (another host's, in no Project);
  *  - `carol-p1`: Project 1, owned by another person.
  */
+import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -2533,6 +2534,9 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     };
     const sessionsOf = (milestones: Milestone[] | undefined) =>
       (milestones ?? []).map((milestone) => milestone.sessionId);
+    /** A turn id as Station issues one; an engine's own would not be carried. */
+    const feedTurn = (name: string) =>
+      `turn:${createHash('sha256').update(name).digest('hex')}`;
 
     /**
      * One finished turn in each of these Sessions, an approval in `a-peer`
@@ -2551,7 +2555,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         publishRuntimeEvent({
           threadId,
           method: 'turn.completed',
-          turnId: `${threadId}-feed-turn`,
+          turnId: feedTurn(threadId),
           finishReason: 'stop',
           outputText: WORDS.outputText,
         });
@@ -2566,7 +2570,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       publishRuntimeEvent({
         threadId: 'a-failed',
         method: 'runtime.error',
-        turnId: 'a-failed-feed-turn',
+        turnId: feedTurn('a-failed'),
         severity: 'error',
         message: WORDS.description,
       });
@@ -2592,17 +2596,16 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         'a-failed',
       ]);
       expect(milestones[0]).toEqual({
-        seq: expect.any(Number),
         kind: 'turn.finished',
         sessionId: 'a-peer',
         conversationId: 'a-peer',
         projectId: p1.id,
-        turnId: 'a-peer-feed-turn',
+        turnId: feedTurn('a-peer'),
         occurredAt: expect.any(String),
       });
       expect(milestones.slice(4)).toMatchObject([
         { kind: 'person.needed', requestId: 'feed-request-1' },
-        { kind: 'turn.failed', turnId: 'a-failed-feed-turn' },
+        { kind: 'turn.failed', turnId: feedTurn('a-failed') },
       ]);
       // Ids and times only: none of the events' words, and no trace of
       // Carol's chat.
@@ -2630,7 +2633,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       ]);
       expect(inProject.body.data.milestones[0]).toMatchObject({
         kind: 'turn.finished',
-        turnId: 'a-peer-feed-turn',
+        turnId: feedTurn('a-peer'),
       });
       expect(routeRequests).toContain(
         '/api/orchestration/session-activity/milestones',
@@ -2668,16 +2671,16 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       publishRuntimeEvent({
         threadId: 'a-other-project',
         method: 'turn.completed',
-        turnId: 'a-other-project-feed-turn-2',
+        turnId: feedTurn('a-other-project-2'),
       });
       publishRuntimeEvent({
         threadId: 'a-running',
         method: 'turn.aborted',
-        turnId: 'a-running-feed-turn',
+        turnId: feedTurn('a-running'),
         reason: 'user-stop',
       });
       expect((await waiting).body.data.milestones).toMatchObject([
-        { kind: 'turn.failed', sessionId: 'a-running' },
+        { kind: 'turn.stopped', sessionId: 'a-running' },
       ]);
     });
 
@@ -2780,18 +2783,21 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       // Back on: what was published while it was off is not there, and the
       // reader that was following is told it missed milestones.
       milestoneFeedPreviewOn = true;
+      // This fixture's preview announces no change, so the first request is
+      // what turns the feed back on.
+      expect((await personRequest(PERSON)).body.data.milestones).toEqual([]);
       publishRuntimeEvent({
         threadId: 'a-peer',
         method: 'turn.completed',
-        turnId: 'a-peer-feed-turn-after',
+        turnId: feedTurn('a-peer-after'),
       });
       const after = await personRequest(`${PERSON}?after=${before}`);
       expect(
         (after.body.data.milestones as Milestone[]).map(
           (milestone) => milestone.turnId,
         ),
-      ).toEqual(['a-peer-feed-turn-after']);
-      expect(after.body.data.missed?.reason).toBe('behind');
+      ).toEqual([feedTurn('a-peer-after')]);
+      expect(after.body.data.missed).toEqual({ reason: 'restarted' });
     });
 
     test('the tool is read-only and grouped with Chats', () => {
