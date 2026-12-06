@@ -160,14 +160,14 @@ test('global search opens a historical message from the header and restores its 
       name: 'Search this Station',
       exact: true,
     });
-    const input = search.getByRole('combobox');
+    const input = search.getByRole('combobox', { name: 'Search', exact: true });
     await expect(input).toBeFocused();
     await input.fill(needle);
     const historical = page
       .getByRole('option')
       .filter({ hasText: `Historical A canonical ${needle}` });
     await expect(historical).toBeVisible();
-    const count = await search.getByRole('option').count();
+    const count = await search.getByRole('listbox').getByRole('option').count();
     for (let step = 0; step < count; step++) {
       if ((await historical.getAttribute('aria-selected')) === 'true') break;
       await input.press('ArrowDown');
