@@ -2831,7 +2831,7 @@ and stream permitted state, but cannot mutate resources. Terminals
 additionally require `terminal:operate` (or `terminal:observe` to watch) and a
 device that belongs to the operator; **Standard** includes `terminal:operate`
 along with read and operate. The operator changes an existing Device's
-scope in place with **Paired devices** → the Device → **Change access**, or on
+scope in place with **Devices with access** → the Device → **Change access**, or on
 the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
@@ -2852,7 +2852,7 @@ screen says the same level, and a grant approved as asked is listed as
 either place, removes it for good and says so.
 
 An operator can separately grant **Manage device access** (`access:devices`)
-to an already-paired Device. Its CLI and Paired devices panel can then list,
+to an already-paired Device. Its CLI and Devices with access panel can then list,
 change scopes, revoke and remove revoked records remotely, using that Device's
 own credential. Only the operator may grant or remove `access:devices`; it
 never comes from pairing defaults, legacy `access:manage` or permission to use
@@ -2865,7 +2865,7 @@ devices** panel, the CLI and every approval. A new browser is named from its
 system and browser, for example `Windows · Chrome`. A browser an earlier
 release paired through a sign-in link may still be stored as `Station local UI`
 or `Station local UI (2)`; it keeps that name, and the CLI selects it by that
-name, until someone renames it from **Paired devices**. Starting the Station
+name, until someone renames it from **Devices with access**. Starting the Station
 never changes a stored name.
 
 An operator can separately grant **Approve pairing requests** (`access:approve`).

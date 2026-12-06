@@ -72,15 +72,15 @@ authority.
 
 ## Sign in from a paired browser
 
-1. Open **Paired devices**. A browser without inventory access offers **Sign in
+1. Open **Devices with access**. A browser without inventory access offers **Sign in
    as operator** when an HTTPS consent origin is available. If the Device
    credential is no longer live, the panel asks you to **Reconnect it** first;
    operator sign-in requires a paired Device.
 2. Open that link, or go directly to `<consent origin>/operator/sign-in`.
    Choose **Sign in with passkey** and complete user verification (biometric
    or PIN). A passkey prompt on the app origin is never part of this flow.
-3. Return to Paired devices. Its next refresh loads the inventory and shows
-   the session's absolute expiry. Choose **Change access**, **Revoke** or
+3. Return to Devices with access. Its next refresh loads the inventory and shows
+   the session's absolute expiry. Choose **Change access**, **Remove** or
    **Remove record** to request a fresh passkey confirmation. The panel has no
    operator-credential paste field.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the

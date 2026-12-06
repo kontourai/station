@@ -552,7 +552,7 @@ for all of it (full device access: Standard, `coding:exec` and
 account-bound access request asks for Read-only; the server caps older or
 overbroad account-bound access requests to Read-only as well.
 
-Every approval surface (the **Paired devices** inbox, **Needs attention**, and
+Every approval surface (the **Devices with access** inbox, **Needs attention**, and
 `station environment access approve --scope=<scope,…>`) lists what the request
 asks for, summarized ("asks for full device access"), and approves it as asked
 unless the approver narrows it under **Limit access** (or with `--scope`). In
@@ -718,7 +718,7 @@ as the field's starting value the next time (#2228).
 Scan the code with the phone camera to open the selected
 installed Station channel, then redeem the invitation. Creating it approves
 the selected access; no second approval is needed. For Station’s in-app scanner, select **Scanner inside Station** under **More options**.
-**Paired devices → Connect a device** also opens the invitation panel. The step
+**Devices with access → Connect a device** also opens the invitation panel. The step
 ends with **Done**, and says new devices appear in **Devices with access** once
 approved; on a phone it is a full-height sheet.
 The selected client channel controls both the app-opening QR and any published
@@ -817,7 +817,7 @@ not recall data already delivered or guarantee cancellation of effects already
 dispatched. Paired credentials without owner-device standing cannot create
 pairing offers. An explicitly promoted
 `access:devices` Device can list, change scopes, revoke and remove revoked
-records using the same authenticated principal in the Paired devices panel.
+records using the same authenticated principal in the Devices with access panel.
 Only the operator can grant or remove `access:devices`; a person-bound holder
 also needs the Admin group ceiling, and account-bound guest route restrictions
 remain independent. Other scopes, including `approval:full-access`, do not
