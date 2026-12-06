@@ -1,6 +1,6 @@
 /** Real owner/runtime/browser proof. Only the managed runner's disposable home is seeded. */
 import { randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { getOrchestrationDatabasePath } from '../src-server/domain/migrations/003-orchestration-events';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/principal-resolver';
@@ -220,9 +220,14 @@ test('global search opens a historical message from the header and restores its 
         });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(historical).toBeInViewport();
-        await test.info().attach(`global-find-${width}-${theme}`, {
+        const name = `global-find-${width}-${theme}`;
+        const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+        if (directory) mkdirSync(directory, { recursive: true });
+        await test.info().attach(name, {
           contentType: 'image/png',
-          body: await search.screenshot(),
+          body: await search.screenshot({
+            path: directory ? join(directory, `${name}.png`) : undefined,
+          }),
         });
       }
     }
