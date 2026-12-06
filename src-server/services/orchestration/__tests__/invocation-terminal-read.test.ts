@@ -97,7 +97,5 @@ test('an invocation terminal read decodes only terminal rows of a long Session',
     fact: { terminalEventId: 'done', providerTurnId: 'N' },
   });
   expect(scanned).toContain('turn.completed');
-  expect(scanned.filter((method) => !TERMINAL_METHODS.has(method))).toEqual(
-    [],
-  );
+  expect(scanned.filter((method) => !TERMINAL_METHODS.has(method))).toEqual([]);
 });
