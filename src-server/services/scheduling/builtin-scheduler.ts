@@ -1916,7 +1916,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         this.notificationService!.schedule('scheduler', {
           category: 'scheduler-unhealthy',
           title: "Automations aren't running",
-          body: `The scheduler last checked for due runs ${Math.round(age / 1000)}s ago.`,
+          body: `Last checked ${Math.max(1, Math.round(age / 60_000))} min ago`,
           priority: 'high',
           dedupeTag: 'scheduler:heartbeat-stale',
           actions: [{ id: 'view-scheduler', label: 'Open Automations' }],

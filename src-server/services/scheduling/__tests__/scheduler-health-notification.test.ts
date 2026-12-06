@@ -1,20 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { BuiltinScheduler } from '../builtin-scheduler.js';
 import { createSchedulerLedger } from '../scheduler-ledger.js';
 
-const roots: string[] = [];
-afterEach(() =>
-  roots
-    .splice(0)
-    .forEach((root) => rmSync(root, { recursive: true, force: true })),
-);
+const makeTempDir = trackTempDirs();
 
 test('a stale scheduler heartbeat reads as automations not running, with an Open Automations action', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'station-scheduler-health-'));
-  roots.push(root);
+  const root = makeTempDir('station-scheduler-health-');
   const schedule = vi.fn().mockResolvedValue(undefined);
   const scheduler = new BuiltinScheduler({
     ledger: createSchedulerLedger({ directory: root }),
@@ -46,7 +38,8 @@ test('a stale scheduler heartbeat reads as automations not running, with an Open
   expect(source).toBe('scheduler');
   expect(notice.category).toBe('scheduler-unhealthy');
   expect(notice.title).toBe("Automations aren't running");
-  expect(notice.body).toMatch(/last checked for due runs 15\ds ago\./);
+  // 152 s is about two and a half minutes: whole minutes, never raw seconds.
+  expect(notice.body).toBe('Last checked 3 min ago');
   expect(notice.actions).toEqual([
     { id: 'view-scheduler', label: 'Open Automations' },
   ]);

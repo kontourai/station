@@ -16,7 +16,7 @@ const CATEGORY_LABELS: Record<
   'pairing-request': 'Pairing requests',
   'job-failure': 'Job failures',
   'job-missed': 'Missed jobs',
-  'scheduler-unhealthy': 'Scheduler health',
+  'scheduler-unhealthy': 'Automations not running',
   'turn-failed': 'Failed turns',
   'turn-completed': 'Completed turns',
   'turn-stopped': 'Stopped turns',
