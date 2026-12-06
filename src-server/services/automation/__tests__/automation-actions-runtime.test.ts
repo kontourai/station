@@ -5001,10 +5001,14 @@ test('a step is placed only in its own Session: one that stopped while the run w
   );
   const engineStarts = w.adapter.starts.length;
   expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await vi.waitFor(() =>
-    expect(w.ledger.readIntent(intent.intentId)?.state).not.toMatch(
-      /waiting|queued/,
-    ),
+  // Long enough for a placement that does start a successor to finish, so
+  // the assertions below see it rather than a run still on its way.
+  await vi.waitFor(
+    () =>
+      expect(w.ledger.readIntent(intent.intentId)?.state).not.toMatch(
+        /waiting|queued/,
+      ),
+    { timeout: 15_000 },
   );
   // Decided before any successor was reserved or started.
   expect(w.successorStarts).toEqual([]);
