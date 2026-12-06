@@ -39,6 +39,21 @@ export function runNowFailure(
   return { kind: 'unknown' };
 }
 
+/** The safety margin kept inside the Station's replay window. */
+const REPLAY_MARGIN_MS = 60 * 60 * 1000;
+
+function withinReplayWindow(
+  windowMs: number | undefined,
+  issuedAt: number,
+  now: number,
+): boolean {
+  return (
+    typeof windowMs === 'number' &&
+    Number.isFinite(windowMs) &&
+    now - issuedAt < windowMs - REPLAY_MARGIN_MS
+  );
+}
+
 /**
  * Run now, told truthfully. Each press carries its own request key. The
  * Station answers a run that started and ended in failure with that run
@@ -52,18 +67,30 @@ export function runNowFailure(
  * failed with its receipt, or still going). On any other Station Check only
  * reads the run list, nothing is sent, and Run now stays off until a read
  * settles it, so a second paid run cannot follow a first.
+ *
+ * A Station remembers a run key only for a window it advertises
+ * (`requestKeyReplayMs`). The browser records when each press's key was
+ * issued and sends it again only while it is younger than that window, less
+ * an hour's margin: past it the Station may have forgotten the key, and a
+ * resend would start a second run. With no window advertised nothing is ever
+ * sent again.
  */
 export function useRunNow(job: SchedulerJob) {
   const runJob = useRunJob();
   const runs = useRunsQuery();
   const providers = useSchedulerProviders();
-  const replays = Boolean(
-    providers.data
-      ?.find((provider) => provider.id === (job.provider || 'built-in'))
-      ?.capabilities?.includes('request-key-replay'),
+  const provider = providers.data?.find(
+    (candidate) => candidate.id === (job.provider || 'built-in'),
   );
+  const replays = Boolean(
+    provider?.capabilities?.includes('request-key-replay'),
+  );
+  const replayMs = provider?.requestKeyReplayMs;
   const [ranFailed, setRanFailed] = useState<{ runId?: string } | null>(null);
-  const write = useConfirmedWrite<{ requestKey: string }, void>({
+  const write = useConfirmedWrite<
+    { requestKey: string; issuedAt: number },
+    void
+  >({
     write: ({ requestKey }) => {
       setRanFailed(null);
       return new Promise<void>((resolve, reject) =>
@@ -88,7 +115,8 @@ export function useRunNow(job: SchedulerJob) {
         ),
       );
     },
-    replayable: replays,
+    replayable: ({ issuedAt }) =>
+      replays && withinReplayWindow(replayMs, issuedAt, Date.now()),
     readBack: async () => {
       // Without keyed replay no row of the list is known to be this press's
       // run, so the list is read for the person and the answer stays open.
@@ -113,7 +141,11 @@ export function useRunNow(job: SchedulerJob) {
     state: ranFailed ? ({ kind: 'idle' } as const) : write.state,
     /** The started run ended in failure; open it to see why. */
     ranFailed,
-    start: () => void write.run({ requestKey: randomCorrelationId() }),
+    start: () =>
+      void write.run({
+        requestKey: randomCorrelationId(),
+        issuedAt: Date.now(),
+      }),
     check: () => void write.check(),
     retry: () => void write.retry(),
     /** Off while a press is on its way or its result is unknown. */

@@ -18,7 +18,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
@@ -47,6 +47,8 @@ const startup = vi.hoisted(() => ({
 const providers = vi.hoisted(() => ({
   /** What the Station says the built-in provider can do. */
   capabilities: ['request-key-replay'] as string[],
+  /** How long the Station says it answers a run key with its run. */
+  requestKeyReplayMs: (7 * 24 * 60 * 60 * 1000) as number | undefined,
 }));
 const refetchJobs = vi.hoisted(() => vi.fn());
 const refetchRuns = vi.hoisted(() => vi.fn());
@@ -116,7 +118,15 @@ vi.mock('../hooks/useScheduler', () => ({
     getMissedCount: () => 0,
   }),
   useSchedulerProviders: () => ({
-    data: [{ id: 'built-in', capabilities: providers.capabilities }],
+    data: [
+      {
+        id: 'built-in',
+        capabilities: providers.capabilities,
+        ...(providers.requestKeyReplayMs === undefined
+          ? {}
+          : { requestKeyReplayMs: providers.requestKeyReplayMs }),
+      },
+    ],
   }),
   useRunJob: () => run,
   useToggleJob: () => toggle,
@@ -226,6 +236,7 @@ beforeEach(() => {
   navigate.mockReset();
   refetchJobs.mockReset();
   providers.capabilities = ['request-key-replay'];
+  providers.requestKeyReplayMs = 7 * 24 * 60 * 60 * 1000;
   refetchRuns.mockReset();
   toast.showToast.mockReset();
   openConversation.mockReset().mockResolvedValue(true);
@@ -1755,6 +1766,76 @@ describe('Run now', () => {
     const [first, second] = run.mutate.mock.calls.map((call) => call[0]);
     expect(second.requestKey).toBe(first.requestKey);
     expect(runNowButton().disabled).toBe(false);
+  });
+
+  describe('the key is sent again only inside the window the Station advertises', () => {
+    const HOUR = 60 * 60 * 1000;
+    const timedOut = () =>
+      run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      );
+    const pressAt = async (start: number) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(start);
+      timedOut();
+      render(<AutomationPage name="digest" />);
+      press();
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    };
+    const checkAt = (when: number) => {
+      vi.setSystemTime(when);
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    };
+    afterEach(() => vi.useRealTimers());
+
+    test('inside the window a Check sends the key again', async () => {
+      const start = Date.parse('2026-12-01T10:00:00Z');
+      await pressAt(start);
+      run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(failedRun()),
+      );
+      checkAt(start + 3 * HOUR);
+      await waitFor(() => expect(run.mutate).toHaveBeenCalledTimes(2));
+      expect(run.mutate.mock.calls[1]![0].requestKey).toBe(
+        run.mutate.mock.calls[0]![0].requestKey,
+      );
+    });
+
+    test('past the window (less the hour’s margin) no request is sent and the chip stays Couldn’t confirm', async () => {
+      const start = Date.parse('2026-12-01T10:00:00Z');
+      await pressAt(start);
+      refetchRuns.mockResolvedValue({ isError: false, data: [] });
+      refetchRuns.mockClear();
+      // Day 15 of a 7-day window, and also just inside the margin of day 7.
+      for (const age of [15 * 24 * HOUR, 7 * 24 * HOUR - 30 * 60 * 1000]) {
+        checkAt(start + age);
+        await waitFor(() => expect(refetchRuns).toHaveBeenCalled());
+        expect(
+          await screen.findByText("Couldn't confirm", undefined, {
+            timeout: 4000,
+          }),
+        ).toBeTruthy();
+        expect(run.mutate).toHaveBeenCalledTimes(1);
+        refetchRuns.mockClear();
+      }
+      expect(runNowButton().disabled).toBe(true);
+    });
+
+    test('with no window advertised nothing is ever sent again', async () => {
+      providers.requestKeyReplayMs = undefined;
+      const start = Date.parse('2026-12-01T10:00:00Z');
+      await pressAt(start);
+      refetchRuns.mockResolvedValue({ isError: false, data: [] });
+      refetchRuns.mockClear();
+      checkAt(start + 1000);
+      await waitFor(() => expect(refetchRuns).toHaveBeenCalled());
+      expect(
+        await screen.findByText("Couldn't confirm", undefined, {
+          timeout: 4000,
+        }),
+      ).toBeTruthy();
+      expect(run.mutate).toHaveBeenCalledTimes(1);
+    });
   });
 
   test('a run that is still going when asked again stays Couldn’t confirm', async () => {

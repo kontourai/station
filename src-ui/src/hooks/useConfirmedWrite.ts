@@ -75,9 +75,11 @@ interface Options<I, R> {
    * Station promised to answer this write sent again with the first result
    * (a request key on a Station that advertises replay). Check then sends it
    * again when a read has not settled it. Never set it for a write that could
-   * duplicate a paid or visible effect without that promise.
+   * duplicate a paid or visible effect without that promise. A function is
+   * asked at the moment of Check, with the input it would send, for a promise
+   * that lapses (a key the Station only remembers for a window).
    */
-  replayable?: boolean;
+  replayable?: boolean | ((input: I) => boolean);
   /** An error the route is known to raise before it stores anything. */
   refusal?: (error: unknown) => Refusal | undefined;
   /** Called once per attempt that ends saved, whether written or confirmed. */
@@ -263,7 +265,10 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
       finishSaved(undefined, last.value);
       return;
     }
-    if (latest.current.replayable) {
+    const replayable = latest.current.replayable;
+    if (
+      typeof replayable === 'function' ? replayable(last.value) : replayable
+    ) {
       await run(last.value);
       return;
     }
