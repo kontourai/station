@@ -1,0 +1,9 @@
+{
+  "revision": "0b55cceaf60776a4b1d32f412b3bcf3cb442d3c6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Home held-draft cases after updating the fixture to the current Agent/model control. The 198 focused cases passed, including cross-authority returns, unverified isolation and legacy handling. Real dock delivery, reload/storage refusal and physical touch geometry remain outside this check.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Home held-draft cases after updating the fixture to the current Agent/model control. The 198 focused cases passed, including cross-authority returns, unverified isolation and legacy handling. Real dock delivery, reload/storage refusal and physical touch geometry remain outside this check.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

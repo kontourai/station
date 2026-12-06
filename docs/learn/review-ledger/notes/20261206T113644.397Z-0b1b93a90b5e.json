@@ -1,0 +1,9 @@
+{
+  "revision": "987656595cbe291125fe8f819fea1321e9c59203",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed formatter-only wrapping of the Home run-control assertion. The draft behavior and the assertions exercised in the 198 passing focused tests are unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed formatter-only wrapping of the Home run-control assertion. The draft behavior and the assertions exercised in the 198 passing focused tests are unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}
