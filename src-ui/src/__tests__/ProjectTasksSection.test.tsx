@@ -601,6 +601,7 @@ describe('ProjectTasksSection', () => {
         ?.textContent;
     expect(row('Branch')).toBe('station/task/task-1');
     expect(row('Working directory')).toBe('/repo-worktrees/task-1');
+    expect(row('Project Git top-level')).toBe('/repo');
     expect(row('Worktree')).toBe('/repo-worktrees/task-1');
     expect(row('Kept')).toBe('it has uncommitted changes');
 

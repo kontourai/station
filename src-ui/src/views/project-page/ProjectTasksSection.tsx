@@ -1227,7 +1227,7 @@ export function ProjectTasksSection({
                     </dd>
                   </div>
                   <div>
-                    <dt>Git top-level</dt>
+                    <dt>Project Git top-level</dt>
                     <dd>{binding?.repoRoot ?? 'Unavailable'}</dd>
                   </div>
                   <div>

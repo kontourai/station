@@ -1975,15 +1975,41 @@ describe('TaskWorkspaceView', () => {
     queryResult.data = graph({
       workspaceBinding: { availability: 'available', worktreePath: '/task' },
     });
-    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
 
     expect(screen.getAllByText('Inspect the workspace')).toHaveLength(2);
     expect(screen.getByText('Task ID')).toBeTruthy();
-    expect(screen.getByText('Git top-level/repository root')).toBeTruthy();
+    const row = (label: string) =>
+      within(screen.getByRole('region', { name: 'Local workspace' })).getByText(
+        label,
+        { selector: 'dt' },
+      ).nextElementSibling?.textContent;
+    expect(row('Project Git top-level')).toBe('Unavailable');
     // Missing workspace facts remain visibly unavailable; the hidden items
     // are only the three product experiences that cannot actually open.
     expect(screen.getAllByText('Unavailable')).toHaveLength(3);
     expect(screen.getByText('/task')).toBeTruthy();
+
+    const workspaceBinding = {
+      availability: 'available',
+      repoRoot: '/project',
+      worktreePath: '/project',
+      branch: 'main',
+    };
+    queryResult.data = graph({
+      workspaceBinding,
+      taskWorktree: { path: '/isolated', branch: 'station/task/isolated' },
+    });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(row('Project Git top-level')).toBe('/project');
+    expect(row('Task worktree')).toBe('/isolated');
+    expect(row('Branch')).toBe('station/task/isolated');
+
+    queryResult.data = graph({ workspaceBinding, taskWorktreeUnknown: true });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(row('Project Git top-level')).toBe('/project');
+    expect(row('Task worktree')).toBe('Unknown (worktree record unreadable)');
+    expect(row('Branch')).toBe('Unknown (worktree record unreadable)');
   });
 
   test('remains useful when optional integrations are absent', () => {
