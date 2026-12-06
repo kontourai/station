@@ -122,6 +122,11 @@ for (const [label, width, height] of [
         // "Last run failed" (phone) is one line, not one word per line: its
         // height is a single line of text.
         if (label === 'phone') {
+          // The chip takes a line of its own under the runs, so the runs'
+          // words keep the row's width.
+          expect(measured.status.top).toBeGreaterThanOrEqual(
+            measured.runs.bottom,
+          );
           const lineHeight = measured.outcome.bottom - measured.outcome.top;
           expect(lineHeight).toBeLessThan(24);
           // And the ⋯ is still a 44px target.
