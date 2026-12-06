@@ -476,6 +476,55 @@ function createRuntimeMessageProjection(
     if (request && hasRuntimeEventContentRefs(part.args))
       part.approvalContentEvent = request;
   };
+  // An approval that named its tool but opened before that tool's own
+  // `tool.started` (the order the Ollama adapter records) has no row to carry
+  // it yet, so it opens a record of its own. When the call's row appears, the
+  // request is bound to it and the record is taken back, so the decision is on
+  // the call's row, where a reload reads it.
+  const unboundApprovals = new Map<
+    string,
+    {
+      ev: Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>;
+      part: MessagePart;
+    }
+  >();
+  const bindApproval = (
+    target: MessagePart,
+    ev: Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>,
+  ) => {
+    const toolName = ev.payload?.toolName ?? ev.payload?.tool;
+    target.needsApproval = true;
+    target.approvalId = ev.requestId;
+    target.approvalThreadId = ev.threadId;
+    target.approvalEventId = ev.eventId;
+    if (typeof toolName === 'string' && toolName.trim())
+      target.approvalToolName = toolName;
+    else delete target.approvalToolName;
+    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
+      ev.payload,
+    );
+    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
+    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
+    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
+    else delete target.approvalRuleGrant;
+    if (toolRequestAllGrantFromPayload(ev.payload))
+      target.approvalAllGrant = true;
+    else delete target.approvalAllGrant;
+    // docs/design/event-content-spill.md: what a surface must load whole
+    // before it offers Allow.
+    if (!standingUnresolved) {
+      approvalRequestByPart.set(target, ev);
+      if (ev.spilledContent || hasRuntimeEventContentRefs(target.args))
+        target.approvalContentEvent = ev;
+      else delete target.approvalContentEvent;
+    }
+    target.state = 'awaiting-approval';
+    approvalTargets.set(ev.requestId, target);
+    openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
+      part: target,
+      subagent: isSubagentApprovalRequest(ev.payload),
+    });
+  };
   const approvalKey = (threadId: string, requestId: string) =>
     `${threadId}\u0000${requestId}`;
   /**
@@ -1262,6 +1311,26 @@ function createRuntimeMessageProjection(
         toolsByCallId.set(ev.toolCallId, part);
         toolPartThread.set(part, ev.threadId);
         parts.push(part);
+        for (const [key, unbound] of unboundApprovals) {
+          const record = unbound.part.inputRequestRecord;
+          const asked =
+            unbound.ev.payload?.toolName ?? unbound.ev.payload?.tool;
+          if (
+            !record ||
+            record.outcome !== 'pending' ||
+            !openApprovalParts.has(key) ||
+            unbound.ev.threadId !== ev.threadId ||
+            asked !== ev.toolName
+          )
+            continue;
+          const at = parts.indexOf(unbound.part);
+          if (at === -1) continue;
+          parts.splice(at, 1);
+          openApprovalParts.delete(key);
+          unboundApprovals.delete(key);
+          bindApproval(part, unbound.ev);
+          break;
+        }
         break;
       }
       case 'tool.completed': {
@@ -1540,6 +1609,7 @@ function createRuntimeMessageProjection(
             subagent: isSubagentApprovalRequest(ev.payload),
             ...(ev.blocking === false ? { nonblocking: true as const } : {}),
           });
+          return part;
         };
         // A form is answered with content on its own card, never as a
         // tool's Allow/Deny.
@@ -1590,39 +1660,7 @@ function createRuntimeMessageProjection(
                   )
               : undefined;
         if (target) {
-          target.needsApproval = true;
-          target.approvalId = ev.requestId;
-          target.approvalThreadId = ev.threadId;
-          target.approvalEventId = ev.eventId;
-          if (typeof toolName === 'string' && toolName.trim())
-            target.approvalToolName = toolName;
-          else delete target.approvalToolName;
-          target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-            ev.payload,
-          );
-          target.approvalServerGrant = toolRequestServerGrantFromPayload(
-            ev.payload,
-          );
-          const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-          if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-          else delete target.approvalRuleGrant;
-          if (toolRequestAllGrantFromPayload(ev.payload))
-            target.approvalAllGrant = true;
-          else delete target.approvalAllGrant;
-          // docs/design/event-content-spill.md: what a surface must load
-          // whole before it offers Allow.
-          if (!standingUnresolved) {
-            approvalRequestByPart.set(target, ev);
-            if (ev.spilledContent || hasRuntimeEventContentRefs(target.args))
-              target.approvalContentEvent = ev;
-            else delete target.approvalContentEvent;
-          }
-          target.state = 'awaiting-approval';
-          approvalTargets.set(ev.requestId, target);
-          openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
-            part: target,
-            subagent: isSubagentApprovalRequest(ev.payload),
-          });
+          bindApproval(target, ev);
         } else if (
           ev.requestType === 'approval' ||
           ev.requestType === 'permission'
@@ -1632,7 +1670,16 @@ function createRuntimeMessageProjection(
           const named = toolRequestDisplayName(
             toolRequestFromPayload(ev.payload).toolName,
           );
-          openRecord('decision', named || 'A tool call', ev.title);
+          const record = openRecord(
+            'decision',
+            named || 'A tool call',
+            ev.title,
+          );
+          if (typeof toolName === 'string' && toolCallId === undefined)
+            unboundApprovals.set(approvalKey(ev.threadId, ev.requestId), {
+              ev,
+              part: record,
+            });
         }
         break;
       }

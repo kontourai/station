@@ -2,6 +2,7 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test } from 'vitest';
 import { toolCallOutcomes } from '../components/chat/tool-call-labels';
+import realEvents from './fixtures/denied-station-agent-events.json';
 
 /**
  * A call the person denied reads "User denied" after a reload, the way it did
@@ -113,5 +114,48 @@ describe('a denied tool call after a reload', () => {
         ev({ method: 'turn.completed', turnId: 't-1' }),
       ]),
     ).toEqual(['User denied']);
+  });
+});
+
+describe('a denied tool call, from the events the Station really stored', () => {
+  // The Ollama adapter asks for the approval BEFORE it records the tool's own
+  // start, and names the tool without a call id. Captured from the lane
+  // instance with the scripted model and the real approval route.
+  const stored = (realEvents as { events: Array<Record<string, unknown>> })
+    .events as unknown as CanonicalRuntimeEvent[];
+
+  const rows = () =>
+    projectRuntimeEventsToMessages(stored).flatMap((message) => message.parts);
+
+  test('the tool row itself carries the denial, and the decision record is not left beside it', () => {
+    const parts = rows();
+    const tool = parts.find((part) => part.type === 'tool-invocation');
+    expect(tool).toMatchObject({
+      toolName: 'stationControl_deleteAgent',
+      approvalStatus: 'user-denied',
+      needsApproval: false,
+    });
+    expect(parts.filter((part) => part.type === 'input-request')).toEqual([]);
+  });
+
+  test('after a reload it reads User denied once and never No result recorded', () => {
+    const tool = rows().find((part) => part.type === 'tool-invocation');
+    expect(
+      toolCallOutcomes(tool as Parameters<typeof toolCallOutcomes>[0]).map(
+        (outcome) => outcome.word,
+      ),
+    ).toEqual(['User denied']);
+  });
+
+  test('a request that arrives with no tool ever starting keeps its own record', () => {
+    const withoutTool = stored.filter(
+      (event) => (event as { method: string }).method !== 'tool.started',
+    );
+    const parts = projectRuntimeEventsToMessages(withoutTool).flatMap(
+      (message) => message.parts,
+    );
+    expect(parts.filter((part) => part.type === 'input-request')).toHaveLength(
+      1,
+    );
   });
 });
