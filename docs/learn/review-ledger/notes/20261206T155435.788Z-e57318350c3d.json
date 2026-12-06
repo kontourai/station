@@ -1,0 +1,15 @@
+{
+  "revision": "d16d525e8989dd25f11e85deb32d4e88917aaf7e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the dedicated compact Retry action to the plain reservation, separate from composer priority. Verified unoccluded 44px geometry, pointer confirmation, safe cancellation and focus return after VisualViewport expansion in Chromium.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced Queue, transcript and compact composer to the same explicit Discard confirmation and removal. Corrected the old inline pending-list location. Browser fixtures do not establish live delivery or native keyboard behavior.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the suite covers the named compact and maximized action, Queue discard, 390/1280 outbox preview, and confirmation. Scoped to fixture-backed Chromium.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked UX-02 and integrated chat coverage against the repaired recovery fixture and matrix. This does not qualify physical mobile, native or live-provider coverage.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked responsive UI ownership and touch-floor guidance against the compact Retry selector and confirmation focus hold; no media breakpoint, jump-to-latest rule, shared touch target rule or dialog primitive changes.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}
