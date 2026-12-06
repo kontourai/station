@@ -316,6 +316,11 @@
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .coding-terminal-connection .button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
   .coding-layout__terminal {
     min-height: 0;
     max-height: none;
@@ -366,6 +371,10 @@
     align-items: center;
     justify-content: center;
     opacity: 0.7;
+  }
+
+  .coding-terminal-command-executor__input {
+    font-size: 16px !important;
   }
 
   .coding-layout__terminal-empty button,
