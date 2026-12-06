@@ -336,6 +336,7 @@ describe('runtime search HTTP composition', () => {
 
   test('reuses owner readers, filters project before limit, and resolves exact open points', async () => {
     const f = await fixture();
+    await f.tasks.whenReady();
     const task = await f.graph.createTask({
       projectId: 'alpha',
       title: 'cobalt task',

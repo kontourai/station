@@ -259,6 +259,7 @@ describe('owned isolated Task search', () => {
     writeFileSync(path, JSON.stringify(data));
     const owned = graph.createPersonalSearchReader('station-a');
     readers.push(owned);
+    await owned.whenReady();
     const search = new UnifiedSearchService([owned.provider]);
     const scoped = await search.search({
       version: UNIFIED_SEARCH_V1,
