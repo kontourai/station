@@ -507,7 +507,7 @@ test('Project search filters chats by Project, widens in place and preserves the
       { id: 'chat:tab-a', label: 'alpha cobalt', group: 'Chats', run: vi.fn() },
     ],
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Chats', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
   expect(
     await screen.findByRole('option', { name: /alpha cobalt/i }),
   ).toBeTruthy();
