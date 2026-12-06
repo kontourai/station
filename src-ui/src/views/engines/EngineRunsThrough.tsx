@@ -111,7 +111,10 @@ export function EngineRunsThrough({
     if (!isConnectionUsable(item)) {
       return {
         item,
-        route: { state: 'blocked', reason: 'it has no server address' } as const,
+        route: {
+          state: 'blocked',
+          reason: 'it has no server address',
+        } as const,
       };
     }
     const failing = healthOf(item) === 'failing';
