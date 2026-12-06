@@ -143,10 +143,11 @@
 }
 
 /* The palette rests on the panel, so the active row uses the panel's own hover
-   step: --bg-hover mixes into the page background and disappears on a dark
-   panel (station#3305). */
+   step, the same mix as --bg-hover-panel (index.css), written from the
+   canonical tokens the style gate asks for. --bg-hover mixes into the page
+   background and disappears on a dark panel (station#3305). */
 .command-palette__option--active {
-  background: var(--bg-hover-panel);
+  background: color-mix(in srgb, var(--k-text) 8%, var(--k-panel));
 }
 
 .command-palette__option-icon {
