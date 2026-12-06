@@ -438,11 +438,13 @@ export function ResponsiveDialogSurface({
   }, [open]);
 
   // While open, this surface is a layer: a menu opened inside it is newer, and
-  // Escape goes to the newest layer first.
+  // Escape goes to the newest layer first. A layout effect, so the surface is
+  // registered before a menu that mounts open in the same commit registers its
+  // own layer in a passive effect.
   const dismissLayerRef = useRef<ReturnType<typeof enterDismissLayer> | null>(
     null,
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !dismissible) return;
     const layer = enterDismissLayer();
     dismissLayerRef.current = layer;

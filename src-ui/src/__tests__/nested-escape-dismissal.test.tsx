@@ -30,8 +30,14 @@ function PortalMenu({ onClose }: { onClose: () => void }) {
   );
 }
 
-function ShellParent({ onClose }: { onClose: () => void }) {
-  const [menu, setMenu] = useState(false);
+function ShellParent({
+  onClose,
+  initialMenu = false,
+}: {
+  onClose: () => void;
+  initialMenu?: boolean;
+}) {
+  const [menu, setMenu] = useState(initialMenu);
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -46,12 +52,18 @@ function ShellParent({ onClose }: { onClose: () => void }) {
   );
 }
 
-function SdkParent({ onClose }: { onClose: () => void }) {
+function SdkParent({
+  onClose,
+  initialMenu = false,
+}: {
+  onClose: () => void;
+  initialMenu?: boolean;
+}) {
   const ref = useDialogFocusTrap<HTMLDivElement>({
     active: true,
     onEscape: onClose,
   });
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(initialMenu);
   return (
     <div ref={ref} role="dialog" aria-label="Parent" aria-modal="true">
       <button type="button" onClick={() => setMenu(true)}>
@@ -62,11 +74,12 @@ function SdkParent({ onClose }: { onClose: () => void }) {
   );
 }
 
-const parents: Array<[string, (props: { onClose: () => void }) => ReactNode]> =
-  [
-    ['shell ResponsiveDialogSurface', (props) => <ShellParent {...props} />],
-    ['SDK useDialogFocusTrap', (props) => <SdkParent {...props} />],
-  ];
+const parents: Array<
+  [string, (props: { onClose: () => void; initialMenu?: boolean }) => ReactNode]
+> = [
+  ['shell ResponsiveDialogSurface', (props) => <ShellParent {...props} />],
+  ['SDK useDialogFocusTrap', (props) => <SdkParent {...props} />],
+];
 
 describe.each(parents)(
   'Escape with a menu open inside the %s',
@@ -92,6 +105,28 @@ describe.each(parents)(
       const onClose = vi.fn();
       render(make({ onClose }));
       fireEvent.keyDown(screen.getByRole('button', { name: 'Open menu' }), {
+        key: 'Escape',
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  },
+);
+
+describe.each(parents)(
+  'Escape with a menu that mounts open in the same commit as the %s',
+  (_name, make) => {
+    test('the first Escape closes the menu and keeps the dialog', () => {
+      const onClose = vi.fn();
+      render(make({ onClose, initialMenu: true }));
+      // The menu took focus as it mounted; its parent registered first.
+      const item = screen.getByRole('menuitem', { name: 'Rename' });
+      expect(document.activeElement).toBe(item);
+
+      fireEvent.keyDown(item, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(document.activeElement ?? document.body, {
         key: 'Escape',
       });
       expect(onClose).toHaveBeenCalledTimes(1);

@@ -5,7 +5,7 @@ import {
   restoreReturnFocus,
   tabStops,
 } from '@kontourai/station-shared/return-focus';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 /**
  * Focus management for the SDK's `aria-modal="true"` surfaces.
@@ -49,6 +49,21 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
 
+  // The layer registers in a layout effect, which runs before any passive
+  // effect in the same commit. A menu that mounts open inside this dialog
+  // registers its own layer in a passive effect, so the dialog is always the
+  // older layer and Escape reaches the menu first.
+  const layerRef = useRef<ReturnType<typeof enterDismissLayer> | null>(null);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const layer = enterDismissLayer();
+    layerRef.current = layer;
+    return () => {
+      layer.leave();
+      layerRef.current = null;
+    };
+  }, [active]);
+
   useEffect(() => {
     if (!active) return;
     const dialog = dialogRef.current;
@@ -89,12 +104,11 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
       tabStops(dialogRef.current, { requireLayout: true })[0]?.focus();
     });
 
-    const layer = enterDismissLayer();
     const handleKeyDown = (event: KeyboardEvent) => {
       handleSurfaceKey(event, {
         container: dialogRef.current,
         onEscape: onEscapeRef.current,
-        canDismiss: layer.isTop,
+        canDismiss: () => layerRef.current?.isTop() ?? true,
         requireLayout: true,
       });
     };
@@ -102,7 +116,6 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
 
     return () => {
       window.clearTimeout(focusTimer);
-      layer.leave();
       document.removeEventListener('keydown', handleKeyDown);
       for (const { element, inert, ariaHidden } of inertedBackground) {
         element.inert = inert;
