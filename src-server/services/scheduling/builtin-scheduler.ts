@@ -2084,13 +2084,20 @@ export class BuiltinScheduler implements ISchedulerProvider {
               schedule,
               prompt: opts.prompt,
               agent: opts.agent,
-              notifyStart: opts.notifyStart,
-              retryCount: opts.retryCount,
-              retryDelaySecs: opts.retryDelaySecs,
+              // What the job will do, defaults applied: an omitted field and
+              // the same value sent explicitly are one request.
+              notifyStart: opts.notifyStart === true,
+              retryCount: opts.retryCount ?? 0,
+              retryDelaySecs: opts.retryDelaySecs ?? 0,
               target,
               projectId,
-              monitor: opts.monitor,
-              trustAllTools: opts.trustAllTools,
+              monitor: opts.monitor
+                ? {
+                    ...opts.monitor,
+                    budget: normalizeMonitorBudget(opts.monitor.budget),
+                  }
+                : undefined,
+              trustAllTools: opts.trustAllTools === true,
             }),
           }
         : undefined;

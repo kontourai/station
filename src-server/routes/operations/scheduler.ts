@@ -770,9 +770,10 @@ export function createSchedulerRoutes(
       });
       if (job instanceof Response) return job;
       observeSchedulerManagement('run_job');
-      // An optional request key: the same key again is the same run.
+      // An optional request key: the same key again is the same run. Only the
+      // key and the job's own id are read; nothing else in the body matters.
       const sent = (await c.req.json().catch(() => undefined)) as
-        | { requestKey?: unknown }
+        | { requestKey?: unknown; jobId?: unknown }
         | undefined;
       const requestKey =
         typeof sent?.requestKey === 'string' &&
@@ -780,6 +781,25 @@ export function createSchedulerRoutes(
         sent.requestKey.length <= 100
           ? sent.requestKey
           : undefined;
+      // A key sent with the id of the job it was made for is refused, before
+      // anything is claimed, when that name now belongs to another job (the
+      // first was deleted and its name used again): the key would otherwise
+      // start a run of a job its person never meant.
+      if (
+        requestKey &&
+        typeof sent?.jobId === 'string' &&
+        job.unattendedPrincipal?.jobId !== undefined &&
+        sent.jobId !== job.unattendedPrincipal.jobId
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'That automation was replaced since this request was made.',
+            code: 'request_key_job_mismatch',
+            persisted: false,
+          },
+          409,
+        );
       const result = await schedulerService.runJob(target, job, requestKey);
       // Provider/storage diagnostics belong to the protected run record, not
       // this public envelope. Keep the old output field stable and add only a
