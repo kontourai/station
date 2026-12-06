@@ -1186,8 +1186,8 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('toolbar and footer', () => {
-    it('search, scope and New chat share one toolbar line, with no Inbox ⋯ menu', () => {
-      renderPanel({ onNewChat: vi.fn() });
+    it('search and scope share one toolbar line, with no Inbox ⋯ menu and no New chat (the header owns it)', () => {
+      renderPanel();
       const toolbar = document.querySelector(
         '.chat-dock-inbox__toolbar',
       ) as HTMLElement;
@@ -1198,8 +1198,8 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         within(toolbar).getByRole('combobox', { name: 'Scope for Chats' }),
       ).toBeTruthy();
       expect(
-        within(toolbar).getByRole('button', { name: 'New chat' }),
-      ).toBeTruthy();
+        within(toolbar).queryByRole('button', { name: 'New chat' }),
+      ).toBeNull();
       expect(
         screen.queryByRole('button', { name: 'Actions for Chats' }),
       ).toBeNull();
@@ -1208,6 +1208,22 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         toolbar.querySelector('.chat-dock-inbox__scope label > span')
           ?.className,
       ).toBe('sr-only');
+    });
+
+    it('the column has a named resize separator; the switcher variant has none and no browse-all link', () => {
+      const { unmount } = renderPanel();
+      expect(
+        screen.getByRole('separator', { name: 'Resize chats' }),
+      ).toBeTruthy();
+      unmount();
+      renderPanel({ variant: 'popover' });
+      expect(screen.queryByRole('separator')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Browse all conversations' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('complementary', { name: 'Recent chats' }),
+      ).toBeTruthy();
     });
 
     it('Browse all conversations closes the list and opens history', () => {

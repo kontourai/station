@@ -1,16 +1,17 @@
 import { Input } from '@kontourai/ui/react';
-import { memo, useEffect, useRef } from 'react';
+import { type CSSProperties, memo, useEffect, useRef } from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
-import { NewChatAction } from '../NewChatAction';
+import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
@@ -24,6 +25,12 @@ import {
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
+
+const INBOX_MIN_WIDTH = 240;
+/** The column's default, `clamp(240px, 24vw, 360px)` in ChatDockInboxPanel.css. */
+function inboxDefaultWidth(): number {
+  return Math.min(360, Math.max(INBOX_MIN_WIDTH, window.innerWidth * 0.24));
+}
 
 export interface ChatDockInboxPanelProps {
   items: HomeWorkItem[];
@@ -47,7 +54,6 @@ export interface ChatDockInboxPanelProps {
   /** Marks the rendered conversation version as seen before opening it. */
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
-  onNewChat?: () => void;
   sync?: {
     failed: boolean;
     pending: boolean;
@@ -62,6 +68,12 @@ export interface ChatDockInboxPanelProps {
    * abandoning.
    */
   exiting?: boolean;
+  /**
+   * `popover` is the header's chat switcher: the same search, scope and rows
+   * with none of the column's own chrome (its width edge, New chat, the
+   * browse-all link the switcher's footer carries).
+   */
+  variant?: 'column' | 'popover';
   now?: number;
   /**
    * Live agent catalog for the rows' leading agent icons
@@ -104,9 +116,9 @@ function ChatDockInboxPanelImpl({
   onCloseChat,
   onAcknowledgeConversation,
   onOpenHistory,
-  onNewChat,
   sync,
   exiting = false,
+  variant = 'column',
   now: suppliedNow,
   agents,
   gitLocationByThreadId,
@@ -160,15 +172,46 @@ function ChatDockInboxPanelImpl({
   };
 
   const hasAnyItems = controller.hasVisibleItems;
+  const inboxWidth = usePanelWidthSetting(
+    'chatInboxWidth',
+    inboxDefaultWidth(),
+  );
+  const isColumn = variant === 'column';
+  // Half of the dock the column sits in, so the conversation always keeps the
+  // other half.
+  const inboxMaxWidth = () =>
+    Math.min(
+      560,
+      (panelRef.current?.parentElement?.clientWidth ?? window.innerWidth) * 0.5,
+    );
 
   return (
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
-      className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
-      aria-label="Chats"
+      className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}${isColumn && inboxWidth.width !== null ? ' chat-dock-inbox--sized' : ''}`}
+      style={
+        !isColumn || inboxWidth.width === null
+          ? undefined
+          : ({
+              '--chat-dock-inbox-sized-width': `${inboxWidth.width}px`,
+            } as CSSProperties)
+      }
+      aria-label={isColumn ? 'Chats' : 'Recent chats'}
       tabIndex={-1}
     >
+      {isColumn && (
+        <ResizeEdge
+          label="Resize chats"
+          edge="end"
+          size={inboxWidth.size}
+          min={INBOX_MIN_WIDTH}
+          max={inboxMaxWidth}
+          defaultSize={inboxDefaultWidth()}
+          onResize={inboxWidth.onResize}
+          onCommit={inboxWidth.onCommit}
+        />
+      )}
       <div className="filter-toolbar chat-dock-inbox__toolbar">
         <Input
           type="search"
@@ -178,7 +221,6 @@ function ChatDockInboxPanelImpl({
           onChange={(event) => setQuery(event.target.value)}
         />
         <InboxScopeFilter scope={scope} inline />
-        {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"
@@ -259,14 +301,16 @@ function ChatDockInboxPanelImpl({
         {/* Every conversation, past the loaded and scoped list: a way out at
             the end of the list rather than a menu of one at the top. A
             failed read keeps its own Retry above. */}
-        <Button
-          variant="ghost"
-          className="chat-dock-inbox__browse"
-          onClick={onOpenHistory}
-        >
-          <MessageGlyph />
-          Browse all conversations
-        </Button>
+        {isColumn && (
+          <Button
+            variant="ghost"
+            className="chat-dock-inbox__browse"
+            onClick={onOpenHistory}
+          >
+            <MessageGlyph />
+            Browse all conversations
+          </Button>
+        )}
       </div>
       {sync && (
         <ListRefreshStatus

@@ -12,6 +12,7 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import {
   Component,
+  type CSSProperties,
   memo,
   type ReactNode,
   type RefObject,
@@ -33,6 +34,7 @@ import { useProjects } from '../../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { useBranding } from '../../hooks/useBranding';
+import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
@@ -47,6 +49,7 @@ import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStor
 import { DisclosureToggle } from '../DisclosureToggle';
 import { HomeGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { ResizeEdge } from '../ResizeEdge';
 import { Skeleton } from '../state';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
@@ -56,6 +59,14 @@ import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
 import { buildSidebarClassName } from './utils';
 import './ProjectSidebar.css';
+
+// The expanded sidebar's default width is `calc(var(--k-space-5) * 9)`
+// (ProjectSidebar.css) at the kit's 24px unit. A width dragged on this device
+// replaces it (`projectSidebarWidth`); the bounds keep the labels readable and
+// the page usable.
+const SIDEBAR_DEFAULT_WIDTH = 216;
+const SIDEBAR_MIN_WIDTH = 180;
+const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 
 // #5064: the Waiting on you count runs in its own chunk, only while the
 // project-overview preview is on, so the sidebar's first paint reads no
@@ -236,6 +247,14 @@ function ProjectSidebarImpl() {
     mobileTriggerRef,
     setMobileOpen,
   } = useProjectSidebarState();
+  const sidebarWidth = usePanelWidthSetting(
+    'projectSidebarWidth',
+    SIDEBAR_DEFAULT_WIDTH,
+  );
+  const [resizing, setResizing] = useState(false);
+  // The resize edge belongs to the expanded desktop sidebar: the collapsed
+  // rail has a fixed width and the phone drawer is not a column.
+  const resizable = !isMobile && !effectiveCollapsed;
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -389,6 +408,14 @@ function ProjectSidebarImpl() {
           aria-hidden={navigationHidden ? true : undefined}
           inert={navigationHidden}
           onKeyDown={handleNavigationKeyDown}
+          data-resizing={resizing || undefined}
+          style={
+            resizable && sidebarWidth.width !== null
+              ? ({
+                  '--sidebar-width': `${sidebarWidth.width}px`,
+                } as CSSProperties)
+              : undefined
+          }
         >
           <ProjectSidebarHeader
             appName={appName}
@@ -579,6 +606,19 @@ function ProjectSidebarImpl() {
             componentProps={{ part: 'footer', ...quietProps }}
             pending={null}
           />
+          {resizable && (
+            <ResizeEdge
+              label="Resize sidebar"
+              edge="end"
+              size={sidebarWidth.size}
+              min={SIDEBAR_MIN_WIDTH}
+              max={sidebarMaxWidth}
+              defaultSize={SIDEBAR_DEFAULT_WIDTH}
+              onResize={sidebarWidth.onResize}
+              onCommit={sidebarWidth.onCommit}
+              onDragStateChange={setResizing}
+            />
+          )}
         </nav>
       </NavigationFocusSnapshot>
     </>

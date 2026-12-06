@@ -379,6 +379,10 @@ export interface DeviceSettings {
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
+  /** The expanded project sidebar's width in px; `null` keeps its default. */
+  projectSidebarWidth: number | null;
+  /** The dock's Chats column width in px; `null` keeps its default. */
+  chatInboxWidth: number | null;
   /** The Device pane draws a foldable's bent posture in 3D instead of flat. */
   deviceFoldBentView: boolean;
   /** The Device pane turns a landscape inner display to fill a portrait view. */
@@ -971,6 +975,28 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'projectSidebarWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true, min: 160, max: 640 },
+    label: 'Project sidebar width',
+    help: 'The expanded project sidebar reopens at the width you dragged it to on this device.',
+    description:
+      'Last committed expanded project sidebar width in pixels. Unset keeps the default width.',
+    // `null` is the default width, which the stylesheet owns.
+    defaultValue: null,
+  }),
+  defineDeviceSetting({
+    key: 'chatInboxWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true, min: 200, max: 720 },
+    label: 'Chats column width',
+    help: 'The dock’s Chats column reopens at the width you dragged it to on this device.',
+    description:
+      'Last committed width of the dock Chats column in pixels. Unset keeps the default width.',
+    // `null` is the default width, which follows the window and is owned by the stylesheet.
+    defaultValue: null,
+  }),
+  defineDeviceSetting({
     key: 'deviceFoldBentView',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1365,6 +1391,8 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxOpen',
   'inboxSections',
   'projectSidebarCollapsed',
+  'projectSidebarWidth',
+  'chatInboxWidth',
   'deviceFoldBentView',
   'deviceFoldTurnToFit',
   'firstRunProgress',
