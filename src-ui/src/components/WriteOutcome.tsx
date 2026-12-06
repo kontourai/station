@@ -19,6 +19,7 @@ export function OutcomeChip({
   action,
   lead,
   className,
+  id,
 }: {
   tone: 'positive' | 'caution' | 'negative' | 'active';
   running?: boolean;
@@ -28,9 +29,12 @@ export function OutcomeChip({
   /** At the start of a footer: pushes the buttons to the end. */
   lead?: boolean;
   className?: string;
+  /** On the root, so a field can point to the chip with `aria-describedby`. */
+  id?: string;
 }) {
   return (
     <span
+      id={id}
       className={['write-outcome', lead && 'write-outcome--lead', className]
         .filter(Boolean)
         .join(' ')}
@@ -116,11 +120,11 @@ export function WriteOutcome({
   onFix?: () => void;
   words?: WriteWords;
   lead?: boolean;
-  /** Lets a field point to the chip with `aria-describedby`. */
+  /** The chip's own id: a field points to it with `aria-describedby`. */
   id?: string;
   className?: string;
 }) {
-  const shared = { lead, className };
+  const shared = { lead, className, id };
   const chip = (() => {
     switch (state.kind) {
       case 'idle':
@@ -174,7 +178,7 @@ export function WriteOutcome({
         );
     }
   })();
-  return chip && id ? <span id={id}>{chip}</span> : chip;
+  return chip;
 }
 
 export const DELETE_WORDS: WriteWords = {

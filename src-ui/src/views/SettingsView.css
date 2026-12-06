@@ -1383,7 +1383,8 @@
   font-size: var(--k-text-md);
   font-weight: 600;
 }
-.settings__section .button {
+/* Not the action of a write's chip: it keeps the one size it has everywhere. */
+.settings__section .button:not(.write-outcome > .button) {
   font-size: var(--k-text-md);
 }
 .settings__section .page-section__description {

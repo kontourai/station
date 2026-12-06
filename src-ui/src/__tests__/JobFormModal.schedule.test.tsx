@@ -459,6 +459,8 @@ describe('JobFormModal schedule compatibility', () => {
               formErrors: [],
               fieldErrors: { prompt: ['A job needs a prompt.'] },
             },
+            // The create route marks a refusal it made before storing.
+            persisted: false,
           }),
           { status: 400, headers: { 'content-type': 'application/json' } },
         ),
@@ -484,6 +486,29 @@ describe('JobFormModal schedule compatibility', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'A job needs a prompt.',
     );
+  });
+
+  test('a 400 with details but no refusal marker is not believed: Couldn’t confirm, never the words or Not saved', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(400, 'Validation failed', {
+          details: { formErrors: [], fieldErrors: { prompt: ['Not mine.'] } },
+        }),
+      ),
+    );
+    render(
+      <JobFormModal
+        prefill={{ name: 'daily-report', prompt: 'x' }}
+        onClose={vi.fn()}
+      />,
+    );
+    submitNew('x');
+
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Not saved')).toBeNull();
+    expect(screen.queryByText('Not mine.')).toBeNull();
   });
 
   const replaying = [
@@ -592,6 +617,53 @@ describe('JobFormModal schedule compatibility', () => {
     ).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  const pendingWords = (footer: Element) =>
+    footer.textContent?.match(/(Saving|Checking|Creating|Deleting)…/g) ?? [];
+
+  test('the footer’s chip is the footer’s own child and leads it, so the buttons stay together', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    render(<JobFormModal onClose={vi.fn()} />);
+    typeAndSubmit();
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    const chip = document.getElementById('schedule-create-outcome')!;
+    expect(chip.classList.contains('write-outcome--lead')).toBe(true);
+    expect(chip.parentElement).toBe(chip.closest('.station-dialog__footer'));
+  });
+
+  test('a create that is pending is said once, by the chip: the button keeps its label, off and busy', async () => {
+    addMutate.mockImplementation(() => undefined);
+    render(<JobFormModal onClose={vi.fn()} />);
+    typeAndSubmit();
+    await screen.findByText('Saving…');
+    const footer = document.querySelector('.station-dialog__footer')!;
+    expect(pendingWords(footer)).toEqual(['Saving…']);
+    const button = screen.getByRole('button', {
+      name: 'Create automation',
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.querySelector('.button__spinner')).toBeNull();
+  });
+
+  test('while Station reads to learn whether it landed it is Checking… once, and the button still says Create automation', async () => {
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    // The read that learns whether the create landed never answers.
+    mutationState.refetch = () => new Promise(() => undefined);
+    render(<JobFormModal onClose={vi.fn()} />);
+    typeAndSubmit();
+    const footer = document.querySelector(
+      '.station-dialog__footer',
+    ) as HTMLElement;
+    await vi.waitFor(() => expect(pendingWords(footer)).toEqual(['Checking…']));
+    expect(
+      screen.getByRole('button', { name: 'Create automation' }),
+    ).toBeTruthy();
   });
 
   test('a different request under a used key is refused by Station and reads Not saved', async () => {

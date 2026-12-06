@@ -42,6 +42,7 @@ export function AutomationActionBar({
     <Button
       size="sm"
       disabled={running || actions.runPending}
+      aria-busy={actions.runPending || undefined}
       onClick={actions.runNow.start}
     >
       Run now

@@ -190,7 +190,14 @@ export function JobFormModal({
           },
         };
       }
-      if (error.status === 400 && error.details !== undefined)
+      // The shared validation answer, marked as made before storing. A 400
+      // with `details` and no marker may be a proxy's or another service's:
+      // it stays an unknown outcome.
+      if (
+        error.status === 400 &&
+        error.details !== undefined &&
+        error.persisted === false
+      )
         return { said: userFacingErrorMessage(error), retryable: false };
       return undefined;
     },
@@ -594,7 +601,6 @@ export function JobFormModal({
   };
 
   typedName.current = form.name.trim();
-  const pending = create.pending || editJob.isPending;
   // A create whose answer never came is not sent again by Create, whatever
   // the Station: only Check settles it (by a keyed replay where Station
   // promises one), so an edited form can never become a second automation.
@@ -673,9 +679,14 @@ export function JobFormModal({
           <Button
             variant="primary"
             onClick={handleSubmit}
-            pending={pending}
-            pendingLabel={isEdit ? 'Saving…' : 'Creating…'}
+            // A create's pending state is said once, by the chip beside it:
+            // the button keeps its resting label, off and marked busy. An
+            // edit has no chip, so its button says it.
+            pending={editJob.isPending}
+            pendingLabel="Saving…"
+            aria-busy={create.pending || undefined}
             disabled={
+              create.pending ||
               interactionDisabled ||
               unsettled ||
               checkingSetup ||

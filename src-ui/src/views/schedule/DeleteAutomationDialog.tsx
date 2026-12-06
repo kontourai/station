@@ -60,7 +60,7 @@ export function DeleteAutomationDialog({
             disabled={pending}
             onClick={onDelete}
           >
-            {pending ? 'Deleting…' : 'Delete'}
+            Delete
           </Button>
         </>
       }
