@@ -17,9 +17,7 @@ function withoutMarker(fork: ConversationForkProvenance) {
 }
 
 /** `facts` as an ordinary fork's: no marker on either direction. */
-export function withoutSideChatMarker<T extends ForkProvenanceFacts>(
-  facts: T,
-): T {
+function withoutSideChatMarker<T extends ForkProvenanceFacts>(facts: T): T {
   return {
     ...facts,
     ...(facts.forkedFrom
