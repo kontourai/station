@@ -32,6 +32,8 @@ const css = [
   '../../project-sidebar/ProjectSidebar.css',
   '../../../../../packages/sdk/src/components/ActionControl.css',
   '../../../../../packages/sdk/src/components/ErrorState.css',
+  '../../refresh/ListRefresh.css',
+  '../../../views/HomeView.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -223,6 +225,31 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
         expect(form.height).toBe(measured.want.width);
         expect(form.ink).toBe(measured.want.ink);
       }
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("Home's refresh status sits just before its button, not mid-header", async () => {
+    const page = await browser.newPage({
+      viewport: { width: 1200, height: 600 },
+    });
+    try {
+      await page.setContent(
+        `<!doctype html><style>${css}</style><div style="width:900px"><div class="home-view__section-heading"><h2>Recent work</h2><span class="list-refresh__status">Refreshing recent work…</span><button type="button">Refresh</button></div></div>`,
+      );
+      const gap = await page.evaluate(() => {
+        const status = document.querySelector(
+          '.list-refresh__status',
+        ) as HTMLElement;
+        const button = document.querySelector('button') as HTMLElement;
+        return Math.round(
+          button.getBoundingClientRect().left -
+            status.getBoundingClientRect().right,
+        );
+      });
+      // The heading's own gap (16px), not a free-floating space in the middle.
+      expect(gap).toBeLessThanOrEqual(24);
     } finally {
       await page.close();
     }
