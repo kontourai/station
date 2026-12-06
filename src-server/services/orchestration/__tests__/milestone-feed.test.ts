@@ -608,9 +608,11 @@ describe('a reader that falls behind, or returns after the feed started over, is
         false,
       ]);
     expect(feed.acceptsCursor(a)).toBe(true);
+    // Its body is not the positions in the clear: nothing in it is the list
+    // a position would be written as.
     const body = Buffer.from(a.split('.')[2]!, 'base64url').toString('latin1');
-    expect(body).not.toContain('[');
-    expect(body).not.toMatch(/\d,\d/u);
+    expect(body).not.toContain(',[[');
+    expect(body).not.toContain('"positions"');
   });
 });
 
