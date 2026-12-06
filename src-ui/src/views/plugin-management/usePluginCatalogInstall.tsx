@@ -6,12 +6,13 @@ import {
   usePluginsQuery,
   useReloadPluginsMutation,
 } from '@kontourai/station-sdk';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { RegistryItem } from '../../components/registry/RegistryCatalog';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useToast } from '../../contexts/ToastContext';
 import { usePermissions } from '../../core/PermissionManager';
 import { pluginRegistry } from '../../core/PluginRegistry';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
 import { InstallPreviewModal } from './InstallPreviewModal';
@@ -68,7 +69,49 @@ export function usePluginCatalogInstall({
   const pluginMutation = usePluginRegistryInstallMutation();
   // Which installed plugins read Needs recovery, so an install of one offers
   // Recover instead of a second copy.
-  const { data: installedPluginRows } = usePluginsQuery();
+  // The app the last install was for, so its chip sits on its own card.
+  const [installingId, setInstallingId] = useState<string | null>(null);
+  const pluginsQuery = usePluginsQuery();
+  const { data: installedPluginRows } = pluginsQuery;
+  // An install whose answer never came is checked against the installed list
+  // before it can be called failed: the install may have landed, and the
+  // Library must then show the app, not wait for a reload.
+  const finishInstall = useRef<{
+    onSuccess: (result: unknown) => unknown;
+    onError: (error: Error) => void;
+    restart: () => void;
+  } | null>(null);
+  const install = useConfirmedWrite<
+    {
+      variables: Parameters<typeof pluginMutation.mutate>[0];
+      name?: string;
+      /** It was installed before this press: its presence proves nothing. */
+      alreadyInstalled: boolean;
+    },
+    unknown
+  >({
+    write: ({ variables }) =>
+      new Promise<unknown>((resolve, reject) =>
+        pluginMutation.mutate(variables, {
+          onSuccess: resolve,
+          onError: reject,
+        }),
+      ),
+    readBack: async ({ name, alreadyInstalled }) => {
+      if (!name || alreadyInstalled) return 'unknown';
+      const answer = await pluginsQuery.refetch();
+      if (answer.isError || !answer.data) return 'unknown';
+      return answer.data.some(
+        (row) =>
+          row.name === name && !('status' in row && row.status === 'rejected'),
+      )
+        ? 'applied'
+        : 'absent';
+    },
+    onSaved: (result) => {
+      void finishInstall.current?.onSuccess(result);
+    },
+  });
 
   /**
    * Starts an install at the preview: the decision the server needs is about
@@ -325,7 +368,19 @@ export function usePluginCatalogInstall({
       },
       skip: Array.from(previewSkips),
     };
-    pluginMutation.mutate(variables, callbacks);
+    finishInstall.current = {
+      ...callbacks,
+      restart: () => startInstall('plugins', item, itemId),
+    };
+    install.reset();
+    setInstallingId(itemId);
+    void install.run({
+      variables,
+      name: installedPluginName,
+      alreadyInstalled: (installedPluginRows ?? []).some(
+        (row) => row.name === installedPluginName,
+      ),
+    });
   };
 
   const modal: ReactNode = pluginInstallPreview ? (
@@ -357,5 +412,18 @@ export function usePluginCatalogInstall({
     previewMutation,
     pluginMutation,
     modal,
+    /**
+     * How the last install ended, for the chip beside the app. A finished
+     * install is said by its own toast, so it is not said twice.
+     */
+    installOutcome: {
+      itemId: installingId,
+      state:
+        install.state.kind === 'saved'
+          ? ({ kind: 'idle' } as const)
+          : install.state,
+      check: () => void install.check(),
+      retry: () => finishInstall.current?.restart(),
+    },
   };
 }

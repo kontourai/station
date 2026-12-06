@@ -191,6 +191,83 @@ describe('BuiltinScheduler', () => {
     ).rejects.toBeInstanceOf(SchedulerJobConflictError);
   });
 
+  test('a create that repeats its request key answers the first job and stores no second', async () => {
+    const requestKey = 'create-key-0001';
+    const first = await scheduler.createJob({
+      displayName: 'Audit recurring',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-1' },
+    });
+    // The first answer was lost to a timeout: the same submission goes again,
+    // and the name would otherwise have been taken by a second slug.
+    const again = await scheduler.createJob({
+      displayName: 'Audit recurring',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-1' },
+    });
+
+    expect(first.replayed).toBeUndefined();
+    expect(again).toEqual({
+      output: first.output,
+      name: first.name,
+      replayed: true,
+    });
+    expect(await scheduler.listJobs()).toHaveLength(1);
+  });
+
+  test('a request key is never replayed across creators or without a key', async () => {
+    const requestKey = 'create-key-0002';
+    const mine = await scheduler.createJob({
+      displayName: 'Same name',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-1' },
+    });
+    const theirs = await scheduler.createJob({
+      displayName: 'Same name',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-2' },
+    });
+    const unkeyed = await scheduler.createJob({
+      displayName: 'Same name',
+      prompt: 'a',
+      createdBy: { userId: 'person-1' },
+    });
+
+    expect(new Set([mine.name, theirs.name, unkeyed.name]).size).toBe(3);
+    expect(theirs.replayed).toBeUndefined();
+    expect(unkeyed.replayed).toBeUndefined();
+    expect(await scheduler.listJobs()).toHaveLength(3);
+  });
+
+  test('a manual run whose turn ran and failed answers failed with its run', async () => {
+    const failing = new BuiltinScheduler({
+      ledger: createSchedulerLedger({
+        directory: join(tempDir, 'manual-turn-failed'),
+      }),
+      turnAdapter: {
+        invoke: vi
+          .fn()
+          .mockResolvedValue({ kind: 'failed', error: 'stream ended early' }),
+      },
+    });
+    try {
+      await failing.addJob({ name: 'ran-and-failed', prompt: 'run' });
+      const receipt = await failing.runJob('ran-and-failed');
+      expect(receipt).toMatchObject({
+        outcome: 'failed',
+        runId: expect.stringContaining('ran-and-failed'),
+      });
+      const logs = await failing.getJobLogs('ran-and-failed');
+      expect(logs[0]).toMatchObject({ success: false, state: 'failed' });
+    } finally {
+      await failing.stop();
+    }
+  });
+
   test('replays a Starter manual operation without invoking the job twice', async () => {
     mockChatFn.mockClear();
     const first = scheduler.prepareStarterManualIntent('starter-operation-1');
@@ -2750,6 +2827,8 @@ describe('Scheduler Routes', () => {
     expect(await json(exhausted)).toEqual({
       success: false,
       code: 'job_name_taken',
+      // A refusal made before anything was stored says so.
+      persisted: false,
       error:
         "Too many automations already have names like 'Taken'. Choose a different name.",
     });
@@ -2765,6 +2844,9 @@ describe('Scheduler Routes', () => {
       body: JSON.stringify({ prompt: 'nameless' }),
     });
     expect(res.status).toBe(400);
+    // A refusal made before anything was stored says so, so the form may
+    // show its words; a 400 without the marker may not be this route's.
+    expect(await json(res)).toMatchObject({ success: false, persisted: false });
     expect(await service.listJobs()).toEqual([]);
   });
 
@@ -2871,6 +2953,38 @@ describe('Scheduler Routes', () => {
     ]);
   });
 
+  test('a run key sent with the id of a job that has since been replaced is refused before any run starts', async () => {
+    const post = (body: unknown) =>
+      app.request('/jobs/swap-me/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    await service.addJob({ name: 'swap-me', prompt: 'first' });
+    const firstId = (await jobNamed('swap-me'))?.unattendedPrincipal?.jobId;
+    expect(firstId).toBeDefined();
+    await service.removeJob('swap-me');
+    await service.addJob({ name: 'swap-me', prompt: 'second' });
+
+    const stale = await post({ requestKey: 'swap-key-0001', jobId: firstId });
+    expect(stale.status).toBe(409);
+    expect(await json(stale)).toMatchObject({
+      success: false,
+      code: 'request_key_job_mismatch',
+      persisted: false,
+    });
+    expect(await service.getJobLogs('swap-me')).toEqual([]);
+
+    // The job's own id, or none, runs as before.
+    const currentId = (await jobNamed('swap-me'))?.unattendedPrincipal?.jobId;
+    const current = await post({
+      requestKey: 'swap-key-0002',
+      jobId: currentId,
+    });
+    expect(current.status).not.toBe(409);
+    expect(await service.getJobLogs('swap-me')).toHaveLength(1);
+  });
+
   test('POST /jobs/:target/run returns 404 for a missing job', async () => {
     const res = await app.request('/jobs/ghost/run', { method: 'POST' });
     expect(res.status).toBe(404);
@@ -2879,4 +2993,502 @@ describe('Scheduler Routes', () => {
       error: 'Job not found',
     });
   });
+});
+
+describe('request keys', () => {
+  const dir = () =>
+    join(tempDir, `request-keys-${Math.random().toString(36).slice(2)}`);
+  const make = (directory: string) =>
+    new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory }),
+      turnAdapter: {
+        invoke: vi.fn().mockResolvedValue({ kind: 'completed', output: 'ok' }),
+      },
+    });
+  const job = (overrides: Record<string, unknown> = {}) => ({
+    displayName: 'Keyed',
+    prompt: 'a',
+    createdBy: { userId: 'person-1' },
+    ...overrides,
+  });
+
+  test('a key is bound to what was asked: another intent under it is refused', async () => {
+    const { SchedulerRequestKeyReusedError } = await import(
+      '../scheduling/builtin-scheduler.js'
+    );
+    const scheduler = make(dir());
+    try {
+      await scheduler.createJob(job({ requestKey: 'key-intent-0001' }));
+      await expect(
+        scheduler.createJob(
+          job({ requestKey: 'key-intent-0001', prompt: 'a different prompt' }),
+        ),
+      ).rejects.toBeInstanceOf(SchedulerRequestKeyReusedError);
+      expect(await scheduler.listJobs()).toHaveLength(1);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('two schedulers on one ledger answer the same key with one job, and a replay survives a restart', async () => {
+    const directory = dir();
+    const first = make(directory);
+    const second = make(directory);
+    try {
+      const created = await first.createJob(
+        job({ requestKey: 'key-race-00001' }),
+      );
+      const raced = await second.createJob(
+        job({ requestKey: 'key-race-00001' }),
+      );
+      expect(raced).toEqual({ ...created, replayed: true });
+      expect(await first.listJobs()).toHaveLength(1);
+    } finally {
+      await first.stop();
+      await second.stop();
+    }
+    const restarted = make(directory);
+    try {
+      const again = await restarted.createJob(
+        job({ requestKey: 'key-race-00001' }),
+      );
+      expect(again.replayed).toBe(true);
+      expect(await restarted.listJobs()).toHaveLength(1);
+    } finally {
+      await restarted.stop();
+    }
+  });
+
+  test('the key is in no public projection of the job, and is freed when the job is deleted', async () => {
+    const scheduler = make(dir());
+    try {
+      const created = await scheduler.createJob(
+        job({ requestKey: 'key-private-001' }),
+      );
+      const listed = JSON.stringify(await scheduler.listJobs());
+      expect(listed).not.toContain('key-private-001');
+      expect(listed).not.toContain('requestKey');
+      await scheduler.removeJob(created.name);
+      const again = await scheduler.createJob(
+        job({ requestKey: 'key-private-001' }),
+      );
+      expect(again.replayed).toBeUndefined();
+      expect(await scheduler.listJobs()).toHaveLength(1);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('the same key on Run now is the same run: answered as it stands, never started twice', async () => {
+    const invoke = vi
+      .fn()
+      .mockResolvedValue({ kind: 'failed', error: 'stream ended early' });
+    const scheduler = new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory: dir() }),
+      turnAdapter: { invoke },
+    });
+    try {
+      await scheduler.addJob({ name: 'keyed-run', prompt: 'run' });
+      const first = await scheduler.runJob(
+        'keyed-run',
+        undefined,
+        'run-key-000001',
+      );
+      expect(first.outcome).toBe('failed');
+      // The first answer was lost: the same key asks again.
+      const again = await scheduler.runJob(
+        'keyed-run',
+        undefined,
+        'run-key-000001',
+      );
+      expect(again).toMatchObject({ outcome: 'failed', runId: first.runId });
+      expect(invoke).toHaveBeenCalledTimes(1);
+      // Another key is another run.
+      await scheduler.runJob('keyed-run', undefined, 'run-key-000002');
+      expect(invoke).toHaveBeenCalledTimes(2);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('the built-in scheduler says it replays keys', () => {
+    expect(make(dir()).capabilities).toContain('request-key-replay');
+  });
+
+  test('it advertises the window a run key is answered in, beside the capability, and the listing carries it', async () => {
+    const { RUN_REQUEST_KEY_RETENTION_MS } = await import(
+      '../scheduling/scheduler-ledger.js'
+    );
+    const service = createSchedulerService();
+    try {
+      expect(
+        (service as unknown as { builtin: { requestKeyReplayMs: number } })
+          .builtin.requestKeyReplayMs,
+      ).toBe(RUN_REQUEST_KEY_RETENTION_MS);
+      expect(service.listProviders()).toEqual([
+        expect.objectContaining({
+          id: 'built-in',
+          capabilities: expect.arrayContaining(['request-key-replay']),
+          requestKeyReplayMs: RUN_REQUEST_KEY_RETENTION_MS,
+        }),
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
+  const database = (directory: string) =>
+    new DatabaseSync(join(directory, 'scheduler.sqlite'));
+
+  test('a key an earlier version kept in the job’s data is moved, never read out, and replays the same job', async () => {
+    const directory = dir();
+    const first = make(directory);
+    const created = await first.createJob(job());
+    await first.stop();
+    // The shape the previous head wrote: the key inside the job's own JSON,
+    // and no binding.
+    const raw = database(directory);
+    raw.exec(
+      `UPDATE scheduler_jobs SET data = json_set(data, '$.requestKey', 'legacy-key-0001')`,
+    );
+    raw.exec('DELETE FROM scheduler_request_keys');
+    raw.close();
+
+    const upgraded = make(directory);
+    try {
+      const listed = JSON.stringify(await upgraded.listJobs());
+      expect(listed).not.toContain('legacy-key-0001');
+      expect(listed).not.toContain('requestKey');
+      // Whatever it was asked, a legacy key answers its own job and makes no
+      // second one.
+      const replay = await upgraded.createJob(
+        job({ requestKey: 'legacy-key-0001', prompt: 'something else' }),
+      );
+      expect(replay).toEqual({ ...created, replayed: true });
+      expect(await upgraded.listJobs()).toHaveLength(1);
+    } finally {
+      await upgraded.stop();
+    }
+    const after = database(directory);
+    const stored = after
+      .prepare('SELECT data FROM scheduler_jobs')
+      .all() as Array<{ data: string }>;
+    after.close();
+    expect(stored.map((row) => row.data).join('')).not.toContain('requestKey');
+  });
+
+  test('a run key survives any number of newer keys, and is forgotten only after the retention window', async () => {
+    const { RUN_REQUEST_KEY_RETENTION_MS } = await import(
+      '../scheduling/scheduler-ledger.js'
+    );
+    const directory = dir();
+    const invoke = vi
+      .fn()
+      .mockResolvedValue({ kind: 'completed', output: 'ok' });
+    const scheduler = new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory }),
+      turnAdapter: { invoke },
+    });
+    try {
+      await scheduler.addJob({ name: 'retained-run', prompt: 'run' });
+      const first = await scheduler.runJob(
+        'retained-run',
+        undefined,
+        'run-key-oldest-1',
+      );
+      // More keys than the earlier count limit ever kept.
+      const raw = database(directory);
+      const jobId = (
+        raw.prepare('SELECT job_id FROM scheduler_jobs').get() as {
+          job_id: string;
+        }
+      ).job_id;
+      const insert = raw.prepare(
+        `INSERT INTO scheduler_request_keys(kind, scope, request_key, job_id, fingerprint, run_id, created_ms)
+         VALUES ('run', ?, ?, ?, '', 'fixture-run', ?)`,
+      );
+      for (let index = 0; index < 250; index += 1)
+        insert.run(jobId, `newer-key-${index}`, jobId, Date.now());
+      raw.close();
+      // Another press binds a key and prunes: the oldest must outlive it.
+      await scheduler.runJob('retained-run', undefined, 'run-key-trigger-1');
+      expect(invoke).toHaveBeenCalledTimes(2);
+      const again = await scheduler.runJob(
+        'retained-run',
+        undefined,
+        'run-key-oldest-1',
+      );
+      expect(again.runId).toBe(first.runId);
+      expect(invoke).toHaveBeenCalledTimes(2);
+
+      // Older than the window, a key is no longer remembered: it is a new run.
+      const aged = database(directory);
+      aged
+        .prepare(
+          "UPDATE scheduler_request_keys SET created_ms = ? WHERE request_key = 'run-key-oldest-1'",
+        )
+        .run(Date.now() - RUN_REQUEST_KEY_RETENTION_MS - 1000);
+      aged.close();
+      const { SchedulerRequestKeyExpiredError } = await import(
+        '../scheduling/builtin-scheduler.js'
+      );
+      await expect(
+        scheduler.runJob('retained-run', undefined, 'run-key-oldest-1'),
+      ).rejects.toBeInstanceOf(SchedulerRequestKeyExpiredError);
+      // Refused, never started: the first press may have run.
+      expect(invoke).toHaveBeenCalledTimes(2);
+
+      // Long after, the key is forgotten and is a new run.
+      const forgotten = database(directory);
+      forgotten
+        .prepare(
+          "UPDATE scheduler_request_keys SET created_ms = ? WHERE request_key = 'run-key-oldest-1'",
+        )
+        .run(Date.now() - 3 * RUN_REQUEST_KEY_RETENTION_MS);
+      forgotten.close();
+      const fresh = await scheduler.runJob(
+        'retained-run',
+        undefined,
+        'run-key-oldest-2',
+      );
+      expect(fresh.runId).not.toBe(first.runId);
+      expect(invoke).toHaveBeenCalledTimes(3);
+      const reused = await scheduler.runJob(
+        'retained-run',
+        undefined,
+        'run-key-oldest-1',
+      );
+      expect(reused.runId).not.toBe(first.runId);
+      expect(invoke).toHaveBeenCalledTimes(4);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('an omitted default and the same value sent explicitly are one request', async () => {
+    const scheduler = make(dir());
+    try {
+      const created = await scheduler.createJob(
+        job({ requestKey: 'key-defaults-01' }),
+      );
+      const explicit = await scheduler.createJob(
+        job({
+          requestKey: 'key-defaults-01',
+          notifyStart: false,
+          retryCount: 0,
+          retryDelaySecs: 0,
+          trustAllTools: false,
+        }),
+      );
+      expect(explicit).toEqual({ ...created, replayed: true });
+      expect(await scheduler.listJobs()).toHaveLength(1);
+      // A default changed is another request.
+      const { SchedulerRequestKeyReusedError } = await import(
+        '../scheduling/builtin-scheduler.js'
+      );
+      await expect(
+        scheduler.createJob(
+          job({ requestKey: 'key-defaults-01', notifyStart: true }),
+        ),
+      ).rejects.toBeInstanceOf(SchedulerRequestKeyReusedError);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('a job deleted by a version that does not know the keys takes them with it, and the key can be used again after the upgrade', async () => {
+    const directory = dir();
+    const first = make(directory);
+    await first.createJob(job({ requestKey: 'key-rollback-01' }));
+    await first.stop();
+    // An earlier version deletes the job knowing nothing of the table. It
+    // still enforces foreign keys, as this ledger always has.
+    const old = database(directory);
+    old.exec('PRAGMA foreign_keys = ON');
+    old.exec('DELETE FROM scheduler_jobs');
+    expect(
+      (
+        old
+          .prepare('SELECT count(*) AS n FROM scheduler_request_keys')
+          .get() as { n: number }
+      ).n,
+    ).toBe(0);
+    // And one that did not enforce them leaves an orphan behind.
+    old.exec('PRAGMA foreign_keys = OFF');
+    old.exec(
+      `INSERT INTO scheduler_request_keys(kind, scope, request_key, job_id, fingerprint, run_id, created_ms)
+       VALUES ('create', 'person-1', 'key-rollback-01', 'gone-job', 'fingerprint', NULL, 0)`,
+    );
+    old.close();
+
+    const upgraded = make(directory);
+    try {
+      const created = await upgraded.createJob(
+        job({ requestKey: 'key-rollback-01' }),
+      );
+      expect(created.replayed).toBeUndefined();
+      expect(await upgraded.listJobs()).toHaveLength(1);
+    } finally {
+      await upgraded.stop();
+    }
+    const check = database(directory);
+    const orphans = check
+      .prepare(
+        'SELECT count(*) AS n FROM scheduler_request_keys k LEFT JOIN scheduler_jobs j ON j.job_id = k.job_id WHERE j.job_id IS NULL',
+      )
+      .get() as { n: number };
+    check.close();
+    expect(orphans.n).toBe(0);
+  });
+
+  test('a table from the previous version is rebuilt with its foreign key, keeping the keys whose job exists', async () => {
+    const directory = dir();
+    const first = make(directory);
+    await first.createJob(job({ requestKey: 'key-upgrade-01' }));
+    await first.stop();
+    const raw = database(directory);
+    raw.exec('PRAGMA foreign_keys = OFF');
+    raw.exec('DROP TABLE scheduler_request_keys');
+    raw.exec(`CREATE TABLE scheduler_request_keys (
+      kind TEXT NOT NULL, scope TEXT NOT NULL, request_key TEXT NOT NULL,
+      job_id TEXT NOT NULL, fingerprint TEXT NOT NULL, run_id TEXT,
+      PRIMARY KEY (kind, scope, request_key))`);
+    const jobId = (
+      raw.prepare('SELECT job_id FROM scheduler_jobs').get() as {
+        job_id: string;
+      }
+    ).job_id;
+    raw
+      .prepare(
+        "INSERT INTO scheduler_request_keys VALUES ('create', 'person-1', 'key-upgrade-01', ?, 'fingerprint', NULL)",
+      )
+      .run(jobId);
+    raw.exec(
+      "INSERT INTO scheduler_request_keys VALUES ('create', 'person-1', 'key-orphan-01', 'gone-job', 'fingerprint', NULL)",
+    );
+    raw.close();
+
+    const upgraded = make(directory);
+    await upgraded.stop();
+    const check = database(directory);
+    const foreign = check
+      .prepare(
+        "SELECT count(*) AS n FROM pragma_foreign_key_list('scheduler_request_keys')",
+      )
+      .get() as { n: number };
+    const keys = check
+      .prepare('SELECT request_key FROM scheduler_request_keys')
+      .all() as Array<{ request_key: string }>;
+    check.close();
+    expect(foreign.n).toBe(1);
+    expect(keys.map((row) => row.request_key)).toEqual(['key-upgrade-01']);
+  });
+
+  test('two processes sending the same key at the same moment make one job', async () => {
+    const directory = dir();
+    mkdirSync(directory, { recursive: true });
+    await make(directory).stop();
+    const root = process.cwd();
+    const code = `
+      import { pathToFileURL } from 'node:url';
+      import { join } from 'node:path';
+      const [directory, root] = process.argv.slice(1);
+      const load = (file) => import(pathToFileURL(join(root, file)).href);
+      const { BuiltinScheduler } = await load('src-server/services/scheduling/builtin-scheduler.ts');
+      const { createSchedulerLedger } = await load('src-server/services/scheduling/scheduler-ledger.ts');
+      const scheduler = new BuiltinScheduler({
+        ledger: createSchedulerLedger({ directory, busyTimeoutMs: 20000 }),
+        turnAdapter: { invoke: async () => ({ kind: 'completed', output: 'ok' }) },
+      });
+      process.send({ ready: true });
+      process.once('message', async () => {
+        process.send({ submitting: true });
+        try {
+          const result = await scheduler.createJob({
+            displayName: 'Simultaneous', prompt: 'Same intent.',
+            requestKey: 'simultaneous-key', createdBy: { userId: 'person-1' },
+          });
+          process.send({ result });
+        } catch (error) {
+          process.send({ error: String(error) });
+        } finally {
+          await scheduler.stop();
+          process.disconnect();
+        }
+      });
+    `;
+    const launch = () => {
+      const child = spawn(
+        process.execPath,
+        [
+          '--import',
+          'tsx',
+          '--input-type=module',
+          '--eval',
+          code,
+          directory,
+          root,
+        ],
+        {
+          cwd: root,
+          stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+          windowsHide: true,
+        },
+      );
+      const seen: Array<Record<string, unknown>> = [];
+      const waiters: Array<() => void> = [];
+      child.on('message', (message) => {
+        seen.push(message as Record<string, unknown>);
+        for (const wake of waiters.splice(0)) wake();
+      });
+      const exited = once(child, 'exit');
+      const wait = async (key: string) => {
+        for (;;) {
+          const found = seen.find((message) => key in message);
+          if (found) return found;
+          await Promise.race([
+            new Promise<void>((resolve) => waiters.push(resolve)),
+            exited.then(([exitCode]) => {
+              if (!seen.some((message) => key in message))
+                throw new Error(`worker ended (${exitCode}) before ${key}`);
+            }),
+          ]);
+        }
+      };
+      return { child, wait, exited };
+    };
+    const a = launch();
+    const b = launch();
+    const lock = database(directory);
+    try {
+      await Promise.all([a.wait('ready'), b.wait('ready')]);
+      // The write lock is held while both processes submit, so neither can
+      // insert before both have looked the key up.
+      lock.exec('PRAGMA busy_timeout = 5000');
+      lock.exec('BEGIN IMMEDIATE');
+      a.child.send('go');
+      b.child.send('go');
+      await Promise.all([a.wait('submitting'), b.wait('submitting')]);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      lock.exec('COMMIT');
+      const [first, second] = (await Promise.all([
+        a.wait('result'),
+        b.wait('result'),
+      ])) as Array<{ result: { name: string; replayed?: boolean } }>;
+      const count = (
+        lock.prepare('SELECT count(*) AS n FROM scheduler_jobs').get() as {
+          n: number;
+        }
+      ).n;
+      expect(count).toBe(1);
+      expect(first.result.name).toBe(second.result.name);
+      expect(
+        [first, second].filter((entry) => entry.result.replayed === true),
+      ).toHaveLength(1);
+    } finally {
+      lock.close();
+      for (const worker of [a, b])
+        if (worker.child.exitCode === null) worker.child.kill('SIGKILL');
+    }
+  }, 120_000);
 });

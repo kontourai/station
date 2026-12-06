@@ -1,0 +1,26 @@
+/* A state chip and its one action, side by side beside the control that was
+   used: [chip] · action. The chip and its colours are StatusChip's; this only
+   lays them out. Where a host stacks (a header, a footer), the shared blocks
+   in index.css give the chip its own line. */
+.write-outcome {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.write-outcome__sep {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* At the start of a dialog or card footer; the buttons stay at the end. */
+.write-outcome--lead {
+  margin-inline-end: auto;
+}
+
+/* The action keeps its drawn size; its hit area reaches 44px (control-recipes). */
+.write-outcome > button {
+  position: relative;
+}

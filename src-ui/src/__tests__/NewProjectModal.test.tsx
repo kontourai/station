@@ -149,11 +149,17 @@ const StationHttpError = vi.hoisted(
   () =>
     class StationHttpError extends Error {
       readonly status: number;
+      readonly data?: unknown;
 
-      constructor(status: number) {
-        super(`HTTP ${status}`);
+      constructor(
+        status: number,
+        message?: string,
+        options?: { data?: unknown },
+      ) {
+        super(message ?? `HTTP ${status}`);
         this.name = 'StationHttpError';
         this.status = status;
+        this.data = options?.data;
       }
     },
 );
@@ -1440,11 +1446,15 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       'http://localhost:3000',
       'creating-account',
     ]);
-    const takenName = () => {
-      const refusal = new StationHttpError(409);
-      refusal.message = "A project called 'Audit Alpha' already exists.";
-      return refusal;
-    };
+    // The refusal carries the taken slug as data; its words are never read.
+    const takenName = () =>
+      new StationHttpError(
+        409,
+        "A project called 'Audit Alpha' already exists.",
+        {
+          data: { takenSlug: 'audit-alpha', suggestedSlug: 'audit-alpha-3' },
+        },
+      );
     const create = async () => {
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
       fireEvent.change(screen.getByLabelText('Name'), {
@@ -1520,6 +1530,22 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       // `:disabled` through it.
       expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true);
       expect(screen.queryByText('Name taken')).toBeNull();
+    });
+
+    test('the taken-name sentence without its data is not believed to have stored nothing', async () => {
+      projectsRefetchMock
+        .mockResolvedValueOnce({ data: [] })
+        .mockResolvedValue({ data: auditAlphaProjects });
+      createProjectMock.mockRejectedValueOnce(
+        new StationHttpError(
+          409,
+          "A project called 'Audit Alpha' already exists.",
+        ),
+      );
+      await create();
+
+      await screen.findByRole('alert');
+      expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
     });
 
     test('a 409 that is not the taken-name refusal keeps the saved setup even when the list shows the name', async () => {

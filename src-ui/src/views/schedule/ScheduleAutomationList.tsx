@@ -10,10 +10,12 @@ import {
   browserTimeZone,
   scheduleForJob,
 } from '../../components/scheduler/scheduleValue';
+import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import {
   automationAgentSlug,
+  automationCreatedOn,
   automationFlag,
   automationStatus,
   hasFinished,
@@ -176,6 +178,8 @@ export function ScheduleAutomationList({
         const flag = automationFlag(job);
         const missed = getMissedCount(job.name);
         const lastOutcome = lastOutcomeText(job);
+        // Automations that share a name are told apart by when they were made.
+        const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
         return (
           <li
             key={key}
@@ -198,6 +202,7 @@ export function ScheduleAutomationList({
               </a>
               <p className="automations-row__who">
                 <span>{whoAndWhere(job, agents, projectName)}</span>
+                {createdOn && <Tag>{createdOn}</Tag>}
                 {flag && (
                   <span className="automations-row__flag">
                     <WarningGlyph /> {flag}

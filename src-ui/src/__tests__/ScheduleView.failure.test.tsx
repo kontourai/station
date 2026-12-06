@@ -24,6 +24,9 @@
 
 import {
   _setApiBase,
+  SchedulerRunFailedError,
+  SchedulerRunRefusedError,
+  StationHttpError,
   setClientCredentialResolver,
   useRunsQuery as useRealRunsQuery,
 } from '@kontourai/station-sdk';
@@ -840,19 +843,69 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(document.querySelector('.schedule__log--focused')).toBeNull();
   });
 
-  test('a failed Run now request surfaces its error', () => {
+  test('a Run now refused before it started surfaces its error', () => {
     seedTwoRunnableJobs();
     runMutation.mutate.mockImplementation((_: string, options: any) =>
-      options.onError(new Error('Scheduler invocation failed.')),
+      options.onError(
+        new SchedulerRunRefusedError(
+          new StationHttpError(422, 'Provider policy refused this run.'),
+          {
+            outcome: 'refused',
+            message: 'Provider policy refused this run.',
+            runId: 'schedule:built-in:nightly-digest:run-2',
+          },
+        ),
+      ),
     );
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
-    expect(toast.showToast).toHaveBeenCalledWith(
-      "Failed to run 'nightly-digest': Try again in a moment.",
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /^Failed to run 'nightly-digest': /,
     );
+    expect(toast.showToast).toHaveBeenCalledWith(
+      screen.getByRole('alert').textContent,
+    );
+  });
+
+  test('a Run now that started and ended in failure names the run and invites no retry', () => {
+    seedTwoRunnableJobs();
+    runMutation.mutate.mockImplementation((_: string, options: any) =>
+      options.onError(
+        new SchedulerRunFailedError(
+          new StationHttpError(422, 'Scheduler job failed.'),
+          {
+            outcome: 'failed',
+            message: 'Scheduler job failed.',
+            runId: 'schedule:built-in:nightly-digest:run-3',
+          },
+        ),
+      ),
+    );
+    render(<ScheduleView />);
+
+    fireEvent.click(runNow('nightly-digest'));
+    expect(toast.showToast).toHaveBeenCalledTimes(1);
+    const [words, , , actions] = toast.showToast.mock.calls[0]!;
+    expect(words).toBe("'nightly-digest' ran · didn't work");
+    expect(words).not.toMatch(/try again/i);
+    expect(screen.queryByRole('alert')).toBeNull();
+    actions[0].onClick();
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/automations/nightly-digest?run=schedule%3Abuilt-in%3Anightly-digest%3Arun-3',
+    );
+  });
+
+  test('a Run now whose answer never came says Station could not confirm it, never "try again"', () => {
+    seedTwoRunnableJobs();
+    runMutation.mutate.mockImplementation((_: string, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    render(<ScheduleView />);
+
+    fireEvent.click(runNow('nightly-digest'));
     expect(screen.getByRole('alert').textContent).toBe(
-      "Failed to run 'nightly-digest': Try again in a moment.",
+      "Station couldn't confirm whether 'nightly-digest' ran. Open it to check its runs.",
     );
   });
 
@@ -1149,7 +1202,7 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     ).toEqual(['Run now', 'Edit', 'Duplicate', 'Delete']);
   });
 
-  test('a failed pause, resume or delete says so on the page', () => {
+  test('a failed pause or resume says so on the page, and a refused delete says so in its dialog', async () => {
     schedulerHooks.jobs.data = [
       job({ name: 'on', displayName: 'On job' }),
       job({ name: 'off', displayName: 'Off job', enabled: false }),
@@ -1157,7 +1210,14 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     const refuse = (_: unknown, options: { onError: (e: Error) => void }) =>
       options.onError(new Error('Scheduler storage is unavailable.'));
     toggleMutation.mutate = vi.fn(refuse);
-    deleteMutation.mutate = vi.fn(refuse);
+    deleteMutation.mutate = vi.fn(
+      (_: unknown, options: { onError: (e: Error) => void }) =>
+        options.onError(
+          new StationHttpError(409, 'Scheduler storage is unavailable.', {
+            persisted: false,
+          }),
+        ),
+    );
     render(<ScheduleView />);
     fireEvent.click(screen.getByRole('button', { name: 'Actions for On job' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }));
@@ -1179,9 +1239,36 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /^Couldn't delete 'Off job': /,
-    );
+    expect(await screen.findByText('Not deleted')).toBeTruthy();
+    expect(
+      screen.getByTitle('It said: Scheduler storage is unavailable.'),
+    ).toBeTruthy();
+  });
+
+  test('automations that share a name are told apart by a Created date, and unique names carry none', () => {
+    schedulerHooks.jobs.data = [
+      job({
+        name: 'weekly-brief',
+        displayName: 'Weekly brief',
+        createdAt: '2026-11-01T12:00:00.000Z',
+      }),
+      job({
+        name: 'weekly-brief-2',
+        displayName: 'weekly brief',
+        createdAt: '2026-11-20T12:00:00.000Z',
+      }),
+      job({
+        name: 'solo',
+        displayName: 'Only one',
+        createdAt: '2026-11-02T12:00:00.000Z',
+      }),
+    ];
+    render(<ScheduleView />);
+    const created = (testId: string) =>
+      within(screen.getByTestId(testId)).queryByText(/^Created /)?.textContent;
+    expect(created('job-row-weekly-brief')).toMatch(/^Created Nov 1$/);
+    expect(created('job-row-weekly-brief-2')).toMatch(/^Created Nov 20$/);
+    expect(created('job-row-solo')).toBeUndefined();
   });
 
   test('while a pause or delete is in flight the row says so and its menu waits', () => {

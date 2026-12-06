@@ -172,5 +172,11 @@ describe('feature preview routes', () => {
       body: JSON.stringify({ enabled: true }),
     });
     expect(missing.status).toBe(404);
+    // Refused before anything was stored, and says so: a client may show
+    // Not saved with Retry only on this marker.
+    expect(await missing.json()).toMatchObject({
+      success: false,
+      persisted: false,
+    });
   });
 });

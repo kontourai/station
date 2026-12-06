@@ -11,6 +11,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
 import { Button } from '../Button';
+import { TOOL_CALL_OUTCOME_WORDS } from '../chat/tool-call-labels';
 import {
   CheckGlyph,
   CloseGlyph,
@@ -233,7 +234,12 @@ function UsageTab() {
           // station#1558: separate from both. These calls WERE reported on —
           // the report is that the session ended before any result arrived.
           ...(data.totalUnresolved
-            ? [{ label: 'No result reported', value: data.totalUnresolved }]
+            ? [
+                {
+                  label: TOOL_CALL_OUTCOME_WORDS.noResult,
+                  value: data.totalUnresolved,
+                },
+              ]
             : []),
         ].map((s) => (
           <div key={s.label} className="insights-stat-cell">

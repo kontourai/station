@@ -486,7 +486,14 @@ it refuses activation. A row with neither `primary` nor `secondary` shows the
 first word of `overflowLabel` beside the `⋯` ("Manage ⋯" for "Manage Kiro
 CLI"), which is then the row's one labelled action. The row's buttons and the trigger have an always-on 44px
 hit area, and the trigger takes the height of the buttons beside it, so a row
-needs no page-local responsive rule for its touch targets.
+needs no page-local responsive rule for its touch targets. A row's write
+outcome (a `WriteOutcome` chip) goes in its `status` slot: the slot is the
+row's first item, beside the action that was used, and where a header stacks
+(phone width) it takes its own line under the buttons. A chip's own action
+(Check, Retry) is a link-tone button and does not count toward the two
+labelled actions. A `PageRow` takes the same chip in its
+`outcome` slot. The rules for both live in the shared `@media` blocks of
+`index.css` and `page-layout.css`.
 
 The menu is
 [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx),

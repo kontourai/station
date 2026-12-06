@@ -25,8 +25,38 @@ row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
 for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
-**Delete**; if one of them fails, the page says so. Select the name, or a run
-in **Next 7 days**, to open the automation's own page.
+**Delete**; if one of them fails, the page says so. Automations that share a
+name each show **Created** and the date, so you can tell them apart. Select
+the name, or a run in **Next 7 days**, to open the automation's own page.
+
+## When Station can't tell whether it worked
+
+A save, a delete or a run whose answer never came may still have happened, so
+Station checks before it says anything. While it reads, the chip says
+**Checking…**. If the automation, the run or the setting is there, it reads
+**Saved**, **Deleted** or **Ran**. If the read finds nothing, or cannot be
+done, the chip reads **Couldn't confirm** with **Check**: a read that shows no
+sign of the change does not prove it did not happen, so Station does not say
+**Not saved**. **Check** reads again, and it never sends the change a second
+time unless Station has said it will recognise a repeat. It says **Not saved**,
+with **Retry**, only when Station tells it plainly that it refused the change.
+
+A **New automation** whose answer never came carries one key for every try.
+When Station recognises keys, **Check** sends the same request again and
+Station returns the first automation instead of making a second. A name that is
+already used reads **Name taken** with **Use {name} 2**, which fills in the next
+free name.
+
+**Run now** works the same way: each press has its own key, and where Station
+recognises keys, **Check** asks again for that same run and shows how it ended.
+Station remembers a press for seven days. If the automation was deleted and
+another made with the same name, **Check** is refused and says **Not run**; it
+never runs the new one.
+Where it does not, **Check** only reads the run list, and **Run now** stays off
+until it is settled, so a second paid run cannot follow a first. A run that
+started and ended in failure reads **Ran · didn't work** with **See run**,
+which opens that run. It does not ask you to try again, because another press
+would start another run.
 
 ## An automation's page
 

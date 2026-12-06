@@ -170,10 +170,12 @@
 .detail-panel > .plugins__message {
   margin: 0.75rem 1.5rem 0;
 }
+/* The one success tone: the soft fill and ink every state chip and callout
+   reads, not a saturated block. */
 .plugins__message--success {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success-text);
+  background: var(--st-success-soft);
+  border-color: var(--st-success);
+  color: var(--st-success-ink);
 }
 
 .plugins__message--warning {

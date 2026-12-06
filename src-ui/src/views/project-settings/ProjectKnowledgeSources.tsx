@@ -132,6 +132,7 @@ export function ProjectKnowledgeSources({
         authority={authority}
         sourcesAvailable={sourcesAvailable}
         canManage={canManage && sourcesAvailable && !roots.isFetching}
+        permissionPending={checkingPermissions || roots.isFetching}
       />
       {roots.isPending ? (
         <SkeletonBlock count={1} label="Loading sources" />

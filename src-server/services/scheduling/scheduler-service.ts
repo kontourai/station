@@ -87,12 +87,16 @@ export class SchedulerService {
     id: string;
     displayName: string;
     capabilities: string[];
+    requestKeyReplayMs?: number;
     formFields?: any[];
   }> {
     return [...this.providers.values()].map((p) => ({
       id: p.id,
       displayName: p.displayName,
       capabilities: [...p.capabilities],
+      ...(p.requestKeyReplayMs === undefined
+        ? {}
+        : { requestKeyReplayMs: p.requestKeyReplayMs }),
       formFields: p.getFormFields?.() ?? [],
     }));
   }
@@ -278,9 +282,11 @@ export class SchedulerService {
    * scheduler may pick one from the display name. Another provider stores
    * the slug it was given.
    */
-  async createJob(
-    opts: AddJobOpts,
-  ): Promise<{ readonly output: string; readonly name: string }> {
+  async createJob(opts: AddJobOpts): Promise<{
+    readonly output: string;
+    readonly name: string;
+    readonly replayed?: true;
+  }> {
     const providerId = opts.provider || this.builtin.id;
     if (providerId === this.builtin.id) return this.builtin.createJob(opts);
     if (!opts.name) throw new Error('Job name is required');
@@ -311,10 +317,11 @@ export class SchedulerService {
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
+    requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const p = await this.providerForMutation(target, job);
     return p === this.builtin
-      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId)
+      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
   }
 

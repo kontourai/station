@@ -119,3 +119,41 @@ test('older plugin responses retain unknown status and non-plugin catalogs keep 
   expectTypeOf(integration).toEqualTypeOf<InstallResult>();
   expect(integration).toEqual({ success: true, message: 'installed' });
 });
+
+test('an install whose answer never came still makes the installed lists read again', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('Gateway Timeout', { status: 504 })),
+  );
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+  const invalidated: unknown[] = [];
+  const invalidate = client.invalidateQueries.bind(client);
+  client.invalidateQueries = ((filters?: { queryKey?: unknown }) => {
+    invalidated.push(filters?.queryKey);
+    return invalidate(filters as never);
+  }) as typeof client.invalidateQueries;
+  const { result, unmount } = renderHook(
+    () => usePluginRegistryInstallMutation(),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  try {
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ id: 'plugin', action: 'install' }),
+      ).rejects.toBeInstanceOf(Error);
+    });
+    // The Library's own list is among them: it must not keep saying no app
+    // is installed after a timeout that was in fact an install.
+    expect(invalidated).toContainEqual(['plugins']);
+    expect(invalidated).toContainEqual(['registry', 'plugins', 'installed']);
+  } finally {
+    unmount();
+    client.clear();
+  }
+});
