@@ -1814,17 +1814,21 @@ export function createConversationRoutes(
       const slug = param(c, 'slug');
       const authority = authorityFor(c.req.raw);
       const hosted = isHostedSessionReadAuthority(authority);
-      const pageQuery = conversationHistoryPageQuerySchema.safeParse({
-        cursor: c.req.query('cursor'),
-        limit: c.req.query('limit'),
-      });
+      const pageQuery = conversationHistoryPageQuerySchema
+        .extend({ source: z.literal('runtime').optional() })
+        .safeParse({
+          cursor: c.req.query('cursor'),
+          limit: c.req.query('limit'),
+          source: c.req.query('source'),
+        });
       if (!pageQuery.success) {
         return c.json(
           { success: false, error: 'Invalid conversation history page' },
           400,
         );
       }
-      if (!hosted && pageQuery.data.cursor) {
+      const runtimeOnly = hosted || pageQuery.data.source === 'runtime';
+      if (!runtimeOnly && pageQuery.data.cursor) {
         return c.json(
           {
             success: false,
@@ -1838,19 +1842,19 @@ export function createConversationRoutes(
       // field so it lines up with the session-projection leg below, whose
       // items already carry `projectSlug` at the top level.
       const runtimeSlug = runtimeAgentKey(slug);
-      const adapter = getAdapter(runtimeSlug);
-      const storePage =
-        adapter && !hosted
-          ? await _listPersonalFileConversationItems(
-              new Map([[runtimeSlug, adapter]]),
-              authority.userId,
-              pageQuery.data.limit,
-              sessionMessageReader,
-            )
-          : { items: [], hasMore: false };
+      const adapter = runtimeOnly ? undefined : getAdapter(runtimeSlug);
+      const storePage = adapter
+        ? await _listPersonalFileConversationItems(
+            new Map([[runtimeSlug, adapter]]),
+            authority.userId,
+            pageQuery.data.limit,
+            sessionMessageReader,
+          )
+        : { items: [], hasMore: false };
       const historyPage = sessionMessageReader
         ? await sessionMessageReader.listConversationHistoryPage(authority, {
-            ...pageQuery.data,
+            limit: pageQuery.data.limit,
+            cursor: pageQuery.data.cursor,
             agentSlug: slug,
           })
         : { items: [], hasMore: false };
@@ -1876,7 +1880,7 @@ export function createConversationRoutes(
             historyPage.hasMore ||
             storePage.hasMore ||
             byId.size > items.length,
-          ...(hosted && historyPage.nextCursor
+          ...(runtimeOnly && historyPage.nextCursor
             ? { nextCursor: historyPage.nextCursor }
             : {}),
         },

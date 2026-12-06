@@ -11,8 +11,10 @@ import {
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
+import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
 import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
@@ -238,6 +240,83 @@ function fulfillGalleryStationIdentity(route: Route): Promise<void> {
   });
 }
 
+/**
+ * The `externalEngines` rows of a fresh host that has neither Claude Code nor
+ * Codex: the shape `buildExternalEngineReadiness` publishes after a completed
+ * lookup found each program missing (`detected: false`, reason
+ * `missing_prerequisites`), carrying the install recipe for the platform the
+ * runner's Station reports. The Gallery renders in a Linux container, so that
+ * is the product's own Linux recipe. The screenshot runner's synthetic status
+ * (`STATION_E2E_SYSTEM_STATUS_READY=1`) leaves the field out, which Home reads
+ * as "Station can't offer this install here" (#5862).
+ */
+function galleryFreshEngineRows(): ExternalEngineReadinessProjection[] {
+  return NATIVE_ENGINE_INSTALLS.map(({ id, name, install }) => {
+    if (!install.linux)
+      throw new Error(`${name} has no Linux install recipe to photograph.`);
+    return {
+      engineId: id,
+      name,
+      detected: false,
+      ready: false,
+      source: null,
+      reason: 'missing_prerequisites',
+      install: install.linux,
+    };
+  });
+}
+
+/**
+ * `GET /api/environments/ssh/sessions` for a Station with no SSH computers:
+ * the authorized empty inventory. Home reads it for its remote-work badge, and
+ * the runner's host refuses the read, which Home answers with "Ask the Station
+ * operator for access to remote work." A scene that photographs a refusal or an
+ * unavailable computer registers its own handler after this one.
+ */
+function fulfillGalleryRemoteSessions(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  noteGalleryFixtureRead(route);
+  return route.fulfill({
+    json: {
+      success: true,
+      data: { environments: [], unavailable: [], authenticationRequired: [] },
+    },
+  });
+}
+
+/**
+ * `GET /acp/registry/{claude,codex}/install-terminal` for the operator of a
+ * host with nothing installed: the setup read Home's engine cards make before
+ * they enable Install. `allowed` and no terminal means the operator may start
+ * the installer and none has run. GET only: starting or stopping an install is
+ * a journey the Gallery does not stage.
+ */
+function fulfillGalleryEngineInstallSetup(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  const id = new URL(route.request().url()).pathname.split('/').at(-2);
+  const engine = NATIVE_ENGINE_INSTALLS.find((entry) => entry.id === id);
+  const recipe = engine?.install.linux;
+  if (!engine || !recipe?.command) return route.fallback();
+  return route.fulfill({
+    json: {
+      success: true,
+      data: {
+        name: engine.name,
+        command: recipe.command,
+        ...(recipe.docsUrl ? { docsUrl: recipe.docsUrl } : {}),
+        allowed: true,
+        canStop: false,
+        terminal: null,
+      },
+    },
+  });
+}
+
+/** Whether the page that sent this request is showing Home (the `/` route). */
+function galleryRequestIsFromHome(route: Route): boolean {
+  return new URL(route.request().frame().page().url()).pathname === '/';
+}
+
 async function fulfillGallerySystemStatus(route: Route): Promise<void> {
   const response = await route.fetch();
   const status = await response.json();
@@ -247,6 +326,14 @@ async function fulfillGallerySystemStatus(route: Route): Promise<void> {
     response,
     json: {
       ...status,
+      // Only the page the person reads engines on (Home, at `/`, including the
+      // screens that open over it) gets the fresh host's rows: the Engines and
+      // Customize screens keep listing what the runner's host reports. A
+      // status that reports its engines (a scene's own fixture) stays
+      // authoritative.
+      ...(!status.externalEngines && galleryRequestIsFromHome(route)
+        ? { externalEngines: galleryFreshEngineRows() }
+        : {}),
       devicePresentation: {
         ...status.devicePresentation,
         hostName: 'Gallery host',
@@ -354,6 +441,55 @@ async function assertNoStrayProjectModal(page: Page, timeoutMs = 10_000) {
 }
 
 /**
+ * The reads the Gallery's own fixtures have answered, and when. A page's
+ * resource timing is a poor witness for this: the browser keeps only 250
+ * entries by default and the app shell's chunk graph can fill them before a
+ * late read is recorded (the first-run suite raises that buffer for the same
+ * reason). The fixture that fulfils a read records it here instead.
+ */
+const galleryFixtureReads: { pathname: string; answeredAt: number }[] = [];
+
+function noteGalleryFixtureRead(route: Route): void {
+  galleryFixtureReads.push({
+    pathname: new URL(route.request().url()).pathname,
+    answeredAt: Date.now(),
+  });
+}
+
+/**
+ * Waits until a fixture has answered `pathname` for the page's current
+ * document: an answer from an earlier screen, or from before this navigation
+ * began, cannot satisfy it (`performance.timeOrigin` is the document's own
+ * start, on the same clock as the fixture's record). A timeout names what was
+ * answered, so a read the app never made reads differently from one it made
+ * for another document.
+ */
+async function waitForFixtureRead(
+  page: Page,
+  pathname: string,
+  what: string,
+): Promise<void> {
+  const answeredForThisDocument = async () => {
+    const origin = await page.evaluate(() => performance.timeOrigin);
+    return galleryFixtureReads.some(
+      (read) => read.pathname === pathname && read.answeredAt >= origin,
+    );
+  };
+  try {
+    await expect.poll(answeredForThisDocument, { timeout: 15_000 }).toBe(true);
+  } catch (error) {
+    const origin = await page.evaluate(() => performance.timeOrigin);
+    const answered = galleryFixtureReads
+      .filter((read) => read.pathname === pathname)
+      .map((read) => `${Math.round(read.answeredAt - origin)}ms`);
+    throw new Error(
+      `${what} was not answered for this document within 15s. Answers to ${pathname}, relative to the document's start: [${answered.join(', ')}].`,
+      { cause: error },
+    );
+  }
+}
+
+/**
  * First-run Home for the gallery's Station (`first-run-05`): the shared
  * engine-choice contract (`assertFirstRunEngineChoice`), plus what a fresh
  * gallery home adds. It has no other Station to run on, and first-run Home
@@ -365,6 +501,26 @@ async function assertGalleryEngineChoice(page: Page): Promise<void> {
   await assertFirstRunEngineChoice(page);
   await expect(page.getByText(/^Runs on /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(0);
+  // A healthy fresh host offers both installs to its operator: the engine rows
+  // carry the recipes and the setup reads answered. A disabled button or "can't
+  // offer this install" would photograph the host's refusal, not Home.
+  const choice = page.getByTestId('home-engine-choice');
+  for (const name of ['Install Claude Code', 'Install Codex'])
+    await expect(choice.getByRole('button', { name, exact: true })).toBeEnabled(
+      {
+        timeout: 15_000,
+      },
+    );
+  await expect(choice.getByText(/can.t offer this install/)).toHaveCount(0);
+  // Home's remote-work read has finished and was not refused.
+  await waitForFixtureRead(
+    page,
+    '/api/environments/ssh/sessions',
+    "Home's remote-work read",
+  );
+  await expect(
+    page.getByText('Ask the Station operator for access to remote work.'),
+  ).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
@@ -863,6 +1019,7 @@ function firstRunHomeSettleHooks(): {
             'Start Ollama locally or add a provider/runtime connection to make Station ready for first-run chat.',
         },
         clis: {},
+        externalEngines: galleryFreshEngineRows(),
       },
     });
   const emptyList = (route: Route) =>
@@ -2010,6 +2167,29 @@ async function assertSharingCardChoices(
     await expect(label.locator('small')).toBeVisible();
 }
 
+/**
+ * Frames Home's inline sharing card on purpose. Its controls were scrolled
+ * into view one by one, which leaves the page wherever the last one fitted:
+ * the card hard against the route's bottom edge, under the collapsed dock. On
+ * the desktop layout the card is the subject of the photograph, so it is
+ * centred in the route scroller (or aligned to its top when it is taller than
+ * half of it). The phone layout keeps the framing its controls left.
+ *
+ * A healthy fresh Station has no Recent work section on first-run Home (it
+ * shows one only for a remote-work notice), so there is no Refresh below the
+ * card to frame or to test against the dock in these scenes.
+ */
+async function frameSharingCard(card: Locator, desktop: boolean) {
+  if (!desktop) return;
+  await card.evaluate((element) => {
+    const scroller = element.closest('.content-view') ?? document.body;
+    const tall =
+      element.getBoundingClientRect().height > scroller.clientHeight / 2;
+    element.scrollIntoView({ block: tall ? 'start' : 'center' });
+  });
+  await expect(card).toBeInViewport();
+}
+
 function telemetryConsentScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (
@@ -2302,6 +2482,7 @@ function telemetryConsentScreens(): Screen[] {
               });
               await dismiss.scrollIntoViewIfNeeded();
               await expect(dismiss).toBeInViewport();
+              await frameSharingCard(card, viewport === DESKTOP);
               return;
             }
             for (const name of ['Dismiss usage sharing', 'Save choice']) {
@@ -2312,6 +2493,7 @@ function telemetryConsentScreens(): Screen[] {
               await expect(button).toBeInViewport();
               await button.click({ trial: true });
             }
+            await frameSharingCard(card, viewport === DESKTOP);
             return;
           }
           const choice = page
@@ -5913,6 +6095,27 @@ function childChatScreens(): Screen[] {
           const json = (data: unknown) => (route: Route) =>
             route.fulfill({ json: { success: true, data } });
           cleanups = [
+            // The gallery's global handshake names no capability, and the SDK
+            // checks it before it asks for a child's instruction history.
+            await withRoute(page, '**/.well-known/station/v1', (route) =>
+              fulfillGalleryStationHandshake(route, false, {
+                childWorkSteering: true,
+              }),
+            ),
+            // This parent and child exist only here, so the real host would
+            // refuse the history read for them. Nobody has instructed it.
+            await withRoute(
+              page,
+              `**/api/orchestration/sessions/${parent}/child-work/${child}/instructions**`,
+              (route) => {
+                if (route.request().method() !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                noteGalleryFixtureRead(route);
+                return route.fulfill({
+                  json: { success: true, data: { entries: [] } },
+                });
+              },
+            ),
             await withRoute(page, '**/api/me/preferences', (route) => {
               if (route.request().method() !== 'GET')
                 return rejectUnexpectedFixtureRequest(route);
@@ -6070,6 +6273,19 @@ function childChatScreens(): Screen[] {
             dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
           ).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
+          );
+          // The child's instruction history was read for this final document
+          // and its empty page was not an error.
+          await waitForFixtureRead(
+            page,
+            `/api/orchestration/sessions/${parent}/child-work/${child}/instructions`,
+            "The child's instruction history read",
+          );
+          await expect(
+            dock.getByText('Could not load instructions'),
+          ).toHaveCount(0);
+          await expect(dock.getByRole('button', { name: 'Retry' })).toHaveCount(
+            0,
           );
           await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
@@ -6900,7 +7116,7 @@ const SCREENS: Screen[] = [
   ...[320, 390].flatMap((width): Screen[] => [
     {
       name: `mobile-http-consent-${width}`,
-      title: `Mobile — explicit HTTP development exception (${width}px)`,
+      title: `Mobile — explicit HTTP development exception, scrolled to the consent (${width}px)`,
       path: '/settings?view=overview',
       viewport: { width, height: 844 },
       waitFor: '[data-testid="app-toolbar-connection"]',
@@ -6972,7 +7188,14 @@ const SCREENS: Screen[] = [
             name: 'Request access',
             exact: true,
           });
-          await requestAccess.scrollIntoViewIfNeeded();
+          // The consent and its disabled button end the dialog body, so the
+          // end of the body is a position that does not move with the text
+          // above it. At 320px the body is taller than the dialog, and this
+          // frames its last screen: the unchecked consent, then the button.
+          // (`scrollIntoViewIfNeeded` stops wherever the button first fits.)
+          await dialog
+            .locator('.station-dialog__body')
+            .evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
           await expect(consent).not.toBeChecked();
           await expect(consent).toBeInViewport({ ratio: 1 });
           await expect(requestAccess).toBeDisabled();
@@ -7851,6 +8074,15 @@ const SCREENS: Screen[] = [
       // against (see `newProjectOverlay`'s doc comment).
       await page.locator('[data-new-project-trigger]').click();
       await expect(newProjectOverlay(page)).toBeVisible({ timeout: 10_000 });
+      // The empty draft cannot be submitted: Start empty needs a name. The
+      // primary button keeps its colour while disabled, so the photograph
+      // cannot show that; the native state is what the product guarantees.
+      await expect(
+        newProjectOverlay(page).getByRole('button', {
+          name: 'Create project',
+          exact: true,
+        }),
+      ).toBeDisabled();
     },
   },
   (() => {
@@ -8703,6 +8935,43 @@ const SCREENS: Screen[] = [
           ).toBeVisible({ timeout: 15_000 });
           await expect(page.getByTestId('home-found-engines')).toBeVisible();
           await assertGalleryEngineChoice(page);
+          // The engine rows make this Home taller than a phone, so the last
+          // card's "Connect a provider" starts under the collapsed chat dock.
+          // Do what a person does: drag the route's scroller until the button
+          // sits clear of the dock, then prove it is fully above the dock and
+          // that a press reaches it (a trial click fails when the dock, not
+          // the button, receives the press). The photo is taken from there.
+          // `scrollIntoView` is not that: it can land the edge a fraction of
+          // a pixel under the dock, so scroll the route's scroller by hand.
+          const connect = page
+            .getByTestId('home-engine-choice')
+            .getByRole('button', { name: 'Connect a provider', exact: true });
+          const dock = page.locator('.chat-dock.is-collapsed');
+          await expect(connect).toBeVisible();
+          await expect(dock).toBeVisible();
+          await connect.evaluate((button) => {
+            const scroller = document.querySelector('.content-view');
+            const dockElement = document.querySelector(
+              '.chat-dock.is-collapsed',
+            );
+            if (!scroller || !dockElement)
+              throw new Error('the route scroller or the dock is missing');
+            // A few pixels of air, rounded up: `scrollTop` snaps to whole
+            // pixels and this layout is fractional.
+            const overlap =
+              button.getBoundingClientRect().bottom -
+              dockElement.getBoundingClientRect().top;
+            if (overlap > 0) scroller.scrollTop += Math.ceil(overlap) + 8;
+          });
+          const connectBox = await connect.boundingBox();
+          const dockBox = await dock.boundingBox();
+          expect(connectBox, 'Connect a provider has a box').not.toBeNull();
+          expect(dockBox, 'the collapsed dock has a box').not.toBeNull();
+          expect(
+            connectBox!.y + connectBox!.height,
+            'Connect a provider must scroll fully above the collapsed dock',
+          ).toBeLessThanOrEqual(dockBox!.y);
+          await connect.click({ trial: true });
         } finally {
           // See `withRoute`'s doc comment: the routes registered in
           // `beforeGoto` must be unregistered here or the staged Station
@@ -9211,6 +9480,16 @@ test('build gallery — capture key screens', async ({ page }) => {
   await page.route('**/api/system/identity', fulfillGalleryStationIdentity);
   await page.route('**/api/system/status', fulfillGallerySystemStatus);
   await page.route('**/api/tool-library/access', fulfillGalleryToolAccess);
+  // Home's remote-work read and its engine cards' setup reads (#5862), which a
+  // healthy Station answers and this runner's host refuses or does not model.
+  await page.route(
+    '**/api/environments/ssh/sessions',
+    fulfillGalleryRemoteSessions,
+  );
+  await page.route(
+    /\/acp\/registry\/(claude|codex)\/install-terminal(\?|$)/,
+    fulfillGalleryEngineInstallSetup,
+  );
 
   // station#531: a fresh temp-home seeds this same built-in vector connection,
   // but gives it `<run-specific-home>/vectordb`. Seed the established

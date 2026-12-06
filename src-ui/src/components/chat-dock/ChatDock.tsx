@@ -149,6 +149,7 @@ import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useWorkingChatFocus } from '../../hooks/useWorkingChatFocus';
+import { revealChatMessage } from '../../lib/chat-message-link';
 import {
   admitBoundNewChatIntent,
   dockAcceptsNewChatIntent,
@@ -2243,7 +2244,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // coarse clock): named on the inbox toggle while the inbox is hidden, and
   // handed to a host that folds the inbox (the Coding edge's tooltip).
   const onInboxNeedsYouChange = props.onInboxNeedsYouChange;
-  const inboxClock = useCoarseNow();
+  const showWorkspaceControls =
+    workspaceShown ||
+    Boolean(activeChat || importedSessionId || showNewChatModal);
+  const inboxClock = useCoarseNow(undefined, {
+    enabled:
+      showWorkspaceControls || Boolean(activeSession || onInboxNeedsYouChange),
+  });
   const inboxNeedsYou = useInboxNeedsYouCount(taskItems, inboxClock, workFacts);
   const inboxWorking = useInboxWorkingCount(taskItems, inboxClock, workFacts);
   useEffect(() => {
@@ -3464,12 +3471,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         messageId,
         threadId,
       } = detail;
-      // The message list consumes this stable runtime anchor once its bounded
-      // transcript window arrives.  It is intentionally a hash (not routing
-      // state): a message selection does not change the conversation identity.
-      if (messageId) {
-        window.location.hash = `station-message=${encodeURIComponent(messageId)}`;
-      }
       const focusedSession = sessionId
         ? allSessions.find((session) => session.id === sessionId)
         : undefined;
@@ -3501,6 +3502,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           focusSessionInPane,
         )
       ) {
+        if (messageId) revealChatMessage(messageId);
         return;
       }
       if (conversationId && agentSlug) {
@@ -3514,6 +3516,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             conversationUpdatedAt,
           ),
         ).then((opened) => {
+          if (
+            opened === true &&
+            messageId &&
+            navigationStore.getSnapshot().activeChat === conversationId
+          )
+            revealChatMessage(messageId);
           if (opened === 'unavailable') {
             showInboxOpenFailure(
               'Could not open this conversation. Try again.',
@@ -3538,7 +3546,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         });
         return;
       }
-      if (threadId) openImportedSessionInPane(threadId);
+      if (threadId) {
+        openImportedSessionInPane(threadId);
+        if (messageId) revealChatMessage(messageId);
+      }
     };
     const unregisterOpenChatsNavigation = openChatsStore.registerNavigation({
       focus: focusChat,
@@ -5275,10 +5286,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // #3309: the tab strip's controls fold into the header — one
                     // chrome bar. A selected conversation keeps its controls on collapse.
                     workspaceControls={
-                      workspaceShown ||
-                      activeChat ||
-                      importedSessionId ||
-                      showNewChatModal
+                      showWorkspaceControls
                         ? {
                             // Whether to OFFER the panel is the same question as
                             // whether it mounts, so it reads the same predicate
@@ -6270,6 +6278,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             activeSession.conversationOpenPending ? (
               <LazyBoundary
                 load={loadConversationOpenRevalidator}
+                shareAcrossMounts
                 componentProps={{
                   sessionId: activeSession.id,
                   conversationId: activeSession.conversationId,

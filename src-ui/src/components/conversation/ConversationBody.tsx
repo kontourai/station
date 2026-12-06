@@ -351,6 +351,7 @@ export interface ConversationTranscriptSnapshot {
 
 export interface ConversationBodyProps {
   transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
   workingDirectory?: string | null;
@@ -640,6 +641,7 @@ export function ConversationBody(
 
 function LiveConversationBody({
   activeSession,
+  readerPositionProject,
   transcriptSnapshotRef,
   workingDirectory,
   activeOrchestrationSession,
@@ -691,7 +693,7 @@ function LiveConversationBody({
   } = useConversationConnection();
   const visibilityFlags = useSurfaceVisibilityFlags();
   const { transport, transcript, streamStatus, turnInFlight } =
-    useConversationController(activeSession);
+    useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
     ? transcript.settled &&
       !transcript.revalidating &&
@@ -2298,6 +2300,15 @@ function LiveConversationBody({
               ),
               onLoadOlder: transcript.loadOlder,
               onLoadTurn: transcript.loadTurn,
+              readerPositionKey: transcript.readerPositionKey,
+              readerHistory: !transcript.enabled
+                ? 'disabled'
+                : transcript.settled &&
+                    !transcript.revalidating &&
+                    !transcript.loading &&
+                    !transcript.catchingUp
+                  ? 'ready'
+                  : 'waiting',
               onReaderPlaceChange: transcript.enabled
                 ? transcript.setReaderPlace
                 : undefined,

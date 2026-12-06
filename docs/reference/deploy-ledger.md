@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-05T20:24:47Z | nightly-desktop | 0.2.0-nightly.20261205.2 | `ec37285` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47559947733) |
+| 2026-12-05T20:24:47Z | nightly-android | 0.2.0-nightly.20261205.2 | `ec37285` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47559947733) |
+| 2026-12-05T19:38:10Z | nightly-npm | 0.12.0-nightly.20261205.47559947733 | `ec37285` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47559947733) |
 | 2026-12-05T12:04:00Z | nightly-desktop | 0.2.0-nightly.20261205.1 | `2f76fc6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47513169652) |
 | 2026-12-05T12:04:00Z | nightly-android | 0.2.0-nightly.20261205.1 | `2f76fc6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47513169652) |
 | 2026-12-05T11:20:36Z | nightly-npm | 0.12.0-nightly.20261205.47513169652 | `2f76fc6` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47513169652) |
@@ -612,6 +615,81 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-05T20:24:47Z · nightly-desktop · 0.2.0-nightly.20261205.2
+
+- Ship SHA: `ec37285037af95655b9c5c04cca79bc6f60eb781`
+- Artifact built at: `2026-12-05T19:35:41.666Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47559947733)
+
+### Changelog
+
+Commits since `2f76fc6` ([full sha](https://github.com/kontourai/station/commit/2f76fc67a397c32777023f4615728b67f34c0adb)):
+
+**Features**
+
+- [#5862](https://github.com/kontourai/station/pull/5862) feat: Phase 2 of the first-release UI (Providers, Home install, Engines saves)
+
+**Fixes**
+
+- [#5890](https://github.com/kontourai/station/pull/5890) fix(ui): preserve chat reading position across navigation
+
+**Other**
+
+- [#5892](https://github.com/kontourai/station/pull/5892) perf(ui): pause the idle clock in the collapsed chat dock
+- [#5886](https://github.com/kontourai/station/pull/5886) test(gallery): check that a phone's Home scrolls clear of the collapsed chat dock
+- [#5883](https://github.com/kontourai/station/pull/5883) perf(ui): skip CSS transitions in Reduced Motion
+
+## 2026-12-05T20:24:47Z · nightly-android · 0.2.0-nightly.20261205.2
+
+- Ship SHA: `ec37285037af95655b9c5c04cca79bc6f60eb781`
+- Artifact built at: `2026-12-05T19:35:04.996Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47559947733)
+
+### Changelog
+
+Commits since `2f76fc6` ([full sha](https://github.com/kontourai/station/commit/2f76fc67a397c32777023f4615728b67f34c0adb)):
+
+**Features**
+
+- [#5862](https://github.com/kontourai/station/pull/5862) feat: Phase 2 of the first-release UI (Providers, Home install, Engines saves)
+
+**Fixes**
+
+- [#5890](https://github.com/kontourai/station/pull/5890) fix(ui): preserve chat reading position across navigation
+
+**Other**
+
+- [#5892](https://github.com/kontourai/station/pull/5892) perf(ui): pause the idle clock in the collapsed chat dock
+- [#5886](https://github.com/kontourai/station/pull/5886) test(gallery): check that a phone's Home scrolls clear of the collapsed chat dock
+- [#5883](https://github.com/kontourai/station/pull/5883) perf(ui): skip CSS transitions in Reduced Motion
+
+## 2026-12-05T19:38:10Z · nightly-npm · 0.12.0-nightly.20261205.47559947733
+
+- Ship SHA: `ec37285037af95655b9c5c04cca79bc6f60eb781`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261205.47559947733 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `2f76fc6` ([full sha](https://github.com/kontourai/station/commit/2f76fc67a397c32777023f4615728b67f34c0adb)):
+
+**Features**
+
+- [#5862](https://github.com/kontourai/station/pull/5862) feat: Phase 2 of the first-release UI (Providers, Home install, Engines saves)
+
+**Fixes**
+
+- [#5890](https://github.com/kontourai/station/pull/5890) fix(ui): preserve chat reading position across navigation
+
+**Other**
+
+- [#5892](https://github.com/kontourai/station/pull/5892) perf(ui): pause the idle clock in the collapsed chat dock
+- [#5886](https://github.com/kontourai/station/pull/5886) test(gallery): check that a phone's Home scrolls clear of the collapsed chat dock
+- [#5883](https://github.com/kontourai/station/pull/5883) perf(ui): skip CSS transitions in Reduced Motion
 
 ## 2026-12-05T12:04:00Z · nightly-desktop · 0.2.0-nightly.20261205.1
 

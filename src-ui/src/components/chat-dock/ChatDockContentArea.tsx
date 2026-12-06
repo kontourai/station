@@ -281,6 +281,7 @@ function ChatDockContentAreaImpl({
             <ChatDockBody
               connection={connection}
               activeSession={activeSession}
+              readerPositionProject={projectScope?.slug ?? null}
               transcriptSnapshotRef={transcriptSnapshotRef}
               workingDirectory={workingDirectory}
               activeOrchestrationSession={activeOrchestrationSession}

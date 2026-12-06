@@ -1434,10 +1434,19 @@ export function ChatInputArea({
     void queuedRetryText;
     const textarea = textareaRef.current;
     if (!textarea) return;
+    const { style } = textarea;
+    const { height, minHeight, overflowY } = style;
+    const previousFloor = draftFloorRef.current;
     const floor = sizeDraft(textarea, visualViewport.height || dockHeight);
     draftUnsizedRef.current = floor === null;
     if (floor !== null) draftFloorRef.current = floor;
-    scheduleReserveRef.current?.();
+    if (
+      style.height !== height ||
+      style.minHeight !== minHeight ||
+      style.overflowY !== overflowY ||
+      draftFloorRef.current !== previousFloor
+    )
+      scheduleReserveRef.current?.();
   }, [
     attachmentError,
     attachmentNotice,
@@ -1449,6 +1458,29 @@ export function ChatInputArea({
     sendFailureNotice,
     queuedRetryText,
     textareaRef,
+    visualViewport.height,
+  ]);
+
+  useLayoutEffect(() => {
+    void attachmentError;
+    void attachmentNotice;
+    void attachmentStages.length;
+    void attachments.length;
+    void dockHeight;
+    void queuedRetryText;
+    void sendBlockedReason;
+    void sendFailureNotice;
+    void visualViewport.height;
+    scheduleReserveRef.current?.();
+  }, [
+    attachmentError,
+    attachmentNotice,
+    attachmentStages.length,
+    attachments.length,
+    dockHeight,
+    queuedRetryText,
+    sendBlockedReason,
+    sendFailureNotice,
     visualViewport.height,
   ]);
 
