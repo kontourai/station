@@ -2337,7 +2337,9 @@ describe('Home and the dock start the same way', () => {
       try {
         mounted = renderHome();
         expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Claude · Opus' })).toBeTruthy();
+        expect(
+          screen.getByRole('button', { name: 'Claude · Opus' }),
+        ).toBeTruthy();
         console.info(
           '[Home legacy reproduction] verified Home form and Agent ready; legacy bytes seeded only for fresh-document setup',
         );
