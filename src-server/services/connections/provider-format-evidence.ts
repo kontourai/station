@@ -184,7 +184,7 @@ export function readFormatEvidence(
 }
 
 /** Whether two configs are the same address, named format and key. */
-export function sameFormatConfiguration(
+function sameFormatConfiguration(
   left: Record<string, unknown>,
   right: Record<string, unknown>,
 ): boolean {
