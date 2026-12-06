@@ -2014,6 +2014,8 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   sourceAgentMismatch: 'conversation_fork_source_agent_mismatch',
   /** The idempotency key already names a different request or a deleted fork (409). */
   idempotencyConflict: 'conversation_fork_idempotency_conflict',
+  /** A side chat was asked of a conversation that is itself a side chat (409). */
+  sideChatOfSideChat: 'conversation_fork_side_chat_of_side_chat',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];
@@ -2580,6 +2582,9 @@ export interface ConversationForkProvenance {
   targetConversationId: string;
   targetAgent: string;
   forkedAt: string;
+  branchPointTurnId?: string;
+  sourceSessionId?: string;
+  continuation?: 'native' | 'replay-seed';
   /** Absent on an ordinary fork and on older hosts. */
   relation?: ConversationForkRelation;
 }

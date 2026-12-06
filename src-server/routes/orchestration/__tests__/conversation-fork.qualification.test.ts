@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   agentId,
   engineConnectionId,
@@ -22,6 +23,7 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../../services/execution-target/execution-target-execution.js';
+import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -68,6 +70,18 @@ describe('scripted fork delivery and canonical history qualification', () => {
       relation?: 'side-chat';
       /** The Side chats preview's choice; a test may flip `enabled` later. */
       sideChats?: { enabled: boolean };
+      /** Default true: the parent gains messages after the fork, to show divergence. */
+      parentDiverges?: boolean;
+      /**
+       * Read the parent's state right before the setup fork is asked for, so a
+       * test can compare it with the state after the fork and its first turn.
+       */
+      beforeFork?: (parent: {
+        store: EventStore;
+        parentFiles: FileMemoryAdapter;
+        globalRoutes: ReturnType<typeof createGlobalConversationRoutes>;
+        root: string;
+      }) => Promise<unknown>;
     } = {},
   ) {
     const sideChats = options.sideChats ?? { enabled: false };
@@ -178,6 +192,12 @@ describe('scripted fork delivery and canonical history qualification', () => {
           sideChats.enabled ? branches.enabled() : branches.disabled(),
       },
     );
+    const parentBefore = await options.beforeFork?.({
+      store,
+      parentFiles,
+      globalRoutes,
+      root,
+    });
     const fork = await routes.request(
       `/${PARENT_AGENT}/conversations/${PARENT}/fork`,
       {
@@ -207,23 +227,24 @@ describe('scripted fork delivery and canonical history qualification', () => {
     expect(conversationId).not.toBe(PARENT);
     expect(store.readSessionByThread(conversationId)).toBeUndefined();
     expect(store.readSessionByThread(PARENT)).toBeUndefined();
-    await parentFiles.addMessages(
-      [
-        {
-          id: 'later-parent-user',
-          role: 'user',
-          parts: [{ type: 'text', text: 'AFTER-FORK-DIVERGENCE' }],
-        },
-        {
-          id: 'later-parent-answer',
-          role: 'assistant',
-          parts: [{ type: 'text', text: 'Later parent answer.' }],
-          metadata: { turnId: 'later-parent-turn', answerEligible: true },
-        },
-      ],
-      OWNER,
-      PARENT,
-    );
+    if (options.parentDiverges !== false)
+      await parentFiles.addMessages(
+        [
+          {
+            id: 'later-parent-user',
+            role: 'user',
+            parts: [{ type: 'text', text: 'AFTER-FORK-DIVERGENCE' }],
+          },
+          {
+            id: 'later-parent-answer',
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'Later parent answer.' }],
+            metadata: { turnId: 'later-parent-turn', answerEligible: true },
+          },
+        ],
+        OWNER,
+        PARENT,
+      );
 
     const deps: ExecutionTargetExecutionDependencies = {
       resolveEnvironmentAccess: async () => ({
@@ -372,6 +393,8 @@ describe('scripted fork delivery and canonical history qualification', () => {
       globalRoutes,
       conversationId,
       parentFiles,
+      parentBefore,
+      root,
       sideChats,
       receiver: provider === 'codex' ? codex : claude,
       other: provider === 'codex' ? claude : codex,
@@ -1026,11 +1049,72 @@ describe('scripted fork delivery and canonical history qualification', () => {
     return page.data.items.find((row) => row.id === id);
   };
 
-  test('a side chat records its parent, and its first turn leaves the parent transcript and Session unchanged', async () => {
+  /**
+   * Everything a person can see or be told about the parent: its events,
+   * messages, history row, retention row, inventory row (what Home and History
+   * list, with its time, title and read version) and settled state. The fork
+   * provenance on the inventory row is left out: naming the side chat there is
+   * the point.
+   */
+  const parentState = async (parent: {
+    store: EventStore;
+    parentFiles: FileMemoryAdapter;
+    globalRoutes: ReturnType<typeof createGlobalConversationRoutes>;
+    root: string;
+  }) => {
+    const db = new DatabaseSync(join(parent.root, 'events.sqlite'), {
+      readOnly: true,
+    });
+    try {
+      const response = await parent.globalRoutes.request('/?limit=50');
+      expect(response.status).toBe(200);
+      const page = (await response.json()) as {
+        data: { items: { id: string; forkProvenance?: unknown }[] };
+      };
+      const { forkProvenance: _listed, ...row } =
+        page.data.items.find((item) => item.id === PARENT) ?? {};
+      return {
+        events: parent.store.listEvents(PARENT).map((event) => event.payload),
+        messages: await parent.parentFiles.getMessages(OWNER, PARENT),
+        history: db
+          .prepare(
+            'SELECT * FROM orchestration_conversation_history WHERE thread_id = ?',
+          )
+          .get(PARENT),
+        retention: db
+          .prepare('SELECT * FROM orchestration_retention WHERE thread_id = ?')
+          .get(PARENT),
+        inventory: row,
+        settled: new ConversationWorkStateStore(parent.root).read(OWNER),
+        session: parent.store.readSessionByThread(PARENT),
+        sessions: parent.store.conversationSessions(PARENT),
+      };
+    } finally {
+      db.close();
+    }
+  };
+
+  test('a side chat records its parent, and its first turn leaves the parent exactly as it was', async () => {
     const f = await fixture('codex', {
       relation: 'side-chat',
       sideChats: { enabled: true },
+      parentDiverges: false,
+      beforeFork: async (parent) => {
+        new ConversationWorkStateStore(parent.root).set(
+          OWNER,
+          PARENT,
+          true,
+          '2026-01-02T03:04:05.000Z',
+        );
+        return await parentState(parent);
+      },
     });
+    const before = f.parentBefore as Awaited<ReturnType<typeof parentState>>;
+    // The snapshot is real: the parent exists in the list and is settled.
+    expect(before.inventory).toMatchObject({ id: PARENT });
+    expect(before.settled).toEqual({ [PARENT]: '2026-01-02T03:04:05.000Z' });
+    expect(before.events).toEqual([]);
+
     expect(
       f.store.readConversationForkProvenance(f.conversationId).forkedFrom,
     ).toMatchObject({ sourceConversationId: PARENT, relation: 'side-chat' });
@@ -1045,12 +1129,6 @@ describe('scripted fork delivery and canonical history qualification', () => {
         forkedFrom: { sourceConversationId: PARENT, relation: 'side-chat' },
       },
     });
-    const parentBefore = (await f.parentFiles.getMessages(OWNER, PARENT)).map(
-      (message) => message.id,
-    );
-    const parentEventsBefore = f.store
-      .listEvents(PARENT)
-      .map((row) => row.payload.method);
 
     await f.execute('codex', 'What does that flag do?');
     await vi.waitFor(() => expect(f.receiver.turns).toHaveLength(1));
@@ -1068,18 +1146,8 @@ describe('scripted fork delivery and canonical history qualification', () => {
     // The question ran in the side chat, seeded with the parent's history.
     expect(f.receiver.turns[0]?.threadId).toBe(f.conversationId);
     expect(f.receiver.turns[0]?.ambientContext).toContain(PARENT_ONLY);
-    // The parent gained no message, no turn and no Session.
-    expect(
-      (await f.parentFiles.getMessages(OWNER, PARENT)).map(
-        (message) => message.id,
-      ),
-    ).toEqual(parentBefore);
-    expect(f.store.listEvents(PARENT).map((row) => row.payload.method)).toEqual(
-      parentEventsBefore,
-    );
-    expect(parentEventsBefore).toEqual(['conversation.forked']);
-    expect(f.store.readSessionByThread(PARENT)).toBeUndefined();
-    expect(f.store.conversationSessions(PARENT)).toHaveLength(0);
+    // The parent is what it was before the side chat existed.
+    expect(await parentState(f)).toEqual(before);
   });
 
   test('a fork without the marker reads as an ordinary fork', async () => {
@@ -1190,6 +1258,70 @@ describe('scripted fork delivery and canonical history qualification', () => {
     ).rejects.toThrow();
     expect(f.receiver.starts).toHaveLength(0);
     expect(f.store.readSessionByThread(PARENT)).toBeUndefined();
+  });
+
+  test('a side chat of a side chat is refused with a fixed code and saves nothing, while an ordinary fork of a side chat is not', async () => {
+    const f = await fixture('codex', {
+      relation: 'side-chat',
+      sideChats: { enabled: true },
+    });
+    const forkOfSideChat = (body: Record<string, unknown>) =>
+      f.routes.request(
+        `/codex/conversations/${encodeURIComponent(f.conversationId)}/fork`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetAgent: 'codex', ...body }),
+        },
+      );
+    const chained = await forkOfSideChat({
+      relation: 'side-chat',
+      idempotencyKey: 'side-of-side',
+    });
+    expect(chained.status).toBe(409);
+    await expect(chained.json()).resolves.toMatchObject({
+      success: false,
+      code: 'conversation_fork_side_chat_of_side_chat',
+    });
+    // Refused before anything was saved or listed.
+    expect(
+      f.store.conversationForkContextForRequest(
+        f.conversationId,
+        'side-of-side',
+        OWNER,
+        undefined,
+      ),
+    ).toBeUndefined();
+    expect(
+      f.store.readConversationForkProvenance(f.conversationId).forkedTo,
+    ).toEqual([]);
+
+    // The refusal is for the side chat kind only: another fork of it is not
+    // refused for that reason.
+    const ordinary = await forkOfSideChat({ idempotencyKey: 'plain-of-side' });
+    expect(await ordinary.clone().text()).not.toContain(
+      'conversation_fork_side_chat_of_side_chat',
+    );
+  });
+
+  test('a side chat that was sent in, from another device, is not discarded by a close that arrives after', async () => {
+    const f = await fixture('codex', {
+      relation: 'side-chat',
+      sideChats: { enabled: true },
+    });
+    // The first message reached Station from elsewhere.
+    await f.execute('codex', 'What does that flag do?');
+    await vi.waitFor(() => expect(f.receiver.turns).toHaveLength(1));
+    const deleted = await f.routes.request(
+      `/codex/conversations/${encodeURIComponent(f.conversationId)}`,
+      { method: 'DELETE' },
+    );
+    expect(deleted.status).not.toBe(200);
+    expect(await inventoryRow(f, f.conversationId)).toBeDefined();
+    expect(f.store.readSessionByThread(f.conversationId)).toBeDefined();
+    expect(
+      f.store.readConversationForkProvenance(f.conversationId).forkedFrom,
+    ).toMatchObject({ sourceConversationId: PARENT, relation: 'side-chat' });
   });
 
   // The built-in Agent's records are stored under a runtime key that differs

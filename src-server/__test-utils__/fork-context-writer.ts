@@ -35,7 +35,12 @@ export function createForkContextWriter(
       contexts.snapshot(id, scope),
     publishConversationForkContext: (event, digest, scope) => {
       const published = contexts.publish(event, digest, scope);
-      if (published) {
+      // A side chat appends nothing to its source's stream, as the real store.
+      if (
+        published &&
+        event.method === 'conversation.forked' &&
+        event.relation !== 'side-chat'
+      ) {
         if (observations.appendConversationForkIfAbsent)
           observations.appendConversationForkIfAbsent(event);
         else observations.appendConversationFork(event);

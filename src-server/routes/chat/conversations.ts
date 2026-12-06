@@ -56,6 +56,7 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
@@ -1138,16 +1139,24 @@ export function createConversationRoutes(
           }) !== true
         )
           return c.json(
-            {
-              success: false,
-              error:
-                'Enable Side chats in Settings → Advanced → Feature previews.',
-              code: 'feature_preview_disabled',
-              previewId: SIDE_CHATS_PREVIEW,
-              settingsPath:
-                '/settings?view=feature-previews&highlight=feature-previews',
-            },
+            new FeaturePreviewDisabledError(SIDE_CHATS_PREVIEW, 'Side chats')
+              .refusal,
             404,
+          );
+        // A side chat is one level: a side chat of a side chat is refused at
+        // the source, so no list has a chat it cannot reach from its parent.
+        if (
+          relation &&
+          eventStore &&
+          hasForkContextPorts(eventStore) &&
+          eventStore.readConversationForkProvenance(sourceConversationId)
+            .forkedFrom?.relation === 'side-chat'
+        )
+          return forkRefusal(
+            c,
+            409,
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat,
+            'A side chat cannot have a side chat of its own.',
           );
         const requestedBranchPoint =
           typeof body.branchPointTurnId === 'string'

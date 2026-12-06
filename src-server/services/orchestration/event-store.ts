@@ -69,6 +69,7 @@ import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { parseLearningContextContributions } from '@kontourai/station-contracts/learning-review';
 import {
   CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
+  type ConversationForkProvenance,
   type ConversationHandoffProjection,
   type InterruptTurnResult,
   type OrchestrationCommandReceipt,
@@ -1940,17 +1941,7 @@ export interface PersistedRuntimeEventWindow {
   watermark: number;
 }
 
-export interface ConversationForkProvenance {
-  sourceConversationId: string;
-  targetConversationId: string;
-  targetAgent: string;
-  forkedAt: string;
-  branchPointTurnId?: string;
-  sourceSessionId?: string;
-  continuation?: 'native' | 'replay-seed';
-  /** `side-chat`: a side chat of its source. Absent on an ordinary fork. */
-  relation?: 'side-chat';
-}
+export type { ConversationForkProvenance };
 
 interface ForkContextReferenceRow {
   target_conversation_id: string;
@@ -6506,7 +6497,17 @@ export class EventStore {
       .get(targetId, contextDigest, forkEventId) as
       | { mode: 'native-intent' | 'replay' | 'unavailable' }
       | undefined;
-    return row?.mode ?? 'absent';
+    if (row) return row.mode;
+    // A side chat has no fork event on any stream: its ready saved context is
+    // the replay record.
+    const sideChat = this.db
+      .prepare(
+        `SELECT 1 AS present FROM orchestration_conversation_fork_context
+         WHERE target_conversation_id = ? AND state = 'ready' AND context_digest = ?
+           AND json_extract(snapshot_json, '$.relation') = 'side-chat'`,
+      )
+      .get(targetId, contextDigest);
+    return sideChat ? 'replay' : 'absent';
   }
 
   readNativeForkEffect(targetId: string): NativeForkEffectRecord | undefined {
@@ -7500,6 +7501,18 @@ export class EventStore {
         throw new ConversationForkContextError(
           'Native fork intent forbids ordinary replay publication.',
         );
+      // A side chat records itself on its own saved context and appends
+      // nothing to its source's stream: the source's events, history time and
+      // archive state stay exactly as they were (#5865).
+      if (snapshot.relation === 'side-chat') {
+        if (reference.state !== 'ready')
+          this.db
+            .prepare(`UPDATE orchestration_conversation_fork_context SET state = 'ready'
+        WHERE target_conversation_id = ? AND state = 'prepared' AND context_digest = ?`)
+            .run(snapshot.targetConversationId, digest);
+        this.db.exec('RELEASE SAVEPOINT publish_fork_context');
+        return reference.state !== 'ready';
+      }
       if (reference.state === 'ready') {
         const persisted = this.listEvents(event.sourceConversationId).find(
           (row) => row.id === event.eventId,
@@ -7635,6 +7648,43 @@ export class EventStore {
         return [];
       }
     });
+    // Side chats are recorded on their own saved context, never on the
+    // source's stream, so they are read from there, by either end.
+    const sideChats = this.db
+      .prepare(
+        `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
+                json_extract(snapshot_json, '$.branchPointTurnId') AS branch_point,
+                json_extract(snapshot_json, '$.sourceSessionId') AS source_session
+         FROM orchestration_conversation_fork_context
+         WHERE state = 'ready'
+           AND (source_conversation_id IN (${placeholders})
+             OR target_conversation_id IN (${placeholders}))
+           AND json_extract(snapshot_json, '$.relation') = 'side-chat'
+         ORDER BY created_at ASC, target_conversation_id ASC`,
+      )
+      .all(...ids, ...ids) as Array<{
+      source_conversation_id: string;
+      target_conversation_id: string;
+      target_agent: string;
+      created_at: string;
+      branch_point: string | null;
+      source_session: string | null;
+    }>;
+    for (const row of sideChats)
+      facts.push({
+        sourceConversationId: row.source_conversation_id,
+        targetConversationId: row.target_conversation_id,
+        targetAgent: row.target_agent,
+        forkedAt: row.created_at,
+        ...(row.branch_point ? { branchPointTurnId: row.branch_point } : {}),
+        ...(row.source_session ? { sourceSessionId: row.source_session } : {}),
+        continuation: 'replay-seed' as const,
+        relation: 'side-chat' as const,
+      });
+    // Events come in stream order and side chats in creation order; with both
+    // present the list is one creation-ordered list. Without, nothing moves.
+    if (sideChats.length)
+      facts.sort((a, b) => a.forkedAt.localeCompare(b.forkedAt));
     for (const fact of facts) {
       const target = provenance.get(fact.targetConversationId);
       if (target && !target.forkedFrom) target.forkedFrom = fact;
@@ -14950,6 +15000,11 @@ export class EventStore {
                WHERE fork.method = 'conversation.forked'
                  AND json_extract(fork.payload, '$.targetConversationId')
                    = asked.conversation_id
+             ) OR EXISTS (
+               SELECT 1 FROM orchestration_conversation_fork_context ctx
+               WHERE ctx.target_conversation_id = asked.conversation_id
+                 AND ctx.state = 'ready'
+                 AND json_extract(ctx.snapshot_json, '$.relation') = 'side-chat'
              ) AS has_copied_history
            FROM asked`,
         )
