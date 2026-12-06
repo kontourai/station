@@ -5797,15 +5797,26 @@ test('a lineage that moves to a started successor after the placement check send
   const resolve = w.service.resolveConversationContinuation.bind(w.service);
   let successor: string | undefined;
   const pins: (string | undefined)[] = [];
+  /** What the production resolver answered for the step: a Session, or why not. */
+  const resolved: ({ sessionId: string } | { refused: string })[] = [];
   vi.spyOn(w.service, 'resolveConversationContinuation').mockImplementation(
     async (conversationId, authority, requested) => {
-      if (conversationId === intent.conversationId)
-        pins.push(requested.expectedInboxSessionId);
+      if (conversationId !== intent.conversationId)
+        return resolve(conversationId, authority, requested);
+      pins.push(requested.expectedInboxSessionId);
       // After placement compared the Session ids, before the continuation
       // picks the Session that takes the turn.
-      if (conversationId === intent.conversationId && !successor)
-        successor = await moveLineage(w, intent, true);
-      return resolve(conversationId, authority, requested);
+      if (!successor) successor = await moveLineage(w, intent, true);
+      try {
+        const picked = await resolve(conversationId, authority, requested);
+        resolved.push({ sessionId: picked.sessionId });
+        return picked;
+      } catch (error) {
+        resolved.push({
+          refused: error instanceof Error ? error.message : 'unknown',
+        });
+        throw error;
+      }
     },
   );
   expect((await answer(w, intent, 'yes')).kind).toBe('answered');
@@ -5816,8 +5827,12 @@ test('a lineage that moves to a started successor after the placement check send
   expect(w.adapter.sends.some((send) => send.threadId === successor)).toBe(
     false,
   );
-  // The entry named the run's own Session, which is what refused it.
+  // The entry named the run's own Session, and the resolver refused it for
+  // that: it did not select the successor, although it has started.
   expect(pins).toEqual([intent.sessionId]);
+  expect(resolved).toEqual([
+    { refused: 'The conversation changed while this message was waiting.' },
+  ]);
   await w.runtime.tick();
   expect(w.adapter.sends).toHaveLength(1);
 });
@@ -6197,8 +6212,11 @@ test.each([
       policyFingerprint: automationPolicyFingerprint(source, steppedRule),
       authorityFingerprint: automationAuthorityFingerprint(source, steppedRule),
     };
+    const stepped: string[] = [];
     for (let index = 0; index < 200; index += 1)
-      insertIntent(w, held, `held-${index}`);
+      stepped.push(insertIntent(w, held, `held-${index}`).intentId);
+    const steppedStates = () =>
+      stepped.map((intentId) => w.ledger.readIntent(intentId)?.state);
     // Newer than every one of them, by the ledger's own millisecond clock:
     // the other rule's ordinary action.
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -6218,29 +6236,25 @@ test.each([
     expect(w.ledger.readIntent(ordinary.intentId)?.state).toMatch(
       /queued|running/,
     );
-    // With the preview off not one stepped intent started or was refused;
-    // with it on, the stepped rule's oldest starts too (on a later tick if
-    // its first dispatch was deferred).
-    const oldestHeld = () =>
-      w.ledger.readIntent(
-        automationIntentId(steppedFirst!.ruleId, 'held-0-key', 'held-0'),
-      );
+    // With the preview off not one stepped intent started or was refused.
     if (!steps) {
-      expect(oldestHeld()?.state).toBe('pending');
+      expect(new Set(steppedStates())).toEqual(new Set(['pending']));
       return;
     }
+    // With it on, the stepped rule's work is read too: one of its intents
+    // takes the other action slot, and the rest wait.
     await vi.waitFor(
       async () => {
         await w.runtime.tick();
         expect(
-          oldestHeld()?.state,
-          JSON.stringify({
-            oldest: oldestHeld(),
-            warnings: w.warnings.mock.calls,
-          }),
-        ).toMatch(/queued|running/);
+          steppedStates().filter((state) => /queued|running/.test(state ?? '')),
+          JSON.stringify(w.warnings.mock.calls),
+        ).toHaveLength(1);
       },
       { timeout: 15_000, interval: 250 },
+    );
+    expect(steppedStates().filter((state) => state === 'pending')).toHaveLength(
+      199,
     );
   },
 );

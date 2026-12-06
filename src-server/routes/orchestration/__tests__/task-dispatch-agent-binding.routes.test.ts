@@ -492,8 +492,17 @@ describe('Task dispatch binds its Session to the Task Agent (#4005)', () => {
       provider: 'claude',
     });
     const sessionId = dispatched.body.data.dispatch.sessionId as string;
+    const resolver = vi.spyOn(service, 'resolveConversationContinuation');
     const handle = await pinnedStep(service, sessionId, 'Step two');
     expect(handle).toMatchObject({ conversationId: sessionId, sessionId });
+    // The pin and the same-Session rule reach the resolver that picks the
+    // Session, through every hop of the foreground continuation.
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(resolver.mock.calls[0]![0]).toBe(sessionId);
+    expect(resolver.mock.calls[0]![2]).toMatchObject({
+      expectedInboxSessionId: sessionId,
+      sameSessionOnly: true,
+    });
     expect(claude.sendTurn).toHaveBeenCalledTimes(1);
     expect(claude.sendTurn.mock.calls[0]![0]).toMatchObject({
       threadId: sessionId,
