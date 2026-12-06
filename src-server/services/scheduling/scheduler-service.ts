@@ -313,10 +313,11 @@ export class SchedulerService {
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
+    requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const p = await this.providerForMutation(target, job);
     return p === this.builtin
-      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId)
+      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
   }
 

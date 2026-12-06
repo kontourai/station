@@ -188,9 +188,14 @@ export function useRunQuery(
 export function useRunJob() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (target: string) => {
+    // A job's name, or its name with the key this press carries.
+    mutationFn: async (
+      input: string | { target: string; requestKey: string },
+    ) => {
       const apiBase = await _getApiBase();
-      return runJob(apiBase, target);
+      return typeof input === 'string'
+        ? runJob(apiBase, input)
+        : runJob(apiBase, input.target, undefined, input.requestKey);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['scheduler'] });

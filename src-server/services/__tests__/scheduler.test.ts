@@ -2827,6 +2827,8 @@ describe('Scheduler Routes', () => {
     expect(await json(exhausted)).toEqual({
       success: false,
       code: 'job_name_taken',
+      // A refusal made before anything was stored says so.
+      persisted: false,
       error:
         "Too many automations already have names like 'Taken'. Choose a different name.",
     });
@@ -2955,5 +2957,126 @@ describe('Scheduler Routes', () => {
       success: false,
       error: 'Job not found',
     });
+  });
+});
+
+describe('request keys', () => {
+  const dir = () =>
+    join(tempDir, `request-keys-${Math.random().toString(36).slice(2)}`);
+  const make = (directory: string) =>
+    new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory }),
+      turnAdapter: {
+        invoke: vi.fn().mockResolvedValue({ kind: 'completed', output: 'ok' }),
+      },
+    });
+  const job = (overrides: Record<string, unknown> = {}) => ({
+    displayName: 'Keyed',
+    prompt: 'a',
+    createdBy: { userId: 'person-1' },
+    ...overrides,
+  });
+
+  test('a key is bound to what was asked: another intent under it is refused', async () => {
+    const { SchedulerRequestKeyReusedError } = await import(
+      '../scheduling/builtin-scheduler.js'
+    );
+    const scheduler = make(dir());
+    try {
+      await scheduler.createJob(job({ requestKey: 'key-intent-0001' }));
+      await expect(
+        scheduler.createJob(
+          job({ requestKey: 'key-intent-0001', prompt: 'a different prompt' }),
+        ),
+      ).rejects.toBeInstanceOf(SchedulerRequestKeyReusedError);
+      expect(await scheduler.listJobs()).toHaveLength(1);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('two schedulers on one ledger answer the same key with one job, and a replay survives a restart', async () => {
+    const directory = dir();
+    const first = make(directory);
+    const second = make(directory);
+    try {
+      const created = await first.createJob(
+        job({ requestKey: 'key-race-00001' }),
+      );
+      const raced = await second.createJob(
+        job({ requestKey: 'key-race-00001' }),
+      );
+      expect(raced).toEqual({ ...created, replayed: true });
+      expect(await first.listJobs()).toHaveLength(1);
+    } finally {
+      await first.stop();
+      await second.stop();
+    }
+    const restarted = make(directory);
+    try {
+      const again = await restarted.createJob(
+        job({ requestKey: 'key-race-00001' }),
+      );
+      expect(again.replayed).toBe(true);
+      expect(await restarted.listJobs()).toHaveLength(1);
+    } finally {
+      await restarted.stop();
+    }
+  });
+
+  test('the key is in no public projection of the job, and is freed when the job is deleted', async () => {
+    const scheduler = make(dir());
+    try {
+      const created = await scheduler.createJob(
+        job({ requestKey: 'key-private-001' }),
+      );
+      const listed = JSON.stringify(await scheduler.listJobs());
+      expect(listed).not.toContain('key-private-001');
+      expect(listed).not.toContain('requestKey');
+      await scheduler.removeJob(created.name);
+      const again = await scheduler.createJob(
+        job({ requestKey: 'key-private-001' }),
+      );
+      expect(again.replayed).toBeUndefined();
+      expect(await scheduler.listJobs()).toHaveLength(1);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('the same key on Run now is the same run: answered as it stands, never started twice', async () => {
+    const invoke = vi
+      .fn()
+      .mockResolvedValue({ kind: 'failed', error: 'stream ended early' });
+    const scheduler = new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory: dir() }),
+      turnAdapter: { invoke },
+    });
+    try {
+      await scheduler.addJob({ name: 'keyed-run', prompt: 'run' });
+      const first = await scheduler.runJob(
+        'keyed-run',
+        undefined,
+        'run-key-000001',
+      );
+      expect(first.outcome).toBe('failed');
+      // The first answer was lost: the same key asks again.
+      const again = await scheduler.runJob(
+        'keyed-run',
+        undefined,
+        'run-key-000001',
+      );
+      expect(again).toMatchObject({ outcome: 'failed', runId: first.runId });
+      expect(invoke).toHaveBeenCalledTimes(1);
+      // Another key is another run.
+      await scheduler.runJob('keyed-run', undefined, 'run-key-000002');
+      expect(invoke).toHaveBeenCalledTimes(2);
+    } finally {
+      await scheduler.stop();
+    }
+  });
+
+  test('the built-in scheduler says it replays keys', () => {
+    expect(make(dir()).capabilities).toContain('request-key-replay');
   });
 });

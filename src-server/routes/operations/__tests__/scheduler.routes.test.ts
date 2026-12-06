@@ -508,6 +508,30 @@ describe('Scheduler Routes', () => {
       success: false,
       error: "Job 'test-job' already exists",
       code: 'job_name_taken',
+      persisted: false,
+    });
+  });
+
+  test('POST /jobs answers a request key sent for another request with a marked, structured 409', async () => {
+    const { app, svc } = setup();
+    const { SchedulerRequestKeyReusedError } = await import(
+      '../../../services/scheduling/builtin-scheduler.js'
+    );
+    svc.createJob.mockRejectedValueOnce(new SchedulerRequestKeyReusedError());
+    const response = await app.request('/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'test-job',
+        prompt: 'do stuff',
+        requestKey: 'key-intent-0001',
+      }),
+    });
+    expect(response.status).toBe(409);
+    await expect(json(response)).resolves.toMatchObject({
+      success: false,
+      code: 'request_key_reused',
+      persisted: false,
     });
   });
 
@@ -673,7 +697,30 @@ describe('Scheduler Routes', () => {
     );
     expect(body.success).toBe(true);
     expect(body.data).toEqual({ output: 'Scheduler job completed.' });
-    expect(svc.runJob).toHaveBeenCalledWith('daily-report', mockJob);
+    expect(svc.runJob).toHaveBeenCalledWith('daily-report', mockJob, undefined);
+  });
+
+  test('POST /jobs/:target/run passes a request key on, and ignores one that is not a key', async () => {
+    const { app, svc } = setup();
+    for (const requestKey of ['run-key-000001', 'x']) {
+      await app.request('/jobs/daily-report/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestKey }),
+      });
+    }
+    expect(svc.runJob).toHaveBeenNthCalledWith(
+      1,
+      'daily-report',
+      mockJob,
+      'run-key-000001',
+    );
+    expect(svc.runJob).toHaveBeenNthCalledWith(
+      2,
+      'daily-report',
+      mockJob,
+      undefined,
+    );
   });
 
   test('POST /jobs/:target/run adds a receipt without changing the legacy output field', async () => {

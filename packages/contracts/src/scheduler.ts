@@ -3,7 +3,13 @@ export type SchedulerCapability =
   | 'notifications'
   | 'daemon'
   | 'working-dir'
-  | 'command';
+  | 'command'
+  /**
+   * A create or a manual run sent again under the same `requestKey` is
+   * answered with the first one, so a client may safely resend it after a
+   * timeout. A Station without it ignores the key.
+   */
+  | 'request-key-replay';
 
 /**
  * The built-in scheduler's self-imposed automatic-execution ceiling. Published

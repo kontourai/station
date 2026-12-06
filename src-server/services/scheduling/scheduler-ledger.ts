@@ -102,11 +102,6 @@ export interface StoredSchedulerJob {
    */
   createdBy?: SchedulerAutomationCreator;
   /**
-   * The request key the create arrived with. A create that repeats it, for
-   * the same creator, is answered with this job instead of storing a second.
-   */
-  requestKey?: string;
-  /**
    * Set when a person turns a disabled job back on: runs that ended at or
    * before it no longer count toward fatigue.
    */
@@ -320,8 +315,22 @@ export type SchedulerNotInvokedOutcome =
   | { kind: 'stale' }
   | SchedulerUnavailable;
 
+/** What a keyed request is bound to: its key, its scope and its intent. */
+export interface SchedulerRequestKey {
+  readonly key: string;
+  /** Whose key it is: a creator for a create (empty when none is recorded). */
+  readonly scope: string;
+  /** A digest of the normalized request, so another intent cannot reuse it. */
+  readonly fingerprint: string;
+}
+
+/** The newest manual runs one job remembers keys for. */
+const MANUAL_REQUEST_KEYS_PER_JOB = 200;
+
 export type SchedulerClaimOutcome =
   | { kind: 'claimed'; receipt: SchedulerDispatchReceipt }
+  /** The key already started a run: its run, as the ledger now reads it. */
+  | { kind: 'replayed'; run: SchedulerLogEntry | undefined }
   | { kind: 'not-found' }
   | { kind: 'busy' }
   | SchedulerUnavailable;
@@ -348,6 +357,10 @@ export type SchedulerStarterManualClaimOutcome =
 
 export type SchedulerCreateOutcome =
   | { kind: 'created' }
+  /** The key already created this job (same intent): answer it again. */
+  | { kind: 'replayed'; name: string }
+  /** The key was used for a different request. */
+  | { kind: 'key-reused' }
   | { kind: 'exists' }
   | SchedulerUnavailable;
 
@@ -646,7 +659,10 @@ export interface SchedulerOwedAnnouncements {
 }
 
 export interface SchedulerLedger {
-  create(job: StoredSchedulerJob): SchedulerCreateOutcome;
+  create(
+    job: StoredSchedulerJob,
+    request?: SchedulerRequestKey,
+  ): SchedulerCreateOutcome;
   /**
    * #2377 slice D: a one-time migration, recorded in the ledger on EVERY
    * Station's first start with owner recording, personal or not. That first
@@ -681,6 +697,7 @@ export interface SchedulerLedger {
     name: string,
     now: number,
     expectedJobId?: string,
+    requestKey?: string,
   ): SchedulerClaimOutcome;
   claimStarterManualIntent(
     operationId: string,
@@ -1194,13 +1211,36 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     });
   }
 
-  create(job: StoredSchedulerJob): SchedulerCreateOutcome {
+  create(
+    job: StoredSchedulerJob,
+    request?: SchedulerRequestKey,
+  ): SchedulerCreateOutcome {
     const refused = this.refuseIfCorrupt();
     if (refused) return refused;
     try {
       return this.transaction(() => {
+        // The key is looked up and bound inside the insert's own transaction,
+        // so two requests cannot both pass it, and the primary key refuses
+        // a second binding whatever process makes it.
+        if (request) {
+          const bound = this.db
+            .prepare(
+              `SELECT k.fingerprint AS fingerprint, j.name AS name
+                 FROM scheduler_request_keys k
+                 JOIN scheduler_jobs j ON j.job_id = k.job_id
+                WHERE k.kind = 'create' AND k.scope = ? AND k.request_key = ?`,
+            )
+            .get(request.scope, request.key) as
+            | { fingerprint: string; name: string }
+            | undefined;
+          if (bound)
+            return bound.fingerprint === request.fingerprint
+              ? ({ kind: 'replayed', name: bound.name } as const)
+              : ({ kind: 'key-reused' } as const);
+        }
         const existing = this.rowForJob(job.name);
         if (existing) return { kind: 'exists' };
+        const jobId = randomUUID();
         this.db
           .prepare(
             `INSERT INTO scheduler_jobs(name, job_id, revision, data, created_at, last_run_ms)
@@ -1208,11 +1248,19 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           )
           .run(
             job.name,
-            randomUUID(),
+            jobId,
             JSON.stringify(job),
             job.createdAt,
             job.lastRunMs ?? null,
           );
+        if (request)
+          this.db
+            .prepare(
+              `INSERT INTO scheduler_request_keys(
+                 kind, scope, request_key, job_id, fingerprint, run_id
+               ) VALUES ('create', ?, ?, ?, ?, NULL)`,
+            )
+            .run(request.scope, request.key, jobId, request.fingerprint);
         return { kind: 'created' };
       });
     } catch (error) {
@@ -1378,10 +1426,15 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         const changed = this.db
           .prepare('DELETE FROM scheduler_jobs WHERE name = ?')
           .run(name) as { changes?: number };
-        if (changed.changes === 1)
+        if (changed.changes === 1) {
           this.db
             .prepare('DELETE FROM scheduler_dedicated_intents WHERE job_id = ?')
             .run(current.job_id);
+          // A key lives with its job and is freed when the job is deleted.
+          this.db
+            .prepare('DELETE FROM scheduler_request_keys WHERE job_id = ?')
+            .run(current.job_id);
+        }
         return changed.changes === 1
           ? { kind: 'removed' }
           : { kind: 'not-found' };
@@ -1589,6 +1642,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     name: string,
     now: number,
     expectedJobId?: string,
+    requestKey?: string,
   ): SchedulerClaimOutcome {
     const refused = this.refuseIfCorrupt();
     if (refused) return refused;
@@ -1600,6 +1654,21 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           (expectedJobId !== undefined && row.job_id !== expectedJobId)
         )
           return { kind: 'not-found' };
+        // A key that already started a run is answered with that run, and
+        // never starts another.
+        if (requestKey) {
+          const prior = this.db
+            .prepare(
+              `SELECT run_id FROM scheduler_request_keys
+                WHERE kind = 'run' AND scope = ? AND request_key = ?`,
+            )
+            .get(row.job_id, requestKey) as { run_id: string } | undefined;
+          if (prior)
+            return {
+              kind: 'replayed',
+              run: this.starterIntentRun(prior.run_id),
+            };
+        }
         // A manual request can recover exactly its own advanced manual retry;
         // it leaves every other dead claim untouched for its executor.
         const reclaimed = this.reconcileDeadClaims(
@@ -1611,15 +1680,33 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         );
         if (recovered) return { kind: 'claimed', receipt: recovered };
         if (this.claimRow(row.job_id)) return { kind: 'busy' };
-        return {
-          kind: 'claimed',
-          receipt: this.insertClaim(
-            parseStoredJob(row.data),
-            row.revision,
-            now,
-            true,
-          ),
-        };
+        const receipt = this.insertClaim(
+          parseStoredJob(row.data),
+          row.revision,
+          now,
+          true,
+        );
+        if (requestKey) {
+          this.db
+            .prepare(
+              `INSERT INTO scheduler_request_keys(
+                 kind, scope, request_key, job_id, fingerprint, run_id
+               ) VALUES ('run', ?, ?, ?, '', ?)`,
+            )
+            .run(row.job_id, requestKey, row.job_id, receipt.id);
+          // Only the newest keys a job has used are remembered.
+          this.db
+            .prepare(
+              `DELETE FROM scheduler_request_keys
+                WHERE kind = 'run' AND job_id = ?
+                  AND rowid NOT IN (
+                    SELECT rowid FROM scheduler_request_keys
+                     WHERE kind = 'run' AND job_id = ?
+                     ORDER BY rowid DESC LIMIT ?)`,
+            )
+            .run(row.job_id, row.job_id, MANUAL_REQUEST_KEYS_PER_JOB);
+        }
+        return { kind: 'claimed', receipt };
       });
       this.flushAbandonedRuns(true);
       return outcome;
@@ -4861,6 +4948,21 @@ const SCHEDULER_LEDGER_SCHEMA = `
     target_identity TEXT NOT NULL,
     conversation_id TEXT NOT NULL
   );
+  -- A client request key bound to what it started: a create to its job and
+  -- the digest of what was asked, a manual run to its run. Kept with the job
+  -- (deleted when it is) and read only inside the transaction that decides
+  -- whether to start something, so a key never appears in a job's own data.
+  CREATE TABLE IF NOT EXISTS scheduler_request_keys (
+    kind TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    job_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    run_id TEXT,
+    PRIMARY KEY (kind, scope, request_key)
+  );
+  CREATE INDEX IF NOT EXISTS scheduler_request_keys_job
+    ON scheduler_request_keys(job_id);
   CREATE TABLE IF NOT EXISTS scheduler_starter_manual_intents (
     operation_id TEXT PRIMARY KEY,
     job_id TEXT NOT NULL,

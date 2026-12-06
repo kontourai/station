@@ -18,6 +18,7 @@ import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
+  SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
@@ -718,9 +719,12 @@ export function createSchedulerRoutes(
         {
           success: false,
           error: errorMessage(error),
+          // Both refusals are made before anything is stored, and say so.
           ...(error instanceof SchedulerJobConflictError
-            ? { code: SCHEDULER_JOB_NAME_TAKEN }
-            : {}),
+            ? { code: SCHEDULER_JOB_NAME_TAKEN, persisted: false }
+            : error instanceof SchedulerRequestKeyReusedError
+              ? { code: 'request_key_reused', persisted: false }
+              : {}),
         },
         schedulerErrorStatus(error),
       );
@@ -766,7 +770,17 @@ export function createSchedulerRoutes(
       });
       if (job instanceof Response) return job;
       observeSchedulerManagement('run_job');
-      const result = await schedulerService.runJob(target, job);
+      // An optional request key: the same key again is the same run.
+      const sent = (await c.req.json().catch(() => undefined)) as
+        | { requestKey?: unknown }
+        | undefined;
+      const requestKey =
+        typeof sent?.requestKey === 'string' &&
+        sent.requestKey.length >= 8 &&
+        sent.requestKey.length <= 100
+          ? sent.requestKey
+          : undefined;
+      const result = await schedulerService.runJob(target, job, requestKey);
       // Provider/storage diagnostics belong to the protected run record, not
       // this public envelope. Keep the old output field stable and add only a
       // projected, non-authorizing receipt.
@@ -924,6 +938,7 @@ function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
   // as a server fault for an operator's typo in a zone name.
   if (error instanceof SchedulerScheduleInvalidError) return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
+  if (error instanceof SchedulerRequestKeyReusedError) return 409;
   if (error instanceof SchedulerJobNotFoundError) return 404;
   return error instanceof SchedulerStorageUnavailableError ? 503 : 500;
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type Schedule, validateSchedule } from '@kontourai/ephemeris';
 import {
   AUTOMATION_RUN_POLICY,
@@ -84,6 +85,32 @@ export class SchedulerJobConflictError extends Error {
     super(message);
     this.name = 'SchedulerJobConflictError';
   }
+}
+
+/** A request key was sent again for a different request. */
+export class SchedulerRequestKeyReusedError extends Error {
+  constructor() {
+    super('That request key was already used for a different request.');
+    this.name = 'SchedulerRequestKeyReusedError';
+  }
+}
+
+/** One digest per normalized request: key order and undefined never matter. */
+function createRequestFingerprint(request: Record<string, unknown>): string {
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+              .filter(([, entry]) => entry !== undefined)
+              .sort(([left], [right]) => left.localeCompare(right))
+              .map(([key, entry]) => [key, canonical(entry)]),
+          )
+        : value;
+  return createHash('sha256')
+    .update(JSON.stringify(canonical(request)))
+    .digest('hex');
 }
 
 export class SchedulerJobNotFoundError extends Error {
@@ -409,7 +436,8 @@ export class StarterScheduledCheckPrepareError extends Error {
 export class BuiltinScheduler implements ISchedulerProvider {
   readonly id = 'built-in';
   readonly displayName = 'Built-in Scheduler';
-  readonly capabilities: SchedulerCapability[] = [];
+  /** `request-key-replay`: a create or a manual run sent again under its request key is answered with the first. */
+  readonly capabilities: SchedulerCapability[] = ['request-key-replay'];
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private watchdog: ReturnType<typeof setInterval> | null = null;
@@ -1979,23 +2007,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   /**
-   * The job an earlier create with this key stored for the same creator. A
-   * key never matches across creators, so one person cannot learn or replay
-   * another's.
-   */
-  private jobForRequestKey(opts: AddJobOpts): string | undefined {
-    const key = opts.requestKey;
-    if (typeof key !== 'string' || key.length === 0) return undefined;
-    const stored = this.ledger.list();
-    if (stored.kind === 'unavailable') throw storageError(stored);
-    return stored.value.find(
-      (job) =>
-        job.requestKey === key &&
-        job.createdBy?.userId === opts.createdBy?.userId,
-    )?.name;
-  }
-
-  /**
    * Validates and stores a new job synchronously, so `addJob` settles in the
    * same turn it always has. No production caller depends on that; the
    * scheduler's retry-capacity test does, because it starts each run right
@@ -2006,13 +2017,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
     readonly name: string;
     readonly replayed?: true;
   } {
-    const earlier = this.jobForRequestKey(opts);
-    if (earlier !== undefined)
-      return {
-        output: `Job '${earlier}' created`,
-        name: earlier,
-        replayed: true,
-      };
     const displayName = opts.displayName?.trim() || undefined;
     if (!opts.name?.trim() && !displayName)
       throw new Error('Job name is required');
@@ -2050,9 +2054,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       ...(target ? { target } : {}),
       // #2377 slice D: every job records who its runs act as.
       ...(opts.createdBy ? { createdBy: opts.createdBy } : {}),
-      ...(typeof opts.requestKey === 'string' && opts.requestKey
-        ? { requestKey: opts.requestKey }
-        : {}),
       ...(projectId ? { projectId } : {}),
       monitor: opts.monitor
         ? {
@@ -2069,9 +2070,41 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const candidates = opts.name?.trim()
       ? [opts.name]
       : schedulerJobSlugCandidates(displayName!);
+    // A key is bound to the creator and to what was asked, so it replays only
+    // the same request from the same person.
+    const request =
+      typeof opts.requestKey === 'string' && opts.requestKey
+        ? {
+            key: opts.requestKey,
+            scope: opts.createdBy?.userId ?? '',
+            fingerprint: createRequestFingerprint({
+              name: opts.name?.trim() || undefined,
+              displayName,
+              cron: opts.cron,
+              schedule,
+              prompt: opts.prompt,
+              agent: opts.agent,
+              notifyStart: opts.notifyStart,
+              retryCount: opts.retryCount,
+              retryDelaySecs: opts.retryDelaySecs,
+              target,
+              projectId,
+              monitor: opts.monitor,
+              trustAllTools: opts.trustAllTools,
+            }),
+          }
+        : undefined;
     for (const name of candidates) {
-      const result = this.ledger.create(stored(name));
+      const result = this.ledger.create(stored(name), request);
       if (result.kind === 'unavailable') throw storageError(result);
+      if (result.kind === 'key-reused')
+        throw new SchedulerRequestKeyReusedError();
+      if (result.kind === 'replayed')
+        return {
+          output: `Job '${result.name}' created`,
+          name: result.name,
+          replayed: true,
+        };
       if (result.kind !== 'exists')
         return { output: `Job '${name}' created`, name };
     }
@@ -2466,11 +2499,26 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async runJob(
     target: string,
     expectedJobId?: string,
+    requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const held = this.heldRunRefusal(target);
     if (held) throw new Error(held);
-    const claimed = this.ledger.claimManual(target, Date.now(), expectedJobId);
+    const claimed = this.ledger.claimManual(
+      target,
+      Date.now(),
+      expectedJobId,
+      requestKey,
+    );
     if (claimed.kind === 'unavailable') throw storageError(claimed);
+    // The same key again is the same run: answered as it stands, never
+    // started a second time.
+    if (claimed.kind === 'replayed')
+      return claimed.run
+        ? this.replayedManualReceipt({ run: claimed.run })
+        : {
+            outcome: 'indeterminate',
+            message: `Job '${target}' was already admitted; observe its exact run.`,
+          };
     if (claimed.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (claimed.kind === 'busy')
