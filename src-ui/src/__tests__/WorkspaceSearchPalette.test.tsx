@@ -719,6 +719,7 @@ test('older chats remain visible while the next inventory page loads in All and 
     vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
       if (url.pathname === '/api/search') return reply(search());
+      if (url.pathname === '/api/tasks') return reply([]);
       expect(url.pathname).toBe('/api/conversations');
       if (url.searchParams.has('cursor'))
         return new Promise<Response>((resolve) => {
@@ -732,6 +733,13 @@ test('older chats remain visible while the next inventory page loads in All and 
     }),
   );
   mount(undefined, undefined, findShell);
+  const input = screen.getByRole('combobox', {
+    name: 'Search',
+  }) as HTMLInputElement;
+  expect(input.value).toBe('cobalt');
+  expect(
+    screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed'),
+  ).toBe('true');
   const older = await screen.findByRole('option', { name: /Cobalt chat 5/ });
   fireEvent.click(screen.getByRole('button', { name: 'Load more chats' }));
   await waitFor(() => expect(finishPage).toBeTypeOf('function'));
@@ -742,9 +750,16 @@ test('older chats remain visible while the next inventory page loads in All and 
   expect(
     await screen.findByRole('option', { name: /Cobalt chat 6/ }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
-    target: { value: '' },
-  });
+  fireEvent.change(input, { target: { value: '' } });
+  expect(
+    screen.getAllByRole('option', { name: /Recent chats.*Cobalt chat/ }),
+  ).toHaveLength(4);
+  fireEvent.click(screen.getByRole('button', { name: 'Show all chats' }));
+  expect(
+    screen.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(
+    screen.getAllByRole('option', { name: /Recent chats.*Cobalt chat/ }),
+  ).toHaveLength(7);
   expect(screen.getByRole('option', { name: /Cobalt chat 6/ })).toBeTruthy();
 });
