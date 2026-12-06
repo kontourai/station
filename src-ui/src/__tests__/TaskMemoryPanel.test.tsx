@@ -358,7 +358,7 @@ describe('Task memory panel', () => {
     renderPanel();
     const panel = await screen.findByTestId('task-memory-panel');
     fireEvent.click(
-      await within(panel).findByRole('button', { name: 'Answer', exact: true }),
+      await within(panel).findByRole('button', { name: 'Answer' }),
     );
     fireEvent.change(
       within(panel).getByRole('textbox', { name: 'Your answer' }),
