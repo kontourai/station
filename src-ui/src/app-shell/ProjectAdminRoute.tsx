@@ -1,6 +1,6 @@
 import { lazy, useMemo } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
-import { holdSectionFocus } from '../hooks/sectionFocusHold';
+import { expectReturnTo } from '../hooks/sectionFocusIntent';
 import type { NavigationView } from '../types';
 
 const NewProjectModal = lazy(() =>
@@ -45,8 +45,9 @@ export function ProjectAdminRoute({
         // single step back; this is the form's.
         if (returnTo) {
           // The page it returns to may be a settings section, which would take
-          // focus from the opener the dialog is about to return it to.
-          holdSectionFocus();
+          // focus from the opener the dialog is about to return it to. Say which
+          // return this is, so only it is left alone.
+          expectReturnTo(returnTo);
           window.history.go(-1);
         } else onReturnToOutlet();
       }}

@@ -150,3 +150,64 @@ test('New project cancelled from Layouts settings returns focus to its opener; c
     await browser.close();
   }
 }, 120_000);
+
+test('after New project is cancelled from Layouts, an immediate Back to Workspace and Forward to Layouts each take section focus', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [fixtures, formStub],
+    {},
+  );
+  page.setDefaultTimeout(8000);
+  try {
+    const base = await page.addStyleTag({
+      content:
+        resolveCssImports(
+          resolve(import.meta.dirname, '../components/editor-controls.css'),
+        ) + resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    await base.evaluate((element) => document.head.prepend(element));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const settle = () =>
+      page.evaluate(
+        () =>
+          new Promise((done) =>
+            setTimeout(
+              () => requestAnimationFrame(() => requestAnimationFrame(done)),
+              250,
+            ),
+          ),
+      );
+    // History: Layouts (loaded), Workspace, Layouts, then the form on top.
+    await page.locator('#section-layouts').waitFor();
+    await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+    await page.locator('#section-workspace').waitFor();
+    await page.getByRole('link', { name: 'Layouts', exact: true }).click();
+    await page.locator('#section-layouts').waitFor();
+    await settle();
+
+    await page.locator('#new-project').focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    // No settle: Back follows the return at once, the way a person who is quick
+    // (or a script) would.
+    await page.locator('#section-layouts').waitFor();
+    await page.goBack();
+    await page.locator('#section-workspace').waitFor();
+    await settle();
+    expect(await page.evaluate(describeActive), 'after Back').toBe(
+      'SECTION#section-workspace',
+    );
+    await page.goForward();
+    await page.locator('#section-layouts').waitFor();
+    await settle();
+    expect(await page.evaluate(describeActive), 'after Forward').toBe(
+      'SECTION#section-layouts',
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 120_000);
