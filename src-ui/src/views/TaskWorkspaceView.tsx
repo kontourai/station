@@ -35,6 +35,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AutomationStepList } from '../components/AutomationStepList';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
@@ -79,6 +80,7 @@ import {
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
+import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskCodeReviewPanel } from './task-workspace/TaskCodeReviewPanel';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
@@ -791,7 +793,10 @@ function TaskWorkspaceContent({
           />
         ) : null}
         <TaskRoomEditorPane taskId={taskId} startInPreview />
-        <TaskMemoryPanel taskId={graph.task.id} />
+        <TaskMemoryPanel
+          taskId={graph.task.id}
+          automationSteps={graph.task.automation?.steps}
+        />
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}
@@ -809,6 +814,25 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
+        {/* #5869: a Needs you row opens here, so a stepped automation's
+            open question is answerable first. */}
+        {graph.task.automation?.steps?.question ? (
+          <section
+            className="task-workspace__section"
+            aria-labelledby="task-automation-question"
+          >
+            <h3
+              id="task-automation-question"
+              className="task-workspace__section-title"
+            >
+              Needs your answer
+            </h3>
+            <AutomationStepChoices
+              steps={graph.task.automation.steps}
+              showQuestion
+            />
+          </section>
+        ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
         {tab === 'Overview' && (
           <TaskCapabilityPath
@@ -1464,6 +1488,9 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
+      {automation.steps ? (
+        <AutomationStepChoices steps={automation.steps} showQuestion />
+      ) : null}
       <dl className="task-workspace__details">
         <TaskDetail label="Rule" value={mandate.ruleName} />
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
@@ -1508,6 +1535,17 @@ function AutomationMandateSection({
           </>
         ) : null}
         <TaskDetail label="Instructions" value={action.instructions} />
+        {automation.steps && action.kind === 'dispatch-task' && action.steps ? (
+          <div className="task-workspace__detail">
+            <dt>
+              Step {automation.steps.stepIndex + 1} of{' '}
+              {automation.steps.stepCount}
+            </dt>
+            <dd>
+              <AutomationStepList steps={action.steps} />
+            </dd>
+          </div>
+        ) : null}
         <TaskDetail
           label="Amendments"
           value={

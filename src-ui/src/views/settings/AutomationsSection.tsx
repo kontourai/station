@@ -13,6 +13,7 @@ import {
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import { AutomationStepList } from '../../components/AutomationStepList';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
@@ -43,6 +44,11 @@ function errorCode(error: unknown): string | undefined {
   return error && typeof error === 'object' && 'code' in error
     ? String((error as { code: unknown }).code)
     : undefined;
+}
+
+/** A `dispatch-task` rule's steps, when it has any. */
+function ruleSteps(rule: AutomationRule) {
+  return rule.action.kind === 'dispatch-task' ? rule.action.steps : undefined;
 }
 
 function AutomationList<T>({
@@ -249,12 +255,21 @@ export function AutomationsSection() {
                   <span>
                     {rule.name} · {rule.action.kind}
                     {rulePosture(rule) ? ` · ${rulePosture(rule)}` : ''}
+                    {ruleSteps(rule)
+                      ? ` · ${ruleSteps(rule)?.length} steps`
+                      : ''}
                   </span>
                   <StatusChip
                     tone={rule.mode === 'live' ? 'positive' : 'neutral'}
                   >
                     {rule.mode}
                   </StatusChip>
+                  {ruleSteps(rule) ? (
+                    <details className="automations__note">
+                      <summary>Steps</summary>
+                      <AutomationStepList steps={ruleSteps(rule) ?? []} />
+                    </details>
+                  ) : null}
                 </li>
               )}
             />

@@ -1,5 +1,7 @@
+import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   isLiveTaskRecord,
+  isReservedTaskRecordKey,
   TASK_MEMORY_LIMITS,
   type TaskMemoryAuthor,
   type TaskMemoryRecord,
@@ -21,6 +23,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
   kind: TaskRecordKind;
@@ -44,7 +47,17 @@ const TIER_LABELS = { standing: 'Standing', on_topic: 'On topic' } as const;
  * and keyed decisions, open questions and dead ends. People edit the summary
  * and answer questions here under the same rules agents' tools follow.
  */
-export function TaskMemoryPanel({ taskId }: { taskId: string }) {
+export function TaskMemoryPanel({
+  taskId,
+  automationSteps,
+}: {
+  taskId: string;
+  /**
+   * A stepped automation's place on this Task. Its own open question is
+   * answered with its choices, never with free text.
+   */
+  automationSteps?: AutomationTaskStepsProjection;
+}) {
   const memory = useTaskMemoryQuery(taskId);
   const titleId = useId();
   const records = memory.data?.records ?? [];
@@ -83,6 +96,7 @@ export function TaskMemoryPanel({ taskId }: { taskId: string }) {
               <TaskRecordList
                 key={section.kind}
                 taskId={taskId}
+                automationSteps={automationSteps}
                 title={section.title}
                 empty={section.empty}
                 records={records
@@ -304,11 +318,13 @@ function TaskSummaryBlock({
 
 function TaskRecordList({
   taskId,
+  automationSteps,
   title,
   empty,
   records,
 }: {
   taskId: string;
+  automationSteps?: AutomationTaskStepsProjection;
   title: string;
   empty: string;
   records: TaskMemoryRecord[];
@@ -329,6 +345,7 @@ function TaskRecordList({
               key={`${record.kind}:${record.key}`}
               record={record}
               taskId={taskId}
+              automationSteps={automationSteps}
             />
           ))}
         </ul>
@@ -342,11 +359,16 @@ function TaskRecordList({
 function TaskRecordItem({
   record,
   taskId,
+  automationSteps,
 }: {
   record: TaskMemoryRecord;
   /** Present where the record can be answered from here. */
   taskId?: string;
+  automationSteps?: AutomationTaskStepsProjection;
 }) {
+  // An automation's own question takes one of its choices; the server
+  // refuses free text for it.
+  const automationQuestion = isReservedTaskRecordKey(record.key);
   return (
     <li className="task-memory__entry" data-testid="task-memory-record">
       <p className="task-memory__text">{record.text}</p>
@@ -368,7 +390,11 @@ function TaskRecordItem({
         <AuthorLabel author={record.author} />
         <When at={record.createdAt} />
       </p>
-      {taskId && record.state === 'open' ? (
+      {taskId && record.state === 'open' && automationQuestion ? (
+        automationSteps ? (
+          <AutomationStepChoices steps={automationSteps} />
+        ) : null
+      ) : taskId && record.state === 'open' ? (
         <AnswerForm taskId={taskId} record={record} />
       ) : null}
     </li>

@@ -24,6 +24,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -463,6 +464,57 @@ describe('an Automation proposal waits for the person (#4830)', () => {
       name: 'Instructions the agent will be given',
     });
     expect(region.textContent).toBe(LONG_INSTRUCTIONS);
+  });
+
+  test('a proposed rule’s steps are shown with what the agent wrote; a rule without steps shows none (#5869)', async () => {
+    schedule = {
+      ...schedule,
+      automationProposals: [
+        {
+          ...ruleProposal,
+          rule: {
+            ...ruleProposal.rule,
+            action: {
+              ...ruleProposal.rule.action,
+              steps: [
+                {
+                  id: 'look',
+                  instructions: 'Find the cause.',
+                  ask: {
+                    question: 'Open a fix?',
+                    choices: [
+                      { id: 'yes', label: 'Open it', next: 'continue' },
+                      { id: 'no', label: 'Leave it', next: 'stop' },
+                    ],
+                  },
+                },
+                { id: 'act', instructions: 'Open the pull request.' },
+              ],
+            },
+          },
+        },
+      ],
+    };
+    const view = mount(
+      <AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />,
+    );
+    const written = await screen.findByRole('region', {
+      name: 'Written by the agent',
+    });
+    const steps = within(written).getByTestId('automation-step-list');
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Find the cause. Then asks: Open a fix? (Open it: continues; Leave it: stops)',
+      'Open the pull request.',
+    ]);
+    view.unmount();
+    schedule = { ...schedule, automationProposals: [ruleProposal] };
+    mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="2" />);
+    await screen.findByRole('region', { name: 'Written by the agent' });
+    expect(screen.queryByTestId('automation-step-list')).toBeNull();
   });
 
   test('a chat marked after the agent proposed shows the since-then warning', async () => {

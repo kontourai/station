@@ -13,6 +13,7 @@
  * Answer writes the answer.
  */
 import { DatabaseSync } from 'node:sqlite';
+import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   TASK_MEMORY_LIMITS,
   TASK_MEMORY_VERSION,
@@ -99,6 +100,7 @@ beforeEach(() => {
           'record',
         );
       }
+      if (url.pathname.startsWith('/automations/runs/')) return answerRun(body);
       expect(url.pathname).toBe('/api/tasks/task-1/room/memory');
       const summary = store.readSummary(TASK);
       return Response.json({
@@ -121,16 +123,47 @@ afterEach(() => {
   db.close();
 });
 
-function renderPanel() {
+/** How the answer route replies in the current test (#5869). */
+let answerRun: (body: unknown) => Response;
+
+function renderPanel(automationSteps?: AutomationTaskStepsProjection) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <TaskMemoryPanel taskId="task-1" />
+      <TaskMemoryPanel taskId="task-1" automationSteps={automationSteps} />
     </QueryClientProvider>,
   );
 }
+
+const RUN = 'a'.repeat(64);
+/** A stepped automation waiting at its first question. */
+const WAITING: AutomationTaskStepsProjection = {
+  runId: RUN,
+  stepIndex: 0,
+  stepCount: 2,
+  question: {
+    text: 'Open a pull request with the fix?',
+    choices: [
+      { id: 'yes', label: 'Open it', next: 'continue' },
+      { id: 'no', label: 'Leave it', next: 'stop' },
+    ],
+    openedAt: '2026-12-01T00:00:00.000Z',
+    expiresAt: '2026-12-08T00:00:00.000Z',
+  },
+};
+/** The automation runtime's own question, as it writes it. */
+const askAutomationQuestion = () =>
+  store.writeRecord({
+    ...write(LEAD),
+    reservedKey: true,
+    write: {
+      kind: 'question',
+      key: 'automation-step-1',
+      text: 'Open a pull request with the fix?',
+    },
+  });
 
 const section = (panel: HTMLElement, name: string) =>
   within(panel).getByRole('region', { name: new RegExp(`^${name}`) });
@@ -324,6 +357,109 @@ describe('Task memory panel', () => {
     ]);
     await within(panel).findByText('Nothing is waiting on a person');
     expect(within(panel).getByText('Answer: No.')).toBeTruthy();
+  });
+
+  test('an automation’s question offers its choices, not a free-text answer, and a choice posts to the run (#5869)', async () => {
+    askAutomationQuestion();
+    answerRun = () =>
+      Response.json({
+        success: true,
+        data: { runId: RUN, stepIndex: 0, choiceId: 'yes', next: 'continue' },
+      });
+    renderPanel(WAITING);
+    const panel = await screen.findByTestId('task-memory-panel');
+    const open = await within(panel).findByRole('region', {
+      name: /^Open questions/,
+    });
+    await within(open).findByText('Open a pull request with the fix?');
+    // No free-text answer for this record.
+    expect(within(open).queryByRole('button', { name: 'Answer' })).toBeNull();
+    expect(within(open).queryByRole('textbox')).toBeNull();
+    expect(within(open).getByRole('button', { name: 'Leave it' })).toBeTruthy();
+    fireEvent.click(within(open).getByRole('button', { name: 'Open it' }));
+    await waitFor(() =>
+      expect(requests).toContainEqual({
+        method: 'POST',
+        path: `/automations/runs/${RUN}/answer`,
+        body: { choiceId: 'yes' },
+      }),
+    );
+    // Nothing was written to Task memory from here.
+    expect(
+      requests.some(({ path }) => path.endsWith('/room/memory/records')),
+    ).toBe(false);
+  });
+
+  test('a refused choice says why and leaves the choices in place (#5869)', async () => {
+    askAutomationQuestion();
+    answerRun = () =>
+      Response.json(
+        {
+          success: false,
+          error: 'Changing Automations needs the operator, in person.',
+          code: 'operator_required',
+        },
+        { status: 403 },
+      );
+    renderPanel(WAITING);
+    const open = await screen.findByRole('region', { name: /^Open questions/ });
+    fireEvent.click(
+      await within(open).findByRole('button', { name: 'Open it' }),
+    );
+    expect((await within(open).findByRole('alert')).textContent).toBe(
+      'Only the Station operator can answer this.',
+    );
+    expect(within(open).getByRole('button', { name: 'Open it' })).toBeTruthy();
+  });
+
+  test('a choice for a run that is no longer waiting says so, not "try again" (#5869)', async () => {
+    askAutomationQuestion();
+    answerRun = () =>
+      Response.json(
+        {
+          success: false,
+          error: 'That run is not waiting for an answer.',
+          code: 'not-waiting',
+        },
+        { status: 409 },
+      );
+    renderPanel(WAITING);
+    const open = await screen.findByRole('region', { name: /^Open questions/ });
+    fireEvent.click(
+      await within(open).findByRole('button', { name: 'Leave it' }),
+    );
+    expect((await within(open).findByRole('alert')).textContent).toBe(
+      'This run is no longer waiting.',
+    );
+  });
+
+  test('a recorded choice shows as answered and offers no buttons (#5869)', async () => {
+    askAutomationQuestion();
+    renderPanel({
+      ...WAITING,
+      question: { ...WAITING.question!, answeredChoiceId: 'yes' },
+    });
+    const open = await screen.findByRole('region', { name: /^Open questions/ });
+    expect((await within(open).findByRole('status')).textContent).toBe(
+      'Answered: Open it',
+    );
+    expect(within(open).queryByRole('button', { name: 'Open it' })).toBeNull();
+  });
+
+  test('an automation’s question with no waiting run offers nothing to press, and an ordinary question is unchanged (#5869)', async () => {
+    askAutomationQuestion();
+    store.writeRecord({
+      ...write(LEAD),
+      write: { kind: 'question', key: 'scope', text: 'Ship the CLI too?' },
+    });
+    renderPanel();
+    const open = await screen.findByRole('region', { name: /^Open questions/ });
+    await within(open).findByText('Open a pull request with the fix?');
+    // One Answer button: the ordinary question's.
+    expect(
+      within(open).getAllByRole('button', { name: 'Answer' }),
+    ).toHaveLength(1);
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
   });
 
   test('an answered question says who answered it, a Session included (F11a)', async () => {

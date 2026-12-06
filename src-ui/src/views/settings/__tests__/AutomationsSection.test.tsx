@@ -366,3 +366,56 @@ test('paused automation Tasks are shown while Station cannot read its Projects',
     ),
   ).toBeTruthy();
 });
+
+/** #5869: a stepped rule's steps are listed read-only; a plain rule shows none. */
+test('a rule with steps lists them read-only, and a rule without shows no steps', () => {
+  rules.mockReturnValue(
+    ok({
+      configurationFingerprint: 'f'.repeat(64),
+      rules: [
+        RULE,
+        {
+          ...RULE,
+          id: 'rule-2',
+          name: 'Fix red main',
+          action: {
+            kind: 'dispatch-task',
+            steps: [
+              {
+                id: 'look',
+                instructions: 'Find the cause.',
+                ask: {
+                  question: 'Open a fix?',
+                  choices: [
+                    { id: 'yes', label: 'Open it', next: 'continue' },
+                    { id: 'no', label: 'Leave it', next: 'stop' },
+                  ],
+                },
+              },
+              { id: 'act', instructions: 'Open the pull request.' },
+            ],
+          },
+        },
+      ],
+    }),
+  );
+  render(<AutomationsSection />);
+  const list = screen.getByRole('region', { name: /^Rules/ });
+  const [plain, stepped] = within(list).getAllByRole('listitem');
+  expect(plain?.textContent).not.toContain('steps');
+  expect(within(plain!).queryByTestId('automation-step-list')).toBeNull();
+  expect(stepped?.textContent).toContain('Fix red main · dispatch-task');
+  expect(stepped?.textContent).toContain('2 steps');
+  const steps = within(stepped!).getByTestId('automation-step-list');
+  expect(
+    within(steps)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Find the cause. Then asks: Open a fix? (Open it: continues; Leave it: stops)',
+    'Open the pull request.',
+  ]);
+  // Read-only: nothing here edits a step.
+  expect(within(stepped!).queryByRole('textbox')).toBeNull();
+  expect(within(stepped!).queryByRole('button')).toBeNull();
+});
