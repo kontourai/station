@@ -119,7 +119,13 @@ describe.each(parents)(
       const onClose = vi.fn();
       render(make({ onClose, initialMenu: true }));
       // The menu took focus as it mounted; its parent registered first.
-      const item = screen.getByRole('menuitem', { name: 'Rename' });
+      // `hidden`: the SDK trap hides what sits outside it from assistive
+      // technology, and a menu that mounted before the trap's effect is such a
+      // sibling; the layering is what is measured here.
+      const item = screen.getByRole('menuitem', {
+        name: 'Rename',
+        hidden: true,
+      });
       expect(document.activeElement).toBe(item);
 
       fireEvent.keyDown(item, { key: 'Escape' });
