@@ -363,6 +363,7 @@ export function useChatInput({
       openModel,
       onOpenNewChat,
       onStartSideChat,
+      apiBase,
       mentionRequestScope,
       closeCommand,
       closeAll,
