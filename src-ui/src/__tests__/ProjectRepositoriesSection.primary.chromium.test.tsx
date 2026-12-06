@@ -124,8 +124,10 @@ describe.skipIf(!chromiumAvailable)(
                 ).backgroundColor,
                 fontSize: s.fontSize,
                 fontWeight: s.fontWeight,
+                fontFamily: s.fontFamily,
                 buttonFontSize: b.fontSize,
                 buttonFontWeight: b.fontWeight,
+                buttonFontFamily: b.fontFamily,
                 height: summary.getBoundingClientRect().height,
                 controlHeight: Number.parseFloat(
                   getComputedStyle(document.documentElement).getPropertyValue(
@@ -143,6 +145,7 @@ describe.skipIf(!chromiumAvailable)(
           for (const m of [onOverview, onSources]) {
             expect(m.fontSize).toBe(m.buttonFontSize);
             expect(m.fontWeight).toBe(m.buttonFontWeight);
+            expect(m.fontFamily).toBe(m.buttonFontFamily);
             expect(m.height).toBeGreaterThanOrEqual(m.controlHeight);
           }
           // One fill: none on the Overview, the accent on Sources.
