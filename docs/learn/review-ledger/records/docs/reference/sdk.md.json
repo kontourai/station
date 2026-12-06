@@ -900,7 +900,13 @@
 
     "packages/sdk/src/query-domains/externalSessionHistory.ts",
 
-    "packages/sdk/src/client/external-session-history.ts"
+    "packages/sdk/src/client/external-session-history.ts",
+
+    "packages/sdk/src/client/cli-session-groups.ts",
+
+    "packages/sdk/src/__tests__/cli-session-groups.test.ts",
+
+    "packages/contracts/src/delegation-group.ts"
   ],
 
   "checks": [
