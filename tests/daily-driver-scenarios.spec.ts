@@ -2,7 +2,6 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   ConversationInboxEntry,
-  ConversationInboxQueuedReceipt,
   OrchestrationSessionSummary,
 } from '@kontourai/station-contracts/orchestration';
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -25,6 +24,7 @@ import {
   seedDailyDriverShell,
   transcriptLocator,
 } from './helpers/daily-driver-shell';
+import { conversationInboxQueuedReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
@@ -1027,13 +1027,13 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
               createdAt,
               updatedAt: createdAt,
             };
-            const data: ConversationInboxQueuedReceipt = {
-              outcome: 'queued',
-              conversationId: threadId,
-              clientTurnId: body.clientTurnId,
-              entry: heldEntry,
-            };
-            await route.fulfill({ status: 202, json: { success: true, data } });
+            await route.fulfill({
+              status: 202,
+              json: conversationInboxQueuedReceiptEnvelope(
+                heldEntry,
+                body.clientTurnId,
+              ),
+            });
             return true;
           }
           if (
