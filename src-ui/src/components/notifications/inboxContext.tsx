@@ -300,13 +300,15 @@ export function InboxContextLine({
    */
   compact?: boolean;
 }) {
+  const agent = allParts.find((part) => part.kind === 'agent');
   const parts = compact
     ? allParts.filter(
         (part) =>
           part.kind === 'project' ||
           part.kind === 'chat' ||
           part.kind === 'agent' ||
-          part.kind === 'engine' ||
+          (part.kind === 'engine' &&
+            (part.brief ?? part.value) !== agent?.value) ||
           (part.kind === 'station' && part.remote),
       )
     : allParts;

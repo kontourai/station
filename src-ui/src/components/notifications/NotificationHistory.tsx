@@ -35,7 +35,10 @@ import {
   offerAttentionMarkedDone,
 } from '../attention/markAttentionDone';
 import { Button } from '../Button';
-import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
+import {
+  ResponsiveDialogCloseButton,
+  ResponsiveDialogSurface,
+} from '../ResponsiveDialogSurface';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
 import {
   undoPendingAction,
@@ -511,6 +514,10 @@ export function NotificationHistory({
           >
             View all notifications
           </button>
+          <ResponsiveDialogCloseButton
+            label="Close notifications"
+            onClick={onClose}
+          />
         </div>
       </div>
       {itemCount === 0 ? (
@@ -582,7 +589,7 @@ export function NotificationHistory({
         onClose={onClose}
         ariaLabelledBy="notification-history-title"
         layer="dialog"
-        overlayClassName="notification-history-overlay"
+        overlayClassName="notification-history-overlay responsive-sheet"
         panelClassName="notification-history notification-history--sheet notification-history--with-handle"
       >
         <div

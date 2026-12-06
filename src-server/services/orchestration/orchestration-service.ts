@@ -17394,7 +17394,7 @@ export class OrchestrationService {
     return grant.ownerId;
   }
 
-  captureAcpHtmlReplyPublisher(
+  captureHtmlReplyPublisher(
     sessionId: string,
   ):
     | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
@@ -17403,7 +17403,7 @@ export class OrchestrationService {
     const adapterId =
       this.sessionAdapters.get(sessionId)?.provider ??
       this.options.eventStore?.readSessionByThread(sessionId)?.provider;
-    if (adapterId !== 'acp') return undefined;
+    if (adapterId !== 'acp' && adapterId !== 'codex') return undefined;
     const turn = this.activeStationControlTurn(sessionId);
     const store = this.options.eventStore;
     const start = store?.latestOwnTurnStarted(sessionId)?.payload;
@@ -17432,7 +17432,7 @@ export class OrchestrationService {
             {
               eventId: reference.pageId,
               method: 'tool.completed',
-              provider: 'acp',
+              provider: adapterId,
               threadId: sessionId,
               turnId: turn.turnId,
               ...(start.invocationId
