@@ -1,0 +1,13 @@
+{
+  "revision": "a2e972ea59aa1efe0471a0067d7d1f5a2e7e093d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The new inventory row records how Task supervision controls wrap and which desktop and mobile layouts exercised setup and navigation. It uses the existing action inventory contract and preserves the responsive, theming and architecture guidance.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The new inventory row records how Task supervision controls wrap and which desktop and mobile layouts exercised setup and navigation. It uses the existing action inventory contract and preserves the responsive, theming and architecture guidance.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The new inventory row records how Task supervision controls wrap and which desktop and mobile layouts exercised setup and navigation. It uses the existing action inventory contract and preserves the responsive, theming and architecture guidance.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The new inventory row records how Task supervision controls wrap and which desktop and mobile layouts exercised setup and navigation. It uses the existing action inventory contract and preserves the responsive, theming and architecture guidance.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
