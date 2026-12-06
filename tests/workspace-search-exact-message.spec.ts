@@ -60,7 +60,7 @@ test('global search opens a historical message from the header and restores its 
   const store = new EventStore(getOrchestrationDatabasePath(home));
   const a = `search-a-${randomUUID()}`;
   const b = `search-b-${randomUUID()}`;
-  const needle = 'heliotrope';
+  const needle = 'heliotrope release';
   const prefix = 'Prepare the heliotrope release checklist. ';
   const context =
     'Verify the release notes, review the rollback plan and confirm the deployment window with the team. ';
@@ -131,7 +131,7 @@ test('global search opens a historical message from the header and restores its 
     });
     seed(
       b,
-      `Current B different message ${needle}`,
+      `Confirm the ${needle} date with Support.`,
       '2026-09-04T00:00:00.000Z',
     );
     for (let index = 0; index < 25; index++)
@@ -172,7 +172,7 @@ test('global search opens a historical message from the header and restores its 
       .getByRole('option', { name: /Read matched message/ })
       .filter({
         hasText: prefix.trim(),
-        hasNotText: 'Current B different message',
+        hasNotText: 'Confirm the heliotrope release date',
       });
     await expect(historical).toBeVisible();
     const count = await search.getByRole('listbox').getByRole('option').count();
@@ -181,12 +181,6 @@ test('global search opens a historical message from the header and restores its 
       await input.press('ArrowDown');
     }
     await expect(historical).toHaveAttribute('aria-selected', 'true');
-    await test
-      .info()
-      .attach('global-find-palette', {
-        body: await search.screenshot(),
-        contentType: 'image/png',
-      });
     await input.press('Enter');
     const inspector = page.getByRole('dialog', {
       name: 'Matched message',
@@ -198,7 +192,9 @@ test('global search opens a historical message from the header and restores its 
     await expect(exact).toHaveAttribute('data-search-event-id', `${a}:exact`);
     await expect(exact).toContainText(prefix.trim());
     await expect(exact).toBeFocused();
-    await expect(inspector).not.toContainText('Current B different message');
+    await expect(inspector).not.toContainText(
+      'Confirm the heliotrope release date',
+    );
     await expect(inspector).toContainText('Agent: retired-search-agent');
     await inspector.getByRole('button', { name: 'Next text page' }).click();
     await expect(exact).toContainText(
@@ -212,6 +208,26 @@ test('global search opens a historical message from the header and restores its 
     await expect(input).toHaveValue(needle);
     expect(legacyReads).toEqual([]);
     await expect(historical).toHaveAttribute('aria-selected', 'true');
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(historical).toBeInViewport();
+        await test
+          .info()
+          .attach(`global-find-${width}-${theme}`, {
+            contentType: 'image/png',
+            body: await search.screenshot(),
+          });
+      }
+    }
   } finally {
     try {
       store.deleteThread(b);
