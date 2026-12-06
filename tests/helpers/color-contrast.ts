@@ -39,8 +39,10 @@ import type { Locator } from '@playwright/test';
  *
  * ## Deliberate limits
  *
- * - Only `rgb()`/`rgba()` and `color(srgb …)` are accepted. Any other
- *   serialization (`oklch()`, `color(display-p3 …)`, `lab()`) **throws**
+ * - Only `rgb()`/`rgba()`, `color(srgb …)`, `oklab()` and `oklch()` are
+ *   accepted (the last two are what Chromium reports for a
+ *   `color-mix(in oklab, …, transparent)` fill, alpha kept). Any other
+ *   serialization (`color(display-p3 …)`, `lab()`) **throws**
  *   rather than guessing: a wrong number that looks right is the failure mode
  *   this module exists to prevent, and the throw names the value so the next
  *   author knows exactly what to add.
@@ -108,6 +110,52 @@ function measureInPage(
       .split(/[\s,]+/)
       .filter(Boolean);
 
+    if (fn === 'oklab' || fn === 'oklch') {
+      if (args.length < 3) {
+        throw new Error(`Colour ${text} has fewer than three channels.`);
+      }
+      // Channels may be `none`, a percentage of their reference range, or a
+      // number. Lightness 100% is 1; a and b 100% is 0.4; chroma 100% is 0.4.
+      const number = (token: string, percentOf: number) => {
+        if (token === 'none') return 0;
+        return token.endsWith('%')
+          ? (Number.parseFloat(token) / 100) * percentOf
+          : Number.parseFloat(token);
+      };
+      const lightness = number(args[0], 1);
+      let a: number;
+      let b: number;
+      if (fn === 'oklab') {
+        a = number(args[1], 0.4);
+        b = number(args[2], 0.4);
+      } else {
+        const chroma = number(args[1], 0.4);
+        const hue = args[2] === 'none' ? 0 : Number.parseFloat(args[2]);
+        a = chroma * Math.cos((hue * Math.PI) / 180);
+        b = chroma * Math.sin((hue * Math.PI) / 180);
+      }
+      const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+      const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+      const sCone = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+      const linear = [
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * sCone,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * sCone,
+        -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * sCone,
+      ];
+      const encode = (value: number) => {
+        const clamped = Math.min(1, Math.max(0, value));
+        return clamped <= 0.0031308
+          ? 12.92 * clamped
+          : 1.055 * clamped ** (1 / 2.4) - 0.055;
+      };
+      return {
+        r: encode(linear[0]),
+        g: encode(linear[1]),
+        b: encode(linear[2]),
+        a: args.length > 3 ? number(args[3], 1) : 1,
+      };
+    }
+
     let scale: number;
     if (fn === 'color') {
       // `color(<colorspace> r g b [/ a])` — the colorspace is a bare
@@ -126,7 +174,7 @@ function measureInPage(
       scale = 255;
     } else {
       throw new Error(
-        `Unsupported colour function '${fn}()' in ${text}: this helper reads rgb()/rgba() and color(srgb …) only.`,
+        `Unsupported colour function '${fn}()' in ${text}: this helper reads rgb()/rgba(), color(srgb …), oklab() and oklch() only.`,
       );
     }
 

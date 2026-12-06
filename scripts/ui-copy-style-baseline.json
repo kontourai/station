@@ -100,9 +100,6 @@
       "em-dash": 2,
       "jargon:authority": 2
     },
-    "src-ui/src/components/first-run/EnginesStep.tsx": {
-      "em-dash": 1
-    },
     "src-ui/src/components/first-run/UnpairedSampleWorkspace.tsx": {
       "em-dash": 1
     },

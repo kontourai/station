@@ -942,6 +942,12 @@ export interface DevicePairingAccessRequestResponse {
   proof: string;
   requestId: string;
   expiresAt: number;
+  /**
+   * The name the Station accepted the request under, which differs from the
+   * requested one when that was taken (`Browser (2)`). Absent from a Station
+   * that predates it; a client then shows the name it asked for.
+   */
+  deviceName?: string;
   accountCandidate?: DeviceAccountBindingCandidate;
   requireAccountBinding?: true;
   /**
@@ -1104,6 +1110,14 @@ export interface PairedDevice {
    */
   connectedClients?: ConnectedClientProjection | null;
   /**
+   * Device lists only: whether THE CALLER OF THIS READ could rename this
+   * device, derived with the rename route's own rules (the operator, its
+   * passkey or a device allowed to manage device access; never a delegated
+   * caller's own record or one the operator's credentials are stamped on).
+   * Optional because an older Station does not send it: read it as `false`.
+   */
+  viewerCanRename?: boolean;
+  /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is
    * not revocation and is never persisted: `revocation` is unchanged, and
@@ -1236,6 +1250,11 @@ export interface StationCapabilityFlags {
    * kept Task outputs in one list. Absent on hosted deployments.
    */
   projectLibrary?: boolean;
+  /**
+   * #5401: `POST /config/new-chat-default` records the Station's default
+   * for new chats (`AppConfig.newChatDefault`).
+   */
+  newChatDefault?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
@@ -1473,6 +1492,13 @@ export interface StationCapabilityFlags {
    * agent" only on this flag.
    */
   troubleshootPrepare?: boolean;
+  /**
+   * #4554: `GET` and `POST /api/tasks/:taskId/resume` exist, so the Station
+   * operator in person can resume an ended Task. A static fact about this
+   * build: whether the route answers is the `task-resume` Feature Preview's,
+   * which refuses with `task_resume_unavailable`. Withdrawn in hosted mode.
+   */
+  taskResume?: boolean;
   /**
    * #4710: `GET /api/analytics/usage-rollup` honours local `connectionId`
    * and `modelConnectionId` filters and groupings, and accepts every provider

@@ -13,6 +13,10 @@ import { getNotificationProviders } from '../../providers/registries/registry.js
 import { listUnconnectedACPRegistryEntries } from '../../routes/connections/acp.js';
 import { getCachedUser } from '../../routes/system/auth.js';
 import { readBootHistory } from '../../routes/system/boot-history.js';
+import {
+  createStatusDiscoveryCache,
+  type StatusDiscovery,
+} from '../../routes/system/system-status-routes.js';
 import { isManagedEngineRefusal } from '../../security/managed-engine-limits.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
@@ -225,7 +229,36 @@ function resolveWebPushSubject(): string {
   return httpsOrigin ?? WEB_PUSH_FALLBACK_SUBJECT;
 }
 
+const statusDiscoveries = new WeakMap<object, StatusDiscovery>();
+
+/**
+ * The runtime's one engine discovery. The status route reads it and the
+ * registry re-check asks it to look again, so the two share its scan and never
+ * run two. The capabilities probe builds these deps again; it gets the same one.
+ */
+function runtimeStatusDiscovery(
+  context: ConfigureRuntimeRoutesContext,
+): StatusDiscovery {
+  let discovery = statusDiscoveries.get(context);
+  if (!discovery) {
+    discovery = createStatusDiscoveryCache(
+      createRuntimeSystemRouteDepsWithoutDiscovery(context),
+    );
+    statusDiscoveries.set(context, discovery);
+  }
+  return discovery;
+}
+
 export function createRuntimeSystemRouteDeps(
+  context: ConfigureRuntimeRoutesContext,
+) {
+  return {
+    ...createRuntimeSystemRouteDepsWithoutDiscovery(context),
+    discovery: runtimeStatusDiscovery(context),
+  };
+}
+
+function createRuntimeSystemRouteDepsWithoutDiscovery(
   context: ConfigureRuntimeRoutesContext,
 ) {
   return {
@@ -321,11 +354,14 @@ export function createRuntimeSystemRouteDeps(
     ...(resolveRuntimeConnectionRoutesEnabled()
       ? {
           resolveStationRoutes: createStationRoutesResolver({
+            publication: () => context.consentChannel?.publication,
             boundAddress: () =>
               lanDiscoveryFor(context.configLoader).boundAddress(),
             networkInterfaces,
             servedOrigins: () =>
-              publicIngressOriginResolver(context.port).resolve(),
+              context.consentChannel.publication
+                ? Promise.resolve(context.consentChannel.publication.appOrigins)
+                : publicIngressOriginResolver(context.port).resolve(),
             magicDnsHost: () =>
               publicIngressOriginResolver(context.port).magicDnsHost(),
             environmentId: async () =>

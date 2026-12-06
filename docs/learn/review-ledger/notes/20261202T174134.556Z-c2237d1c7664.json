@@ -1,0 +1,7 @@
+{
+  "revision": "facb538552a054cd5a54466e9d0adc184fb4548b",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked against the connections guide's reworded refusal line; this page describes machine relationships and says nothing about it.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

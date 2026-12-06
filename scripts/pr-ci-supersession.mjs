@@ -51,6 +51,9 @@ const SOURCE_JOBS = new Set([
   'manual-completion-diagnostics',
   `fast-checks shard \${{ matrix.shard }}`,
 ]);
+// GitHub's expanded matrix job names. A plan above 1,600 files runs up to
+// sixteen legs (#5829); a name outside 1-16 is not a shard.
+const FAST_CHECKS_SHARD_JOB = /^fast-checks shard (?:[1-9]|1[0-6])$/;
 const CORE_JOBS = [
   'fast-checks plan',
   'fast-checks statics',
@@ -246,10 +249,7 @@ function qualifiedOptionalTail(jobs, run) {
             'stale',
           ].includes(job.conclusion)
         : LIVE_RUN_STATES.has(job.status) && job.conclusion === null;
-    if (
-      !SOURCE_JOBS.has(job.name) &&
-      !/^fast-checks shard [1-4]$/.test(job.name)
-    )
+    if (!SOURCE_JOBS.has(job.name) && !FAST_CHECKS_SHARD_JOB.test(job.name))
       return false;
     return (
       job.status === 'completed' &&

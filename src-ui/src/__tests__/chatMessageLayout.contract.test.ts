@@ -7,16 +7,17 @@ import { describe, expect, test } from 'vitest';
 // Vitest stubs stylesheets, so these cost nothing but put the test in the
 // graph.
 import '../components/chat/chat.css';
+import '../components/control-surfaces.css';
 import '../components/chat/TranscriptChangeMarker.css';
 import '../components/chat/TaskPicker.css';
 import '../index.css';
 
 const uiRoot = join(__dirname, '..');
 const indexCss = readFileSync(join(uiRoot, 'index.css'), 'utf8');
-const chatCss = readFileSync(
-  join(uiRoot, 'components', 'chat', 'chat.css'),
-  'utf8',
-);
+const chatCss = [
+  readFileSync(join(uiRoot, 'components', 'control-surfaces.css'), 'utf8'),
+  readFileSync(join(uiRoot, 'components', 'chat', 'chat.css'), 'utf8'),
+].join('\n');
 const transcriptChangeCss = readFileSync(
   join(uiRoot, 'components', 'chat', 'TranscriptChangeMarker.css'),
   'utf8',

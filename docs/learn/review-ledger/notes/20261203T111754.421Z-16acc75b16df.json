@@ -1,0 +1,7 @@
+{
+  "revision": "ee3cacf4f7beb78cc395eae3d12238f209cff716",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Changed source: AgentConnectionView.tsx. The page says Retry check only for a failed engine and Check connection for a Ready one; the view now hides Check connection on a failing command engine, so the sentence is exactly true. The saved-engine-that-never-connected wording is unchanged: that view shows once the registered inventory has settled without the engine.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

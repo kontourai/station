@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -431,7 +430,6 @@ async function openRuntimeSession(
       .locator('#chat-dock')
       .getByRole('button', { name: 'New chat', exact: true }),
   ).toBeVisible({ timeout: 15_000 });
-  await dismissSetupLauncher(page);
   await page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })
@@ -510,7 +508,6 @@ test.describe('Built-in runtime chat workflows', () => {
     await expect(
       page.getByRole('button', { name: 'History', exact: true }),
     ).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
 
     await page.getByRole('button', { name: 'History', exact: true }).click();
     await expect(page.locator('.conversation-history')).toContainText(
@@ -541,7 +538,6 @@ test.describe('Built-in runtime chat workflows', () => {
     await expect(
       page.getByRole('button', { name: 'History', exact: true }),
     ).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
 
     await page.getByRole('button', { name: 'History', exact: true }).click();
     await expect(page.locator('.conversation-history')).toContainText(

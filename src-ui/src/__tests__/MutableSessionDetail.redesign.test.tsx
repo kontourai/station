@@ -345,9 +345,10 @@ describe('header', () => {
     expect(within(header).getByRole('heading', { level: 2 }).textContent).toBe(
       'Tidy the docs',
     );
-    expect(header.querySelector('.status.tone-active')?.textContent).toBe(
-      'Running',
-    );
+    expect(
+      header.querySelector('.sessions-detail__status.status-pill--active')
+        ?.textContent,
+    ).toBe('Running');
     fireEvent.click(
       within(header).getByRole('button', { name: 'More session actions' }),
     );

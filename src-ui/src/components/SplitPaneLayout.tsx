@@ -132,12 +132,6 @@ export interface SplitPaneItem {
 interface SplitPaneLayoutProps {
   /** Stable id for skeleton-owned resize/collapse persistence. */
   paneId?: string;
-  /**
-   * `data-first-run-anchor` value for the layout root, so a view whose whole
-   * body is this skeleton (no root element of its own to hang an anchor on)
-   * can still be a first-run tour target. Omitted → no attribute rendered.
-   */
-  firstRunAnchor?: string;
   // Left panel
   items: SplitPaneItem[];
   /**
@@ -467,7 +461,6 @@ function SwipeableSplitPaneRow({
 
 export function SplitPaneLayout({
   paneId,
-  firstRunAnchor,
   items,
   emptySections = [],
   selectedId,
@@ -1341,7 +1334,6 @@ export function SplitPaneLayout({
       // Places its own panes on each side of a crease, so the route outlet's
       // single-column treatment leaves it the full width.
       data-fold-aware=""
-      data-first-run-anchor={firstRunAnchor}
       data-has-detail={selectedId || unselectedDetailOpen ? '' : undefined}
     >
       {!stacked && paneState.collapsed && (

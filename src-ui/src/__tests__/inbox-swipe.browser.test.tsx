@@ -176,7 +176,11 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     { hasTouch: true, isMobile: true },
   );
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+      'src-ui/src/components/chat/chat.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
     await page.addStyleTag({
@@ -207,7 +211,7 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
       );
     const status = inbox.locator('.list-refresh__status');
     const pill = status.locator('.list-refresh__pill');
-    const menu = inbox.getByRole('button', { name: 'Chat list actions' });
+    const menu = inbox.getByRole('button', { name: 'Actions for Chats' });
     const target = await menu.boundingBox();
     expect(target?.height).toBeGreaterThanOrEqual(44);
     expect(target?.width).toBeGreaterThanOrEqual(44);
@@ -307,7 +311,7 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     await expectBrowser(pill).toHaveText('Updated');
     await expectBrowser(row).toBeVisible();
 
-    await inbox.getByRole('button', { name: 'Chat list actions' }).click();
+    await inbox.getByRole('button', { name: 'Actions for Chats' }).click();
     await page.getByRole('menuitem', { name: 'Refresh chats' }).click();
     await expectBrowser(pill).toHaveText('Refreshing chats…');
     await page.evaluate(() => Reflect.get(window, 'finishInboxRefresh')(false));
@@ -320,15 +324,19 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
   }
 }, 30_000);
 
-test('mobile swipes reveal existing actions without opening or stopping a conversation; desktop retains hover controls', async () => {
+test('cold Inbox swipes and popovers retain actions without opening or stopping a conversation', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [
     scopeStub,
   ]);
   try {
-    const css = ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+    const css = [
+      'src-ui/src/index.css',
+      'src-ui/src/components/control-surfaces.css',
+    ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
-    await page.addStyleTag({ content: css });
+    const eagerStyles = await page.addStyleTag({ content: css });
+    await eagerStyles.evaluate((style) => document.head.prepend(style));
     // A plain-HTTP LAN origin: the dismissal toast must work without Web
     // Crypto's secure-context-only randomUUID.
     expect(await page.evaluate(() => isSecureContext)).toBe(false);
@@ -404,6 +412,17 @@ test('mobile swipes reveal existing actions without opening or stopping a conver
       .getByRole('button', { name: 'Snooze Review the inbox', exact: true })
       .click();
     await page.getByRole('menuitem', { name: /^In 1 hour/ }).waitFor();
+    expect(
+      await page.locator('.chat-dock-inbox__snooze-menu').evaluate((panel) => ({
+        background: getComputedStyle(panel).backgroundColor,
+        overlayPosition: getComputedStyle(
+          panel.closest('.composer-popover-overlay')!,
+        ).position,
+      })),
+    ).toEqual({
+      background: expect.not.stringMatching(/^rgba\(0, 0, 0, 0\)$/),
+      overlayPosition: 'fixed',
+    });
     await page.keyboard.press('Escape');
     await expect
       .poll(() =>
@@ -480,6 +499,25 @@ test('mobile swipes reveal existing actions without opening or stopping a conver
       .getByRole('button', { name: /^Review the inbox/ })
       .click({ button: 'right' });
     await page.getByRole('button', { name: 'Details', exact: true }).click();
+    const detailsPanel = page.getByRole('dialog', {
+      name: 'Details for Review the inbox',
+    });
+    await expectBrowser(detailsPanel).toBeVisible();
+    expect(
+      await detailsPanel.evaluate(
+        (panel) => getComputedStyle(panel).backgroundColor,
+      ),
+    ).not.toBe('rgba(0, 0, 0, 0)');
+    await detailsPanel.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
+    const coldDetailsBounds = await detailsPanel.boundingBox();
+    await page.addStyleTag({
+      content: resolveCssImports(
+        resolve('src-ui/src/components/chat/chat.css'),
+      ),
+    });
+    expect(await detailsPanel.boundingBox()).toEqual(coldDetailsBounds);
     await page.getByRole('button', { name: 'Mark done', exact: true }).click();
     await page.getByRole('button', { name: 'Search chats' }).click();
     await page.getByRole('searchbox').fill('Review the inbox');
@@ -577,7 +615,11 @@ test('draft discard offers a reachable Undo without overflow in touch rows and d
   });
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
@@ -662,7 +704,11 @@ test('a refused direct discard keeps the 320px touch row readable and focused', 
   );
   try {
     await page.addStyleTag({
-      content: ['src-ui/src/index.css', 'src-ui/src/components/chat/chat.css']
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
@@ -800,3 +846,91 @@ test('an engine-list swipe reveals Remove without selecting the engine or invoki
     await browser.close();
   }
 });
+
+test('a queued message swipes like an Inbox row and cancels only from its tray', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(
+    `
+      import React, { useState } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
+      import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
+      import { QueuedMessages } from './src-ui/src/components/chat/QueuedMessages';
+      function Queue() {
+        const [toolbar, setToolbar] = useState(null);
+        const [draft, setDraft] = useState();
+        const [entries, setEntries] = useState(['First follow-up', 'Second follow-up'].map((message, position) => ({
+          conversationId: 'conversation',
+          clientTurnId: message,
+          message,
+          position: position + 1,
+          kind: 'follow-up',
+          state: 'queued',
+          ownedByCaller: true,
+        })));
+        return <>
+          <div ref={setToolbar} />
+          <output>{draft}</output>
+          <QueuedMessages sessionId="session" messages={[]} nextFirst queueToolbar={toolbar}
+            composerEdit={{ target: null, start: setDraft, finish: () => setDraft(undefined), setSaving: () => {} }}
+            canSteer held={{
+              entries, unavailable: false, removing: false, removalError: false,
+              onEdit: async () => {}, onSteer: () => {}, onRetry: () => {},
+              onRemove: (key) => setEntries((rows) => rows.filter((row) => row.clientTurnId !== key)),
+            }}
+          />
+        </>;
+      }
+      createRoot(document.getElementById('root')).render(
+        <NavigationProvider><ActiveChatsProvider><Queue /></ActiveChatsProvider></NavigationProvider>,
+      );
+    `,
+    [],
+    { hasTouch: true, isMobile: true },
+  );
+  try {
+    await page.addStyleTag({
+      content: [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
+        .map((path) => resolveCssImports(resolve(path)))
+        .join('\n'),
+    });
+    await page.getByRole('button', { name: 'Queue · 2 pending' }).tap();
+    const cardName = 'Edit message: First follow-up';
+    const message = page.getByRole('button', { name: cardName });
+    const position = await message.boundingBox();
+    if (!position) throw new Error('Queued message did not render');
+    const cdp = await page.context().newCDPSession(page);
+    await swipe(cdp, page, -60, 0, {
+      name: cardName,
+      during: async () => {
+        await expect
+          .poll(async () => (await message.boundingBox())?.x)
+          .toBeCloseTo(position.x - 60, 1);
+        await expectBrowser(
+          page.getByRole('button', { name: 'Cancel message' }),
+        ).toHaveCount(0);
+      },
+    });
+    const cancel = page.getByRole('button', { name: 'Cancel message' });
+    await expectBrowser(cancel).toBeVisible();
+    await expectBrowser(
+      page.getByRole('status').filter({ hasText: 'First follow-up' }),
+    ).toHaveCount(0);
+    await expectBrowser(
+      page.getByRole('button', { name: 'Queue · 2 pending' }),
+    ).toBeVisible();
+    await cancel.tap();
+    await expectBrowser(
+      page.getByRole('button', { name: 'Queue · 1 pending' }),
+    ).toBeVisible();
+    await expectBrowser(
+      page.getByRole('button', { name: 'Edit message: Second follow-up' }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 30_000);

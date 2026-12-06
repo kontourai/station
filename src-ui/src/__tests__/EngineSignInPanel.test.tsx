@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -88,13 +89,15 @@ function serve(
   return calls;
 }
 
-function renderPanel() {
+function renderPanel(
+  props: { engineOn?: boolean; onSignedIn?: () => void } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <EngineSignInPanel connectionId="pi" />
+      <EngineSignInPanel connectionId="pi" {...props} />
     </QueryClientProvider>,
   );
 }
@@ -338,6 +341,277 @@ test('an unread engine is checked once, and a signed-in status says where it cam
       calls.filter((call) => call.path.endsWith('/sign-in/check')),
     ).toHaveLength(1),
   );
+});
+
+test('an engine that is turned off or not added is never checked on mount, and "Check again" still checks it', async () => {
+  const calls = serve(
+    {
+      ...baseView,
+      methods: undefined,
+      methodsObservedAt: undefined,
+    },
+    (call) =>
+      call.path.endsWith('/sign-in/check')
+        ? {
+            view: {
+              ...baseView,
+              status: {
+                state: 'authenticated',
+                source: 'status-command',
+                observedAt: '2026-10-21T10:00:00.000Z',
+                checkable: true,
+              },
+            },
+          }
+        : undefined,
+  );
+  renderPanel({ engineOn: false });
+  expect(await screen.findByText('Sign-in')).toBeTruthy();
+  // The mount effect has had its chance: nothing was posted.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+});
+
+test('a device without sign-in access gets the one refusal sentence, the way to allow it, and no enabled Sign in', async () => {
+  serve({ ...baseView, allowed: { signIn: false, terminal: false } });
+  renderPanel();
+  await screen.findByText('Not checked');
+  expect(
+    screen.getByText(
+      /^Sign-in access is disabled for this device\. The Station's operator can allow it from this device's access settings\./,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/not allowed to sign engines in/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Device access' })).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});
+
+test('a turned-off engine with cached sign-in methods and a key field starts nothing', async () => {
+  const calls = serve({
+    ...baseView,
+    credentials: [{ name: 'FACTORY_API_KEY', configured: false }],
+  });
+  renderPanel({ engineOn: false });
+  expect(await screen.findByText('Not checked')).toBeTruthy();
+  const signIn = screen.getByRole('button', {
+    name: 'Sign in',
+  }) as HTMLButtonElement;
+  expect(signIn.disabled).toBe(true);
+  expect(
+    (screen.getByLabelText('FACTORY_API_KEY') as HTMLInputElement).disabled,
+  ).toBe(true);
+  expect(
+    screen.getByText('Turn this engine on to sign in or save a key.'),
+  ).toBeTruthy();
+  fireEvent.click(signIn);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.some((call) => call.method !== 'GET')).toBe(false);
+});
+
+test('a sign-in that finished earlier runs no check and no reconnect while the engine is off, and runs both once it is turned on', async () => {
+  const calls = serve(baseView, (call) =>
+    call.path.endsWith('/sign-in/attempt') && call.method === 'GET'
+      ? {
+          attempt: {
+            id: 'earlier',
+            methodId: 'pi_terminal_login',
+            kind: 'terminal',
+            state: 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        }
+      : undefined,
+  );
+  const onSignedIn = vi.fn();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const tree = (engineOn: boolean) => (
+    <QueryClientProvider client={client}>
+      <EngineSignInPanel
+        connectionId="pi"
+        engineOn={engineOn}
+        onSignedIn={onSignedIn}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree(false));
+  // The earlier attempt is on screen, so the effect has had its chance.
+  expect(await screen.findByText('pi finished signing in.')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+    false,
+  );
+  expect(onSignedIn).not.toHaveBeenCalled();
+
+  rerender(tree(true));
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+  expect(onSignedIn).toHaveBeenCalledTimes(1);
+});
+
+test('an off engine with a running sign-in attempt reads it once and never polls it; turning it on polls', async () => {
+  const running = {
+    id: 'live',
+    methodId: 'pi_terminal_login',
+    kind: 'agent',
+    state: 'running',
+    startedAt: '2026-10-21T10:00:01.000Z',
+  };
+  const calls = serve(baseView, (call) =>
+    call.path.endsWith('/sign-in/attempt') && call.method === 'GET'
+      ? { attempt: running }
+      : undefined,
+  );
+  const attemptReads = () =>
+    calls.filter(
+      (call) => call.path.endsWith('/sign-in/attempt') && call.method === 'GET',
+    ).length;
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const tree = (engineOn: boolean) => (
+    <QueryClientProvider client={client}>
+      <EngineSignInPanel connectionId="pi" engineOn={engineOn} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree(false));
+  // The running attempt is on screen from its one read.
+  expect(await screen.findByText(/Waiting for pi to finish/)).toBeTruthy();
+  expect(attemptReads()).toBe(1);
+  // Longer than the two-second poll: an off engine asks no more.
+  await new Promise((resolve) => setTimeout(resolve, 2_400));
+  expect(attemptReads()).toBe(1);
+  // The explicit status action still works by hand.
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() =>
+    expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+      true,
+    ),
+  );
+  expect(attemptReads()).toBe(1);
+
+  // Turned on, the same attempt is followed.
+  rerender(tree(true));
+  await waitFor(() => expect(attemptReads()).toBeGreaterThan(1), {
+    timeout: 5_000,
+  });
+}, 15_000);
+
+test('on a page the panel is a titled section: the state is a pill in its header, and it draws no card or h3 of its own', async () => {
+  serve(recorded('2026-10-21T10:00:00.000Z'));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <EngineSignInPanel connectionId="pi" variant="section" />
+    </QueryClientProvider>,
+  );
+  const heading = await screen.findByRole('heading', {
+    level: 2,
+    name: 'Sign-in',
+  });
+  expect(heading.closest('section.page-section')).toBeTruthy();
+  // The state is a pill in the section's header, beside Check again.
+  const header = heading.closest('.page-section__header') as HTMLElement;
+  await within(header).findByText('Signed in');
+  expect(header.querySelector('.status-pill--positive')?.textContent).toBe(
+    'Signed in',
+  );
+  expect(
+    header.querySelector('.page-section__actions button')?.textContent,
+  ).toBe('Check again');
+  expect(container.querySelector('h3')).toBeNull();
+  expect(container.querySelector('.engine-sign-in--section')).toBeTruthy();
+  // Its other callers keep the card.
+  cleanup();
+  serve(baseView);
+  const card = renderPanel();
+  expect(
+    await card.findByRole('heading', { level: 3, name: 'Sign-in' }),
+  ).toBeTruthy();
+});
+
+const recorded = (observedAt: string) => ({
+  ...baseView,
+  status: {
+    state: 'authenticated',
+    source: 'status-command',
+    observedAt,
+    checkable: true,
+  },
+});
+
+test('an off engine with no recorded status says it is off and that Station has not checked', async () => {
+  serve({
+    ...baseView,
+    engineName: 'Review engine',
+    status: { state: 'unknown', source: 'none', checkable: true },
+  });
+  renderPanel({ engineOn: false });
+  expect(await screen.findByText('Not checked')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Review engine is off, so Station has not checked its sign-in. Check again checks it now.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/could not tell/)).toBeNull();
+});
+
+test('an engine that is on and unread still says Station could not tell', async () => {
+  serve(
+    {
+      ...baseView,
+      status: { state: 'unknown', source: 'none', checkable: true },
+    },
+    // The mount check answers with the same unread status.
+    () => ({
+      view: {
+        ...baseView,
+        status: { state: 'unknown', source: 'none', checkable: true },
+      },
+    }),
+  );
+  renderPanel();
+  expect(
+    await screen.findByText('Station could not tell whether pi is signed in.'),
+  ).toBeTruthy();
+});
+
+test('a recorded status keeps the last known state when the engine is off, with a date when it is not from today', async () => {
+  const old = new Date(Date.now() - 3 * 86_400_000);
+  serve(recorded(old.toISOString()));
+  renderPanel({ engineOn: false });
+  const day = old.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+  });
+  expect(
+    await screen.findByText(
+      new RegExp(`own status check said so on ${day} at `),
+    ),
+  ).toBeTruthy();
+});
+
+test('a recorded status from today carries the time and no date', async () => {
+  serve(recorded(new Date().toISOString()));
+  renderPanel({ engineOn: false });
+  const text = (await screen.findByText(/own status check said so at /))
+    .textContent;
+  expect(text).not.toMatch(/said so on /);
 });
 
 test('"Setup required" offers the sign-in, and reads nothing until it is opened', async () => {

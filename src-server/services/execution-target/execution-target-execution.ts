@@ -13,7 +13,6 @@ import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-atta
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConversationContextBoundaryProjection } from '@kontourai/station-contracts/conversation-context-boundary';
 import type {
-  ContinuationWorkspaceRefusalCode,
   ExecutionResolutionReceipt,
   ExecutionTarget,
   ResolvedExecutionEngine,
@@ -76,13 +75,20 @@ import { assertProjectWorktreeDirectory } from '../projects/project-service.js';
 import {
   WorktreeProvisioningService,
   type WorktreeProvisionRequest,
+  WorktreeUnavailableError,
 } from '../projects/worktree-provisioning-service.js';
+import {
+  ContinuationWorkspaceError,
+  legacyWorktreeContinuationRefusal,
+} from './continuation-workspace-error.js';
 import {
   agentExecutionBindingMetadata,
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
   resolveExecutionTarget,
 } from './execution-target-resolver.js';
+
+export { ContinuationWorkspaceError };
 
 const logger = createLogger({ name: 'execution-target-execution' });
 
@@ -98,11 +104,15 @@ function engineConnectionOf(
   return engine.kind === 'connection' ? engine.connectionId : undefined;
 }
 
-async function provisionProjectWorktree(
+export async function provisionProjectWorktree(
   workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
   threadId: string,
   providerKind: EngineId,
-  deps: ExecutionTargetExecutionDependencies,
+  deps: Pick<
+    ExecutionTargetExecutionDependencies,
+    'provisionWorktree' | 'admitWorktreeProvisioning'
+  >,
+  signal?: AbortSignal,
 ): Promise<WorktreeSessionMetadata | null> {
   await assertProjectWorktreeDirectory(workspace.projectSlug, workspace.cwd);
   const provision = () =>
@@ -111,6 +121,7 @@ async function provisionProjectWorktree(
       threadId,
       providerKind,
       isolation: workspace.workspaceIsolation,
+      signal,
     });
   return await (deps.admitWorktreeProvisioning
     ? deps.admitWorktreeProvisioning(threadId, provision)
@@ -237,6 +248,15 @@ export interface ForegroundMessageInput {
    * replay. Never a public-schema field.
    */
   personChatStart?: true;
+  /**
+   * The title a server-side starter gives the conversation it creates (a
+   * scheduled automation's dedicated chat is titled with its display name).
+   * Stamped on the start's existing start-title metadata (`delegationTitle`),
+   * which the title projections already read. Server-internal like
+   * `personChatStart`: no route reads it from a request body, and it does not
+   * make the session a delegated one.
+   */
+  startTitle?: string;
   /**
    * The person's personal per-engine approval default, sent by their
    * composer on a chat's first send as a HINT, not a pick: the server records
@@ -435,16 +455,6 @@ function keepConversationProvider<
   )
     return resolved;
   return { ...resolved, provider: stored };
-}
-
-export class ContinuationWorkspaceError extends Error {
-  constructor(
-    readonly code: ContinuationWorkspaceRefusalCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ContinuationWorkspaceError';
-  }
 }
 
 export interface ExecutionTargetExecutionDependencies
@@ -700,6 +710,10 @@ export interface ExecutionTargetExecutionDependencies
     status?: ConversationHandoffEffectStatus;
     marker?: { sessionId: string };
   } | null>;
+  registerWorktreeStartCancel?: (
+    threadId: string,
+    clientTurnId: string | undefined,
+  ) => { signal: AbortSignal; release: () => void } | undefined;
   /** Private captured caller guard at the existing provisioning effect. */
   admitWorktreeProvisioning?: (
     threadId: string,
@@ -1426,29 +1440,38 @@ export async function executeForegroundMessage(
     // A child Session inherits the already-owned worktree. Provisioning a
     // second worktree for the same Conversation would both change its
     // workspace identity and create competing cleanup owners.
-    const worktree =
+    const workspace = resolved.workspace;
+    const needsWorktree =
       !binding &&
-      resolved.workspace?.kind === 'project' &&
-      resolved.workspace.workspaceIsolation.mode === 'worktree'
-        ? await provisionProjectWorktree(
-            resolved.workspace,
+      workspace?.kind === 'project' &&
+      workspace.workspaceIsolation.mode === 'worktree';
+    const cancel = needsWorktree
+      ? deps.registerWorktreeStartCancel?.(sessionId, effectiveClientTurnId)
+      : undefined;
+    let worktree: WorktreeSessionMetadata | null = null;
+    try {
+      if (needsWorktree) {
+        try {
+          worktree = await provisionProjectWorktree(
+            workspace,
             sessionId,
             resolved.provider,
             deps,
-          )
-        : null;
-    if (
-      !binding &&
-      resolved.workspace?.kind === 'project' &&
-      resolved.workspace.workspaceIsolation.mode === 'worktree' &&
-      !worktree
-    ) {
-      throw new Error('Worktree provisioning did not return a workspace path');
-    }
-    try {
+            cancel?.signal,
+          );
+        } catch (cause) {
+          if (cancel?.signal.aborted && cause === cancel.signal.reason)
+            throw cause;
+          throw new WorktreeUnavailableError(cause);
+        }
+        cancel?.signal.throwIfAborted();
+        if (!worktree?.path || sameRealPath(worktree.path, workspace.cwd))
+          throw new WorktreeUnavailableError();
+      }
       const sessionStartInput: ProviderSessionStartInput = {
         threadId: sessionId,
         provider: resolved.provider,
+        ...(cancel ? { signal: cancel.signal } : {}),
         ...(worktree
           ? { cwd: worktree.path }
           : binding?.worktree?.path
@@ -1462,6 +1485,11 @@ export async function executeForegroundMessage(
           ? { workspaceIsolation: conversationWorkspaceIsolation }
           : {}),
         ...(startModelId ? { modelId: startModelId } : {}),
+        // Judged again where the adapter selects its credential: the resolver's
+        // own check and that read are two reads.
+        ...(resolved.expectedCredential
+          ? { expectedCredential: resolved.expectedCredential }
+          : {}),
         ...(continuation?.resumeCursor !== undefined
           ? {
               resumeCursor: continuation.resumeCursor,
@@ -1565,6 +1593,7 @@ export async function executeForegroundMessage(
           ...(input.webhookTokenId
             ? { webhookTokenId: input.webhookTokenId }
             : {}),
+          ...(input.startTitle ? { delegationTitle: input.startTitle } : {}),
         },
       };
       const startContext = {
@@ -1688,6 +1717,8 @@ export async function executeForegroundMessage(
         }
       }
       throw error;
+    } finally {
+      cancel?.release();
     }
     if (continuation?.retirePredecessorSessionId) {
       // Detached: a stop waits on the predecessor's engine teardown (and any
@@ -1848,6 +1879,8 @@ function validateContinuationWorkspace(
   const originalIsolation = binding.worktree
     ? 'worktree'
     : binding.workspaceIsolation?.mode;
+  if (originalIsolation === 'worktree' && !binding.worktree)
+    throw legacyWorktreeContinuationRefusal();
   // UX audit T3: a conversation that was never bound to a workspace at all is
   // a DIFFERENT situation from one bound somewhere else, and only this one is
   // recoverable — nothing is in the wrong place, the conversation simply has
@@ -1950,6 +1983,8 @@ function validateContinuationWorkspace(
         'continuation_workspace_corrupt_worktree_binding',
         'This conversation has a corrupt worktree binding.',
       );
+    if (sameRealPath(worktree.path, workspace.cwd))
+      throw new WorktreeUnavailableError();
     return;
   }
   if (originalIsolation && originalIsolation !== requestedIsolation) {

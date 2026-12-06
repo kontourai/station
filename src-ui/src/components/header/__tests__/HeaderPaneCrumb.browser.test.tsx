@@ -22,7 +22,7 @@ import { getHeaderBreadcrumb } from '../utils';
 
 const css = [
   '../../../index.css',
-  '../../chat/chat.css',
+  '../../control-surfaces.css',
   '../Header.css',
   '../LayoutSwitcher.css',
 ]

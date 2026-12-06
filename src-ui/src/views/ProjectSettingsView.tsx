@@ -241,7 +241,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
     isError: isLoadError,
     error: loadError,
     refetch: refetchProject,
-  } = useScopedProjectQuery(slug) as {
+  } = useScopedProjectQuery(slug, {
+    // A form edits what it was opened on: serve the cached copy at once, but
+    // always revalidate it. A copy restored from an earlier visit (or from
+    // before a save made elsewhere) shows a stale Default agent, and saving
+    // from it writes that stale value back.
+    refetchOnMount: 'always',
+  }) as {
     data?: ProjectConfig;
     isLoading: boolean;
     isError: boolean;
@@ -718,13 +724,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               description="Choose a connection and model, or follow the Station default."
             >
               <PageRow
-                label="Model connection"
+                label="Provider"
                 description="The connection used for this project’s model."
                 control={
                   <select
                     id="project-default-provider"
                     className="editor-input"
-                    aria-label="Model connection"
+                    aria-label="Provider"
                     value={form.defaultProviderId ?? ''}
                     onChange={(event) => {
                       const providerId = event.target.value;
@@ -798,7 +804,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               {modelConnectionsQuery.isError && (
                 <ErrorState
                   variant="compact"
-                  title="Could not load model connections"
+                  title="Could not load providers"
                   description={userFacingErrorMessage(
                     modelConnectionsQuery.error,
                   )}

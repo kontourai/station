@@ -105,6 +105,7 @@ export interface TailFixtureOptions {
   readonly dockHeight?: number;
   /** `no-preference` for smooth keyboard scrolling and the glide. */
   readonly reducedMotion?: 'reduce' | 'no-preference';
+  readonly classicScrollbars?: boolean;
 }
 
 export async function tailFixture(
@@ -116,6 +117,7 @@ export async function tailFixture(
     theme = 'dark',
     dockHeight,
     reducedMotion = 'reduce',
+    classicScrollbars = false,
   } = typeof options === 'number' ? { turns: options } : options;
   const fixture = await scrollBrowserFixture(
     `
@@ -290,10 +292,14 @@ export async function tailFixture(
   `,
     [shellStubs, composerControls],
     { viewport, reducedMotion },
+    undefined,
+    classicScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {},
   );
   await fixture.page.addStyleTag({ content: appCss() });
   // Stylesheets the app's components import beside the chat's own.
   for (const sheet of [
+    // The composer's control families moved here from chat.css.
+    '../components/control-surfaces.css',
     '../components/status/live-status.css',
     '../components/chat/QueuedMessages.css',
     '../components/chat-dock/ConversationOpenRecoveryNotice.css',

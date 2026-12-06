@@ -1,0 +1,9 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Read the Engine account queries section. The accounts read now rejects an HTTP refusal or failure with EngineAccountRequestError (keeping the status) and exposes engineAccountsQueryOptions; query keys, the strict parsing, the retry and poll behaviour and the contracts are unchanged. The section now names both additions.","inputs":["packages/sdk/src/engine-accounts.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the Engine account queries section. The accounts read now rejects an HTTP refusal or failure with EngineAccountRequestError (keeping the status) and exposes engineAccountsQueryOptions; query keys, the strict parsing, the retry and poll behaviour and the contracts are unchanged. The section now names both additions.","inputs":["packages/sdk/src/engine-accounts.ts"]}
+  ]
+}

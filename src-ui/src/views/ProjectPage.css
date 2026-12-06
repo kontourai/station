@@ -1425,10 +1425,6 @@
   margin-block: var(--k-space-4);
 }
 
-.project-page__operator-actions button {
-  min-height: 44px;
-}
-
 .project-page__workspace {
   border-top: 1px solid var(--k-line);
 }

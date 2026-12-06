@@ -19,10 +19,7 @@ import {
 import { foregroundMessageReceipt } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import { MODEL_PICKER_NAME } from './helpers/model-picker';
-import {
-  dismissSetupLauncher,
-  waitForMockOrchestrationSse,
-} from './helpers/orchestration';
+import { waitForMockOrchestrationSse } from './helpers/orchestration';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
 /**
@@ -114,7 +111,6 @@ const SHELL_CONVERSATIONS = [
 
 async function openChat(page: Page, conversationId: string) {
   await page.goto(`/?dock=open&maximize=true&chat=${conversationId}`);
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
 }
 

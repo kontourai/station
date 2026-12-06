@@ -47,7 +47,6 @@ import type { PeerChatBinding } from './lib/peer-chat';
 import type { EffectiveModelSource } from './utils/execution';
 import type { TransformationReceipt } from './utils/heif-normalizer';
 import type { PlanArtifact } from './utils/planArtifacts';
-import type { EngineDetailTab } from './views/connections-hub/connection-sections';
 
 export type {
   LayoutAction,
@@ -196,6 +195,7 @@ export interface ChatMessage {
    * step it stopped otherwise reads as cancelled for no reason.
    */
   steerInterruptedRun?: boolean;
+  steer?: true;
   /**
    * A check-back Station sent into the chat (the agent scheduled it): sent
    * as the person, written by nobody. The bubble shows it as Station's.
@@ -211,6 +211,11 @@ export interface ChatMessage {
    * (unattended work it continued): written by Station, not the person.
    */
   stationRestartContinuation?: boolean;
+  /**
+   * A delegated Task's brief or an Automation's run: a Station flow sent it,
+   * the person did not type it. The row says which (`stationTurnOrigin`).
+   */
+  stationOrigin?: 'delegation' | 'automation';
   /**
    * An in-place engine rewind hid this turn from the engine. The row stays
    * in the transcript, shown dimmed with a Rewound badge.
@@ -609,6 +614,14 @@ export type AppConfig = Partial<
   import('@kontourai/station-contracts/config').AppConfig
 >;
 
+/** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
+export type StationSection =
+  | 'overview'
+  | 'devices'
+  | 'people'
+  | 'stations'
+  | 'saved';
+
 export type NavigationView =
   | { type: 'home' }
   | { type: 'agents' }
@@ -626,25 +639,27 @@ export type NavigationView =
       selectedId?: string;
       redirectFromAlias?: boolean;
     }
-  | { type: 'connections' }
+  /** The Customize page's landing. Its items keep their own view types. */
+  | { type: 'customize' }
   | { type: 'connections-models' }
   | { type: 'connections-model-edit'; id: string }
+  /** A subscription provider: an engine's sign-in, by the engine's connection id. */
+  | { type: 'connections-subscription'; id: string }
   | { type: 'connections-engines' }
-  | {
-      type: 'connections-engine-edit';
-      id: string;
-      /** Route tab; absent opens the detail's default view. */
-      tab?: EngineDetailTab;
-    }
+  | { type: 'connections-engine-edit'; id: string }
   | { type: 'connections-engine-new'; providerId: string }
   | { type: 'connections-tools' }
   | { type: 'connections-tool-edit'; id: string }
   | { type: 'connections-knowledge' }
   | { type: 'connections-computers' }
-  | { type: 'plugins' }
+  /** The Station page: devices, people and other Stations, `/station[/<section>]`. */
+  | { type: 'station'; section: StationSection }
+  | { type: 'apps'; tab: 'discover' | 'library' }
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
+  /** One automation's own page: `/automations/<name>`, `name` its slug. */
+  | { type: 'automation'; name: string }
   | { type: 'settings' }
   | { type: 'appearance' }
   | { type: 'profile' }

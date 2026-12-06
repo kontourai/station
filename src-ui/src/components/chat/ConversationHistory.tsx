@@ -1,12 +1,17 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
-import { useEffect } from 'react';
+import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import { useEffect, useState } from 'react';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useSessionManagementMenu } from '../../hooks/useSessionManagementMenu';
 import { useSessionManagementViewModel } from '../../hooks/useSessionManagementViewModel';
+import { Button } from '../Button';
 import { workGroupLabelText } from '../inbox-row/work-group-label';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SessionConversationItem } from '../session/SessionConversationItem';
 import { Empty, SkeletonList } from '../state';
+import { ExternalSessionHistory } from './ExternalSessionHistory';
 
 interface Session {
   id: string;
@@ -36,6 +41,7 @@ interface ConversationHistoryProps {
   onTitleUpdate: (sessionId: string, newTitle: string) => void;
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
+  onOpenImportedSession?: (threadId: string) => void;
   onOpenConversation: (
     conversationId: string,
     agentSlug: string,
@@ -55,9 +61,24 @@ export function ConversationHistory({
   onTitleUpdate,
   onDelete,
   onSelect,
+  onOpenImportedSession,
   onOpenConversation,
   onClose,
 }: ConversationHistoryProps) {
+  const [openedAuthority, setOpenedAuthority] = useState<string>();
+  const archiveScope = useHostRequestAuthorityScope();
+  const previews = useFeaturePreviewsQuery(
+    archiveScope?.apiBase,
+    { enabled: !!archiveScope && !projectScope },
+    archiveScope,
+  );
+  const showArchive =
+    onOpenImportedSession !== undefined &&
+    !projectScope &&
+    !!archiveScope &&
+    previews.data?.some(
+      ({ id, enabled }) => id === EXTERNAL_SESSION_HISTORY_PREVIEW && enabled,
+    );
   const menu = useSessionManagementMenu({
     sessions,
     agents,
@@ -137,6 +158,15 @@ export function ConversationHistory({
           {workGroupLabelText('History', visibleConversations.length)}
         </span>
         <div className="conversation-history__actions">
+          {showArchive && (
+            <button
+              type="button"
+              className="conversation-history__clear-btn"
+              onClick={() => setOpenedAuthority(archiveScope?.authorityKey)}
+            >
+              Third-party history
+            </button>
+          )}
           {mutableConversations.length > 0 && (
             <button
               type="button"
@@ -157,6 +187,17 @@ export function ConversationHistory({
         </div>
       </div>
 
+      {showArchive && openedAuthority === archiveScope?.authorityKey && (
+        <ExternalSessionHistory
+          key={archiveScope?.authorityKey}
+          onClose={() => setOpenedAuthority(undefined)}
+          onOpenSaved={(threadId) => {
+            onClose();
+            onOpenImportedSession?.(threadId);
+          }}
+        />
+      )}
+
       {projectScope && (
         <div className="conversation-history__scope">
           Project: <strong>{projectScope.name}</strong>
@@ -171,13 +212,12 @@ export function ConversationHistory({
             variant="compact"
             label="No chats yet"
             action={
-              <button
-                type="button"
-                className="conversation-history__load-more"
+              <Button
+                className="conversation-history__load-more tap-target"
                 onClick={onClose}
               >
                 Start a chat
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -233,22 +273,20 @@ export function ConversationHistory({
             <p className="conversation-history__pagination-status" role="alert">
               Could not load older messages. Try again.
             </p>
-            <button
-              type="button"
-              className="conversation-history__load-more"
+            <Button
+              className="conversation-history__load-more tap-target"
               onClick={() => void loadMore()}
             >
               Retry
-            </button>
+            </Button>
           </>
         ) : hasMore ? (
-          <button
-            type="button"
-            className="conversation-history__load-more"
+          <Button
+            className="conversation-history__load-more tap-target"
             onClick={() => void loadMore()}
           >
             Load more
-          </button>
+          </Button>
         ) : visibleConversations.length > 0 ? (
           <p className="conversation-history__pagination-status">
             No more messages

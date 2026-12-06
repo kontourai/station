@@ -1,0 +1,9 @@
+{
+  "revision": "43622826da416608539c0fc06a0b7ddd529e7b22",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked: the only change is one stylesheet import. The terminal's flex chain (.coding-terminal-shell, .coding-terminal, .coding-terminal-connection) moved from CodingLayout.css into TerminalPanel.css so any place that mounts a TerminalPanel sizes its grid. No claim about sessions, transport, tabs or retention changes.","inputs":["src-ui/src/components/coding-layout/TerminalPanel.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked: the only change is one stylesheet import. The terminal's flex chain (.coding-terminal-shell, .coding-terminal, .coding-terminal-connection) moved from CodingLayout.css into TerminalPanel.css so any place that mounts a TerminalPanel sizes its grid. No claim about sessions, transport, tabs or retention changes.","inputs":["src-ui/src/components/coding-layout/TerminalPanel.tsx"]}
+  ]
+}

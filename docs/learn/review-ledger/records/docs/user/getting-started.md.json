@@ -68,12 +68,6 @@
 
     "src-ui/src/components/chat/composer-mentions.ts",
 
-    "src-ui/src/components/first-run/AboutYouStep.tsx",
-
-    "src-ui/src/components/first-run/FirstRunFlow.tsx",
-
-    "src-ui/src/components/first-run/FirstRunHomeChapter.tsx",
-
     "src-ui/src/components/header/Header.tsx",
 
     "src-ui/src/components/header/useHeaderViewModel.ts",
@@ -342,7 +336,15 @@
 
     "tests/child-transcript-chat.spec.ts",
 
-    "src-ui/src/hooks/useSwipeActions.ts"
+    "src-ui/src/hooks/useSwipeActions.ts",
+
+    "src-server/routes/external-session-history.ts",
+
+    "src-ui/src/components/chat/ExternalSessionHistory.tsx",
+
+    "src-ui/src/components/home/FoundEngines.tsx",
+
+    "src-ui/src/views/settings/AboutYouSettings.tsx"
   ],
 
   "checks": [

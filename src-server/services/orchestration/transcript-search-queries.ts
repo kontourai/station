@@ -256,12 +256,24 @@ export function queryTranscriptMessage(
   };
 }
 
+const SESSION_OWNER_VALUE = "json_extract(payload, '$.metadata.userId')";
+const SESSION_OWNER_FROM_SQL = `FROM orchestration_events
+         WHERE thread_id = ?1
+           AND json_valid(payload)
+           AND ${SESSION_OWNER_VALUE} IS NOT NULL
+           AND json_type(payload, '$.metadata.userId') = 'text'
+           AND method IN ('session.started', 'session.configured')
+         ORDER BY created_at DESC, sequence DESC
+         LIMIT 1`;
+
+export const SESSION_OWNER_SQL = `SELECT ${SESSION_OWNER_VALUE} ${SESSION_OWNER_FROM_SQL}`;
+
 export function querySessionOwner(
   db: TranscriptQueryDatabase,
   threadId: string,
   bounded = false,
 ): string | undefined {
-  const owner = "json_extract(payload, '$.metadata.userId')";
+  const owner = SESSION_OWNER_VALUE;
   const selected = bounded
     ? `CASE WHEN length(CAST(${owner} AS BLOB)) <= 256 THEN ${owner} END`
     : owner;
@@ -270,21 +282,27 @@ export function querySessionOwner(
     : '';
   const row = db
     .prepare(
-      `SELECT ${selected} AS user_id${overflow}
-         FROM orchestration_events
-         WHERE thread_id = ?
-           AND json_valid(payload)
-           AND json_extract(payload, '$.metadata.userId') IS NOT NULL
-           AND json_type(payload, '$.metadata.userId') = 'text'
-           AND method IN ('session.started', 'session.configured')
-         ORDER BY created_at DESC, sequence DESC
-         LIMIT 1`,
+      `SELECT ${selected} AS user_id${overflow} ${SESSION_OWNER_FROM_SQL}`,
     )
     .get(threadId) as { user_id?: unknown; oversized?: number } | undefined;
   if (bounded && row?.oversized)
     throw new TranscriptReadLimitError('Session owner exceeds its allowance');
   return typeof row?.user_id === 'string' ? row.user_id : undefined;
 }
+
+/** ACP completions can carry their reply only in preceding text deltas. */
+export const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
+  SELECT CASE WHEN sum(length(CAST(delta AS BLOB))) <= 131072
+              THEN group_concat(delta, '' ORDER BY sequence) END
+  FROM (
+    SELECT d.sequence, CASE WHEN json_valid(d.payload) THEN
+      CASE WHEN json_type(d.payload, '$.delta') = 'text' THEN json_extract(d.payload, '$.delta') END
+    END AS delta
+    FROM orchestration_events d INDEXED BY idx_events_thread_turn_sequence
+    WHERE d.thread_id = e.thread_id AND d.turn_id = e.turn_id AND d.sequence < e.sequence
+      AND d.method = 'content.text-delta'
+  )
+) END`;
 
 /** Canonical event content, not the search index. Bound every selected field in SQLite. */
 export function queryTranscriptMessagePage(
@@ -333,7 +351,8 @@ export function queryTranscriptMessagePage(
     WHEN 'turn.started' THEN CASE WHEN ${spilled('$.prompt')} THEN ${spilledBody('$.prompt')}
       WHEN json_type(e.payload, '$.prompt') = 'text' THEN json_extract(e.payload, '$.prompt') END
     WHEN 'turn.completed' THEN CASE WHEN ${spilled('$.outputText')} THEN ${spilledBody('$.outputText')}
-      WHEN json_type(e.payload, '$.outputText') = 'text' THEN json_extract(e.payload, '$.outputText') END END END`;
+      WHEN json_type(e.payload, '$.outputText') = 'text' THEN json_extract(e.payload, '$.outputText')
+      ELSE ${ACP_TRANSCRIPT_REPLY_SQL} END END END`;
   const spilledRef = `CASE e.method
     WHEN 'turn.started' THEN CASE WHEN ${spilled('$.prompt')} THEN json_extract(e.payload, '$.prompt.ref') END
     WHEN 'turn.completed' THEN CASE WHEN ${spilled('$.outputText')} THEN json_extract(e.payload, '$.outputText.ref') END END`;

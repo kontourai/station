@@ -131,7 +131,7 @@ describe.each(AMBIGUITY_CASES)(
 
       const banner = screen.getByTestId('session-failure');
       expect(banner.querySelector('.session-failure__cause')?.textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = banner.querySelector('details');
       expect(details?.textContent).toContain(raw);

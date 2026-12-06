@@ -4,7 +4,6 @@ import {
   isSupportedTurnProvenanceEnvelope,
   type TurnProvenanceEngine,
 } from '@kontourai/station-contracts/turn-provenance';
-import { Badge } from '@kontourai/ui/react';
 import {
   Fragment,
   memo,
@@ -83,6 +82,8 @@ import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
+import '../control-surfaces.css';
+import { StatusChip } from '../StatusChip';
 
 // The Task picker owns SDK queries, mutations, dialog primitives, and its own
 // styles. Keep that optional interaction out of the first-paint chat bundle;
@@ -1212,7 +1213,7 @@ function MessageBubbleComponent({
         data-message-mobile={isMobile}
         style={agentAccentStyle(sender)}
       >
-        <IncomingAgentCause sender={sender}>
+        <IncomingAgentCause sender={sender} origin={msg.stationOrigin}>
           <MessageContent
             contentParts={msg.contentParts}
             textContent={textContent}
@@ -1284,7 +1285,7 @@ function MessageBubbleComponent({
         {...(sender
           ? {
               role: 'group' as const,
-              'aria-label': incomingMessageLabel(sender),
+              'aria-label': incomingMessageLabel(sender, msg.stationOrigin),
               'data-agent-sender-session': sender.sessionId,
             }
           : {})}
@@ -1295,12 +1296,14 @@ function MessageBubbleComponent({
           ) : (
             <IncomingAgentHeader sender={providerSender} />
           ))}
-        {sender && !isMobile && <IncomingAgentHeader sender={sender} />}
+        {sender && !isMobile && (
+          <IncomingAgentHeader sender={sender} origin={msg.stationOrigin} />
+        )}
         {!isMobile && metadataControls}
         {!isMobile && metadataIdentity}
         {rewound ? (
           <div className="message__rewound-badge">
-            <Badge value="Rewound" tone="neutral" />
+            <StatusChip tone="neutral">Rewound</StatusChip>
           </div>
         ) : null}
         {stationAuthored ? (
@@ -1341,6 +1344,9 @@ function MessageBubbleComponent({
               {hasTurnFooter && !isMobile ? turnFooterBar : null}
             </div>
           ) : null}
+          {msg.role === 'user' && msg.steer && (
+            <span className="chat-steer-mark">Steer</span>
+          )}
           <HostImagesContext.Provider value={settledHostImages(msg.hostImages)}>
             <MessageContent
               sessionId={answerSessionId}

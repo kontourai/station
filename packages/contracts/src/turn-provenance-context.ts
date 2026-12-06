@@ -28,12 +28,9 @@ export const TURN_PROVENANCE_MAX_CONTEXT_SOURCES = 8;
  * slot (station#2649). The only producer today is the `/chat` execution
  * engine's own record of what IT composed into the model input, relayed by
  * the station-agent adapter onto the turn's `turn.completed` event. External
- * engines (Claude Code, Codex, ACP runtimes) own the rest of their context
- * and never stamp this key. The one Station-composed context they do carry,
- * the Project brief and memory index (#5062), is recorded by Station's own
- * dispatch on the turn's `turn.started`
- * (`PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY`), and the provenance fold
- * reads it there for every engine.
+ * engines own the rest of their context. Station's dispatch records the Project
+ * brief, Project memory index, and Station tool guidance on `turn.started`
+ * for the provenance fold.
  */
 export const CONTEXT_INJECTION_METADATA_KEY = 'contextInjection';
 
@@ -139,7 +136,67 @@ export interface TurnProvenanceContextProjectMemory {
  * real injected strings, never a tokenizer measurement — renderers must
  * label them approximate (`~N`), and must not present them as exact counts.
  */
+export type TurnProvenanceStationInstructions =
+  | {
+      version: 1;
+      channel: 'none';
+      reason: 'agent-disabled' | 'opencode-assurance-unavailable';
+    }
+  | {
+      version: 1;
+      channel: 'system-prompt-append' | 'first-turn';
+      sections: string[];
+      digest: string;
+      bytes: number;
+      text: string;
+      delivered?: boolean;
+    };
+
+export function parseTurnProvenanceStationInstructions(
+  raw: unknown,
+): TurnProvenanceStationInstructions | undefined {
+  if (!isObjectRecord(raw) || raw.version !== 1) return undefined;
+  if (raw.channel === 'none') {
+    if (
+      raw.reason !== 'agent-disabled' &&
+      raw.reason !== 'opencode-assurance-unavailable'
+    )
+      return undefined;
+    return { version: 1, channel: 'none', reason: raw.reason };
+  }
+  if (
+    (raw.channel !== 'system-prompt-append' && raw.channel !== 'first-turn') ||
+    !Array.isArray(raw.sections) ||
+    raw.sections.length < 1 ||
+    raw.sections.length > 16 ||
+    !raw.sections.every(
+      (section) =>
+        typeof section === 'string' && /^[a-z-]{1,48}$/.test(section),
+    ) ||
+    typeof raw.digest !== 'string' ||
+    !/^[a-f0-9]{16}$/.test(raw.digest) ||
+    typeof raw.text !== 'string' ||
+    !raw.text.length ||
+    raw.text.length > 12_100 ||
+    typeof raw.bytes !== 'number' ||
+    raw.bytes > 12_100 ||
+    new TextEncoder().encode(raw.text).length !== raw.bytes ||
+    (raw.delivered !== undefined && typeof raw.delivered !== 'boolean')
+  )
+    return undefined;
+  return {
+    version: 1,
+    channel: raw.channel,
+    sections: [...raw.sections],
+    digest: raw.digest,
+    bytes: raw.bytes,
+    text: raw.text,
+    ...(raw.delivered !== undefined ? { delivered: raw.delivered } : {}),
+  };
+}
+
 export interface TurnProvenanceContextInjection {
+  stationInstructions?: TurnProvenanceStationInstructions;
   knowledge?: TurnProvenanceContextKnowledge;
   projectRules?: TurnProvenanceContextProjectRules;
   guidelines?: TurnProvenanceContextGuidelines;
@@ -178,6 +235,13 @@ export function parseTurnProvenanceContextInjection(
 ): TurnProvenanceContextInjection | undefined {
   if (!isObjectRecord(value)) return undefined;
   const out: TurnProvenanceContextInjection = {};
+  if (value.stationInstructions !== undefined) {
+    const instructions = parseTurnProvenanceStationInstructions(
+      value.stationInstructions,
+    );
+    if (!instructions) return undefined;
+    out.stationInstructions = instructions;
+  }
 
   if (value.knowledge !== undefined) {
     const raw = value.knowledge;

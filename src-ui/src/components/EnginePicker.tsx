@@ -49,6 +49,7 @@ import {
   pendingObservationEngineOptions,
   readyEngineOptions,
 } from '../utils/engineBinding';
+import { joinNames } from '../utils/joinNames';
 import { Button } from './Button';
 import { ResponsiveSurfaceActions } from './ResponsiveDialogSurface';
 import './EnginePicker.css';
@@ -72,12 +73,6 @@ const CAPABILITY_DESCRIPTION =
  */
 function capableEngineSentence(): string {
   return joinNames(controlPlaneCapableEngineNames());
-}
-
-function joinNames(names: readonly string[]): string {
-  if (names.length === 0) return '';
-  if (names.length === 1) return names[0];
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 export interface EnginePickerProps {
@@ -375,7 +370,7 @@ export function EnginePicker({
           </div>
         )}
         <div className="engine-picker__description">
-          Engines that can: {capableNames}. Add one in Connections.
+          Engines that can: {capableNames}. Add one in Customize.
         </div>
         {variant === 'step' ? (
           <ResponsiveSurfaceActions className="first-run-chapter__actions">

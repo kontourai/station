@@ -1,0 +1,45 @@
+{
+  "revision": "1b4b94b81d019e5269f83b8004fd9aba1b61b2e6",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited the re-check paragraph: the shared configuration read now has a lifetime of four request budgets, a check after that retires it (its abort signal reaches the home-schema wait, the config file read and the registry lookup) and starts a fresh one, a check that stops waiting holds nothing on the read, at most two retired reads stay unsettled, and past that the reply is unobserved/failed with cause settings_unreadable and an empty data list. Checked against acp.ts, shared-read.ts, config-loader.ts, config-loader-storage.ts, agent-registry.ts and the new ceiling tests.","inputs":["docs/reference/api.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited the recheck result paragraph: an unobserved detection may carry cause settings_unreadable beside reason failed, and a reader that ignores it sees a plain failed. Checked against the ACPEngineDetection type in acpWorkspace.ts and the route reply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the Check again paragraph: when Station cannot read its saved engine settings (an earlier read stuck past its ceiling and two such reads still pending) the card says so, with a restart hint and Try again, and a single stalled read mends itself on a later Check again. Checked against the Home card and dialog wording and the route.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the Home install paragraph: added the card line shown when Station cannot read its engine settings, beside the could-not-check line. Words match SETTINGS_UNREADABLE_LINE and the Home install test.","inputs":["docs/user/getting-started.md","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Cites config-loader-storage.ts and acp.ts. The ACP config file read now takes an optional abort signal and the recheck route reads through a new shared-read utility; module ownership and boundaries this page describes are unchanged.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-storage.ts","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Cites agent-registry.ts. The only change is that loadOrCreateAgentRegistry waits for the home schema through a signal-aware race; the registry's role as owner of default Agents is unchanged.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Cites HomeSurface.tsx. The change passes one more lookup flag to the install dialog; nothing this page says about the composer or Home first run changes.","inputs":["docs/design/chat-composer.md","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Cites config-loader.ts. The changes are an optional abort signal on loadACPConfig and ensureHomeSchema; nothing about MCP UI host configuration changes.","inputs":["docs/design/mcp-ui-host.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Cites config-loader.ts. Only an optional abort signal on loadACPConfig and ensureHomeSchema was added; plugin installation behaviour is unchanged.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Cites config-loader.ts. Only an optional abort signal on loadACPConfig and ensureHomeSchema was added; the trust policy is unchanged.","inputs":["docs/design/registry-trust-policy.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites api.md for terminal authorization; the edit is the re-check paragraph only. No terminal claim changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Cites agent-registry.ts. The registry file's role and the terms defined here are unchanged; only its home-schema wait became abortable.","inputs":["docs/glossary.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites api.md and sdk.md; the edits are the re-check paragraph and the detection type, which this guide does not restate. No claim here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md for machine relationships; the edit is the Check again install paragraph. No claim here changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Cites config-loader.ts. Only an optional abort signal on loadACPConfig and ensureHomeSchema was added; plugin authoring guidance is unchanged.","inputs":["docs/guides/plugins.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Cites config-loader.ts and config-loader-storage.ts. Only the ACP config read gained an optional abort signal; the plugin agent contract described here is unchanged.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Cites agent-registry.ts. Only the registry load's home-schema wait became abortable; the documented behaviour is unchanged.","inputs":["docs/reference/station-docs.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Cites agent-registry.ts. Nothing about Agents or engine connections as the person sees them changes.","inputs":["docs/user/concepts.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Cites config-loader-storage.ts. Only the ACP config file read gained an optional abort signal; integration metadata reads described here are unchanged.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Cites sdk.md; the edit is the recheck detection paragraph, which adds an optional cause field. The agent rules here (queries, retries, scopes) are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

@@ -229,10 +229,13 @@ function useSetupResult(
     if (state.stage !== 'checking' || !state.mutationComplete) return;
     if (listed) dispatch({ type: 'result' });
     else if (state.addedConnection?.status === 'probing') {
-      // A first start still running in the background. Unavailable is a
-      // result now; available is not yet: the engine registers through the
-      // configuration queue, and Ready waits for the listed connection.
-      if (firstContactStatus === 'unavailable') dispatch({ type: 'result' });
+      // Ready waits for the engine to register and appear in the list.
+      if (
+        firstContactStatus === 'unavailable' ||
+        firstContactStatus === 'slow'
+      ) {
+        dispatch({ type: 'result' });
+      }
     } else if (state.addedConnection) dispatch({ type: 'result' });
     else if (queryError && !queryFetching) {
       dispatch({

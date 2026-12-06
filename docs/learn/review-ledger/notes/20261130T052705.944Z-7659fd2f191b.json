@@ -1,0 +1,7 @@
+{
+  "revision": "caf5f3402b92cd991f4fac1ce9bd58bb11c3306a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the e2e coverage matrix's schedule rows against the spec: the row-menu journey now waits for the authenticated shell under its own startup deadline before its first assertion. It covers the same journeys and assertions, so the matrix's coverage claims for the spec are unchanged. The rest of the page was not re-read.","inputs":["tests/schedule.spec.ts"]}
+  ]
+}

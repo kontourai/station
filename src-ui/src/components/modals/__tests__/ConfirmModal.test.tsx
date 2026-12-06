@@ -247,4 +247,23 @@ describe('ConfirmModal role', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
+
+  test('carries extra overlay classes when given, and none otherwise', () => {
+    const props = {
+      isOpen: true,
+      title: 'Remove connection',
+      message: 'Remove it?',
+      onConfirm: () => {},
+      onCancel: () => {},
+    };
+    const view = render(<ConfirmModal {...props} />);
+    expect(screen.getByRole('dialog').closest('.responsive-sheet')).toBeNull();
+
+    view.rerender(
+      <ConfirmModal {...props} overlayClassName="responsive-sheet" />,
+    );
+    expect(
+      screen.getByRole('dialog').closest('.responsive-sheet'),
+    ).not.toBeNull();
+  });
 });

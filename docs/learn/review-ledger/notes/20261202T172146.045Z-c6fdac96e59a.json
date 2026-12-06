@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-tour.webm","note":"Not played or recaptured here. The connections-crud change adds a tracked fixme only; the tour stays a prior capture retained as evidence.","inputs":["docs/learn/media/connections-tour.webm","tests/connections-crud.spec.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "be7b09922ae30a92e3bdc7656b960cd8dcb33381",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Verified the pinned worktree startup refusal is permission_denied and non-retryable, matching the provider failure table.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}

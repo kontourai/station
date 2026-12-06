@@ -1,0 +1,7 @@
+{
+  "revision": "17c9b119a15695d4a1d2ae5a9ca6bd7c0635762a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the crowded-row Open locator changed, to match its verb and title; the matrix's coverage claim for the Agents pane spec still holds.","inputs":["tests/agents-pane.spec.ts"]}
+  ]
+}

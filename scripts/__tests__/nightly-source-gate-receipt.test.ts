@@ -483,12 +483,12 @@ describe('the Nightly source gate workflow', () => {
     const [lane, journeys] = RECEIPT_STEPS.map(named);
     expect(lane?.run).toBe('npm run ci:fast');
     expect(lane?.env?.STATION_CI_FAST_SCOPE).toBe(FAST_SCOPE_STATICS);
-    const typecheck = checks.find((step) =>
-      step.run?.includes('typecheck-aggregate'),
-    );
-    expect(lane?.env?.STATION_TYPECHECK_SLOTS).toBe(
-      typecheck?.env?.STATION_TYPECHECK_SLOTS,
-    );
+    // The slot count is how many `tsc` lanes run at once, not what is checked
+    // or on which tree, so the two jobs need not agree on it. The merge queue's
+    // statics job runs 2 (#5884: four lanes overlapping `veritas:readiness`
+    // appear to starve its 4 vCPU runner on large diffs); Nightly's gate runs
+    // the aggregate alone and keeps its own value.
+    expect(lane?.env?.STATION_TYPECHECK_SLOTS).toBe('2');
     expect(journeys?.run).toBe('npm run test:e2e:pr-smoke');
     expect(journeys?.env).toMatchObject({
       STATION_UI_BUNDLE_BUDGET: 'enforce',

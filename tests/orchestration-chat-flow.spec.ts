@@ -11,7 +11,6 @@ import { openCodingView } from './helpers/coding-stack';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -157,7 +156,6 @@ test.describe('Orchestration Chat Flow', () => {
         }),
     );
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -331,7 +329,6 @@ test.describe('Orchestration Chat Flow', () => {
       );
     });
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
@@ -570,7 +567,6 @@ test.describe('Orchestration Chat Flow', () => {
     // Reload the completed mock event window before expanding the history
     // row. The live row can be replaced while catch-up is still in progress.
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await expect(
       page
@@ -762,7 +758,6 @@ test.describe('Orchestration Chat Flow', () => {
       );
     });
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
@@ -1221,7 +1216,6 @@ test.describe('Orchestration Chat Flow', () => {
       );
     });
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();

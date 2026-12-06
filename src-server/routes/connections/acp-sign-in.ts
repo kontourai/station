@@ -27,7 +27,6 @@ import type {
   ManagedInstallStateView,
 } from '@kontourai/station-contracts/engine-sign-in';
 import {
-  PAIRING_SCOPE_ENGINE_LOGIN,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_TERMINAL_OPERATE,
   pairingScopeIncludes,
@@ -41,6 +40,7 @@ import {
   mayRunCommandsOnHost,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
 import {
   assertEngineAllowedByManagedPolicy,
@@ -76,23 +76,10 @@ import {
   ManagedInstallConsentRequiredError,
   managedInstaller,
 } from '../../services/engines/managed-install.js';
-import { findACPConnection } from './acp.js';
+import { acpConnectionMayStart, findACPConnection } from './acp.js';
 
 function granted(c: Context): string | undefined {
   return grantedPairingScope(c);
-}
-
-/** May start a sign-in or change a key: the operator in person, or a device granted `engine:login`. */
-function maySignInEngines(c: Context): boolean {
-  const request = c.req.raw;
-  if (requestMayBeAnAgent(request)) return false;
-  if (isOperatorInPersonNotAgent(request)) return true;
-  const scope = granted(c);
-  return (
-    !!getRuntimeAuthenticatedRequestPrincipal(request) &&
-    scope !== undefined &&
-    pairingScopeIncludes(scope, PAIRING_SCOPE_ENGINE_LOGIN)
-  );
 }
 
 /** May run an engine's login in a host terminal and attach to it. */
@@ -222,7 +209,7 @@ const SIGN_IN_NOT_GRANTED = {
   success: false as const,
   code: 'engine-login-not-granted' as const,
   error:
-    "This device is not allowed to sign engines in. The Station's operator can allow it from this device's access settings.",
+    "Sign-in access is disabled for this device. The Station's operator can allow it from this device's access settings.",
 };
 
 const TERMINAL_NOT_GRANTED = {
@@ -237,6 +224,7 @@ async function viewFor(
   service: EngineSignInService,
   config: ACPConnectionConfig,
   refresh: boolean,
+  mayStart: boolean,
 ): Promise<EngineSignInView> {
   const auth = registryAuthFor(config)?.auth;
   const names = auth?.credentialEnvVars ?? [];
@@ -253,7 +241,11 @@ async function viewFor(
   return {
     connectionId: config.id,
     engineName: config.name,
-    status: await engineSignInStatus(config, { refresh }),
+    status: await engineSignInStatus(config, {
+      refresh,
+      // A connection that is off or not added is not run to answer a panel.
+      ...(mayStart ? {} : { detectOnly: true }),
+    }),
     ...(auth?.signInHint ? { signInHint: auth.signInHint } : {}),
     ...(methods.methods ? { methods: methods.methods } : {}),
     ...(methods.observedAt ? { methodsObservedAt: methods.observedAt } : {}),
@@ -343,9 +335,12 @@ export function createACPSignInRoutes(input: {
     if (!config) return notFound(c);
     const refused = managedRefusal(config);
     if (refused) return c.json(managedEngineRefusalBody(refused), 403);
+    // The panel asks on its own when an engine page opens, so the status
+    // command runs only for a connection that is added and turned on.
+    const mayStart = await acpConnectionMayStart(ctx.configLoader, config);
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, false),
+      data: await viewFor(c, service, config, false, mayStart),
     });
   });
 
@@ -359,9 +354,10 @@ export function createACPSignInRoutes(input: {
     // An engine Station signs in has no sign-in methods of its own to read,
     // and launching it for a handshake would only ask Station for a token.
     if (!stationOwnsEngineSignIn(config)) await service.refreshMethods(config);
+    // An explicit re-check runs the command, whatever the switch says.
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true),
+      data: await viewFor(c, service, config, true, true),
     });
   });
 
@@ -478,7 +474,7 @@ export function createACPSignInRoutes(input: {
     invalidateEngineStatus(config.id);
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true),
+      data: await viewFor(c, service, config, true, true),
     });
   });
 
@@ -497,7 +493,7 @@ export function createACPSignInRoutes(input: {
       return c.json({ success: true, data: managedView(config) });
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true),
+      data: await viewFor(c, service, config, true, true),
     });
   });
 
@@ -598,7 +594,7 @@ export function createACPSignInRoutes(input: {
     invalidateEngineStatus(target.config.id);
     return c.json({
       success: true,
-      data: await viewFor(c, service, target.config, false),
+      data: await viewFor(c, service, target.config, false, true),
     });
   });
 

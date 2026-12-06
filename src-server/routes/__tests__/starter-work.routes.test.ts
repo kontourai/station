@@ -23,7 +23,6 @@ function registry() {
         title: 'Start your first task',
         description: 'x',
         targetKind: 'task',
-        prerequisite: 'first-run-completed',
         status: { state: 'unbound' },
       },
     ],

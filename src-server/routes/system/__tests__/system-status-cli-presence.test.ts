@@ -156,6 +156,27 @@ describe('/status CLI-presence probes (station#1815)', () => {
     });
   });
 
+  test('a status read cannot ask for a fresh discovery: the removed fresh flag is ignored, and a read inside the cache window starts no scan', async () => {
+    cliDetection.plan.set('codex', async () => false);
+    const app = createSystemStatusRoutes(deps());
+    await vi.waitFor(
+      async () => {
+        const body: any = await json(await app.request('/status'));
+        expect(body.prerequisitesState).toBe('ready');
+        expect(body.clis.codex).toBe(false);
+      },
+      { timeout: 3_000, interval: 5 },
+    );
+    const scans = cliDetection.calls.length;
+    cliDetection.plan.set('codex', async () => true);
+    for (const query of ['?fresh=1', '?fresh=true', '']) {
+      const body: any = await json(await app.request(`/status${query}`));
+      expect(body.prerequisitesState).toBe('ready');
+      expect(body.clis.codex).toBe(false);
+    }
+    expect(cliDetection.calls).toHaveLength(scans);
+  });
+
   test('carries the refresh controller into every probe, and no ceiling', async () => {
     const app = createSystemStatusRoutes(deps());
     // The refresh is fired by the request and reported through the body, so

@@ -1,0 +1,7 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Read the citing pages' claims about the Customize list's counts and dots. The Providers count now needs both inventory reads to have answered and neither last refresh to have failed, and counts a proxied engine only when its own account read shows a signed-in account; dots and the other counts are unchanged.","inputs":["src-ui/src/views/connections-hub/connection-section-signals.ts"]}
+  ]
+}

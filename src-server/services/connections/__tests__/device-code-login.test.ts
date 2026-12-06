@@ -371,6 +371,233 @@ describe('starting a login', () => {
   });
 });
 
+describe('one directory, two engines', () => {
+  test('each engine has its own login, status and cancel, so one never reads or stops the other’s', async () => {
+    const { manager, children } = harness();
+    const shared = '/shared/credential-home';
+
+    const codex = await manager.start('codex', shared);
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+    const muse = await manager.start('muse', shared);
+
+    // The second engine starts its own login rather than being handed the first's.
+    expect(codex.kind).toBe('started');
+    expect(muse.kind).toBe('started');
+    expect(children).toHaveLength(2);
+    expect(manager.status(shared, 'codex')).toMatchObject({
+      engine: 'codex',
+      phase: 'awaiting-approval',
+    });
+    expect(manager.status(shared, 'muse')).toMatchObject({
+      engine: 'muse',
+      phase: 'starting',
+    });
+    expect(manager.status(shared, 'muse')).not.toHaveProperty('userCode');
+
+    manager.cancel(shared, 'muse');
+    expect(manager.status(shared, 'muse')?.phase).toBe('cancelled');
+    expect(manager.status(shared, 'codex')?.phase).toBe('awaiting-approval');
+    expect(children[0].stop).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelling by attempt id', () => {
+  test('a cancel that lands while the start is still asking the engine stops it before it spawns', async () => {
+    const { manager, spawnLogin, capabilities } = harness();
+    let release: () => void = () => undefined;
+    capabilities.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(capabilitiesWith('--device-auth'));
+        }) as never,
+    );
+
+    const starting = manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-aaaaaaaa',
+    );
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-aaaaaaaa');
+    release();
+
+    expect((await starting).kind).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+    // The same id never starts later either.
+    expect(
+      (
+        await manager.start(
+          'codex',
+          PROFILE_DIR,
+          () => true,
+          undefined,
+          'attempt-aaaaaaaa',
+        )
+      ).kind,
+    ).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+
+  test('it stops the attempt that carries the id, not a newer one on the same account', async () => {
+    const { manager, children } = harness();
+    await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-bbbbbbbb',
+    );
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-aaaaaaaa');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe(
+      'awaiting-approval',
+    );
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-bbbbbbbb');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe('cancelled');
+    expect(children[0].stop).toHaveBeenCalledOnce();
+  });
+});
+
+describe('an attempt id is only ever the attempt of its own namespace', () => {
+  const pin = (dir: string) => ({
+    connectionId: 'codex',
+    accountRef: null,
+    engine: 'codex' as const,
+    dir,
+  });
+
+  test('the same id under another namespace neither finds nor stops the login', async () => {
+    const { manager, children } = harness();
+    await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-nsnsnsns',
+      pin(PROFILE_DIR),
+    );
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    expect(
+      manager.findByAttempt('attempt-nsnsnsns', 'codex', '/another/codex-home'),
+    ).toBeUndefined();
+    expect(
+      manager.findByAttempt('attempt-nsnsnsns', 'codex', PROFILE_DIR),
+    ).toBeDefined();
+
+    manager.cancel(
+      '/another/codex-home',
+      'codex',
+      undefined,
+      'attempt-nsnsnsns',
+    );
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe(
+      'awaiting-approval',
+    );
+    expect(children[0].stop).not.toHaveBeenCalled();
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-nsnsnsns');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe('cancelled');
+  });
+
+  test('a start still asking the engine holds its connection like a live login', async () => {
+    const { manager, capabilities } = harness();
+    let release: () => void = () => undefined;
+    capabilities.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(capabilitiesWith('--device-auth'));
+        }) as never,
+    );
+    const starting = manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-pendpend',
+      pin(PROFILE_DIR),
+    );
+    expect(manager.hasLive('codex')).toBe(true);
+    expect(manager.hasLive('another')).toBe(false);
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-pendpend');
+    expect(manager.hasLive('codex')).toBe(false);
+    release();
+    await starting;
+  });
+});
+
+describe('a cancel recorded before a start is scoped to its namespace', () => {
+  test('a wrong-namespace cancel is remembered for that namespace only: the same id still starts here and spawns', async () => {
+    const { manager, spawnLogin } = harness();
+    manager.cancel(
+      '/another/codex-home',
+      'codex',
+      undefined,
+      'attempt-scpscpsc',
+    );
+
+    const result = await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-scpscpsc',
+    );
+
+    expect(result.kind).toBe('started');
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('a cancel for the right namespace still stops a pending start before it spawns', async () => {
+    const { manager, spawnLogin } = harness();
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-scpscpsc');
+    expect(
+      (
+        await manager.start(
+          'codex',
+          PROFILE_DIR,
+          () => true,
+          undefined,
+          'attempt-scpscpsc',
+        )
+      ).kind,
+    ).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+});
+
+describe('the default account', () => {
+  test('signs in under the environment its sessions run with, and is checked under it', async () => {
+    const { manager, children, spawned, verify } = harness();
+    const sessionEnv = { CODEX_HOME: '/configured/codex-home' };
+    await manager.start('codex', '/global/codex', () => true, sessionEnv);
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    // The CLI starts with the session's own home, not one derived from the directory.
+    expect(spawned[0].env).toEqual({ ...BASE_ENV, ...sessionEnv });
+    children[0].emitExit(0);
+    await vi.waitFor(() =>
+      expect(manager.status('/global/codex')?.phase).toBe('completed'),
+    );
+    // Before the spawn and after the exit, the engine is asked under that environment.
+    expect(verify.mock.calls).toEqual([
+      ['codex', '/global/codex', sessionEnv],
+      ['codex', '/global/codex', sessionEnv],
+    ]);
+  });
+
+  test('with no override, the CLI is given none (the engine reads its own default home)', async () => {
+    const { manager, spawned } = harness();
+    await manager.start('codex', '/global/codex', () => true, {});
+
+    expect(spawned[0].env).toEqual(BASE_ENV);
+    expect(spawned[0].env).not.toHaveProperty('CODEX_HOME');
+  });
+});
+
 describe('completion is the engine’s answer, not the exit code', () => {
   test('a clean exit with no account signed in is a failure', async () => {
     const { manager, children, verify } = harness({
@@ -384,7 +611,7 @@ describe('completion is the engine’s answer, not the exit code', () => {
       expect(manager.status(PROFILE_DIR)?.phase).toBe('failed'),
     );
 
-    expect(verify).toHaveBeenCalledWith('codex', PROFILE_DIR);
+    expect(verify).toHaveBeenCalledWith('codex', PROFILE_DIR, undefined);
     expect(manager.status(PROFILE_DIR)?.reason).toMatch(/still signed out/);
   });
 

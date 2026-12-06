@@ -199,6 +199,52 @@ Agent and contributor smoke runs should use unique ports and `--temp-home`
 unless the task explicitly needs the selected channel's default runtime home.
 See [release channel ports](release-channel-ports.md) for the canonical map.
 
+A concrete `--host` keeps the public API bound to that interface and adds a
+separate `127.0.0.1` API listener on the same port for lifecycle readiness and
+the UI proxy. Both listeners serve the same authorization middleware and share
+terminal capacity. The supervisor retains both sockets across generation
+handoff. A private LAN peer does not become a local operator: internal lifecycle
+credentials still require a loopback socket. If either bind fails, startup
+fails rather than falling back to a wildcard listener.
+
+When a launcher supplies a readiness file, the UI also requires a private
+snapshot declaring the expected SHA ready before authenticating the backend's
+boot identity. POSIX files must belong to the current user with no group or
+other permissions. On Windows, synthetic mode bits are not ACL evidence: a
+bounded [asynchronous verifier](../../packages/cli/src/commands/windows-readiness-reader.ts)
+checks the [shared current-user-only DACL policy](../../packages/shared/src/windows-path-trust.ts)
+on the same open handle used to read the snapshot, rejects reparse paths, and
+compares the final path's file identity. It checks each new observation rather
+than caching an ACL verdict by `ctime` or `mtime`. Concurrent requests share
+the next pending observation, not an earlier result. The verifier is owned by
+the UI listener inside the existing [parent-bound Windows Job guard](../../packages/shared/src/windows-command-guard.ts).
+Stop waits for the guard's empty-Job acknowledgment and process closure before
+allowing a replacement; unconfirmed cleanup fences further verification.
+Parent loss closes the owned Job without a PID-based tree kill. Startup warms
+the verifier before binding so a cold PowerShell launch does not consume the
+HTTP identity budget. Installed Windows runtimes use their digest-verified
+staged guard; source checkouts compile the existing guard when needed. The
+verifier's startup deadline cancels pending compilation and owner-identity
+lookup, and a cancelled lookup cannot subsequently start a worker. Failed or
+timed-out file verification leaves the original file unchanged and reports unavailable;
+a connected backend that misses its identity deadline remains degraded, not
+ready. A private file alone never substitutes for the authenticated matching boot.
+
+Windows lifecycle instance records use the shared native private-file owner,
+not synthetic POSIX mode bits. The state directory and each record must be
+current-user-only; an inherited owner-only ACL can be protected in place, but
+an ACL granting unrelated access is refused before record contents are read.
+Publication and removal retain file identity checks, including rollback when
+publication fails. Native handles are transferred to real runtime descriptors
+when Node filesystem calls or child stdio require one; the descriptor owns
+the handle's lifetime.
+
+An existing explicit log directory must be execution-safe. Station leaves its
+ACL unchanged, preserves existing log bytes, and repairs a current-user-owned
+log file to a protected current-user-only ACL before writing. The server gets
+an append-only descriptor, so child output does not overwrite earlier logs.
+An untrusted directory or a log owned by another user is refused, not repaired.
+
 ### Handing a running instance to the operator
 
 Starting the app is not the whole handoff. The UI signs in through a
@@ -214,6 +260,31 @@ opening one on a phone leaves a desktop browser signed in, on either origin;
 a browser that already holds a session keeps its Device. Sign one browser out
 by revoking its Device. Each fresh profile that redeems a link adds a Device
 toward the identityless-Device quota, so revoke ones you no longer use.
+
+### Use a dev UI with a running local Station
+
+Choose an unused IPv4 loopback port for the dev UI. The target Station must
+already admit that exact origin through its startup options, for example
+`--allowed-origin=http://127.0.0.1:40493`. Use this option only with a worktree
+you trust. If the target is already running without that origin, use its
+installed UI or arrange an operator-approved restart with the explicit option.
+
+From the dev worktree, start Vite with the target's **actual UI listener** as
+its proxy destination. Then select the running target's home when opening
+the dev UI:
+
+```bash
+STATION_DEV_API_PORT=38000 npm run dev:ui -- --port 40493 --strictPort
+./station open --home=<target-home> --dev-ui-port=40493
+```
+
+The example uses the default Nightly UI port. Custom installations can use
+different ports. The open command probes both paths before minting a link and
+refuses a proxy that identifies a different Station. Use the command without
+`--print` to keep the one-time credential out of terminal output. Use the
+operator's browser for the installed UI on the target Station's own ports.
+The Browser pane blocks those ports and can open the explicitly admitted dev
+origin on its separate port.
 
 ### Running a second Station in development mode
 
@@ -277,7 +348,7 @@ Ollama-compatible server whose models are scripted scenarios:
 `scripted-showcase` (Markdown with a list, table and code block),
 `scripted-echo`, `scripted-long`, `scripted-truncated` (finish reason
 `length`) and `scripted-error` (fails mid-stream). In the dev instance, add an
-Ollama connection under Connections with base URL `http://127.0.0.1:4417` and
+Ollama connection under Customize › Providers with base URL `http://127.0.0.1:4417` and
 pick a scenario as the model. The turn then runs through the real Ollama
 adapter, orchestration, persistence and live stream; only the model is
 replaced. It offers no tools, so a scripted turn never asks Station to run
@@ -297,10 +368,12 @@ receive their own scopes. This separates their memory accounting and OOM failure
 domain from the control server. It does not isolate filesystem or network access.
 
 Each scope has a hard memory limit and a thread/process limit. A shared slice
-bounds their combined memory, swap, CPU and thread/process usage. There is no
-soft memory threshold: sustained reclaim throttling can otherwise stall a
-workload before it reaches its hard limit. Configure these trusted server
-environment variables before starting the service:
+bounds their combined memory, swap, CPU and thread/process usage.
+Station uses the slice's hard `MemoryMax` ceiling because `MemoryHigh`
+throttling can delay containment of a runaway engine.
+`GET /api/system/workload` and `workload_status` report the ceiling in `slice`.
+
+Configure these trusted server environment variables before starting the service:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -311,6 +384,7 @@ environment variables before starting the service:
 | `STATION_WORKLOAD_TASKS_MAX` | `512` | Per-scope processes and threads |
 | `STATION_WORKLOAD_TOTAL_TASKS_MAX` | `2048` | Combined processes and threads |
 | `STATION_WORKLOAD_PRESSURE_PERCENT` | `85` | Share of a scope's memory limit (50–99) at which Station reports it near the limit |
+| `STATION_WORKLOAD_IDLE_RECYCLE_MIB` | `2048` | Recycle threshold for an idle engine's working set (256–65536 MiB) |
 
 The per-scope default grows with the host: a 16 GiB host has an 8 GiB total
 and about 4.8 GiB per engine, while an 8 GiB host keeps the earlier 3 GiB. One
@@ -328,9 +402,9 @@ environment total, or the default), and a saved total below
 read at start; a file that is unreadable, malformed or out of range is
 reported (`settingsError`) and ignored, so the environment and defaults apply.
 
-While enforcement runs, a save applies without a restart. The total is the
-slice's `MemoryMax`, which binds every running engine at once, so a total
-below what the slice uses now is refused. A new per-engine budget reaches only
+While enforcement runs, a save applies without a restart. The total sets the
+slice's `MemoryMax` across all running scopes, so Station refuses a total
+below what the slice uses now. A new per-engine budget reaches only
 scopes launched after the save; running scopes keep the limit they started
 with, and `GET /api/system/workload` lists each running scope with its own
 limit. Saves are serialized; the slice is changed before the file is replaced,
@@ -356,7 +430,22 @@ its limit, the kernel OOM killer kills one process in it, normally the largest
 command (a build, a linter, a browser), and the engine keeps running and sees
 that command fail (SIGKILL, exit 137) within the same turn. Only when the
 engine itself is the process killed does the engine end. Aggregate exhaustion
-can kill any workload in the slice, including a sibling engine.
+can kill any workload in the slice. Station raises a settled engine leader's
+`oom_score_adj` by 600 points (up to the kernel maximum) and restores its
+baseline when another turn starts. This biases the kernel toward idle
+engine leaders over engines running turns and the server. The kernel also
+considers each process's memory usage. Where the manager accepts the runtime
+property, Station sets `ManagedOOMPreference=avoid` during turns and
+`none` at rest. Host-level systemd-oomd policy determines whether the
+preference applies.
+
+The idle sweep checks every five minutes by default. A resumable Session with
+no turn, running child work, or open request can park before its usual
+30-minute idle timeout when its engine scope's working set exceeds the recycle
+threshold. The next turn resumes the Session in place. Invalid threshold
+values use the default. On macOS the sweep can sample the resident memory of an
+attributed engine process on a best-effort basis. See the
+[macOS engine memory decision](../decisions/engine-workload-memory-on-macos.md).
 
 Under host pressure caused by those workloads, the server's own unit is
 favoured:
@@ -451,7 +540,7 @@ decides which), and keeps systemd's own `systemdResult` (`success` under
 `continue`). Its `oomKillsSource` is `close` for the exact read before the
 stop, or `last-poll` when systemd had already collected the scope (a terminal
 whose shell exited on hangup, since only engine scopes have holders): then a
-kill in the scope's final second can be missing.
+kill after the last poll can be missing.
 
 The same poll logs every rise in a running scope's count at once, as "A
 process in a workload scope was killed for memory", for every engine and
@@ -467,6 +556,13 @@ names the culprit. `GET /api/system/workload` keeps the latest snapshot as
 `lastOomKillProcesses`. The `station.workload.scope.oom_kills` metric counts
 each kill once, `source: live` when a poll saw it and `close` when only the
 close-time read did.
+
+The monitor checks live OOM counters and leader identity in batches, with a
+one-second delay after each pass. A scope qualifies for five-second pressure
+sampling after 60 seconds of consecutive samples with no active pressure and
+a raw memory charge more than five percentage points below the warning
+threshold. A new OOM kill prompts an immediate pressure sample and restarts
+the quiet window.
 
 A scope is near its limit when its working set, `memory.current` less
 `memory.stat` `inactive_file`, reaches `STATION_WORKLOAD_PRESSURE_PERCENT` of
@@ -507,17 +603,13 @@ notice still undelivered after 10 minutes is dropped, and none is delivered
 after the session ends. `station.engine.workload_notices` counts each one by
 `provider_family`, `kind` and `outcome`.
 
-Each poll also puts an engine's commands ahead of the engine for the OOM
-killer. Station does not start those commands (the engine does, inside its
-scope), and an unprivileged process cannot lower an `oom_score_adj` below the
-value it inherited (that takes `CAP_SYS_RESOURCE`). So instead it raises every
-other process in an engine scope, apart from the holder, to the engine's
-`oom_score_adj` plus 300 (at most 1000), and never lowers one. In a scope OOM
-the kernel adds `oom_score_adj` thousandths of `memory.max` to a process's
-size, so a command is chosen before the engine unless the engine is larger
-than it by more than 30% of the limit. A process the engine forks keeps the
-engine's score until the next poll (up to a second), and its own children
-inherit the raised one. When the engine runs behind a launcher process (a
+Each poll also favours commands as OOM victims within an active engine's
+scope. An unprivileged process can adjust `oom_score_adj` down to its inherited
+floor. Station raises other processes in the engine scope, apart from the
+holder, to the active engine score plus 300 (up to 1000). In a scope OOM the
+kernel adds `oom_score_adj` thousandths of `memory.max` to a process's size,
+so an active engine is favoured over a command of comparable size. A command
+inherits its parent's score until the next poll can raise it. When the engine runs behind a launcher process (a
 shim that starts the real engine as its child), the launcher is the one
 protected. A refused write is logged once and that scope is not retried.
 `OOMPolicy=continue` deliberately leaves `memory.oom.group` off: a group kill
@@ -1078,6 +1170,36 @@ gh api repos/kontourai/station/rules/branches/main
 - **Do not arm another lane's in-flight PR.** Coordinate with the owning
   session first; green checks do not make its merge yours.
 
+## Conversation database retention
+
+The retention preview joins the runtime's activity checks with durable
+ownership, request, and turn facts in
+[`EventStore`](../../src-server/services/orchestration/event-store.ts).
+The hot write lock covers eligibility, archive copy, and the hot commit.
+[`ConversationRetention`](../../src-server/services/orchestration/conversation-retention.ts)
+commits a complete cold copy before removing the hot rows and publishing the
+archive marker. A crash before that hot commit leaves the original readable.
+Reopen restores the original event ids, sequences, and content in a hot
+transaction. Maintenance then reclaims redundant cold copies. Routine Station
+home backups require all instances to stop, so they capture both databases
+together.
+
+The preview keeps conversations that exceed the 64 MiB or 100,000-row move
+budget in the hot database. Windowed usage reports and message-search
+drilldowns read only hot rows. Archived conversations are missing from both
+until reopened.
+
+Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.com/kontourai/station/pull/5156)
+would compact superseded `tool.progress` rows from settled calls before
+archival. The two changes are compatible and can ship independently. Each
+mutation takes the same SQLite writer lock. Archive restore preserves the
+rows that were present when the copy committed.
+
+The promotion checks include large-history write latency during a move,
+compaction interrupted by new runtime activity, exact archive replay after
+restart, and archived history in analytics and search. See the
+[configuration reference](../reference/config.md#conversation-database-retention).
+
 ## Verification
 
 Before editing, route the intended paths with `gate:for`. Use the changed
@@ -1127,7 +1249,7 @@ against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
-Hosted CI splits that work: `fast-checks-plan` selects once, zero to four planned
+Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
 the fixed invariants plus browser/performance smoke and the UI bundle budget.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
@@ -1312,3 +1434,28 @@ npm run docs:pages:build
 ```
 
 The generated `dist-pages/` directory is disposable and should not be edited by hand.
+
+### UI component catalog
+
+Run `npm run dev:ui -- --host 127.0.0.1 --port 4178 --strictPort` and open
+`/component-catalog.html` on that development server. The catalog lists UI
+source files in Station and its UI packages, including files that still
+need a story or coverage through a composed example. The first stories use
+the shared button, disclosure, and loading, empty, and error primitives.
+The control stories also exercise action overflow, editable and disabled
+switches, icon buttons, and settings provenance. Use the source filter and **Unmapped only** to check coverage.
+
+Open **Inbox Task rows** in the catalog to compare the current row with
+the proposed layout. The Inbox storyboard also has a direct entry at
+`/inbox-storyboard.html`. It uses
+Station’s Task row, status rendering, theme tokens, buttons, and swipe hook.
+Compare the shipping row anatomy and the proposed attention actions with the
+same fixtures. Toggle phone width and swipe left on a proposed row to reveal
+actions. Replies, approvals, retries, acknowledgements, and snoozes use
+temporary fixture state. They make no Station API requests.
+
+When adding a story, give it a stable section ID and list the source files
+it actually exercises in the catalog. For composed flows, use the same
+fixtures for current and proposed views. Import the production components
+and keep fixtures local. Catalog and storyboard entries run through Vite
+in development and are outside the product build inputs.

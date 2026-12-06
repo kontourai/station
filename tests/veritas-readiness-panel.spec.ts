@@ -1,9 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
-import {
-  dismissSetupLauncher,
-  seedOrchestrationRoutes,
-} from './helpers/orchestration';
+import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Seed the sibling config-detection endpoints (Flow + Trust) as
 // not-configured so the code layout's other panes read a deterministic state,
@@ -129,7 +126,6 @@ test.describe('Veritas readiness panel in the coding layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openReadinessTab(page);
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
@@ -180,7 +176,6 @@ test.describe('Veritas readiness panel in the coding layout', () => {
     });
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openReadinessTab(page);
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
@@ -224,7 +219,6 @@ test.describe('Veritas readiness panel in the coding layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openReadinessTab(page);
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
@@ -251,7 +245,6 @@ test.describe('Veritas readiness panel in the coding layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openReadinessTab(page);
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });

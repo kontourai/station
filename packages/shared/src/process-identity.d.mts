@@ -76,6 +76,7 @@ export type ProcessIdentityAsyncDependencies = Omit<
   ProcessIdentityDependencies,
   'exec'
 > & {
+  readFile?: (path: string, encoding: 'utf8') => string | Promise<string>;
   /** callback-execFile-shaped async seam. */
   exec?: (
     file: string,

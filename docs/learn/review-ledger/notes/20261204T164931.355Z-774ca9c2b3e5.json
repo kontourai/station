@@ -1,0 +1,9 @@
+{
+  "revision": "b16cc7d8c8420543e645d42298defed42d2631ca",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed the same-origin access-request paragraph: the numeric-suffix sentence now says Station may suffix a reserved or in-use name when it accepts the request or at exchange, matching requestAccess returning the accepted deviceName in its 202 and the exchange-time uniqueness check. Approval still addresses the request ID. No other claim in the page changed.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the glossary for any claim about device naming, numeric suffixes or when a pairing name is assigned; it makes none that the connect.md sentence change affects. Its Connect and pairing entries remain accurate.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

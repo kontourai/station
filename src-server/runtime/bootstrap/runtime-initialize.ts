@@ -59,6 +59,8 @@ import {
   registerSkillRegistryProvider,
 } from '../../providers/registries/registry.js';
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
+import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
 import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
@@ -197,8 +199,6 @@ export interface InitializeRuntimeDeps {
   resolveProjectToolServers?: (
     input: import('@kontourai/station-contracts/provider').ProviderSessionStartInput,
   ) => Promise<readonly string[]>;
-  /** `station-orchestration-instructions` Feature Preview, read per Session start. */
-  stationInstructionsEnabled?: () => boolean;
   /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
@@ -214,6 +214,7 @@ export interface InitializeRuntimeDeps {
     | import('../mcp/station-control-caller.js').StationControlCallerRecordResolver
     | undefined;
   attachedSessionSources?: AttachedSessionSource[];
+  externalSessionHistoryPreview?: FeaturePreviewSelector;
   port: number;
   host?: string;
   logger: Logger;
@@ -339,7 +340,10 @@ export interface InitializeRuntimeDeps {
   copilotSdkAdapter: CopilotSdkAdapter;
   ollamaAdapter: OllamaAdapter;
   createVoltAgentInstance: (slug: string) => Promise<Agent>;
-  configureRoutes: (app: any) => void;
+  configureRoutes: (
+    app: any,
+    externalSessionHistory?: ExternalSessionHistoryRouteDeps,
+  ) => void;
   captureAgentConfigurationRevisions?: () => {
     provider: number;
     appConfig: number;
@@ -417,6 +421,9 @@ export function initializeRuntimeBackgroundTasks(
       const registry = await loadOrCreateAgentRegistry(configLoader as any);
       return new Set(registry.engineConnections.map(({ id }) => String(id)));
     },
+    loadACPSwitchOn: async () =>
+      (await configLoader.loadAppConfig()).agentConnections?.acp?.enabled !==
+      false,
     acpBridge,
     logger,
     onReady: onACPConnectionsReady,
@@ -677,7 +684,6 @@ export async function initializeRuntime(
   const resolveSessionAgent = createSessionAgentResolver({
     validateProjectTools: deps.validateProjectTools,
     resolveProjectToolServers: deps.resolveProjectToolServers,
-    stationInstructionsEnabled: deps.stationInstructionsEnabled,
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,
@@ -871,6 +877,13 @@ export async function initializeRuntime(
       configLoader.getProjectHomeDir(),
       storageAdapter,
     ),
+    readProjectParallelWriterPolicy: async (slug) => {
+      const policies = (await configLoader.loadAppConfig())
+        .projectParallelWriterPolicies;
+      return policies && Object.hasOwn(policies, slug)
+        ? policies[slug]
+        : undefined;
+    },
     // #2144 slice 2. Loaded per call, not captured: the operator's edit to
     // this Station's default applies to the next chat, not the next restart.
     resolveStationDefaultWorkspaceIsolation: async () =>
@@ -928,6 +941,15 @@ export async function initializeRuntime(
     // `resolveSessionAgent` above, applies to every provider — not gated by
     // `sessionDeliveryChannels`/`ENGINE_CAPABILITY_MATRICES`.
     loadAgentExecutionConfig: composeAgentExecutionConfigLoader(configLoader),
+    // What a session on an engine connection would be given, from the same
+    // saved settings its environment is built from: the active saved account
+    // (the registry the resolver reads) and, for the default account, the
+    // namespace it runs in. Read per call, never captured.
+    readCredentialSelection: async (connectionId) =>
+      selectCredentialFromSettings(
+        connectionId,
+        (await configLoader.loadAppConfig()).agentConnections?.[connectionId],
+      ),
     monitoringEmitter,
     // archive#4080: the interrupted-turn consumer's ONLY use of this
     // map is the narrow `InterruptedTurnMemoryAdapter` seam — see
@@ -979,6 +1001,7 @@ export async function initializeRuntime(
   const attachedProjectResourceResolver = new ProjectResourceResolver({
     homeDir: configLoader.getProjectHomeDir(),
   });
+  const archivePreview = deps.externalSessionHistoryPreview;
   const attachedSessionFollowService = new AttachedSessionFollowService({
     sources: deps.attachedSessionSources ?? [],
     adapterRegistry: publicAdapterRegistry,
@@ -1288,7 +1311,12 @@ export async function initializeRuntime(
       routes,
       middlewares,
     }: Parameters<NonNullable<HonoServerConfig['configureFullApp']>>[0]) => {
-      configureRoutes(app);
+      configureRoutes(
+        app,
+        archivePreview
+          ? { follow: attachedSessionFollowService, preview: archivePreview }
+          : undefined,
+      );
       middlewares.landingPage();
       routes.agents();
       routes.workflows();
@@ -1440,13 +1468,8 @@ export async function initializeRuntime(
     browserOrigins: stationOriginPolicy({ port, host }),
     audit: (record) => logger.warn('Voice authentication denied', record),
   });
-  // Defer Claude-transcript follow so the first event-loop turns can answer
-  // identity/readiness probes. Immediate start() + bulk INSERT OR IGNORE of
-  // large attached histories was wedging launchd health checks (port bound,
-  // HTTP hung). Follow still runs; first poll is delayed slightly.
-  setTimeout(() => {
-    attachedSessionFollowService.start();
-  }, 2_500).unref?.();
+  // Keep external history scans off the initial readiness path (archive#1997).
+  attachedSessionFollowService.start(5_000);
   logger.info('Voice WebSocket listening', { port: port + 2 });
   logger.debug('Station Runtime initialized', { port });
 

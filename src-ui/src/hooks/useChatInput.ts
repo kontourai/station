@@ -607,8 +607,15 @@ export function useChatInput({
         ambientContext?: string;
         /** Hold this as a follow-up even when the engine can steer. */
         queueOnBusy?: boolean;
+        requireSteer?: boolean;
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
+        /** Called once the send has settled: whether Station admitted it. */
+        onSent?: (admitted: boolean) => void;
+        /** What became of this send at the server: see `useSendMessage`. */
+        onAdmission?: (
+          status: 'accepted' | 'not-invoked' | 'indeterminate',
+        ) => void;
       },
     ) => {
       if (!sessionId || !agentSlug) return;
@@ -725,11 +732,13 @@ export function useChatInput({
               }
             : {}),
           ...(options?.queueOnBusy ? { queueOnBusy: true } : {}),
+          ...(options?.requireSteer ? { requireSteer: true } : {}),
           ...(options?.queueOnBusy && options.queueFilesOnBusy
             ? { queueFilesOnBusy: true }
             : {}),
           connection,
           onDurable: handOffDraft,
+          ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its
@@ -759,6 +768,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          options?.onSent?.(sent === true);
           return;
         }
         pendingDraftRef.current = null;
@@ -766,6 +776,9 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       }
+      // Whether Station admitted the send: one kept in the outbox for its
+      // delivery lookup, or refused, was not.
+      options?.onSent?.(sent === true);
     },
     [
       sessionId,

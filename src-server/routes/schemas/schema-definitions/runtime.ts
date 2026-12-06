@@ -72,6 +72,15 @@ export const acpConnectionSchema = z.object({
     .optional(),
 });
 
+/**
+ * An edit of one ACP connection: any of its own fields, and the settings it
+ * keeps beside them. Only `config.defaultModel` is a setting of an ACP
+ * connection; any other key in `config` is dropped, not saved.
+ */
+export const acpConnectionUpdateSchema = acpConnectionSchema.partial().extend({
+  config: z.object({ defaultModel: z.string().max(512).optional() }).optional(),
+});
+
 const acpProviderIdSchema = z.string().min(1).max(128);
 const acpHeaderNameSchema = z
   .string()

@@ -1,0 +1,7 @@
+{
+  "revision": "2fd5002eabc1806636784e54a617e531a267e2ef",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked desktop Hide chats and Show chats against ChatDockInboxPanel and useExitTransition. The close now preserves the active normal or folded flex geometry at animation start and returns its space before detach; the pressed state, reopen, and Reduced Motion contracts are unchanged. The browser regression fails on the old 345.59 px first width, passes at 300 px and observes a nonzero intermediate width; the production-asset probe preserves draft text and checks the emulated fold and OS Reduced Motion. No new documented interaction or physical foldable claim.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Edited for slice 1.10b: the installer review is no longer conditional on a preview; the Add engine journey it describes is unchanged.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

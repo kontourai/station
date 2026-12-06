@@ -4,7 +4,6 @@ import { test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
-  dismissSetupLauncher,
   installMockOrchestrationSse,
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -19,7 +18,7 @@ import { dragDockTo } from './helpers/region-placement';
  *   slide under the status chip once the title had shrunk to nothing.
  * - A31: the 36px strip of a collapsed side region holds only what fits in
  *   it; the chat title, avatar and × used to run out of it over the page.
- * - The Coding bar’s "Chat list" crumb is never the one that truncates.
+ * - The Coding bar’s "Chats" crumb is never the one that truncates.
  * - A32: a rail item's tooltip follows the pointer and the keyboard, not
  *   focus that a mouse-driven close hands back to the item.
  *
@@ -116,7 +115,6 @@ function overlappingPairs(items: { name: string; box: Box }[]): string[] {
 
 async function openDockOnRight(page: Page) {
   await page.goto('/projects/dev?chat=conv-1&dock=open');
-  await dismissSetupLauncher(page);
   const dock = page.locator('#chat-dock');
   await expect(dock).toBeVisible({ timeout: 20_000 });
   await expect(dock.locator('.chat-dock__active-identity-title')).toHaveText(
@@ -268,7 +266,6 @@ test.describe('Coding bar and rail (#4401)', () => {
   test.beforeEach(async ({ page }) => {
     await seed(page);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await expect(page.locator('#chat-workspace-pane')).toBeVisible({
       timeout: 20_000,
     });
@@ -281,7 +278,7 @@ test.describe('Coding bar and rail (#4401)', () => {
       await page.setViewportSize({ width, height: 900 });
       const crumbs = page.getByRole('list', { name: 'Breadcrumb' });
       const inbox = crumbs.getByRole('button', {
-        name: 'Chat list',
+        name: 'Chats',
         exact: true,
       });
       await expect(inbox).toBeVisible();

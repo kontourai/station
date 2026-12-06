@@ -1,0 +1,9 @@
+{
+  "revision": "ff452d43eee303992f6821e8baef104cbd551018",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Connections row: connect-modal still covers the same journeys; only the shared openStationsDialog helper now waits for the dialog named Stations, and the cleared-storage test waits for the chip first.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-modal.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the connect-modal row: its coverage (manual connection consent, keyboard access, saved hosts) is unchanged by the helper's wait for the named Stations dialog.","inputs":["docs/testing/browser-smoke.md","tests/connect-modal.spec.ts"]}
+  ]
+}

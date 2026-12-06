@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIVE_RETIRED_USER_TERMS,
   BANNED_WORD_PATTERN,
+  listShellDestinationFiles,
   maskExpressions,
   RETIRED_NOUN_PATTERN,
   RETIRED_PRODUCT_NOUN_PATTERN,
@@ -10,6 +12,7 @@ import {
   SCAN_ROOTS,
   scanCopySourceContent,
   scanFileContent,
+  scanShellDestinationNames,
   stripComments,
 } from '../noun-consistency-gate.mjs';
 
@@ -21,6 +24,47 @@ describe('noun-consistency-gate', () => {
     it('covers the src-ui tree and the SDK component tree', () => {
       expect(SCAN_ROOTS).toContain('src-ui/src');
       expect(SCAN_ROOTS).toContain('packages/sdk/src/components');
+    });
+
+    it("covers the Connect package's copy owners", () => {
+      expect(SCAN_ROOTS).toContain('packages/connect/src/react');
+    });
+  });
+
+  // The Connect package renders the pairing and access dialogs; its copy
+  // follows the same vocabulary as the Station menu.
+  describe('the Connect package copy', () => {
+    const file = 'packages/connect/src/react/DevicePairingPanel.tsx';
+
+    it('flags the retired phrase in a visible sentence, as a JSX line and as a string', () => {
+      expect(
+        scanFileContent(file, '<p>This code cannot pair this device.</p>'),
+      ).toHaveLength(1);
+      expect(
+        scanFileContent(
+          file,
+          "const note = 'This code grants peer Station access and cannot pair this device.';",
+        ),
+      ).toHaveLength(1);
+      expect(
+        scanFileContent(file, '<Button>Pair another device</Button>'),
+      ).toHaveLength(1);
+    });
+
+    it('accepts the new words, and the API and identifier terms that keep "pair"', () => {
+      for (const source of [
+        '<p>This code cannot connect this device.</p>',
+        "const note = 'Use Connect a Station to request peer access.';",
+        // Identifiers and routes are API vocabulary, not copy.
+        'await pairDevice(code);',
+        "const path = '/api/pairing/devices';",
+        "await fetch('/api/pairing/devices', { method: 'POST' });",
+      ])
+        expect(scanFileContent(file, source), source).toEqual([]);
+    });
+
+    it("has no retired phrase in the dialog's real source", () => {
+      expect(scanFileContent(file, readFileSync(file, 'utf8'))).toEqual([]);
     });
   });
   describe('BANNED_WORD_PATTERN', () => {
@@ -151,6 +195,43 @@ describe('noun-consistency-gate', () => {
       const findings = scanFileContent('Example.tsx', source);
       expect(findings).toHaveLength(1);
       expect(findings[0].snippet).toBe('No runtime connections');
+    });
+
+    // JSX handed to a component as an attribute (`listIntro={<div>…</div>}`)
+    // is copy like any other child. The whole outer tag used to match as one
+    // span, so the text inside it was never read.
+    it('flags a banned word in text inside JSX passed as an attribute', () => {
+      const source = `
+        export function Example() {
+          return (
+            <Page
+              listIntro={
+                <div>
+                  <p>Your playbooks live here.</p>
+                </div>
+              }
+            >
+              Runtime list
+            </Page>
+          );
+        }
+      `;
+      const findings = scanFileContent('Example.tsx', source);
+      expect(findings.map((finding) => finding.snippet).sort()).toEqual([
+        'Runtime list',
+        'Your playbooks live here.',
+      ]);
+      expect(
+        findings.find((finding) => finding.snippet.includes('playbooks'))?.line,
+      ).toBe(7);
+    });
+
+    it('passes clean text inside JSX passed as an attribute', () => {
+      const source =
+        'export function Example() {\n' +
+        '  return <Page listIntro={<p>Your skills live here.</p>}>Agents</Page>;\n' +
+        '}\n';
+      expect(scanFileContent('Example.tsx', source)).toHaveLength(0);
     });
 
     // Review L: user-facing copy also travels as object-literal fields, and
@@ -394,6 +475,78 @@ describe('noun-consistency-gate', () => {
     });
   });
 
+  // Registry, Plugins and Connections are not destinations any more: the quiet
+  // sidebar and the Customize page are the only shell. The phrase rules catch
+  // copy that sends a reader there; this catches the shell naming something
+  // with the bare word.
+  describe('retired destination names in the shell', () => {
+    it('flags a destination, row, tab or button named by a retired word', () => {
+      for (const source of [
+        "const D = { id: 'x', label: () => 'Plugins' };",
+        'const D = { title: "Registry" };',
+        "const D = { name: 'Connections' };",
+        'export const V = () => <button aria-label="Connections" />;',
+        "export const V = () => <Row accessibleLabel={'Plugins'} />;",
+        'export const V = () => <span className="x">Registry</span>;',
+        'export const V = () => <span>\n  Plugins\n</span>;',
+      ])
+        expect(
+          scanShellDestinationNames(
+            'src-ui/src/components/project-sidebar/X.tsx',
+            source,
+          ),
+          source,
+        ).toHaveLength(1);
+    });
+
+    it('leaves the replacement words, ids, routes, other sentences and comments alone', () => {
+      for (const source of [
+        "const D = { id: 'registry', route: '/registry', label: () => 'Apps' };",
+        "const D = { label: () => 'Customize' };",
+        'export const V = () => <span>Reload plugins</span>;',
+        'export const V = () => <span>Plugins are packages</span>;',
+        'export const V = () => <span>Connections to this Station</span>;',
+        "// label: () => 'Plugins'\nconst x = 1;",
+        '/* <span>Registry</span> */\nconst x = 1;',
+      ])
+        expect(
+          scanShellDestinationNames(
+            'src-ui/src/components/project-sidebar/X.tsx',
+            source,
+          ),
+          source,
+        ).toEqual([]);
+    });
+
+    it('is run by the gate over the shell files it is given', () => {
+      const result = runGate({
+        files: [],
+        shellFiles: ['Shell.tsx'],
+        readFile: () => "const D = { label: () => 'Plugins' };",
+        allowlist: [],
+      });
+      expect(result.unallowlisted).toHaveLength(1);
+      expect(result.unallowlisted[0]?.file).toBe('Shell.tsx');
+    });
+
+    it('passes over the real shell: the destination registry, the sidebar and the Customize page', () => {
+      const files = listShellDestinationFiles();
+      expect(files).toEqual(
+        expect.arrayContaining([
+          'src-ui/src/app-shell/destination-registry.ts',
+          'src-ui/src/app-shell/CustomizeShell.tsx',
+          'src-ui/src/components/project-sidebar/ProjectSidebar.tsx',
+          'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+          'src-ui/src/views/customize/CustomizeLanding.tsx',
+        ]),
+      );
+      const findings = files.flatMap((file) =>
+        scanShellDestinationNames(file, readFileSync(file, 'utf8')),
+      );
+      expect(findings).toEqual([]);
+    });
+  });
+
   describe('runGate', () => {
     it('reports un-allowlisted findings and accepts exact-matched allowlist entries', () => {
       const files = ['Example.tsx'];
@@ -444,6 +597,9 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Use the built-in assistant',
       'default assistant': 'Set the default assistant',
       'credential entry': 'Remove this credential entry',
+      'Take the tour': 'Take the tour',
+      'Set up Station': 'Set up Station',
+      'Choose your AI': '1 · Choose your AI',
       'model connection': 'Add model connection',
       'Connect through': 'Connect through',
       'Pair a device': 'Pair a device',
@@ -459,6 +615,9 @@ describe('noun-consistency-gate', () => {
       'Rewind conversation': 'Rewind conversation to here?',
       'Restore workspace': 'Restore workspace?',
       'Reset agent context': 'Reset agent context',
+      'Connections as a place': 'Configure in Connections',
+      'Registry as a place': 'Browse Registry Skills',
+      'Plugins as a place': 'Open in Plugins',
       'Settle conversation': 'Settle conversation',
       'Dismiss from inbox': 'Dismiss from inbox',
       'Hide from inbox': 'Hide from inbox',
@@ -466,7 +625,7 @@ describe('noun-consistency-gate', () => {
       'Discard unsent draft': 'Discard unsent draft',
       Unsnooze: 'Unsnooze',
       'Show inbox': 'Show inbox',
-      'Show chats': 'Show chats',
+      'Chat list': 'Chat list',
       'Inbox chats': 'Inbox chats',
     };
     // Plural and lowercase forms of the same terms.
@@ -477,6 +636,9 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Built-in Assistants',
       'default assistant': 'two default assistants',
       'credential entry': 'Credential entries',
+      'Take the tour': 'then take the tour again',
+      'Set up Station': 'Set up Station now',
+      'Choose your AI': '2 · choose your ai',
       'model connection': 'Open model connections',
       'Connect through': 'connect through a proxy',
       'Pair a device': 'choose Pair phone',
@@ -492,6 +654,9 @@ describe('noun-consistency-gate', () => {
       'Rewind conversation': 'rewind conversation',
       'Restore workspace': 'restore workspace',
       'Reset agent context': 'reset agent context',
+      'Connections as a place': 'Open Connections › Models, then retry',
+      'Registry as a place': 'Install one from the Registry › Integrations tab',
+      'Plugins as a place': 'Review its request under plugins.',
       'Settle conversation': 'settle conversations',
       'Dismiss from inbox': 'dismiss from the inbox',
       'Hide from inbox': 'hide from the inbox',
@@ -499,11 +664,19 @@ describe('noun-consistency-gate', () => {
       'Discard unsent draft': 'discard unsent drafts',
       Unsnooze: 'Unsnoozing…',
       'Show inbox': 'Hide inbox, 2 need you',
-      'Show chats': 'Hide chats, 2 working',
+      'Chat list': 'Hide chat list, 2 working',
       'Inbox chats': 'inbox chats',
     };
     /** Retired by a slice that removed every use, so enforced now. */
     const ACTIVE = [
+      'Take the tour',
+      'Set up Station',
+      'Choose your AI',
+      'model connection',
+      'Pair a device',
+      'Connections as a place',
+      'Registry as a place',
+      'Plugins as a place',
       'Settle conversation',
       'Dismiss from inbox',
       'Hide from inbox',
@@ -511,7 +684,7 @@ describe('noun-consistency-gate', () => {
       'Discard unsent draft',
       'Unsnooze',
       'Show inbox',
-      'Show chats',
+      'Chat list',
       'Inbox chats',
     ];
 
@@ -521,7 +694,7 @@ describe('noun-consistency-gate', () => {
       );
     });
 
-    it('keeps every other entry pending until the copy lanes merge', () => {
+    it('keeps every entry pending until the copy lanes merge, except those already enforced', () => {
       // Flip-on is deleting `pending`; when that happens this expectation
       // changes with it, deliberately.
       expect(ACTIVE_RETIRED_USER_TERMS.map(({ term }) => term)).toEqual(ACTIVE);
@@ -579,6 +752,8 @@ describe('noun-consistency-gate', () => {
         'Pair your phone',
         'Pair phone',
         'Pair devices',
+        'Connect another device',
+        'Approve another device',
       ]) {
         expect(
           scanFileContent('Pair.tsx', `<p>${text}</p>`, enabled),
@@ -610,6 +785,8 @@ describe('noun-consistency-gate', () => {
         '<p>Repair a device</p>',
         '<p>Add a view</p>',
         '<p>Files</p>',
+        '<p>Show chats</p>',
+        '<p>Hide chats, 2 working</p>',
         '<p>Usage</p>',
         '<p>Work</p>',
         '<p>Setup</p>',
@@ -618,6 +795,19 @@ describe('noun-consistency-gate', () => {
         '<p>Rewind chat to here</p>',
         '<p>Restore files to here</p>',
         '<p>Start fresh context</p>',
+        '<p>Open Customize</p>',
+        '<p>Configure in Customize</p>',
+        '<p>Open Customize › Providers, then retry</p>',
+        // The Station menu keeps its Connections label until Phase 2.
+        '<p>Connections</p>',
+        // Registry and Plugins are retired only as places: technical
+        // registries and the developer word stay.
+        '<p>Browse skills</p>',
+        '<p>Open in Apps</p>',
+        '<p>Registry URL</p>',
+        '<p>Install it from the npm registry.</p>',
+        '<p>Reload plugins</p>',
+        '<p>Plugins can declare settings.</p>',
         '<p>Mark done</p>',
         '<p>Reopen</p>',
         '<p>Wake now</p>',

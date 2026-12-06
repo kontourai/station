@@ -84,6 +84,43 @@ test('history loads on demand and lets the person select a previous version', as
   ).toBe('https://github.com/kontourai/station/releases/tag/v0.1.10');
 });
 
+test('separate histories keep Nightly notes scoped and include shared releases in both', async () => {
+  const app = 'desktop-v0.2.0-nightly.20261129.1';
+  const server = 'v0.2.0-nightly.2026112901';
+  const shared = 'v0.2.0';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json([
+        release(app, '- Windows startup recovery'),
+        release(server, '- Server restart handling'),
+        release(shared, '- Stable changes'),
+      ]),
+    ),
+  );
+  mount(
+    <>
+      <ReleaseHistory kind="app" />
+      <ReleaseHistory kind="server" />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'App releases' }));
+  expect(await screen.findByText('Windows startup recovery')).toBeTruthy();
+  expect(
+    screen.queryByRole('option', { name: `Station ${server}` }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('option', { name: `Station ${shared}` }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'App releases' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Server releases' }));
+  expect(await screen.findByText('Server restart handling')).toBeTruthy();
+  expect(screen.queryByRole('option', { name: `Station ${app}` })).toBeNull();
+  expect(
+    screen.getByRole('option', { name: `Station ${shared}` }),
+  ).toBeTruthy();
+});
+
 test('an unavailable GitHub read retains updater notes and can be retried', async () => {
   const fetcher = vi
     .fn()

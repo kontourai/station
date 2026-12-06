@@ -12,12 +12,12 @@ import {
   useAutomationSources,
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
+import { StatusChip } from '../../components/StatusChip';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 
@@ -160,10 +160,9 @@ function EpisodeRow({
         {ruleName} · episode {episode.episodeId} · {episode.attemptCount}/
         {episode.maxAttempts} attempts
       </span>
-      <StatusBadge
-        status={episode.state}
-        tone={episode.state === 'open' ? 'neutral' : 'caution'}
-      />
+      <StatusChip tone={episode.state === 'open' ? 'neutral' : 'caution'}>
+        {episode.state}
+      </StatusChip>
       {episode.startFailed ? (
         <span className="automations__note" role="status">
           {startFailedNote(episode, rule, mayAct)}
@@ -229,16 +228,13 @@ export function AutomationsSection() {
                   <span>
                     {source.name} · {source.repository}
                   </span>
-                  <StatusBadge
-                    status={
-                      source.revokedAt
-                        ? 'revoked'
-                        : source.enabled
-                          ? 'enabled'
-                          : 'disabled'
-                    }
-                    tone={source.enabled ? 'positive' : 'neutral'}
-                  />
+                  <StatusChip tone={source.enabled ? 'positive' : 'neutral'}>
+                    {source.revokedAt
+                      ? 'revoked'
+                      : source.enabled
+                        ? 'enabled'
+                        : 'disabled'}
+                  </StatusChip>
                 </li>
               )}
             />
@@ -254,10 +250,11 @@ export function AutomationsSection() {
                     {rule.name} · {rule.action.kind}
                     {rulePosture(rule) ? ` · ${rulePosture(rule)}` : ''}
                   </span>
-                  <StatusBadge
-                    status={rule.mode}
+                  <StatusChip
                     tone={rule.mode === 'live' ? 'positive' : 'neutral'}
-                  />
+                  >
+                    {rule.mode}
+                  </StatusChip>
                 </li>
               )}
             />
@@ -293,14 +290,7 @@ export function AutomationsSection() {
               render={(delivery) => (
                 <li key={delivery.deliveryKey} className="automations__item">
                   <span>{delivery.semanticKey}</span>
-                  <StatusBadge
-                    status={
-                      delivery.reason
-                        ? `${delivery.outcome} · ${delivery.reason}`
-                        : delivery.outcome === 'stopped'
-                          ? 'stopped by a person'
-                          : delivery.outcome
-                    }
+                  <StatusChip
                     tone={
                       delivery.outcome === 'started'
                         ? 'positive'
@@ -311,7 +301,13 @@ export function AutomationsSection() {
                             ? 'caution'
                             : 'neutral'
                     }
-                  />
+                  >
+                    {delivery.reason
+                      ? `${delivery.outcome} · ${delivery.reason}`
+                      : delivery.outcome === 'stopped'
+                        ? 'stopped by a person'
+                        : delivery.outcome}
+                  </StatusChip>
                 </li>
               )}
             />

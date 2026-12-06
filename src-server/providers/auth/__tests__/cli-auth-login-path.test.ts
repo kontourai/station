@@ -357,3 +357,72 @@ describe('runCliCommand connection env overlay', () => {
     expect(env.TMPDIR).not.toBe('/elsewhere');
   });
 });
+
+describe('detect-only readiness on a POSIX host', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    platformMock.mockReturnValue('darwin');
+    existsSyncMock.mockReset().mockImplementation(() => false);
+    execFileMock.mockReset();
+    vi.unstubAllEnvs();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // The login-shell capture is a child process on POSIX only, so a host that
+  // does not mock the platform cannot show this regression.
+  test('a turned-off engine is found by its absolute path and by the process PATH without starting a login shell', async () => {
+    vi.stubEnv('PATH', '/usr/bin');
+    resolveLoginPathWith('/opt/nix/bin');
+    existsSyncMock.mockImplementation(
+      (candidate) =>
+        candidate === '/opt/engines/agent' || candidate === '/usr/bin/agent',
+    );
+    const { buildCliRuntimePrerequisites } = await import('../cli-auth.js');
+    const read = (command: string) =>
+      buildCliRuntimePrerequisites({
+        command,
+        displayName: 'Agent',
+        versionArgs: ['--version'],
+        installStep: 'Install it.',
+        authStep: 'Sign in.',
+        detectOnly: true,
+      });
+
+    const absolute = await read('/opt/engines/agent');
+    const relative = await read('agent');
+    for (const rows of [absolute, relative])
+      expect(rows.find((row) => row.id.endsWith('-cli'))?.status).toBe(
+        'installed',
+      );
+    expect(execFileMock).not.toHaveBeenCalled();
+  });
+
+  test('a detect-only read never reaches a program found only through the login shell, and a full read still starts the capture', async () => {
+    vi.stubEnv('PATH', '/usr/bin');
+    resolveLoginPathWith('/opt/nix/bin');
+    existsSyncMock.mockImplementation(
+      (candidate) => candidate === '/opt/nix/bin/agent',
+    );
+    const { buildCliRuntimePrerequisites } = await import('../cli-auth.js');
+    const input = {
+      command: 'agent',
+      displayName: 'Agent',
+      versionArgs: ['--version'],
+      installStep: 'Install it.',
+      authStep: 'Sign in.',
+    };
+
+    const detected = await buildCliRuntimePrerequisites({
+      ...input,
+      detectOnly: true,
+    });
+    expect(detected[0]?.status).toBe('missing');
+    expect(execFileMock).not.toHaveBeenCalled();
+
+    await buildCliRuntimePrerequisites(input);
+    expect(execFileMock).toHaveBeenCalled();
+  });
+});

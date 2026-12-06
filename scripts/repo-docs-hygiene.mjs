@@ -24,7 +24,7 @@ const GRANDFATHER_FILE = 'scripts/docs-hygiene-grandfather.json';
 export function trackedDocs() {
   return execFileSyncBounded(
     'git',
-    ['ls-files', '--', 'docs/*.md', 'docs/*.mdx', 'docs/*.jsonl'],
+    ['ls-files', '--', 'README.md', 'docs/*.md', 'docs/*.mdx', 'docs/*.jsonl'],
     {
       cwd: repoRoot,
       encoding: 'utf8',
@@ -131,17 +131,43 @@ export function evaluate({ byFile, grandfathered }) {
   return { failures, stale };
 }
 
+const PROVIDER = `(?:the provider|(?:your |its )?provider|Anthropic|OpenAI|Google|GitHub|Meta|xAI|Cursor|Microsoft|Amazon|AWS)`;
+const PROVIDER_POSSESSIVE = `(?:${PROVIDER}['’]s|provider)`;
+const TERMS_CLAIM = new RegExp(
+  String.raw`(?:\b(?:is|are|works?)|['’]s)\s+(?:within\s+${PROVIDER_POSSESSIVE}\s+(?:(?:service|usage|API)\s+)?terms\b|within\s+(?:the\s+)?terms\s+(?:of\s+service\s+)?(?:of|for)\s+${PROVIDER}\b|allowed\s+by\s+${PROVIDER}\b)`,
+  'giu',
+);
+
+export function providerTermsFindings(
+  files,
+  read = (file) => readFileSync(resolve(repoRoot, file), 'utf8'),
+) {
+  return files.flatMap((file) => {
+    if (!/\.mdx?$/.test(file)) return [];
+    const text = read(file);
+    return Array.from(text.matchAll(TERMS_CLAIM), (match) => {
+      const line = text.slice(0, match.index).split('\n').length;
+      return `${file}:${line}: provider terms claim: ${match[0].replace(/\s+/g, ' ')}`;
+    });
+  });
+}
+
 export function main() {
   const grandfathered = JSON.parse(
     readFileSync(resolve(repoRoot, GRANDFATHER_FILE), 'utf8'),
   );
-  const byFile = findingsFor(trackedDocs());
+  const docs = trackedDocs();
+  const byFile = findingsFor(docs.filter((file) => file.startsWith('docs/')));
+  const terms = providerTermsFindings(docs);
   const { failures, stale } = evaluate({ byFile, grandfathered });
-  if (failures.length === 0 && stale.length === 0) {
+  if (failures.length === 0 && stale.length === 0 && terms.length === 0) {
     console.log(
       `Repo docs hygiene passed: ${byFile.size} allowlisted file(s), no new findings.`,
     );
     return 0;
+  }
+  if (terms.length > 0) {
+    console.error(`FAIL: provider terms claims in docs:\n${terms.join('\n')}`);
   }
   if (failures.length > 0) {
     console.error(

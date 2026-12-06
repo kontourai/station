@@ -10,11 +10,23 @@ import {
 import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
+import * as cancellationFence from '../cancellation-fence.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
 const makeTempDir = trackTempDirs();
+
+// Pass-through spy: every read keeps the real facts, and a test can see which
+// Sessions were asked for.
+vi.mock('../cancellation-fence.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../cancellation-fence.js')>();
+  return {
+    ...actual,
+    readCascadeSessionFacts: vi.fn(actual.readCascadeSessionFacts),
+  };
+});
 
 test('owned child activity follows its turn lifecycle across summary reads and reopen', async () => {
   const path = join(makeTempDir('owned-child-activity-'), 'events.sqlite');
@@ -48,6 +60,13 @@ test('owned child activity follows its turn lifecycle across summary reads and r
   try {
     service.initialize();
     await awaitSessionRecoveryCompleted(service);
+    const ownership = {
+      delegation: {
+        parentSessionId: 'parent',
+        parentConversationId: 'parent',
+      },
+      stationDelegationProvenance: 'caller-derived',
+    };
     for (const id of ['parent', 'child']) {
       store.appendEvent({
         eventId: `${id}-started`,
@@ -56,22 +75,42 @@ test('owned child activity follows its turn lifecycle across summary reads and r
         method: 'session.started',
         sessionId: id,
         createdAt: '2026-01-01T00:00:00.000Z',
-        metadata:
-          id === 'child'
-            ? {
-                delegation: {
-                  parentSessionId: 'parent',
-                  parentConversationId: 'parent',
-                },
-                stationDelegationProvenance: 'caller-derived',
-              }
-            : {},
+        metadata: id === 'child' ? ownership : {},
       });
       service.seedSessionRecord({
         threadId: id,
         provider: 'acp',
-        status: 'running',
+        status: id === 'child' ? 'ready' : 'running',
       });
+      if (id === 'child') {
+        expect(await readParent()).toEqual(
+          Array(3).fill({ lifecycle: 'idle', children: 0 }),
+        );
+        store.reserveOwnershipStart('unmaterialized-child', ownership);
+        expect(await readParent()).toEqual(
+          Array(3).fill({ lifecycle: 'idle', children: 0 }),
+        );
+        expect(
+          store.ownedSessionActivities(['parent'], 'retention').get('parent')
+            ?.runningChildCount,
+        ).toBe(2);
+        const start = store
+          .sessionTurnBoundaryAuthority()
+          .claimSessionStart(
+            'unmaterialized-child',
+            '2026-01-01T00:00:02.000Z',
+          );
+        if (start.kind !== 'owner') throw new Error('Expected start owner');
+        expect(await readParent()).toEqual(
+          Array(3).fill({ lifecycle: 'running', children: 1 }),
+        );
+        expect(start.claim.notInvoked()).toEqual({ kind: 'applied' });
+        service.seedSessionRecord({
+          threadId: id,
+          provider: 'acp',
+          status: 'running',
+        });
+      }
       store.appendEvent({
         eventId: `${id}-turn`,
         provider: 'acp',
@@ -104,9 +143,16 @@ test('owned child activity follows its turn lifecycle across summary reads and r
       turnId: 'next-turn',
       createdAt: '2026-01-01T00:00:03.000Z',
     });
+    const readFacts = vi.mocked(cancellationFence.readCascadeSessionFacts);
+    readFacts.mockClear();
     expect(await readParent()).toEqual(
       Array(3).fill({ lifecycle: 'running', children: 1 }),
     );
+    // #4992: owned work reads cascade facts for the children it counts, never
+    // for the listed root (each fact read scans that Session's events).
+    const requested = readFacts.mock.calls.map(([, ids]) => [...ids]);
+    expect(requested.some((ids) => ids.includes('child'))).toBe(true);
+    expect(requested.filter((ids) => ids.includes('parent'))).toEqual([]);
     store.appendEvent({
       eventId: 'child-stale-done',
       provider: 'acp',

@@ -22,7 +22,8 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
-import { agentMessageInput } from './agent-message-frame.js';
+import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/workspace-isolation';
+import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
   type ConversationMessage,
   isStationRestartContinuationTurn,
@@ -1050,13 +1051,12 @@ function createRuntimeMessageProjection(
           if (steerParts.length > 0) {
             pushMessage('user', steerParts, 'steer');
             userRowSender = undefined;
-            if (ev.steerInterruptedRun) {
-              const steerRow = messages[messages.length - 1]!;
-              steerRow.metadata = {
-                ...steerRow.metadata,
-                steerInterruptedRun: true,
-              };
-            }
+            const steerRow = messages[messages.length - 1]!;
+            steerRow.metadata = {
+              ...steerRow.metadata,
+              steer: true,
+              ...(ev.steerInterruptedRun ? { steerInterruptedRun: true } : {}),
+            };
           }
           break;
         }
@@ -1133,6 +1133,11 @@ function createRuntimeMessageProjection(
           if (isStationMemoryContinuationTurn(ev)) {
             const row = messages[messages.length - 1]!;
             row.metadata = { ...row.metadata, stationMemoryContinuation: true };
+          }
+          const origin = stationTurnOrigin(ev);
+          if (origin) {
+            const row = messages[messages.length - 1]!;
+            row.metadata = { ...row.metadata, stationOrigin: origin };
           }
           if (isStationRestartContinuationTurn(ev)) {
             const row = messages[messages.length - 1]!;
@@ -1837,7 +1842,10 @@ function createRuntimeMessageProjection(
         // A late one names no turns it hid; its marker is all there is.
         const late = sessionRewoundLateMarker(ev);
         if (late) holdOrPushMarker(ev, late);
-        if (ev.code === TURN_COMPLETED_AFTER_INTERRUPTION_CODE)
+        if (
+          ev.code === TURN_COMPLETED_AFTER_INTERRUPTION_CODE ||
+          ev.code === PARALLEL_WRITER_WARNING_CODE
+        )
           holdOrPushMarker(ev, {
             betweenTurns: ev.message,
             duringTurn: ev.message,

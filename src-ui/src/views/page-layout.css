@@ -229,6 +229,83 @@
   font-size: 0.75rem;
 }
 
+/* A row's facts line: short facts that share a line and stack on a phone. */
+.page-row__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-4);
+  margin-block-end: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+.page-row__fact-label {
+  color: var(--k-text-muted);
+}
+
+/* A row with an icon, a tag or a link keeps them on the title's line. */
+.page-row__label--rich {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+/* A linked row: the title's link is stretched over the whole row, the aside
+   sits above it, and the focus ring outlines the row, not only the words. */
+.page-row--linked {
+  position: relative;
+}
+.page-row .page-row__link {
+  color: inherit;
+  text-decoration: none;
+}
+.page-row .page-row__link:hover {
+  text-decoration: underline;
+}
+.page-row__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--k-radius-sm);
+}
+/* The global focus floor draws its ring with !important, so moving the ring
+   to the row takes !important too. */
+.page-row .page-row__link:focus-visible {
+  outline: none !important;
+}
+.page-row .page-row__link:focus-visible::after {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+.page-row--linked .page-row__aside {
+  position: relative;
+  z-index: 1;
+  /* The aside's status and empty space are decoration over the stretched link:
+     a tap there opens the row. Only a real control keeps its own pointer. */
+  pointer-events: none;
+}
+/* The control's wrapper stays click-through (on a phone it is a full-width
+   blank beside the button); only the interactive child takes the pointer. */
+.page-row--linked
+  .page-row__control
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="switch"],
+    [role="link"]
+  ) {
+  pointer-events: auto;
+}
+.page-row__chevron {
+  display: inline-flex;
+  color: var(--k-text-muted);
+}
+
 @media (max-width: 640px) {
   .page-section__header,
   .page-row {
@@ -240,6 +317,15 @@
   .page-row__aside,
   .page-row__control {
     width: 100%;
+  }
+
+  .page-row__facts {
+    flex-direction: column;
+  }
+
+  /* A phone taps the whole row and draws no chevron. */
+  .page-row__chevron {
+    display: none;
   }
 
   .page-section__actions > button,
@@ -926,4 +1012,122 @@
   .guidance-view__tabs {
     padding: 0 1rem;
   }
+}
+
+/* A panel's own switcher (`<Tabs fill>`): the Agents pane, the notification
+   panel. Equal widths across the panel, an underline for the selection,
+   one bottom rule the selected tab's underline sits on. */
+.page__tabs.page__tabs--fill {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0;
+  margin-bottom: 0;
+  overflow: visible;
+  border-bottom: 1px solid var(--k-line);
+}
+.page__tabs--fill .page__tab {
+  justify-content: center;
+  gap: var(--k-space-2);
+  min-height: var(--touch-target-min, 40px);
+  margin-bottom: -1px;
+  padding: 0 var(--k-space-2);
+  overflow: hidden;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--k-text-muted);
+  text-overflow: ellipsis;
+}
+.page__tabs--fill .page__tab:hover {
+  border-color: transparent;
+  color: var(--k-text);
+}
+.page__tabs--fill .page__tab--active,
+.page__tabs--fill .page__tab--active:hover {
+  border-bottom-color: var(--k-action);
+  background: transparent;
+  color: var(--k-text);
+}
+.page__tabs--fill .page__tab-count {
+  min-width: 20px;
+  margin-left: 0;
+  padding: 0 var(--k-space-1);
+  border-radius: 999px;
+  background: var(--k-panel-raised);
+  font-size: var(--k-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* The two columns of a Customize item's own page (a provider, a subscription,
+   an engine). They wrap on their own, so a phone gets one column in reading
+   order with no breakpoint. Details and the like sit in the aside. */
+.page-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--k-space-6);
+}
+.page-columns__main {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+.page-columns__aside {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  max-inline-size: 24rem;
+  min-width: 0;
+}
+
+/* A term and its value, one row each: the Details list of such a page. */
+.page-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+.page-facts dt {
+  color: var(--k-text-muted);
+}
+.page-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* No block margin on a column's children: the column gap is the only spacing,
+   so every card on these pages sits one rhythm apart. */
+.page-columns__main > * {
+  margin-block: 0;
+}
+
+/* The one folded section of a Customize page (Advanced, Technical detail): a
+   disclosure toggle at the page's section-title size, with its body below. */
+.page-disclosure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+.page-disclosure > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.page-disclosure > :not(.disclosure-toggle) {
+  margin-block: 0;
+}
+
+/* The reading width of a page that is one column of steps or choices (Add
+   provider, Add engine). */
+.page-measure {
+  max-inline-size: 44rem;
 }

@@ -137,6 +137,10 @@ export const MUSE_BACKGROUND_FOLLOW_UP_CLIENT_ID =
  * terminal carries the outcome (`"completed"`) while `reason` is `null`.
  * `reason` is only consulted when `terminal` is absent, so a future muse build
  * that moves the outcome there still classifies rather than defaulting.
+ *
+ * No output-limit stop maps here: muse's terminal is `completed`, `failed` or
+ * `cancelled` and carries no stop reason (its `maxTokens` stop reason belongs
+ * to the standalone `model/completed` notification, which is not a turn).
  */
 export function mapMuseFinishReason(
   terminal: string | null,

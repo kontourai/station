@@ -1,0 +1,26 @@
+/* The two selects and Save share a row and wrap whole when it is narrow. */
+.engine-runs-through__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-space-3);
+  inline-size: 100%;
+}
+.engine-runs-through__controls > div {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.engine-runs-through__note {
+  margin: var(--k-space-3) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* A link on its own line owns its 44px of height; its width stays the words'. */
+.engine-runs-through__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-sm);
+}

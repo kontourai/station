@@ -1,0 +1,9 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Read the citing pages' links: the terminal socket operator transport and experimental project S3 sources anchors, and the general API reference pointer. The edit renames the noun in the Connections routes section and the List heading; those anchors and routes are unchanged and no citing page links the renamed heading.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the citing pages' links: the terminal socket operator transport and experimental project S3 sources anchors, and the general API reference pointer. The edit renames the noun in the Connections routes section and the List heading; those anchors and routes are unchanged and no citing page links the renamed heading.","inputs":["docs/reference/api.md"]}
+  ]
+}

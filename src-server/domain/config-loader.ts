@@ -51,6 +51,7 @@ import {
   configWatcherCloseDuration,
   configWatchRecovered,
 } from '../telemetry/metrics.js';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import { createLogger } from '../utils/logger.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import { nullPrototypeDeep } from '../utils/reserved-object-keys.js';
@@ -335,8 +336,9 @@ export class ConfigLoader {
     return this.projectHomeDir;
   }
 
-  async ensureHomeSchema(): Promise<void> {
-    await this.homeSchemaReady;
+  /** With a signal, stops waiting when it aborts; the schema work goes on. */
+  async ensureHomeSchema(signal?: AbortSignal): Promise<void> {
+    await raceWithSignal(this.homeSchemaReady, signal);
   }
 
   /**
@@ -1836,9 +1838,9 @@ export class ConfigLoader {
   /**
    * Load ACP configuration (connections to external agents)
    */
-  async loadACPConfig(): Promise<ACPConfig> {
-    await this.ensureHomeSchema();
-    return loadACPConfigFile(this.projectHomeDir);
+  async loadACPConfig(signal?: AbortSignal): Promise<ACPConfig> {
+    await this.ensureHomeSchema(signal);
+    return loadACPConfigFile(this.projectHomeDir, signal);
   }
 
   /**

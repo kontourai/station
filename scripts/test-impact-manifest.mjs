@@ -709,6 +709,7 @@ export const UNMODELLED_INPUT_EDGES = Object.freeze([
   ...[
     'docs/reference/play-data-safety.md',
     'docs/privacy-policy.md',
+    'docs/reference/usage-telemetry.md',
     'src-desktop/gen/apple/PrivacyInfo.xcprivacy',
   ].map((pattern) => ({
     pattern,
@@ -958,6 +959,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Runs the server build's transform over src-server so a character the build
+  // refuses fails here, not in `build:server`.
+  'scripts/__tests__/server-source-ascii.test.ts',
   'packages/basis-pane/src/__tests__/package-boundary.test.ts',
   'packages/board-pane/src/__tests__/package-boundary.test.ts',
   // Walks examples/*/src for the SDK values the station dev mock must provide.
@@ -1019,6 +1023,8 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // fs mutations that bypass the file-transaction seam.
   'src-server/knowledge-store/adapters/__tests__/file-transactions.test.ts',
   'src-server/providers/__tests__/child-work-conformance.test.ts',
+  // Scans source trees for provider credential access outside reviewed owners.
+  'src-server/providers/__tests__/provider-honesty.test.ts',
   'src-server/providers/__tests__/turn-started-attachment-projection.test.ts',
   'src-server/routes/__tests__/sse-response-tripwire.test.ts',
   // Walks src-server/routes/plugins for grant- or content-mutating route

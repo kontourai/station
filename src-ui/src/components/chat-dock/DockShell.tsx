@@ -13,6 +13,7 @@ import {
 } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
+import './DockShell.css';
 
 /**
  * The dock chrome shell, mounted once per occupied region by the region host

@@ -153,9 +153,30 @@ export function useChatDockOverlays({
   // The open draft's text as the modal last reported it, handed back with a
   // dismissal so the sender gets what the person left there.
   const newChatDraftText = useRef<string | undefined>(undefined);
-  const reportNewChatDraft = useCallback((text: string) => {
+  const newChatDraftHasFiles = useRef(false);
+  // Whether the modal has reported this draft yet, and what the draft held
+  // when this pane accepted it (the request's own prompt and files, or the
+  // text a plain request restores). The composer loads on demand, so a draft
+  // is accepted before it can report; until then the accepted content is what
+  // it holds. The reported text above is left as the modal last reported it,
+  // so a dismissal still hands back exactly that.
+  const newChatDraftReported = useRef(false);
+  const newChatAcceptedHasContent = useRef(false);
+  const reportNewChatDraft = useCallback((text: string, hasFiles = false) => {
+    newChatDraftReported.current = true;
     newChatDraftText.current = text;
+    newChatDraftHasFiles.current = hasFiles;
   }, []);
+  // Whether the open draft holds anything the person put there: text or an
+  // attachment. Read from this pane's own draft only.
+  const newChatDraftHasContent = useCallback(
+    () =>
+      newChatDraftReported.current
+        ? Boolean(newChatDraftText.current?.trim()) ||
+          newChatDraftHasFiles.current
+        : newChatAcceptedHasContent.current,
+    [],
+  );
   // What a draft held when it was left without starting, by the Project it
   // was opened for (`''` for none): the next plain New chat for that same
   // scope opens with it, as a chat keeps its unsent draft. A draft a sender
@@ -174,6 +195,21 @@ export function useChatDockOverlays({
   const [newChatHandoff, setNewChatHandoff] =
     useState<NewChatIntent['handoff']>();
   const [newChatSelectionInvalid, setNewChatSelectionInvalid] = useState(false);
+  const [newChatBinding, setNewChatBinding] =
+    useState<NewChatIntent['binding']>();
+  const [newChatBindingInvalid, setNewChatBindingInvalid] = useState(false);
+  // The open request's verdict callback, held for the close: the dock closes
+  // its draft as started only after it accepted the start, so that close is
+  // where a bound start is reported accepted, before the close callback runs.
+  const newChatBoundStartRef = useRef<NewChatIntent['onBoundStart']>(undefined);
+  const [newChatBoundStart, setNewChatBoundStart] =
+    useState<NewChatIntent['onBoundStart']>();
+  const takeNewChatBoundStart = useCallback(() => {
+    const taken = newChatBoundStartRef.current;
+    newChatBoundStartRef.current = undefined;
+    return taken;
+  }, []);
+  const [newChatStartRefusal, setNewChatStartRefusal] = useState<string>();
   const [newChatRequestEpoch, setNewChatRequestEpoch] = useState(0);
   const setShowNewChatModal = useCallback(
     (
@@ -184,6 +220,13 @@ export function useChatDockOverlays({
     ) => {
       const closingText = newChatDraftText.current;
       const scope = newChatScopeRef?.current ?? '';
+      // A bound start is reported accepted only once its first send is admitted
+      // (the dock takes the callback when it starts the chat, see
+      // `takeNewChatBoundStart`). One still here when its draft closes as
+      // started was taken by nothing, so no send will answer for it.
+      if (!open && closedAs === 'started')
+        newChatBoundStartRef.current?.('refused');
+      newChatBoundStartRef.current = open ? options?.onBoundStart : undefined;
       if (newChatOnClosed.current)
         newChatOnClosed.current(closedAs, closingText);
       else if (closedAs === 'started') keptNewChatText.current.delete(scope);
@@ -192,6 +235,14 @@ export function useChatDockOverlays({
         else keptNewChatText.current.delete(scope);
       }
       newChatDraftText.current = undefined;
+      newChatDraftHasFiles.current = false;
+      newChatDraftReported.current = false;
+      newChatAcceptedHasContent.current =
+        open &&
+        (Boolean(options?.initialPrompt?.trim()) ||
+          (options?.initialFiles?.length ?? 0) > 0 ||
+          (!newChatIntentCarriesPayload(options) &&
+            Boolean(keptNewChatText.current.get(scope)?.trim())));
       newChatOnClosed.current = open ? options?.onClosed : undefined;
       setNewChatTaskShaping(open && options?.taskShaping === true);
       setNewChatInitialPrompt(open ? options?.initialPrompt : undefined);
@@ -201,6 +252,12 @@ export function useChatDockOverlays({
       setNewChatSelection(open ? options?.selection : undefined);
       setNewChatHandoff(open ? options?.handoff : undefined);
       setNewChatSelectionInvalid(open && options?.selectionInvalid === true);
+      setNewChatBinding(open ? options?.binding : undefined);
+      setNewChatBoundStart(
+        open && options?.onBoundStart ? () => options.onBoundStart : undefined,
+      );
+      setNewChatBindingInvalid(open && options?.bindingInvalid === true);
+      setNewChatStartRefusal(open ? options?.startRefusal : undefined);
       if (open) {
         onReaderIntent();
         setMobileInboxOpen(false);
@@ -286,6 +343,8 @@ export function useChatDockOverlays({
   return {
     importedSessionId,
     readerSurfaceIntent,
+    /** A session the URL or a caller named for Chat, not yet taken in. */
+    readerIntentPending: Boolean(incoming?.session),
     consumeChildIntent,
     setImportedSessionId,
     onOpenInboxSession,
@@ -299,7 +358,13 @@ export function useChatDockOverlays({
     newChatSelection,
     newChatHandoff,
     newChatSelectionInvalid,
+    newChatBinding,
+    newChatBindingInvalid,
+    newChatBoundStart,
+    takeNewChatBoundStart,
+    newChatStartRefusal,
     reportNewChatDraft,
+    newChatDraftHasContent,
     setShowNewChatModal,
     isHistoryOpen,
     openInboxHistory,

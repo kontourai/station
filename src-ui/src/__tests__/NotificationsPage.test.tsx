@@ -8,6 +8,7 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -57,6 +58,13 @@ async function commitMarkDone() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
+
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [],
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+}));
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('@kontourai/station-sdk')>();
@@ -1211,7 +1219,7 @@ describe('NotificationsPage', () => {
     renderPage();
 
     expect(screen.getByText('Pairing request expired')).toBeTruthy();
-    chooseRowAction('Mark done');
+    chooseRowAction('Dismiss');
     // Held behind its Undo until the notice closes.
     expect(dismiss).not.toHaveBeenCalled();
     await commitMarkDone();
@@ -1322,6 +1330,25 @@ describe('NotificationsPage', () => {
       );
       expect(dismiss).toHaveBeenCalledWith('pair');
       expect(dismiss).not.toHaveBeenCalledWith('other');
+    });
+
+    test('offers a category chip only for rows the page lists', () => {
+      // `pair` is folded into its Session row; `other` is its own row.
+      renderPage();
+      const chips = () =>
+        screen
+          .getAllByRole('button', { pressed: false })
+          .map((button) => button.textContent)
+          .filter((label) => /failed/i.test(label ?? ''));
+      expect(chips()).toContain('Turn failed');
+
+      // With only the folded notification left, a Turn failed chip would lead
+      // to "Needs attention (0 of 1)" and "No matching activity".
+      notifications = [turnFailed('pair', 'thread-boom')];
+      cleanup();
+      renderPage();
+      expect(chips()).toContain('Session failed');
+      expect(chips()).not.toContain('Turn failed');
     });
 
     test('the heading stops counting a row hidden behind its Undo, and counts it again on Undo', () => {
@@ -1930,7 +1957,7 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
     snoozePreviews = [];
   });
 
-  test('every page row menu leads with Mark done, then the snooze list, as the dock does', () => {
+  test('page row menus put the clearing action before the snooze choices', () => {
     snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
     renderPage();
     const triggers = screen.getAllByRole('button', { name: 'More actions' });
@@ -1940,7 +1967,7 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
       const names = screen
         .getAllByRole('menuitem')
         .map((item) => item.textContent ?? '');
-      expect(names[0]).toBe('Mark done');
+      expect(names[0]).toMatch(/^(Mark done|Dismiss)$/);
       expect(names[1]).toMatch(/^In 1 hour/);
       fireEvent.click(trigger);
       expect(screen.queryByRole('menu')).toBeNull();

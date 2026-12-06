@@ -7,8 +7,16 @@ import {
   recheckACPConnectionRegistry,
   useACPConnectionRegistry,
 } from '../../hooks/useACPConnections';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { EngineInstallTerminal } from '../engine-install/EngineInstallTerminal';
+import {
+  EngineNotInstalledStep,
+  InstallItYourself,
+} from '../engine-install/EngineNotInstalledStep';
+import { PublicRegistryProvenance } from '../engine-install/PublicRegistry';
+import { RegistryEntryInstallHint } from '../engine-install/RegistryEntryInstallHint';
 import { registryEntryDiscovery } from '../engine-install/registryEntryDiscovery';
+import { hostActionCopy } from '../host-action/host-action-copy';
 import {
   ACPConnectionConfirmStage,
   ACPConnectionCustomStage,
@@ -143,13 +151,41 @@ export function ACPConnectionSetupPanel({
   const { data: registryEntries, refetch: refetchRegistry } =
     useACPConnectionRegistry();
   const [detectionNotice, setDetectionNotice] = useState<string | null>(null);
+  const [rechecking, setRechecking] = useState(false);
+  const presentation = useDevicePresentation();
   const liveEntry = state.selectedEntry
     ? (registryEntries?.find((item) => item.id === state.selectedEntry?.id) ??
       state.selectedEntry)
     : null;
+  const managed = Boolean(liveEntry?.managedRuntime);
   const installed =
     !liveEntry || registryEntryDiscovery(liveEntry) !== 'not-installed';
-  const managed = Boolean(liveEntry?.managedRuntime);
+  const canConnect = managed || installed;
+  // Look for the engine again: after Station's installer finished, or when the
+  // person says they installed it another way.
+  const checkAgain = () => {
+    setDetectionNotice(null);
+    setRechecking(true);
+    void recheckACPConnectionRegistry()
+      .then((result) => {
+        if (result.status === 'not-permitted')
+          setDetectionNotice(
+            hostActionCopy('engine-recheck-not-permitted', presentation),
+          );
+      })
+      .catch(() =>
+        setDetectionNotice('Choose Check again to refresh engine detection.'),
+      )
+      .then(() => refetchRegistry())
+      .then((result) => {
+        if (result?.isError)
+          setDetectionNotice('Choose Check again to refresh engine detection.');
+      })
+      .finally(() => {
+        setRechecking(false);
+        void onRefreshConnections?.();
+      });
+  };
   const readiness =
     resultConnection && getACPConnectionStatusView(resultConnection);
   const isCustom = !state.selectedEntry && editable;
@@ -161,26 +197,65 @@ export function ACPConnectionSetupPanel({
     editConnection?.name ??
     (state.draft.name || 'this engine');
 
+  const installer =
+    state.selectedEntry?.source === 'core' && !managed ? (
+      <EngineInstallTerminal
+        id={state.selectedEntry.id}
+        installNeeded={!installed}
+        named={state.stage === 'confirm' && !installed}
+        fallback={
+          state.stage === 'confirm' && !installed ? (
+            <InstallItYourself
+              name={state.selectedEntry.name}
+              recipe={liveEntry?.hostInstall}
+            />
+          ) : undefined
+        }
+        onRunningChange={setInstallerRunning}
+        onFinished={checkAgain}
+      />
+    ) : null;
+
   return (
     <section
       ref={sectionRef}
       tabIndex={-1}
-      className="engine-setup editor-layout"
+      className="engine-setup page-measure"
       aria-label="Engine setup"
     >
       <ACPConnectionSetupHeader
         stage={state.stage}
         editing={editing}
-        engineName={state.selectedEntry?.name}
+        entry={state.selectedEntry}
+        {...(editConnection ? { connection: editConnection } : {})}
+        installed={canConnect}
       />
-      <div className="agent-editor__section">
-        {detectionNotice ? (
+      <div className="engine-setup__body">
+        {detectionNotice && installed ? (
           <p className="editor-help" role="status">
             {detectionNotice}
           </p>
         ) : null}
-        {state.stage === 'confirm' && liveEntry && (
-          <ACPConnectionConfirmStage entry={liveEntry} installed={installed} />
+        {state.stage === 'confirm' && liveEntry && canConnect && (
+          <ACPConnectionConfirmStage entry={liveEntry} />
+        )}
+        {state.stage === 'confirm' && liveEntry && !canConnect ? (
+          liveEntry.source === 'core' ? (
+            <EngineNotInstalledStep
+              installer={installer}
+              recipe={liveEntry.hostInstall}
+              onCheckAgain={checkAgain}
+              checking={rechecking}
+              notice={detectionNotice}
+            />
+          ) : (
+            <>
+              <RegistryEntryInstallHint entry={liveEntry} />
+              <PublicRegistryProvenance entry={liveEntry} />
+            </>
+          )
+        ) : (
+          installer
         )}
         {state.stage === 'custom' && (
           <ACPConnectionCustomStage
@@ -194,32 +269,6 @@ export function ACPConnectionSetupPanel({
             onAdvancedChange={(open) => dispatch({ type: 'advanced', open })}
           />
         )}
-        {state.selectedEntry?.source === 'core' && !managed ? (
-          <EngineInstallTerminal
-            id={state.selectedEntry.id}
-            installNeeded={!installed}
-            onRunningChange={setInstallerRunning}
-            onFinished={() => {
-              setDetectionNotice(null);
-              void recheckACPConnectionRegistry()
-                .catch(() =>
-                  setDetectionNotice(
-                    'Choose Check again to refresh engine detection.',
-                  ),
-                )
-                .then(() => refetchRegistry())
-                .then((result) => {
-                  if (result?.isError)
-                    setDetectionNotice(
-                      'Choose Check again to refresh engine detection.',
-                    );
-                })
-                .finally(() => {
-                  void onRefreshConnections?.();
-                });
-            }}
-          />
-        ) : null}
         <ACPConnectionSetupStatus
           stage={state.stage}
           connectionId={resultConnection?.id}
@@ -242,12 +291,13 @@ export function ACPConnectionSetupPanel({
           stage={state.stage}
           isCustom={isCustom}
           canSubmit={Boolean(state.draft.name && state.draft.command)}
-          canConfirm={(managed || installed) && !installerRunning}
+          canConfirm={canConnect && !installerRunning}
           ready={readiness?.statusLabel === 'Ready'}
           firstContact={awaitingFirstContact}
           canRetryCheck={
             readiness?.statusLabel === 'Setup required' ||
-            readiness?.statusLabel === 'Unavailable'
+            readiness?.statusLabel === 'Unavailable' ||
+            readiness?.isSlow === true
           }
           errorKind={state.errorKind}
           confirmLabel={

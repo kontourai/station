@@ -55,12 +55,6 @@
       "evidence": "src-ui/src/__tests__/ApprovalModeChip.test.tsx drives the sheet's radio rows, the full-access confirm step, and back-out; src-ui/src/__tests__/ChatInputArea.test.tsx opens it from the composer"
     },
     {
-      "path": "src-ui/src/components/chat-dock/BackgroundTasksSheet.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/BackgroundTasksSheet.test.tsx covers the shared responsive dialog, named close action, running rows, expandable finished actions, and empty state"
-    },
-    {
       "path": "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
@@ -122,6 +116,12 @@
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
       "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
+    },
+    {
+      "path": "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx",
+      "strategy": "covered",
+      "contract": "Dialog",
+      "evidence": "src-ui/src/components/home/__tests__/SignInAndStart.test.tsx opens it from Home's Start and from an engine row, waits, cancels and finishes it"
     },
     {
       "path": "src-ui/src/components/modals/AutoSelectModal.tsx",
@@ -192,7 +192,7 @@
     {
       "path": "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
       "strategy": "covered",
-      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx and ProjectSidebarFooter.test.tsx cover focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
+      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx covers focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
     },
     {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",
@@ -204,6 +204,12 @@
       "path": "src-ui/src/components/scheduler/JobFormModal.tsx",
       "strategy": "covered",
       "evidence": "tests/schedule-runs.spec.ts"
+    },
+    {
+      "path": "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/components/status/__tests__/ChatAgentsSheet.test.tsx covers the Agents dialog hosting the Agents pane and closing once a subagent opens over the chat"
     },
     {
       "path": "src-ui/src/components/usage-stats/UsageDrillDownModal.tsx",
@@ -255,6 +261,12 @@
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
       "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
+    },
+    {
+      "path": "src-ui/src/views/plugin-management/RemovePluginModal.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/views/apps/__tests__/DiscoverView.test.tsx (Remove asks, Cancel removes nothing, Remove removes once); shared by PluginModalStack (Apps › Library) and Apps › Discover"
     },
     {
       "path": "src-ui/src/views/plugin-management/StartPluginModal.tsx",

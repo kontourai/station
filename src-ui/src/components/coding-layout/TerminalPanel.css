@@ -1,16 +1,21 @@
+/* The terminal's own chain of flex boxes. It lives with the component, not the
+   Coding pane's stylesheet, so every place that mounts a TerminalPanel (the
+   Coding pane, an engine's install or sign-in terminal) gives the grid a
+   height to measure. A container that holds the panel must be a flex column
+   with a bounded height. */
+.coding-terminal-shell {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
 .coding-terminal {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
   background: var(--terminal-background);
-}
-
-.coding-terminal-shell {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
 }
 
 .coding-terminal-connection {
@@ -23,15 +28,4 @@
   border-bottom: var(--k-border-thin) solid var(--k-line);
   color: var(--k-text);
   font-size: var(--k-text-sm);
-}
-
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .coding-terminal-connection .button {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  .coding-terminal-command-executor__input {
-    font-size: 16px !important;
-  }
 }

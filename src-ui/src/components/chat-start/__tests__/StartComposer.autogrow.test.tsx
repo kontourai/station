@@ -6,7 +6,7 @@
  * comes from inline style the way a stylesheet would supply it.
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { StartComposer } from '../StartComposer';
 
 let contentHeight = 0;
@@ -14,9 +14,22 @@ const scrollHeight = vi
   .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
   .mockImplementation(() => contentHeight);
 
+beforeEach(() => {
+  vi.spyOn(CSS, 'supports').mockReturnValue(false);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
 afterEach(() => {
   cleanup();
   contentHeight = 0;
+  vi.mocked(CSS.supports).mockRestore();
+  vi.unstubAllGlobals();
 });
 
 function renderComposer(prompt: string, compact = true) {
@@ -54,7 +67,7 @@ function renderComposer(prompt: string, compact = true) {
   };
 }
 
-describe('compact start composer auto-grow', () => {
+describe('compact start composer fallback auto-grow', () => {
   test('fits two lines of text, then caps at five lines and scrolls', () => {
     const ui = renderComposer('');
     contentHeight = 56; // two lines + padding

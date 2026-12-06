@@ -2028,6 +2028,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         cwd,
         launchEnv,
         connection: config,
+        workloadSessionId: input.threadId,
         ...(tmpDir ? { tmpDir } : {}),
         credentialEnv: () => engineCredentialEnvFor(config),
         // #3957: not offered, because OpenCode's own tools already write
@@ -2129,6 +2130,21 @@ export class AcpAdapter implements ProviderAdapterShape {
         acpProcess.initResult,
       ).activeRun;
       this.requireCurrentGeneration(input.threadId, record.generation);
+      // Withhold first-turn guidance from the start event until we know
+      // whether reattachment replaced the native transcript.
+      const resuming = isAcpResumeCursor(input.resumeCursor);
+      let startMetadata = input.metadata;
+      const delivery = startMetadata?.[
+        SESSION_CAPABILITY_DELIVERY_METADATA_KEY
+      ] as SessionCapabilityDeliveryMetadata | undefined;
+      if (resuming && delivery?.stationInstructions?.channel === 'first-turn') {
+        const report = { ...delivery };
+        delete report.stationInstructions;
+        startMetadata = {
+          ...startMetadata,
+          [SESSION_CAPABILITY_DELIVERY_METADATA_KEY]: report,
+        };
+      }
       record.startedPublished = true;
       this.publish({
         eventId: crypto.randomUUID(),
@@ -2138,7 +2154,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         method: 'session.started',
         sessionId: input.threadId,
         initialState: 'created',
-        metadata: { ...input.metadata, cwd, connectionId: config.id },
+        metadata: { ...startMetadata, cwd, connectionId: config.id },
       });
 
       // archive#895: an authored input.agent.toolServers (including an
@@ -2949,7 +2965,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         metadata: (() => {
           const deliveryMetadata = mergeCapabilityDeliveryMetadata(
             {
-              ...input.metadata,
+              ...(startedFresh ? input.metadata : startMetadata),
               ...effectiveModelMetadata(input.modelId, input.modelOptions),
               ...reportedModelMetadata(reportedModel),
               ...(verifiedModelSelection
@@ -3854,6 +3870,13 @@ export class AcpAdapter implements ProviderAdapterShape {
     return [...this.sessions.values()].map((record) => record.session);
   }
 
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    const session = this.sessions.get(threadId);
+    return (
+      session?.approvalFloor !== undefined && session.currentModeId === 'plan'
+    );
+  }
+
   async hasSession(threadId: string): Promise<boolean> {
     return this.sessions.has(threadId);
   }
@@ -4018,6 +4041,8 @@ export class AcpAdapter implements ProviderAdapterShape {
   async getPrerequisites(options?: {
     signal?: AbortSignal;
     connectionId?: string;
+    detectOnly?: boolean;
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]> {
     const connections = await this.connections();
     if (connections.length === 0) {
@@ -4052,6 +4077,13 @@ export class AcpAdapter implements ProviderAdapterShape {
           command: config.command,
           displayName: config.name,
           versionArgs: ['--version'],
+          // A connection turned off or not added, like a caller that asked to
+          // detect only, is looked for on the path and nothing is run for it.
+          ...(options?.detectOnly ||
+          config.enabled === false ||
+          options?.mayStartConnection?.(config.id) === false
+            ? { detectOnly: true as const }
+            : {}),
           ...(managed
             ? { findBinary: () => managed.runtime, runtime: 'managed' as const }
             : {}),
@@ -4064,14 +4096,23 @@ export class AcpAdapter implements ProviderAdapterShape {
           // said, decides it (engine-auth-status.ts).
           detectAuthState: async () =>
             (await engineSignInStatus(config, { commandOnly: true })).state,
+          // Detecting only: what the vault or an earlier run recorded, never
+          // the status command.
+          detectAuthStateFromFiles: async () =>
+            (
+              await engineSignInStatus(config, {
+                commandOnly: true,
+                detectOnly: true,
+              })
+            ).state,
           unverifiedAuthDescription: engineStatusCheckable(config)
             ? `Station could not tell whether ${config.name} is signed in.`
             : `Station has no way to check whether ${config.name} is signed in. If a chat reports that it needs a sign-in, sign in from this engine's page.`,
           installStep: managed
-            ? `Install ${config.name} from its sign-in panel in Connections.`
+            ? `Install ${config.name} from its sign-in panel in Customize › Engines.`
             : `Install ${config.name} and ensure \`${config.command}\` is on PATH.`,
           authStep: ownsSignIn
-            ? `Sign in to ${config.name} from its sign-in panel in Connections.`
+            ? `Sign in to ${config.name} from its sign-in panel in Customize › Engines.`
             : `Sign in with ${config.name} itself if it asks you to.`,
         });
       }),

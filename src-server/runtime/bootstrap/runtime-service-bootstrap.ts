@@ -7,6 +7,7 @@ import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { NodePtyAdapter } from '../../adapters/node-pty-adapter.js';
 import {
+  assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
   unregisterEngineConnection,
@@ -20,7 +21,10 @@ import {
   createProviderAdapterRegistry,
   providerAdapterLaunchabilitySource,
 } from '../../providers/registries/registry.js';
-import { engineHostAuthPolicy } from '../../security/managed-engine-limits.js';
+import {
+  engineHostAuthPolicy,
+  managedEngineRefusalFor,
+} from '../../security/managed-engine-limits.js';
 import { ACPManager } from '../../services/acp/acp-bridge.js';
 import { engineLaunchFactsFor } from '../../services/acp/acp-engine-descriptors.js';
 import {
@@ -174,13 +178,20 @@ export function createRuntimeServiceBundle(
     }
     const connection =
       await connectionService?.getConnection(engineConnectionId);
+    if (connection?.kind !== 'agent') return { available: false };
+    const managedRefusal = managedEngineRefusalFor(connection.type);
+    if (managedRefusal) {
+      return { available: false, reason: managedRefusal.message };
+    }
+    if (!connection.enabled) {
+      const name = connection.name.trim() || 'This agent’s engine';
+      return { available: false, reason: `${name} is turned off.` };
+    }
+    if (connection.status === 'ready') return { available: true };
+    const reason = connection.config.readinessReason;
     return {
-      available: connection?.status === 'ready',
-      ...(connection?.status === 'ready'
-        ? {}
-        : {
-            reason: connection?.config?.readinessReason as string | undefined,
-          }),
+      available: false,
+      reason: typeof reason === 'string' && reason.trim() ? reason : undefined,
     };
   };
 
@@ -398,6 +409,12 @@ export function createRuntimeServiceBundle(
       context.eventBus,
     ) ??
     new ACPManager(context.logger, acpManagedWorkspaceHome, context.eventBus);
+  // The periodic probe round reads the live ACP switch each tick.
+  acpBridge.setSwitchReader?.(
+    async () =>
+      (await context.configLoader.loadAppConfig()).agentConnections?.acp
+        ?.enabled !== false,
+  );
 
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(
@@ -430,6 +447,8 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          assertRegistrable: (id: EngineConnectionId) =>
+            assertEngineConnectionRegistrable(context.configLoader, id),
         },
       )
     : new ConnectionService(
@@ -461,6 +480,8 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          assertRegistrable: (id: EngineConnectionId) =>
+            assertEngineConnectionRegistrable(context.configLoader, id),
         },
       );
 

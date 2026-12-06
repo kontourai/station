@@ -147,7 +147,9 @@ export function isDeviceAccessManagementLeaf(request: {
   return (
     (method === 'GET' && path === '/api/pairing/devices') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/scope$/u.test(path)) ||
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+        path,
+      )) ||
     (method === 'DELETE' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}(?:\/record)?$/u.test(
         path,
@@ -169,6 +171,38 @@ function isEngineLoginLeaf(request: { method: string; path: string }): boolean {
         path,
       )) ||
     isEngineSignInLeaf(request)
+  );
+}
+
+/**
+ * The leaves Home's and Customize's sign-in sheet drive for an engine's
+ * default account: the accounts read and the account-login start, status and
+ * cancel. The person at the host (the launcher's signed-in session, which holds
+ * no `engine:login` grant of its own) is admitted on exactly these, as on the
+ * ACP sign-in leaves. The scope layer sees the path, not the query, so a saved
+ * profile's login (`?profileRef=`) rides the same leaf; the handler still
+ * resolves every target itself, and agents and read-only devices stay refused
+ * because only a home-possession or owner-standing principal reaches this arm.
+ * The profile-management leaves (`device-code-profiles`, `enrolment`) are not
+ * included.
+ *
+ * What a default-account login runs and where it writes are not inputs a
+ * connection edit can steer: the program is the one Station resolves for the
+ * engine, the environment is Station's scrubbed own plus the credential
+ * namespace it derives, and a connection that keeps a config home of its own is
+ * refused (app-home.ts `loginTarget`). So editing a connection needs no
+ * `engine:login`: it cannot change what a login does.
+ */
+function isDefaultAccountLoginLeaf(request: {
+  method: string;
+  path: string;
+}): boolean {
+  const path = request.path.split('?')[0] ?? request.path;
+  return (
+    (request.method === 'GET' &&
+      /^\/api\/connections\/agent\/[^/]+\/accounts$/.test(path)) ||
+    (['GET', 'POST', 'DELETE'].includes(request.method) &&
+      /^\/api\/connections\/agent\/[^/]+\/account-login$/.test(path))
   );
 }
 
@@ -280,7 +314,7 @@ export function pairingScopeSatisfiesHttpRoute(
       isEngineLoginLeaf(request)) ||
     (verifiedHomeOperator &&
       requiredScope === PAIRING_SCOPE_ENGINE_LOGIN &&
-      isEngineSignInLeaf(request)) ||
+      (isEngineSignInLeaf(request) || isDefaultAccountLoginLeaf(request))) ||
     (requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
       isPairingApprovalLeaf(request) &&
       pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_APPROVE)) ||
@@ -444,6 +478,11 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   '/api/projects',
   '/api/review-evidence',
   '/api/providers',
+  // `PUT /api/connections/:id` is an ordinary configuration write, with one
+  // addition the route itself enforces: an edit that changes which credential
+  // namespace an engine signs in under (`useAppHome`, `configHome`, or the same
+  // selector in the env map) also needs sign-in authority (`maySignInEngines`),
+  // because it chooses where a later host sign-in writes.
   '/api/connections',
   '/api/environments/ssh',
   '/api/survey-flow-reviews',
@@ -534,6 +573,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     method: 'POST',
     prefix: '/api/telemetry/panes',
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  // Check a provider before it is kept. It sends the key it is given to an
+  // address the caller chose, so the table keeps the `orchestration:operate`
+  // floor of the connections writes and the handler adds the rest: the Station
+  // operator in person (the same authority as the engine installer routes),
+  // never an agent, an automation, Station's internal caller, or a device that
+  // holds `orchestration:operate` without being the operator's own. The scope
+  // row is explicit so that floor is a decision on record here rather than an
+  // inherited tier, and so a later change of the family cannot quietly move it.
+  // The handler also refuses link-local and cloud metadata addresses and never
+  // follows a redirect.
+  {
+    id: '/api/connections/check:operator-probe',
+    method: 'POST',
+    prefix: '/api/connections/check',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
   {
@@ -3752,6 +3809,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // family's tier reaches nothing. Send and interrupt mutate (the family's
     // operate tier); the wait only reads.
     { method: 'POST', path: '/api/orchestration/session-control/send' },
+    {
+      method: 'POST',
+      path: '/api/orchestration/session-control/watch-pull-request',
+    },
+    {
+      method: 'POST',
+      path: '/api/orchestration/session-control/cancel-subscription',
+    },
     { method: 'POST', path: '/api/orchestration/session-control/interrupt' },
     {
       method: 'GET',
@@ -4072,6 +4137,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // merge. It mutates only that Task's own record, so the task family's
     // operate tier is the intended scope; no station-control tool reaches it.
     { method: 'PUT', path: '/api/tasks/:taskId/close-on-merge' },
+    // #4554 resume an ended Task. The task family's operate tier (read for
+    // the confirmation's GET) is necessary, never sufficient: the handler
+    // also requires the operator in person and not an agent
+    // (`isOperatorInPersonNotAgent`) and current Task read and execution
+    // authority. No station-control tool names either leaf.
+    { method: 'GET', path: '/api/tasks/:taskId/resume' },
+    { method: 'POST', path: '/api/tasks/:taskId/resume' },
     // #5064 a person reopens a Task the Project Overview auto-resolved. It
     // writes one timestamp (`overviewReopenedAt`) on that Task's own record:
     // no status transition, no dispatch, no external or provider effect, and
@@ -4568,6 +4640,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // tier, never weaker — locality changes redaction, not who may hit
     // the route.
     { method: 'GET', path: '/api/diagnostics/logs' },
+    { method: 'GET', path: '/api/diagnostics/storage' },
     // #4470: prepares an in-app troubleshooting conversation. It writes one
     // owner-only run under this Station's own cache and returns bounded,
     // redacted facts about this Station; it reads no other Station and
@@ -4858,6 +4931,16 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/orchestration/delegations/:taskId/respond' },
     { method: 'POST', path: '/api/orchestration/delegations/options' },
     { method: 'GET', path: '/api/orchestration/events' },
+    { method: 'GET', path: '/api/orchestration/external-history' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/external-history/:id/transcript',
+    },
+    { method: 'POST', path: '/api/orchestration/external-history/:id/import' },
+    {
+      method: 'DELETE',
+      path: '/api/orchestration/external-history/:id/import/:operationId',
+    },
     { method: 'GET', path: '/api/orchestration/processes/terminals' },
     {
       method: 'DELETE',
@@ -5737,6 +5820,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // read the policy file itself.
     { method: 'GET', path: '/api/settings/managed-policy' },
     { method: 'GET', path: '/api/feature-previews' },
+    { method: 'GET', path: '/api/feature-previews/desktop-nearby/admission' },
     { method: 'PUT', path: '/api/feature-previews/:id' },
     { method: 'GET', path: '/bedrock/models' },
     { method: 'GET', path: '/bedrock/models/:modelId' },
@@ -5746,7 +5830,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/config/app' },
     { method: 'GET', path: '/config/app/log-level' },
     { method: 'PUT', path: '/config/app/log-level' },
+    // The leaf also requires a current operator principal.
+    { method: 'GET', path: '/config/delegation-grants' },
+    { method: 'POST', path: '/config/delegation-grants' },
+    { method: 'DELETE', path: '/config/delegation-grants/:id' },
+    { method: 'GET', path: '/config/delegation-grants/sessions/:id' },
     { method: 'POST', path: '/config/first-run' },
+    { method: 'POST', path: '/config/new-chat-default' },
     { method: 'GET', path: '/events' },
     { method: 'POST', path: '/invoke' },
     { method: 'GET', path: '/monitoring/events' },

@@ -1,0 +1,7 @@
+{
+  "revision": "cc0215b470989e0fdce10d4a7deddd5cf8325e8c",
+
+  "notes": [
+    {"path":"docs/patterns/backend.md","note":"Read the tokens.css, index.css and accent-contrast.ts diffs (the --st-* role layer; type, radius, shadow and state colours read the roles; applyAccentColor now also sets --st-accent, --st-on-accent and --st-accent-hover). The page is a backend pattern guide: its only hits for token are LLM token fields (line 136), and it states no CSS, colour, accent or contrast claim. No stated claim changed; no page edit.","inputs":["docs/patterns/backend.md","src-ui/src/lib/accent-contrast.ts","src-ui/src/tokens.css","src-ui/src/index.css"]}
+  ]
+}

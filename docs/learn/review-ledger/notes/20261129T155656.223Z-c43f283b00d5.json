@@ -1,0 +1,51 @@
+{
+  "revision": "64d036c64dd8faf811e53f794b29eaa8d356c70a",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the documented phone chat child placement, desktop handoff, local window resizing, and shared page viewport against the region model, Browser pane and floater, and 120 passing focused tests.","inputs":["docs/guides/browser-workspace.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the guide corrections for browser placement and viewport controls. Host, egress, streaming and device contracts are unchanged.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Checked the guide corrections for browser placement and viewport controls. Host, egress, streaming and device contracts are unchanged.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/README.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked that the floater still uses the existing session, authority and viewer, with changed navigation, sizing controls and an explicit shared viewport request.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/README.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the new direct float control and client viewport choice. Both use the existing pane actions and preserve the shared session contract.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]}
+  ]
+}

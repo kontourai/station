@@ -589,7 +589,7 @@ export function JoinDevicePairingPanel({
     if (!httpConsent.allowed) return;
     if (offer.kind === 'delegation') {
       setError(
-        'This invitation is for a peer Station. Use Connect a Station to request peer access; it cannot pair this device.',
+        'This invitation is for a peer Station. Use Connect a Station to request peer access; it cannot connect this device.',
       );
       return;
     }
@@ -605,7 +605,7 @@ export function JoinDevicePairingPanel({
       });
       if (request.kind === 'delegation')
         throw new Error(
-          'This code grants peer Station access and cannot pair this device.',
+          'This code grants peer Station access and cannot connect this device.',
         );
       const nextPending: PendingPairingExchange = {
         // station#1876: stamped so the app-level gate can show a real
@@ -615,6 +615,7 @@ export function JoinDevicePairingPanel({
         offerId: request.offerId,
         proof: offer.challenge,
         requestId: request.requestId,
+        deviceName: request.deviceName,
         expiresAt: offer.expiresAt,
         expectedEnvironmentId: offer.environmentId,
         browserSession: canUseBrowserSession(offer.endpoint),
@@ -657,7 +658,7 @@ export function JoinDevicePairingPanel({
       });
       if (request.kind === 'delegation')
         throw new Error(
-          'This code grants peer Station access and cannot pair this device.',
+          'This code grants peer Station access and cannot connect this device.',
         );
       const nextPending: PendingPairingExchange = {
         // station#1876: stamped so the app-level gate can show a real
@@ -667,6 +668,7 @@ export function JoinDevicePairingPanel({
         offerId: request.offerId,
         proof: manualCode.trim().toUpperCase(),
         requestId: request.requestId,
+        deviceName: request.deviceName,
         expiresAt: Date.now() + 5 * 60_000,
         browserSession: canUseBrowserSession(endpoint),
         requestKind: 'code',
@@ -789,6 +791,8 @@ export function JoinDevicePairingPanel({
         offerId: request.offerId,
         proof: request.proof,
         requestId: request.requestId,
+        // A Station that predates the field omits it; the form value stands.
+        ...(request.deviceName ? { deviceName: request.deviceName } : {}),
         expiresAt: request.expiresAt,
         expectedEnvironmentId: request.environmentId,
         // A served-from-Station request keeps its same-origin browser session;
@@ -884,6 +888,9 @@ export function JoinDevicePairingPanel({
     const pendingLabel = directLabel || pending.targetConnectionLabel;
     const target = pendingLabel || 'this Station';
     const approveCommand = `${pending.operatorCli ?? 'station'} environment access approve ${pending.requestId}`;
+    // The name the approver sees: the Station's accepted one, which differs
+    // from the form value when that name was taken.
+    const approvalName = pending.deviceName || deviceName;
     return (
       <div className="pairing-wait">
         <strong className="pairing-wait__status" role="status">
@@ -912,13 +919,13 @@ export function JoinDevicePairingPanel({
         <p className="pairing-wait__instruction">
           {accountBoundDeviceRequest ? (
             <>
-              The Station owner can approve <strong>“{deviceName}”</strong> in
+              The Station owner can approve <strong>“{approvalName}”</strong> in
               Notifications. Your shared work opens after approval.
             </>
           ) : (
             <>
               On <strong>{target}</strong>, approve{' '}
-              <strong>“{deviceName}”</strong> to connect{' '}
+              <strong>“{approvalName}”</strong> to connect{' '}
               {hostAppName ? 'this device' : 'this browser'}.
             </>
           )}
@@ -1015,7 +1022,7 @@ export function JoinDevicePairingPanel({
         {reviewOffer.kind === 'delegation' ? (
           <p role="alert">
             This invitation is for a peer Station. Use Connect a Station; it
-            cannot pair this device.
+            cannot connect this device.
           </p>
         ) : null}
         <span style={{ color: 'var(--text-secondary, #999)', fontSize: 13 }}>
@@ -3227,8 +3234,8 @@ export function HostDevicePairingPanel({
           style={{ display: 'grid', gap: 8 }}
         >
           <p>
-            Open Station on your computer and choose <strong>Pair phone</strong>
-            .
+            Open Station on your computer and choose{' '}
+            <strong>Connect a device</strong>.
           </p>
           <details>
             <summary>Running Station from a terminal?</summary>
@@ -3287,6 +3294,9 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
+      <small style={{ color: 'var(--text-secondary, #999)' }}>
+        New devices appear in Devices with access once approved.
+      </small>
       <button
         type="button"
         onClick={async () => {
@@ -3299,7 +3309,7 @@ export function HostDevicePairingPanel({
         }}
         style={secondaryBtnStyle}
       >
-        Back
+        Done
       </button>
     </div>
   );

@@ -8,6 +8,7 @@ import type {
 } from '@kontourai/station-contracts/child-work';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
+import type { ExpectedCredentialSelection } from '@kontourai/station-contracts/execution-target';
 import type { InputRequestRecord } from '@kontourai/station-contracts/input-request';
 import type {
   ConversationHandoffProjection,
@@ -218,12 +219,15 @@ export type ChatMessage = {
   timestamp?: number;
   /** See `ChatMessage.steerInterruptedRun` in types.ts. */
   steerInterruptedRun?: boolean;
+  steer?: true;
   /** See `ChatMessage.stationCheckBack` in types.ts. */
   stationCheckBack?: boolean;
   /** See `ChatMessage.stationMemoryContinuation` in types.ts. */
   stationMemoryContinuation?: boolean;
   /** See `ChatMessage.stationRestartContinuation` in types.ts. */
   stationRestartContinuation?: boolean;
+  /** See `ChatMessage.stationOrigin` in types.ts. */
+  stationOrigin?: 'delegation' | 'automation';
   /** See `ChatMessage.rewound` in types.ts. */
   rewound?: boolean;
   /** See `ChatMessage.sender` in types.ts. */
@@ -760,6 +764,13 @@ export type ChatUIState = {
   executionAgentId?: string;
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
+  /**
+   * The credential selection the person signed in to when this chat was
+   * started from "Sign in and start" (`ExecutionTarget.expectedCredential`):
+   * sent with the first send, which the server refuses if the selection it
+   * would use is another. Not persisted.
+   */
+  expectedCredential?: ExpectedCredentialSelection;
   requestedModel?: string | null;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;

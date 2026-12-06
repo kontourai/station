@@ -22,7 +22,12 @@
 }
 
 .content-stack .field__label,
-.settings__field .field__label {
+.settings__field .field__label,
+.station-name-control .field__label,
+.engine-sign-in-sheet .field__label,
+.add-provider .field__label,
+.provider-key-fix .field__label,
+.engine-catalog .field__label {
   font-size: var(--k-text-sm);
 }
 

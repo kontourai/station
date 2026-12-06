@@ -1,0 +1,11 @@
+{
+  "revision": "0e4af48c165b0634928c559c3646dc26d2959561",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"The only change is an import of the shared phone stylesheet for the Home slot; no behavior or copy changed.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only change is an import of the shared phone stylesheet for the Home slot; no behavior or copy changed.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The only change is an import of the shared phone stylesheet for the Home slot; no behavior or copy changed.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

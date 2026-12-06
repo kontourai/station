@@ -1,0 +1,19 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/glossary.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Fix round 2 added an optional found flag to Prerequisite. Searched the citing pages for descriptions of the Prerequisite shape; none list its fields, and the flag is additive.","inputs":["packages/contracts/src/tool.ts"]}
+  ]
+}

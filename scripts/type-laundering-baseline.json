@@ -747,42 +747,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/providers/connection-factories.ts",
-      "rule": "as-unknown",
-      "fingerprint": "7a0b11fd741ff30f1c51de6c12082e62d34328c1e99f977588cc4b242ce1cd03",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/providers/connection-factories.ts",
-      "rule": "as-unknown",
-      "fingerprint": "e20134bf9cdbf6ea1d18093c849066dd31750a77c51da766d94732f294155474",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/providers/connection-factories.ts",
-      "rule": "as-unknown",
-      "fingerprint": "5533553a712122c90525a3521b66dba352007fb7def21b16565c86ede950d212",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/providers/connection-factories.ts",
-      "rule": "as-unknown",
-      "fingerprint": "555591f10d2b6e21734333e571c36bfd3300ab2381211853f170c014e314c40c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/providers/connection-factories.ts",
-      "rule": "as-unknown",
-      "fingerprint": "644636afaf59581b1239c4fee560476fcf23ecf1b73ab1e29302d5cc5b7b4a98",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/providers/connection-factories.ts",
-      "rule": "as-unknown",
-      "fingerprint": "5fda4247cabb87aa7055b252fa9aebed5fb491cbeec052df0a31a229e4feb83a",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/routes/agents/invoke.ts",
       "rule": "as-unknown",
       "fingerprint": "559a749db0a458789305c9f83f09ad67636cd8719871e68b08c3a0f836e7175e",
@@ -946,6 +910,12 @@
     },
     {
       "file": "src-server/routes/projects/projects.ts",
+      "rule": "as-unknown",
+      "fingerprint": "042d9e95e34deb31c4ecc7ffba5243575f5e667e95a8ff08b59792c4530956ec",
+      "reason": "legacy-cast"
+    },
+    {
+      "file": "src-server/routes/projects/projects.ts",
       "rule": "as-any",
       "fingerprint": "0add34bd669fbd8cd1315e5e6040a91dcbf00085341bf2fcf8d75a5407aa4dd4",
       "reason": "legacy-cast"
@@ -978,6 +948,12 @@
       "file": "src-server/routes/pull-requests/pull-request-routes.ts",
       "rule": "as-any",
       "fingerprint": "80b7fa04cec62c0b1202f3ad18b5f86d1f95a0d59cff6e33e6a37d51f41af4ae",
+      "reason": "legacy-cast"
+    },
+    {
+      "file": "src-server/routes/system/config.ts",
+      "rule": "as-unknown",
+      "fingerprint": "042d9e95e34deb31c4ecc7ffba5243575f5e667e95a8ff08b59792c4530956ec",
       "reason": "legacy-cast"
     },
     {
@@ -1050,6 +1026,18 @@
       "file": "src-server/runtime/bootstrap/runtime-http.ts",
       "rule": "as-unknown",
       "fingerprint": "0516ecb944e8b6407de5942e3a259983216bed5450d0ff3ea225da307d3cca40",
+      "reason": "legacy-cast"
+    },
+    {
+      "file": "src-server/runtime/bootstrap/runtime-http.ts",
+      "rule": "as-unknown",
+      "fingerprint": "34170209683009e3c2b0530a3cb8c62afaffbdfba0b32a1a01eb3461353123dd",
+      "reason": "legacy-cast"
+    },
+    {
+      "file": "src-server/runtime/bootstrap/runtime-http.ts",
+      "rule": "as-unknown",
+      "fingerprint": "34170209683009e3c2b0530a3cb8c62afaffbdfba0b32a1a01eb3461353123dd",
       "reason": "legacy-cast"
     },
     {
@@ -1200,6 +1188,18 @@
       "file": "src-server/runtime/conversation/receipt-chain.ts",
       "rule": "as-unknown",
       "fingerprint": "e001520046e74845a346b40af025b875f3d161492f540568b40a1926ef7454e8",
+      "reason": "legacy-cast"
+    },
+    {
+      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
+      "rule": "as-unknown",
+      "fingerprint": "8a05901749ab266732dfc9cbadbeeaaf197e29e0c588f4a14e4c4d678579476e",
+      "reason": "legacy-cast"
+    },
+    {
+      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
+      "rule": "as-any",
+      "fingerprint": "a292eda330a10ed9e5049484b4a4ef18ed9154d87495cc0337fbd78b8e9de074",
       "reason": "legacy-cast"
     },
     {
@@ -1691,12 +1691,6 @@
     {
       "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-any",
-      "fingerprint": "bb5a25768feb19495076c5cd4e091d57deaad2889ff1ef8e3e5633447d46f1df",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
       "fingerprint": "a780c2bf48f5c447708973d5d3020ea89cb7a4929657d72b535e376fe516cdfb",
       "reason": "legacy-cast"
     },
@@ -1710,30 +1704,6 @@
       "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-any",
       "fingerprint": "b6ae5dcefcca3ca3228d7fd3547d44584b4c37e6c2f02b2b198ea87bb9f71ef2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "b6ae5dcefcca3ca3228d7fd3547d44584b4c37e6c2f02b2b198ea87bb9f71ef2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "cf32600996af41f2a4f1ea48d4d9277faeaabb4c32c359116f969505b2daa4bd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "b6ae5dcefcca3ca3228d7fd3547d44584b4c37e6c2f02b2b198ea87bb9f71ef2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "cf32600996af41f2a4f1ea48d4d9277faeaabb4c32c359116f969505b2daa4bd",
       "reason": "legacy-cast"
     },
     {
@@ -1775,7 +1745,7 @@
     {
       "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-any",
-      "fingerprint": "5b2a104434e234f7327b2c65005874176ef24423cae6c5c58a917e06c0900bb1",
+      "fingerprint": "7784faafbd3667968c107bf083daa06ae7af6aeb3f2f4ed81f4ae85063155b41",
       "reason": "legacy-cast"
     },
     {
@@ -1835,7 +1805,7 @@
     {
       "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-any",
-      "fingerprint": "afa92fd14c8b808ef1080e056c82154e97946bc67e24684e999c4d36ff166e7a",
+      "fingerprint": "5e3fd0312d777cb3b6b5ab3fa81b2c8a5941a587c8c2b04a5637856584131234",
       "reason": "legacy-cast"
     },
     {

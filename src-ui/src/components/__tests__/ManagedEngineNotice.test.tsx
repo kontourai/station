@@ -162,7 +162,7 @@ describe('#4520: managed engines in the UI', () => {
     const note = screen.getByTestId('managed-engine-notice').textContent ?? '';
     expect(note).toContain('program, environment (ANTHROPIC_BASE_URL)');
     expect(note).toContain(
-      'Connect through and connection environment do not apply.',
+      'Runs through and connection environment do not apply.',
     );
   });
 

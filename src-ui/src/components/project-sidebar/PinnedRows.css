@@ -1,0 +1,24 @@
+/* The Customize items a person pinned. A row reuses the Boards section's row
+   frame (`ProjectSidebarBoards.css`): the link, then a `⋯` that shows on hover
+   and focus. The menu is the shared floating `RowMenu`, so it is not styled
+   here. Only the row's own attention dot is new. */
+.sidebar__pinned .sidebar__project-btn {
+  position: relative;
+}
+
+.sidebar__pinned-dot {
+  flex: none;
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--k-caution);
+}
+
+/* The rail draws the dot on the icon's corner, as it does for Customize. */
+.sidebar--collapsed .sidebar__pinned-dot {
+  position: absolute;
+  top: var(--k-space-1);
+  right: var(--k-space-2);
+  margin-left: 0;
+}

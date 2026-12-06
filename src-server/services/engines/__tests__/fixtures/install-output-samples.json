@@ -1,0 +1,374 @@
+[
+  {
+    "name": "missing-npm-sh",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 127,
+    "how": "`env -i PATH=/usr/bin /usr/bin/sh -c \"npm install -g @example/engine\"`. PATH holds only /usr/bin, which has no npm, so the shell stops before any download. Nothing is installed. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 127
+    },
+    "output": "/usr/bin/sh: line 1: npm: command not found\n"
+  },
+  {
+    "name": "missing-npm-powershell-5",
+    "source": "captured",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "`powershell.exe -NoProfile -Command \"$env:PATH='<its own folder>'; npm install -g @example/engine\"`. PATH holds only the PowerShell folder, so `npm` is not found and nothing is downloaded. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "npm : The term 'npm' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the \r\nspelling of the name, or if a path was included, verify that the path is correct and try again.\r\nAt line:1 char:57\r\n+ $env:PATH=\"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\"; npm install - ...\r\n+                                                         ~~~\r\n    + CategoryInfo          : ObjectNotFound: (npm:String) [], CommandNotFoundException\r\n    + FullyQualifiedErrorId : CommandNotFoundException\r\n \r\n"
+  },
+  {
+    "name": "missing-npm-powershell-7",
+    "source": "captured",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "The same command under PowerShell 7 (`pwsh`), whose error is coloured (escape codes kept). Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "\u001b[31;1mnpm: \u001b[31;1mThe term 'npm' is not recognized as a name of a cmdlet, function, script file, or executable program.\u001b[0m\r\n\u001b[31;1m\u001b[31;1mCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\u001b[0m\r\n"
+  },
+  {
+    "name": "missing-curl-sh",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 127,
+    "how": "`env -i PATH=/nonexistent /usr/bin/sh -c \"curl -fsSL https://example.invalid/install | sh\"`. With no PATH neither `curl` nor the second `sh` is found, so the shell stops before any download. The first line is the cause. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "missing-tool",
+      "tool": "curl",
+      "exitCode": 127
+    },
+    "output": "/usr/bin/sh: line 1: curl: command not found\n/usr/bin/sh: line 1: sh: command not found\n"
+  },
+  {
+    "name": "network-curl-resolve",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 6,
+    "how": "`curl -fsSL https://nonexistent-host.invalid/install` (a reserved top-level domain that never resolves). Nothing is fetched or run. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 6
+    },
+    "output": "curl: (6) Could not resolve host: nonexistent-host.invalid\r\n"
+  },
+  {
+    "name": "network-npm-notfound",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "`npm ping --registry=https://nonexistent-host.invalid/ --fetch-retries=0`. `ping` only contacts the registry; it installs nothing. Cache path replaced with `<npm cache>`. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "npm error code ENOTFOUND\nnpm error syscall getaddrinfo\nnpm error errno ENOTFOUND\nnpm error network request to https://nonexistent-host.invalid/-/ping failed, reason: getaddrinfo ENOTFOUND nonexistent-host.invalid\nnpm error network This is a problem related to network connectivity.\nnpm error network In most cases you are behind a proxy or have bad network settings.\nnpm error network\nnpm error network If you are behind a proxy, please make sure that the 'proxy' config is set properly.  See: 'npm help config'\nnpm error A complete log of this run can be found in: <npm cache>\\_logs\\<run>-debug-0.log\n"
+  },
+  {
+    "name": "network-npm-refused",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "`npm view left-pad --registry=http://127.0.0.1:9/ --fetch-retries=0`. `view` only reads, and port 9 on this computer refuses the connection. Home path in the stack replaced with `<node>` and the cache path with `<npm cache>`. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "npm error code ECONNREFUSED\nnpm error syscall connect\nnpm error errno ECONNREFUSED\nnpm error FetchError: request to http://127.0.0.1:9/left-pad failed, reason: connect ECONNREFUSED 127.0.0.1:9\nnpm error     at ClientRequest.<anonymous> (<node>\\node_modules\\npm\\node_modules\\minipass-fetch\\lib\\index.js:130:14)\nnpm error     at ClientRequest.emit (node:events:509:28)\nnpm error     at emitErrorEvent (node:_http_client:109:11)\nnpm error     at _destroy (node:_http_client:993:9)\nnpm error     at onSocketNT (node:_http_client:1014:5)\nnpm error     at process.processTicksAndRejections (node:internal/process/task_queues:91:21) {\nnpm error   code: 'ECONNREFUSED',\nnpm error   errno: 'ECONNREFUSED',\nnpm error   syscall: 'connect',\nnpm error   address: '127.0.0.1',\nnpm error   port: 9,\nnpm error   type: 'system'\nnpm error }\nnpm error\nnpm error If you are behind a proxy, please make sure that the 'proxy' config is set properly.  See: 'npm help config'\nnpm error A complete log of this run can be found in: <npm cache>\\_logs\\<run>-debug-0.log\n"
+  },
+  {
+    "name": "network-powershell-irm",
+    "source": "captured",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "`powershell.exe -NoProfile -Command \"irm https://nonexistent-host.invalid/install.ps1 | iex\"`. The name never resolves, so there is nothing to run. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "irm : The remote name could not be resolved: 'nonexistent-host.invalid'\r\nAt line:1 char:1\r\n+ irm https://nonexistent-host.invalid/install.ps1 | iex\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : InvalidOperation: (System.Net.HttpWebRequest:HttpWebRequest) [Invoke-RestMethod], WebExc \r\n   eption\r\n    + FullyQualifiedErrorId : WebCmdletWebResponseException,Microsoft.PowerShell.Commands.InvokeRestMethodCommand\r\n \r\n"
+  },
+  {
+    "name": "permission-sh-readonly",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "`sh -c \"echo installed > ro/file.txt\"` where `ro/file.txt` is a scratch file made read-only with `chmod 444`. Nothing outside the scratch folder is touched. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 1
+    },
+    "output": "/usr/bin/sh: line 1: ro/file.txt: Permission denied\n"
+  },
+  {
+    "name": "permission-powershell-readonly",
+    "source": "captured",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "`Set-Content` on a scratch file whose read-only attribute was set. Nothing outside the scratch folder is touched. Scratch path replaced with `C:\\install\\file.txt`. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 1
+    },
+    "output": "Set-Content : Access to the path 'C:\\install\\file.txt' is denied.\r\nAt line:1 char:81\r\n+ ...  -Name IsReadOnly -Value $true; Set-Content -Path $f -Value installed\r\n+                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (:) [Set-Content], UnauthorizedAccessException\r\n    + FullyQualifiedErrorId : System.UnauthorizedAccessException,Microsoft.PowerShell.Commands.SetContentCommand\r\n \r\n"
+  },
+  {
+    "name": "unknown-sh",
+    "source": "captured",
+    "shell": "sh",
+    "exitCode": 3,
+    "how": "`sh -c \"echo installing engine...; echo 'step 3 of 5 failed: unexpected response from installer'; exit 3\"`. Output that no rule recognises. Captured 2026-11-30 on Windows 11, Git Bash `sh`, Windows PowerShell 5.1, PowerShell 7, Node.js 24, npm 11.",
+    "expect": {
+      "kind": "stopped",
+      "exitCode": 3
+    },
+    "output": "installing engine...\nstep 3 of 5 failed: unexpected response from installer\n"
+  },
+  {
+    "name": "missing-npm-dash",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 127,
+    "how": "Transcribed, not captured on this machine: dash, the `sh` on Debian and Ubuntu. The message is `sh: 1: npm: not found`.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 127
+    },
+    "output": "sh: 1: npm: not found\n"
+  },
+  {
+    "name": "missing-npm-macos-sh",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 127,
+    "how": "Transcribed, not captured on this machine: The `sh` on macOS (bash in POSIX mode).",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 127
+    },
+    "output": "sh: npm: command not found\n"
+  },
+  {
+    "name": "missing-npm-zsh",
+    "source": "transcribed",
+    "shell": "zsh",
+    "exitCode": 127,
+    "how": "Transcribed, not captured on this machine: zsh, for a command run from an interactive macOS shell.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 127
+    },
+    "output": "zsh:1: command not found: npm\n"
+  },
+  {
+    "name": "missing-npm-cmd",
+    "source": "transcribed",
+    "shell": "cmd",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: cmd.exe.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "'npm' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n"
+  },
+  {
+    "name": "permission-npm-eacces",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 243,
+    "how": "Transcribed, not captured on this machine: npm's global install into a folder the account cannot write.",
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 243
+    },
+    "output": "npm error code EACCES\nnpm error syscall mkdir\nnpm error path /usr/local/lib/node_modules/@example\nnpm error errno -13\nnpm error Error: EACCES: permission denied, mkdir '/usr/local/lib/node_modules/@example'\nnpm error  [Error: EACCES: permission denied, mkdir '/usr/local/lib/node_modules/@example'] {\nnpm error   errno: -13,\nnpm error   code: 'EACCES',\nnpm error   syscall: 'mkdir',\nnpm error   path: '/usr/local/lib/node_modules/@example'\nnpm error }\nnpm error\nnpm error The operation was rejected by your operating system.\nnpm error It is likely you do not have the permissions to access this file as the current user\n"
+  },
+  {
+    "name": "network-npm-timeout",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm's message when the registry does not answer in time.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "npm error code ETIMEDOUT\nnpm error syscall connect\nnpm error errno ETIMEDOUT\nnpm error network request to https://registry.npmjs.org/@example%2fengine failed, reason: connect ETIMEDOUT 104.16.0.1:443\nnpm error network This is a problem related to network connectivity.\n"
+  },
+  {
+    "name": "unknown-exit-127",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 127,
+    "how": "Transcribed, not captured on this machine: Exit 127 with a message no rule reads: the program is not named, so none is claimed.",
+    "expect": {
+      "kind": "stopped",
+      "exitCode": 127
+    },
+    "output": "installer: aborting\n"
+  },
+  {
+    "name": "pty-npm-warn-cleanup-before-enotfound",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Shaped like the terminal journal (CRLF line ends, the command echoed, colour codes). Transcribed, not captured on this machine: npm's rollback prints a `warn cleanup` EPERM block before the `error` that stopped the install; the error is the network one.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\n\u001b[1mnpm\u001b[22m \u001b[33mwarn\u001b[39m cleanup Failed to remove some directories [\r\nnpm warn cleanup   [\r\nnpm warn cleanup     'C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\@example',\r\nnpm warn cleanup     [Error: EPERM: operation not permitted, rmdir 'C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\@example'] {\r\nnpm warn cleanup       errno: -4048,\r\nnpm warn cleanup       code: 'EPERM'\r\nnpm warn cleanup     }\r\nnpm warn cleanup   ]\r\nnpm warn cleanup ]\r\nnpm error code ENOTFOUND\r\nnpm error syscall getaddrinfo\r\nnpm error errno ENOTFOUND\r\nnpm error network request to https://registry.npmjs.org/@example%2fengine failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\r\n"
+  },
+  {
+    "name": "pty-npm-eacces-colour",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 243,
+    "how": "Shaped like the terminal journal (CRLF line ends, the command echoed, colour codes). Transcribed, not captured on this machine: npm's EACCES on a global folder, with colour codes and CRLF.",
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 243
+    },
+    "output": "$ npm install -g @example/engine\r\n\u001b[31mnpm error\u001b[39m code EACCES\r\n\u001b[31mnpm error\u001b[39m syscall mkdir\r\nnpm error path /usr/local/lib/node_modules/@example\r\nnpm error errno -13\r\n"
+  },
+  {
+    "name": "pty-warn-only-then-exit",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Shaped like the terminal journal (CRLF line ends, the command echoed, colour codes). Transcribed, not captured on this machine: only an npm deprecation warning and no error line: no cause is claimed.",
+    "expect": {
+      "kind": "stopped",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm warn deprecated example@1.0.0: no longer supported\r\n"
+  },
+  {
+    "name": "pty-clipped-first-line",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Shaped like the terminal journal (CRLF line ends, the command echoed, colour codes). Transcribed, not captured on this machine: a bounded tail that begins mid-line: the first line is a diagnostic with its front cut off, and the real error follows.",
+    "complete": false,
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 1
+    },
+    "output": "sh: 1: npm: not found\r\nnpm error code EACCES\r\nnpm error syscall mkdir\r\n"
+  },
+  {
+    "name": "pty-complete-first-line",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 127,
+    "how": "Shaped like the terminal journal (CRLF line ends, the command echoed, colour codes). Transcribed, not captured on this machine: the same text, complete: its first line is a whole diagnostic.",
+    "expect": {
+      "kind": "missing-node",
+      "tool": "npm",
+      "exitCode": 127
+    },
+    "output": "sh: 1: npm: not found\r\nnpm error code EACCES\r\n"
+  },
+  {
+    "name": "pty-legacy-npm-warn-cleanup-before-enotfound",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. A cleanup `WARN` (EPERM) comes before the `ERR!` that stopped the install; the error is the network one.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm WARN cleanup Failed to remove some directories [\r\nnpm WARN cleanup   [\r\nnpm WARN cleanup     'C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\@example',\r\nnpm WARN cleanup     [Error: EPERM: operation not permitted, rmdir 'C:\\Users\\x\\AppData\\Roaming\\npm\\node_modules\\@example'] {\r\nnpm WARN cleanup       code: 'EPERM'\r\nnpm WARN cleanup     }\r\nnpm WARN cleanup   ]\r\nnpm WARN cleanup ]\r\nnpm ERR! code ENOTFOUND\r\nnpm ERR! syscall getaddrinfo\r\nnpm ERR! errno ENOTFOUND\r\nnpm ERR! network request to https://registry.npmjs.org/@example%2fengine failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\r\n"
+  },
+  {
+    "name": "pty-legacy-npm-err-only",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. The `ERR!` lines alone.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm ERR! code ENOTFOUND\r\nnpm ERR! network request to https://registry.npmjs.org/@example%2fengine failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\r\n"
+  },
+  {
+    "name": "pty-legacy-npm-warn-only",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. A `WARN` with no `ERR!` line is the only evidence there is, as for the modern pair.",
+    "expect": {
+      "kind": "permissions",
+      "exitCode": 1
+    },
+    "output": "$ npm install -g @example/engine\r\nnpm WARN cleanup EPERM: operation not permitted\r\n"
+  },
+  {
+    "name": "pty-mixed-pairs-first-error-wins",
+    "source": "transcribed",
+    "shell": "sh",
+    "exitCode": 1,
+    "how": "Transcribed, not captured on this machine: npm before version 10 (Node.js 20 ships npm 9) prints `npm WARN` and `npm ERR!`, in the CRLF terminal shape. A legacy `WARN` and a modern `error` in one output: the warning is still set aside.",
+    "expect": {
+      "kind": "network",
+      "exitCode": 1
+    },
+    "output": "npm WARN cleanup EPERM: operation not permitted\r\nnpm error code ENOTFOUND\r\n"
+  },
+  {
+    "name": "script-blocked-npm-ps1",
+    "source": "captured",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "Captured 2026-12-01 on Windows 11, Windows PowerShell 5.1: `powershell.exe -NoProfile -ExecutionPolicy Restricted -Command \"npm --version\"`. The policy is set for that process only; npm only prints its version, nothing is installed. The Node.js folder is written as `C:\\Program Files\\nodejs`.",
+    "expect": {
+      "kind": "script-blocked",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded because running scripts is disabled on this system. For more \r\ninformation, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.\r\nAt line:1 char:1\r\n+ npm --version\r\n+ ~~~\r\n    + CategoryInfo          : SecurityError: (:) [], PSSecurityException\r\n    + FullyQualifiedErrorId : UnauthorizedAccess\r\n"
+  },
+  {
+    "name": "script-blocked-not-signed",
+    "source": "transcribed",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "Transcribed, not captured: the same refusal under an `AllSigned` policy, which says the file \"is not digitally signed\" and names the same help topic.",
+    "expect": {
+      "kind": "script-blocked",
+      "tool": "npm",
+      "exitCode": 1
+    },
+    "output": "npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded. The file C:\\Program Files\\nodejs\\npm.ps1 is not digitally signed. You cannot run this script on the current system. For more information about running scripts and setting execution policy, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.\r\nAt line:1 char:1\r\n"
+  },
+  {
+    "name": "script-blocked-unlisted-program",
+    "source": "transcribed",
+    "shell": "powershell",
+    "exitCode": 1,
+    "how": "Transcribed, not captured: a `.ps1` the closed list does not name is not repeated.",
+    "expect": {
+      "kind": "script-blocked",
+      "exitCode": 1
+    },
+    "output": "fixture-tool : File C:\\tools\\fixture-tool.ps1 cannot be loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.\r\n"
+  }
+]

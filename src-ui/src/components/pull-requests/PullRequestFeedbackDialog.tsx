@@ -2,7 +2,6 @@ import type {
   PullRequestFeedbackOwner,
   PullRequestFeedbackView,
 } from '@kontourai/station-contracts/pull-request-feedback';
-import { StatusBadge } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -16,6 +15,7 @@ import {
 import { RelativeTime } from './RelativeTime';
 import type { PullRequestFeedbackSwitches } from './usePullRequestFeedback';
 import './PullRequestFeedbackDialog.css';
+import { StatusChip } from '../StatusChip';
 
 const SWITCHES: Array<{
   key: 'fixFailingChecks' | 'addressReviewComments' | 'reviewEachHead';
@@ -119,7 +119,7 @@ export function PullRequestFeedbackDialog({
       <div className="pr-feedback-dialog__body">
         {(badge || (line && !owner)) && (
           <div className="pr-feedback-dialog__status">
-            {badge && <StatusBadge status={badge.label} tone={badge.tone} />}
+            {badge && <StatusChip tone={badge.tone}>{badge.label}</StatusChip>}
             {line && !owner && (
               <span className="pr-feedback-dialog__line">
                 {line.text}

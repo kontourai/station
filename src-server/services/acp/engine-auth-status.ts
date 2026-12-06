@@ -291,10 +291,13 @@ export function engineStatusCheckable(connection: ConnectionLike): boolean {
 async function commandObservation(
   connection: ConnectionLike,
   refresh: boolean,
+  detectOnly = false,
 ): Promise<Observation | null> {
   // A changed command means a different program; never reuse its answer.
   const key = executionKey(connection);
   const cached = commandResults.get(connection.id);
+  // Detect only: what an earlier run recorded, however old, and never a run.
+  if (detectOnly) return cached?.key === key ? cached.observation : null;
   if (
     !refresh &&
     cached &&
@@ -326,10 +329,17 @@ async function commandObservation(
  * `commandOnly` leaves out what the engine said: readiness gates chats on
  * this answer, and a refusal is cleared only by a later answered prompt, so
  * gating on it could keep a person who signed in elsewhere locked out.
+ * `detectOnly` never runs the status command: it answers from the Station
+ * vault, a status an earlier run recorded, or what the engine itself said,
+ * for a connection that is turned off or not added.
  */
 export async function engineSignInStatus(
   connection: ConnectionLike,
-  options: { refresh?: boolean; commandOnly?: boolean } = {},
+  options: {
+    refresh?: boolean;
+    commandOnly?: boolean;
+    detectOnly?: boolean;
+  } = {},
 ): Promise<EngineSignInStatus> {
   // An engine Station signs in itself: its status is the vault's, read
   // without running anything.
@@ -351,7 +361,11 @@ export async function engineSignInStatus(
   if (scope) accountScopes.set(connection.id, scope);
   const checkable = engineStatusCheckable(connection);
   const fromCommand = checkable
-    ? await commandObservation(connection, options.refresh === true)
+    ? await commandObservation(
+        connection,
+        options.refresh === true,
+        options.detectOnly === true,
+      )
     : null;
   const evidence = engineEvidence.get(connection.id);
   const chosen =

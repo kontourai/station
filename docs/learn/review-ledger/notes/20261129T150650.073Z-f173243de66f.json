@@ -1,0 +1,19 @@
+{
+  "revision": "80796daf24476baa618881d8cd8cf083d446ad82",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer queue guidance against the server-held row. The Inbox query owns its automatic polling, the row retains its explicit check, and the message note no longer starts a competing timer for that row.","inputs":["src-ui/src/components/chat/QueuedMessages.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the getting-started delivery guidance against the message note. Automatic status checks still apply to unconfirmed messages with a check callback unless the caller already owns automatic polling. The Inbox row keeps its manual check and uses the Inbox query for background reads.","inputs":["src-ui/src/components/chat/message-bubble/MessageDeliveryNote.tsx"]}
+  ]
+}

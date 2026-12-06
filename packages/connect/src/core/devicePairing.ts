@@ -548,6 +548,12 @@ export interface PendingPairingExchange {
   expectedEnvironmentId?: string;
   browserSession: boolean;
   requestKind: 'code' | 'direct';
+  /**
+   * The name the Station accepted the request under, which the approver sees.
+   * It differs from the name this device asked for when that was taken.
+   * Absent from a record an earlier build saved or a Station that predates it.
+   */
+  deviceName?: string;
   /** Write-ahead hold for a one-shot exchange. Only a proven unconsumed response clears it. */
   exchangeAttempt?: true;
   /** Exact correlation sent in the request; never identity or authority. */
@@ -718,6 +724,8 @@ export function loadPendingExchange(
         typeof parsed.activateConnection !== 'boolean') ||
       (parsed.targetConnectionLabel !== undefined &&
         typeof parsed.targetConnectionLabel !== 'string') ||
+      (parsed.deviceName !== undefined &&
+        typeof parsed.deviceName !== 'string') ||
       (parsed.operatorCli !== undefined &&
         knownOperatorCli(parsed.operatorCli) === undefined)
     ) {

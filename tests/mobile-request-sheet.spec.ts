@@ -3,7 +3,6 @@ import { monitorBrowserHealth } from './helpers/browser-health';
 import { test } from './helpers/fixture-audit';
 import { installKeyboardEmulation } from './helpers/keyboard-emulation';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -236,7 +235,6 @@ async function openChatWith(
   // region lookup is not what these tests are about.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
   if (viewport.width < 1280) {

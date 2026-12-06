@@ -3,7 +3,6 @@ import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-even
 import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
@@ -230,7 +229,6 @@ async function openChat(
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
   await page.evaluate((theme) => {
@@ -440,7 +438,6 @@ for (const [colorScheme, width, height] of [
     );
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await page.evaluate((theme) => {

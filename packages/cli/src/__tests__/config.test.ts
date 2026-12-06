@@ -113,6 +113,7 @@ describe('telemetry commands', () => {
               reason: 'disclosure',
               userChoice: 'full',
               fullAvailable: false,
+              endpointConfigured: false,
             },
             operator: { tier: 'off', reason: 'user', fullAvailable: true },
           },
@@ -209,7 +210,7 @@ describe('telemetry commands', () => {
         '--api-base=http://127.0.0.1:43129',
       ]);
       expect(fetchMock.mock.calls[0][0]).toBe(
-        'http://127.0.0.1:43129/config/app',
+        'http://127.0.0.1:43129/config/app?telemetryConfirmation=cli',
       );
       expect(fetchMock.mock.calls[0][1]?.method).toBe('PUT');
       expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({

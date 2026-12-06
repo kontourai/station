@@ -1,0 +1,7 @@
+{
+  "revision": "e29d14b7c0c5b123d96c34cb668b2c3507b9cd92",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Reviewed generated 08-line shortcut-dispatch prose update against canonical module-map Keyboard shortcuts section and generator output. The manual still accurately describes a static credential-free Corpus bundle compiled from canonical prose, with digest identifying documentation rather than live state. Only this topic text changed; no MCP tool, live access, transport or privacy behavior changed. The public privacy mapping is conservative: static shortcut documentation text adds no collection, access or network behavior, so public privacy copy has no semantic change. docs:mcp:check and exact-canonical-bundle test caught the stale output before regeneration; final checks follow.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

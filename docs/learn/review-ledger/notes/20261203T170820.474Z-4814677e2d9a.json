@@ -1,0 +1,7 @@
+{
+  "revision": "7b88601ede35a7b6aa3013a8cdb2890a3e044d9d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Phase 1 finish: audit paragraphs reverted to main's; only the Onboarding e2e bullet differs from main, and it matches the first-run Home. Claims about the Gallery audit, findings and onboarding lane re-read and accurate.","inputs":["docs/guides/testing.md"]}
+  ]
+}

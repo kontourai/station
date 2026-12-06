@@ -8,6 +8,10 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttentionSection } from '../components/attention/AttentionSection';
+import {
+  attentionDoneKey,
+  offerAttentionMarkedDone,
+} from '../components/attention/markAttentionDone';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { NotificationSection } from '../components/notifications/NotificationSection';
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
@@ -67,7 +71,6 @@ import {
  */
 const BULK_ACKNOWLEDGE_LABEL = 'Dismiss';
 
-const attentionDoneKey = (id: string) => `inbox-attention:${id}`;
 const notificationDoneKey = (id: string) => `inbox-notification:${id}`;
 
 export function NotificationsPage() {
@@ -90,14 +93,27 @@ export function NotificationsPage() {
     () => filterNotificationHistory(inbox.items, inbox.notifications, filters),
     [filters, inbox.items, inbox.notifications],
   );
+  // One failed run is one row: the failed-Session item stands for its
+  // thread's failed-turn notification whether it is still pending or was
+  // already marked done, so the notification never comes back on its own.
+  const pairs = useMemo(
+    () => failedTurnPairs(inbox.items, inbox.notifications),
+    [inbox.items, inbox.notifications],
+  );
+  const paired = useMemo(() => new Set([...pairs.values()].flat()), [pairs]);
+  // A chip is offered only for rows the page lists. A failed run's
+  // notification is folded into its Session row, so a chip for it would lead
+  // to a filter that matches nothing ("0 of 1").
   const categories = useMemo(
     () =>
       notificationHistoryCategories(
         inbox.items,
-        inbox.notifications,
+        inbox.notifications.filter(
+          (notification) => !paired.has(notification.id),
+        ),
         filters.categories,
       ),
-    [filters.categories, inbox.items, inbox.notifications],
+    [filters.categories, inbox.items, inbox.notifications, paired],
   );
   const filtersActive = hasNotificationHistoryFilters(filters);
   const exactApproval = useMemo(
@@ -179,14 +195,6 @@ export function NotificationsPage() {
         : [],
     [filtered.notifications, snooze.enabled],
   );
-  // One failed run is one row: the failed-Session item stands for its
-  // thread's failed-turn notification whether it is still pending or was
-  // already marked done, so the notification never comes back on its own.
-  const pairs = useMemo(
-    () => failedTurnPairs(inbox.items, inbox.notifications),
-    [inbox.items, inbox.notifications],
-  );
-  const paired = useMemo(() => new Set([...pairs.values()].flat()), [pairs]);
   const activityTotal = inbox.notifications.filter(
     (notification) =>
       !paired.has(notification.id) &&
@@ -220,38 +228,23 @@ export function NotificationsPage() {
       queryClient.invalidateQueries({ queryKey: ['attention'] }),
       queryClient.invalidateQueries({ queryKey: ['notifications'] }),
     ]);
-  /**
-   * Mark done on this page holds its write behind the notice's Undo (and
-   * ⌘Z): the server cannot take back an acknowledgement or a notification
-   * dismissal, so Undo cancels the write before it happens instead.
-   */
   const markAttentionDone = (item: AttentionItem) => {
-    const pairedIds = pairs.get(item.id) ?? [];
     const base = apiBase;
-    offerUndoableAction({
-      key: attentionDoneKey(item.id),
-      message: 'Marked done',
-      restoredMessage: 'Reopened',
-      failureMessage: "Couldn't mark it done.",
+    offerAttentionMarkedDone({
+      item,
+      pairedIds: pairs.get(item.id) ?? [],
+      apiBase: base,
       isCurrent: () => currentApiBase.current === base,
-      commit: async () => {
-        await Promise.all([
-          item.kind === 'approval'
-            ? dismissNotification(item.source.notificationId)
-            : acknowledgeAttentionItem(item.id, base),
-          ...pairedIds.map((id) => dismissNotification(id)),
-        ]);
-        await refresh();
-      },
+      refresh,
     });
   };
   const markNotificationDone = (id: string) => {
     const base = apiBase;
     offerUndoableAction({
       key: notificationDoneKey(id),
-      message: 'Marked done',
-      restoredMessage: 'Reopened',
-      failureMessage: "Couldn't mark it done.",
+      message: 'Notification dismissed',
+      restoredMessage: 'Notification restored',
+      failureMessage: "Couldn't dismiss the notification.",
       isCurrent: () => currentApiBase.current === base,
       commit: async () => {
         await dismissNotification(id);

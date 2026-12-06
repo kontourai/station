@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked against the screenshots.spec comment rename; the reference's telemetry fields and behavior are unaffected.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

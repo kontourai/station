@@ -228,7 +228,7 @@ test('a kinds-filtered view includes a source that supplies that kind beside its
     <MarketplaceSources selected="all" onSelect={select} kinds={['plugins']} />,
   );
   // An option reads "<label> — <location>"; compare the label part.
-  const options = within(screen.getByLabelText('Browse marketplace'))
+  const options = within(screen.getByLabelText('Source'))
     .getAllByRole('option')
     .map((option) => option.textContent?.split(' — ')[0]);
   expect(options).toContain('Mixed folder');
@@ -239,7 +239,7 @@ test('a kinds-filtered view includes a source that supplies that kind beside its
 
 test('filters by host source identity and keeps plugin ownership and offline status visible', () => {
   render(<MarketplaceSources selected="all" onSelect={select} />);
-  fireEvent.change(screen.getByLabelText('Browse marketplace'), {
+  fireEvent.change(screen.getByLabelText('Source'), {
     target: { value: 'publisher' },
   });
   expect(select).toHaveBeenCalledWith('publisher', 'plugins', ['plugins']);
@@ -447,7 +447,7 @@ test('default sources have unique labels that do not differ only by punctuation,
       status: 'ready',
     });
   render(<MarketplaceSources selected="all" onSelect={select} />);
-  const options = within(screen.getByLabelText('Browse marketplace'))
+  const options = within(screen.getByLabelText('Source'))
     .getAllByRole('option')
     .map((option) => option.textContent ?? '');
   const labels = DEFAULT_SOURCES.map(
@@ -488,7 +488,7 @@ test('sources a person named alike are told apart by more than punctuation', () 
     },
   );
   render(<MarketplaceSources selected="all" onSelect={select} />);
-  const options = within(screen.getByLabelText('Browse marketplace'))
+  const options = within(screen.getByLabelText('Source'))
     .getAllByRole('option')
     .map((option) => option.textContent?.split(' — ')[0] ?? '')
     .filter((label) => label.startsWith('Local skills'));
@@ -564,15 +564,17 @@ test('a default catalog shows its last count, or that it has not been scanned', 
   expect(card('Unscanned defaults').textContent).toContain('Not scanned yet');
 });
 
-test('trust, status and counts use the shared tone badges', () => {
+test('trust, status and counts use the shared state chip', () => {
   extraSources.push(exampleSource);
   render(<MarketplaceSources selected="all" onSelect={select} />);
   const card = screen
     .getByText('example-org/example-skills-and-plugin', { selector: 'strong' })
     .closest('article') as HTMLElement;
   const badge = (text: string) => within(card).getByText(text);
-  expect(badge('Unverified').className).toBe('badge tone-caution');
-  expect(badge('ready').className).toBe('badge tone-positive');
-  expect(badge('1 skill').className).toBe('badge tone-active');
-  expect(badge('1 plugin').className).toBe('badge tone-neutral');
+  expect(badge('Unverified').className).toBe(
+    'status-pill status-pill--caution',
+  );
+  expect(badge('ready').className).toBe('status-pill status-pill--positive');
+  expect(badge('1 skill').className).toBe('status-pill status-pill--active');
+  expect(badge('1 plugin').className).toBe('status-pill status-pill--neutral');
 });

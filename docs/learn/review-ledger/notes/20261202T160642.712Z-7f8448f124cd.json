@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read against this round: the banner's one-problem sentence (CustomizeLanding), the refusal sentence for a signed-out account and the engine panel's sentence with Device access (EngineSignInPanel, EngineAccountOverview), the Refresh hint and the Update-the-engine line (EngineAccountOverview), Providers wording on the engine page (EngineProxySettings) and the Providers overview's link rows (connections-crud spec). Edited the banner sentence and the refusal paragraph to say these; other claims unchanged.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx","src-ui/src/views/EngineAccountOverview.tsx","src-ui/src/views/customize/CustomizeLanding.tsx","tests/connections-crud.spec.ts"]}
+  ]
+}

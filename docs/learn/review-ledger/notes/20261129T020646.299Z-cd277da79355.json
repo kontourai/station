@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked: tests/screenshots.spec.ts changed one gallery screen's steps (New Project with More options open, same name); the guide's gallery rules and first-run-live claims are unchanged.","inputs":["docs/guides/testing.md","tests/first-run-live.spec.ts","tests/screenshots.spec.ts"]}
+  ]
+}

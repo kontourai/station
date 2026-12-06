@@ -228,7 +228,7 @@ describe('deriveConnectionHealth', () => {
         model({ status: 'unreachable', retrying: true, checkedAt: OBSERVED }),
       ),
     ).toBe(false);
-    // To fix: refused, unreachable past the grace window, a missing key, off.
+    // To fix: refused, unreachable past the grace window, a missing key.
     expect(attention(model({ status: 'failed', checkedAt: OBSERVED }))).toBe(
       true,
     );
@@ -249,11 +249,30 @@ describe('deriveConnectionHealth', () => {
         ],
       } as ProviderConnection),
     ).toBe(true);
+    // Off on purpose is the reader's own choice, not a recorded failure.
     expect(
       attention({
         ...model({ status: 'passed', checkedAt: OBSERVED }),
         enabled: false,
       }),
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  test('an engine turned off, or added and never checked, is not a recorded failure', () => {
+    expect(
+      deriveConnectionHealth(
+        engineHealthInput(engine({ enabled: false, status: 'disabled' })),
+      ),
+    ).toMatchObject({ verdict: 'off', needsAttention: false });
+    expect(
+      deriveConnectionHealth(
+        engineHealthInput(
+          engine({
+            status: 'missing_prerequisites',
+            setup: { state: 'configured', detected: true, configured: true },
+          }),
+        ),
+      ),
+    ).toMatchObject({ verdict: 'setup', needsAttention: false });
   });
 });

@@ -211,10 +211,10 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
     expect(await menuItems(card)).toEqual(grants);
   });
 
-  test('Deny is drawn in the same outline tone as the card and the sheet', () => {
+  test('Deny is drawn in the danger tone, as the card and the sheet draw it', () => {
     const card = openRequest(claudeBash([rule('npm ls *')]));
     const deny = within(card).getByRole('button', { name: 'Deny' });
-    expect(deny.classList.contains('button--danger-outline')).toBe(true);
+    expect(deny.classList.contains('button--danger')).toBe(true);
     expect(
       within(card)
         .getByRole('button', { name: 'Allow once' })

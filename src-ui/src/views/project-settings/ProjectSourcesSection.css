@@ -283,12 +283,6 @@
   border-top: 1px solid var(--k-line);
 }
 
-.project-repositories--compact .project-repositories__usage {
-  padding: var(--k-space-1) var(--k-space-2);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-panel-raised);
-}
-
 .project-repositories--compact .project-repositories__row-heading {
   justify-content: flex-start;
 }
