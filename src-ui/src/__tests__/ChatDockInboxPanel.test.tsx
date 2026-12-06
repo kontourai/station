@@ -1226,6 +1226,37 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       ).toBeTruthy();
     });
 
+    it('the column’s resize edge saves its width on this device, and the saved width sizes the column', () => {
+      Object.defineProperty(window, 'innerWidth', {
+        value: 1000,
+        configurable: true,
+      });
+      const { unmount } = renderPanel();
+      const edge = screen.getByRole('separator', { name: 'Resize chats' });
+      // The default is `clamp(240px, 24vw, 360px)`: 240 at this width.
+      expect(edge.getAttribute('aria-valuenow')).toBe('240');
+
+      fireEvent.keyDown(edge, { key: 'ArrowRight', shiftKey: true });
+
+      expect(deviceSettingsStore.get('chatInboxWidth')).toBe(304);
+      const column = document.querySelector('.chat-dock-inbox') as HTMLElement;
+      expect(column.className).toContain('chat-dock-inbox--sized');
+      expect(
+        column.style.getPropertyValue('--chat-dock-inbox-sized-width'),
+      ).toBe('304px');
+      unmount();
+
+      // A later visit opens at that width; double-click gives the default back.
+      renderPanel();
+      fireEvent.doubleClick(
+        screen.getByRole('separator', { name: 'Resize chats' }),
+      );
+      expect(deviceSettingsStore.get('chatInboxWidth')).toBeNull();
+      expect(
+        (document.querySelector('.chat-dock-inbox') as HTMLElement).className,
+      ).not.toContain('chat-dock-inbox--sized');
+    });
+
     it('Browse all conversations closes the list and opens history', () => {
       const { props } = renderPanel();
       const browse = screen.getByRole('button', {

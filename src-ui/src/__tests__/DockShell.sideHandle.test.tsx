@@ -19,10 +19,6 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
-import {
-  HIT_TARGET_AUDIT,
-  type HitTargetAudit,
-} from '../../../tests/helpers/hit-target-audit';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const sheet = (path: string) =>
@@ -76,10 +72,25 @@ describe.skipIf(!chromiumAvailable)(
           .getByRole('separator', { name: 'Resize Agents' })
           .boundingBox())!;
         expect(strip.width).toBe(6);
-        const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
-        return audit.overlapPairs
-          .filter((pair) => `${pair.first} ${pair.second}`.includes('Resize'))
-          .map((pair) => `${pair.first} / ${pair.second}`);
+        // The Gallery's hit-target audit judges buttons and links; the strip is
+        // a keyboard-operable separator now, so the overlap is measured here:
+        // the strip's box against the first tab's.
+        return await page.evaluate(() => {
+          const strip = document
+            .querySelector('[role="separator"]')!
+            .getBoundingClientRect();
+          return Array.from(document.querySelectorAll('[role="tab"]'))
+            .filter((tab) => {
+              const box = tab.getBoundingClientRect();
+              return (
+                box.left < strip.right - 0.5 &&
+                strip.left < box.right - 0.5 &&
+                box.top < strip.bottom - 0.5 &&
+                strip.top < box.bottom - 0.5
+              );
+            })
+            .map((tab) => `Resize Agents / ${tab.textContent}`);
+        });
       } finally {
         await context.close();
       }

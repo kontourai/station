@@ -43,7 +43,3 @@
 .resize-edge:not(:has(> *)):focus-visible::after {
   background: var(--accent-primary);
 }
-
-.resize-edge:focus-visible {
-  outline: none;
-}

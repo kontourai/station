@@ -1001,3 +1001,61 @@ test('an open project popup is retired when the rail becomes a closed mobile dra
     vi.unstubAllGlobals();
   }
 });
+
+describe('ProjectSidebar resize edge', () => {
+  const sidebar = () =>
+    screen.getByRole('navigation', { name: 'Primary navigation' });
+
+  test('an expanded desktop sidebar has a named separator, and a key press saves the width on this device', () => {
+    resetState();
+    renderSidebar(<ProjectSidebar />);
+    const edge = screen.getByRole('separator', { name: 'Resize sidebar' });
+    expect(edge.getAttribute('aria-valuenow')).toBe('216');
+    expect(edge.getAttribute('aria-valuemin')).toBe('180');
+
+    fireEvent.keyDown(edge, { key: 'ArrowRight' });
+
+    expect(deviceSettingsStore.get('projectSidebarWidth')).toBe(232);
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('232px');
+  });
+
+  test('a saved width is the sidebar’s width on the next visit, and double-click clears it to the default', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarWidth', 300);
+    renderSidebar(<ProjectSidebar />);
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('300px');
+
+    fireEvent.doubleClick(
+      screen.getByRole('separator', { name: 'Resize sidebar' }),
+    );
+
+    expect(deviceSettingsStore.get('projectSidebarWidth')).toBeNull();
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('');
+  });
+
+  test('the collapsed rail keeps its fixed width and has no edge, whatever width was saved', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarWidth', 300);
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    renderSidebar(<ProjectSidebar />);
+
+    expect(
+      screen.queryByRole('separator', { name: 'Resize sidebar' }),
+    ).toBeNull();
+    expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('');
+    expect(sidebar().className).toContain('sidebar--collapsed');
+  });
+
+  test('the phone’s drawer has no edge', () => {
+    resetState();
+    presentation.isMobile = true;
+    try {
+      renderSidebar(<ProjectSidebar />);
+      expect(
+        screen.queryByRole('separator', { name: 'Resize sidebar' }),
+      ).toBeNull();
+    } finally {
+      presentation.isMobile = false;
+    }
+  });
+});
