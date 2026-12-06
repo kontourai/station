@@ -18,7 +18,7 @@ function Popover({ role, onClose }: { role?: 'menu'; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useMenuFocus(true, onClose, ref);
   return createPortal(
-    <div ref={ref} tabIndex={-1} role={role ?? 'group'} aria-label="Popover">
+    <div ref={ref} tabIndex={-1} role={role}>
       <button type="button">First action</button>
       <button type="button">Last action</button>
     </div>,
