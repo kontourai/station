@@ -234,12 +234,44 @@ for (const fixture of [
         // there is no catch-all that says yes. What a bearer may read is modeled,
         // the authority observation explicitly, the rest by the shared shell
         // reads, and anything else is a fixture defect the audit names.
-        if (pathname.startsWith('/api/') && !authorized) {
+        if (!pathname.startsWith('/.well-known/') && !authorized) {
           return route.fulfill({
             status: 401,
             contentType: 'application/json',
             body: JSON.stringify({ error: 'authentication_required' }),
           });
+        }
+        // What the opened Station's home reads of a paired receiver with
+        // nothing installed or connected. The shapes are the ones
+        // `connect-modal.spec.ts` declares for the same kind of receiver.
+        if (request.method() === 'GET') {
+          const answer = (data: unknown) =>
+            route.fulfill({ json: { success: true, data } });
+          if (pathname === '/acp/connections') return answer([]);
+          if (pathname === '/acp/registry') return answer([]);
+          if (/^\/acp\/registry\/[^/]+\/install-terminal$/.test(pathname)) {
+            return route.fulfill({
+              status: 403,
+              json: {
+                success: false,
+                code: 'operator_only',
+                error: 'Complete this step from the Station operator’s device.',
+              },
+            });
+          }
+          if (pathname === '/api/setup-imports/sources')
+            return answer([{ id: 'codex-prompts', available: false }]);
+          if (pathname === '/config/app')
+            return answer({
+              defaultModel: '',
+              invokeModel: '',
+              structureModel: '',
+              firstRun: { status: 'completed' },
+            });
+          if (pathname === '/integrations') return answer([]);
+          if (pathname === '/notifications') return answer([]);
+          // This fixture owns no event bus, so there is no live stream to give.
+          if (pathname === '/events') return route.abort();
         }
         if (pathname === '/api/auth/authority') {
           return route.fulfill({
@@ -361,7 +393,14 @@ for (const fixture of [
       // Remote plugin bundles are intentionally not loaded into this host
       // webview: their code would execute beside native bridge credentials.
       // Authentication still applies to remote API calls such as status/auth.
-      expect(pluginAuthorizations).toEqual([]);
+      // Once the Station is open the registry may read the inventory (in
+      // isolated mode, which loads no bundle), and when it does the read
+      // carries this device's bearer and nothing else.
+      expect(
+        pluginAuthorizations.filter(
+          (value) => value !== `Bearer ${CREDENTIAL}`,
+        ),
+      ).toEqual([]);
       await expect(
         page.getByRole('button', { name: 'Request access to Clean remote' }),
       ).toHaveCount(0);
