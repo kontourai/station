@@ -272,7 +272,11 @@
 
     "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
 
-    "src-server/runtime/frameworks/__tests__/voltagent-hono-runtime.test.ts"
+    "src-server/runtime/frameworks/__tests__/voltagent-hono-runtime.test.ts",
+
+    "packages/cli/src/commands/group.ts",
+
+    "packages/cli/src/__tests__/group.test.ts"
   ],
 
   "checks": [

@@ -121,6 +121,24 @@ key stays in the child environment. Fixed-text launch keeps its original
 configuration even when a broker callback is mounted. This launcher remains
 unwired to serving callers and supplies no parent grant or provider reservation.
 
+The container owner can observe the executable path, SHA-256, and CLI version
+in the live namespace and retain them in an owner-bound receipt. Its fixed-text
+completion receipt requires a successful single-turn result and one channel
+request. Brokered launches cannot issue that fixed-text receipt. The two
+receipts describe observations. Provider qualification, funding, and namespace
+cleanup keep their own independent checks.
+
+Add `--with-native-brokered-rpc` to the opt-in lab invocation with
+`--with-native-engines` to exercise the pinned Claude and Codex clients in
+separate owned namespaces. The loopback broker offers one synthetic tool.
+The probe checks the selected catalog, one actual tool invocation, the exact
+tool result in the follow-up model request, final CLI completion, executable
+identity, and cleanup. It saves the original and prepared bytes separately.
+The container retains bounded private output for brokered terminal exits,
+including a failure before the first model request. The probe makes zero
+external provider calls. Parent grants, provider qualification, and funding
+authority keep their own checks.
+
 ### Create-only lifecycle controls
 
 Use the captured executable and Unix endpoint above, and select an existing
