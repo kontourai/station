@@ -2567,10 +2567,11 @@ button:hover:where(:not(:disabled)) {
 .active-work-frame__sheet {
   width: 100%;
   max-height: min(72dvh, 640px);
-  border: 1px solid var(--border-primary);
-  border-radius: 14px 14px 0 0;
-  background: var(--bg-secondary);
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  /* The overlay recipe; a bottom sheet rounds only its top corners. */
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 .active-work-frame__sheet .active-work-frame {

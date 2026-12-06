@@ -370,7 +370,7 @@ describe('ProjectAddLayoutModal', () => {
       />,
     );
 
-    expect(screen.getByText('No layouts to add yet')).toBeTruthy();
+    expect(screen.getByText('Nothing to add yet')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(
       screen.queryByRole('status', { name: 'Loading more layouts' }),

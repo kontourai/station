@@ -268,7 +268,7 @@ export function ProjectLayoutCatalog({
         /* empty-state action: layouts are installed in Registry */
         <Empty
           variant="compact"
-          label="No layouts to add yet"
+          label="Nothing to add yet"
           description="Installed layouts show up here."
         />
       )}
