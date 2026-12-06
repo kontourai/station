@@ -1,0 +1,29 @@
+{
+  "revision": "ec27e0ea4811cc628bbafea2ff6dc26c5436f0f2",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI claims against the cli.md change: it adds JSON input for object and array settings to `config set`; nothing here describes config values.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked against the cli.md change: it adds how `config set` reads object and array values. This page's claims about the CLI surface are unaffected.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked against connection-service.ts: the module keeps its role and boundaries; only the launch check now builds from the provider it asked and the evidence write is bounded by the caller's deadline.","inputs":["docs/architecture/module-map.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked against the cli.md change: it documents JSON input for composite settings and keeps the bare name for distributionProfile. The triage claims about commands are unaffected.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked against config.ts: `config set` still writes through the live route by default; it now reads object and array settings as JSON and keeps a bare name where the schema allows one. The page's claims hold.","inputs":["docs/design/settings-architecture.md","packages/cli/src/commands/config.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked against the api.md change: the added sentence is about engine proxy launches; this page's terminal claims are unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked against connection-service.ts: no e2e flow or coverage row it lists changes behavior; the edits are to the engine proxy launch check and a write deadline.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked against the api.md and cli.md changes: the integration steps it gives are unchanged; the additions are the launch-check sentence and JSON input for composite settings.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked against connection-service.ts: the smoke-confidence claims about what counts as a completed turn are unaffected by the launch check's snapshot or the write deadline.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Re-read the engine proxy paragraph against connection-service.ts: the added sentence states that a launch is built from the provider its check was asked of, asked again once if it changed, and refused if it changes again. That matches checkedEngineProxyLaunch.","inputs":["docs/reference/api.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Re-read the config section against config.ts: object and array settings take JSON (templateVariables and publicTelemetryRegistries an array, others an object), distributionProfile keeps its bare names, and the refusal happens before anything is sent or written. Matches parseConfigValue and its tests.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked against the cli.md change: the README's command summary is unchanged by the added JSON input note.","inputs":["packages/cli/README.md","docs/reference/cli.md"]}
+  ]
+}
