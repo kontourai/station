@@ -59,7 +59,7 @@
 }
 .global-find__copy small,
 .global-find__action {
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
 }
 .global-find__action {
   flex-shrink: 0;
