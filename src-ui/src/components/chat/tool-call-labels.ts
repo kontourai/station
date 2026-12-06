@@ -291,14 +291,16 @@ export function toolCallOutcomes(
     outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.cancelled, tone: 'neutral' });
   // Reported by the engine (the session ended with the call open), or only
   // noticed (a call that started and never ended): one phrase for both.
+  // A call a person or Station refused is not "no result": the refusal is
+  // its outcome, whether the engine then closed it open, failed or not at all.
   const noResult =
-    (sessionUnresolved && !failed && !cancelled) ||
-    (toolCallPhase(part) === 'unresolved' &&
-      !failed &&
-      !cancelled &&
-      !userDenied &&
-      !policyDenied &&
-      !sessionUnresolved);
+    !userDenied &&
+    !policyDenied &&
+    ((sessionUnresolved && !failed && !cancelled) ||
+      (toolCallPhase(part) === 'unresolved' &&
+        !failed &&
+        !cancelled &&
+        !sessionUnresolved));
   if (noResult)
     outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.noResult, tone: 'neutral' });
   if (userDenied)
