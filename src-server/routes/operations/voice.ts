@@ -114,13 +114,12 @@ export interface VoiceWebSocketAuthOptions {
   maxUnauthenticatedConnectionsPerPeer?: number;
   /**
    * Station's browser-origin policy (`stationOriginPolicy`). A browser
-   * upgrade on the credential-free loopback path must carry an origin it
-   * admits; omitting it refuses every browser upgrade on that path. An upgrade
-   * from a page on an address the operator only added is refused for a peer of
-   * either class, including an off-host peer that holds a valid credential.
+   * upgrade, one that carries an origin, must carry an origin it admits, for a
+   * peer of either class, including an off-host peer that holds a valid
+   * credential; omitting it refuses every browser upgrade. An address the
+   * operator added, or added and removed, is not admitted.
    */
-  browserOrigins?: Pick<StationOriginPolicy, 'admits'> &
-    Partial<Pick<StationOriginPolicy, 'isAddedOnly'>>;
+  browserOrigins?: Pick<StationOriginPolicy, 'admits'>;
   now?: () => number;
   audit?: (record: {
     event: 'station.auth.failure' | 'station.auth.rate_limited';
@@ -322,7 +321,6 @@ export function attachVoiceWebSocket(
       ),
       verifyClient: createCredentialFreeOriginVerifier({
         origins: auth?.browserOrigins,
-        credentialRequired: auth !== undefined,
         classifyPeer: auth?.classifyPeer,
         onRejected: (peerClass) => {
           if (auth) auditVoiceFailure(auth, peerClass, 'origin_forbidden');

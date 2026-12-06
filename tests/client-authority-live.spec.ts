@@ -11,6 +11,7 @@ import {
   stationRootForLiveHome,
   stopStation,
 } from './helpers/live-station-task';
+import { openStationsDialog } from './helpers/station-chrome';
 import {
   pairBrowser,
   settlePageReason,
@@ -47,15 +48,13 @@ import {
  *      the browser back to the same home's data.
  *   4. Two real Stations with colliding Project slugs but distinct names.
  *      The CANONICAL intended journey is asserted without compensation:
- *      Add carries straight into the request-access panel for the new host
- *      in the SAME open dialog (handleAdd: setRequestAccessTarget +
- *      panel='request-access', pinned by connect-modal.spec.ts Add →
- *      heading Request Access + Back) → the page declines to send a request
- *      across addresses and links to the Station's own address → Back
- *      returns to the row list. An earlier revision of this oracle wrongly expected the row's
- *      `Request access to Bravo home` button immediately after Add; the
- *      retained error-context proved the dialog open on the Request Access
- *      panel, so the oracle now asserts that real stage.
+ *      Connecting another Station is the CURRENT entry: the toolbar chip
+ *      opens the Station menu, and the Stations dialog's Connect a Station
+ *      flow adds one (the dialog is opened by the app event, because no menu
+ *      item opens it). Switching goes through the Station menu's rows. A
+ *      browser page declines to send an access request across addresses and
+ *      links to the Station's own address; the observer for such a request is
+ *      registered before the action that could emit one.
  *
  * Diagnostic separation in (4): the browser-initiated CROSS-ORIGIN pairing
  * refusal (the Station would answer HTTP 403 `origin_forbidden` from
@@ -64,9 +63,11 @@ import {
  * successful browser pairing.
  * The second home's credential is obtained through the SUPPORTED device
  * handshake (`pairBrowserDevice`: access-request → owner confirm → exchange)
- * and entered through the row's own manual-credential editor — a real DEVICE
- * credential, never an operator credential, never seeded storage. Only that
- * credential-entry path is used to qualify two-home isolation.
+ * and entered through the saved row's own manual-credential editor — a real
+ * DEVICE credential, never an operator credential. The saved row itself is the
+ * one seeded record, because a browser page cannot save a Station it cannot
+ * identify. Only that credential-entry path is used to qualify two-home
+ * isolation.
  *
  * Wrong-home evidence: a Node-retained recorder (context binding + init
  * script) samples each document's connection chip label, verifying state,
@@ -817,18 +818,22 @@ test.describe
       await page.goto(`${alpha.ui}/projects/${PROJECT_SLUG}`);
       await expectProjectRowVisible(page, PROJECT_NAME_A);
 
-      // Real user-facing connection controls: the toolbar's connection
-      // chip opens the connections manager.
+      // The current entry: the toolbar's connection chip opens the Station
+      // menu, which offers the Station page and the Stations to switch to;
+      // adding one is the Stations dialog's Connect a Station flow. No menu
+      // item opens that dialog, so it is opened by the app event the
+      // Stations dialog specs use, after the menu is shown to be the entry.
       await page.getByTestId(CHIP_TEST_ID).click();
-      const dialog = page.getByRole('dialog');
-      await dialog
-        .getByRole('button', { name: 'Add a Station address' })
-        .click();
-      await dialog.getByLabel('Name (optional)').fill('Bravo home');
-      await dialog
-        .getByLabel('Station address')
-        .fill(`http://127.0.0.1:${bravo.serverPort}`);
-      // Watching starts before Add, the action that could wrongly send one.
+      await expect(
+        page.getByRole('menuitem', { name: 'Manage Station', exact: true }),
+        'the chip opens the Station menu',
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(
+        page.getByRole('menuitem', { name: 'Manage Station', exact: true }),
+      ).toHaveCount(0);
+      await openStationsDialog(page);
+      // Watching starts before the action that could wrongly send one.
       const accessRequestPosts: string[] = [];
       page.on('request', (request) => {
         if (
@@ -837,48 +842,47 @@ test.describe
         )
           accessRequestPosts.push(request.url());
       });
-      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-
-      // CANONICAL POST-ADD STAGE (no compensation, no alternative states):
-      // Add carries straight into the request-access panel for the new host
-      // in the SAME open dialog (handleAdd: setRequestAccessTarget +
-      // panel='request-access'; connect-modal.spec.ts pins Add → heading
-      // Request Access + Back). Assert the heading, the Bravo target, and
-      // both controls, then proceed directly with the request — no
-      // reopening, no caught assertion.
-      await expect(
-        dialog.getByRole('heading', { name: 'Request Access', exact: true }),
-        'Add must carry straight into the request-access panel in the same dialog',
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(
-        dialog.getByText('Bravo home'),
-        'the request-access panel must name the just-added Bravo home',
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(
-        dialog.getByRole('button', { name: 'Back', exact: true }),
-        'the request-access panel must offer Back',
-      ).toBeVisible({ timeout: 30_000 });
+      await page
+        .getByRole('dialog', { name: 'Stations', exact: true })
+        .getByRole('button', { name: 'Connect a Station', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Connect a Station',
+        exact: true,
+      });
+      await dialog
+        .getByRole('textbox', { name: 'Station address', exact: true })
+        .fill(`http://127.0.0.1:${bravo.serverPort}`);
+      await dialog
+        .getByRole('button', { name: 'Continue', exact: true })
+        .click();
 
       // bravo refuses every browser-initiated cross-site fetch (HTTP 403
       // `origin_forbidden`, isTrustedBrowserPairingOrigin,
-      // src-server/runtime/routes/runtime-routes.ts), so this page never
-      // sends one: the device knows before it asks, offers no Request access
-      // control, and points at the Station's own address instead. This is a
-      // client-side refusal, not a live 403: no request reaches bravo.
-      // (The observer that watches for such a request was registered before
-      // Add, so a request Add itself wrongly sent is among what it saw.)
+      // src-server/runtime/routes/runtime-routes.ts), so this page cannot
+      // identify it, never sends an access request, and points at the
+      // Station's own address instead. A browser cannot read that refusal, so
+      // the dialog says what the page can do, not what the Station said.
+      const help = dialog.getByRole('region', {
+        name: 'Browser connection help',
+      });
+      await expect(
+        help,
+        'a browser page must be pointed at the Station’s own address',
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(
+        help.getByText('Station didn’t send an access request.'),
+      ).toBeVisible();
+      await expect(
+        help.getByRole('link', {
+          name: 'open the destination Station directly',
+        }),
+        'the fallback link targets the Station that was named',
+      ).toHaveAttribute('href', `http://127.0.0.1:${bravo.serverPort}`);
       await expect(
         dialog.getByRole('button', { name: 'Request access', exact: true }),
         'a browser page must not offer Request access to another address',
       ).toHaveCount(0);
-      await expect(
-        page.getByText('No code? Ask from the Station’s own address'),
-        'the device points at the Station’s own address',
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(
-        dialog.getByRole('link', { name: /^Open / }),
-        'the fallback link targets the Station that was added',
-      ).toHaveAttribute('href', `http://127.0.0.1:${bravo.serverPort}`);
       expect(
         accessRequestPosts,
         'no access request is emitted from this page',
@@ -887,42 +891,67 @@ test.describe
         path: testInfo.outputPath('client-authority-own-address-fallback.png'),
         fullPage: true,
       });
-      // Back continuity: the fallback view must hand back to the journey.
-      await page.getByRole('button', { name: 'Back', exact: true }).click();
-      await expect(
-        dialog.getByRole('button', { name: 'Request access to Bravo home' }),
-        'Back must return to the row list',
-      ).toBeVisible({ timeout: 30_000 });
+      await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
 
-      // Named diagnostic transport (NOT browser pairing): the credential
-      // comes from the SUPPORTED device handshake (pairBrowserDevice:
-      // access-request → owner confirm → exchange, the handshake the
-      // device-pairing specs prove) and is entered through the row's own
-      // manual-credential editor — a real DEVICE credential, never an
-      // operator credential, never seeded storage.
+      // Named diagnostic transport (NOT browser pairing): this page could not
+      // save the Station by itself, so the saved Station a person would hold
+      // from an earlier approval is written the way the saved-Station recovery
+      // specs write it, then the page restarts. Its credential comes from the
+      // SUPPORTED device handshake (pairBrowserDevice: access-request → owner
+      // confirm → exchange, the handshake the device-pairing specs prove) and
+      // is entered through the row's own manual-credential editor — a real
+      // DEVICE credential, never an operator credential.
+      await page.evaluate((endpoint) => {
+        const profiles = JSON.parse(
+          localStorage.getItem('station-connect-connections') ?? '[]',
+        ) as Array<Record<string, unknown>>;
+        profiles.push({
+          id: 'e2e-bravo-home',
+          name: 'Bravo home',
+          url: endpoint,
+          credentialState: 'required',
+        });
+        localStorage.setItem(
+          'station-connect-connections',
+          JSON.stringify(profiles),
+        );
+      }, `http://127.0.0.1:${bravo.serverPort}`);
       const bravoDevice = await pairBrowserDevice(
         bravo,
         readE2EOperatorCredential(bravo.home),
         'Client authority live browser',
       );
-      await dialog
+      await page.reload();
+      await openStationsDialog(page);
+      const stationsDialog = page.getByRole('dialog', {
+        name: 'Stations',
+        exact: true,
+      });
+      await stationsDialog
         .getByRole('button', { name: 'More actions for Bravo home' })
         .click();
-      await dialog
+      await stationsDialog
         .getByRole('menu', { name: 'Actions for Bravo home' })
         .getByRole('menuitem', { name: 'Edit Station' })
         .click();
-      await dialog
+      await stationsDialog
         .getByLabel('Station access credential')
         .fill(bravoDevice.credential);
-      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await stationsDialog
+        .getByRole('button', { name: 'Save', exact: true })
+        .click();
+      await page.keyboard.press('Escape');
+      await expect(stationsDialog).toHaveCount(0);
+      await expectProjectRowVisible(page, PROJECT_NAME_A);
 
-      // Canonical activation: the row's own select control.
+      // Canonical activation: the Station menu's own row for it.
       const switchClickTime = Date.now();
-      await dialog.getByRole('button', { name: 'Select Bravo home' }).click();
+      await page.getByTestId(CHIP_TEST_ID).click();
+      await page.getByRole('menuitem', { name: /^Bravo home, / }).click();
       await expect(
         page.getByRole('main').getByText(PROJECT_NAME_B).first(),
-        'bravo must become the active authority after Select',
+        'bravo must become the active authority after switching to it',
       ).toBeVisible({ timeout: 45_000 });
       await pollChipLabel(page, 'contains', 'Bravo home');
       await expect(
@@ -999,9 +1028,9 @@ test.describe
       // the alpha row, and reduce the activation window for alpha.
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.getByTestId(CHIP_TEST_ID).click();
-      const switchBackDialog = page.getByRole('dialog');
-      const alphaSelect = switchBackDialog
-        .getByRole('button', { name: /^Select (?!Bravo)/ })
+      const alphaSelect = page
+        .locator('[data-station-row]')
+        .filter({ hasNotText: 'Bravo home' })
         .first();
       await expect(alphaSelect).toBeVisible({ timeout: 30_000 });
       const switchBackTime = Date.now();

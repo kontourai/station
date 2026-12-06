@@ -43,7 +43,7 @@ const loadUnpairedSampleWorkspace = async () => {
   return { default: module.UnpairedSampleWorkspace };
 };
 
-/** Whether the gate's identity read goes to an address other than this page's own. */
+/** Whether an identity read's address is other than this page's own. */
 function readsAnotherOrigin(apiBase: string): boolean {
   try {
     return new URL(apiBase).origin !== window.location.origin;
@@ -97,13 +97,21 @@ export function LocalUiSessionGate({
   // the bearer saved a moment before Open Station is the one the check sends.
   const captureEvidence = useRef(captureCredentialEvidence);
   captureEvidence.current = captureCredentialEvidence;
+  // The address the latest identity read went to, which is the saved Station's
+  // when the device has a bearer of its own and the page's bootstrap address
+  // otherwise. Recovery is judged against it: the read that failed is the one
+  // the person needs a way past.
+  const identityReadBase = useRef<string | undefined>(undefined);
   const identityTarget = useCallback(() => {
     const evidence = captureEvidence.current();
-    return evidence?.credential &&
+    const target =
+      evidence?.credential &&
       !evidence.brokerRoute &&
       !evidence.nativeBrokerRoute
-      ? { apiBase: evidence.origin, bearer: evidence.credential }
-      : undefined;
+        ? { apiBase: evidence.origin, bearer: evidence.credential }
+        : undefined;
+    identityReadBase.current = target?.apiBase;
+    return target;
   }, []);
   const relayRoute = activeConnection?.brokerRoute;
   const relayScopeKey =
@@ -450,12 +458,14 @@ export function LocalUiSessionGate({
         <Button onClick={() => recheckSession()} disabled={checkingRecovery}>
           Retry
         </Button>
-        {/* Discovery that points straight at another address: its Station may
-            refuse a page here the read itself (a credentialed cross-origin
-            read it only answers to its own pages), and a read the browser
-            refuses looks exactly like a Station that is away. The code form
-            needs no credential and no read, so it stays one tap from here. */}
-        {readsAnotherOrigin(apiBase) && (
+        {/* A read that went to another address (discovery pointing straight at
+            one, or the Station this device saved): that Station may refuse a
+            page here the read itself (a credentialed cross-origin read it only
+            answers to its own pages), and a read the browser refuses looks
+            exactly like a Station that is away. The code form needs no
+            credential and no read, so it stays one tap from here, for a
+            replacement address. */}
+        {readsAnotherOrigin(identityReadBase.current ?? apiBase) && (
           <Button variant="ghost" onClick={() => setPairingRequested(true)}>
             Connect with a code
           </Button>

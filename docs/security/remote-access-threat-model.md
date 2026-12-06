@@ -284,7 +284,11 @@ boundary; a protected request with only a cookie there is refused. The WebSocket
 listeners (voice included, for a loopback peer and for an off-host peer that
 holds a valid bearer), the cookie exchange, the access request and every change
 to the list read the plain policy and refuse it, even when the page is on the
-very address the request reached. A change to the list made with the operator session cookie
+very address the request reached. A browser upgrade to the voice socket is
+admitted only when its `Origin` is positively one of Station's own (configured,
+built-in or Station-owned Serve), for a peer of either class, so an address that
+was added and then removed is refused as well. An upgrade that names no origin
+comes from a non-browser caller and keeps the credential handshake. A change to the list made with the operator session cookie
 must come from one of Station's own pages. The address check answers one
 boolean, is rate limited before any origin is read, skips account
 authentication, and has one CORS owner that never allows credentials. The

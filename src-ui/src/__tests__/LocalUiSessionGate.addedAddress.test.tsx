@@ -97,10 +97,14 @@ function renderGate(
 describe('the shell gate for a device connected by its own bearer', () => {
   const identityReads: IdentityRead[] = [];
   const stationKnowsBearer = { current: true };
+  // False: the saved Station does not answer its identity read at all, which a
+  // browser reports as a failed fetch.
+  const stationAnswers = { current: true };
 
   beforeEach(() => {
     identityReads.length = 0;
     stationKnowsBearer.current = true;
+    stationAnswers.current = true;
     exchanged.result = {
       endpoint: STATION,
       environmentId: 'environment-1',
@@ -140,6 +144,7 @@ describe('the shell gate for a device connected by its own bearer', () => {
           });
         }
         if (url.pathname === '/api/system/identity') {
+          if (!stationAnswers.current) throw new TypeError('Failed to fetch');
           identityReads.push({
             url: String(input),
             authorization,
@@ -232,6 +237,56 @@ describe('the shell gate for a device connected by its own bearer', () => {
     // The Station removed the device while this browser was away.
     stationKnowsBearer.current = false;
     renderGate(storage, STATION, <div>Protected application mounted</div>);
+    await screen.findByRole('button', { name: 'Connect with the typed code' });
+    expect(screen.queryByText('Protected application mounted')).toBeNull();
+  });
+
+  test('a saved Station that stops answering, behind a page served from its own address, still offers a code for a replacement', async () => {
+    const storage = browserStorage();
+    const first = renderGate(
+      storage,
+      STATION,
+      <div>Protected application mounted</div>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Connect with the typed code',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open Station' }),
+    );
+    await screen.findByText('Protected application mounted');
+    first.unmount();
+    resetLocalUiBootstrapForTests();
+
+    // The web entry hands the gate the page's own address, not the saved
+    // Station's. Reloading from it works, on the saved Station's bearer.
+    const second = renderGate(
+      storage,
+      window.location.origin,
+      <div>Protected application mounted</div>,
+    );
+    await screen.findByText('Protected application mounted');
+    expect(identityReads.at(-1)?.url).toBe(`${STATION}/api/system/identity`);
+    second.unmount();
+    resetLocalUiBootstrapForTests();
+
+    // Now only the saved Station's identity read fails; the page is served.
+    stationAnswers.current = false;
+    renderGate(
+      storage,
+      window.location.origin,
+      <div>Protected application mounted</div>,
+    );
+    await screen.findByRole(
+      'heading',
+      { name: 'Reconnecting to this Station' },
+      { timeout: LOCAL_UI_SESSION_HOST_RETRY_TOTAL_DELAY_MS + 750 },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Connect with a code' }),
+    );
     await screen.findByRole('button', { name: 'Connect with the typed code' });
     expect(screen.queryByText('Protected application mounted')).toBeNull();
   });

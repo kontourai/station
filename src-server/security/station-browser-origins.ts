@@ -202,22 +202,16 @@ const WEBSOCKET_ORIGIN_FORBIDDEN = {
  * Browsers let any page open a cross-origin WebSocket to a loopback port, and
  * a loopback peer is admitted without a credential, so an upgrade that carries
  * an `Origin` header (or `Sec-WebSocket-Origin`, which protocol-version-8
- * clients send) on that path must name one of Station's own UI origins. An
- * upgrade with neither header comes from a non-browser client (the CLI, the
- * native shell's Rust bridge, a local script); that caller is already a local
- * process with the operator's privileges, so it keeps today's loopback
- * admission. Peers that must present a credential are left to the
- * credential handshake: the origin check adds nothing there, with one
- * exception. A page on an address the operator only added holds its own
- * bearer, so it would pass that handshake, and the voice socket is closed to
- * such a page. Its upgrade is refused for a peer of either class.
+ * clients send) must name one of Station's own UI origins, for a peer of any
+ * class. That is positive admission: a page on an address the operator added,
+ * or added and later removed, is not one of them, and a valid credential does
+ * not stand in for it. An upgrade with neither header comes from a non-browser
+ * client (the CLI, the native shell's Rust bridge, a local script); it keeps
+ * its path, which is today's loopback admission or the credential handshake.
  */
 export function createCredentialFreeOriginVerifier(options: {
-  /** Absent refuses every browser-shaped upgrade on the credential-free path. */
-  origins?: Pick<StationOriginPolicy, 'admits'> &
-    Partial<Pick<StationOriginPolicy, 'isAddedOnly'>>;
-  /** True when non-loopback peers must authenticate before admission. */
-  credentialRequired: boolean;
+  /** Absent refuses every browser-shaped upgrade. */
+  origins?: Pick<StationOriginPolicy, 'admits'>;
   classifyPeer?: (address: string | undefined) => RuntimePeerClass;
   onRejected?: (peerClass: RuntimePeerClass) => void;
 }): VerifyClientCallbackAsync<IncomingMessage> {
@@ -245,23 +239,11 @@ export function createCredentialFreeOriginVerifier(options: {
         WEBSOCKET_ORIGIN_FORBIDDEN.reason,
       );
     };
-    if (options.credentialRequired && peerClass !== 'loopback') {
-      if (policy === undefined) {
-        callback(true);
-        return;
-      }
-      void Promise.all(
-        presented.map(
-          async (origin) => (await policy.isAddedOnly?.(origin)) === true,
-        ),
-      )
-        .then((added) => (added.some(Boolean) ? refuse() : callback(true)))
-        // A policy that cannot answer must not open the socket to a page it
-        // may be refusing: this path admitted on the handshake alone before.
-        .catch(() => refuse());
-      return;
-    }
-    // The same policy, and so the same exact match, as the HTTP origin gate.
+    // A browser upgrade is admitted only when the origin is positively one of
+    // Station's own, for a peer of either class: a page on an address the
+    // operator added (or added and later removed) is not one, and a valid
+    // credential does not stand in for it. The same policy, and so the same
+    // exact match, as the HTTP origin gate.
     void (async () =>
       policy !== undefined &&
       (

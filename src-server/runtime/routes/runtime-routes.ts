@@ -18503,6 +18503,26 @@ export function configureDevicePairingHostRoutes(
       startup: fixed.startup,
     };
   };
+  // What adding and removing share before they differ: who is asking, that a
+  // session's request comes from one of Station's own pages, the address named
+  // and the addresses Station keeps fixed. A refusal is returned as the answer.
+  const allowedAddressChange = async (c: Context) => {
+    const request = c.req.raw;
+    const session = operatorSession(request);
+    const operator = currentOperator(c, request);
+    if (!operator && !session)
+      return { refusal: operatorRequired(c, 'operator_session_required') };
+    if (session && !(await fromStationPage(request)))
+      return { refusal: c.json({ error: 'origin_forbidden' }, 403) };
+    const origin = await allowedAddressBody(request);
+    if (!origin) return { refusal: c.json({ error: 'invalid_address' }, 400) };
+    return {
+      origin,
+      operator,
+      session,
+      fixed: await fixedAllowedAddresses(),
+    };
+  };
   app.get('/api/pairing/allowed-addresses', async (c) => {
     if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
     const request = c.req.raw;
@@ -18543,16 +18563,9 @@ export function configureDevicePairingHostRoutes(
   });
   app.post('/api/pairing/allowed-addresses', async (c) => {
     if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
-    const request = c.req.raw;
-    const session = operatorSession(request);
-    const operator = currentOperator(c, request);
-    if (!operator && !session)
-      return operatorRequired(c, 'operator_session_required');
-    if (session && !(await fromStationPage(request)))
-      return c.json({ error: 'origin_forbidden' }, 403);
-    const origin = await allowedAddressBody(request);
-    if (!origin) return c.json({ error: 'invalid_address' }, 400);
-    const fixed = await fixedAllowedAddresses();
+    const change = await allowedAddressChange(c);
+    if ('refusal' in change) return change.refusal;
+    const { origin, session, fixed } = change;
     if (
       [...fixed.own, ...fixed.startup].includes(origin) ||
       allowedAddresses.store.origins().includes(origin)
@@ -18611,16 +18624,9 @@ export function configureDevicePairingHostRoutes(
   // proxy a Station sits behind.
   app.post('/api/pairing/allowed-addresses/remove', async (c) => {
     if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
-    const request = c.req.raw;
-    const session = operatorSession(request);
-    const operator = currentOperator(c, request);
-    if (!operator && !session)
-      return operatorRequired(c, 'operator_session_required');
-    if (session && !(await fromStationPage(request)))
-      return c.json({ error: 'origin_forbidden' }, 403);
-    const origin = await allowedAddressBody(request);
-    if (!origin) return c.json({ error: 'invalid_address' }, 400);
-    const fixed = await fixedAllowedAddresses();
+    const change = await allowedAddressChange(c);
+    if ('refusal' in change) return change.refusal;
+    const { origin, operator, fixed } = change;
     if ([...fixed.own, ...fixed.startup].includes(origin))
       return c.json({ error: 'address_fixed' }, 409);
     if (!allowedAddresses.store.remove(origin))

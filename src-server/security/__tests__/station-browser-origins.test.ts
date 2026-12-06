@@ -98,7 +98,6 @@ describe('createCredentialFreeOriginVerifier', () => {
           origins: createStationOriginPolicy({
             configured: ['http://127.0.0.1:4200'],
           }),
-          credentialRequired: false,
           classifyPeer: () => 'remote',
           onRejected,
         },
@@ -108,15 +107,27 @@ describe('createCredentialFreeOriginVerifier', () => {
     expect(onRejected).toHaveBeenCalledWith('remote');
   });
 
-  it('defers a remote peer to the credential handshake when one is required', async () => {
+  it('refuses a remote peer whose Origin is not positively admitted, even when its address was added and then removed', async () => {
+    let added: string[] = ['https://laptop.example.test'];
+    const origins = createStationOriginPolicy({
+      configured: ['http://127.0.0.1:4200'],
+      pairingOnly: () => added,
+    });
+    const options = { origins, classifyPeer: () => 'remote' as const };
     await expect(
-      verify(
-        {
-          credentialRequired: true,
-          classifyPeer: () => 'remote',
-        },
-        { origin: 'https://evil.example' },
-      ),
+      verify(options, { origin: 'https://laptop.example.test' }),
+    ).resolves.toEqual([false, 403, 'origin_forbidden']);
+    added = [];
+    await expect(
+      verify(options, { origin: 'https://laptop.example.test' }),
+    ).resolves.toEqual([false, 403, 'origin_forbidden']);
+    await expect(
+      verify(options, { origin: 'http://127.0.0.1:4200' }),
     ).resolves.toEqual([true, undefined, undefined]);
+    await expect(verify(options, {})).resolves.toEqual([
+      true,
+      undefined,
+      undefined,
+    ]);
   });
 });
