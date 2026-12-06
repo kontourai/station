@@ -1,5 +1,6 @@
-import { lazy, useState } from 'react';
+import { lazy, useMemo } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
+import { holdSectionFocus } from '../hooks/sectionFocusHold';
 import type { NavigationView } from '../types';
 
 const NewProjectModal = lazy(() =>
@@ -20,15 +21,17 @@ export function ProjectAdminRoute({
   route: Extract<NavigationView, { type: 'project-new' | 'project-edit' }>;
   onReturnToOutlet: () => void;
 }) {
-  // Where New project was opened from, read once when the route is entered:
-  // the entry just before this one, when this page load saw it. A launcher
-  // that opened it from Automations (the sidebar, Ctrl+N) gets Automations
-  // back; a direct load of /projects/new has no earlier entry and falls back to
-  // the outlet.
-  const [returnTo] = useState(() => {
+  // Where New project was opened from, read when this route is entered (not
+  // when the component first mounts: one instance serves the settings route and
+  // the form): the entry just before this one, when this page load saw it. A
+  // launcher that opened it from Automations (the sidebar, Ctrl+N) or from a
+  // settings section gets that page back; a direct load of /projects/new has no
+  // earlier entry and falls back to the outlet.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read on entering a route type, not on every render.
+  const returnTo = useMemo(() => {
     const previous = navigationStore.adjacentLocation(-1);
     return previous && previous.pathname !== '/projects/new' ? previous : null;
-  });
+  }, [route.type]);
   if (route.type === 'project-edit')
     return <ProjectSettingsView slug={route.slug} />;
   return (
@@ -40,8 +43,12 @@ export function ProjectAdminRoute({
         // the page it came from: a push would leave the form one Back away.
         // The dialog folds its own history layer on close, which is its own
         // single step back; this is the form's.
-        if (returnTo) window.history.go(-1);
-        else onReturnToOutlet();
+        if (returnTo) {
+          // The page it returns to may be a settings section, which would take
+          // focus from the opener the dialog is about to return it to.
+          holdSectionFocus();
+          window.history.go(-1);
+        } else onReturnToOutlet();
       }}
     />
   );

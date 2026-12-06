@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
+import { releaseSectionFocusHold, sectionFocusHeld } from './sectionFocusHold';
 
 interface SectionNavigationOptions {
   queryKey?: string;
@@ -37,6 +38,8 @@ function focusSection(section: string, scroll = true) {
       )
     )
       return true;
+    // A dialog is handing focus back to its visible opener: leave it there.
+    if (sectionFocusHeld()) return true;
     if (scroll && typeof target?.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'start' });
     }
@@ -174,6 +177,8 @@ export function useSectionNavigation(
   const navigateToSection = useCallback(
     (section: string) => {
       if (!allowed.includes(section)) return;
+      // A person choosing a section is ordinary navigation: it keeps its focus.
+      releaseSectionFocusHold();
       const url = new URL(window.location.href);
       url.searchParams.set(queryKey, section);
       if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
