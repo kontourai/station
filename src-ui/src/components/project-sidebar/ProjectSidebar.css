@@ -232,10 +232,10 @@
 
 /* A failed Projects read in the icon rail: one warning mark that retries. */
 .sidebar__projects-failed-rail {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  align-self: stretch;
+  width: 100%;
   color: var(--st-danger-ink);
 }
 
