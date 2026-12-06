@@ -545,10 +545,11 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
+  // The row left the active list, so its Remove action is gone. Not asserted
+  // on the region's text: the outer region's name is shared by its active
+  // list, and the removed record is listed in a region of its own beside it.
   await expect(
-    host
-      .getByRole('region', { name: 'Devices with access' })
-      .getByText('Phone E2E'),
+    host.getByRole('button', { name: 'Remove Phone E2E', exact: true }),
   ).toHaveCount(0);
   await hostContext.close();
   await phoneContext.close();
@@ -568,7 +569,11 @@ test('a browser offers no sample workspace, and the code form stays one tap away
     const screen = page.getByRole('region', {
       name: 'Station access required',
     });
-    await expect(screen).toBeVisible();
+    // The region is a fixed-position wrapper whose child paints the screen, so
+    // what is asserted is a heading the person can see inside it.
+    await expect(
+      screen.getByRole('heading', { name: 'Connect to your Station' }),
+    ).toBeVisible();
     // The sample lives in the native phone app only: neither its entry nor its
     // workspace exists in a browser, which instead keeps the inline form.
     await expect(
@@ -648,7 +653,9 @@ for (const width of [320, 1280]) {
       const screen = page.getByRole('region', {
         name: 'Station access required',
       });
-      await expect(screen).toBeVisible();
+      await expect(
+        screen.getByRole('heading', { name: 'Connect to your Station' }),
+      ).toBeVisible();
       await expect(screen.getByRole('combobox')).toHaveCount(0);
       await expect(screen).not.toContainText('Installed app');
       await expect(screen).not.toContainText('Nightly');

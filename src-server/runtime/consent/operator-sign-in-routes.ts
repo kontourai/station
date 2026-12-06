@@ -39,7 +39,7 @@ button.addEventListener('click', async () => {
     if (!credential) throw new Error('The passkey prompt was cancelled.');
     const response = {id:credential.id, rawId:encode(credential.rawId), type:credential.type, clientExtensionResults:credential.getClientExtensionResults(), response:{authenticatorData:encode(credential.response.authenticatorData), clientDataJSON:encode(credential.response.clientDataJSON), signature:encode(credential.response.signature), userHandle:credential.response.userHandle ? encode(credential.response.userHandle) : null}};
     await api('/operator/sign-in/complete', {ceremonyId, response});
-    status.textContent = 'Signed in. Return to Paired devices in Station. This session ends after 15 minutes idle or 12 hours.';
+    status.textContent = 'Signed in. Return to Devices with access in Station. This session ends after 15 minutes idle or 12 hours.';
   } catch (error) { status.textContent = error.message + ' Reopen this page to try again.'; }
 });`;
 

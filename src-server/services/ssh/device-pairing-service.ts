@@ -572,7 +572,7 @@ export class DevicePairingError extends Error {
     super(
       code === 'identity_credential_quota_reached' ||
         code === 'unattributed_credential_quota_reached'
-        ? 'Credential grant quota reached. Open Paired Devices in the connection manager to review last-used grants and revoke stale ones.'
+        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.'
         : code,
     );
     this.name = 'DevicePairingError';

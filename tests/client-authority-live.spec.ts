@@ -828,6 +828,15 @@ test.describe
       await dialog
         .getByLabel('Station address')
         .fill(`http://127.0.0.1:${bravo.serverPort}`);
+      // Watching starts before Add, the action that could wrongly send one.
+      const accessRequestPosts: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/pairing/access-request')
+        )
+          accessRequestPosts.push(request.url());
+      });
       await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 
       // CANONICAL POST-ADD STAGE (no compensation, no alternative states):
@@ -856,14 +865,8 @@ test.describe
       // sends one: the device knows before it asks, offers no Request access
       // control, and points at the Station's own address instead. This is a
       // client-side refusal, not a live 403: no request reaches bravo.
-      const accessRequestPosts: string[] = [];
-      page.on('request', (request) => {
-        if (
-          request.method() === 'POST' &&
-          new URL(request.url()).pathname.endsWith('/pairing/access-request')
-        )
-          accessRequestPosts.push(request.url());
-      });
+      // (The observer that watches for such a request was registered before
+      // Add, so a request Add itself wrongly sent is among what it saw.)
       await expect(
         dialog.getByRole('button', { name: 'Request access', exact: true }),
         'a browser page must not offer Request access to another address',

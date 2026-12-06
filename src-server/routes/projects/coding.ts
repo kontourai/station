@@ -102,7 +102,7 @@ function codingExecNotGranted(request: Request) {
   return {
     success: false as const,
     code: 'coding-exec-not-granted' as const,
-    error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: ${command}; or in the Station desktop app on its host, select the Station name (top right) → Paired devices → this device → Change access → Run commands → Apply.`,
+    error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: ${command}; or in the Station desktop app on its host, open Station › Devices with access → this device → Change access → Run commands → Apply.`,
   };
 }
 

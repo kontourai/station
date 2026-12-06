@@ -341,7 +341,7 @@ function internalRequestInit(agent: boolean, init: RequestInit) {
 
 const UI_STEPS = [
   "Open the Station desktop app on the Station's host.",
-  'Select the Station name (top right), then Paired devices.',
+  'Open Station › Devices with access.',
   'Select the device by its name, then Change access.',
   'Turn on Skip approval prompts, then Apply.',
 ];
