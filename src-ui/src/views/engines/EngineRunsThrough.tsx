@@ -1,3 +1,4 @@
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
   useApplyCredentialProfileMutation,
@@ -105,6 +106,14 @@ export function EngineRunsThrough({
   // the reason in a short phrase. One that has not been checked is the second
   // kind, and says so.
   const routes = candidates.map((item) => {
+    // A provider saved without a setting it cannot run without (an address)
+    // is never a route: launch would refuse it.
+    if (!isConnectionUsable(item)) {
+      return {
+        item,
+        route: { state: 'blocked', reason: 'it has no server address' } as const,
+      };
+    }
     const failing = healthOf(item) === 'failing';
     if (!needsFormat) {
       return {
@@ -126,8 +135,10 @@ export function EngineRunsThrough({
   const unusable = routes.filter((entry) => !usable.includes(entry));
   // A provider with no stored answer, which the operator may ask about.
   const unchecked = needsFormat
-    ? candidates.filter((item) =>
-        needsFormatAsk(item, healthOf(item) === 'failing'),
+    ? candidates.filter(
+        (item) =>
+          isConnectionUsable(item) &&
+          needsFormatAsk(item, healthOf(item) === 'failing'),
       )
     : [];
 

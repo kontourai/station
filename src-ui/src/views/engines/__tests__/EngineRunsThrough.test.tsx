@@ -269,6 +269,24 @@ describe('the route picker groups proxies by what the engine can use (customize-
     ]);
   });
 
+  test('a proxy saved with no address is never offered or checked, whatever it once answered', () => {
+    state.providers = [
+      provider(
+        'legacy',
+        'Legacy proxy',
+        { config: { baseUrl: '', apiKeyConfigured: true, isProxy: true } },
+        ANTHROPIC,
+      ),
+    ];
+    renderPicker('claude');
+
+    expect(options('Through a proxy')).toEqual([]);
+    expect(options("Can't be used by Claude Code")).toEqual([
+      { text: 'Legacy proxy · it has no server address', disabled: true },
+    ]);
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  });
+
   test('a local Ollama is listed as one Station cannot route to', () => {
     state.providers = [
       provider('local', 'Ollama', { type: 'ollama', config: {} }),
