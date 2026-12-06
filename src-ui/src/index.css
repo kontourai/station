@@ -2429,15 +2429,11 @@ button:hover:where(:not(:disabled)) {
   border-bottom: 1px solid var(--border-primary);
 }
 
-.active-work-frame__eyebrow {
-  color: var(--accent-primary);
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.active-work-frame__header h2 {
+  margin: 0;
+  font-size: var(--text-md);
 }
 
-.active-work-frame__header h2,
 .active-work-frame__attachments h3 {
   margin: 2px 0 0;
   font-size: var(--text-md);

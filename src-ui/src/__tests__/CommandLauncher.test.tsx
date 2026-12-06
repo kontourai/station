@@ -34,7 +34,7 @@ describe('command launcher preview', () => {
       project: 'Station',
       agent: 'Codex',
       model: 'gpt-5.3-codex',
-      mode: 'bottom',
+      mode: 'Docked at the bottom',
       attachments: ['plan.md', 'screen.png'],
       attachmentSummary: '2: plan.md, screen.png',
     });
@@ -51,7 +51,7 @@ describe('command launcher preview', () => {
       project: 'Project unavailable',
       agent: 'Agent unavailable',
       model: 'Model not reported',
-      mode: 'Mode unavailable',
+      mode: 'Placement unavailable',
       attachmentSummary: 'None',
     });
   });
@@ -70,6 +70,53 @@ describe('command launcher preview', () => {
     expect(handleInputChange).toHaveBeenCalledWith('Review this');
     expect(handleSend).toHaveBeenCalledOnce();
     expect(handleSend).toHaveBeenCalledWith('Review this', attachments);
+  });
+});
+
+describe('command launcher preview words', () => {
+  test.each([
+    ['bottom', 'Docked at the bottom'],
+    ['left', 'Docked on the left'],
+    ['right', 'Docked on the right'],
+  ])('maps the dock placement %s to words', (placement, words) => {
+    expect(
+      buildCommandLauncherPreview('Review', { ...context, mode: placement })
+        .mode,
+    ).toBe(words);
+  });
+
+  test('says "Default model" for the engine default, and keeps a named model', () => {
+    expect(
+      buildCommandLauncherPreview('x', { ...context, model: 'default' }).model,
+    ).toBe('Default model');
+    expect(
+      buildCommandLauncherPreview('x', { ...context, model: 'gpt-5.3-codex' })
+        .model,
+    ).toBe('gpt-5.3-codex');
+  });
+
+  test('the dialog shows no raw value and never says "intent" to the reader', () => {
+    render(
+      <CommandLauncher
+        context={{ ...context, model: 'default', mode: 'bottom' }}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+    const preview = screen.getByRole('region', { name: 'Command preview' });
+    const text = preview.textContent ?? '';
+    expect(text).toContain('Default model');
+    expect(text).toContain('Docked at the bottom');
+    expect(text).toContain('Describe what to do');
+    // The dd values only: "bottom" or "default" alone would be a raw value.
+    const values = [...preview.querySelectorAll('dd')].map(
+      (dd) => dd.textContent,
+    );
+    expect(values).not.toContain('bottom');
+    expect(values).not.toContain('default');
+    const dialog = screen.getByRole('dialog', { name: 'Command launcher' });
+    expect(dialog.textContent ?? '').not.toMatch(/intent/i);
+    expect(dialog.querySelector('[aria-label*="intent" i]')).toBeNull();
   });
 });
 

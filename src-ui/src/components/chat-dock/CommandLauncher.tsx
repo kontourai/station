@@ -81,7 +81,7 @@ export function CommandLauncher({
 
         <section
           className="command-launcher__suggestions"
-          aria-label="Suggested intents"
+          aria-label="Suggestions"
         >
           {COMMAND_LAUNCHER_SUGGESTIONS.map((suggestion) => (
             <Button
@@ -101,8 +101,8 @@ export function CommandLauncher({
           <h3>Preview</h3>
           <dl>
             <div>
-              <dt>Intent</dt>
-              <dd>{preview.intent || 'Enter an intent'}</dd>
+              <dt>Request</dt>
+              <dd>{preview.intent || 'Describe what to do'}</dd>
             </div>
             <div>
               <dt>Project</dt>
@@ -117,7 +117,7 @@ export function CommandLauncher({
               <dd>{preview.model}</dd>
             </div>
             <div>
-              <dt>Mode</dt>
+              <dt>Placement</dt>
               <dd>{preview.mode}</dd>
             </div>
             <div>

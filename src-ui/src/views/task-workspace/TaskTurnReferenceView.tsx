@@ -725,7 +725,6 @@ function AnswerSupportDialog({
     : bundleIsAuthorized && claimIsAuthorized;
   return (
     <Dialog
-      eyebrow="Answer support"
       title={title}
       subtitle={`Session ${reference.sessionId} · turn ${reference.turnId}`}
       closeLabel={`Close ${title}`}

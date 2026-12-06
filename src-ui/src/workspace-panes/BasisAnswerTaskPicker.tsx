@@ -28,7 +28,6 @@ export function BasisAnswerTaskPicker({
       hideTrigger
       triggerLabel="Keep in Task"
       dialogTitle="Keep answer in Task"
-      eyebrow="Exact answer"
       returnFocusTarget={returnFocusTarget}
       onClose={onClose}
       onAttached={(task) => onKept(task.title)}

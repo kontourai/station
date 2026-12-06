@@ -591,7 +591,6 @@ export function UsageSharingPrompt({
   return dialog ? (
     <Dialog
       title="Usage sharing"
-      eyebrow="Privacy & sharing"
       closeLabel="Close usage sharing"
       onClose={onClose}
       size="lg"

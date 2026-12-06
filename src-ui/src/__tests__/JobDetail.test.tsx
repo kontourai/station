@@ -204,7 +204,7 @@ test('a monitor run that finished without usage says the monitor is paused and h
   expect(screen.queryByText(/isn't final yet/)).toBeNull();
 });
 
-test("the run output's title names the job by its display name", async () => {
+test('the run output is titled "Run output" and names the job in its subtitle, with no em-dash join', async () => {
   schedulerJobs.mockReturnValue({
     data: [
       {
@@ -218,9 +218,12 @@ test("the run output's title names the job by its display name", async () => {
   });
   renderWithRuns([{ ...makeRun('failed', 'r-title'), failureMessage: 'x' }]);
   fireEvent.click(screen.getByRole('button', { name: 'Output' }));
-  expect(
-    await screen.findByRole('dialog', { name: 'Nightly sync — Run output' }),
-  ).toBeTruthy();
+  const dialog = await screen.findByRole('dialog', { name: 'Run output' });
+  expect(dialog.textContent).toContain('Nightly sync');
+  expect(dialog.querySelector('.station-dialog__subtitle')?.textContent).toBe(
+    'Nightly sync',
+  );
+  expect(dialog.textContent).not.toContain('—');
 });
 
 describe('Run Output wrapping belongs to the run table', () => {

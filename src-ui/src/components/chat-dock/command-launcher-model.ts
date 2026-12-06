@@ -45,6 +45,24 @@ function reported(value: string | null | undefined, fallback: string) {
   return normalized || fallback;
 }
 
+/** The dock's placement, in words a person reads, not the stored value. */
+const PLACEMENT_WORDS: Record<string, string> = {
+  bottom: 'Docked at the bottom',
+  left: 'Docked on the left',
+  right: 'Docked on the right',
+};
+
+/** "default" is the engine's own choice: say that, not the raw value. */
+function modelWords(value: string | null | undefined) {
+  const model = reported(value, 'Model not reported');
+  return model.toLowerCase() === 'default' ? 'Default model' : model;
+}
+
+function placementWords(value: string | null | undefined) {
+  const placement = reported(value, 'Placement unavailable');
+  return PLACEMENT_WORDS[placement.toLowerCase()] ?? placement;
+}
+
 export function buildCommandLauncherPreview(
   intent: string,
   context: CommandLauncherContext,
@@ -57,8 +75,8 @@ export function buildCommandLauncherPreview(
     intent: intent.trim(),
     project: reported(context.project, 'Project unavailable'),
     agent: reported(context.agent, 'Agent unavailable'),
-    model: reported(context.model, 'Model not reported'),
-    mode: reported(context.mode, 'Mode unavailable'),
+    model: modelWords(context.model),
+    mode: placementWords(context.mode),
     attachments,
     attachmentSummary:
       attachments.length === 0

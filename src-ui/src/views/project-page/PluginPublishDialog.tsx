@@ -155,7 +155,6 @@ export function PluginPublishDialog({
 
   return (
     <Dialog
-      eyebrow="Publish to git"
       title={`${plugin.name} ${plugin.version}`}
       subtitle="Publish this folder's files as one commit to a git repository. Its address then installs and updates the plugin anywhere."
       closeLabel="Close publish plugin"

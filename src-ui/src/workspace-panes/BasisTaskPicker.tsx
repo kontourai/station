@@ -48,7 +48,6 @@ export function BasisTaskPicker({
       triggerLabel="Keep in Task"
       triggerAriaLabel="Keep this tool result in a Task"
       dialogTitle="Keep result in Task"
-      eyebrow="Tool result"
       projectId={currentProjectId}
       adapter={adapter}
       initiallyOpen

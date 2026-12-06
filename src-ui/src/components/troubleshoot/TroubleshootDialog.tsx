@@ -46,7 +46,6 @@ export default function TroubleshootDialog({
 
   return (
     <Dialog
-      eyebrow="Troubleshoot"
       title="What went wrong?"
       subtitle="The Station Assistant will investigate with you. Nothing is filed without your yes."
       closeLabel="Close troubleshoot"
