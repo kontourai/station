@@ -1449,9 +1449,24 @@ export async function fetchOrchestrationSessions(
     success: boolean;
     data?: OrchestrationSessionSummary[];
     error?: string;
+    code?: string;
+    details?: unknown;
   };
   if (!response.ok || !result.success) {
-    throw new Error(apiErrorMessage(result, `HTTP ${response.status}`));
+    // A typed failure keeps the HTTP status and whether Station itself said it,
+    // so the shell can tell a refusal that asking again cannot change from a
+    // transport failure (one shared decision: `readFailureRetryable`).
+    throw new ChatHttpError(
+      new StationHttpError(
+        response.status,
+        apiErrorMessage(result, `HTTP ${response.status}`),
+        {
+          code: typeof result.code === 'string' ? result.code : undefined,
+          details: result.details ?? undefined,
+        },
+      ),
+      isStationAnswer(response, result),
+    );
   }
   // station#1778: the cast above is an ASSERTION over HTTP, not a
   // validation. A Station older than ADR 0012 sends no `answerability`,
