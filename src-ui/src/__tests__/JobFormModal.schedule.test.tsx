@@ -40,7 +40,7 @@ const mutationState = vi.hoisted(() => ({
   addError: null as unknown,
   editError: null as unknown,
   /** Jobs the host already has, as the jobs list answers. */
-  jobs: [] as { name: string }[],
+  jobs: [] as { name: string; displayName?: string }[],
   refetch: undefined as undefined | (() => Promise<unknown>),
 }));
 
