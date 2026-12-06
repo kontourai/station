@@ -124,6 +124,11 @@ handled is not closed twice. The desktop bell and Help are non-modal popovers:
 Tab past the last item closes them and focus moves to the next element in page
 order, never to `body`; the phone bell sheet stays modal and keeps its Tab trap.
 When the whole return chain is gone, focus falls to the page's `main` landmark.
+A control that is disabled or removed while it holds focus (a primary button
+that goes off while its write is pending) would leave focus on `body`, where
+the surface's Escape and Tab handlers never run, so the panel takes focus and
+the feature may then move it somewhere better, as a taken schedule name moves it
+to the Name field.
 `return-focus.ts` is safe to call with no DOM. Package stylesheets take their stacking
 from the `--layer-*` tokens, with a literal fallback for a host that lacks them
 (`layer-tokens.test.ts` scans the SDK too). On a phone,
