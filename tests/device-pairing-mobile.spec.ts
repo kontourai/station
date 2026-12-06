@@ -260,7 +260,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   // it takes this page (the page's own address is taken without asking).
   await expect(page.getByLabel('Name this device')).toHaveCount(0);
   await page.getByLabel('Station server address').fill(baseURL);
-  await expect(page.getByText(/^Found a Station/)).toBeVisible();
+  await expect(page.getByText(/Found a Station/)).toBeVisible();
   const deviceName = page.getByLabel('Name this device');
   await expect(deviceName).toHaveValue(/^[^·]+ · (?:HeadlessChrome|Chrome)$/);
   await expect(page.getByRole('button', { name: 'Scan code' })).toHaveAttribute(

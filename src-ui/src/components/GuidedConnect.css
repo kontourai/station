@@ -226,6 +226,7 @@
 }
 /* The address keeps its monospace face, at the size of the other values. */
 .connected-to-station__facts code {
+  font-family: var(--k-font-mono);
   font-size: inherit;
 }
 .connected-to-station__limit {

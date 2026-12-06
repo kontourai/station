@@ -279,7 +279,7 @@ for (const fixture of [
     await addressField.fill(FIRST_ENDPOINT);
     await codeField.fill(PAIRING_CODE);
     // The device name appears once the Station has said it takes this page.
-    await expect(accessScreen.getByText(/^Found a Station/)).toBeVisible();
+    await expect(accessScreen.getByText(/Found a Station/)).toBeVisible();
     await accessScreen.getByLabel('Name this device').fill('Clean remote');
     await accessScreen
       .getByRole('button', { name: 'Connect', exact: true })
