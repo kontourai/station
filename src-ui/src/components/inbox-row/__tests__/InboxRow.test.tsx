@@ -436,6 +436,31 @@ describe('a reason is readable in full on every surface', () => {
     expect(describedText()).toBe(FAILED.terminalAttribution.detail);
   });
 
+  it('a chat that runs in a folder names the folder, with a folder mark, so it never reads as a project', () => {
+    const { container } = renderRow(
+      rowFor({ projectSlug: undefined, cwd: '/work/notes-folder' }),
+    );
+    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
+      'notes-folder',
+    );
+    expect(container.querySelector('.inbox-row__folder-glyph')).not.toBeNull();
+    expect(container.textContent).not.toContain('Directory');
+  });
+
+  it('a folder Station made for the chat reads Chat workspace, never its hash path', () => {
+    const { container } = renderRow(
+      rowFor({
+        projectSlug: undefined,
+        cwd: '/station-home/scratch/7d4a21fd9c0e4b1a',
+        cwdManagedWorkspace: true,
+      }),
+    );
+    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
+      'Chat workspace',
+    );
+    expect(container.textContent).not.toContain('7d4a21fd');
+  });
+
   it('touch chrome opens the card as a sheet holding every fact the row leaves off', async () => {
     const row = rowFor({
       ...FAILED,
