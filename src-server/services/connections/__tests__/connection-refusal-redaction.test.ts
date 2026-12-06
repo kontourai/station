@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { redactConnectionSecretEchoes } from '../connection-refusal-redaction.js';
+import {
+  redactConnectionSecretEchoes,
+  withoutCredentialModels,
+} from '../connection-refusal-redaction.js';
 
 /**
  * Built from parts so the repo's secret scanner does not read the fixture as
@@ -136,5 +139,64 @@ describe('redactConnectionSecretEchoes (review M1)', () => {
         nothing: null,
       }),
     ).toBe('plain refusal');
+  });
+});
+
+describe('withoutCredentialModels: how much of a name is a credential', () => {
+  const ids = (models: Array<{ id: string }>) => models.map((m) => m.id);
+  const entry = (id: string, name?: string) => ({
+    id,
+    ...(name ? { name } : {}),
+  });
+
+  test('a one-character credential drops only the entries that are it', () => {
+    const kept = withoutCredentialModels(
+      [
+        entry('mixtral-8x7b'),
+        entry('x'),
+        entry('a/x'),
+        entry('v2.x'),
+        entry('run:x'),
+        entry('a x b'),
+        entry('flux-dev'),
+        entry('plain', 'the x model'),
+      ],
+      { apiKey: 'x' },
+    );
+    expect(ids(kept)).toEqual(['mixtral-8x7b', 'flux-dev']);
+  });
+
+  test('a credential of eight characters is dropped wherever it sits', () => {
+    const key = 'abcd1234';
+    expect(
+      ids(
+        withoutCredentialModels(
+          [entry('glm'), entry(`pre${key}post`), entry('ok', `n-${key}`)],
+          { apiKey: key },
+        ),
+      ),
+    ).toEqual(['glm']);
+  });
+
+  test('a credential of seven characters is not secret enough to match inside a word', () => {
+    const key = 'abcd123';
+    expect(
+      ids(
+        withoutCredentialModels([entry(`pre${key}post`), entry(key)], {
+          apiKey: key,
+        }),
+      ),
+    ).toEqual([`pre${key}post`]);
+  });
+
+  test('the encoded renderings of a short credential match as whole tokens too', () => {
+    // base64("ab") is "YWI=", and the same token rule applies to it.
+    expect(
+      ids(
+        withoutCredentialModels([entry('echo-YWI='), entry('YWIx')], {
+          apiKey: 'ab',
+        }),
+      ),
+    ).toEqual(['YWIx']);
   });
 });

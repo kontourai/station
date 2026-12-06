@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
+import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
+import { deviceCodeLoginManager } from '../../../services/connections/device-code-login.js';
 import { createConnectionRoutes } from '../connections.js';
 
 function createMockConnectionService() {
@@ -63,6 +65,12 @@ function createMockConnectionService() {
       async (id: string) =>
         connections.find((connection) => connection.id === id) ?? null,
     ),
+    readConnection: vi.fn(async (id: string) => {
+      const connection = connections.find((candidate) => candidate.id === id);
+      return connection
+        ? { status: 'found' as const, connection }
+        : { status: 'absent' as const };
+    }),
     saveConnection: vi.fn(async (connection: any) => connection),
     deleteConnection: vi.fn().mockResolvedValue(undefined),
     testConnection: vi
@@ -99,8 +107,10 @@ describe('Connection Routes', () => {
       prerequisites: [],
       lastCheckedAt: null,
     };
-    service.getConnection.mockImplementation(async (id: string) =>
-      id === 'codex' ? publicCodexConnection : null,
+    service.readConnection.mockImplementation(async (id: string) =>
+      id === 'codex'
+        ? { status: 'found' as const, connection: publicCodexConnection as any }
+        : { status: 'absent' as const },
     );
     const response = await createConnectionRoutes(service as any).request(
       '/codex',
@@ -111,7 +121,73 @@ describe('Connection Routes', () => {
       success: true,
       data: { id: 'codex', name: 'Codex' },
     });
-    expect(service.getConnection).toHaveBeenCalledWith('codex');
+    expect(service.readConnection).toHaveBeenCalledWith('codex');
+  });
+
+  describe('GET /:id when a saved provider cannot be read', () => {
+    function serviceWithSavedRows(saved: unknown[]) {
+      return createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => saved),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(async () => true),
+        } as any,
+        () => [],
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({}) as any,
+        vi.fn(async (updates: any) => updates),
+      );
+    }
+    const healthy = {
+      id: 'anthropic-1',
+      type: 'anthropic',
+      name: 'Anthropic',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {},
+    };
+    // `toModelConnection` calls `.filter` on `capabilities` and throws, so the
+    // inventory names this row under `failures` and leaves it out of its rows.
+    const malformed = {
+      id: 'broken-1',
+      type: 'openai-compat',
+      name: 'Broken Connection',
+      enabled: true,
+      capabilities: null,
+      config: {},
+    };
+
+    test('answers 503, never 404, for the id of a saved row that could not be read', async () => {
+      const app = createConnectionRoutes(
+        serviceWithSavedRows([malformed, healthy]),
+      );
+
+      const response = await app.request('/broken-1');
+
+      expect(response.status).toBe(503);
+      const body = await json(response);
+      expect(body.success).toBe(false);
+      expect(body.error).toContain('broken-1');
+      expect(body.error).toContain('could not be read');
+    });
+
+    test('still reads the healthy row beside it, and answers 404 only for an id nothing saved holds', async () => {
+      const app = createConnectionRoutes(
+        serviceWithSavedRows([malformed, healthy]),
+      );
+
+      const found = await app.request('/anthropic-1');
+      expect(found.status).toBe(200);
+      expect(await json(found)).toMatchObject({
+        success: true,
+        data: { id: 'anthropic-1' },
+      });
+
+      const absent = await app.request('/never-saved');
+      expect(absent.status).toBe(404);
+    });
   });
 
   test('GET / returns projected connections', async () => {
@@ -261,7 +337,7 @@ describe('Connection Routes', () => {
     expect(JSON.stringify(body)).not.toContain('must-not-escape');
   });
 
-  test('POST / persists model connections', async () => {
+  test('POST / persists providers', async () => {
     const service = createMockConnectionService();
     const mutationObserved = vi.fn();
     const applyConfigurationMutation = async <T>(
@@ -318,11 +394,162 @@ describe('Connection Routes', () => {
     expect(body).toEqual({
       success: false,
       error: 'Choose an Ollama model.',
+      persisted: false,
       modelOptions: [
         { id: 'llama3.2', name: 'Llama 3.2', originalId: 'llama3.2' },
         { id: 'qwen3:30b', name: 'Qwen 3 30B', originalId: 'qwen3:30b' },
       ],
     });
+  });
+
+  test('PUT reads the saved connection without inspecting any engine, so turning one off starts nothing', async () => {
+    const service = createMockConnectionService();
+    const app = createConnectionRoutes(service as any, {
+      applyConfigurationMutation: async <T>(
+        operation: (beginMutation: () => void) => Promise<T>,
+      ): Promise<T> => operation(() => undefined),
+    });
+    const response = await app.request('/codex', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: false,
+        config: {},
+        capabilities: ['agent-runtime'],
+      }),
+    });
+    expect(response.status).toBe(200);
+    // The row as it is now is read only for its saved settings: inspecting it
+    // would run the engine this save is turning off.
+    expect(service.getConnection).toHaveBeenCalledWith(
+      'codex',
+      expect.objectContaining({
+        includePrerequisites: false,
+        includeModelCatalog: false,
+        includeCommands: false,
+      }),
+    );
+  });
+
+  describe('where an engine keeps its sign-in is the sign-in authority’s to choose', () => {
+    const setup = (options: { mayChoose: boolean }) => {
+      const live = new Set<string>();
+      vi.spyOn(browserCodeLoginManager(), 'hasLive').mockImplementation((id) =>
+        live.has(id),
+      );
+      vi.spyOn(deviceCodeLoginManager(), 'hasLive').mockReturnValue(false);
+      const service = createMockConnectionService();
+      service.getConnection = vi.fn().mockResolvedValue({
+        id: 'claude',
+        kind: 'agent',
+        type: 'claude',
+        config: {},
+      });
+      const saved = vi.fn(async (config: unknown) => ({
+        value: config,
+        activation: undefined,
+      }));
+      (service as any).saveConnection = saved;
+      const app = createConnectionRoutes(service as any, {
+        applyConfigurationMutation: async (operation: any) =>
+          operation(() => undefined),
+        maySignIn: () => options.mayChoose,
+      });
+      const put = (config: Record<string, unknown>) =>
+        app.request('/claude', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'agent',
+            type: 'claude',
+            name: 'Claude Code',
+            enabled: true,
+            config,
+            capabilities: ['agent-runtime'],
+          }),
+        });
+      const post = (config: Record<string, unknown>) =>
+        app.request('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 'claude',
+            kind: 'agent',
+            type: 'claude',
+            name: 'Claude Code',
+            enabled: true,
+            config,
+            capabilities: ['agent-runtime'],
+          }),
+        });
+      return { live, saved, put, post };
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    test.each([
+      ['the app-home switch', { useAppHome: true }],
+      ['a config home', { configHome: '/somewhere/else' }],
+      [
+        'the config home saved as a variable',
+        { env: { CLAUDE_CONFIG_DIR: '/somewhere/else' } },
+      ],
+      [
+        'the secure-store home saved as a variable',
+        { env: { claude_securestorage_config_dir: '/somewhere/else' } },
+      ],
+    ])(
+      'an edit of %s needs permission to sign engines in',
+      async (_what, config) => {
+        const { saved, put } = setup({ mayChoose: false });
+        const refused = await put(config);
+        expect(refused.status).toBe(403);
+        expect(saved).not.toHaveBeenCalled();
+      },
+    );
+
+    test('POST naming an existing engine registration is the same write: it meets the same authority and the same live-login refusal', async () => {
+      const denied = setup({ mayChoose: false });
+      expect((await denied.post({ useAppHome: true })).status).toBe(403);
+      expect(denied.saved).not.toHaveBeenCalled();
+
+      const allowed = setup({ mayChoose: true });
+      allowed.live.add('claude');
+      expect((await allowed.post({ useAppHome: true })).status).toBe(409);
+      expect(allowed.saved).not.toHaveBeenCalled();
+    });
+
+    test('an edit that leaves the namespace alone needs no sign-in authority', async () => {
+      const { saved, put } = setup({ mayChoose: false });
+      expect(
+        (await put({ env: { HTTPS_PROXY: 'http://proxy.test' } })).status,
+      ).toBe(200);
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      ['the app-home switch', { useAppHome: true }],
+      [
+        'the config home saved as a variable',
+        { env: { CLAUDE_CONFIG_DIR: '/somewhere/else' } },
+      ],
+    ])(
+      'with the authority, an edit of %s waits for a sign-in that is running',
+      async (_what, config) => {
+        const { live, saved, put } = setup({ mayChoose: true });
+        // Nothing running: it goes through.
+        expect((await put(config)).status).toBe(200);
+        live.add('claude');
+        saved.mockClear();
+        const refused = await put({ ...config, configHome: '/another' });
+        expect(refused.status).toBe(409);
+        expect(saved).not.toHaveBeenCalled();
+        // An edit that leaves the namespace alone is not held up.
+        expect((await put({})).status).toBe(200);
+      },
+    );
   });
 
   test('PUT and DELETE keep every connection kind inside configuration mutations', async () => {
@@ -432,7 +659,7 @@ describe('Connection Routes', () => {
     });
   });
 
-  test('POST / refuses to overwrite an existing model connection, secrets included', async () => {
+  test('POST / refuses to overwrite an existing provider, secrets included', async () => {
     // A stateful provider store behind the real ConnectionService, so the
     // refusal is proven where the record is written, not at a mocked service.
     const stored: any[] = [];
@@ -479,6 +706,7 @@ describe('Connection Routes', () => {
       success: false,
       error:
         "Connection 'proxy' already exists; update it instead of creating it again.",
+      persisted: false,
     });
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({

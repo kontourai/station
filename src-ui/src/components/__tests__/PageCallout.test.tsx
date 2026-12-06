@@ -15,23 +15,25 @@ describe('PageCallout', () => {
   test('names its region, carries its identity, and keeps title above body', () => {
     render(
       <PageCallout
-        calloutId="first-run-setup"
-        ariaLabel="Finish setting up Station"
-        title="Finish setting up Station"
-        action={<button type="button">Set up Station</button>}
+        calloutId="example-callout"
+        ariaLabel="Finish the example"
+        title="Finish the example"
+        action={<button type="button">Open the example</button>}
       >
         Two minutes.
       </PageCallout>,
     );
 
-    const callout = screen.getByLabelText('Finish setting up Station');
-    expect(callout.getAttribute('data-callout-id')).toBe('first-run-setup');
+    const callout = screen.getByLabelText('Finish the example');
+    expect(callout.getAttribute('data-callout-id')).toBe('example-callout');
     expect(callout.className).toContain('page-callout--info');
     // The title is a <p>, not a heading: a callout renders above its page's
     // own <h1>, where a heading either outranks it or lands out of order.
     expect(callout.querySelector('.page-callout__title')?.tagName).toBe('P');
     expect(callout.textContent).toContain('Two minutes.');
-    expect(screen.getByRole('button', { name: 'Set up Station' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open the example' }),
+    ).toBeTruthy();
   });
 
   test.each([
@@ -46,6 +48,71 @@ describe('PageCallout', () => {
       </PageCallout>,
     );
     expect(screen.getByLabelText(`c ${tone}`).className).toContain(expected);
+  });
+});
+
+describe('PageCallout icon, fill and positive tone', () => {
+  test('an icon sits in a row with the text, and the action stays outside that row', () => {
+    render(
+      <PageCallout
+        calloutId="with-icon"
+        ariaLabel="With icon"
+        title="Ready"
+        icon={<svg data-testid="glyph" />}
+        action={<button type="button">Go</button>}
+      >
+        All clear.
+      </PageCallout>,
+    );
+    const callout = screen.getByLabelText('With icon');
+    const main = callout.querySelector('.page-callout__main');
+    expect(main?.firstElementChild?.className).toBe('page-callout__icon');
+    expect(main?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(main?.querySelector('[data-testid="glyph"]')).toBeTruthy();
+    expect(main?.querySelector('.page-callout__text')?.textContent).toBe(
+      'ReadyAll clear.',
+    );
+    // Only the action can wrap below: it is a sibling of the icon-and-text row.
+    const action = callout.querySelector('.page-callout__action');
+    expect(action?.parentElement).toBe(callout);
+    expect(main?.parentElement).toBe(callout);
+    expect(main?.contains(action ?? null)).toBe(false);
+  });
+
+  test('without an icon the structure every other caller has is unchanged', () => {
+    render(
+      <PageCallout calloutId="plain" ariaLabel="Plain">
+        Body
+      </PageCallout>,
+    );
+    const callout = screen.getByLabelText('Plain');
+    expect(callout.querySelector('.page-callout__main')).toBeNull();
+    expect(callout.firstElementChild?.className).toBe('page-callout__text');
+  });
+
+  test('filled and positive are modifiers on the callout', () => {
+    render(
+      <PageCallout calloutId="ok" ariaLabel="Ok" tone="positive" filled>
+        Fine
+      </PageCallout>,
+    );
+    const { className } = screen.getByLabelText('Ok');
+    expect(className).toContain('page-callout--positive');
+    expect(className).toContain('page-callout--filled');
+  });
+
+  test('a page that owns the outline can make the title an h2', () => {
+    render(
+      <PageCallout
+        calloutId="outline"
+        ariaLabel="Outline"
+        title="Heading"
+        titleAs="h2"
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Heading' }),
+    ).toBeTruthy();
   });
 });
 

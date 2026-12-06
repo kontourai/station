@@ -507,9 +507,12 @@ export async function seedActiveChats(
   );
 }
 
-export async function installMockOrchestrationSse(page: Page): Promise<void> {
+export async function installMockOrchestrationSse(
+  page: Page,
+  options: { generalEvents?: boolean } = {},
+): Promise<void> {
   emittedOrchestrationEvents.set(page, []);
-  await page.addInitScript(() => {
+  await page.addInitScript((generalEvents) => {
     const realFetch = window.fetch.bind(window);
     const encoder = new TextEncoder();
 
@@ -536,7 +539,7 @@ export async function installMockOrchestrationSse(page: Page): Promise<void> {
       dispatch(type: string, payload: unknown, id?: number) {
         this.controller.enqueue(
           encoder.encode(
-            `${id === undefined ? '' : `id: ${id}\n`}event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`,
+            `${id === undefined ? '' : `id: ${id}\n`}event: ${type}\ndata: ${JSON.stringify(payload) ?? ''}\n\n`,
           ),
         );
       }
@@ -549,6 +552,12 @@ export async function installMockOrchestrationSse(page: Page): Promise<void> {
           : input instanceof URL
             ? input.href
             : input.url;
+      if (generalEvents && new URL(url, location.href).pathname === '/events') {
+        return new Response(new ReadableStream<Uint8Array>(), {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }
       if (!url.includes('/api/orchestration/events')) {
         return realFetch(input, init);
       }
@@ -583,7 +592,7 @@ export async function installMockOrchestrationSse(page: Page): Promise<void> {
         );
       },
     };
-  });
+  }, options.generalEvents ?? false);
 }
 
 export async function installMockOrchestrationEventWindow(
@@ -822,16 +831,6 @@ export async function openHeaderSettings(page: Page): Promise<void> {
   await page
     .getByRole('menuitem', { name: 'Open settings' })
     .click({ timeout: 10_000 });
-}
-
-export async function dismissSetupLauncher(page: Page): Promise<void> {
-  const launcher = page.getByTestId('setup-launcher');
-  if (await launcher.isVisible()) {
-    await launcher
-      .getByRole('button', { name: 'Dismiss setup reminder', exact: true })
-      .click();
-    await expect(launcher).toBeHidden();
-  }
 }
 
 export async function seedOrchestrationRoutes(

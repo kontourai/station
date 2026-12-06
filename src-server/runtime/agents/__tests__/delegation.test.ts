@@ -42,8 +42,41 @@ describe('delegation helpers', () => {
       rootConversationId: 'conv-root',
       allowedTools: ['github_*'],
       blockedTools: [...DEFAULT_CHILD_BLOCKED_TOOLS, 'shell_*'],
-      denyApprovals: true,
     });
+  });
+
+  test("a child's approval requests reach a person unless its parent Agent denies them", () => {
+    const parent = (denyApprovals?: boolean) => ({
+      name: 'Planner',
+      prompt: 'Plan well',
+      ...(denyApprovals === undefined ? {} : { delegation: { denyApprovals } }),
+    });
+    // The default policy lets the child ask.
+    expect(
+      createChildDelegationContext({ agentSlug: 'planner' }),
+    ).not.toHaveProperty('denyApprovals');
+    expect(
+      createChildDelegationContext({ agentSlug: 'planner', spec: parent() }),
+    ).not.toHaveProperty('denyApprovals');
+    expect(
+      createChildDelegationContext({
+        agentSlug: 'planner',
+        spec: parent(false),
+      }),
+    ).not.toHaveProperty('denyApprovals');
+    // An Agent that says so denies them, and its grandchildren inherit it.
+    const denied = createChildDelegationContext({
+      agentSlug: 'planner',
+      spec: parent(true),
+    });
+    expect(denied.denyApprovals).toBe(true);
+    expect(
+      createChildDelegationContext({
+        agentSlug: 'writer',
+        spec: parent(false),
+        current: denied,
+      }).denyApprovals,
+    ).toBe(true);
   });
 
   test('rejects delegation once the max depth is reached', () => {

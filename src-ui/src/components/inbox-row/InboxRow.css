@@ -384,6 +384,12 @@
     var(--ease-standard) infinite;
 }
 
+.main-content[inert][aria-hidden="true"]
+  .inbox-row__status[data-tone="attention"]
+  .inbox-row__status-glyph {
+  animation: none;
+}
+
 @keyframes inbox-row-attention-pulse {
   0%,
   100% {
@@ -489,7 +495,9 @@
 .inbox-row__action {
   position: relative;
   display: inline-flex;
-  width: var(--inbox-row-action-size);
+  /* The touch floor wide as well as tall: the hit area below reaches only 44px
+     down, so a narrow window's target is as wide as the drawn control. */
+  width: max(var(--inbox-row-action-size), var(--touch-target-min, 0px));
   height: var(--inbox-row-action-size);
   flex: 0 0 auto;
   align-items: center;
@@ -502,7 +510,11 @@
   cursor: pointer;
 }
 
-/* An always-on invisible hit area: the drawn control stays 26px while the
+.inbox-row--hover:not(.inbox-row--slim) .inbox-row__action {
+  min-width: var(--touch-target-min, 0px);
+}
+
+/* An always-on invisible hit area: the drawn control stays 26px tall while the
  * target is 44px tall on every pointer, with no media query deciding who
  * gets it. It starts at the row's top edge and extends downward, so it never reaches into the row above or
  * below. Horizontally it reaches only to the midpoint of the gap, so
@@ -983,6 +995,14 @@
   font-size: var(--k-text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--k-text-muted);
+}
+/* The ⋯ cluster takes this column's place on hover and focus; reserve its
+   width so the title ellipsizes before it (the touch floor widens it). */
+.inbox-row--has-actions .inbox-row__status-column {
+  min-inline-size: calc(
+    max(var(--inbox-row-action-size), var(--touch-target-min, 0px)) -
+    var(--k-space-2)
+  );
 }
 .inbox-row
   .inbox-row__status-column

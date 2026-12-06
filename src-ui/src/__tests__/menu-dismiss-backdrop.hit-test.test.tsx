@@ -324,6 +324,7 @@ function tabMoveChrome(): DockShellChrome {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
+const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
 const HEADER_MENU_CSS_PATH = resolve(
   HERE,
@@ -500,6 +501,7 @@ const SHAPES: readonly Shape[] = [
 function buildFixtureCss(): string {
   const css = [
     resolveCssImports(INDEX_CSS_PATH),
+    resolveCssImports(CONTROL_CSS_PATH),
     resolveCssImports(CHAT_CSS_PATH),
     resolveCssImports(HEADER_MENU_CSS_PATH),
     resolveCssImports(REGION_CHOOSER_CSS_PATH),

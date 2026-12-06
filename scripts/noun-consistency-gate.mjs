@@ -62,11 +62,21 @@ import {
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 /**
- * The scope this gate reports on. ONE shared constant, imported from the
- * scope lib alongside the ratchet (gate-scope.test.ts pins that neither gate
- * declares its own) — widening or narrowing is a decision made once, there.
+ * The Connect package's React copy owners. Its pairing, access and Station
+ * dialogs render words the shell shows (the Station menu's vocabulary is the
+ * same vocabulary), but sit outside the shared UI tree, so a retired phrase
+ * written there read clean ("cannot pair this device"). Only this gate adds
+ * it: the ratchets that share `UI_SCAN_ROOTS` count other things.
  */
-export const SCAN_ROOTS = UI_SCAN_ROOTS;
+export const CONNECT_COPY_ROOT = 'packages/connect/src/react';
+
+/**
+ * The scope this gate reports on: the shared UI tree, imported from the scope
+ * lib alongside the ratchet (gate-scope.test.ts pins that the shared part is
+ * the same array), plus the Connect package's copy owners. Widening or
+ * narrowing is a decision made once, here, with the pinned inventory below.
+ */
+export const SCAN_ROOTS = [...UI_SCAN_ROOTS, CONNECT_COPY_ROOT];
 export const SCAN_EXTENSIONS = UI_SCAN_EXTENSIONS;
 
 /**
@@ -111,6 +121,15 @@ export const COPY_SOURCE_FILES = [
  * senses (`agent`, `prompt`) a literal scan cannot tell from copy.
  */
 export const LITERAL_COPY_FILES = [
+  // Catalogue page copy, skill source labels and plugin messages: the
+  // retired place phrases (Registry, Plugins, Connections) reach the screen
+  // from these modules.
+  'src-ui/src/components/registry/registryCatalogModel.ts',
+  'src-ui/src/views/skills/skill-view-utils.ts',
+  'src-ui/src/views/plugin-management/view-utils.ts',
+  'src-ui/src/views/plugin-management/usePluginManagementViewModel.ts',
+  'src-ui/src/workspace-panes/workspacePaneAvailabilityPresentation.ts',
+  // Chat dock and inbox row copy.
   'src-ui/src/components/inbox-row/inbox-row-actions.ts',
   'src-ui/src/components/inbox-row/snooze-presets.ts',
   'src-ui/src/components/chat-dock/mobile-activity-groups.ts',
@@ -144,6 +163,9 @@ export const PINNED_SCOPE_INVENTORY = [
   // outside the gate's only root — the pin keeps a future root-narrowing from
   // re-hiding it.
   'packages/sdk/src/components/LayoutHeader.tsx',
+  // The Connect package's pairing dialog rendered "cannot pair this device"
+  // from outside the shared tree; the pin keeps its root from narrowing away.
+  'packages/connect/src/react/DevicePairingPanel.tsx',
 ];
 
 /**
@@ -228,6 +250,23 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bcredential entr(?:y|ies)\b/i,
     pending: true,
   },
+  // First run is Home (first-release-first-run.md): the tour, the setup card and
+  // the numbered Home cards are gone, and no copy may bring them back.
+  {
+    term: 'Take the tour',
+    use: 'nothing: Home has no tour',
+    pattern: /\btake the tour\b/i,
+  },
+  {
+    term: 'Set up Station',
+    use: 'what Station found, on Home',
+    pattern: /\bset up station\b/i,
+  },
+  {
+    term: 'Choose your AI',
+    use: 'what Station found, on Home',
+    pattern: /\bchoose your ai\b/i,
+  },
   // Retired by the first-release design (docs/design/first-release.md, "Words
   // that change"; epic #5386). Each stays pending until the slice that
   // removes its last uses lands and deletes the flag. Only distinctive
@@ -241,7 +280,6 @@ export const RETIRED_USER_TERMS = Object.freeze([
     term: 'model connection',
     use: 'provider',
     pattern: /\bmodel connections?\b/i,
-    pending: true,
   },
   // Also matches the network sense ("connect through a proxy"); the slice
   // that enables it decides each such use.
@@ -251,11 +289,14 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bconnect through\b/i,
     pending: true,
   },
+  // The label for connecting a device is "Connect a device"; the dialog step
+  // is "Connect a phone or computer". This also retires the two spellings the
+  // Station menu and the paired-devices list used to carry.
   {
     term: 'Pair a device',
     use: 'Connect a device',
-    pattern: /\bpair (?:a |this |another |your )?(?:device|phone)s?\b/i,
-    pending: true,
+    pattern:
+      /\b(?:pair (?:a |this |another |your )?(?:device|phone)s?|connect another device|approve another device)\b/i,
   },
   // Projects area (first-release-projects.md).
   {
@@ -331,6 +372,40 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\breset agent context\b/i,
     pending: true,
   },
+  // Navigation area (first-release-navigation.md, slice 1.2): Connections is
+  // no longer a destination, so copy that sends a reader to it or to one of
+  // its tabs names a place that is gone. Enforced: slice 1.2 removed the last
+  // uses. Only the place sense is matched: "open/review/configure in/in/under/
+  // from Connections" and "Connections › <tab>". The bare word, and phrases
+  // such as "set up connections", stay legal: the phone header's Station menu
+  // row is still labelled Connections until the Station page slices.
+  {
+    term: 'Connections as a place',
+    use: 'Customize, its item, or the Station menu',
+    pattern:
+      /\b(?:(?:open|review|configure in|in|under|from) connections\b(?![-\w])|connections\s*[›→>]\s*(?:models|engines|tools|knowledge|computers)\b)/i,
+  },
+  // Apps area (first-release-apps.md, slice 1.4): Registry and Plugins are
+  // no longer places. Installable things are Apps (Discover, Library); the
+  // other catalogues are pages entered from where their kind is used. Only the
+  // place sense is matched: "browse/open/in/from/through/under the Registry",
+  // "Registry › <tab>", "Registry page/tab", and "open/in/under Plugins",
+  // "Plugins › …", "Plugins page/tab"; "Reload plugins" is an action on the
+  // packages, not a place, and stays legal. Technical registries
+  // (npm, the ACP public registry, "Registry URL") and the developer word
+  // "plugin" stay legal.
+  {
+    term: 'Registry as a place',
+    use: 'Apps › Discover, or the catalogue page of the kind (Browse skills)',
+    pattern:
+      /\b(?:(?:browse|open|in|from|through|under|via) (?:the )?registry\b(?![-\w])|registry\s*[›→>]\s*(?:agents|skills|integrations|plugins|layouts|kits)\b|registry (?:page|tab)s?\b)/i,
+  },
+  {
+    term: 'Plugins as a place',
+    use: 'Apps, Apps › Library or Apps › Discover',
+    pattern:
+      /\b(?:(?:open|in|under) plugins\b(?![-\w]|\.\w)|plugins\s*[›→>]\s*\w|plugins (?:page|tab)s?\b)/i,
+  },
   // Inbox (first-release-automations-inbox.md, automations-inbox-13): one
   // verb, Mark done, and Reopen undoes it; one snooze list with Wake now.
   // Enforced: the inbox slice removed their last uses.
@@ -388,6 +463,89 @@ export const RETIRED_USER_TERMS = Object.freeze([
 export const ACTIVE_RETIRED_USER_TERMS = Object.freeze(
   RETIRED_USER_TERMS.filter((entry) => !entry.pending),
 );
+
+/**
+ * Registry, Plugins and Connections are no longer destinations
+ * (first-release-navigation.md, "Feature calls"; slices 1.2 and 1.4): the
+ * quiet sidebar and the Customize page are the only shell, and installable
+ * things are Apps. The phrases above catch copy that sends a reader to one of
+ * them. This catches the other way back in: a destination, row, tab or button
+ * in the shell NAMED by the bare word. The bare word cannot be banned
+ * everywhere (the phone header's Station menu row is still labelled
+ * Connections, and the developer word "plugin" has a legitimate sense), so the
+ * check is scoped to the shell: the destination registry, every file of the
+ * sidebar and every file of the Customize page. It reads capitalised names only, in a naming position (`label`,
+ * `title`, `name`, `aria-label`, a JSX text node), so an id such as
+ * `'registry'` or a route does not trip it.
+ */
+export const RETIRED_DESTINATION_NAMES = Object.freeze([
+  'Connections',
+  'Registry',
+  'Plugins',
+]);
+
+const DESTINATION_NAME_GROUP = RETIRED_DESTINATION_NAMES.join('|');
+const DESTINATION_NAME_PATTERNS = Object.freeze([
+  // `label: () => 'Plugins'`, `title: "Registry"`, `aria-label="Connections"`,
+  // `accessibleLabel={'Plugins'}`.
+  new RegExp(
+    `\\b(?:label|title|name|aria-label|accessibleLabel)\\s*[:=]\\s*\\{?\\s*(?:\\(\\)\\s*=>\\s*)?(['"\`])(?:${DESTINATION_NAME_GROUP})\\1`,
+    'g',
+  ),
+  // `<span>Plugins</span>`.
+  new RegExp(`>\\s*(?:${DESTINATION_NAME_GROUP})\\s*<`, 'g'),
+]);
+
+/**
+ * The shell's own files: the destination registry, the Customize page's frame,
+ * and every non-test source file of the sidebar and of the Customize page.
+ * Listed once, here, and read by `main` and the tests.
+ */
+export const SHELL_DESTINATION_ROOTS = [
+  'src-ui/src/components/project-sidebar',
+  'src-ui/src/views/customize',
+];
+export const SHELL_DESTINATION_REGISTRY_FILE =
+  'src-ui/src/app-shell/destination-registry.ts';
+const SHELL_DESTINATION_FRAME_FILES = [
+  SHELL_DESTINATION_REGISTRY_FILE,
+  'src-ui/src/app-shell/CustomizeShell.tsx',
+];
+
+/**
+ * Files the shell scope must contain, literal and pinned like
+ * `PINNED_SCOPE_INVENTORY`: an enumeration that lost one would report clean
+ * over less than it names.
+ */
+export const PINNED_SHELL_FILES = [
+  ...SHELL_DESTINATION_FRAME_FILES,
+  'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+  'src-ui/src/views/customize/CustomizeLanding.tsx',
+];
+
+export function listShellDestinationFiles() {
+  return [
+    ...SHELL_DESTINATION_FRAME_FILES,
+    ...SHELL_DESTINATION_ROOTS.flatMap((root) =>
+      listTrackedFilesUnder(root, ['.ts', '.tsx']),
+    ).filter((file) => !isTestSource(file)),
+  ];
+}
+
+/** Each place a shell file names something with a retired destination word. */
+export function scanShellDestinationNames(file, rawContent) {
+  const content = stripComments(rawContent);
+  const findings = [];
+  for (const pattern of DESTINATION_NAME_PATTERNS) {
+    for (const match of content.matchAll(pattern))
+      findings.push({
+        file,
+        line: lineNumberAt(content, match.index),
+        snippet: normalizeSnippet(match[0]),
+      });
+  }
+  return findings;
+}
 
 /**
  * Every stale-noun pattern, global, for one scan: the fixed families above
@@ -913,8 +1071,12 @@ export function scanFileContent(
   findings.push(...scanObjectLiteralCopy(file, content, retiredTerms));
   // Notice text, labels in object literals and `{'…'}` children: any string
   // literal in a scanned component, for the retired user terms. A literal
-  // the attribute scanners already reported is not reported twice.
-  const literals = scanStringLiterals(file, rawContent, retiredTerms);
+  // the attribute scanners already reported is not reported twice. Test
+  // sources are skipped: their titles and fixtures name retired places on
+  // purpose ("the Registry tab redirects"), and they never reach the screen.
+  const literals = isTestSource(file)
+    ? []
+    : scanStringLiterals(file, rawContent, retiredTerms);
 
   function collectAttr(pattern) {
     pattern.lastIndex = 0;
@@ -955,12 +1117,23 @@ export function scanFileContent(
       end: tagMatch.index + tagMatch[0].length,
       text: tagMatch[0],
     });
+    // A tag whose attribute value holds JSX (`listIntro={<div>…</div>}`)
+    // matches as one span that hides the elements inside it. Resume the walk
+    // just inside that tag so those elements are tags too, and their text is
+    // scanned like any other. The outer tag overlaps them, so it pairs with
+    // none of them below.
+    if (tagMatch[0].indexOf('<', 1) !== -1) {
+      TAG_PATTERN.lastIndex = tagMatch.index + 1;
+    }
   }
 
   for (let i = 0; i < tags.length - 1; i++) {
     const current = tags[i];
-    const next = tags[i + 1];
-    if (current.end >= next.start) continue;
+    // The next tag after this one ends. For a tag that holds JSX in an
+    // attribute, that skips the elements inside it, so its own children
+    // are read exactly as before.
+    const next = tags.slice(i + 1).find((tag) => tag.start >= current.end);
+    if (!next || current.end >= next.start) continue;
     findings.push(
       ...scanChildrenBetweenTags(
         file,
@@ -976,6 +1149,11 @@ export function scanFileContent(
   for (const finding of literals)
     if (!reported.has(allowlistKey(finding))) findings.push(finding);
   return findings;
+}
+
+/** Test sources name retired words in titles and fixtures, not as copy. */
+function isTestSource(file) {
+  return /(^|\/)__tests__\/|\.test\.[jt]sx?$/.test(file);
 }
 
 /**
@@ -1128,9 +1306,12 @@ export function runGate({
   allowlist,
   copySourceFiles = [],
   literalCopyFiles = [],
+  shellFiles = /** @type {string[]} */ ([]),
   retiredTerms = ACTIVE_RETIRED_USER_TERMS,
 }) {
   const scanned = [];
+  for (const file of shellFiles)
+    scanned.push(...scanShellDestinationNames(file, readFile(file)));
   for (const file of files) {
     const content = readFile(file);
     scanned.push(...scanFileContent(file, content, retiredTerms));
@@ -1178,6 +1359,7 @@ function main() {
   const allowlist = JSON.parse(readFileSync(allowlistPath, 'utf8'));
 
   const files = listTrackedTsxFiles();
+  const shellFiles = listShellDestinationFiles();
 
   // Fail closed BEFORE scanning: a gate that under-enumerates its scope and
   // then reports clean is worse than a gate that does not run (station#1559).
@@ -1186,8 +1368,15 @@ function main() {
     roots: SCAN_ROOTS,
     extensions: SCAN_EXTENSIONS,
     pinned: PINNED_SCOPE_INVENTORY,
-    files: [...files, ...COPY_SOURCE_FILES],
+    files: [...files, ...COPY_SOURCE_FILES, ...LITERAL_COPY_FILES],
   });
+  // The shell's files are a scope of their own: an enumeration that found the
+  // registry or no sidebar file would report clean over nothing.
+  for (const file of PINNED_SHELL_FILES)
+    if (!shellFiles.includes(file))
+      throw new Error(
+        `noun-consistency gate: the shell scope lost ${file}; update listShellDestinationFiles.`,
+      );
   // A listed literal source that no longer exists is a scope that shrank.
   for (const file of LITERAL_COPY_FILES)
     if (!existsSync(file))
@@ -1201,6 +1390,7 @@ function main() {
     allowlist,
     copySourceFiles: COPY_SOURCE_FILES,
     literalCopyFiles: LITERAL_COPY_FILES,
+    shellFiles,
   });
 
   console.log(
@@ -1236,6 +1426,9 @@ function main() {
     for (const { term, use } of ACTIVE_RETIRED_USER_TERMS)
       console.error(`  "${term}" is retired; say "${use}".`);
     console.error(
+      `  ${RETIRED_DESTINATION_NAMES.join(', ')} are no longer destinations; the shell names Customize, one of its items, or Apps.`,
+    );
+    console.error(
       '\nUse the current vocabulary (Skill, Command, Model, Engine) instead, or add a' +
         '\nreasoned scripts/noun-consistency-allowlist.json entry if this is a' +
         '\ngenuinely different concept (see scripts/noun-consistency-gate.mjs header).',
@@ -1266,6 +1459,7 @@ function main() {
       files,
       extraFiles: [...COPY_SOURCE_FILES, ...LITERAL_COPY_FILES],
     });
+    const shellNote = `${shellFiles.length} shell files checked for ${RETIRED_DESTINATION_NAMES.join(', ')} as destination names`;
     const allowlistNote =
       allowlist.length === 0
         ? 'no allowlist entries'
@@ -1273,7 +1467,7 @@ function main() {
     console.log(
       `OK: no un-allowlisted stale-noun matches. Scanned ${scope} — ` +
         `${files.length + COPY_SOURCE_FILES.length + LITERAL_COPY_FILES.length} files total, ` +
-        `${allowlistNote}.`,
+        `${shellNote}, ${allowlistNote}.`,
     );
     process.exit(0);
   }

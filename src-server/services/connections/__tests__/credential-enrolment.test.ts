@@ -1,6 +1,10 @@
+import { basename, join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
+import { BOOT_INTERNAL_SECRET_ENV_KEYS } from '../../../utils/child-process-environment.js';
 import {
+  credentialNamespaceKey,
   type EnrolmentDeps,
+  enrolmentChildEnv,
   enrolmentCommand,
   enrolmentHomeEnv,
   verifyEnrolment,
@@ -319,5 +323,90 @@ describe('muse enrolment', () => {
       }),
     );
     expect(failed.state).toBe('unknown');
+  });
+});
+
+describe('the status subprocess never inherits Station’s own secrets', () => {
+  // Every variable the shared child-environment scrub owns: the per-boot
+  // secrets and the supervisor markers, each as an inert canary.
+  const CANARIES = [
+    ...BOOT_INTERNAL_SECRET_ENV_KEYS,
+    'STATION_STDOUT_LOGS',
+    'STATION_SUPERVISOR_BIRTH',
+    'STATION_SERVICE_MANAGED',
+  ];
+
+  test.each(['claude', 'codex', 'muse'] as const)(
+    '%s: no canary reaches the executor, and the engine’s own variables still do',
+    async (engine) => {
+      const seen: NodeJS.ProcessEnv[] = [];
+      const base: NodeJS.ProcessEnv = { PATH: '/usr/bin', KEPT: 'yes' };
+      for (const key of CANARIES) base[key] = 'canary';
+      await verifyEnrolment(
+        engine,
+        '/profile',
+        {
+          env: base,
+          execFile: (async (
+            _command: string,
+            _args: string[],
+            options: { env: NodeJS.ProcessEnv },
+          ) => {
+            seen.push(options.env);
+            return { stdout: '', stderr: '' };
+          }) as never,
+        },
+        { SOME_HOME: '/profile' },
+      );
+
+      expect(seen).toHaveLength(1);
+      for (const key of CANARIES) expect(seen[0]).not.toHaveProperty(key);
+      expect(seen[0].KEPT).toBe('yes');
+      expect(seen[0].SOME_HOME).toBe('/profile');
+    },
+  );
+
+  test('on Windows every case-variant of a secret goes too, and the overlay replaces the base’s case-variant', () => {
+    const env = enrolmentChildEnv(
+      'claude',
+      {
+        Station_Ui_Bootstrap_Token: 'canary',
+        station_internal_api_token: 'canary',
+        Path: 'C:\bin',
+        Claude_Config_Dir: 'C:old',
+      },
+      { CLAUDE_CONFIG_DIR: 'C:\new' },
+      'win32',
+    );
+    expect(Object.keys(env).map((key) => key.toUpperCase())).not.toContain(
+      'STATION_UI_BOOTSTRAP_TOKEN',
+    );
+    expect(Object.keys(env).map((key) => key.toUpperCase())).not.toContain(
+      'STATION_INTERNAL_API_TOKEN',
+    );
+    expect(env.CLAUDE_CONFIG_DIR).toBe('C:\new');
+    expect(env).not.toHaveProperty('Claude_Config_Dir');
+  });
+});
+
+describe('the identity of a sign-in attempt', () => {
+  test('is the engine and the credential namespace, whatever the spelling of the directory', () => {
+    const dir = join(process.cwd(), 'tmp-namespace');
+    const key = credentialNamespaceKey('codex', dir, {});
+    // A relative alias of the same directory is the same namespace.
+    expect(
+      credentialNamespaceKey('codex', join(dir, '..', basename(dir)), {}),
+    ).toBe(key);
+    if (process.platform === 'win32' || process.platform === 'darwin')
+      expect(credentialNamespaceKey('codex', dir.toUpperCase(), {})).toBe(key);
+    // Another engine on the same directory is another attempt.
+    expect(credentialNamespaceKey('muse', dir, {})).not.toBe(key);
+    // The same directory reached through a config-home selector is another
+    // namespace (Claude's secure store is chosen by it), and a saved profile's
+    // (no selector) is another again.
+    expect(credentialNamespaceKey('codex', dir, { CODEX_HOME: dir })).not.toBe(
+      key,
+    );
+    expect(credentialNamespaceKey('codex', dir)).not.toBe(key);
   });
 });

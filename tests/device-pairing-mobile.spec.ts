@@ -18,6 +18,10 @@ import {
   stationRootForLiveHome,
   stopStation,
 } from './helpers/live-station-task';
+import {
+  openStationsDialog,
+  STATION_CHIP_NAME,
+} from './helpers/station-chrome';
 
 let isolatedStation: LiveStation | undefined;
 let isolatedCredential: string | undefined;
@@ -62,17 +66,30 @@ function isDeviceSessionCookie({ name }: { name: string }): boolean {
   return /^(?:__Host-)?station-device(?:-[a-f0-9]{16})?$/.test(name);
 }
 
-async function openConnections(page: Page): Promise<Locator> {
+async function openConnections(
+  page: Page,
+  via: 'overflow' | 'event' = 'event',
+): Promise<Locator> {
   // These contexts have a saved Station. Wait for its switcher to mount:
   // the setup reminder can render first, and All connections opens Models.
   const stationSwitcher = page
     .getByTestId('app-toolbar-connection')
-    .and(page.getByRole('button', { name: /^Choose Station/ }));
-  await stationSwitcher.click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
+    .and(page.getByRole('button', { name: STATION_CHIP_NAME }));
+  await expect(stationSwitcher).toBeVisible({
+    timeout: CONNECTION_ENTRY_TIMEOUT_MS,
+  });
+  if (via === 'overflow') {
+    // The way a person opens it on a phone: the toolbar's More actions. A
+    // desktop has no such entry (the Station page and its saved list replace
+    // it), so its journeys open the dialog by the app event, which is a seam
+    // for what the dialog does once open.
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('button', { name: 'Connections', exact: true })
+      .click();
+  } else {
+    await openStationsDialog(page);
+  }
 
   const dialog = page.getByRole('dialog');
   await expect(
@@ -185,7 +202,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   const page = await context.newPage();
 
   await page.goto(baseURL);
-  const connections = await openConnections(page);
+  const connections = await openConnections(page, 'overflow');
   await expect(
     connections.getByRole('button', {
       name: 'Advanced connection options',
@@ -194,7 +211,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   ).toHaveCount(0);
   for (const name of [
     'Connect a Station',
-    'Connect another device',
+    'Connect a device',
     'Scan a QR code',
     'Enter a pairing code',
   ]) {
@@ -356,7 +373,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
       .click();
   }
   await hostConnections
-    .getByRole('button', { name: 'Approve another device' })
+    .getByRole('button', { name: 'Connect a device' })
     .click();
 
   await phone.goto(baseURL);

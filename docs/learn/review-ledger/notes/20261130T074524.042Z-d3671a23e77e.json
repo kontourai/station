@@ -1,0 +1,15 @@
+{
+  "revision": "7e16e8bac32f8a8c75b85339718a82a4ccc85b09",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Changed source since the last review: the device-code login manager lost an unused attemptOf accessor (a deletion with no behaviour). Re-read the page's sign-in sentences (lines 98 to 103, project permissions versus personal accounts, ACP personal accounts); none concerns the login manager.","inputs":["docs/guides/agent-configuration.md","src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Changed sources since the last review: both login managers lost an unused attemptOf accessor (deletion only), and the Customize account view no longer shows its status-check line beside the own-folder explanation and now renders that explanation as two lines with the same words. Re-read the relayed-login paragraph I edited: it still says an own-folder connection is not signed in from here, offers no terminal command, and says to sign in the way it was set up and then choose Refresh. Checked against EngineAccountOverview.tsx and its test.","inputs":["docs/guides/connections.md","src-server/services/connections/browser-code-login.ts","src-server/services/connections/device-code-login.ts","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Changed source since the last review: the device-code login manager lost an unused attemptOf accessor (a deletion with no behaviour). Searched this page for sign-in, login and account-login; it tells an agent to let the person complete sign-in, which still holds.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Changed source since the last review: the browser-code login manager lost an unused attemptOf accessor (deletion only). Re-read the engine sign-in paragraph I edited: the pin, the status resolver, the host exception and the namespace refusal are all enforced by code that is unchanged (app-home.ts, login-attempts.ts, connections.ts), and the attempt lookup the routes use is findByAttempt, which remains.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/connections/browser-code-login.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Changed source since the last review: the device-code login manager lost an unused attemptOf accessor (a deletion with no behaviour). Searched this README for sign-in, login and account-login; it makes no claim about the manager.","inputs":["examples/self-configuring-agent/README.md","src-server/services/connections/device-code-login.ts"]}
+  ]
+}

@@ -217,3 +217,19 @@ export function lastOutcomeText(job: SchedulerJob): string | null {
     ? 'Last run outcome unknown'
     : `Last run ${OUTCOME_WORDS[last]}`;
 }
+
+/** The agent an automation runs: a dedicated chat's, else the job's own. */
+export function automationAgentSlug(job: SchedulerJob): string | undefined {
+  return job.target?.kind === 'dedicated' ? job.target.agent : job.agent;
+}
+
+/** The new-automation form's start when a person duplicates this one. */
+export function duplicateAutomationPrefill(job: SchedulerJob) {
+  return {
+    name: `${job.displayName ?? job.name} copy`,
+    cron: job.cron,
+    schedule: job.schedule,
+    prompt: job.prompt,
+    agent: job.agent,
+  };
+}

@@ -11,7 +11,7 @@ and keeping Station updated. To share a Project with someone, read the
    Open the app or use the single-use sign-in link printed by the installer.
 2. On Home, open the Agent control beside **Start** and choose an Agent that is
    ready. If Home offers **Set up an agent engine**, use that action to open
-   Connections. For an existing Codex account, follow
+   **Customize → Engines**. For an existing Codex account, follow
    [First chat with Codex](#first-chat-with-codex).
 3. Try a small request such as “Give me three questions to check before I
    review a documentation change. Use no tools.” Choose **Start** to open a
@@ -49,27 +49,26 @@ without adding a model API key:
    the [README commands](https://github.com/kontourai/station/blob/main/README.md#run-from-source-macos-linux) and open
    the single-use sign-in link printed by `./station start`.
 2. Open **Customize** (the sparkle icon at the bottom of the sidebar) →
-   **Connections** → **Engines** → **Codex**. Confirm the account is signed in.
+   **Engines** → **Codex**. Confirm the account is signed in.
    **Check connection** sends a short message using your model allowance.
 3. An empty Home guides you through choosing an agent and optionally adding
    files. **View available agents** opens the agent list; **Set up an agent
-   engine** opens Connections when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
+   engine** opens **Customize → Engines** when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
    **Agent**, then **Codex**, write a request, and choose **Start**. You can start without a Project. The detected Codex Agent is
    enough; creating a custom Agent is optional.
-4. Choose **New Project** on Home. **Blank workspace** creates an empty
+4. Choose **New Project** on Home. **Start empty** creates an empty
    Station-managed directory when your workspace mode allows it. Choose
-   **From a repository** to acquire a Git checkout or, on the Station host,
-   choose **Use an existing folder** to reuse one. For Git acquisition, open
-   **Start from a Git repository**. Choose **Git URL** to paste an HTTPS or
-   SSH URL, or use the **GitHub** or **GitLab** tile to browse with a signed-in
-   account on the Station host. Choose **Acquire
-   repository**, then **Use this checkout**. Station suggests a name until
-   you edit it. Creation rechecks the acquisition and retains its source and
-   exact commit. Station recommends **Coding** when the folder is a Git
-   workspace. Choose **Create** to open the Project, then add documents or
-   connected tools in **Files & connections**.
+   **A folder** to use one already on the Station host: Station fills the name
+   from the folder and says when it is a Git repository, on which branch and how
+   many changes are uncommitted. Choose **Clone from Git** to clone a repository:
+   pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
+   browse with a signed-in account on the Station host. Station suggests a name
+   until you edit it. Choose **Create project**: a clone runs first, and if it
+   fails the form stays open with the reason and **Try again**. Creation
+   rechecks the clone and retains its source and exact commit. Then add
+   documents or connected tools in **Files & connections**.
    Operator setup is saved across reloads. Reopen **New Project** to continue
-   the same creation and starter. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
+   the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station
@@ -85,7 +84,7 @@ connected engine**, enter a name, select **Codex**, and choose its model and Pro
 In **Tools**, choose **Station** to add read-only controls; expand the row to
 inspect the selection. Save with **Create agent**, then choose it in a new chat.
 Codex receives your instructions with the first message in each new chat, at
-the same priority as that message. (With the **Station orchestration instructions** Feature Preview on, an Agent that has Station controls also gets Station's own guidance on using them in that first message.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
+the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
 In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
@@ -158,11 +157,11 @@ replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
 2. Open the Station name at the top of the computer’s window and choose
-   **Pair phone**. Station opens straight to a pairing code on a reachable
+   **Connect a device**. Station opens straight to a pairing code on a reachable
    HTTPS address, and lists any other HTTPS addresses to switch to.
-   **Settings → Pairing → Pair device** opens the same screen. Any of your own
-   paired devices with full access can do this, not only the computer. On a
-   phone the same choice reads **Connect another device**. If your
+   **Connect a device** on the Station page (open it from **Settings →
+   Devices**) opens the same screen. Any of your own
+   paired devices with full access can do this, not only the computer. If your
    organization's policy allows only this computer to connect, these are
    turned off and say so.
 3. On a new phone, open Station and choose **Scan pairing QR code**. Scan the
@@ -235,13 +234,15 @@ remote tasks, and layouts are optional.
 
 ## Preferences across devices
 
-Open **Settings → General → Your account** to set the approval default for your
-new Codex, Claude or Muse chats. You can also use the chat's approval picker and
-choose **Save as my … default**. Full access requires an explicit
-confirmation. An Agent's own default takes precedence over your personal
-preference; an explicit chat choice takes precedence over both. Existing chats
-and unattended jobs keep their settings. Device grants and Station policy still
-control what may execute.
+Open **Settings → General → Your account** and use **New chats (all engines)**
+to set your default for engines that support Station approval modes. Set an
+engine override on the same page or use **Save as my … default** in the chat’s
+approval picker. Full access requires confirmation.
+
+New chats use the first applicable choice in this order. Chat choice → Agent
+default → Project default → your engine override → your all-engines default →
+Station default → engine settings. Existing chats and unattended jobs keep their
+settings. Device grants and Station policy still control what may execute.
 
 Appearance, chat display, answer delivery, diff preferences and model-picker
 choices follow the same signed-in person across devices connected to this
@@ -462,36 +463,40 @@ to verify the first install. It requires a published manifest for the requested
 channel. See the [archive install guide](https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
 for this separate path and its upgrade and service limits.
 
-## Choose A Model Connection Or Engine
+## Choose A Provider Or Engine
 
-Two kinds of connection can power an agent. A **Model connection** is a local
+Two kinds of connection can power an agent. A **Provider** is a local
 or hosted model service that Station's own engine runs inference on. An
 **Engine** is an installed agent CLI, or a custom engine you connected, that
 runs its own agent loop.
 
-1. Open **Customize → Connections**.
-2. On the **Models** tab choose a detected service or **Add model connection**;
-   on the **Engines** tab choose a detected engine or **Add engine**. During
-   first run, a detected Engine can be ticked to connect it and create its
-   External agent in the same confirmed action. An engine that is starting for
-   the first time can be reported as still starting rather than failed: its
-   Agent is added if it connects while Station is running; otherwise set it up
-   again later.
+1. Open **Customize**.
+2. Under **Providers** choose a detected service or **Add provider**;
+   under **Engines** choose a detected engine or **Add engine**. On first
+   run, Home lists the engines Station found, and a found engine that is not
+   connected shows **Add**. Nothing is connected until you choose it; **Add**
+   connects the Engine and creates its External agent in one action.
 3. Follow its setup action until it reports **Ready**.
 
 For OpenAI's model service, supply its API key. A custom server may use another
-supported authentication method or need no key. **Create** saves a Model
-connection and checks it immediately; if its model list is unavailable, the
-check may send a small, potentially billable test prompt using the default
-model. Correct a refused check before expecting the connection to run work.
+supported authentication method or need no key. **Add provider** opens a
+catalogue grouped by service: pick the way in, add the key (or the address, or
+the region for Amazon Bedrock), and choose **Check and add**. Nothing is saved
+until the check passes, so a key the provider refuses leaves no half-made
+provider behind. If the provider lists no models, the check may send one small,
+potentially billable test message using the default model. When the check
+passes, the page says what was proved and which engines can use the provider.
+Only the Station operator can run the check. A saved provider that stops working
+shows what is wrong on its own page, with a place to paste a new key that is
+checked the same way before it replaces the old one.
 
 Read the accompanying evidence too. A saved connection or a live model catalog
 does not prove that a chat turn completed. An explicit one-turn smoke supplies
-that narrower proof and can incur provider charges; opening Connections or
+that narrower proof and can incur provider charges; opening Customize or
 New Chat does not run it.
 
 For a credential-free first path, use a supported local model service and then
-return to Connections. Startup can register detected Claude Code, Codex, and
+return to **Customize → Providers**. Startup can register detected Claude Code, Codex, and
 Muse engines and their default Agents; with the `copilot-sdk-engine` Feature
 Preview on, it also registers GitHub Copilot (SDK) when `copilot` is on `PATH`,
 from the next start. An engine you explicitly removed is
@@ -505,9 +510,9 @@ Choose the simplest path for what you want to do:
 
 | You want to… | Start with… |
 | --- | --- |
-| Keep inference on this machine | A local Model connection and a Station agent |
+| Keep inference on this machine | A local provider and a Station agent |
 | Use an existing agent engine | A supported Engine and its External agent |
-| Use a hosted model through Station | A hosted Model connection and a Station agent |
+| Use a hosted model through Station | A hosted provider and a Station agent |
 
 ## Start Your First Chat
 
@@ -572,7 +577,9 @@ show what **Start** will use:
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
 - **⋯** holds **Use a visual skill** while the **Visual skills** Feature
-  Preview is on; with it off there is no **⋯**.
+  Preview is on, and **Copy link to this draft** while
+  [**Prompt links**](settings.md#feature-previews) is on; with both off there
+  is no **⋯**.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
@@ -600,8 +607,8 @@ draft or a short catch-up request. Files are not copied: the picker lists uncomm
 commits that stay on this machine, so commit and push first if you need them.
 The original chat stays here. If Station can't confirm the move, **Retry
 safely** reuses the same request and never creates a second chat. A Station
-you added with a device sign-in can't take a chat: pair it as a Station in
-**Connections** first.
+you added with a device sign-in can't take a chat: pair it as a Station from
+the Station menu first.
 
 Full access, choosing a folder, mentions, offline copies and local skill or
 workspace integrations are unavailable on a relayed chat. Turning the preview
@@ -780,35 +787,138 @@ restarted; the dialog says why. On Grok Build, if you changed a file since that
 message that the rewind would restore, nothing is rewound and the dialog names
 the file.
 
-The usage disclosure ends after your usage decision. **Open setup** on the
-**Finish setup** card opens optional preferences after the work entry; it is not
-a prerequisite for a chat.
+The usage disclosure ends after your usage decision.
 Closing preparation prevents a late response from starting work. The request stays
 in the Home field while that Home view remains mounted and through the temporary
 setup-return flow; changing Stations or authorization ends that flow.
 
-When creating an agent, choose **Use a model connection** for Station's engine
+When creating an agent, choose **Use a provider** for Station's engine
 or **Use a connected engine** for Claude Code, Codex, or another connected
 engine. Those engines run on the computer hosting your Station, including when
 you use a phone.
 An agent's setup warning names that agent; other ready agents can still run.
 
-You can start from Home while setup and usage sharing are still undecided.
-Use **Review choices** to open usage sharing, or find it in **Settings →
-Privacy & sharing**. **Not now** returns you to Home. Recent work shows this
+You can start from Home while usage sharing is still undecided. On a new
+Station, one card under the message field asks about it, with your current
+setting selected and **See exactly what is sent**. **Save choice** keeps what you
+picked. Closing the card with × decides nothing and records nothing. If Station
+has not shown its usage notice yet, it sends no anonymous usage counts until
+you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
+you already confirmed is not held back by that notice. A Station started from a
+terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice and your earlier setting, so no usage is sent on it; if it cannot, it sends nothing until your next choice or the next start sets that right, and the card says so. After it, Home can offer
+to import your Codex prompts as skills when Station finds a Codex prompts folder
+on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
+with **Discover apps**. Each card shows once. Recent work shows this
 Station's saved conversations under **Earlier in Station**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 
-At the end of first-run setup, choose **Start your first chat**. Station saves
-any personalization answers you selected, then opens New Chat. Unanswered
-questions add no profile. If saving those answers fails, setup stays open so
-you can retry. Closing setup or navigating back during that save cancels the
-next navigation; answers that already saved remain saved.
+On a new Station, Home is the whole first run: there is no wizard, setup card or
+tour. Under the message field it lists the coding engines Station found on the
+computer it runs on, each with the one step it needs. An engine that is installed
+but signed out says so and has a **Sign in** button. For Claude Code and Codex it
+starts the engine's own sign-in on that computer: approve it in your browser (for
+Claude Code, paste the code it shows) and the sheet closes by itself once the
+engine says you are signed in. The sheet also gives the engine's own command
+(`claude auth login`, `codex login`) to run in a terminal on that computer;
+Station checks again on its own. For another engine Station can sign in itself,
+the button opens that engine's sign-in sheet. **Add** appears for one Station
+found but has not connected (for Claude Code or Codex it opens the Add page for
+that engine, which goes on to its sign-in). Claude Code and Codex also show the
+share of the week's allowance left, when your provider reports it. An engine whose sign-in
+Station cannot check says **Sign-in not checked** and is never shown as signed
+in. When every engine found is turned off and there is nothing to add, Home says to
+turn one on. Nothing found is changed until you choose its step.
+
+With nothing installed, Home asks for the one choice first, under **Pick what
+will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+engine**, with none picked for you. **Start** waits, and says so beside it:
+"Choose an engine above to start". The message you type stays in the field.
+**Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
+from the bottom edge on a phone) that shows the exact command Station will run
+on the computer it runs on. **Install** starts it. **Close** hides the dialog
+and leaves the install running; the card then reads **Installing Claude Code…**
+and opens it again. **Stop installation** ends it. If the installer fails, the
+dialog says why and offers the next steps (for example **Get Node.js**, **Try
+again** or **Choose another engine**), with what the installer printed under
+them; **Try again** returns to the command and **Install**. When the installer
+finishes, Home looks for the engine again, whether the dialog is open or not,
+and shows it as a found engine; it is not connected yet, so its step is **Add**,
+which goes on to its **Sign in**. This also happens when you open Home after an
+install that finished while Home was closed. If the installer
+finishes but Station doesn’t find the engine yet, the dialog and the card say
+so, with **Check again**; if it still isn’t found, restart Station. Station says
+that only when its look found the program missing. If the look could not be made,
+or Station can’t reach the host to ask whether you may install, the card says
+**Station couldn’t check this install on** the computer’s name, with **Try
+again**, and never that the engine isn’t found. If Station can’t read its own
+engine settings (two earlier reads of them are stuck), the card says **Station
+couldn’t read its engine settings. Restart Station if this keeps happening.**
+and still offers **Try again**. Leaving Home and coming back
+during the look shows its result when it arrives. Only the
+Station operator, from the Station computer or one of their own paired devices,
+can start, watch or stop an install. On any other device the card shows
+the command to run on that computer, with **Copy command**, and no install
+button. **Station's own engine** needs nothing installed: **Connect a provider**
+opens the page for adding a provider, where a key goes in a secure field. Under
+the composer, **Already installed one? Check again** looks for the engines
+again (if Station could not make that look, it says so beside the links), and **See every engine Station supports** opens Customize → Engines.
+Where a Station's own engine already runs chats, Home keeps its usual
+arrangement instead.
+
+With engines installed but none signed in, **Start** reads **Sign in and start**.
+It opens that engine's sign-in, keeps your message in the field while you sign
+in, and sends it on that engine once it can run. That engine also becomes the
+default for new chats, as the line under the message says, unless Station
+already has one. The message is sent only to what you asked for: if, once you are
+signed in, that engine is on a different connection or Station, the page is now
+connected to another Station, or chats on it run on a saved account rather than
+the one you signed in, the message stays in the field and Station says why. The
+account is read once more just before the chat starts, and the first send itself
+carries the account you signed in to, so a saved account that became the one chats
+run on, or a sign-in kept somewhere else, stops the send even if it changes after
+that read. The
+default for new chats is set only once Station has accepted the message on that
+engine; if it refused it, never answered it, or it was not started, the default stays as
+it was. If another sign-in is already running for the engine, the sheet says
+so and leaves it alone. Closing the sheet, however it closes, stops the
+sign-in it started. For Claude Code the sheet also asks for the code Claude's
+sign-in page shows after you approve: paste it in the masked field and choose
+**Finish sign-in**. The code goes only to Claude's own sign-in on that computer
+and is never kept with your message. A connection that keeps its sign-in in a
+folder of its own (including a separate credential store) is not signed in from here, and the sheet says so, and how to
+sign in the way that connection was set up, instead of offering a command that
+would sign in another account. One that goes through a saved proxy, or whose custom
+settings give the engine a key of its own, is not signed in from here either, because its
+chats do not use the engine's own sign-in; the sheet says which and points to the engine's own
+account under **Runs through**. A device that may not sign engines in is told so
+in the sheet. **Use** on an engine whose sign-in Station cannot check starts
+with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
+the sheet, stops the sign-in and leaves your message where it was.
+
+**Add a project** and **Connect something else** go on from there. **Change
+default** is a third link, shown only once Station has recorded a default for new
+chats and at least one Agent can be chosen. It opens the same "New chats start
+on" choice as Customize, right under the links; picking an Agent saves it, and
+if that Agent runs on one of the listed engines the **Default for new chats** tag moves
+to its row. A default with no listed row to carry the tag (Station's own
+assistant, for example) is named under the links instead as "New chats start on"
+and its name, with ", which can't start right now" when it cannot start. While the
+list is loading or could not be read, Home says nothing about the default.
+
+**About you** is optional and lives in **Settings**. Each choice saves as you make
+it, and **Clear answers** removes them. Station adds what you pick
+to the context of chats on its own engine. Unanswered questions add no profile,
+and external engines build their own context.
 
 Opening the composer or changing a chip starts no conversation or engine;
 **Start** opens the conversation and submits the message once. With no
 remembered Agent, the composer uses the project’s **Default agent**, then the
-current layout default or Station’s runnable suggestion. Any of these that
+current layout default, then this Station’s **Default for new chats**. Station
+records that default once: the first engine whose sign-in it has checked, in
+the order Claude Code, Codex, then other engines. An engine signed in later does
+not change it, and the agent menu tags it. On a Station upgraded from an earlier
+release, a new chat with no remembered Agent moves from Station’s assistant to
+that engine. Any of these that
 is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
@@ -819,11 +929,9 @@ chat, returns the dock to its earlier size. Drop files anywhere on the draft to 
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
-At the end of first-run setup, **Take the tour** and **Connect another device**
-are optional alternatives to **Start your first chat**. Both save the same selected answers before opening their next step. If your organization's policy allows only this computer to connect, **Connect another device** is turned off and shows the policy's message, with a **Get help** link when the policy has one.
-
 On a phone, the dock starts at **Chats** unless you open a specific
-conversation. A conversation opens full screen. **Restore chat size** in the
+conversation. An open conversation or initial draft stays visible when the
+layout changes. A conversation opens full screen. **Restore chat size** in the
 chat bar returns it to where it was before: the bar it opened from, or the size
 you had left it at. **Full screen chat** grows it back or opens it directly
 from the collapsed bar. Drag the bar to resize it: it rests at about half the
@@ -870,8 +978,21 @@ Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
 This evening, Tomorrow morning, Next week, each with the time it ends; **Wake
 now** once snoozed), and **Discard draft** when the row has a draft. On a phone
-the same actions are in the row's Details sheet. Closing a chat is not an inbox
-action; close it from the open chat. On mobile, hold a conversation or choose **Select conversations** from **Actions for Chats**. Choose **Details** for one selected row to open its actions. The bottom tray offers **Snooze** and **Mark done** for the selection. Use **Filter chats** for Station, Project and status. On narrow phones, Search and Filter are in **Actions for Chats**. With **Sheet gestures preview** enabled in Settings → Advanced →
+the same actions are in the row's Details sheet. Enable **Inbox row actions
+preview** under Settings → Advanced → Developer tools to try pinning and
+copying IDs. Right-click a row or press Shift+F10 on a focused row to open
+its menu. You can pin it, see its details,
+copy its chat, session, or task ID, or close its open chat. The Pinned section
+stays at the top of Chats. Pins are saved on this browser, and pinning a snoozed
+row wakes it.
+
+On mobile, hold a row or choose **Select conversations** from **Actions for
+Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
+**Unpin** for the selection when the Inbox row actions preview is on. With
+one row selected, choose **Details** to see its metadata and actions. With
+the preview on, you can copy its ID from the tray. Use **Filter chats**
+for Station, Project and status. On narrow phones, Search and Filter are in
+**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
 Developer tools, swipe left to reveal labelled actions; the row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
@@ -931,19 +1052,31 @@ Sessions you dismissed on this browser before move to your hidden list once.
 **Settled** and **Third-party** show the last seven days; choose **Show older**
 for the rest. Search always finds everything.
 
-The workspace map lists Projects and their named Layouts, followed by your
-**Apps**. Its **+** creates a Board and lets you name it, even
-when the list is empty. Select a project to see its configured views as child rows.
-Use Up/Down inside the view list, or the header's Layout picker, to change
-views. The header's sidebar button collapses the desktop map to a project
-rail; clicking a project icon opens its views without navigating first.
-The dashboard icon below projects opens **Apps**, including your personal Boards and their add
-button. Escape closes either popup and returns focus to its icon.
-The footer puts live work beside your initials, which open a summary of your
-access with **My access**, **Profile**, **Ask Station for help** and **Open
-settings**; Automations, Customize and Settings sit on the row below. The collapsed rail stacks live work and your initials above
-Sidebar utilities. Conversations and composer drafts stay in the chat dock and
-its inbox (⌘D).
+The sidebar is quiet. **New chat** comes first. It starts the same chat the
+dock's own New chat does, and opens Chat when no dock is showing. **Home** and
+**Automations** sit above your Projects, with any item you pin from Customize
+under them. Below the Projects
+list, **Apps** has one row for each app you have, each with its own icon, and
+**Discover** last. A fresh install has only Discover and reads "Apps you add
+get their own screen here." **Customize** and **Settings** are labelled rows
+pinned to the bottom. **Customize** carries a dot when one of its items needs
+you. Your initials beside Settings open a summary of your access with **My
+access**, **Profile**, **Ask Station for help** and **Open settings**.
+The phone drawer has the same rows, with Customize and Settings at its bottom,
+and its New chat closes the drawer and puts focus in the chat's composer.
+Select a project to see its configured views as child rows. Use Up/Down inside
+the view list, or the header's Layout picker, to change views. The header's
+sidebar button collapses the desktop map to a rail of icons, one for each row
+above; clicking a project icon opens its views without navigating first.
+Conversations and composer drafts stay in the chat dock and its inbox (⌘D).
+
+To keep a Customize item one click away, open **Customize** and press the pin on
+its card (**Pin Providers to sidebar**). The item becomes a row of its own in the
+sidebar, above Projects, with its own dot when it needs you. Its **⋯** (or a
+right-click, or the context-menu key) offers **Unpin from sidebar**, **Move up** and
+**Move down** in a small menu that floats over the rows below it, and the item's page has **Unpin from sidebar** in its header. Pins
+belong to your account, so they follow you to your other devices. Without an
+account on this device the pin is unavailable and says why.
 
 Selecting a project in the sidebar opens its workspace and makes it the default
 for new chats. An existing chat stays with its original project. Choose a
@@ -996,7 +1129,7 @@ never queues it for automatic replay. A changed source requires a new review.
 Use **Remove unsent visual skill** to deliberately return to ordinary chat.
 **Prepare another stage in this conversation** binds a new unsent preparation
 to the current recorded stage; sending still requires the same source to be
-available. **Browse marketplaces** opens Registry while retaining the picker
+available. **Browse apps** opens Apps › Discover while retaining the picker
 inputs and choices. Return or browser Back refetches the inventory and setup;
 it never installs a plugin or starts the skill automatically.
 
@@ -1036,7 +1169,7 @@ durable request flow.
 
 When no Agent can respond, the chat dock's new chat shows a setup card above your message.
 It lists each Agent with its status and repair, and offers engine setup, a
-model connection and **Check again**. Each Agent's **Details** holds its
+provider and **Check again**. Each Agent's **Details** holds its
 reason and any installation steps,
 commands, and links supplied by that engine’s integration. Commands are shown
 for you to run; opening a guide does not install software. Install engines on
@@ -1044,8 +1177,8 @@ the computer running Station, including when using Station from a phone.
 Claude, Codex and Muse account management opens their existing in-UI sign-in flow;
 other integrations retain their own authorization instructions.
 
-If New Chat offers **Connect**, **Set up**, **Edit agent**, or **Set up
-Connections**, use that action to open the owning setup page. The picker steps
+If New Chat offers **Connect**, **Set up**, **Edit agent**, or **Open
+Customize**, use that action to open the owning setup page in Customize. The picker steps
 aside and collapses the chat dock while keeping your chosen workspace, Agent,
 Model, and selected context.
 Use **Return to New Chat** in the inline setup notice when finished, **Cancel
@@ -1062,7 +1195,7 @@ flow. Connection changes you already saved remain saved.
 ### Keep a scheduled-job draft through setup
 
 If Add Job needs an agent, use its setup action. Station prefers repairing an
-existing eligible agent's model connection or configuration; it offers agent
+existing eligible agent's provider or configuration; it offers agent
 creation when none exists. The dialog keeps its name, instructions, schedule,
 provider and other fields while the setup page is open. Browser Back or the
 return action restores that draft; verified readiness returns automatically.
@@ -1110,13 +1243,18 @@ Once the saved one is resolved, you can submit a new instruction if the
 subagent is still eligible. Some Codex
 subagents cannot accept direct instructions. Older Stations need an update to
 offer this control.
-When the engine transcript is open, sent instructions are collapsed in the
-Station list; open one to read its attributed copy. Unconfirmed instructions
-remain visible, and the engine's prompts remain available in its transcript.
+In the subagent's own chat (**Open chat**), each sent instruction is a message in
+its transcript, marked **Steer**, with the same delivery status. One the engine
+recorded sits at that prompt and appears once; one it has not recorded yet
+follows the latest messages. An instruction sent by someone else, or from
+another app, names its sender or app. **Show later instructions** at the end of
+the transcript reads instructions beyond the first ten. An unconfirmed
+instruction you sent is the last message, with **Check** and **Discard**.
 
-Keep typing during a turn. The amber **Queue** button holds your message until
-the turn finishes. Use the chevron to switch to the green **Steer** button
-when the engine supports it. A Station-managed turn takes the steer at its
+Keep typing during a turn. **Queue** holds your message until the turn finishes,
+and **Steer** delivers it into the running turn when the engine supports it. Tap
+the crossing-arrows mode button before **Send** to switch for this chat, or set
+your account default under **Settings → Your account**. A Station-managed turn takes the steer at its
 next safe boundary. An ACP engine with interrupting steering stops the running
 step before continuing with your instruction. A steer appears with an outline
 while waiting for acknowledgement.
@@ -1258,11 +1396,28 @@ shows the message with those values applied. **Start chat** opens a new chat
 and sends that message. This does not attach the skill to the Agent or install
 its dependencies; the Agent's configured tools and permissions still apply.
 
-To add skills, choose **Browse Registry Skills** (**Browse Registry** while the
+To add skills, choose **Browse skills** (it sits in the list while the
 library is empty) and inspect the available catalog before installing. **Import .md** accepts standalone Markdown skill
 files and reports the outcome of each file. Open an imported skill from its
 result to review and use it. Import does not copy a repository's
-scripts or supporting files. Load plugin packages through Registry.
+scripts or supporting files. Load plugin packages through Apps › Library. A
+front-matter block Station cannot read as a skill header is removed from the
+imported body; its description is kept only when it is a single line of plain
+text of at most 1,024 characters.
+
+When the Station's computer has saved Codex prompts, **Import from Codex…**
+lists them with nothing selected. Tick the ones you want and choose
+**Import**. A prompt whose name matches one of your skills, or another prompt
+in the list, asks for a new name in its row. Station copies each prompt into a
+new skill: the prompt's `description` becomes the skill's description, and the
+rest of its front matter is left out. Placeholders such as `$1`, `$ARGUMENTS`
+or `$NAME` are copied as written; Station's own inputs use `{{name}}`, so edit
+the skill if you want Station to ask for them. Station imports up to 32 prompts
+at a time and leaves the Codex files unchanged. **Undo import** removes the
+skills the import created, until you close the import window. Only the Station
+operator can import from Codex. **Import from Codex…** is not offered when the
+Codex home or its prompts folder is a symbolic link, as in some dotfiles
+setups.
 
 For a writable skill, **Edit skill** opens its definition and command settings.
 **Back to overview** asks before discarding unsaved edits. Package-owned or
@@ -1299,7 +1454,13 @@ the download icon to save the current image.
 
 An existing chat can become a Task through **New Task from this** in its More menu.
 The **Add to Task** picker also offers **New Task from this** for an answer or input.
-**New Task from this** starts shaping immediately; type any focus or refinement as your next message. New Task mode stays on through clarifying questions and reloads until you accept a proposal or choose **Stop shaping this Task** in the chat’s More menu. No Task is created until acceptance.
+**New Task from this** prepares shaping in the same chat without clearing your
+unsent text or staged files. If a turn is running, the shaping request waits as
+a follow-up. Navigating away or changing Station while the request is being
+prepared cancels it. Type any focus or refinement as your next message. New
+Task mode stays on through clarifying questions and reloads until you accept a
+proposal or choose **Stop shaping this Task** in the chat’s More menu. No Task
+is created until acceptance.
 
 To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
@@ -1349,12 +1510,20 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
-Choose **Open chat** on a subagent card or a background task to read its
+While agents run, the status above the composer says how many, with each
+engine's mark. Tap it to open **Agents**: beside the chat on a wide screen, or
+as a sheet on a phone that you can drag up to full height. **This chat** lists
+the agents this chat started, running and finished, with their model, latest
+activity and time; **All chats** lists every chat's. Tap an agent to read it,
+or use its round stop button to stop it.
+
+Choose an agent in **Agents**, or **Open chat** on a subagent card, to read its
 transcript in the chat pane, laid out like any chat: the subagent's prompt,
 then its tool calls and answers. The title becomes **Parent chat / Subagent**;
 choose an ancestor to return to that chat without losing its draft or reading
-position. Escape returns one level. On a phone, the title names the subagent;
-use the back button or swipe from the left edge. The reader opens on the
+position. Escape returns one level. On a phone, the title names the subagent
+and the line under it names the parent chat; use the back button or swipe
+from the left edge. The reader opens on the
 latest messages; earlier ones load as you scroll up. A running child that
 accepts instructions has a message composer. When its active turn accepts
 images, use the paperclip or paste a screenshot, then choose **Send**.
@@ -1419,7 +1588,7 @@ Station looks in four places:
   database; its earlier messages stay in history.
 
 With `STATION_EXTERNAL_ACP_SESSIONS=1` set before Station starts, the inbox
-also lists the sessions an ACP engine you added under Connections reports
+also lists the sessions an ACP engine you added under **Customize → Engines** reports
 itself, for an engine that offers a session list (Antigravity, Factory Droid,
 Hermes and Cursor do; Kiro does not). This is off by default. Station asks for
 the list when it checks the engine, about every five minutes, so it starts no
@@ -1601,7 +1770,7 @@ configured Projects.
 An automation that runs in a chat can use any agent, including agents that use an engine
 such as Claude Code or Codex, when your Station supports it (see
 [Automations](https://github.com/kontourai/station/blob/main/docs/user/automations.md)). The older output-file run needs an agent with
-a model connection (Station's engine); if none is ready, the form offers **Set
+a provider (Station's engine); if none is ready, the form offers **Set
 up a scheduled-job agent** to open agent creation; choose **Use a model
 connection** there.
 
@@ -1774,10 +1943,12 @@ during that window also cancels it. A failed run represents its related
 failure notification, so Mark done on the page clears both.
 
 In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions. Use **⋯** to find **Snooze** and **Dismiss**
-where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones with the Sheet gestures preview,
-drag the handle to resize and swipe a row to reveal its available actions.
+is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+row collapses in place to "Marked done" with an **Undo** button, and the same
+notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
+**⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available
+with the Attention snooze preview. On phones, drag the panel's handle to resize
+it; with the Swipe actions preview, swipe a row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 

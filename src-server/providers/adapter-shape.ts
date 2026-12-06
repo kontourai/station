@@ -223,6 +223,27 @@ export class ProviderSessionStartingError extends SendTurnRefusedError {
   }
 }
 
+/** Refused because this engine takes only what a person typed. */
+export const PERSON_AUTHORED_TURN_REQUIRED_CODE =
+  'person-authored-turn-required';
+
+/**
+ * A start or send refused before any effect because the engine declares
+ * `turnAuthorship: 'person-only'` and the request is not a person's own
+ * (an agent, an automation, a schedule, a delegation, a review).
+ */
+export class PersonAuthoredTurnRequiredError extends SendTurnRefusedError {
+  readonly code = PERSON_AUTHORED_TURN_REQUIRED_CODE;
+
+  constructor() {
+    super(
+      'This engine sends work off this computer, so only a message a person types in Station chat can reach it.',
+      'permission_denied',
+    );
+    this.name = 'PersonAuthoredTurnRequiredError';
+  }
+}
+
 /**
  * A send whose session's engine start failed while it waited. Nothing was
  * sent; `reason` is short and user-facing (engine detail belongs in logs).
@@ -391,6 +412,15 @@ export interface ProviderAdapterMetadata {
    * plugin adapter claims no acknowledgement until it declares one.
    */
   approvalAcknowledgement?: ApprovalAcknowledgement;
+  /**
+   * `person-only`: only a session a person started in Station's chat, and
+   * only a turn a person typed there, may reach this engine (orchestration
+   * enforces it from the composer routes' person-start and person-typed
+   * marks). For
+   * an engine that sends work off this host: an agent, an automation, a
+   * schedule, a delegation or a review never can. Absent: no such rule.
+   */
+  turnAuthorship?: 'person-only';
 }
 
 export interface ProviderAdapterModelCatalog {
@@ -720,6 +750,8 @@ export interface ProviderAdapterShape {
    * adapter cannot tell, and the child-work record alone decides.
    */
   hasOpenEngineWork?(threadId: string): boolean;
+  /** True only for an observed read-only or plan posture on this live Session. */
+  isSessionWorkspaceReadOnly?(threadId: string): boolean;
   /**
    * #2540: why the thread's engine must not be parked seconds after a
    * finished turn, beyond {@link hasOpenEngineWork}: state it holds that a
@@ -742,6 +774,20 @@ export interface ProviderAdapterShape {
      * that own a single connection (Bedrock, Ollama, etc.).
      */
     connectionId?: string;
+    /**
+     * Detect without starting: read the path, files and what the engine's own
+     * files say, and run no program of the engine (no `--version`, no sign-in
+     * status command, no handshake). For an engine that is not added and
+     * turned on, which must never be started to be listed. Absent: the full
+     * check, which may run the engine's program.
+     */
+    detectOnly?: boolean;
+    /**
+     * For an adapter that runs several saved connections (ACP): whether one
+     * is added and turned on. A connection it says no for is detected only,
+     * as with `detectOnly`. Absent: the adapter's own per-connection switch.
+     */
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]>;
   /**
    * #3290: a pre-effect check the orchestrator runs before it claims the
@@ -753,8 +799,8 @@ export interface ProviderAdapterShape {
   /** Reads provider-reported connection quota data when the engine supports it. */
   readQuotaSnapshot?(options: {
     connectionId: string;
-    /** Server-only profile selector; never serialized into the snapshot. */
-    credentialProfileRef?: string;
+    /** Omitted follows the active profile. Null selects the default account. */
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult>;
   /** Drops a cached provider read after connection credentials/config change. */
   invalidateQuotaSnapshot?(options?: { connectionId?: string }): void;

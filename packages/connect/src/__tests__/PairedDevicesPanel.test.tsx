@@ -827,7 +827,7 @@ describe('PairedDevicesPanel', () => {
     renderPanel({ onPairDevice });
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Approve another device' }),
+      await screen.findByRole('button', { name: 'Connect a device' }),
     );
     expect(onPairDevice).toHaveBeenCalledTimes(1);
   });

@@ -32,7 +32,9 @@ Status: Proposal — phases 3–6 unscheduled. Phase 1 shipped in #3811, #3900 a
 
 Current Linux user-service [workload budgets](../guides/development.md#linux-service-workload-budgets)
 separate owned child scopes from the control server's resource failure domain.
-They retain generation-owned cleanup: a replacement server reaps dead owners.
+They share a hard memory ceiling and retain
+generation-owned cleanup so a replacement server reaps dead owners. Session
+memory recycling uses Orchestration's existing idle park.
 They do not implement the workload hosts, journals or reattachment proposed
 below, and do not make running turns survive a core restart.
 

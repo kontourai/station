@@ -25,7 +25,6 @@ import {
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -72,6 +71,7 @@ import {
 import { useTaskBoardModel } from './useTaskBoardModel';
 import '../ProjectPage.css';
 import './ProjectTasksSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /** Human-readable label for a claim actor (roadmap archive#584, part of epic
  * archive#580, S4) — used by both the local-task guard and the provider-item badge. */
@@ -1315,13 +1315,10 @@ function TaskDerivedBadge({
 }) {
   if (!presentation) return null;
   return (
-    <StatusBadge
-      tone={TASK_TONE[presentation.tone].badge}
-      status={
-        presentation.detail
-          ? `${presentation.word} · ${presentation.detail}`
-          : presentation.word
-      }
-    />
+    <StatusChip tone={TASK_TONE[presentation.tone].badge}>
+      {presentation.detail
+        ? `${presentation.word} · ${presentation.detail}`
+        : presentation.word}
+    </StatusChip>
   );
 }

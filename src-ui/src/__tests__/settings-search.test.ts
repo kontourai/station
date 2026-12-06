@@ -108,15 +108,22 @@ describe('settings catalog search', () => {
       isMobile: false,
       isDesktop: false,
     });
-    for (const id of [
+    const hiddenIds = [
       'experimental-flow',
       'experimental-readiness',
       'experimental-trust',
       'experimental-station-routes',
+      'experimental-station-updates',
       'experimental-sheet-gestures',
+      'experimental-inbox-row-actions',
       'surface-trust',
       'station-routes',
-    ]) {
+      // Hidden for the first release: shown only with Developer tools on.
+      'device-setup',
+      'device-hosts',
+      'device-helper-url',
+    ];
+    for (const id of hiddenIds) {
       expect(desktop.map((command) => command.id)).not.toContain(
         `settings:${id}`,
       );
@@ -124,7 +131,7 @@ describe('settings catalog search', () => {
         id,
       );
     }
-    expect(desktop).toHaveLength(SETTINGS_CATALOG.length - 7);
+    expect(desktop).toHaveLength(SETTINGS_CATALOG.length - hiddenIds.length);
     expect(desktop.find((command) => command.id === 'settings:theme')).toEqual(
       expect.objectContaining({ view: 'appearance', highlight: 'theme' }),
     );
@@ -171,6 +178,7 @@ describe('settings catalog search', () => {
     const commands = settingsPaletteCommands({
       isMobile: false,
       isDesktop: false,
+      isOperator: true,
       developerToolsEnabled: true,
       experimentalTrustEnabled: true,
       experimentalStationRoutesEnabled: true,
@@ -216,7 +224,31 @@ describe('settings catalog search', () => {
     ).toContain('plugin-visibility');
   });
 
-  test('the palette still offers it, because the palette holds no operator fact', () => {
+  test('Device hosts is offered by the palette only with Developer tools on and the operator read answered', () => {
+    const ids = (options: {
+      isOperator?: boolean;
+      developerToolsEnabled?: boolean;
+    }) =>
+      settingsPaletteCommands({
+        isMobile: false,
+        isDesktop: false,
+        ...options,
+      }).map((command) => command.id);
+    // No answer (a 403 or a 500 on the operator read leaves it undefined).
+    expect(ids({ developerToolsEnabled: true })).not.toContain(
+      'settings:device-hosts',
+    );
+    expect(
+      ids({ developerToolsEnabled: true, isOperator: false }),
+    ).not.toContain('settings:device-hosts');
+    // An answer without Developer tools is still not enough.
+    expect(ids({ isOperator: true })).not.toContain('settings:device-hosts');
+    expect(ids({ developerToolsEnabled: true, isOperator: true })).toContain(
+      'settings:device-hosts',
+    );
+  });
+
+  test('the palette still offers plugin visibility, because it holds no operator fact until asked', () => {
     // Filtering on a fact the palette cannot have removed the entry for
     // EVERYONE including the operator — a capability removal dressed as a
     // fix. It is offered here exactly as `answer-shares` is, which is

@@ -1,0 +1,9 @@
+{
+  "revision": "5b2cd61a310e4687cb0bfa8cc5e129ffe8747dd6",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked after About you's failed read moved to the shared ErrorState: the starter-work row still names the component, its write owner and tests, and the getting-started About you paragraph (optional, in Settings, saves per choice, Clear answers, context only for Station's own engine) is unchanged by how a failed read is shown.","inputs":["src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked after About you's failed read moved to the shared ErrorState: the starter-work row still names the component, its write owner and tests, and the getting-started About you paragraph (optional, in Settings, saves per choice, Clear answers, context only for Station's own engine) is unchanged by how a failed read is shown.","inputs":["src-ui/src/views/settings/AboutYouSettings.tsx"]}
+  ]
+}

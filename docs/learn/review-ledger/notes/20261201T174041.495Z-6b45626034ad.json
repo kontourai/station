@@ -1,0 +1,15 @@
+{
+  "revision": "43622826da416608539c0fc06a0b7ddd529e7b22",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: the setup-failure pointer now reads 'Open it in Customize > Engines to see what it needs.'; the typed engine-did-not-connect case is unchanged. The pages' claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked: the setup-failure pointer now reads 'Open it in Customize > Engines to see what it needs.'; the typed engine-did-not-connect case is unchanged. The pages' claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked: the setup-failure pointer now reads 'Open it in Customize > Engines to see what it needs.'; the typed engine-did-not-connect case is unchanged. The pages' claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: the setup-failure pointer now reads 'Open it in Customize > Engines to see what it needs.'; the typed engine-did-not-connect case is unchanged. The pages' claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked: the setup-failure pointer now reads 'Open it in Customize > Engines to see what it needs.'; the typed engine-did-not-connect case is unchanged. The pages' claims about translating request failures, unknown text staying diagnostic and StationUiError copy are unchanged.","inputs":["src-ui/src/utils/stationFailure.ts"]}
+  ]
+}

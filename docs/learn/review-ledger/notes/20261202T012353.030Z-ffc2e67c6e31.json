@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"Slice 1.10b edited the engine setup section. The citing page (acp-chat-architecture.md) describes chat transport, not setup.","inputs":["docs/guides/acp.md"]}
+  ]
+}

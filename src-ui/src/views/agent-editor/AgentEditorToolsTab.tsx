@@ -67,6 +67,20 @@ export function AgentEditorToolsTab({
                 <SettingsGlyph />
               </summary>
               <div className="agent-tools__settings">
+                <div className="agent-tools__setting">
+                  <span>Station instructions</span>
+                  <Toggle
+                    label="Station instructions"
+                    checked={form.tools.stationInstructions !== false}
+                    disabled={disabled}
+                    onChange={(stationInstructions) =>
+                      setForm((current) => ({
+                        ...current,
+                        tools: { ...current.tools, stationInstructions },
+                      }))
+                    }
+                  />
+                </div>
                 {['claude', 'codex'].includes(engineId) && (
                   <>
                     <div className="agent-tools__setting">

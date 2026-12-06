@@ -1,3 +1,4 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { expect, type Page } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import {
@@ -12,7 +13,6 @@ import { test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
-  dismissSetupLauncher,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
   seedActiveChats,
@@ -81,6 +81,22 @@ async function seed(page: Page) {
         title: 'Tidy the README',
       },
     },
+    executionBySession: {
+      'session-1': {
+        sessionId: 'session-1',
+        agentId: agentId('dev-agent'),
+        provider: 'codex',
+        engineConnectionId: 'codex',
+        model: 'claude-sonnet',
+      },
+      'session-2': {
+        sessionId: 'session-2',
+        agentId: agentId('dev-agent'),
+        provider: 'codex',
+        engineConnectionId: 'codex',
+        model: 'claude-sonnet',
+      },
+    },
   });
   // The Diff pane reads `/api/coding/git/diff` (`fetchCodingDiff`); the
   // shared seed answers it with an empty patch, so this one change is
@@ -110,7 +126,6 @@ const inbox = (page: Page) =>
 
 async function landOnChat(page: Page) {
   await page.goto(`${ROUTE}?chat=conv-1`);
-  await dismissSetupLauncher(page);
   await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
 }
 
@@ -361,7 +376,6 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
         return JSON.stringify(record?.regions?.bottom ?? null);
       });
     await page.goto('/projects/dev?chat=conv-1&dock=open');
-    await dismissSetupLauncher(page);
     const dock = page.locator('#chat-dock');
     await expect(dock).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
@@ -1255,7 +1269,6 @@ test.describe('Coding stack — wide touch screen (1440px, coarse pointer)', () 
 
   test('a rail pick opens a panel on a wide touch tablet', async ({ page }) => {
     await page.goto(`${ROUTE}?chat=conv-1`);
-    await dismissSetupLauncher(page);
     expect(
       await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches),
     ).toBe(true);

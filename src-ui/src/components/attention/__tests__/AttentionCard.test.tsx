@@ -461,6 +461,25 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     );
   });
 
+  test('a delegation is described from its own scope field, offers no boxes to untick, and is approved without a scope', () => {
+    renderCard(
+      basePairing({
+        requestKind: 'delegation',
+        requestedScope: undefined,
+        delegationScope: 'orchestration:read orchestration:operate',
+      }),
+    );
+    review();
+    expect(screen.getByText('Read, Operate')).toBeTruthy();
+    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    screen.getByRole('button', { name: 'Approve' }).click();
+    expect(pairingMocks.confirmPairing).toHaveBeenLastCalledWith(
+      'pair-req-1',
+      expect.anything(),
+    );
+  });
+
   test('a request for exactly full device access says so; a broader one names every permission', () => {
     const full =
       'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access';
@@ -772,9 +791,7 @@ describe('AttentionCard — setup incomplete (#1536 D8)', () => {
       screen.getByText('No enabled LLM provider connection is configured.'),
     ).toBeTruthy();
     expect(
-      screen
-        .getByRole('link', { name: 'Open model connections' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'Open providers' }).getAttribute('href'),
     ).toBe('/connections/models');
   });
 
@@ -814,15 +831,13 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
   test('links into Plugins, names who proposed it, and dismisses through the proposal route', async () => {
     render(<AttentionCard item={proposalItem()} />);
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Plugins' });
+    await screen.findByRole('link', { name: 'Open in Apps' });
     expect(screen.getByText('Plugin proposal')).toBeTruthy();
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe('Proposed by station in conversation c1');
     expect(
-      screen
-        .getByRole('link', { name: 'Open in Plugins' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'Open in Apps' }).getAttribute('href'),
     ).toBe('/plugins?proposal=p1');
     // No approve-shaped control: the row decides nothing.
     expect(
@@ -844,7 +859,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       />,
     );
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Plugins' });
+    await screen.findByRole('link', { name: 'Open in Apps' });
     expect(
       screen.getByTestId('attention-plugin-proposal-host').textContent,
     ).toBe('evil.example');
@@ -870,7 +885,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       />,
     );
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Plugins' });
+    await screen.findByRole('link', { name: 'Open in Apps' });
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe(
@@ -1129,7 +1144,7 @@ describe.each(AMBIGUITY_CASES)(
       renderCard(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -1142,14 +1157,12 @@ describe.each(AMBIGUITY_CASES)(
       expect(outside.textContent).not.toContain(message);
     });
 
-    test('offers "Open model connections", which opens that list and acknowledges the row', () => {
+    test('offers "Open providers", which opens that list and acknowledges the row', () => {
       renderCard(baseFailure({ body: RAW }));
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
 
-      expect(navigate).toHaveBeenCalledWith('/connections/models');
+      expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).toHaveBeenCalledWith(
         'session-failed:thread-boom',
       );
@@ -1165,8 +1178,6 @@ describe('AttentionCard: any other failure cause (slice 0.17)', () => {
       'ECONNREFUSED api.example.com:443',
     );
     expect(screen.queryByTestId('attention-raw')).toBeNull();
-    expect(
-      screen.queryByRole('link', { name: 'Open model connections' }),
-    ).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
   });
 });

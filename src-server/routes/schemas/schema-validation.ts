@@ -8,6 +8,12 @@ interface ValidationOptions {
   refusal?: (
     issues: z.ZodIssue[],
   ) => { code: string; error: string } | undefined;
+  /**
+   * This guards a route that writes. A body it refuses never reaches the
+   * handler, so nothing was stored: the refusal says so with `persisted: false`
+   * for a client that must tell that from a failure the write may have outlived.
+   */
+  writeRefusal?: true;
 }
 
 /**
@@ -79,9 +85,23 @@ export function validate<T>(
       ) as unknown;
     } catch (error) {
       if (error instanceof RequestBodyTooLargeError) {
-        return c.json({ success: false, error: 'Request body too large' }, 413);
+        return c.json(
+          {
+            success: false,
+            error: 'Request body too large',
+            ...(options.writeRefusal ? { persisted: false } : {}),
+          },
+          413,
+        );
       }
-      return c.json({ success: false, error: 'Invalid JSON body' }, 400);
+      return c.json(
+        {
+          success: false,
+          error: 'Invalid JSON body',
+          ...(options.writeRefusal ? { persisted: false } : {}),
+        },
+        400,
+      );
     }
     const result = schema.safeParse(raw);
     if (!result.success) {
@@ -92,6 +112,7 @@ export function validate<T>(
           error: refusal?.error ?? 'Validation failed',
           ...(refusal ? { code: refusal.code } : {}),
           details: result.error.flatten(),
+          ...(options.writeRefusal ? { persisted: false } : {}),
         },
         400,
       );

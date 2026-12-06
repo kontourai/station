@@ -67,6 +67,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['client_turn_input_conflict', 'conflict', false],
     ['inbox_key_conflict', 'conflict', false],
     ['client_turn_input_unsupported', 'input_unsupported', false],
+    ['person-authored-turn-required', 'permission_denied', false],
     ['client_turn_settled', 'conflict', false],
     ['confined_full_access_unavailable', 'permission_denied', false],
     ['confined_network_denied', 'permission_denied', false],
@@ -109,6 +110,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['engine-session-binding-dead', 'session_gone', false],
     ['engine-turn-failed', 'provider_error', false],
     ['engine-sign-in-required', 'auth', false],
+    ['execution_credential_changed', 'conflict', false],
     ['execution_engine_changed', 'conflict', false],
     ['foreground_message_indeterminate', 'indeterminate', false],
     ['managed-policy-capability-disabled', 'permission_denied', false],
@@ -163,6 +165,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['workload-command-oom-killed', 'warning', false],
     ['workload-memory-pressure', 'warning', false],
     ['workload-memory-pressure-cleared', 'warning', false],
+    ['worktree_unavailable', 'permission_denied', false],
+    ['parallel_writer_refused', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {

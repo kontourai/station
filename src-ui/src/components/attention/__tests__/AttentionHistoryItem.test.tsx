@@ -71,6 +71,7 @@ describe('AttentionHistoryItem — approval kind', () => {
   test('links the approval title to its session', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -89,6 +90,7 @@ describe('AttentionHistoryItem — approval kind', () => {
   test('leaves the title as text when the item has no target', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval()}
         isPending={false}
         isDismissPending={false}
@@ -125,6 +127,7 @@ function renderRow(
 ) {
   return render(
     <AttentionHistoryItem
+      onMarkDone={vi.fn()}
       item={item}
       isPending={false}
       isDismissPending={false}
@@ -140,22 +143,27 @@ describe('AttentionHistoryItem — session-failed kind', () => {
   // archive#1914: the popover's own Dismiss for a derived kind, wired
   // independently of the notification-delete `onDismiss` prop — there is no
   // notification id for a session-failed item to route through it.
-  test('Mark done acknowledges the item by its own id, not via onDismiss', () => {
+  test('Mark done hands the failed Session to the host, not to onDismiss', () => {
     const onDismiss = vi.fn();
+    const onMarkDone = vi.fn();
+    const item = baseFailure();
     render(
       <AttentionHistoryItem
-        item={baseFailure()}
+        item={item}
         isPending={false}
         isDismissPending={false}
         onAction={vi.fn()}
         onClose={vi.fn()}
         onDismiss={onDismiss}
+        onMarkDone={onMarkDone}
       />,
     );
 
     screen.getByRole('button', { name: 'Mark done' }).click();
 
-    expect(acknowledge).toHaveBeenCalledWith('session-failed:thread-boom');
+    // The write is the host's to hold behind an Undo; the row sends nothing.
+    expect(onMarkDone).toHaveBeenCalledWith(item);
+    expect(acknowledge).not.toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
@@ -264,6 +272,7 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
     const onDismiss = vi.fn();
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -281,6 +290,7 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
   test('disables the dismiss item while a dismiss mutation is pending', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval()}
         isPending={false}
         isDismissPending={true}
@@ -307,6 +317,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
   test('an acknowledged proposed change opens in Review, not in a session', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={
           {
             id: 'proposed-change:change-1',
@@ -343,6 +354,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
   test('an acknowledged gate review opens the review', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={
           {
             id: 'gate-review:review-session-1',
@@ -416,6 +428,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
   const renderRow = (item: (typeof rows)[number]['item']) =>
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={item}
         isPending={false}
         isDismissPending={false}
@@ -463,6 +476,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
     deviceSettingsStore.set('experimentalFlowEnabled', false);
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -497,7 +511,7 @@ describe.each(AMBIGUITY_CASES)(
       renderRow(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -507,10 +521,8 @@ describe.each(AMBIGUITY_CASES)(
       outside.querySelector('[data-testid="attention-raw"]')?.remove();
       expect(outside.textContent).not.toContain(message);
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
-      expect(navigate).toHaveBeenCalledWith('/connections/models');
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).not.toHaveBeenCalled();
     });
   },

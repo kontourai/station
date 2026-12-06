@@ -20,7 +20,7 @@ Engines, Providers and Knowledge become items in the Customize page, and the old
 ## Agreed structure
 
 - Connections no longer exists as a destination. Its parts are items in the Customize page: Engines and Providers under "What they run on", Tools and Knowledge under "What they can reach". The old Connections overview becomes the Customize landing.
-- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, and Found on this Mac. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
+- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, Off, and Found on this computer. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
 - Engine detail shows Runs through (provider and account), the in-use account's limits, an "About <engine>" summary of features and safety notes, and a details aside.
 - Providers replaces Models, in two groups: Subscriptions (signed in through an engine, with accounts and limits) and Keys and local models (kept by Station, one key or address each).
 - Add provider is a catalogue grouped by service, then key or sign-in, then a check, then "use it for". Nothing is saved until the check passes.
@@ -47,8 +47,8 @@ On a phone: Rows stack with "Used by ·" labels. Chevrons are dropped and the wh
 
 1. **A Subscriptions group with the sentence "The engine owns the sign-in; Station reads what's left".** Accounts exist only for Claude Code, Codex and Muse sign-ins. The copy states that limit so the UI does not promise control it lacks. _(copy, layout; slice 2.11)_
 2. **One bar per account, never summed.** Usage is shown per provider and account pair. _(layout; slice 2.11)_
-3. **A Keys and local models group: "1 key", "localhost · 1 key", "This Mac · no key needed".** A Station-managed connection holds exactly one key. No accounts were invented under it. _(layout; slice 2.11)_
-4. **CLIProxy carries a Proxy tag and Ollama a Local tag.** Proxy providers are labelled as proxies. _(copy; slice 2.11)_
+3. **A Keys and local models group: "1 key", "localhost · 1 key", "This Mac · no key needed".** A Station-managed connection holds exactly one key. No accounts were invented under it. Amended while building: "This computer · no key needed", because the machine Station runs on may not be a Mac. _(layout; slice 2.11)_
+4. **CLIProxy carries a Proxy tag and Ollama a Local tag.** Proxy providers are labelled as proxies. Amended while building: Station records a proxy only when an engine is set to connect through it, so the Proxy tag shows from then on. Add provider (slices 2.14, 2.15) stores the marker when a proxy is added, so a new proxy is tagged before anything uses it. _(copy; slice 2.11)_
 5. **The Z.AI row's primary action is the fix, not a chevron.** A row that needs attention should offer its fix, not a way to go and look for it. _(layout; slice 2.11)_
 6. **Footer sentence: Station only switches accounts if you turn it on.** The opt-in recovery exists and is off by default. There is no silent failover. _(copy; slice 2.11)_
 
@@ -76,9 +76,11 @@ On a phone: The engine and format table becomes stacked rows. Aside cards move b
 
 ### `customize-05` Local provider (Ollama)
 
-On a phone: Rows are labelled (Kind · Used by · Size).
+On a phone: Rows are labelled (Used by · Size).
 
-1. **Models are listed with their kind (Chat or Embedding) and what uses each.** Model role is the only other classification. _(layout; slice 2.12)_
+Model favourites, order and visibility are this device's picker preferences. They move to Settings › Model picker preferences (follow-up). Until then they sit in the provider page's Advanced settings.
+
+1. **Models are listed with what uses each.** Amended while building: the kind shows only once Station reads it from Ollama (follow-up). Until then each model shows what uses it and its size. _(layout; slice 2.12)_
 2. **Canonical name without version ("Qwen Coder", "Llama", "Gemma"), the Ollama tag and the quantization as an attribute.** Embedding models Station does not recognise, such as nomic-embed-text, appear as Unrecognised. _(server work; not in the first release)_
 3. **Model sizes.** Ollama reports sizes. Backend check: whether Station stores them. _(backend check first; slice 2.12)_
 4. **Usage tiles: tokens, "Free · runs locally", and pieces indexed.** Tokens are existing data with a new UI. Indexed counts come from the existing knowledge status. _(new screen state; slice 2.12)_
@@ -87,7 +89,7 @@ On a phone: Rows are labelled (Kind · Used by · Size).
 
 1. **One notice names the failure, its impact ("chats on Station that use GLM will stop") and the fix.** Today raw errors lead and the fix is hard to find. _(copy, layout; slice 2.13)_
 2. **The fix is inline: paste a new key, then "Save and check".** Today you must find the row and edit a long form. _(new screen state; slice 2.13)_
-3. **"What uses it", with a "Will fail" pill.** The list of chats and automations that picked the model is not built yet and needs a backend check. _(backend check first; slice 2.13)_
+3. **"What uses it", with a "Will fail" pill.** Amended while building: Station does not record which chats and automations picked a model, so the list leads with one "Station chats" row ("Any chat or automation that picks one of its models", no count), then the engines routed through the provider, the agents that picked it and Knowledge search. Counting chats needs server work (follow-up). _(backend check first; slice 2.13)_
 4. **Raw HTTP and JSON are collapsed under "Technical detail".** Plain words first. _(copy; slice 2.13)_
 
 ### `customize-07` Add provider: pick a service
@@ -113,9 +115,9 @@ On a phone: The primary action is sticky above the chat dock.
 ### `customize-09` Add provider: verified
 
 1. **"Verified" states what was proved: answered, listed 2 models, test message sent.** Uses the existing test and smoke checks. _(copy; slice 2.14)_
-2. **"Use it for", with one sensible default checked.** Guided where there is a decision. _(layout; slice 2.14)_
-3. **Claude Code and OpenCode rows are present but disabled, with the reason.** API format appears only as the reason a pairing is unavailable. _(copy; slice 2.14)_
-4. **"Make GLM the default for new chats"** Needs the saved default for new chats. _(server work; slice 2.14)_
+2. **"What can use it" names Station's own engine and the engines that cannot take the provider.** Amended while building: Station's own engine picks up every saved provider, so there is no choice to check. The section is "What can use it". It names Station's own engine with the models it adds to the picker, and shows Claude Code and OpenCode as "Not offered", with the reason. _(layout; slice 2.14)_
+3. **Claude Code and OpenCode rows are present with a "Not offered" pill and the reason.** API format appears only as the reason a pairing is unavailable. _(copy; slice 2.14)_
+4. **"Make GLM the default for new chats"** Amended while building: the saved default for new chats is an Agent, not a model, so this choice waits for a default model on Station's own engine (follow-up). _(server work; not slice 2.14)_
 
 ### `customize-10` Add provider: custom endpoint
 
@@ -126,7 +128,7 @@ On a phone: The primary action is sticky above the chat dock.
 
 ### `customize-11` Engines list
 
-On a phone: The status pill sits under the title and actions get their own line.
+On a phone: the status pill sits on its own line after the row's facts, as on Providers, and actions get their own line.
 
 1. **"What can run now" leads the page: engine, provider and account, what is left, status.** It moved here from the deleted Connections overview. _(layout; slice 2.8)_
 2. **The "New chats start on …" line sits under it.** Today the default for new chats changes on its own while engines are added, and nothing shows what it is. _(layout; slice 2.8)_
@@ -134,8 +136,8 @@ On a phone: The status pill sits under the title and actions get their own line.
 4. **Each working engine shows provider and account, and what is left (Claude Code and Codex only).** The thing you select and meter is provider and account. Station can read what is left only for Claude Code and Codex. _(layout; slice 2.8)_
 5. **"5 of 6 features", from the existing capability list.** The six features are system prompt, tool servers, skills, commands, model selection and mid-turn steering. _(layout; slice 2.8)_
 6. **"Needs attention", with the observed reason and Retry check or See why.** Today "Troubleshoot" opens a bug report. _(new screen state; slice 2.8)_
-7. **"Installed, sign-in not checked" is its own group.** Fixes the nine-engines-READY problem. _(layout; slice 2.8)_
-8. **"Found on this Mac" rows with Add.** Today detected engines appear only deep inside Add engine. _(layout; slice 2.8)_
+7. **"Installed, sign-in not checked" is its own group.** Fixes the nine-engines-READY problem. _(layout; slice 2.8)_ Amended while building: a fifth group, Off, holds engines the person turned off and engines the machine's policy does not allow. Off is a resting state, not a problem, and Station will not start these engines, so they fit neither Needs attention nor Installed, sign-in not checked.
+8. **"Found on this computer" rows with Add.** Today detected engines appear only deep inside Add engine. _(layout; slice 2.8)_ Amended while building: 'this computer', because the machine Station runs on may not be a Mac.
 
 ### `customize-12` Engine detail
 
@@ -144,8 +146,8 @@ On a phone: Selects stack and the feature list is one column.
 1. **"Runs through": a provider select and an account select.** Merges today's "Connect through" and the view-only account select into one pair. _(layout; slice 2.9)_
 2. **A warning that the change affects every Claude Code chat.** This is the existing behaviour of the apply action. _(copy; slice 2.9)_
 3. **The in-use account's limits.** The existing account overview, moved up. _(layout; slice 2.9)_
-4. **An "About Claude Code · 5 of 6 features · 2 safety notes" disclosure with a feature checklist and two plain safety sentences.** The content comes from Station's own capability summary. Recovery and durability stay one click deeper. _(layout; slice 2.9)_
-5. **A details aside: version, sign-in owner, models, last check, and where it is the default.** _(layout; slice 2.9)_
+4. **An "About Claude Code · 5 of 6 features · 2 safety notes" disclosure, its toggle the card's heading, with a feature checklist and two plain safety sentences.** The content comes from Station's own capability summary. Recovery and durability stay one click deeper. _(layout; slice 2.9)_
+5. **A details aside: version, sign-in owner, models, last check, and where it is the default.** _(layout; slice 2.9)_ Amended while building: Version shows where the engine reports one (an engine added from the public registry, while its saved connection still matches the listing). Claude Code and Codex do not report a version to Station yet. Default for shows New chats; project defaults come later.
 6. **No list of which agent new chats start on is shown on the engine page.** The owner decided against it. _(unclassified; slice 2.9)_
 
 ### `customize-12b` Engine route picker
@@ -154,10 +156,12 @@ On a phone: Selects stack and the feature list is one column.
 
 ### `customize-13` Add engine
 
-1. **"Found on this Mac" comes first, with one-click Add.** There is nothing to install. _(layout; slice 2.16)_
+1. **"Found on this computer" comes first, with one-click Add.** There is nothing to install. _(layout; slice 2.16)_ Amended while building: 'this computer', because the machine Station runs on may not be a Mac. A public registry listing is never a one-click add, because Station shows exactly what it runs and the person confirms first.
 2. **"Install one": Station runs the official install command after you confirm, and shows its output.** Where no host terminal is available, the copyable command is the fallback. Six engines are shown, with "Show 9 more · 4 can't run here, each with the reason". Today the catalogue is 6000px long. _(layout; slice 2.16)_
 3. **Custom engine is one card, not a section.** _(layout; slice 2.16)_
 4. **The flow stays inside the Customize page.** Today the add flow drops the tab rail. _(layout; slice 2.16)_
+
+Amended while building: the found, install and custom groups are lists in the same rows as Add provider, not a card grid, so the two add flows read as one. The title is 'Add an engine', like 'Add a provider'. The public registry's listings sit behind "Show N more", in their own sub-group, and never among the six. Each step after a choice (confirm, not installed, custom) is titled by the engine in the page header, with its one sentence under it, sits on the page at Add provider's width with no card or title of its own, and reads primary action first, then Back; an engine Station did not find, native or command, has the same install review and Check again, and nothing is saved until Station finds it. The engine's page for a saved engine that never connected is titled the same way, with its state beside the name.
 
 ### `customize-14` Knowledge
 
@@ -192,8 +196,8 @@ On a phone: A bottom sheet.
 
 ### `customize-20` Customize landing on a fresh install
 
-1. **"Ready to go. Nothing needs you.", with Start a chat.** Station should work out of the box. _(copy; slice 1.3)_
-2. **"New chats start on Claude Code · Opus because it was signed in first. Change"** Needs a saved default. The rule "first one signed in" is a proposal and needs a backend check. _(server work, backend check first; slice 1.3)_
+1. **"Ready to go. Nothing needs you.", with Start a chat.** Station should work out of the box. Amended while building: when no Agent can start a chat and nothing needs you, the banner reads "Nothing can start a chat yet. Sign in to an engine, or add a provider so Station's own engine can run." with Open Engines and Add a provider. It is not a problem, so it raises no dot. Amended in slice 2.8: once a provider is added but none has passed its check, the sentence reads "Sign in to an engine. Station's own engine runs once a provider passes its check." ("Turn an engine on. …" when every engine is off), and the link is Open Providers. _(copy; slice 1.3)_
+2. **"New chats start on Claude Code · Opus because it was signed in first. Change"** Needs a saved default. The rule "first one signed in" is a proposal and needs a backend check. Amended while building: the line names the stored Agent, with its model when the Agent records one; see `navigation-08` change 3. _(server work, backend check first; slice 1.3)_
 3. **The six Customize items as cards, each saying what is there and the one next step.** The next steps are New agent, Browse skills, Add a provider, Add tool server and Set up search. There is no pre-checked list to opt out of. _(layout; slice 1.3)_
 4. **The Customize list shows no attention dots.** Nothing needs the user. _(layout; slice 1.3)_
 
@@ -252,7 +256,7 @@ On a phone: A real bottom sheet over a dimmed composer, titled "Model", with a c
 | "N of M features, K safety notes" | layout | Derived from the existing capability list. |
 | Add engine | layout | Install runs through the existing install terminal. A copy-the-command fallback exists. |
 | Knowledge status page | layout | "From N projects" needs a backend check. |
-| Chat proposals | chat tool | New tools: add a provider, read an engine's route, propose a route change. The "Guided engine setup" preview must graduate for the setup-list tool. |
+| Chat proposals | chat tool | New tools: add a provider, read an engine's route, propose a route change. The "Guided engine setup" preview graduated in slice 1.10b, so the setup-list tool is available. |
 | Secure key dialog from chat | new screen state | Reuses the add flow. |
 | Stable default for new chats | server work | New saved data. |
 | Model catalogue, picker and canonical lists | server work | Maps a provider type and raw id to a canonical model, at read time. Receipts stay raw. An Unrecognised fallback exists. By-model totals apply only to Station's own engine. Usage on outside engines, including through a proxy, is grouped by engine and provider. |

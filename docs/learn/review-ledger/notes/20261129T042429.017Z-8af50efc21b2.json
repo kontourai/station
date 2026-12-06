@@ -1,0 +1,31 @@
+{
+  "revision": "9f01373ed5296829f8ca70049682e5fb4e3d3bac",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked the Station connection link and scope summary against the design. The added health and acknowledgement behavior fits the existing entry.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared transport and composer paths. Timing pending acknowledgements does not alter connection authority, routing, or surface ownership.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/conversation-transport.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the composer shows a pending submission after 15 seconds and the transport groups pending acknowledgements independently of tool failures and approval notifications.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/conversation-transport.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked yellow and red health states, Station menu diagnostics, the 30-second retry cap, health fetch priority, and slow acknowledgement feedback against the owning code and focused tests.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/conversation-transport.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"Checked the coordinator still probes compatible routes in order, stops at the first success, and reports each attempted route. Only the retry cap and clipping changed.","inputs":["docs/design/station-routes.md","packages/connect/src/core/ConnectionHealthCoordinator.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the current Station row and the chip through a missed probe. The menu shows the reason and check time and copies those values without addresses or credentials.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the linked connection guide. Device and peer credentials, setup and verification remain as described.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the new health test observes the browser fetch boundary. The production probe retains its existing transport selection and credentials.","inputs":["docs/patterns/frontend.md","src-ui/src/__tests__/serverHealth.test.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked that the UI indicator still projects the same public states. Transient probe failures now use yellow before red, and high browser priority leaves health route selection intact.","inputs":["docs/reference/connect.md","packages/connect/src/core/ConnectionHealthCoordinator.ts","packages/connect/src/core/connectionIndicator.ts","src-ui/src/__tests__/serverHealth.test.ts","src-ui/src/lib/serverHealth.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the conversation transport still passes existing request scopes, signals and capabilities to unchanged SDK calls. Slow acknowledgement feedback is client-only.","inputs":["docs/reference/sdk.md","src-ui/src/components/conversation/conversation-transport.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked that the audit describes its stamped historical runtime. The current header change affects failure presentation and does not revise those historical observations.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the composer submission path. The delayed status text does not change how to start or submit a chat.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared conversation transport still owns capability and authority binding. Pending acknowledgement feedback does not retarget actions or publish request failures.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/conversation-transport.ts"]}
+  ]
+}

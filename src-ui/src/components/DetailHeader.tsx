@@ -9,6 +9,8 @@
  * down; everywhere else it is the page's own subject and renders at page level.
  * A view cannot override this — that is the point.
  */
+import { createPortal } from 'react-dom';
+import { useDetailFooterSlot } from './DetailFooterSlot';
 import { useSubjectHeadingLevel } from './detail-pane-context';
 import './DetailHeader.css';
 
@@ -25,7 +27,9 @@ interface DetailHeaderProps {
   children?: React.ReactNode; // Action buttons go here
   /**
    * Mobile-only sticky action slot. DetailHeader owns detail chrome, so views
-   * do not fork page-local sticky bars for the same editor interaction.
+   * do not fork page-local sticky bars for the same editor interaction. It
+   * renders in the shell's footer slot (`DetailFooterSlot`), outside the route
+   * outlet the bar is fixed over, so that outlet can end at the bar.
    */
   mobileFooter?: React.ReactNode;
 }
@@ -42,39 +46,47 @@ export function DetailHeader({
   mobileFooter,
 }: DetailHeaderProps) {
   const Title = useSubjectHeadingLevel() === 'item' ? 'h3' : 'h2';
+  const footerSlot = useDetailFooterSlot();
   return (
-    <header
-      className={
-        navigation ? 'detail-header detail-header--navigable' : 'detail-header'
-      }
-    >
-      <div className="detail-header__left">
-        {navigation && (
-          <div className="detail-header__navigation">{navigation}</div>
-        )}
-        {icon && <div className="detail-header__icon">{icon}</div>}
-        <div className="detail-header__identity">
-          <div className="detail-header__title-row">
-            <Title className="detail-header__title">{title}</Title>
-            {titleAccessory}
-            {badge && (
-              <span
-                className={`detail-header__badge detail-header__badge--${badge.variant || 'muted'}`}
-              >
-                {badge.label}
-              </span>
-            )}
-            {statusDot && (
-              <span className={`status-dot status-dot--${statusDot}`} />
-            )}
+    <>
+      <header
+        className={
+          navigation
+            ? 'detail-header detail-header--navigable'
+            : 'detail-header'
+        }
+      >
+        <div className="detail-header__left">
+          {navigation && (
+            <div className="detail-header__navigation">{navigation}</div>
+          )}
+          {icon && <div className="detail-header__icon">{icon}</div>}
+          <div className="detail-header__identity">
+            <div className="detail-header__title-row">
+              <Title className="detail-header__title">{title}</Title>
+              {titleAccessory}
+              {badge && (
+                <span
+                  className={`detail-header__badge detail-header__badge--${badge.variant || 'muted'}`}
+                >
+                  {badge.label}
+                </span>
+              )}
+              {statusDot && (
+                <span className={`status-dot status-dot--${statusDot}`} />
+              )}
+            </div>
+            {subtitle && <p className="detail-header__subtitle">{subtitle}</p>}
           </div>
-          {subtitle && <p className="detail-header__subtitle">{subtitle}</p>}
         </div>
-      </div>
-      {children && <div className="detail-header__actions">{children}</div>}
-      {mobileFooter && (
-        <div className="detail-header__mobile-footer">{mobileFooter}</div>
-      )}
-    </header>
+        {children && <div className="detail-header__actions">{children}</div>}
+      </header>
+      {mobileFooter && footerSlot
+        ? createPortal(
+            <div className="detail-header__mobile-footer">{mobileFooter}</div>,
+            footerSlot,
+          )
+        : null}
+    </>
   );
 }

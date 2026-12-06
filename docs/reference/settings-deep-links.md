@@ -2,9 +2,9 @@
 
 On phones, the **Settings section** picker lists topics; computers show the
 same topics in a navigation rail. Both stay within Settings. General is the
-default. Customize opens management destinations from a separate sidebar-footer
-button beside Automations and Settings, or from Sidebar utilities when the
-workspace map is collapsed. Route changes still use the
+default. Customize opens management destinations from its labelled row above
+Settings at the bottom of the sidebar, which is an icon on the collapsed rail
+and sits at the bottom of the phone drawer. Route changes still use the
 unsaved-changes guard. When a dialog is open, section navigation updates its
 selection without scrolling or focusing the page behind that dialog.
 
@@ -84,7 +84,7 @@ Moves so far:
   (`chat-show-reasoning`, `chat-show-tool-details`, `chat-dock-auto-hide`,
   `diff-style`, `diff-wrap`).
 - Color themes: the theme and accent controls moved to the Appearance page
-  (`/appearance`, listed in Customize). The `theme` and `accent-color` rows
+  (`/appearance`, opened from the command palette and these rows). The `theme` and `accent-color` rows
   stay in `appearance` with their ids, as links to that page (Theme also keeps
   the light/dark toggle), so `highlight=theme` and `highlight=accent-color`
   still reveal a row and Settings search still finds them.

@@ -1308,10 +1308,13 @@ export function skillConfigExists(
 
 export async function loadACPConfigFile(
   projectHomeDir: string,
+  signal?: AbortSignal,
 ): Promise<ACPConfig> {
   const path = join(projectHomeDir, 'config', 'acp.json');
   if (!existsSync(path)) return { connections: [] };
-  const parsed = JSON.parse(await readFile(path, 'utf-8')) as unknown;
+  const parsed = JSON.parse(
+    await readFile(path, { encoding: 'utf-8', signal }),
+  ) as unknown;
   assertACPConfig(parsed);
   return {
     ...parsed,

@@ -15,6 +15,7 @@ import { ForgeMark, forgeForHost } from '../../components/icons/ForgeMark';
 import { CheckGlyph, ExternalLinkGlyph } from '../../components/icons/Glyph';
 import { StationPath } from '../../components/StationPath';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Tag } from '../../components/Tag';
 import { errorText } from '../../utils/errorText';
 import { ProjectRepositoryAccess } from './ProjectRepositoryAccess';
 
@@ -179,11 +180,14 @@ function RepositorySourceCard({
     <li className="project-repositories__card">
       <div className="project-repositories__heading project-repositories__row-heading">
         <RepositorySourceIdentity repo={repo} />
-        {startingDirectory !== undefined && (
-          <span className="project-repositories__usage">
-            {compact ? 'Default' : 'Used for new chats'}
-          </span>
-        )}
+        {startingDirectory !== undefined &&
+          (compact ? (
+            <Tag>Default</Tag>
+          ) : (
+            <span className="project-repositories__usage">
+              Used for new chats
+            </span>
+          ))}
       </div>
       {resource?.state === 'bound' && (
         <p className="project-repositories__ready">

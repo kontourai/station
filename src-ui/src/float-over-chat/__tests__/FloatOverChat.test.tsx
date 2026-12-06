@@ -204,6 +204,11 @@ function renderFloat(
       sessions = sessions.map(({ pendingDialog: _answered, ...rest }) => rest);
       return Response.json({ success: true, data: sessions[0] });
     }
+    if (
+      init?.method === 'POST' &&
+      url.pathname === `/api/browser/sessions/${SESSION}/viewport`
+    )
+      return Response.json({ success: true, data: sessions[0] });
     if (url.pathname === '/api/browser/projects/alpha/access')
       return Response.json(accessReply.body ?? { success: false }, {
         status: accessReply.status,
@@ -326,6 +331,7 @@ test('phone chat opens the conversation’s live browser before any agent input'
     removeEventListener() {},
   }));
   try {
+    h.opener.mockReturnValue({ ok: false, reason: 'region-unavailable' });
     h.autoFloat = false;
     sessions = [
       session({
@@ -350,11 +356,9 @@ test('phone chat opens the conversation’s live browser before any agent input'
       within(viewer).getByRole('button', { name: 'Close browser' }),
     );
     expect(screen.queryByRole('dialog', { name: 'Browser' })).toBeNull();
+    h.opener.mockClear();
     h.opener.mockReturnValue({ ok: true });
     fireEvent.click(screen.getByRole('button', { name: 'Open browser' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Open in Browser pane' }),
-    );
     expect(h.opener).toHaveBeenCalledWith({
       projectId: 'p-alpha',
       browserSessionId: SESSION,
@@ -842,7 +846,7 @@ describe('who is driving, when no one holds the lease (owner decision, D9)', () 
 });
 
 describe('pill actions', () => {
-  test('Open in right panel opens the Browser pane attached to this session and steps aside, without dismissing it', async () => {
+  test('Open in Browser pane opens the Browser pane attached to this session and steps aside, without dismissing it', async () => {
     h.opener.mockReturnValue({
       ok: true,
       region: 'right',
@@ -854,7 +858,7 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     expect(h.opener).toHaveBeenCalledWith(
       { projectId: 'p-alpha', browserSessionId: SESSION },
@@ -888,7 +892,7 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     await refetch();
     expect(player()).toBeNull();
@@ -913,7 +917,7 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     expect(h.opener).toHaveBeenLastCalledWith({
       projectId: 'p-alpha',
@@ -929,20 +933,20 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     expect(screen.getByRole('status').textContent).toBe('Refused: refused');
     expect(player()).not.toBeNull();
   });
 
-  test('with no region model mounted, Open in right panel is disabled rather than inert', async () => {
+  test('with no region model mounted, Open in Browser pane is disabled rather than inert', async () => {
     h.openerAvailable = false;
     const { area } = chatArea();
     renderFloat(area);
     await screen.findByTestId('float-canvas');
     openPill();
     const open = screen.getByRole('button', {
-      name: 'Open in right panel',
+      name: 'Open in Browser pane',
     }) as HTMLButtonElement;
     expect(open.disabled).toBe(true);
   });
@@ -1120,7 +1124,7 @@ describe('placement, keyboard and narrow widths', () => {
     openPill();
     for (const name of [
       /^Move floating browser/,
-      /^Open in right panel$/,
+      /^Open in Browser pane$/,
       /^Close floating browser$/,
       /^Take control$/,
     ]) {
@@ -1444,15 +1448,40 @@ describe('on a touch screen (pointerType touch)', () => {
     expect(screen.queryByTestId('float-canvas')).toBeNull();
   });
 
-  test('on a touch screen the pill offers Full screen in place of Open in right panel', async () => {
+  test('matches the client viewport and changes floating size independently', async () => {
+    const { area } = chatArea();
+    const { transport } = renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    openPill();
+    const before = player()?.style.width;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Make floating window larger' }),
+    );
+    expect(player()?.style.width).not.toBe(before);
+    expect(
+      transport.mock.calls.some(([url]) => String(url).endsWith('/viewport')),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Match my viewport' }));
+    await waitFor(() => {
+      const resize = transport.mock.calls.find(([url]) =>
+        String(url).endsWith('/viewport'),
+      );
+      expect(JSON.parse(String(resize?.[1]?.body))).toMatchObject({
+        generation: 1,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      });
+    });
+  });
+
+  test('on a touch screen the pill offers both Full screen and Open in Browser pane', async () => {
     coarsePointer();
     const { area } = chatArea();
     renderFloat(area);
     await screen.findByTestId('float-canvas');
     openPill();
     expect(
-      screen.queryByRole('button', { name: 'Open in right panel' }),
-    ).toBeNull();
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
     expect(h.enterImmersive).toHaveBeenCalledTimes(1);
   });

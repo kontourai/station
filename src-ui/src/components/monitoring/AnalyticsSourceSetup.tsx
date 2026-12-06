@@ -353,7 +353,7 @@ export function AnalyticsSourceSetup({
               Create encrypted connection
             </Button>
             <Button
-              variant="danger-outline"
+              variant="danger"
               disabled={!approvalId}
               onClick={() => void run({ kind: 'revoke-source', approvalId })}
             >

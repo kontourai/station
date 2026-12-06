@@ -3,6 +3,7 @@
  */
 
 import { act, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -30,8 +31,8 @@ vi.mock('../../views/AgentsView', async () => {
   };
 });
 
-vi.mock('../../views/PluginManagementView', () => ({
-  PluginManagementView: () => <div>Installed plugins list</div>,
+vi.mock('../../views/apps/AppsView', () => ({
+  AppsView: () => <div>Installed apps list</div>,
 }));
 
 /** Guidance's chunk, held open the same way, for the tab-shape case. */
@@ -48,20 +49,50 @@ vi.mock('../../views/GuidanceView', async () => {
   return { GuidanceView: () => <div>Slash commands list</div> };
 });
 
-vi.mock('@kontourai/station-connect', () => ({
-  useConnections: () => ({ activeConnection: null }),
+/**
+ * A Customize item and a page outside Customize, each held open the same way,
+ * for the moves across the Customize boundary and between two items.
+ */
+const knowledgeChunk = vi.hoisted(() => {
+  let release!: () => void;
+  const arrived = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { arrived, release: () => release() };
+});
+
+vi.mock('../../views/KnowledgeConnectionView', async () => {
+  await knowledgeChunk.arrived;
+  return { KnowledgeConnectionView: () => <div>Knowledge sources</div> };
+});
+
+const scheduleChunk = vi.hoisted(() => {
+  let release!: () => void;
+  const arrived = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { arrived, release: () => release() };
+});
+
+vi.mock('../../views/ScheduleView', async () => {
+  await scheduleChunk.arrived;
+  return { ScheduleView: () => <div>Automations list</div> };
+});
+
+/** A Customize item whose chunk is already there: the page being left. */
+vi.mock('../../views/IntegrationsView', () => ({
+  IntegrationsView: () => <div>Tool servers list</div>,
 }));
 
-vi.mock('../../contexts/onboarding-setup-store', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../../contexts/onboarding-setup-store')
-  >()),
-  useOnboardingSetupState: () => ({
-    visible: false,
-    isBlockingFullScreen: false,
-    content: null,
-    dismiss: vi.fn(),
-  }),
+/** The item frame's own data is not what these cases are about. */
+vi.mock('../../views/CustomizeSectionFrame', () => ({
+  CustomizeSectionFrame: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
+vi.mock('@kontourai/station-connect', () => ({
+  useConnections: () => ({ activeConnection: null }),
 }));
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -144,7 +175,7 @@ describe('routePendingShape — read off the destination’s own frame', () => {
   test('a split-pane route’s placeholder is a split pane', () => {
     // Asserted through the REAL route table, not a hand-written spec: the
     // claim is about what Plugins and Agents are declared to be.
-    expect(shapeOf({ type: 'plugins' })).toBe('split-pane');
+    expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');
     expect(shapeOf({ type: 'agents' })).toBe('split-pane');
     expect(shapeOf({ type: 'task', taskId: 't1' })).toBe('split-pane');
   });
@@ -197,12 +228,6 @@ describe('routePendingShape — read off the destination’s own frame', () => {
         'detail-sheet',
       );
       expect(shapeOf({ type: 'agent-new' }, true)).toBe('detail-sheet');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' }, true)).toBe(
-        'detail-sheet',
-      );
-      expect(shapeOf({ type: 'connections-engine-edit', id: 'r' }, true)).toBe(
-        'detail-sheet',
-      );
       expect(shapeOf({ type: 'connections-tool-edit', id: 't' }, true)).toBe(
         'detail-sheet',
       );
@@ -213,8 +238,44 @@ describe('routePendingShape — read off the destination’s own frame', () => {
 
     test('a route that names none opens on its list', () => {
       expect(shapeOf({ type: 'agents' }, true)).toBe('split-pane');
-      expect(shapeOf({ type: 'plugins' }, true)).toBe('split-pane');
-      expect(shapeOf({ type: 'connections-models' }, true)).toBe('split-pane');
+      expect(shapeOf({ type: 'apps', tab: 'library' }, true)).toBe(
+        'split-pane',
+      );
+    });
+
+    test('the Providers list and a provider are pages of their own at both widths', () => {
+      // Neither has a rail to hold a place for: a provider's page replaced the
+      // list-and-editor split pane.
+      expect(shapeOf({ type: 'connections-models' })).toBe('region');
+      expect(shapeOf({ type: 'connections-models' }, true)).toBe('region');
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
+        'region',
+      );
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' }, true)).toBe(
+        'region',
+      );
+    });
+
+    test('the Engines list and an engine are pages of their own at both widths', () => {
+      // Engines is grouped by what can run now and an engine's page sits under
+      // it: neither keeps a list beside it, so neither draws a rail — and a
+      // pane collapse left behind by the old split pane must not turn the
+      // placeholder into a detail sheet.
+      localStorage.setItem(
+        splitPaneStorageKey('connections-agent-apps'),
+        JSON.stringify({ width: 280, collapsed: true }),
+      );
+      for (const isMobile of [false, true]) {
+        expect(shapeOf({ type: 'connections-engines' }, isMobile)).toBe(
+          'region',
+        );
+        expect(
+          shapeOf({ type: 'connections-engine-edit', id: 'e' }, isMobile),
+        ).toBe('region');
+        expect(
+          shapeOf({ type: 'connections-engine-edit', id: 'new' }, isMobile),
+        ).toBe('region');
+      }
     });
 
     test('the same routes on a desktop viewport keep both panes', () => {
@@ -241,20 +302,14 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       persistCollapsed('agents');
       expect(shapeOf({ type: 'agents' })).toBe('detail-sheet');
       expect(shapeOf({ type: 'agent-edit', slug: 'a' })).toBe('detail-sheet');
-
-      persistCollapsed('connections-models');
-      expect(shapeOf({ type: 'connections-models' })).toBe('detail-sheet');
-
-      persistCollapsed('connections-agent-apps');
-      expect(shapeOf({ type: 'connections-engines' })).toBe('detail-sheet');
     });
 
     test('one pane’s collapse says nothing about another’s', () => {
       persistCollapsed('agents');
-      expect(shapeOf({ type: 'connections-models' })).toBe('split-pane');
+      expect(shapeOf({ type: 'connections-tools' })).toBe('split-pane');
       // Plugins persists nothing at all — it mounts its pane without an id,
       // so it always starts expanded.
-      expect(shapeOf({ type: 'plugins' })).toBe('split-pane');
+      expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');
     });
 
     test('an expanded or unreadable entry is not a collapse', () => {
@@ -315,11 +370,7 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       }
 
       expect(literals).toEqual([]);
-      expect([...wired].sort()).toEqual([
-        'AGENTS_PANE_ID',
-        'CONNECTIONS_ENGINES_PANE_ID',
-        'CONNECTIONS_MODELS_PANE_ID',
-      ]);
+      expect([...wired].sort()).toEqual(['AGENTS_PANE_ID']);
     });
 
     test('collapse is a desktop affordance and is ignored on mobile', () => {
@@ -417,11 +468,14 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     unsubscribe();
   });
 
-  test('cold: the header names Agents, and the body holds Agents’ shape — not the Plugins list', async () => {
+  test('cold: the header names Agents, and the body holds Agents’ shape — not the Apps Library list', async () => {
     const { container, rerender } = render(
-      <AppViewContent {...baseProps} currentView={{ type: 'plugins' }} />,
+      <AppViewContent
+        {...baseProps}
+        currentView={{ type: 'apps', tab: 'library' }}
+      />,
     );
-    expect(await screen.findByText('Installed plugins list')).toBeTruthy();
+    expect(await screen.findByText('Installed apps list')).toBeTruthy();
 
     rerender(
       <AppViewContent {...baseProps} currentView={{ type: 'agents' }} />,
@@ -435,8 +489,8 @@ describe('the body while a route chunk is in flight (#3660)', () => {
 
     // The departing page is off screen. It is still in the DOM — React hid it
     // rather than unmounting it — so this must be a visibility assertion.
-    expect(container.textContent).toContain('Installed plugins list');
-    expect(visibleText(container)).not.toContain('Installed plugins list');
+    expect(container.textContent).toContain('Installed apps list');
+    expect(visibleText(container)).not.toContain('Installed apps list');
 
     //.and what replaced it holds the shape Agents will arrive in: a list
     // rail beside a detail pane, not a generic full-width row list.
@@ -462,7 +516,10 @@ describe('the body while a route chunk is in flight (#3660)', () => {
       // A suspended module may start before the test installs its clock.
       // Start a fresh pending route instance under the fake clock.
       rerender(
-        <AppViewContent {...baseProps} currentView={{ type: 'plugins' }} />,
+        <AppViewContent
+          {...baseProps}
+          currentView={{ type: 'apps', tab: 'library' }}
+        />,
       );
       rerender(
         <AppViewContent {...baseProps} currentView={{ type: 'agents' }} />,
@@ -502,9 +559,12 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     warmUp.unmount();
 
     const { container, rerender } = render(
-      <AppViewContent {...baseProps} currentView={{ type: 'plugins' }} />,
+      <AppViewContent
+        {...baseProps}
+        currentView={{ type: 'apps', tab: 'library' }}
+      />,
     );
-    expect(await screen.findByText('Installed plugins list')).toBeTruthy();
+    expect(await screen.findByText('Installed apps list')).toBeTruthy();
     published.length = 0;
 
     rerender(
@@ -512,7 +572,7 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     );
 
     expect(screen.getByText('Agents detail')).toBeTruthy();
-    expect(visibleText(container)).not.toContain('Installed plugins list');
+    expect(visibleText(container)).not.toContain('Installed apps list');
     // No skeleton flashed. The fallback publishes on mount, so an empty
     // publication log is the same fact as an absent placeholder, observed a
     // second way.
@@ -528,9 +588,12 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     // frame alone would have drawn a rail here and then jumped to a
     // single-column list. The tab is in the URL before the chunk exists.
     const { container, rerender } = render(
-      <AppViewContent {...baseProps} currentView={{ type: 'plugins' }} />,
+      <AppViewContent
+        {...baseProps}
+        currentView={{ type: 'apps', tab: 'library' }}
+      />,
     );
-    expect(await screen.findByText('Installed plugins list')).toBeTruthy();
+    expect(await screen.findByText('Installed apps list')).toBeTruthy();
 
     rerender(
       <AppViewContent
@@ -541,12 +604,84 @@ describe('the body while a route chunk is in flight (#3660)', () => {
 
     expect(container.querySelector('.route-pending--split-pane')).toBeNull();
     expect(container.querySelector('.skeleton-block')).not.toBeNull();
-    expect(visibleText(container)).not.toContain('Installed plugins list');
+    expect(visibleText(container)).not.toContain('Installed apps list');
 
     await act(async () => {
       guidanceChunk.release();
       await guidanceChunk.arrived;
     });
     expect(await screen.findByText('Slash commands list')).toBeTruthy();
+  });
+
+  // The Customize shell wraps every route, so crossing into or out of
+  // Customize, or moving between two of its items, keeps the routed outlet
+  // at one place in the tree and the departing page is held, not unmounted.
+  test('cold, leaving a Customize item: the Tools page is held while Automations loads', async () => {
+    const { container, rerender } = render(
+      <AppViewContent
+        {...baseProps}
+        currentView={{ type: 'connections-tools' }}
+      />,
+    );
+    expect(await screen.findByText('Tool servers list')).toBeTruthy();
+
+    rerender(
+      <AppViewContent {...baseProps} currentView={{ type: 'schedule' }} />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Automations',
+    );
+    expect(container.textContent).toContain('Tool servers list');
+    expect(visibleText(container)).not.toContain('Tool servers list');
+    expect(
+      container.querySelectorAll('[role="status"][aria-busy="true"]'),
+    ).toHaveLength(1);
+    // The list leaves with the Customize item's header: the frame on screen
+    // is the arriving page's, and Automations is not a Customize item.
+    expect(container.querySelector('.customize-shell__nav')).toBeNull();
+
+    await act(async () => {
+      scheduleChunk.release();
+      await scheduleChunk.arrived;
+    });
+    expect(await screen.findByText('Automations list')).toBeTruthy();
+    expect(container.textContent).not.toContain('Tool servers list');
+  });
+
+  test('cold, between two Customize items: the Tools page is held while Knowledge loads, beside the same list', async () => {
+    const { container, rerender } = render(
+      <AppViewContent
+        {...baseProps}
+        currentView={{ type: 'connections-tools' }}
+      />,
+    );
+    expect(await screen.findByText('Tool servers list')).toBeTruthy();
+    const list = container.querySelector('.customize-shell__nav');
+    expect(list).not.toBeNull();
+
+    rerender(
+      <AppViewContent
+        {...baseProps}
+        currentView={{ type: 'connections-knowledge' }}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Knowledge',
+    );
+    expect(container.textContent).toContain('Tool servers list');
+    expect(visibleText(container)).not.toContain('Tool servers list');
+    expect(
+      container.querySelectorAll('[role="status"][aria-busy="true"]'),
+    ).toHaveLength(1);
+    // The list is the same element throughout: it is not torn down either.
+    expect(container.querySelector('.customize-shell__nav')).toBe(list);
+
+    await act(async () => {
+      knowledgeChunk.release();
+      await knowledgeChunk.arrived;
+    });
+    expect(await screen.findByText('Knowledge sources')).toBeTruthy();
   });
 });

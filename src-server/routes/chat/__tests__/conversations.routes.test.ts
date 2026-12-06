@@ -1142,6 +1142,64 @@ describe('Conversation Routes', () => {
     expect(reader.listConversationHistoryPage).not.toHaveBeenCalled();
   });
 
+  test('GET /:slug/conversations pages personal runtime history on request', async () => {
+    const adapter = new FileMemoryAdapter({
+      projectHomeDir: makeForkDir('station-runtime-history-'),
+    });
+    await adapter.createConversation({
+      id: 'file-only',
+      userId: 'agent:default',
+      resourceId: 'default',
+      title: 'File-only conversation',
+      metadata: {},
+    });
+    const reader = emptyHistoryReader();
+    const continuation = 'runtime-second-page';
+    reader.listConversationHistoryPage
+      .mockResolvedValueOnce({
+        items: [{ id: 'recent-runtime', updatedAt: '2026-12-02T00:00:00Z' }],
+        hasMore: true,
+        nextCursor: continuation,
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 'older-runtime', updatedAt: '2026-12-01T00:00:00Z' }],
+        hasMore: false,
+      });
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]),
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      reader,
+    );
+
+    const first = await json(
+      await app.request('/station/conversations?source=runtime&limit=1'),
+    );
+    expect(first.data).toEqual({
+      items: [expect.objectContaining({ id: 'recent-runtime' })],
+      hasMore: true,
+      nextCursor: continuation,
+    });
+    const second = await json(
+      await app.request(
+        `/station/conversations?source=runtime&limit=1&cursor=${first.data.nextCursor}`,
+      ),
+    );
+    expect(second.data).toEqual({
+      items: [expect.objectContaining({ id: 'older-runtime' })],
+      hasMore: false,
+    });
+    expect(reader.listConversationHistoryPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'personal' }),
+      { agentSlug: 'station', limit: 1, cursor: continuation },
+    );
+  });
+
   test('rejects the retired default Agent identity at the conversation boundary', async () => {
     const adapters = new Map([['default', createMockAdapter()]]);
     const app = createConversationRoutes(adapters as any, mockLogger);

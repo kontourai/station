@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -116,7 +115,6 @@ test.describe('buffered answer delivery (#585)', () => {
     await page.goto(
       `/projects/dev/layouts/code?chat=${encodeURIComponent(CONVERSATION_ID)}`,
     );
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 

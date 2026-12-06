@@ -217,6 +217,40 @@ describe('ui-bootstrap mint', () => {
     expect(body.device.scope).toBe(DEFAULT_GRANT_PAIRING_SCOPE);
   });
 
+  test('a redeemed bootstrap names its browser and system, so two sign-ins can be told apart (#5774)', async () => {
+    const harness = createHarness();
+    const redeemAs = async (userAgent?: string) => {
+      const response = await redeem(
+        harness,
+        await mintedToken(harness),
+        userAgent === undefined ? {} : { 'User-Agent': userAgent },
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { device: { name: string } }).device
+        .name;
+    };
+
+    expect(
+      await redeemAs(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      ),
+    ).toBe('Windows · Chrome');
+    expect(
+      await redeemAs(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+      ),
+    ).toBe('iPhone · Safari');
+    // A client that names nothing is a browser, never the old fixed label.
+    const unnamed = await redeemAs('');
+    expect(unnamed).toBe('Browser');
+    expect(unnamed).not.toContain('Station local UI');
+    expect(harness.pairing.listDevices().map((device) => device.name)).toEqual([
+      'Windows · Chrome',
+      'iPhone · Safari',
+      'Browser',
+    ]);
+  });
+
   test('minting for the API docs leaves a pending start link usable (#1259)', async () => {
     // The regression #1118 shipped. There was ONE server-held capability, so
     // the tray minting for the docs replaced an unspent `station start` link,

@@ -3,6 +3,7 @@
   "shell": [
     "src-ui/index.html",
     "src-ui/src/main.tsx",
+    "src-ui/src/components/control-surfaces.css",
     "src-ui/src/components/DeferredAppOverlays.tsx",
     "src-ui/src/components/CoreUpdateLaunchCheck.tsx",
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"
@@ -252,26 +253,40 @@
     ],
     "home": ["src-ui/src/views/HomeView.tsx"],
     "agents": ["src-ui/src/views/AgentsView.tsx"],
-    "skills": ["src-ui/src/views/GuidanceView.tsx"],
-    "registry": ["src-ui/src/views/RegistryView.tsx"],
-    "connections": ["src-ui/src/views/ConnectionsHub.tsx"],
+    "skills": [
+      "src-ui/src/views/GuidanceView.tsx",
+      "src-ui/src/views/SkillsView.tsx"
+    ],
+    "registry": [
+      "src-ui/src/views/apps/AppsView.tsx",
+      "src-ui/src/views/apps/DiscoverView.tsx",
+      "src-ui/src/views/apps/AppsLoadFailure.tsx"
+    ],
+    "connections": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
     "connections-models": [
-      "src-ui/src/views/ConnectionsSectionFrame.tsx",
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/ProviderSettingsView.tsx"
     ],
     "connections-agent-apps": [
-      "src-ui/src/views/ConnectionsSectionFrame.tsx",
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx"
     ],
     "connections-tools": [
-      "src-ui/src/views/ConnectionsSectionFrame.tsx",
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/IntegrationsView.tsx"
     ],
     "connections-knowledge": [
-      "src-ui/src/views/ConnectionsSectionFrame.tsx",
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/KnowledgeConnectionView.tsx"
     ],
-    "plugins": ["src-ui/src/views/PluginManagementView.tsx"],
+    "plugins": [
+      "src-ui/src/views/apps/AppsView.tsx",
+      "src-ui/src/views/PluginManagementView.tsx",
+      "src-ui/src/views/apps/AppsLoadFailure.tsx"
+    ],
     "schedule": ["src-ui/src/views/ScheduleView.tsx"],
     "developer-telemetry": ["src-ui/src/views/DeveloperView.tsx"],
     "profile": ["src-ui/src/pages/ProfilePage.tsx"],
@@ -348,7 +363,7 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "mobile-connections": ["src-ui/src/views/ConnectionsHub.tsx"],
+    "mobile-connections": ["src-ui/src/views/customize/CustomizeLanding.tsx"],
     "mobile-agent-editor": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-onboarding-setup": ["src-ui/src/views/HomeView.tsx"],
     "inventory-drilldown-read-dark-desktop": [
@@ -393,18 +408,6 @@
       "src-ui/src/components/header/StationSwitcherMenu.tsx"
     ],
     "station-switcher-light-mobile": [
-      "src-ui/src/components/header/StationSwitcherMenu.tsx"
-    ],
-    "station-switcher-forget-dark-desktop": [
-      "src-ui/src/components/header/StationSwitcherMenu.tsx"
-    ],
-    "station-switcher-forget-after-keyboard-dark-desktop": [
-      "src-ui/src/components/header/StationSwitcherMenu.tsx"
-    ],
-    "station-switcher-forget-after-pointer-dark-mobile": [
-      "src-ui/src/components/header/StationSwitcherMenu.tsx"
-    ],
-    "station-switcher-forget-after-keyboard-six-dark-desktop": [
       "src-ui/src/components/header/StationSwitcherMenu.tsx"
     ],
     "new-chat-dark-desktop": [
@@ -1144,6 +1147,54 @@
       "src-ui/src/components/chat/AppearanceProposalCard.tsx",
       "src-ui/src/components/chat/AppearanceProposalCard.css",
       "src-ui/src/lib/custom-appearance/proposal-actions.ts"
+    ],
+    "agents-sheet-dark-1440": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
+    "agents-sheet-dark-390": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
+    "agents-sheet-light-1440": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
+    ],
+    "agents-sheet-light-390": [
+      "src-ui/src/components/status/ChatStatusPill.tsx",
+      "src-ui/src/components/status/ChatStatusPillView.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.tsx",
+      "src-ui/src/components/status/ChatAgentsSheet.css",
+      "src-ui/src/workspace-panes/AgentsWorkspacePane.tsx",
+      "src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.tsx",
+      "src-ui/src/workspace-panes/agents/ChildWorkRow.css",
+      "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
+      "src-ui/src/components/Tabs.tsx"
     ],
     "new-chat-dark-phone": [
       "src-ui/src/views/HomeView.tsx",

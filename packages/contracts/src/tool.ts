@@ -579,6 +579,13 @@ export interface Prerequisite {
   name: string;
   description: string;
   status: 'installed' | 'missing' | 'error';
+  /**
+   * Set on a command-line program's own row when a completed lookup found it
+   * on this computer, whatever its health check then said. `status` carries
+   * the health (a program that is there but failed its version check is
+   * `error`); this carries whether it is installed at all.
+   */
+  found?: boolean;
   category: 'required' | 'optional';
   source?: string;
   installGuide?: {
@@ -682,6 +689,8 @@ export interface ModelOption {
   id: string;
   name: string;
   originalId: string;
+  /** Size on disk in bytes, when the provider reports it (a local server does). */
+  sizeBytes?: number;
   /** Structured engine catalog fields for display. The selector remains `id`. */
   catalogRoute?: CatalogModelRoute;
   /**
@@ -828,6 +837,44 @@ export interface ConnectionCheckEvidence {
    * Absent only on `not-checked`, where no request was observed.
    */
   source?: 'explicit-test' | 'catalog-discovery';
+}
+
+/**
+ * What checking a provider that is not saved yet observed
+ * (`POST /api/connections/check`). Nothing about it is stored: a person keeps
+ * the settings only after `passed`, so a refused key never replaces a saved one
+ * and a refused new provider is never created.
+ */
+export interface ConnectionPreSaveCheck {
+  status: Exclude<ConnectionCheckEvidence['status'], 'not-checked'>;
+  /**
+   * Why the check did not pass, as one of Station's fixed sentences chosen by
+   * the kind of failure. Never the provider's or the transport's own text.
+   */
+  reason?: string;
+  checkedAt: string;
+  /**
+   * The first models its live catalogue listed (at most 50, each id and name
+   * at most 120 characters, with any echo of the submitted settings removed);
+   * empty when it listed none.
+   */
+  models: Array<{ id: string; name: string }>;
+  /** How many models the catalogue listed in all, which may exceed `models`. */
+  modelCount?: number;
+  /**
+   * Present when the provider listed models and every one repeated a secret
+   * the check was sent, so Station dropped them all. `models` is then empty
+   * because Station hid the list, not because the provider has none, and a
+   * check that would otherwise have passed on that list is `catalog-unavailable`
+   * with a `reason` saying so, until a model is named.
+   */
+  modelListHidden?: true;
+  /**
+   * `sent`: one short message was answered. `failed`: it was refused or
+   * errored. `not-sent`: there was no model to send it to, or the catalogue
+   * already answered.
+   */
+  testMessage: 'sent' | 'failed' | 'not-sent';
 }
 
 /**

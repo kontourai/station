@@ -107,6 +107,14 @@
       "description": "Workspace mode a new project chat starts in when the project does not name one. Default: shared",
       "default": "shared"
     },
+    "projectParallelWriterPolicies": {
+      "type": "object",
+      "description": "Operator-owned map from Project slug to its policy for a second delegated writer. An absent entry means isolate.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["isolate", "share-with-warning", "refuse"]
+      }
+    },
     "noProjectChatFolder": {
       "type": "string",
       "enum": ["private", "home"],
@@ -122,6 +130,15 @@
       "enum": ["voltagent", "strands"],
       "description": "Agent framework runtime. Default: voltagent",
       "default": "voltagent"
+    },
+    "providerAllowanceReceipts": {
+      "description": "Operator-accepted provider allowance notice revisions keyed by account binding. Absent entries are off.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-f0-9]{64}$" },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,7}$"
+      }
     },
     "confinedNetwork": {
       "description": "Network a confined session may reach (#4769). full: open, as before. restricted: only the engine's model endpoint and allowedHosts, through Station's loopback egress broker; a start whose mechanism cannot restrict the network is refused. Default: full",
@@ -272,6 +289,12 @@
       "default": false,
       "description": "Publish the bound API listener to nearby private LAN devices through DNS-SD. Disabled by default; discovery never grants access."
     },
+    "stationName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "What this Station is called on every device. Absent reads as the computer's name. Changing it requires the Station operator."
+    },
     "trustedConsentOrigin": {
       "type": "string",
       "maxLength": 267,
@@ -304,6 +327,14 @@
     "mobileDeviceHubUrl": {
       "type": "string",
       "description": "HTTP address of the local device helper Station uses to list and capture simulators and emulators."
+    },
+    "javaHomePath": {
+      "type": "string",
+      "description": "Java runtime folder (a JAVA_HOME) for Android's SDK tools; takes precedence over JAVA_HOME and applies without a restart."
+    },
+    "androidSdkPath": {
+      "type": "string",
+      "description": "Android SDK folder Station's device tools use; takes precedence over ANDROID_HOME and ANDROID_SDK_ROOT, and applies without a restart."
     },
     "registryUrl": {
       "type": "string",
@@ -497,6 +528,22 @@
         },
         "skippedAt": {
           "type": "string"
+        }
+      }
+    },
+    "newChatDefault": {
+      "description": "The agent new chats on this Station start with when nothing closer names one, and why: the first engine signed in, or a person's choice. Absent means Station has not chosen one yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent", "reason"],
+      "properties": {
+        "agent": {
+          "type": "string",
+          "pattern": "^[a-z](?:[a-z0-9-]{0,62}[a-z0-9])?$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["first-signed-in", "chosen"]
         }
       }
     },

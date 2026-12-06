@@ -176,7 +176,15 @@
 
     "tests/toolbar-reachability.spec.ts",
 
-    "src-ui/src/__tests__/minimum-text-size.browser.test.tsx"
+    "src-ui/src/__tests__/minimum-text-size.browser.test.tsx",
+
+    "src-ui/src/components/control-surfaces.css",
+
+    "src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx",
+
+    "src-ui/src/__tests__/inbox-swipe.browser.test.tsx",
+
+    "src-ui/src/__tests__/composer-sizing.browser.test.tsx"
   ],
 
   "checks": [

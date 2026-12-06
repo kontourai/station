@@ -94,3 +94,37 @@
   font-size: var(--k-text-sm);
   white-space: nowrap;
 }
+
+/* A leading mark keeps the labels of a menu that has one on a common edge. */
+.row-menu__glyph {
+  display: inline-flex;
+  flex: none;
+  width: 1rem;
+  color: var(--k-text-muted);
+}
+
+.row-menu__item:has(.row-menu__glyph) {
+  justify-content: flex-start;
+}
+
+.row-menu__item:disabled .row-menu__glyph {
+  color: inherit;
+}
+
+/* Why an unavailable item cannot run: one line above the items. */
+.row-menu__note {
+  margin: 0;
+  padding: var(--k-space-1) var(--k-space-2) var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+}
+
+.row-menu__item[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.row-menu__item[aria-disabled="true"]:hover {
+  background: transparent;
+}

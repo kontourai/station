@@ -17,12 +17,21 @@ export interface RowMenuItem {
   /** `trigger` is the menu's ⋯ button, focused again as the menu closes. */
   onSelect: (trigger: HTMLButtonElement) => void;
   disabled?: boolean;
+  /**
+   * The item cannot run now, for the reason in the menu's `note`. Unlike
+   * `disabled` it stays focusable (`aria-disabled`), so the reason can be
+   * reached from the keyboard; pressing it does nothing and leaves the menu
+   * open.
+   */
+  unavailable?: boolean;
   /** A destructive item, drawn in the danger colour. */
   danger?: boolean;
   /** Items sharing a group render under that group's heading. */
   group?: string;
   /** A secondary line under the label, e.g. the exact time a snooze ends. */
   hint?: string;
+  /** A mark before the label. Decorative: the label names the item. */
+  icon?: ReactNode;
 }
 
 /**
@@ -42,23 +51,56 @@ export function RowMenu({
   triggerClassName,
   triggerContent,
   onOpenChange,
+  open: controlledOpen,
+  onOpenRequest,
+  placeBeside,
+  note,
 }: {
-  items: readonly RowMenuItem[];
+  items: readonly RowMenuItem[] | (() => readonly RowMenuItem[]);
   label?: string;
   /** Replaces the trigger's own class, for a host with its own action slot. */
   triggerClassName?: string;
   triggerContent?: ReactNode;
   /** Told when the menu opens and closes (a host hides its hover card). */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Set to let the host own whether the menu is open (a right-click or the
+   * context-menu key on the row opens it as the ⋯ does). The menu then asks
+   * for each change through `onOpenRequest` and does not tell `onOpenChange`.
+   */
+  open?: boolean;
+  onOpenRequest?: (open: boolean) => void;
+  /**
+   * Open beside this element (to its right, level with its top) instead of
+   * under the trigger. The menu is fixed, so it covers what is there and moves
+   * nothing: a host whose rows the menu acts on needs them to stay put.
+   */
+  placeBeside?: () => HTMLElement | null;
+  /** Why any `unavailable` item cannot run, shown above the items. */
+  note?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (next: boolean | ((current: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    if (controlled) onOpenRequest?.(value);
+    else setInnerOpen(value);
+  };
   const [position, setPosition] = useState<{
     top: number;
-    right: number;
+    left: number;
+    width: number;
   } | null>(null);
+  // Marks where the menu's fixed positioning starts. Inside a transformed
+  // ancestor (the phone drawer slides in with a transform) `fixed` is relative
+  // to that ancestor, not the viewport, so viewport coordinates are shifted by
+  // this element's own position.
+  const originRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const noteId = `${menuId}-note`;
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -78,13 +120,47 @@ export function RowMenu({
       setOpen(false);
       return;
     }
-    const height = menuRef.current?.getBoundingClientRect().height ?? 0;
+    // Until it is placed the menu sits at the origin, where nothing narrows
+    // it, so this is the width its content wants. The width is then fixed:
+    // a menu placed near the right edge would otherwise shrink to the room
+    // left of its anchor (a long pull request title once went from 600px to
+    // 200px). It is capped to what the viewport can hold.
+    const size = menuRef.current?.getBoundingClientRect();
+    const height = size?.height ?? 0;
+    const width = Math.min(size?.width ?? 0, window.innerWidth - 16);
+    const origin = originRef.current?.getBoundingClientRect();
+    const toLocal = (viewport: { top: number; left: number }) => ({
+      top: viewport.top - (origin?.top ?? 0),
+      left: viewport.left - (origin?.left ?? 0),
+      width,
+    });
+    const beside = placeBeside?.()?.getBoundingClientRect();
+    if (beside) {
+      setPosition(
+        toLocal({
+          top: Math.max(
+            8,
+            Math.min(beside.top, window.innerHeight - 8 - height),
+          ),
+          left: Math.min(beside.right + 4, window.innerWidth - 8 - width),
+        }),
+      );
+      return;
+    }
     const below = trigger.bottom + 4;
-    const top =
-      below + height > window.innerHeight - 8
-        ? Math.max(8, trigger.top - 4 - height)
-        : below;
-    setPosition({ top, right: window.innerWidth - trigger.right });
+    setPosition(
+      toLocal({
+        top:
+          below + height > window.innerHeight - 8
+            ? Math.max(8, trigger.top - 4 - height)
+            : below,
+        // Its right edge on the trigger's, and never past the viewport's edges.
+        left: Math.max(
+          8,
+          Math.min(trigger.right - width, window.innerWidth - 8 - width),
+        ),
+      }),
+    );
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `place` reads refs only
@@ -96,10 +172,10 @@ export function RowMenu({
   onOpenChangeRef.current = onOpenChange;
   const announced = useRef(false);
   useEffect(() => {
-    if (open === announced.current) return;
+    if (controlled || open === announced.current) return;
     announced.current = open;
     onOpenChangeRef.current?.(open);
-  }, [open]);
+  }, [open, controlled]);
 
   // The first item takes focus once the menu is placed: until then it is
   // hidden (`visibility: hidden`), and focusing a hidden element does
@@ -147,7 +223,7 @@ export function RowMenu({
     };
   }, [open]);
 
-  if (items.length === 0) return null;
+  if (typeof items !== 'function' && items.length === 0) return null;
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const entries = Array.from(
@@ -173,7 +249,12 @@ export function RowMenu({
   };
 
   const groups: { name?: string; items: RowMenuItem[] }[] = [];
-  for (const item of items) {
+  const visibleItems = open
+    ? typeof items === 'function'
+      ? items()
+      : items
+    : [];
+  for (const item of visibleItems) {
     const last = groups.at(-1);
     if (last && last.name === item.group) last.items.push(item);
     else groups.push({ name: item.group, items: [item] });
@@ -195,6 +276,13 @@ export function RowMenu({
         {triggerContent ?? <MoreGlyph />}
       </button>
       {open ? (
+        <span
+          ref={originRef}
+          aria-hidden="true"
+          style={{ position: 'fixed', top: 0, left: 0, width: 0, height: 0 }}
+        />
+      ) : null}
+      {open ? (
         <div
           ref={menuRef}
           id={menuId}
@@ -203,11 +291,20 @@ export function RowMenu({
           className="row-menu__menu"
           style={
             position
-              ? { top: position.top, right: position.right }
-              : { visibility: 'hidden' }
+              ? {
+                  top: position.top,
+                  left: position.left,
+                  width: position.width,
+                }
+              : { visibility: 'hidden', top: 0, left: 0 }
           }
           onKeyDown={onMenuKeyDown}
         >
+          {note ? (
+            <p id={noteId} className="row-menu__note">
+              {note}
+            </p>
+          ) : null}
           {groups.map((group, groupIndex) => {
             const headingId = group.name
               ? `${menuId}-group-${groupIndex}`
@@ -227,16 +324,27 @@ export function RowMenu({
                     role="menuitem"
                     className="row-menu__item"
                     data-danger={item.danger || undefined}
-                    aria-describedby={headingId}
+                    aria-describedby={
+                      [headingId, item.unavailable && note ? noteId : undefined]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    aria-disabled={item.unavailable || undefined}
                     disabled={item.disabled}
                     onClick={() => {
+                      if (item.unavailable) return;
                       // Back to the trigger: if the action leaves the row in
                       // place (a failed snooze), focus must not fall to body.
                       close(true);
                       if (triggerRef.current) item.onSelect(triggerRef.current);
                     }}
                   >
-                    <span>{item.label}</span>
+                    {item.icon ? (
+                      <span className="row-menu__glyph" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    ) : null}
+                    <span className="row-menu__label">{item.label}</span>
                     {item.hint ? (
                       <span className="row-menu__hint">
                         <span className="sr-only">, </span>

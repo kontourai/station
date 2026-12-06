@@ -6,7 +6,7 @@ excerpts, files, questions, and occasional **Look closely** decisions.
 
 In **Settings → Agent runs**, enable **Review guides** and choose a **Review
 guide model**. An empty model uses the server's structure model. The configured
-model must be available through Station's managed model connections. Generating
+model must be available through Station's managed providers. Generating
 a guide sends the pull request's title, diff, and bounded changed-file context
 to that model. **Review guide instructions** change emphasis and reading order;
 they cannot remove file coverage or change excerpt validation.

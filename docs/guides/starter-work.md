@@ -13,14 +13,14 @@ keeps the durable correlation. Runtime composition mounts this personal-home
 feature only where those owners are available. Hosted tenant execution has no
 personal-home Starter route.
 
-New Project starts with **Blank workspace** or **From a repository**. Both
-can choose an installed layout. Blank workspace puts that choice under **More
-options**. Selecting a Git checkout keeps the Coding
-recommendation when it is available. Add documents and connected tools after
-creation in **Files & connections**. Saved creation requests retain their
+New Project asks where the work lives: **Start empty**, **A folder** or **Clone
+from Git**. It offers no layout to choose, so a new Project is created without
+one. A saved creation request from an earlier build keeps its starter layout and
+applies it once. Add documents and connected tools after creation in **Files &
+connections**. Saved creation requests retain their
 original destination and starter, including earlier requests that open Sources
 or Tools. Creating a Project or choosing a layout does not dispatch a Task.
-All Starter launch routes require the home’s first-run status to be completed.
+A Starter launch checks only that its Agent is ready. There is no separate setup to finish first.
 
 The technical behavior below accompanies the shorter
 [user instructions](../user/getting-started.md#start-your-first-task).
@@ -117,7 +117,7 @@ no external writes happened. Task-bound chat delivery and tracker status
 producers are still pending; external `gh` commands and existing unbound PR
 actions do not populate this history.
 
-If the workspace is not ready, Station keeps the relevant Connections action
+If the workspace is not ready, Station keeps the relevant Customize action
 visible. Run `station doctor` for a local diagnosis.
 
 
@@ -176,7 +176,7 @@ job someone already created.
 
 | Responsibility | Code | Focused evidence |
 | --- | --- | --- |
-| First-run choice and saving optional answers | [FirstRunHomeChapter](../../src-ui/src/components/first-run/FirstRunHomeChapter.tsx), [AboutYouStep](../../src-ui/src/components/first-run/AboutYouStep.tsx) | [First-run tests](../../src-ui/src/components/first-run/__tests__/FirstRunHomeChapter.test.tsx), [answer tests](../../src-ui/src/components/first-run/__tests__/AboutYouStep.test.tsx) |
+| What Station found on a new Home, and saving optional answers | [FoundEngines](../../src-ui/src/components/home/FoundEngines.tsx), [AboutYouSettings](../../src-ui/src/views/settings/AboutYouSettings.tsx), [its write owner, bound to one Station and session](../../src-ui/src/views/settings/about-you-writes.ts) | [Found-engine tests](../../src-ui/src/components/home/__tests__/FoundEngines.test.tsx), [answer tests](../../src-ui/src/views/settings/__tests__/AboutYouSettings.test.tsx), [persistence tests](../../src-ui/src/views/settings/__tests__/AboutYouSettings.persistence.test.tsx) |
 | Catalog, readiness, dispatch, and replay | [StarterRegistry](../../src-server/services/starter-work/starter-registry.ts) | [Registry tests](../../src-server/services/starter-work/__tests__/starter-registry.test.ts) |
 | Task form, saved retry identity, and exact Task navigation | [ProjectTasksSection](../../src-ui/src/views/project-page/ProjectTasksSection.tsx), [operation store](../../src-ui/src/lib/starter-work-operation-store.ts) | [Task-section tests](../../src-ui/src/__tests__/ProjectTasksSection.test.tsx) |
 | Durable one-time binding and operation state | [StarterWorkModule](../../src-server/services/starter-work/starter-work-module.ts) | [Module tests](../../src-server/services/starter-work/__tests__/starter-work-module.test.ts) |

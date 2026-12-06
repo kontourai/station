@@ -1,0 +1,9 @@
+{
+  "revision": "5ff3c432d7448d3a9ce8d93619c48e19eb899853",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed keyboard shortcuts and getting-started guidance against the Inbox dismissal suite. The revised case drives the real lifecycle hold with fake time while preserving the rendered assertions for Mark done, completion restoring the row, and visibility on the next turn. Other cases still exercise the documented Undo behavior.","inputs":["src-ui/src/__tests__/inbox-dismissal.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed keyboard shortcuts and getting-started guidance against the Inbox dismissal suite. The revised case drives the real lifecycle hold with fake time while preserving the rendered assertions for Mark done, completion restoring the row, and visibility on the next turn. Other cases still exercise the documented Undo behavior.","inputs":["src-ui/src/__tests__/inbox-dismissal.test.tsx"]}
+  ]
+}

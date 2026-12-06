@@ -159,6 +159,15 @@ export class FeaturePreviewRegistry {
       description:
         'Save work from a chat as a Task or use it to start a Project.',
     });
+    // UI-only: the shell reads the link from its own address and opens a
+    // draft, and the composer builds the link in the browser; no server branch
+    // reads this choice.
+    this.rememberConsumer({
+      id: 'prompt-links',
+      label: 'Prompt links',
+      description:
+        'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
+    });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),
       storeLabel: 'feature-previews',

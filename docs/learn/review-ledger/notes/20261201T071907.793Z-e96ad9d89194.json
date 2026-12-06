@@ -1,0 +1,15 @@
+{
+  "revision": "1266379372048d5fc4695fd5b777b2c5ac018ecc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-read after the last edit to this test, a type-only widening of the selection fixture's type to name the optional launch field; it changes no assertion and no behavior, and the page's claims about the execution-target resolver and the credential precondition were reviewed against the same round's resolver and test edits.","inputs":["src-server/services/execution-target/__tests__/execution-target-resolver.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-read after the last edit to this test, a type-only widening of the selection fixture's type to name the optional launch field; it changes no assertion and no behavior, and the page's claims about the execution-target resolver and the credential precondition were reviewed against the same round's resolver and test edits.","inputs":["src-server/services/execution-target/__tests__/execution-target-resolver.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Re-read after the last edit to this test, a type-only widening of the selection fixture's type to name the optional launch field; it changes no assertion and no behavior, and the page's claims about the execution-target resolver and the credential precondition were reviewed against the same round's resolver and test edits.","inputs":["src-server/services/execution-target/__tests__/execution-target-resolver.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Re-read after the last edit to this test, a type-only widening of the selection fixture's type to name the optional launch field; it changes no assertion and no behavior, and the page's claims about the execution-target resolver and the credential precondition were reviewed against the same round's resolver and test edits.","inputs":["src-server/services/execution-target/__tests__/execution-target-resolver.test.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Re-read after the last edit to this test, a type-only widening of the selection fixture's type to name the optional launch field; it changes no assertion and no behavior, and the page's claims about the execution-target resolver and the credential precondition were reviewed against the same round's resolver and test edits.","inputs":["src-server/services/execution-target/__tests__/execution-target-resolver.test.ts"]}
+  ]
+}

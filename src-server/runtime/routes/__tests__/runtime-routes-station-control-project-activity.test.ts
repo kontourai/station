@@ -2225,6 +2225,76 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(forward.body.data.nextCursor).toBeNull();
     });
 
+    test("from: 'end' starts at the newest messages and prevCursor walks back to the first", async () => {
+      const { tool } = await setup();
+      const newest = await tool(bearer('a-caller'), 'read_conversation', {
+        sessionId: 'a-anchor',
+        from: 'end',
+        limit: 7,
+      });
+      expect(newest.isError).toBe(false);
+      expect(newest.body.data.messageCount).toBe(60);
+      expect(newest.body.data.messages.map((m: any) => m.index)).toEqual([
+        53, 54, 55, 56, 57, 58, 59,
+      ]);
+      expect(newest.body.data.nextCursor).toBeNull();
+      const collected = new Set<number>(
+        newest.body.data.messages.map((m: any) => m.index),
+      );
+      let page = newest;
+      let steps = 0;
+      while (page.body.data.prevCursor && steps < 20) {
+        page = await tool(bearer('a-caller'), 'read_conversation', {
+          sessionId: 'a-anchor',
+          cursor: page.body.data.prevCursor,
+          limit: 7,
+        });
+        expect(page.isError).toBe(false);
+        for (const message of page.body.data.messages)
+          collected.add(message.index);
+        steps += 1;
+      }
+      expect([...collected].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 60 }, (_, index) => index),
+      );
+      // Reading from the start still begins at the first message.
+      const oldest = await tool(bearer('a-caller'), 'read_conversation', {
+        sessionId: 'a-anchor',
+        from: 'start',
+        limit: 7,
+      });
+      expect(oldest.body.data.messages[0].index).toBe(0);
+    });
+
+    test("from: 'end' beside a cursor or an anchor, or an unknown from, is refused", async () => {
+      const { tool, asTool } = await setup();
+      const withAnchor = await tool(bearer('a-caller'), 'read_conversation', {
+        sessionId: 'a-anchor',
+        from: 'end',
+        aroundMessageId: 'a-anchor-turn-17:start:user',
+      });
+      expect(withAnchor).toMatchObject({
+        isError: true,
+        body: { code: 'conversation_read_from_conflict' },
+      });
+      const withCursor = await asTool(
+        bearer('a-caller'),
+        '/api/conversations/a-anchor/read?from=end&cursor=bm90LWEtY3Vyc29y',
+      );
+      expect(withCursor).toMatchObject({
+        success: false,
+        code: 'conversation_read_from_conflict',
+      });
+      const unknown = await asTool(
+        bearer('a-caller'),
+        '/api/conversations/a-anchor/read?from=middle',
+      );
+      expect(unknown).toMatchObject({
+        success: false,
+        code: 'conversation_read_from_invalid',
+      });
+    });
+
     test('a stale or foreign message id is refused, never answered with page one, and a cursor beside it is refused', async () => {
       const { tool, asTool } = await setup();
       const stale = await tool(bearer('a-caller'), 'read_conversation', {

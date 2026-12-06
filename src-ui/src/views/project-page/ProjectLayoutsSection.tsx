@@ -90,6 +90,7 @@ export function ProjectLayoutsSection({
 
 export function ProjectAddLayoutModal({
   show,
+  slug,
   available,
   appliedLayouts = [],
   adding,
@@ -101,6 +102,7 @@ export function ProjectAddLayoutModal({
   onAddLayout,
 }: {
   show: boolean;
+  slug: string;
   available: AvailableLayout[];
   appliedLayouts?: LayoutMetadata[];
   adding: string | null;
@@ -137,6 +139,7 @@ export function ProjectAddLayoutModal({
         Choose an installed, enabled workspace view from this distribution.
       </p>
       <ProjectLayoutCatalog
+        projectSlug={slug}
         available={available}
         appliedLayouts={appliedLayouts}
         adding={adding}

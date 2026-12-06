@@ -215,6 +215,13 @@ export function mapThreadStatusToState(
   return 'idle';
 }
 
+/**
+ * Codex's `turn/completed` carries a status (`completed`, `interrupted`,
+ * `failed`), the turn's error and its timings, and no stop reason, so a reply
+ * it cut short at the output limit cannot be told from a finished one here
+ * and never maps to `max-tokens`. A context-window overflow arrives as a
+ * `failed` turn with `codexErrorInfo`, which is a failure, not a cut-off reply.
+ */
 export function mapTurnFinishReason(
   status: unknown,
 ): 'stop' | 'cancelled' | 'other' {
@@ -735,6 +742,19 @@ export function resolveSessionGrantAutoApproval(
     return null;
   }
   return outcome.result;
+}
+
+/**
+ * An empty MCP tool-call gate can be accepted once without user content.
+ * Other elicitations use the same RPC method and belong to a person.
+ */
+export function codexApprovalOffersSessionWideGrant(
+  method: string,
+  payload: Record<string, unknown>,
+): boolean {
+  if (method !== 'mcpServer/elicitation/request') return true;
+  const meta = payload._meta;
+  return isRecord(meta) && meta.codex_approval_kind === 'mcp_tool_call';
 }
 
 export function deriveToolName(item: Record<string, unknown>): string | null {

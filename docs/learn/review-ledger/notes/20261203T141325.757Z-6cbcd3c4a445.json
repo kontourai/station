@@ -1,0 +1,7 @@
+{
+  "revision": "661ce753bf2e7c6f8b8dd5a7a95d20d8fb201d31",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"acp.md gained the recheck detection paragraph; this page cites the file for other behavior it does not change.","inputs":["docs/guides/acp.md"]}
+  ]
+}

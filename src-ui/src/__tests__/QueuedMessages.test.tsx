@@ -203,6 +203,20 @@ describe('one send order and one count across the list', () => {
     onRetry: vi.fn(),
   });
 
+  it('requires confirmation before dismissing an uncertain send to continue the queue', () => {
+    const inbox = held([heldEntry('uncertain', 'unconfirmed')]);
+    renderQueue(
+      <QueuedMessages sessionId="s1" messages={[]} held={inbox} nextFirst />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue queue…' }));
+    expect(inbox.onRemove).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dismiss and continue' }),
+    );
+    expect(inbox.onRemove).toHaveBeenCalledExactlyOnceWith('uncertain');
+  });
+
   it('keeps the pending row mounted when Station takes over delivery', () => {
     const message = 'station follow-up';
     const { rerender } = renderQueue(

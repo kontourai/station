@@ -1,0 +1,9 @@
+{
+  "revision": "d82cd508fac24c6278f81ffeae8f59424e319b5d",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Test strings follow the doctor's renamed labels (provider for model connection). The citing page describes the outside-agent flow, which this test does not exercise differently.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Test strings follow the doctor's renamed labels (provider for model connection). The citing page describes the outside-agent flow, which this test does not exercise differently.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]}
+  ]
+}

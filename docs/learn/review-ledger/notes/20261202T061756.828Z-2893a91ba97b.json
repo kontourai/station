@@ -1,0 +1,9 @@
+{
+  "revision": "a234a4fc1a3afc1761a25c43fa78b1a0bab7cef8",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Round 3 changed one string, the description of the transitional Guided engine setup entry. feature-previews.md says the entry exists and is marked on and transitional, not its words; settings.md has no row for it.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Round 3 changed one string, the description of the transitional Guided engine setup entry. feature-previews.md says the entry exists and is marked on and transitional, not its words; settings.md has no row for it.","inputs":["src-server/routes/system/feature-previews.ts"]}
+  ]
+}

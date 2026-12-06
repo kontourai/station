@@ -130,9 +130,13 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // UX audit RT-02 — the durable first-run record for this home.
         'firstRun',
         'fleetContribution',
+        // #5401 — the default for new chats; its own route writes it.
+        'newChatDefault',
+        'projectParallelWriterPolicies',
         // #1521 — candidate registry signature policy; applied separately.
         'registryTrust',
         // Operator policy records are composite data without generic Settings editors.
+        'providerAllowanceReceipts',
         'publicTelemetryRegistries',
         'telemetryPublisherPolicy',
         'telemetryTier',
@@ -331,6 +335,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #4389: confirmed against `OrchestrationService.noProjectChatFolder`
         // (`?? DEFAULT_NO_PROJECT_CHAT_FOLDER`) — absent is 'private'.
         'noProjectChatFolder',
+        'projectParallelWriterPolicies',
         // Guide runtime wiring reads enabled === true: absent is off.
         'reviewGuidesEnabled',
         'runtime',

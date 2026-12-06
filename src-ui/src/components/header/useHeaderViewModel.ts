@@ -3,15 +3,15 @@ import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { getPathForView } from '../../app-shell/routing';
 import type { AgentData } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
-import { useLaunchChat } from '../../hooks/useActiveChatSessions';
+import type { useLaunchChat } from '../../hooks/useActiveChatSessions';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { NavigationView } from '../../types';
 import { resolveAgentExecution } from '../../utils/execution';
 import { getInitials } from '../../utils/layout';
+import { STATION_PATH } from '../../views/station/station-sections';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { subscribeHelpMenuRequests } from './helpMenuRequest';
 import { getHeaderBreadcrumb, getHelpPrompts } from './utils';
@@ -32,9 +32,7 @@ export function useHeaderViewModel({
   // surface (placed in `main`; the model navigates to `/`) rather than
   // navigating to `/` and showing whatever surface occupies `main`.
   const showSurface = useShowSurface();
-  const { apiBase } = useApiBase();
   const { user: authUser } = useAuth();
-  const launchChat = useLaunchChat(apiBase);
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
@@ -52,7 +50,10 @@ export function useHeaderViewModel({
   const userName = authUser?.name || authUser?.alias || 'User';
   const userInitials = getInitials(userName);
 
-  function handleHelpPrompt(prompt: string) {
+  function handleHelpPrompt(
+    prompt: string,
+    launchChat: ReturnType<typeof useLaunchChat>,
+  ) {
     setShowHelp(false);
     // archive#1004 MED: thread the header's current project identity
     // (if any) so a project-owned agent is never picked from the global
@@ -109,6 +110,7 @@ export function useHeaderViewModel({
     closeOverflow: () => setShowOverflow(false),
     handleHelpPrompt,
     openConnectionModal: openConnectionsModal,
+    openStation: () => navigate(STATION_PATH),
     /**
      * OPEN, not toggle. Every caller is a menu ROW ("Ask Station for help" in
      * the sidebar account menu, by request, and in the `⋯` overflow), and a row that toggles

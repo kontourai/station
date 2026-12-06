@@ -29,6 +29,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import type { OpenConnectionsModalDetail } from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
@@ -80,6 +81,10 @@ export function ConnectStationDialog({
   const currentScope = useHostRequestAuthorityScope();
   // Setup belongs to the Station that opened it, including late status reads.
   const scope = useRef(currentScope).current;
+  // The name the Station reports for itself, as the Station page that hands
+  // over calls it; the saved label ("Default" for the seeded entry) is only
+  // what it reads until the Station has answered.
+  const reportedName = useActiveStationName();
   const controller = useRef({
     apiBase: connections.apiBase,
     id: connections.activeConnection?.id,
@@ -87,7 +92,9 @@ export function ConnectStationDialog({
     // Without a controlling Station there is no name to show; never render a
     // placeholder as if it were one.
     name: scope
-      ? connections.activeConnection?.name || connections.apiBase
+      ? reportedName ||
+        connections.activeConnection?.name ||
+        connections.apiBase
       : undefined,
   }).current;
   const [address, setAddress] = useState('');
@@ -239,7 +246,12 @@ export function ConnectStationDialog({
           connections.apiBase !== controller.apiBase)
       )
         return;
-      setDestination(result);
+      // The name typed on the Station page labels the Station here and is saved with it.
+      const handedName =
+        intent.address !== undefined && input.address === intent.address
+          ? intent.name?.trim()
+          : undefined;
+      setDestination(handedName ? { ...result, label: handedName } : result);
       if (
         controller.id &&
         (controller.environmentId === result.environmentId ||
@@ -257,6 +269,18 @@ export function ConnectStationDialog({
       if (invitation?.kind === 'delegation') {
         setDeviceSelected(false);
         setPeerSelected(true);
+      }
+      // The choices as they were ticked where the address was typed. The
+      // gates above (a current Station, an invitation's own kind) still win.
+      if (intent.address !== undefined && input.address === intent.address) {
+        const isController =
+          controller.id &&
+          (controller.environmentId === result.environmentId ||
+            new URL(controller.apiBase).origin === result.apiBase);
+        if (intent.deviceSelected !== undefined && !isController)
+          setDeviceSelected(intent.deviceSelected);
+        if (intent.peerSelected !== undefined)
+          setPeerSelected(intent.peerSelected);
       }
       setError(undefined);
       try {
@@ -286,6 +310,9 @@ export function ConnectStationDialog({
       }
     },
   });
+  // Handed an address (the Station page's form), the dialog identifies it at
+  // once and opens at its consent step, instead of asking for it again.
+  const handedAddress = useRef(false);
   const identifyStation = (input: IdentifyStationInput) => {
     if (identificationInFlight.current) return;
     identificationInFlight.current = true;
@@ -365,6 +392,14 @@ export function ConnectStationDialog({
       },
     });
   };
+
+  useEffect(() => {
+    const handed = intent.address?.trim();
+    if (!isOpen || !handed || handedAddress.current) return;
+    handedAddress.current = true;
+    setAddress(handed);
+    identifyStation({ address: intent.address as string });
+  });
 
   const canContinue =
     !identify.isPending &&
@@ -610,6 +645,9 @@ export function ConnectStationDialog({
           <>
             <div className="connect-station-destination">
               <strong>{destination.label}</strong>
+              {destination.label !== destination.apiBase ? (
+                <span>{destination.apiBase}</span>
+              ) : null}
               <code>{destination.environmentId}</code>
               <span>Reported identity; verified on approval.</span>
             </div>

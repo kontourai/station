@@ -330,6 +330,7 @@ function Tray({ denied = false }: { denied?: boolean }) {
       value={{ apiBase: authority.apiBase, station, requestScope: authority }}
     >
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={item}
         isPending={false}
         isDismissPending={false}

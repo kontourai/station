@@ -283,10 +283,12 @@
   color: var(--text-primary);
 }
 
-/* An approval's Deny, drawn as the card's `danger-outline` button draws it.
-   `.toast-card__action`'s transparent border would otherwise erase its edge. */
-.toast-card__action--danger-outline {
-  border-color: color-mix(in srgb, var(--k-negative) 25%, transparent);
+/* A danger action (an approval's Deny) is the secondary shape in the danger
+   ink, the same as `Button variant="danger"`. */
+.toast-card__action--danger {
+  border-color: var(--st-line-strong);
+  background: var(--st-surface);
+  color: var(--st-danger-ink);
 }
 
 /* The approval's session-grant menu takes its buttons' height, as it does
@@ -296,13 +298,6 @@
   min-width: 44px;
   height: auto;
   align-self: stretch;
-}
-
-.toast-card__action--danger {
-  /* --error is defined nowhere, so this only ever rendered its literal
-     fallback. --error-fill is the theme-aware white-carrying danger fill. */
-  background: var(--error-fill);
-  color: white;
 }
 
 .notification-container__dismiss-all {

@@ -32,7 +32,9 @@ describe('connection-manager-modal-utils', () => {
     expect(getConnectionManagerTitle('add')).toBe('Add Station');
     expect(getConnectionManagerTitle('request-access')).toBe('Request Access');
     expect(getConnectionManagerTitle('pair-code')).toBe('Enter a pairing code');
-    expect(getConnectionManagerTitle('pair-host')).toBe('Pair a Device');
+    expect(getConnectionManagerTitle('pair-host')).toBe(
+      'Connect a phone or computer',
+    );
     expect(getConnectionManagerTitle('devices')).toBe('Paired Devices');
     expect(getConnectionManagerTitle('discover')).toBe('Nearby Stations');
   });

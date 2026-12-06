@@ -143,11 +143,14 @@ import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useWorkingChatFocus } from '../../hooks/useWorkingChatFocus';
+import { revealChatMessage } from '../../lib/chat-message-link';
 import {
+  admitBoundNewChatIntent,
   dockAcceptsNewChatIntent,
   type NewChatIntent,
   newChatIntentCarriesPayload,
   readNewChatIntent,
+  stationIdentityKey,
 } from '../../lib/newChatIntent';
 import { openingConversationLabel } from '../../lib/notificationStationOpen';
 import { projectCreationRecoveryIdentity } from '../../lib/project-onboarding-recovery';
@@ -179,6 +182,7 @@ import {
   isSessionWorkActive,
 } from '../../utils/execution';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
+import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
 import { withConversationInventory } from '../../views/home/conversation-inventory-facts';
 import {
   isCurrentInboxItem,
@@ -219,6 +223,10 @@ import {
   ActiveWorkModalBoundary,
   type ActiveWorkPanel,
 } from './ActiveWorkContextFrame';
+import {
+  type FirstSendAdmission,
+  sendBoundFirstMessage,
+} from './boundFirstSend';
 import { useChatAuthRecovery } from './ChatAuthRecoveryContext';
 import {
   ChatDockActiveIdentity,
@@ -251,7 +259,6 @@ import type { ConversationOpenRecovery } from './conversationOpenController';
 import { conversationRefusalMessage } from './conversationRefusalCopy';
 import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
-
 import { NewChatUnavailableError } from './newChatErrors';
 import {
   activateProjectChat,
@@ -269,6 +276,7 @@ import {
   useSessionInventoryHostRegistration,
 } from './sessionInventoryOccurrence';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
+import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
 import { useChatDockOverlays, type WorkingParent } from './useChatDockOverlays';
 import { useChatDockViewModel } from './useChatDockViewModel';
@@ -394,9 +402,9 @@ const loadDelegationLauncher = () =>
  * of the entry chunk; only the small trigger button + the store it reads a
  * running count from ship eagerly.
  */
-const loadBackgroundTasksSheet = () =>
-  import('./BackgroundTasksSheet').then((module) => ({
-    default: module.BackgroundTasksSheet,
+const loadAgentsSheet = () =>
+  import('../status/ChatAgentsSheet').then((module) => ({
+    default: module.ChatAgentsSheet,
   }));
 
 /**
@@ -684,7 +692,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
+    /**
+     * A start held for a sign-in: told whether its first send was admitted
+     * (`verified`) or refused, left unanswered or never made (`refused`).
+     */
+    onBoundSend?: (result: 'verified' | 'refused') => void;
   } | null>(null);
+  const boundSend = useBoundSendOwnership(pendingGoalSend);
   const { captureCredentialEvidence } = useConnections();
   const mentionCredentialEvidence = captureCredentialEvidence();
   const mentionAuthority = mentionCredentialEvidence
@@ -917,7 +931,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       requestAuthority,
     ],
   );
-  const acknowledgeConversation = useAcknowledgeConversationMutation();
+  const { mutate: acknowledgeConversation } =
+    useAcknowledgeConversationMutation();
   const inventoryById = useMemo(
     () =>
       new Map(
@@ -934,7 +949,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const referenceApiBase = requestAuthority?.apiBase;
   useEffect(() => {
     if (referenceApiBase === undefined) return;
-    publishReferenceableConversations({
+    return publishReferenceableConversations({
       apiBase: referenceApiBase,
       ids: new Set(
         [...inventoryById.values()]
@@ -942,7 +957,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           .map((conversation) => conversation.id),
       ),
     });
-    return () => publishReferenceableConversations(null);
   }, [referenceApiBase, inventoryById]);
   // The chats open in this tab as the inbox lists them, for the context
   // meter's membership check.
@@ -964,7 +978,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       readVersion?: number;
     }) => {
       if (!item.conversationUpdatedAt) return;
-      acknowledgeConversation.mutate({
+      acknowledgeConversation({
         conversationId: item.id,
         updatedAt: item.conversationUpdatedAt,
         ...(item.readVersion === undefined
@@ -1153,6 +1167,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const {
     importedSessionId,
     readerSurfaceIntent,
+    readerIntentPending,
     consumeChildIntent,
     setImportedSessionId,
     onOpenInboxSession,
@@ -1166,7 +1181,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatSelection,
     newChatHandoff,
     newChatSelectionInvalid,
+    newChatBinding,
+    newChatBindingInvalid,
+    newChatBoundStart,
+    takeNewChatBoundStart,
+    newChatStartRefusal,
     reportNewChatDraft,
+    newChatDraftHasContent,
     setShowNewChatModal,
     isHistoryOpen,
     openInboxHistory,
@@ -1205,9 +1226,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
   const readerCovered =
     mobileInboxShown || showNewChatModal || isChildReaderOpen;
-  useEffect(() => {
-    if (isMobile) setMobileInboxOpen(!activeChat);
-  }, [activeChat, isMobile, setMobileInboxOpen]);
+  useLayoutEffect(() => {
+    if (isMobile) setMobileInboxOpen(!activeChat && !showNewChatModal);
+  }, [activeChat, isMobile, showNewChatModal, setMobileInboxOpen]);
   const closeMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!activeChat && activeSessionId && !importedSessionId)
@@ -1226,6 +1247,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
     setMobileInboxOpen,
   ]);
+  const openMobileInboxHistory = useCallback(() => {
+    closeMobileInbox();
+    openInboxHistory();
+  }, [closeMobileInbox, openInboxHistory]);
   const toggleMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!isPaneOpen) {
@@ -1307,6 +1332,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
     activeSessionId,
     conversationConnection ?? apiBase,
+    activeOrchestrationSession,
   );
   const backgroundTasksLimited = useChatBackgroundTasksLimited(
     activeSessionId,
@@ -1433,26 +1459,34 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       prefersReducedMotion()
     )
       return;
-    const incoming = mobileInboxShown
-      ? workspaceRowRef.current?.querySelector<HTMLElement>('.mobile-inbox')
-      : readerRef.current;
-    if (!incoming?.animate) return;
-    const animation = incoming.animate(
-      [
+    let animation: Animation | undefined;
+    const frame = requestAnimationFrame(() => {
+      const incoming = mobileInboxShown
+        ? workspaceRowRef.current?.querySelector<HTMLElement>('.mobile-inbox')
+        : readerRef.current?.querySelector<HTMLElement>(
+            '.child-chat-pane, .chat-dock__conversation-surface',
+          );
+      if (!incoming?.animate) return;
+      animation = incoming.animate(
+        [
+          {
+            opacity: 0,
+            translate: mobileInboxShown
+              ? 'calc(-1 * var(--k-space-2)) 0'
+              : 'var(--k-space-2) 0',
+          },
+          { opacity: 1, translate: '0 0' },
+        ],
         {
-          opacity: 0,
-          translate: mobileInboxShown
-            ? 'calc(-1 * var(--k-space-2)) 0'
-            : 'var(--k-space-2) 0',
+          duration: motionTokenMs(getComputedStyle(incoming), '--motion-fast'),
+          easing: 'ease-out',
         },
-        { opacity: 1, translate: '0 0' },
-      ],
-      {
-        duration: motionTokenMs(getComputedStyle(incoming), '--motion-fast'),
-        easing: 'ease-out',
-      },
-    );
-    return () => animation.cancel();
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      animation?.cancel();
+    };
   }, [
     isMobile,
     isPaneOpen,
@@ -1633,20 +1667,28 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // A plain New chat (the header, Cmd+T, the inbox, the palette) while a
   // draft is open keeps that draft rather than wiping what it holds: it is
   // shown and its text box focused. A request carrying something (a prompt,
-  // files, choices, a hand-off, a Task) still replaces it.
+  // files, choices, a hand-off, a Task) still replaces it, except one that
+  // asks to fill only an empty draft (`fillOnlyIfEmpty`): this pane's own
+  // draft, text and attachments both, decides, and a draft with anything in
+  // it is kept as a plain New chat keeps it.
   const requestNewChat = useCallback(
     (intent?: NewChatIntent) => {
       // Asked for, it is an ordinary draft now, whoever opened it.
       restingDraft.current = false;
       cancelReaderOpen();
       setMobileInboxOpen(false);
-      if (newChatDraftOpen.current && !newChatIntentCarriesPayload(intent)) {
+      if (
+        newChatDraftOpen.current &&
+        (!newChatIntentCarriesPayload(intent) ||
+          (intent?.fillOnlyIfEmpty && newChatDraftHasContent()))
+      ) {
         revealDockForDraft();
         requestAnimationFrame(() =>
           conversationSurfaceRef.current
             ?.querySelector<HTMLTextAreaElement>('.new-chat-modal textarea')
             ?.focus(),
         );
+        intent?.onDraftKept?.();
         return;
       }
       setShowNewChatModal(true, intent);
@@ -1654,6 +1696,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     [
       revealDockForDraft,
       setShowNewChatModal,
+      newChatDraftHasContent,
       cancelReaderOpen,
       setMobileInboxOpen,
     ],
@@ -1958,12 +2001,35 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     if (chatInput.sendBlockedReason) return;
     setPendingGoalSend(null);
-    if (chatInput.input !== pendingGoalSend.prompt) return;
-    void chatInput.handleSend(
-      pendingGoalSend.prompt,
-      pendingGoalSend.attachments,
-      { ambientContext: pendingGoalSend.ambientContext },
-    );
+    // This pending send's own callback, taken with it: it answers for this send
+    // and no other.
+    const bound = boundSend.take(pendingGoalSend);
+    if (chatInput.input !== pendingGoalSend.prompt) {
+      // The composer no longer holds the held message: nothing is sent.
+      bound?.('refused');
+      return;
+    }
+    const send = (onAdmission: (status: FirstSendAdmission) => void) =>
+      new Promise<boolean>((resolve) => {
+        void chatInput
+          .handleSend(pendingGoalSend.prompt, pendingGoalSend.attachments, {
+            ambientContext: pendingGoalSend.ambientContext,
+            // Only a send Station admitted records the default: a refusal before
+            // the start, a message kept for a lookup, or an answer that never
+            // came, does not.
+            ...(bound ? { onAdmission, onSent: resolve } : {}),
+          })
+          // A send that never reached the server (nothing to send, an
+          // attachment that did not upload) was not admitted.
+          .finally(() => resolve(false));
+      });
+    if (bound) void sendBoundFirstMessage(send, bound);
+    else
+      void chatInput.handleSend(
+        pendingGoalSend.prompt,
+        pendingGoalSend.attachments,
+        { ambientContext: pendingGoalSend.ambientContext },
+      );
   }, [
     activeSessionId,
     activeSessionForHook?.id,
@@ -1976,6 +2042,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     chatInput.selectAttachmentFiles,
     chatInput.attachmentStages,
     chatInput.attachmentError,
+    boundSend,
   ]);
 
   // The enriched catalog row for the chat the dock is showing, resolved once
@@ -2114,7 +2181,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // coarse clock): named on the inbox toggle while the inbox is hidden, and
   // handed to a host that folds the inbox (the Coding edge's tooltip).
   const onInboxNeedsYouChange = props.onInboxNeedsYouChange;
-  const inboxClock = useCoarseNow();
+  const showWorkspaceControls =
+    workspaceShown ||
+    Boolean(activeChat || importedSessionId || showNewChatModal);
+  const inboxClock = useCoarseNow(undefined, {
+    enabled:
+      showWorkspaceControls || Boolean(activeSession || onInboxNeedsYouChange),
+  });
   const inboxNeedsYou = useInboxNeedsYouCount(taskItems, inboxClock, workFacts);
   const inboxWorking = useInboxWorkingCount(taskItems, inboxClock, workFacts);
   useEffect(() => {
@@ -3213,7 +3286,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       if (!dockAcceptsNewChatIntent(intent, hasImmutableProjectScope)) return;
       // Tell the sender a dock took it, so it may hand its draft over.
       event.preventDefault();
-      requestNewChat(intent);
+      // A start held for a sign-in is bound to what the person signed in to:
+      // this dock starts it only on that same Station, else it keeps the draft.
+      requestNewChat(
+        admitBoundNewChatIntent(
+          intent,
+          requestAuthority ? stationIdentityKey(requestAuthority) : undefined,
+        ),
+      );
     };
     // station#1297: `HomeView.continueWork` / `ProjectSidebar` request focus
     // from outside the ChatDock subtree. The request used to carry only
@@ -3234,12 +3314,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         messageId,
         threadId,
       } = detail;
-      // The message list consumes this stable runtime anchor once its bounded
-      // transcript window arrives.  It is intentionally a hash (not routing
-      // state): a message selection does not change the conversation identity.
-      if (messageId) {
-        window.location.hash = `station-message=${encodeURIComponent(messageId)}`;
-      }
       const focusedSession = sessionId
         ? allSessions.find((session) => session.id === sessionId)
         : undefined;
@@ -3271,6 +3345,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           focusSessionInPane,
         )
       ) {
+        if (messageId) revealChatMessage(messageId);
         return;
       }
       if (conversationId && agentSlug) {
@@ -3284,6 +3359,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             conversationUpdatedAt,
           ),
         ).then((opened) => {
+          if (
+            opened === true &&
+            messageId &&
+            navigationStore.getSnapshot().activeChat === conversationId
+          )
+            revealChatMessage(messageId);
           if (opened === 'unavailable') {
             showInboxOpenFailure(
               'Could not open this conversation. Try again.',
@@ -3308,7 +3389,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         });
         return;
       }
-      if (threadId) openImportedSessionInPane(threadId);
+      if (threadId) {
+        openImportedSessionInPane(threadId);
+        if (messageId) revealChatMessage(messageId);
+      }
     };
     const unregisterOpenChatsNavigation = openChatsStore.registerNavigation({
       focus: focusChat,
@@ -3320,7 +3404,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       focusRemote: ({ sourceInstanceId }) => {
         collapseDockForNavigation();
         navigate(
-          `/connections?environment=${encodeURIComponent(sourceInstanceId)}`,
+          `${COMPUTERS_PATH}?environment=${encodeURIComponent(sourceInstanceId)}`,
         );
       },
     });
@@ -3346,6 +3430,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     agentsLoaded,
     showSurface,
     requestNewChat,
+    requestAuthority,
   ]);
 
   const beginColdReaderOpen = useCallback(() => {
@@ -3394,8 +3479,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // #5592: an open chat pane with no chat in it shows the New chat draft,
   // ready to type, instead of an empty "No chat open" card. Nothing is
   // created until the draft is sent. Only when nothing is on its way in: a
-  // chat the URL names, one opening, a child reader, the phone inbox, or a
-  // recovery prompt each keep the pane.
+  // chat the URL names, a session it names (opening the draft clears the
+  // reader that session is about to take), one opening, a child reader, the
+  // phone inbox, or a recovery prompt each keep the pane.
   // Agents exist to start one with; with none the card says so instead.
   const hasAgents = agentsLoaded && agents.length > 0;
   // The desktop dock only: a phone shows the Chats list or a full-height
@@ -3411,6 +3497,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !activeSession &&
     openingChat === null &&
     !workingParentPending &&
+    !readerIntentPending &&
     !isChildReaderOpen &&
     !isHistoryOpen &&
     hasAgents;
@@ -3652,6 +3739,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // would let a second entry point close a sheet it never opened. The pane
   // branch is the same either way — revealing a tab that is already there is
   // a reveal.
+  const closeBackgroundTasks = useCallback(
+    () => setIsBackgroundTasksOpen(false),
+    [setIsBackgroundTasksOpen],
+  );
   const showBackgroundTasks = useCallback(() => {
     if (backgroundTasksOpensPane) {
       showSurface('workspace-agents');
@@ -4283,6 +4374,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
   };
 
+  const messageActionsRef = useRef({ openForkDraft, resendFromMessage });
+  useLayoutEffect(() => {
+    messageActionsRef.current = { openForkDraft, resendFromMessage };
+  });
+  const handleForkFromTurn = useCallback((source: ForkTurnSource) => {
+    void messageActionsRef.current.openForkDraft(source);
+  }, []);
+  const handleResendFromMessage = useCallback(
+    (request: MessageResendRequest) => {
+      void messageActionsRef.current.resendFromMessage(request);
+    },
+    [],
+  );
+
   const parentRequestScope =
     conversationConnection?.requestScope ?? requestAuthority;
   const canInstructChild =
@@ -4795,10 +4900,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // #3309: the tab strip's controls fold into the header — one
                     // chrome bar. A selected conversation keeps its controls on collapse.
                     workspaceControls={
-                      workspaceShown ||
-                      activeChat ||
-                      importedSessionId ||
-                      showNewChatModal
+                      showWorkspaceControls
                         ? {
                             // Whether to OFFER the panel is the same question as
                             // whether it mounts, so it reads the same predicate
@@ -4867,10 +4969,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : (importedSessionId ?? activeSessionId),
                             triggerRef: inboxTriggerRef,
                             onClose: closeMobileInbox,
-                            onOpenHistory: () => {
-                              closeMobileInbox();
-                              openInboxHistory();
-                            },
+                            onOpenHistory: openMobileInboxHistory,
                             onFocusChat: focusSessionInPane,
                             onOpenConversation:
                               openSelectedConversationInScopedPane,
@@ -5015,6 +5114,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startSelection: newChatSelection,
                                   handoff: newChatHandoff,
                                   selectionInvalid: newChatSelectionInvalid,
+                                  startBinding: newChatBinding,
+                                  startBindingInvalid: newChatBindingInvalid,
+                                  onBoundStart: newChatBoundStart,
+                                  startRefusal: newChatStartRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,
@@ -5086,6 +5189,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         expectedDefinitionFingerprint,
                                         executionOnCurrentStation,
                                       );
+                                    // A start held for a sign-in: the first send carries the
+                                    // account (and namespace) that was signed in to, and the
+                                    // runtime refuses it if its own selection differs.
+                                    const boundVerdict = newChatBinding
+                                      ? takeNewChatBoundStart()
+                                      : undefined;
+                                    if (sessionId && newChatBinding)
+                                      updateChat(sessionId, {
+                                        expectedCredential: {
+                                          profileRef: null,
+                                          ...(newChatBinding.namespace
+                                            ? {
+                                                namespace:
+                                                  newChatBinding.namespace,
+                                              }
+                                            : {}),
+                                        },
+                                      });
                                     if (
                                       sessionId &&
                                       ambientContext?.includes(
@@ -5127,6 +5248,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         authority: requestAuthority,
                                         ambientContext,
                                         files,
+                                        ...(boundVerdict
+                                          ? { onBoundSend: boundVerdict }
+                                          : {}),
                                       });
                                     } else if (sessionId && files) {
                                       // Nothing to send yet (context or a visual skill): the files
@@ -5138,6 +5262,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         files,
                                       });
                                     }
+                                    // No first send was scheduled for a bound start: it
+                                    // cannot be admitted, so it records nothing.
+                                    if (
+                                      boundVerdict &&
+                                      !(
+                                        sessionId &&
+                                        ((newChatStartWithDefault &&
+                                          newChatInitialPrompt?.trim()) ||
+                                          (sendInitialMessage &&
+                                            initialMessage?.trim()))
+                                      )
+                                    )
+                                      boundVerdict('refused');
                                     if (!sessionId)
                                       throw new Error(
                                         'The chat could not be opened. Check the selected Agent and try again.',
@@ -5399,7 +5536,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     conversationCanMutate &&
                                     !stagedAgentChange.previewChecking &&
                                     !stagedAgentChange.pending
-                                      ? conversationBoundaryDialogs.openExecutionHandoff
+                                      ? (model) => {
+                                          const textarea =
+                                            chatInput.textareaRef.current;
+                                          conversationBoundaryDialogs.openExecutionHandoff(
+                                            model,
+                                            textarea === document.activeElement
+                                              ? textarea
+                                              : null,
+                                          );
+                                        }
                                       : undefined
                                   }
                                   modelsLoading={modelsLoading}
@@ -5430,10 +5576,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     stagedAgentChange.previewChecking ||
                                     stagedAgentChange.pending
                                       ? undefined
-                                      : () =>
+                                      : () => {
+                                          const textarea =
+                                            chatInput.textareaRef.current;
                                           openConversationHandoff(
-                                            composerAgentTriggerRef.current,
-                                          )
+                                            textarea === document.activeElement
+                                              ? textarea
+                                              : composerAgentTriggerRef.current,
+                                          );
+                                        }
                                   }
                                   agentHandoffTriggerRef={
                                     composerAgentTriggerRef
@@ -5452,16 +5603,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   }
                                   onForkFromTurn={
                                     hostConversation
-                                      ? (source) => {
-                                          void openForkDraft(source);
-                                        }
+                                      ? handleForkFromTurn
                                       : undefined
                                   }
                                   onResendFromMessage={
                                     hostConversation
-                                      ? (request) => {
-                                          void resendFromMessage(request);
-                                        }
+                                      ? handleResendFromMessage
                                       : undefined
                                   }
                                   onOpenBackgroundTasks={showBackgroundTasks}
@@ -5530,33 +5677,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             </ChatPaneFileDropBoundary>
 
             {isBackgroundTasksOpen && activeSessionId && (
+              // The Agents pane itself, in the shared phone sheet.
               <LazyBoundary
-                load={loadBackgroundTasksSheet}
+                load={loadAgentsSheet}
                 componentProps={{
-                  chatThreadId: activeSessionId,
-                  apiBase: conversationConnection?.targetApiBase ?? apiBase,
-                  station: conversationConnection,
-                  anchorRef: backgroundTasksTriggerRef,
+                  station: conversationConnection ?? undefined,
                   returnFocusTarget: backgroundTasksTriggerRef.current,
-                  onOpenTranscript: (threadId, title) => {
-                    setIsBackgroundTasksOpen(false);
-                    childChatController.current?.open({
-                      title: title ?? 'Delegate',
-                      threadId,
-                      connection: {
-                        apiBase:
-                          conversationConnection?.targetApiBase ?? apiBase,
-                        requestScope: conversationConnection
-                          ? {
-                              ...conversationConnection.requestScope,
-                              isCurrent: conversationConnection.isCurrent,
-                            }
-                          : requestAuthority,
-                        station: conversationConnection ?? undefined,
-                      },
-                    });
-                  },
-                  onClose: () => setIsBackgroundTasksOpen(false),
+                  onClose: closeBackgroundTasks,
                 }}
                 pending={null}
               />
@@ -5761,6 +5888,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             activeSession.conversationOpenPending ? (
               <LazyBoundary
                 load={loadConversationOpenRevalidator}
+                shareAcrossMounts
                 componentProps={{
                   sessionId: activeSession.id,
                   conversationId: activeSession.conversationId,

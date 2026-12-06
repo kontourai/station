@@ -5,7 +5,7 @@ every internal launcher variable, test seam, or dependency's environment options
 Feature-specific settings are linked below. Set server variables before starting
 the process; a shell change does not reconfigure an already running service.
 
-> **Model providers are mostly not env vars.** Ollama and OpenAI-compatible endpoints are configured in the **Connections** UI, not through environment variables — see the [Connections Guide](../guides/connections.md). The AWS variables below apply **only when you run AWS Bedrock**; a local Ollama setup needs none of them.
+> **Model providers are mostly not env vars.** Ollama and OpenAI-compatible endpoints are configured in **Customize › Providers**, not through environment variables — see the [Connections Guide](../guides/connections.md). The AWS variables below apply **only when you run AWS Bedrock**; a local Ollama setup needs none of them.
 
 ## Server
 
@@ -26,6 +26,7 @@ for defaults, platform support and refusal behavior, including
 `STATION_WORKLOAD_PRESSURE_PERCENT`, the share of a scope's memory limit at
 which Station reports it near the limit. The two memory budgets
 override the matching saved Station setting.
+`STATION_WORKLOAD_IDLE_RECYCLE_MIB` also applies to [best-effort macOS recycling](config.md#idle-engine-memory-recycling).
 
 | Variable | Default | Description | Source |
 |----------|---------|-------------|--------|

@@ -47,6 +47,19 @@ vi.mock('../../../components/home/HomeStartComposer', () => ({
     <form aria-label="Start work" data-compact={String(Boolean(compact))} />
   ),
 }));
+// What Station found on first run has its own tests (`FoundEngines.test.tsx`);
+// Home only decides where it stands, and reads nothing from the server here.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({
+    rows: [],
+    hostName: 'this computer',
+    loading: false,
+    error: false,
+    refetch: () => undefined,
+    lede: undefined,
+  }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
 vi.mock('../../../hooks/useProjectNames', () => ({
   useProjectNames: () => new Map(),
 }));
@@ -57,6 +70,21 @@ vi.mock('../../../hooks/useProjectIcons', () => ({
 // is the pinned entry whose place Home decides.
 vi.mock('../../../components/home/HomeCoordinatorCard', () => ({
   HomeCoordinatorCard: () => <section aria-label="Coordinator pin" />,
+}));
+
+// What Station found owns its own tests (`FoundEngines.test.tsx`); it reads
+// the engine connections and the system status, which this file does not
+// mount. Here it is the block a first visit puts where the action cards go.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({ lede: undefined }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
+// The card slot owns its own tests (`HomeCardSlot.routes.test.tsx`); here it
+// is the one card whose place under the composer Home decides.
+vi.mock('../../../components/home/HomeCardSlot', () => ({
+  HomeCardSlot: ({ fresh }: { fresh: boolean }) => (
+    <section aria-label="Home card" data-fresh={String(fresh)} />
+  ),
 }));
 
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
@@ -753,5 +781,42 @@ describe('HomeSurface coordinator pin (#3628)', () => {
     expect(
       actions.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+describe('HomeSurface card slot', () => {
+  beforeEach(() => localStorage.clear());
+
+  test('a first visit puts the one card after what Station found', () => {
+    renderHome({ firstSession: true, projects: [], workItems: [] });
+    const found = screen.getByRole('region', { name: 'What Station found' });
+    const card = screen.getByRole('region', { name: 'Home card' });
+    expect(card.getAttribute('data-fresh')).toBe('true');
+    expect(
+      found.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
+      1,
+    );
+  });
+
+  test('a page with work puts the one card right under the composer, not as a first visit', () => {
+    renderHome({
+      firstSession: false,
+      workItems: [item('a', 'Wire the verbs', 'Station', 2)],
+    });
+    const composer = screen.getByRole('form', { name: 'Start work' });
+    const card = screen.getByRole('region', { name: 'Home card' });
+    const recent = screen.getByText('Wire the verbs');
+    expect(card.getAttribute('data-fresh')).toBe('false');
+    expect(
+      composer.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      card.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
+      1,
+    );
   });
 });

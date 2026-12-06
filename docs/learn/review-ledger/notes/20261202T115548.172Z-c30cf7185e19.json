@@ -1,0 +1,7 @@
+{
+  "revision": "f218ebb4574e57f178de989fccb04540ee973dbc",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Scoped delta review at f218ebb4574e57f178de989fccb04540ee973dbc against origin/main: inspected ChatDock's cancellable requestAnimationFrame and painted parent/late-child target selection, the complete modified parent mobile motion case and child notification-message fixture cases, and unchanged product-bucket entries in tests/e2e-manifest.mjs. The matrix remains a representative browser-assertion map, not complete coverage: mobile-chat-composer now measures signed painted displacement and checks the retained draft before refilling; child-transcript-chat adds normal/reduced-motion handoff and retained-parent-composer checks without changing its reader/breadcrumb/legacy-URL ownership. Reused the accepted exact-revision independent production-build baseline and fresh restored receipts (parent 2 PASS plus child 2 PASS each); the independent reduced-motion guard fault produced the two intended assertion failures. Inspected the separate settled twelve-screen diagnostic and its fixture/provenance limits. No new tests ran in this documentation review; no live provider, physical device, native shell, full-suite or release qualification is inferred. Existing prose is accurate for this delta.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

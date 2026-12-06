@@ -62,9 +62,50 @@ describe('header utils', () => {
       section: 'Settings',
       sectionRoot: { type: 'settings' },
     });
+    // Connections' parts are Customize items now.
     expect(getHeaderBreadcrumb({ type: 'connections-tools' })).toEqual({
-      section: 'Connections',
-      sectionRoot: { type: 'connections' },
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+      item: { label: 'Tools' },
+    });
+    expect(getHeaderBreadcrumb({ type: 'customize' })).toEqual({
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+    });
+    // A Customize item names itself after "Customize"; a page under its list
+    // links back to the list, and Add engine names itself last.
+    expect(getHeaderBreadcrumb({ type: 'connections-engines' })).toEqual({
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+      item: { label: 'Engines' },
+    });
+    expect(
+      getHeaderBreadcrumb({ type: 'connections-engine-edit', id: 'codex' }),
+    ).toEqual({
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+      item: { label: 'Engines', view: { type: 'connections-engines' } },
+    });
+    expect(
+      getHeaderBreadcrumb({ type: 'connections-engine-edit', id: 'new' }),
+    ).toEqual({
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+      item: { label: 'Engines', view: { type: 'connections-engines' } },
+      leaf: 'Add an engine',
+    });
+    expect(
+      getHeaderBreadcrumb({ type: 'connections-engine-new', providerId: 'x' }),
+    ).toEqual({
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+      item: { label: 'Engines', view: { type: 'connections-engines' } },
+      leaf: 'Add an engine',
+    });
+    // Computers is not a Customize item.
+    expect(getHeaderBreadcrumb({ type: 'connections-computers' })).toEqual({
+      section: 'Computers',
+      sectionRoot: { type: 'connections-computers' },
     });
   });
 });

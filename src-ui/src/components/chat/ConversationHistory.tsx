@@ -6,6 +6,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useSessionManagementMenu } from '../../hooks/useSessionManagementMenu';
 import { useSessionManagementViewModel } from '../../hooks/useSessionManagementViewModel';
+import { Button } from '../Button';
 import { workGroupLabelText } from '../inbox-row/work-group-label';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SessionConversationItem } from '../session/SessionConversationItem';
@@ -211,13 +212,12 @@ export function ConversationHistory({
             variant="compact"
             label="No chats yet"
             action={
-              <button
-                type="button"
-                className="conversation-history__load-more"
+              <Button
+                className="conversation-history__load-more tap-target"
                 onClick={onClose}
               >
                 Start a chat
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -273,22 +273,20 @@ export function ConversationHistory({
             <p className="conversation-history__pagination-status" role="alert">
               Could not load older messages. Try again.
             </p>
-            <button
-              type="button"
-              className="conversation-history__load-more"
+            <Button
+              className="conversation-history__load-more tap-target"
               onClick={() => void loadMore()}
             >
               Retry
-            </button>
+            </Button>
           </>
         ) : hasMore ? (
-          <button
-            type="button"
-            className="conversation-history__load-more"
+          <Button
+            className="conversation-history__load-more tap-target"
             onClick={() => void loadMore()}
           >
             Load more
-          </button>
+          </Button>
         ) : visibleConversations.length > 0 ? (
           <p className="conversation-history__pagination-status">
             No more messages

@@ -27,6 +27,31 @@ owning primitive when it needs shared behavior; keep Station-specific routing,
 history and viewport integration at the Station boundary. See [theming](theming.md)
 for the actual token cascade and channel overrides.
 
+### Stylesheet loading ownership
+
+[Header](../../src-ui/src/components/header/Header.tsx) loads
+[control-surfaces.css](../../src-ui/src/components/control-surfaces.css) for
+shared shell controls, Station menus, composer controls, transcript actions,
+Inbox Details and Snooze popovers, and coarse-pointer touch targets. Non-chat
+dock regions need these styles before a conversation opens. Control families
+keep their base rules, variants, states and responsive overrides together in
+original source order; moving only a media override ahead of its deferred base
+can remove phone touch floors when the base loads. The six shared responsive
+conditions remain counted against the existing aggregate ceiling.
+[chat.css](../../src-ui/src/components/chat/chat.css) retains transcript content,
+message Details, tool and source-quote styling; do not import it into the eager
+Header just to style shared controls.
+Conversation consumers import both sheets explicitly. Browser fixtures that
+mount these consumers must compose the same owners, while cold non-chat
+fixtures must work before conversation styles load. The
+[cold-region browser test](../../src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx)
+checks touch-target size and geometry across that late load; it does not prove
+full-application navigation or physical-device behavior.
+The [cold Inbox browser test](../../src-ui/src/__tests__/inbox-swipe.browser.test.tsx)
+loads eager sheets before component styles and checks opaque popovers and stable
+Details geometry after conversation styles arrive. Preserve cascade order when
+composing fixtures: identical rules alone do not establish identical layout.
+
 ## Dialogs and sheets
 
 Use `Dialog` for standard Station dialog chrome: labelled title, close action,
@@ -34,6 +59,11 @@ scrollable body and footer. It composes `ResponsiveDialogSurface`. Use the lower
 level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
+
+The `Dialog` body is a keyboard stop only while its content overflows it, so a
+short confirmation tabs through its own controls and a long body can still be
+scrolled from the keyboard. It follows the content as it changes, including a
+child that grows by its own state while the capped box keeps its size.
 
 `ResponsiveDialogSurface` currently owns:
 
@@ -47,11 +77,19 @@ by themselves produce a complete visual dialog.
 - the `responsive-surface-overlay` and `responsive-surface-panel` markers, and
   `data-sheet` on the overlay while it presents as a phone sheet (the
   `useIsMobile` query), so a consumer styles its sheet without a page-local
-  media query;
+  media query. A consumer that wants the plain bottom sheet adds
+  `responsive-sheet` to its overlay class (`index.css`): docked to the bottom
+  edge, edge to edge inside the side safe areas, with a rounded top. It keeps
+  its own scrim, height cap, border, bottom safe-area inset and content, and
+  does not restate the geometry;
 - an overlay context, linked to the surface it was opened from, so a menu
   inside it can take a layer above it (see [Action rows](#action-rows)).
-- the phone-sheet drag handle, behind the Sheet gestures device preview
-  (see [Sheet drag handle](#sheet-drag-handle)).
+- the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).
+
+Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
+press leaves the draft textarea focused, the surface opens without moving focus
+and Escape dismisses it from the draft. A keyboard-focused trigger opens the
+modal surface with its usual focus management.
 
 A consumer may keep its content mounted with `open={false}` to preserve a
 pending decision. The closed surface is hidden, is not a `dialog` (no role, no
@@ -94,7 +132,7 @@ its sheet together. Desktop keeps the feature's inline card.
 
 ### Sheet drag handle
 
-With the Sheet gestures developer preview on, a phone-width surface renders a
+A phone-width surface renders a
 drag handle centred over its panel's top edge
 ([`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts),
 snap math in [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)). It
@@ -379,19 +417,18 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and the connected Station's name in
-every state. The app wordmark wraps away whole before the Station name yields
-space, and the home logo stays. The Station name can then ellipsize to keep
-the toolbar's controls inside the side gutters. Holding the Station chip
-reveals the full name. The notification badge shows `9+` above nine, and the
+On a phone the Station chip shows its dot and a chevron in every state; its
+accessible name carries the Station's name and any state word. The app wordmark
+wraps away whole before the chip yields space, and the home logo stays.
+Holding the Station chip reveals the full name. The notification badge shows `9+` above nine, and the
 button's accessible name states the exact count.
 
 [`toolbar-reachability`](../../tests/toolbar-reachability.spec.ts) checks
 each visible control's center and the right gutter with a long Station name
 and the capped badge, including widths on either side of the tight-gap rule.
 
-Shared tooltips use Station's 12px label size. Secondary metadata such as
-message timestamps may use 11px.
+Shared tooltips use the 12px meta size (`--st-meta`), which Compact density
+keeps. Secondary metadata such as message timestamps may use 11px.
 
 ### Action rows
 
@@ -409,7 +446,8 @@ destination after an action disappears.
 Write a row with [`ActionRow`](../../src-ui/src/components/ActionRow.tsx). It
 takes a `primary` action, a `secondary` action and `overflow` items, so there
 is no slot for a third labelled button. `overflowLabel` names the `⋯` trigger
-and its menu. An overflow item marked `tone: 'danger'` is painted as
+and its menu. A page's own steps (Add provider, Add engine) pass `primaryFirst`, which
+puts the primary action before the secondary one. An overflow item marked `tone: 'danger'` is painted as
 destructive and moved last, behind a separator. An item with `checked` is a
 toggle row (`menuitemcheckbox`); adding `exclusive` makes it one of a set
 (`menuitemradio`), such as a merge method. `separatorBefore` draws a separator
@@ -536,7 +574,7 @@ Android device.
 
 ### Chat list swipe actions
 
-The Sheet gestures device preview also enables a left swipe on touch inbox rows
+The Swipe actions device preview enables a left swipe on touch inbox rows
 in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the
 controls. Snooze opens the time choices; Mark done offers Undo. A right swipe closes the

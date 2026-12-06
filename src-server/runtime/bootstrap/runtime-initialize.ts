@@ -59,6 +59,7 @@ import {
   registerSkillRegistryProvider,
 } from '../../providers/registries/registry.js';
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
 import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
@@ -198,8 +199,6 @@ export interface InitializeRuntimeDeps {
   resolveProjectToolServers?: (
     input: import('@kontourai/station-contracts/provider').ProviderSessionStartInput,
   ) => Promise<readonly string[]>;
-  /** `station-orchestration-instructions` Feature Preview, read per Session start. */
-  stationInstructionsEnabled?: () => boolean;
   /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
@@ -422,6 +421,9 @@ export function initializeRuntimeBackgroundTasks(
       const registry = await loadOrCreateAgentRegistry(configLoader as any);
       return new Set(registry.engineConnections.map(({ id }) => String(id)));
     },
+    loadACPSwitchOn: async () =>
+      (await configLoader.loadAppConfig()).agentConnections?.acp?.enabled !==
+      false,
     acpBridge,
     logger,
     onReady: onACPConnectionsReady,
@@ -682,7 +684,6 @@ export async function initializeRuntime(
   const resolveSessionAgent = createSessionAgentResolver({
     validateProjectTools: deps.validateProjectTools,
     resolveProjectToolServers: deps.resolveProjectToolServers,
-    stationInstructionsEnabled: deps.stationInstructionsEnabled,
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,
@@ -876,6 +877,13 @@ export async function initializeRuntime(
       configLoader.getProjectHomeDir(),
       storageAdapter,
     ),
+    readProjectParallelWriterPolicy: async (slug) => {
+      const policies = (await configLoader.loadAppConfig())
+        .projectParallelWriterPolicies;
+      return policies && Object.hasOwn(policies, slug)
+        ? policies[slug]
+        : undefined;
+    },
     // #2144 slice 2. Loaded per call, not captured: the operator's edit to
     // this Station's default applies to the next chat, not the next restart.
     resolveStationDefaultWorkspaceIsolation: async () =>
@@ -933,6 +941,15 @@ export async function initializeRuntime(
     // `resolveSessionAgent` above, applies to every provider — not gated by
     // `sessionDeliveryChannels`/`ENGINE_CAPABILITY_MATRICES`.
     loadAgentExecutionConfig: composeAgentExecutionConfigLoader(configLoader),
+    // What a session on an engine connection would be given, from the same
+    // saved settings its environment is built from: the active saved account
+    // (the registry the resolver reads) and, for the default account, the
+    // namespace it runs in. Read per call, never captured.
+    readCredentialSelection: async (connectionId) =>
+      selectCredentialFromSettings(
+        connectionId,
+        (await configLoader.loadAppConfig()).agentConnections?.[connectionId],
+      ),
     monitoringEmitter,
     // archive#4080: the interrupted-turn consumer's ONLY use of this
     // map is the narrow `InterruptedTurnMemoryAdapter` seam — see

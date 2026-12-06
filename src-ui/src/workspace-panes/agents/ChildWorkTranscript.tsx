@@ -7,11 +7,18 @@ import {
   StationHttpError,
   useChildWorkTranscriptTailQuery,
 } from '@kontourai/station-sdk';
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Button } from '../../components/Button';
 import { ChatMessageList } from '../../components/chat/ChatMessageList';
+import {
+  type ChildTranscriptInstructions,
+  withChildInstructions,
+} from '../../components/chat/childInstructionTimeline';
 import { TranscriptToolRecordLive } from '../../components/chat/useObservedRunningToolCalls';
-import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
+import {
+  ConversationConnectionProvider,
+  useOptionalConversationConnection,
+} from '../../components/conversation/ConversationConnectionContext';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import type { ChatSession } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -23,7 +30,9 @@ import './ChildWorkTranscript.css';
  * it from the reporting session's persisted facts; this view names only the
  * session and the child. It opens on the latest messages; older ones load
  * above as the reader scrolls up, as in the main chat. A running child reads
- * only what follows its last message; settlement stops that.
+ * only what follows its last message; settlement stops that. The operator's
+ * instructions to the child (`instructions`) are drawn as their own
+ * messages, placed by `withChildInstructions`, with their delivery state.
  */
 
 /** A reporting child's transcript re-reads at most this often. */
@@ -45,7 +54,10 @@ export function ChildWorkTranscript({
   revision,
   title = 'Subagent',
   engineId,
+  instructions,
 }: {
+  /** What the child's instruction panel publishes; see childInstructionTimeline. */
+  instructions?: ChildTranscriptInstructions;
   title?: string;
   engineId?: string;
   id: string;
@@ -93,7 +105,6 @@ export function ChildWorkTranscript({
     () => pages?.flatMap((page) => page.entries) ?? [],
     [pages],
   );
-  const messages = useMemo(() => childTranscriptMessages(entries), [entries]);
   const {
     hasPreviousPage,
     isFetchingPreviousPage,
@@ -103,6 +114,31 @@ export function ChildWorkTranscript({
     isFetchingNextPage,
     fetchNextPage,
   } = transcript;
+  // Placed once the transcript is read, so they do not jump when it lands.
+  const sent = transcript.isPending ? undefined : instructions?.entries;
+  const messages = useMemo(
+    () =>
+      withChildInstructions(childTranscriptMessages(entries), sent ?? [], {
+        fromStart: !hasPreviousPage,
+      }),
+    [entries, sent, hasPreviousPage],
+  );
+  // Each instruction's delivery, read by its message bubble.
+  const deliveryTarget = useMemo(() => {
+    if (!target || !sent?.length) return target;
+    const delivery = new Map(
+      sent.map((entry) => [entry.clientInputId, entry.delivery]),
+    );
+    return {
+      ...target,
+      record: {
+        ...target.record,
+        readOnly: target.record?.readOnly ?? true,
+        deliveryFor: (message: { clientId?: string }) =>
+          message.clientId ? delivery.get(message.clientId) : undefined,
+      },
+    };
+  }, [target, sent]);
   const engine = parseEngineId(engineId);
   const session: ChatSession = {
     id: JSON.stringify([
@@ -156,27 +192,29 @@ export function ChildWorkTranscript({
           }
         />
       )}
-      {transcript.isSuccess && entries.length === 0 && (
+      {transcript.isSuccess && messages.length === 0 && (
         <Empty label="No messages in this transcript yet." />
       )}
       {/* A settled child's calls are a record: none may read as running
           from the parent chat's live tool record. */}
       <TranscriptToolRecordLive.Provider value={running}>
-        <ChatMessageList
-          activeSession={session}
-          emptyState={null}
-          fontSize={14}
-          showReasoning={false}
-          showToolDetails
-          suppressStreamingRow
-          hasOlderMessages={hasPreviousPage}
-          historyLoading={isFetchingPreviousPage}
-          onLoadOlder={async () => {
-            // A read already in flight would be cancelled by a new one.
-            if (isFetching) return;
-            await fetchPreviousPage({ cancelRefetch: false });
-          }}
-        />
+        <MaybeConnection value={deliveryTarget}>
+          <ChatMessageList
+            activeSession={session}
+            emptyState={null}
+            fontSize={14}
+            showReasoning={false}
+            showToolDetails
+            suppressStreamingRow
+            hasOlderMessages={hasPreviousPage}
+            historyLoading={isFetchingPreviousPage}
+            onLoadOlder={async () => {
+              // A read already in flight would be cancelled by a new one.
+              if (isFetching) return;
+              await fetchPreviousPage({ cancelRefetch: false });
+            }}
+          />
+        </MaybeConnection>
       </TranscriptToolRecordLive.Provider>
       {/* Only from a Station that pages forward from the first message:
           its later messages are read on request, as that Station did. */}
@@ -192,6 +230,18 @@ export function ChildWorkTranscript({
           Show later messages
         </Button>
       )}
+      {/* Station reads instructions from the first one sent, so the ones
+          not read yet are newer than every one on screen. */}
+      {instructions?.later && (
+        <Button
+          size="sm"
+          className="tap-target"
+          pending={instructions.later.loading}
+          onClick={instructions.later.load}
+        >
+          Show later instructions
+        </Button>
+      )}
       {transcript.latestError && (
         <ErrorState
           variant="compact"
@@ -201,5 +251,21 @@ export function ChildWorkTranscript({
         />
       )}
     </section>
+  );
+}
+
+function MaybeConnection({
+  value,
+  children,
+}: {
+  value: ReturnType<typeof useOptionalConversationConnection>;
+  children: ReactNode;
+}) {
+  return value ? (
+    <ConversationConnectionProvider value={value}>
+      {children}
+    </ConversationConnectionProvider>
+  ) : (
+    children
   );
 }

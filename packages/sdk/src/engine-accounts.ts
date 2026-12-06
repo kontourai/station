@@ -7,6 +7,7 @@ const engineAccountsSchema = z
   .object({
     engine: engineAccountEngine,
     activeProfileRef: z.string().nullable(),
+    allowed: z.object({ signIn: z.boolean() }).strict().optional(),
     accounts: z.array(
       z
         .object({
@@ -14,6 +15,22 @@ const engineAccountsSchema = z
           label: z.string(),
           authState,
           login: z.enum(['device-code', 'browser-code', 'unavailable']),
+          terminalSignIn: z.boolean().optional(),
+          signInUnavailable: z
+            .enum(['own-folder', 'connect-through', 'connection-key'])
+            .optional(),
+          signInAllowed: z.boolean().optional(),
+          namespace: z.string().optional(),
+          providerAllowance: z
+            .object({
+              accountKey: z.string().regex(/^[a-f0-9]{64}$/),
+              provider: z.enum(['Anthropic', 'OpenAI']),
+              notice: z.string(),
+              noticeRevision: z.string(),
+              enabled: z.boolean(),
+            })
+            .strict()
+            .optional(),
         })
         .strict(),
     ),
@@ -246,8 +263,31 @@ export type {
   EngineAccountUsage,
 } from '@kontourai/station-contracts/engine-accounts';
 
-function path(id: string, leaf: string, ref: string | null) {
-  return `/api/connections/agent/${encodeURIComponent(id)}/${leaf}${ref === null ? '' : `?profileRef=${encodeURIComponent(ref)}`}`;
+/**
+ * An account read the server answered with an HTTP refusal or failure. The
+ * status survives the read, so a caller can tell "this person may not see
+ * accounts" (401 and 403) from "the service failed".
+ */
+export class EngineAccountRequestError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super('This Station could not complete the account request.');
+    this.name = 'EngineAccountRequestError';
+    this.status = status;
+  }
+}
+
+function path(
+  id: string,
+  leaf: string,
+  ref: string | null,
+  attemptId?: string,
+) {
+  const query = [
+    ...(ref === null ? [] : [`profileRef=${encodeURIComponent(ref)}`]),
+    ...(attemptId ? [`attemptId=${encodeURIComponent(attemptId)}`] : []),
+  ].join('&');
+  return `/api/connections/agent/${encodeURIComponent(id)}/${leaf}${query ? `?${query}` : ''}`;
 }
 async function readData(
   scope: ApiRequestScope,
@@ -258,9 +298,9 @@ async function readData(
     requestScope: scope,
     signal,
   });
+  if (!response.ok) throw new EngineAccountRequestError(response.status);
   const body: unknown = await response.json();
   if (
-    !response.ok ||
     !body ||
     typeof body !== 'object' ||
     !('success' in body) ||
@@ -284,20 +324,56 @@ const queryPolicy = {
   retry: false,
   refetchOnWindowFocus: false,
 } as const;
+/**
+ * Read an engine's accounts now, with no cache: the answer a caller acts on at
+ * one moment (a start that is about to be sent), not the one a screen shows.
+ */
+export async function fetchEngineAccounts(
+  id: string,
+  scope: ApiRequestScope,
+  signal?: AbortSignal,
+) {
+  return engineAccountsSchema.parse(
+    // Asks for the sign-in fields; an older Station ignores the query and
+    // answers the shape it always did.
+    await readData(
+      scope,
+      `${path(id, 'accounts', null)}?fields=sign-in`,
+      signal,
+    ),
+  );
+}
+/** The accounts read as query options, so a hook can run several at once. */
+export function engineAccountsQueryOptions(
+  id: string,
+  scope: ApiRequestScope,
+  enabled: boolean,
+  options: {
+    /**
+     * A name for this reader's own read: it shares no cache entry with any
+     * other, so a successful result is always a read that completed after
+     * this reader started, never one another view cached earlier.
+     */
+    own?: string;
+  } = {},
+) {
+  return {
+    queryKey: options.own
+      ? [...key(scope, id, 'accounts', null), options.own]
+      : key(scope, id, 'accounts', null),
+    queryFn: async ({ signal }: { signal?: AbortSignal }) =>
+      fetchEngineAccounts(id, scope, signal),
+    enabled,
+    ...queryPolicy,
+  };
+}
 export function useEngineAccountsQuery(
   id: string,
   scope: ApiRequestScope,
   enabled: boolean,
+  options: { own?: string } = {},
 ) {
-  return useQuery({
-    queryKey: key(scope, id, 'accounts', null),
-    queryFn: async ({ signal }) =>
-      engineAccountsSchema.parse(
-        await readData(scope, path(id, 'accounts', null), signal),
-      ),
-    enabled,
-    ...queryPolicy,
-  });
+  return useQuery(engineAccountsQueryOptions(id, scope, enabled, options));
 }
 export function useEngineAccountUsageQuery(
   id: string,
@@ -349,23 +425,92 @@ export function useEngineAccountLoginQuery(
         : false,
   });
 }
-export function useEngineAccountLoginMutation(
+const LIVE_PHASES = [
+  'starting',
+  'awaiting-code',
+  'awaiting-approval',
+  'verifying',
+];
+/**
+ * Whose a login is, as the server answers a read that names an attempt:
+ * `yours` (the attempt this caller sent), `other` (a sign-in somebody else
+ * started is running on that account: shown as running, never adopted) or
+ * `none`. A server that predates attempt ids says nothing, which reads as none.
+ */
+type EngineAccountAttemptOwner = 'yours' | 'other' | 'none';
+interface EngineAccountAttempt {
+  login: z.infer<typeof engineAccountLoginSchema> | null;
+  attempt: EngineAccountAttemptOwner;
+}
+function readAttempt(data: unknown): EngineAccountAttempt {
+  if (!data || typeof data !== 'object' || !('login' in data))
+    throw new Error('Sign-in status is unavailable.');
+  const attempt =
+    'attempt' in data &&
+    (data.attempt === 'yours' ||
+      data.attempt === 'other' ||
+      data.attempt === 'none')
+      ? data.attempt
+      : 'none';
+  return {
+    login:
+      data.login === null ? null : engineAccountLoginSchema.parse(data.login),
+    attempt,
+  };
+}
+/**
+ * One attempt's own sign-in, by the id its sheet sent. The status of a login on
+ * the account that is not this attempt's is reported as `other`, not as the
+ * attempt's own.
+ */
+export function useEngineAccountAttemptQuery(
   id: string,
-  ref: string | null,
   scope: ApiRequestScope,
+  attemptId: string,
+  enabled: boolean,
 ) {
+  return useQuery({
+    queryKey: [
+      'engine-accounts',
+      scope.apiBase,
+      scope.authorityKey,
+      id,
+      'attempt',
+      attemptId,
+    ],
+    queryFn: async ({ signal }) =>
+      readAttempt(
+        await readData(
+          scope,
+          path(id, 'account-login', null, attemptId),
+          signal,
+        ),
+      ),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.login &&
+      LIVE_PHASES.includes(query.state.data.login.phase)
+        ? 2000
+        : false,
+  });
+}
+export function useProviderAllowanceMutation(scope: ApiRequestScope) {
   return useMutation({
-    mutationFn: async (
-      action:
-        | { kind: 'start' }
-        | { kind: 'code'; code: string }
-        | { kind: 'cancel' },
-    ) => {
+    mutationFn: async ({
+      accountKey,
+      noticeRevision,
+    }: {
+      accountKey: string;
+      noticeRevision: string | null;
+    }) => {
       const response = await mutateJson(
-        `${scope.apiBase}${path(id, 'account-login', ref)}`,
-        action.kind === 'cancel' ? 'DELETE' : 'POST',
+        `${scope.apiBase}/config/app`,
+        'PUT',
         { requestScope: scope },
-        action.kind === 'code' ? { code: action.code } : {},
+        { providerAllowanceReceipts: { [accountKey]: noticeRevision } },
       );
       const body: unknown = await response.json();
       if (
@@ -375,7 +520,51 @@ export function useEngineAccountLoginMutation(
         !('success' in body) ||
         body.success !== true
       )
-        throw new Error(
+        throw new Error('Provider allowance permission could not be saved.');
+    },
+    retry: false,
+  });
+}
+
+export function useEngineAccountLoginMutation(
+  id: string,
+  ref: string | null,
+  scope: ApiRequestScope,
+) {
+  return useMutation({
+    mutationFn: async (
+      action: // `attemptId` names one attempt of the sheet that made it: a cancel
+      // by id is effective even before the start has registered anything, and
+      // never stops a newer attempt on the same account.
+        | { kind: 'start'; attemptId?: string; namespace?: string }
+        | { kind: 'code'; code: string; attemptId?: string }
+        | { kind: 'cancel'; attemptId?: string },
+    ): Promise<EngineAccountAttempt> => {
+      const response = await mutateJson(
+        `${scope.apiBase}${path(id, 'account-login', ref, action.kind === 'cancel' ? action.attemptId : undefined)}`,
+        action.kind === 'cancel' ? 'DELETE' : 'POST',
+        { requestScope: scope },
+        action.kind === 'code'
+          ? {
+              code: action.code,
+              ...(action.attemptId ? { attemptId: action.attemptId } : {}),
+            }
+          : action.kind === 'start' && action.attemptId
+            ? {
+                attemptId: action.attemptId,
+                ...(action.namespace ? { namespace: action.namespace } : {}),
+              }
+            : {},
+      );
+      const body: unknown = await response.json();
+      if (
+        !response.ok ||
+        !body ||
+        typeof body !== 'object' ||
+        !('success' in body) ||
+        body.success !== true
+      ) {
+        const failure = new Error(
           body &&
             typeof body === 'object' &&
             'error' in body &&
@@ -383,7 +572,18 @@ export function useEngineAccountLoginMutation(
             ? body.error
             : 'Sign-in could not complete. Check its status before trying again.',
         );
-      return response;
+        // The server's stable code, when it sent one, so a caller can tell a
+        // namespace that moved from any other refusal.
+        if (
+          body &&
+          typeof body === 'object' &&
+          'code' in body &&
+          typeof body.code === 'string'
+        )
+          Object.assign(failure, { code: body.code });
+        throw failure;
+      }
+      return readAttempt('data' in body ? body.data : { login: null });
     },
     retry: false,
     gcTime: 0,

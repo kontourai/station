@@ -17,6 +17,7 @@ import { MessageContent } from '../chat/message-bubble/MessageContent';
 import { AgentIcon } from '../icons/AgentIcon';
 import { Coachmark } from './Coachmark';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 import { firstRunStore } from './first-run-store';
 import { FIRST_RUN_TOUR_STEPS } from './tour-steps';
 import {
@@ -233,7 +234,7 @@ export function UnpairedSampleWorkspace({
             <>
               <p>Choose the agents and tools that power your work.</p>
               <div className="unpaired-sample__fact">
-                <strong>Agents · Skills · Engines · Plugins</strong>
+                <strong>Agents · Skills · Engines · Tools</strong>
                 <span>Available after pairing a Station</span>
               </div>
               <Button onClick={() => openSampleStep('decisions')}>

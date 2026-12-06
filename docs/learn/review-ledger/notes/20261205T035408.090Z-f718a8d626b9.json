@@ -1,0 +1,11 @@
+{
+  "revision": "ea36baabf7a67d5e3a4706ff5650e9e64c8cec6c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added one statement to the Prompt links section: a draft of more than two lines comes with a notice of how many lines it has, merged with the removed-text notice when both apply. Checked against the notice logic in src-ui/src/app-shell/PromptLinkHost.tsx and its tests, and against a capture from an isolated instance (.github/pr-evidence/prompt-links).","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"One sentence was added to the Prompt links section. The feature-previews anchor, the preview table and every other section are unchanged, so links into this page still land on the same content.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"One sentence was added to the Prompt links section. The feature-previews anchor, the preview table and every other section are unchanged, so links into this page still land on the same content.","inputs":["docs/user/settings.md"]}
+  ]
+}

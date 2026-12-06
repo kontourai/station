@@ -1,5 +1,4 @@
 import type { AttentionItem } from '@kontourai/station-sdk';
-import { useAcknowledgeAttentionItemMutation } from '@kontourai/station-sdk';
 import type { MouseEvent, ReactNode } from 'react';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import {
@@ -33,7 +32,7 @@ export function AttentionHistoryItem({
   isDismissPending,
   onAction,
   onClose,
-  beforeAcknowledge,
+  onMarkDone,
   onDismiss,
   context = [],
   feedback,
@@ -45,7 +44,8 @@ export function AttentionHistoryItem({
   isDismissPending: boolean;
   onAction: (notificationId: string, actionId: string) => void;
   onClose: () => void;
-  beforeAcknowledge?: () => void;
+  /** Mark a failed Session done: the shared, undoable acknowledgement. */
+  onMarkDone: (item: AttentionItem) => void;
   onDismiss: (notificationId: string) => void;
   /** Station · Project · Chat · Agent · Engine, from `useInboxContext`. */
   context?: readonly InboxContextPart[];
@@ -70,16 +70,12 @@ export function AttentionHistoryItem({
   const exactRequest =
     item.kind === 'approval' ? item.requestReference : undefined;
   // archive#1914: a failed session has no notification to delete; its
-  // dismissal acknowledges this version of the failure, safe to send at once.
-  const acknowledge = useAcknowledgeAttentionItemMutation();
+  // dismissal acknowledges this version of the failure. The host holds that
+  // write behind an Undo, the same one the Notifications page offers.
   const markDone: RowMenuItem = {
     id: 'done',
     label: ACKNOWLEDGE_ATTENTION_ACTION.label,
-    disabled: acknowledge.isPending,
-    onSelect: () => {
-      beforeAcknowledge?.();
-      acknowledge.mutate(item.id);
-    },
+    onSelect: () => onMarkDone(item),
   };
   const rowItems: RowMenuItem[] =
     item.kind === 'approval'

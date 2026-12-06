@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readSnoozes, writeSnooze } from '../utils/activity-snooze-store';
 
+import {
+  isInboxPinned,
+  pinInboxItem,
+  readInboxPins,
+} from '../utils/inbox-pin-store';
+
 let ActiveChatsStore: typeof import('../contexts/active-chats-store').ActiveChatsStore;
 
 /** A real in-memory `localStorage` double — the outer `beforeEach`'s stub is
@@ -92,12 +98,16 @@ describe('ActiveChatsStore', () => {
     store.initChat('chat');
     store.updateChat('chat', { input: 'original' });
     const prior = store.captureComposerDraft('chat')!;
+    expect(prior.isCurrent()).toBe(true);
     store.updateChat('chat', { input: 'changed' });
     store.updateChat('chat', { input: 'original' });
+    expect(prior.isCurrent()).toBe(false);
     expect(prior.replaceInputIfUnchanged('stale')).toBe(false);
     const current = store.captureComposerDraft('chat')!;
     store.updateChat('chat', { isProcessingStep: true });
+    expect(current.isCurrent()).toBe(true);
     expect(current.replaceInputIfUnchanged('fresh')).toBe(true);
+    expect(current.isCurrent()).toBe(false);
     expect(current.replaceInputIfUnchanged('twice')).toBe(false);
     expect(store.getSnapshot().chat.input).toBe('fresh');
   });
@@ -124,6 +134,7 @@ describe('ActiveChatsStore', () => {
         store.initChat('chat');
       }
       expect(draft.replaceInputIfUnchanged('stale')).toBe(false);
+      expect(draft.isCurrent()).toBe(false);
     },
   );
 
@@ -377,6 +388,24 @@ describe('ActiveChatsStore', () => {
     const snoozes = readSnoozes(now);
     expect(snoozes['conv-999']).toBeDefined();
     expect(snoozes['draft:1']).toBeUndefined();
+  });
+
+  test('assignConversationId carries a draft pin over to the promoted conversation', () => {
+    vi.stubGlobal('localStorage', new MemoryLocalStorage());
+    const store = new ActiveChatsStore({ storage: new MemoryStorage() });
+    store.initChat('draft:pin', {
+      agentSlug: 'planner',
+      agentName: 'Planner',
+      title: 'Draft',
+    });
+    pinInboxItem({ id: 'draft:pin' });
+    const previous = readInboxPins()['draft:pin'];
+
+    store.assignConversationId('draft:pin', 'conversation-pinned');
+
+    const pins = readInboxPins();
+    expect(isInboxPinned({ id: 'draft:pin' }, pins)).toBe(false);
+    expect(pins['conversation-pinned']).toEqual(previous);
   });
 
   // No live snooze under the old key: assignConversationId must not

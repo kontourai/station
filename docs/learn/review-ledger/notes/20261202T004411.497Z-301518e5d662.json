@@ -1,0 +1,17 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Slice 1.10b mounts the native installer on the Claude Code and Codex engine pages. Searched every citing page for claims about those engine pages; connections.md was edited. The remaining pages cite the view for unrelated settings or the historical walkthrough, which describe screens this change does not alter.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Slice 1.10b mounts the native installer on the Claude Code and Codex engine pages. Searched every citing page for claims about those engine pages; connections.md was edited. The remaining pages cite the view for unrelated settings or the historical walkthrough, which describe screens this change does not alter.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Slice 1.10b mounts the native installer on the Claude Code and Codex engine pages. Searched every citing page for claims about those engine pages; connections.md was edited. The remaining pages cite the view for unrelated settings or the historical walkthrough, which describe screens this change does not alter.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Slice 1.10b mounts the native installer on the Claude Code and Codex engine pages. Searched every citing page for claims about those engine pages; connections.md was edited. The remaining pages cite the view for unrelated settings or the historical walkthrough, which describe screens this change does not alter.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Slice 1.10b mounts the native installer on the Claude Code and Codex engine pages. Searched every citing page for claims about those engine pages; connections.md was edited. The remaining pages cite the view for unrelated settings or the historical walkthrough, which describe screens this change does not alter.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Slice 1.10b mounts the native installer on the Claude Code and Codex engine pages. Searched every citing page for claims about those engine pages; connections.md was edited. The remaining pages cite the view for unrelated settings or the historical walkthrough, which describe screens this change does not alter.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

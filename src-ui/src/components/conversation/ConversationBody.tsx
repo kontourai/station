@@ -23,7 +23,6 @@ import {
   turnInterruptedContinueClientTurnId,
   turnInterruptedContinuePrompt,
 } from '@kontourai/station-shared/runtime-event-projection';
-import { StatusBadge } from '@kontourai/ui/react';
 import React, {
   type RefObject,
   useCallback,
@@ -57,6 +56,7 @@ import {
 } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
@@ -114,6 +114,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
+import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -158,6 +159,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { ConversationComposer } from './ConversationComposer';
@@ -349,6 +351,7 @@ export interface ConversationTranscriptSnapshot {
 
 export interface ConversationBodyProps {
   transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
   workingDirectory?: string | null;
@@ -392,6 +395,8 @@ export interface ConversationBodyProps {
     | 'send'
     | 'undo'
   > & {
+    checkingStatus?: boolean;
+    statusCheckExhausted?: boolean;
     selection?: NonNullable<
       ReturnType<
         typeof import('../chat-dock/useStagedAgentChange').useStagedAgentChange
@@ -636,6 +641,7 @@ export function ConversationBody(
 
 function LiveConversationBody({
   activeSession,
+  readerPositionProject,
   transcriptSnapshotRef,
   workingDirectory,
   activeOrchestrationSession,
@@ -677,6 +683,7 @@ function LiveConversationBody({
 }: ConversationBodyProps) {
   const [scrollControlsTarget, setScrollControlsTarget] =
     useState<HTMLDivElement | null>(null);
+  const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
   const {
     apiBase,
@@ -686,7 +693,7 @@ function LiveConversationBody({
   } = useConversationConnection();
   const visibilityFlags = useSurfaceVisibilityFlags();
   const { transport, transcript, streamStatus, turnInFlight } =
-    useConversationController(activeSession);
+    useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
     ? transcript.settled &&
       !transcript.revalidating &&
@@ -831,6 +838,16 @@ function LiveConversationBody({
   // started it. Only a busy wait this tab sees no turn for (a missed
   // terminal) stays draft-only behind its Check again notice.
   const busyWaitBlocksSend = busyOpen && !turnInFlight;
+  const busyWaitReconcile = useBackgroundStatusReconciliation({
+    active: Boolean(busyWaitBlocksSend && onRetryConversationOpen),
+    resetKey: `${activeSession.id}:${activeSession.conversationId ?? ''}:${activeSession.conversationOpenState?.status ?? ''}`,
+    initialDelayMs: 1_500,
+    intervalsMs: [3_000, 6_000],
+    check: async () => {
+      await onRetryConversationOpen?.();
+      return 'pending' as const;
+    },
+  });
   const resolvingOpen = openPhase === 'resolving';
   // Whether THIS caller may send into this conversation or start a chat, as
   // the server's own boundary answered it on the open read (`callerAccess`).
@@ -960,6 +977,7 @@ function LiveConversationBody({
     onRecoveryFocus: focusRecoveredComposer,
     catchingUp: streamCatchingUp,
     apiBase,
+    onOpenAgents: onOpenBackgroundTasks,
   });
   /*
    * One transitional state for the whole conversation, from the two things
@@ -1920,7 +1938,7 @@ function LiveConversationBody({
                   : chatErrorCode === MCP_SIGN_IN_REQUIRED_CODE
                     ? {
                         label: 'Sign in to tool',
-                        onClick: () => navigate('/connections/tools'),
+                        onClick: () => navigate('/customize/tools'),
                       }
                     : chatErrorCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
                         activeSession.agentConnectionId
@@ -1928,7 +1946,7 @@ function LiveConversationBody({
                           label: 'Sign in',
                           onClick: () =>
                             navigate(
-                              `/connections/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
+                              `/customize/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
                             ),
                         }
                       : chatErrorCode === ENGINE_MEMORY_EXHAUSTED_CODE
@@ -2241,6 +2259,7 @@ function LiveConversationBody({
           <LazyBoundary
             load={loadChatMessageList}
             pending={CHAT_MESSAGE_LIST_PENDING}
+            shareAcrossMounts
             componentProps={{
               activeSession: renderedSession,
               recordAgents: agents,
@@ -2248,6 +2267,7 @@ function LiveConversationBody({
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               scrollControlsTarget,
+              composerLayoutReservationRef,
               pendingSteerRef: setPendingSteerTarget,
               showReasoning,
               showToolDetails,
@@ -2280,6 +2300,15 @@ function LiveConversationBody({
               ),
               onLoadOlder: transcript.loadOlder,
               onLoadTurn: transcript.loadTurn,
+              readerPositionKey: transcript.readerPositionKey,
+              readerHistory: !transcript.enabled
+                ? 'disabled'
+                : transcript.settled &&
+                    !transcript.revalidating &&
+                    !transcript.loading &&
+                    !transcript.catchingUp
+                  ? 'ready'
+                  : 'waiting',
               onReaderPlaceChange: transcript.enabled
                 ? transcript.setReaderPlace
                 : undefined,
@@ -2790,6 +2819,10 @@ function LiveConversationBody({
             : undefined
         }
       />
+      <DelegationGrantPostureBadge
+        apiBase={apiBase}
+        sessionId={activeOrchestrationSession?.threadId}
+      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -2880,8 +2913,8 @@ function LiveConversationBody({
                     onClick={() =>
                       navigate(
                         agent.unavailableFix?.target
-                          ? `/connections/engines/${encodeURIComponent(agent.unavailableFix.target)}`
-                          : '/connections/engines',
+                          ? `/customize/engines/${encodeURIComponent(agent.unavailableFix.target)}`
+                          : '/customize/engines',
                       )
                     }
                     style={BANNER_LINK_BUTTON_STYLE}
@@ -3021,7 +3054,9 @@ function LiveConversationBody({
         the recovery notice owns. A genuine wait (turn in flight) keeps the
         current draft-only behavior below.
       */}
-      {busyOpen && !turnInFlight ? (
+      {busyOpen &&
+      !turnInFlight &&
+      (!onRetryConversationOpen || busyWaitReconcile.exhausted) ? (
         <div className="session-history-controls" role="status">
           <span>
             Waiting for the active turn to finish. If it already has, check
@@ -3060,10 +3095,9 @@ function LiveConversationBody({
             margin: '0 var(--k-space-3) var(--k-space-2)',
           }}
         >
-          <StatusBadge
-            status="Waiting for another engine to start"
-            tone="caution"
-          />
+          <StatusChip tone="caution">
+            Waiting for another engine to start
+          </StatusChip>
         </div>
       )}
       {turnProgressSilence &&
@@ -3184,6 +3218,7 @@ function LiveConversationBody({
               ) : undefined
             }
             activityRef={setScrollControlsTarget}
+            layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
             queueEditTargetRef={setQueueEditTarget}
             draftText={queueEdit?.text ?? chatInput.quotedDraftText}
@@ -3193,29 +3228,40 @@ function LiveConversationBody({
             composerNotice={settled ? SETTLED_COMPOSER_NOTICE : undefined}
             stagedAgentNotice={
               stagedAgentChange
-                ? {
-                    label: stagedAgentChange.pending
-                      ? stagedAgentChange.pending.sending
-                        ? 'Sending Agent change…'
-                        : 'Agent change unconfirmed'
-                      : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
-                    onCheck:
-                      stagedAgentChange.pending &&
-                      !stagedAgentChange.pending.sending
-                        ? () =>
-                            void (stagedAgentChange.canWithdraw
-                              ? stagedAgentChange.withdraw()
-                              : stagedAgentChange.send())
-                        : undefined,
-                    checkLabel: stagedAgentChange.canWithdraw
-                      ? 'Withdraw Send'
-                      : stagedAgentChange.canRetry
-                        ? 'Retry Send'
-                        : 'Check status',
-                    onUndo: stagedAgentChange.pending
-                      ? undefined
-                      : stagedAgentChange.undo,
-                  }
+                ? (() => {
+                    const checkingRestored =
+                      Boolean(stagedAgentChange.pending) &&
+                      !stagedAgentChange.pending?.sending &&
+                      !stagedAgentChange.canWithdraw &&
+                      !stagedAgentChange.canRetry &&
+                      stagedAgentChange.statusCheckExhausted === false;
+                    return {
+                      label: stagedAgentChange.pending
+                        ? stagedAgentChange.pending.sending
+                          ? 'Sending Agent change…'
+                          : checkingRestored
+                            ? 'Checking Agent change…'
+                            : 'Agent change unconfirmed'
+                        : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
+                      onCheck:
+                        stagedAgentChange.pending &&
+                        !stagedAgentChange.pending.sending &&
+                        !checkingRestored
+                          ? () =>
+                              void (stagedAgentChange.canWithdraw
+                                ? stagedAgentChange.withdraw()
+                                : stagedAgentChange.send())
+                          : undefined,
+                      checkLabel: stagedAgentChange.canWithdraw
+                        ? 'Withdraw Send'
+                        : stagedAgentChange.canRetry
+                          ? 'Retry Send'
+                          : 'Check status',
+                      onUndo: stagedAgentChange.pending
+                        ? undefined
+                        : stagedAgentChange.undo,
+                    };
+                  })()
                 : undefined
             }
             queuedRetryNotice={queuedRetryNotice}

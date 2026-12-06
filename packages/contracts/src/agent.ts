@@ -87,6 +87,8 @@ export interface AgentTools {
   mcpMode?: 'add' | 'replace';
   /** MCP loading preference; supported by Claude native tool search. */
   mcpLoading?: 'on-demand' | 'always';
+  /** Include Station's tool guidance when available. Defaults to true. */
+  stationInstructions?: boolean;
   available?: string[];
   /**
    * Tools that run without asking in ATTENDED chat. Patterns may name the
@@ -228,10 +230,22 @@ export interface AgentExecutionConfig {
   turnStallWindowMs?: number;
 }
 
+/**
+ * `AgentSpec.delegation`: limits on the sessions an Agent delegates work to.
+ * `createChildDelegationContext` (src-server/runtime/agents/delegation.ts)
+ * folds them into each child's context, which its own children inherit.
+ * `schemas/agent.schema.json` admits `denyApprovals`, `maxDepth` (1-2) and
+ * `blockedTools` on a stored Agent; `allowedTools` is not yet storable.
+ */
 export interface AgentDelegationPolicy {
   maxDepth?: number;
   allowedTools?: string[];
   blockedTools?: string[];
+  /**
+   * The delegates never ask a person: a call that would need approval is
+   * denied. Absent or false (the default since 2026-11-28): their requests
+   * reach a person like the delegating chat's.
+   */
   denyApprovals?: boolean;
 }
 

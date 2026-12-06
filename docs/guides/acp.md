@@ -8,18 +8,33 @@ This guide is for developers who want to connect their own external engine to St
 
 ## Set up an engine from chat
 
-On a personal Station, enable **Guided engine setup** in Settings → Advanced →
-Feature previews. An Agent with Station Control can call `list_engine_setup`,
-then `open_engine_setup` with the chosen entry's id. The same read is available
-as `station acp setup`. On an older host without these tools, use
-Connections → Engines or update the host.
+On a personal Station, an Agent with Station Control can call
+`list_engine_setup`, then `open_engine_setup` with the chosen entry's id. The
+same read is available as `station acp setup`. On an older host without these
+tools, use Customize › Engines or update the host.
 
 The tool opens the existing engine-specific pane. Complete the steps there:
 
-1. If the CLI is missing, choose **Install … on Station** and review the exact
-   installer command. A terminal shows its progress on the Station computer;
+1. If the CLI is missing, choose **Install … on** followed by the Station
+   computer’s name, and review the exact installer command. A terminal shows its progress on the Station computer;
    **Stop installation** ends that attempt. Successful completion re-checks
    detection; an exit alone does not claim that the CLI is installed.
+   When an installer ends badly, Station reads the end of what it printed and
+   says why above the terminal: a missing `npm` or Node.js, another program
+   the installer could not find (named only when it is on a short list of
+   known programs, since the text is the installer's own), no network, no
+   permission to write to its install folder, Windows blocking a PowerShell
+   script the installer needs, or, for output it does not recognise, "the
+   installer stopped (exit N)". Only whole lines are read, and npm's own
+   warnings are set aside when it printed an error. The next steps are
+   **Try again**, **Get Node.js** (for a missing `npm` or Node.js) and
+   **Choose another engine**; for a blocked script they are **Install guide**,
+   **Choose another engine** and, under the menu, **Try again**, since Station
+   leaves the Windows setting alone. The terminal keeps the raw output, and says
+   when earlier output was not kept. After a good install the output stays on
+   the page, folded, and read only. The cause comes from the install-terminal read's `failure`
+   field (`EngineInstallFailure`); a host that does not send it keeps the plain
+   "Installation ended" line.
 2. Choose **Connect**. If sign-in is required, open the sign-in panel and use
    its offered method. Grok and Kiro CLI offer a device-code terminal login
    only after the installed CLI's help advertises the reviewed flag.
@@ -36,17 +51,22 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    prompt, existing tools and tool restrictions. Selection is not delivery
    proof. Then start its chat, or return to the originating chat for a check.
 
-Closing setup leaves the chat intact. Device permissions still control installation,
-terminal access and engine sign-in; enabling the preview grants none of them.
-Permission notices link to **Device access** instead of requiring a host shell.
-Only reviewed built-in installer recipes can run this way. Public/plugin
-listings retain their own inspection/install paths. Installer requests are
-serialized per engine, carry a durable operation id in the terminal record,
-and reuse that record after a lost response. Stop names the exact attempt.
+Closing setup leaves the chat intact. Only the Station operator can start, watch or stop an installer, from the Station computer or from one of the operator’s own paired devices. Station checks the credential each request carries, not who is at the keyboard, so a program holding the operator’s credential can do the same. Agents, Station Control and automations can read setup and open this page, but never start an installer. The device also needs
+permission to run and view terminals; that notice links to **Device access**.
+Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
+can run this way. Public/plugin listings retain their own inspection/install
+paths. Every installer starts with a clean environment, so it doesn’t see Station’s
+keys or the tokens in your shell, and npm reads empty user and global config
+with the public registry; only your npm `prefix` carries over. An installer
+still runs as the account Station runs as, with that account’s access to your
+files. Installer requests are serialized per engine (npm installs run one at a
+time across engines, until the installing process and its children are gone), carry a durable
+operation id in the terminal record, and reuse that record after a lost
+response. Stop names the exact attempt, and checks who is asking again just
+before it ends the process.
 The terminal host enforces a 15-minute lifetime even while no core is attached;
 an older host that cannot negotiate that bound refuses before the installer
-starts. Turning the preview off retains inspection and Stop for an existing
-installer while refusing new work.
+starts.
 The catalog is an owner-scoped projection, not a dump of commands,
 configuration paths, accounts or credentials. Hosted Stations refuse this read.
 
@@ -71,6 +91,12 @@ A saved connection can be checked with `station acp connections reconnect <id>`
 even if its live probe is absent. This preserves its saved setup and authored
 Agent. Disabled connections must be enabled in their engine page. A generic
 `station acp commands` listing does not start or test a named engine.
+
+A warm background check gives session creation up to 30 seconds. When the
+engine is still running at the deadline, the first miss shows **Slow to answer**.
+A second consecutive miss makes it unavailable. A successful check clears the
+streak. An exit, closed connection, refusal, sign-in requirement, or missing
+command makes it unavailable on the first check.
 
 ## What is ACP?
 
@@ -259,7 +285,7 @@ See `src-server/providers/adapters/acp-adapter.ts` and
 
 ### Connection Lifecycle (Connections Hub)
 
-Independently of any chat session, each configured connection is periodically probed for availability by spawning a short-lived subprocess, completing `initialize` and opening a session to read its modes and config options, then tearing it down. This is what backs the Connections Hub UI and `GET /acp/status`, and is unaffected by chat activity. Under a [managed policy](managed-policy.md#engines) that does not allow ACP engines, or that stops agents added from the public ACP registry, `ACPProcess.start()` refuses before anything is spawned, so the probe, a session and sign-in start nothing.
+Independently of any chat session, each configured connection that is added and turned on, while Station's ACP switch is on, is periodically probed for availability by spawning a short-lived subprocess, completing `initialize` and opening a session to read its modes and config options, then tearing it down. This is what backs the Connections Hub UI and `GET /acp/status`, and is unaffected by chat activity. A connection that is turned off, or saved after a failed first add and so not registered, is not probed at boot, on a registry reload or by the periodic sweep, and the sweep reads the saved ACP switch before every round and starts nothing while it is off. Under a [managed policy](managed-policy.md#engines) that does not allow ACP engines, or that stops agents added from the public ACP registry, `ACPProcess.start()` refuses before anything is spawned, so the probe, a session and sign-in start nothing.
 
 The probe does not leave a new stored session behind on each run (#3411). Agents that persist sessions would otherwise collect one per probe, about 240 a day per connection. If the agent advertises `session/delete`, the probe deletes its session after reading it. Otherwise, if it advertises `session/resume` or `loadSession`, the background sweep reattaches to the session the probe created earlier.
 
@@ -1549,7 +1575,7 @@ and any a plugin contributes. Besides the launch fields above, an entry
 
 | Field | Description |
 |---|---|
-| `install` | Per platform (`darwin`, `linux`, `win32`): a copyable `command`, an https `docsUrl`, and a `note`. The response adds `hostInstall`, the recipe for the platform Station runs on. With Guided engine setup enabled, the person can review and run a built-in recipe in a bounded host terminal; plugin/public recipes remain guidance. Detection never runs a recipe. |
+| `install` | Per platform (`darwin`, `linux`, `win32`): a copyable `command`, an https `docsUrl`, and a `note`. The response adds `hostInstall`, the recipe for the platform Station runs on. The Station operator can review and run one of Station’s own recipes (built-in engines, Claude Code and Codex) in a bounded host terminal; plugin/public recipes remain guidance. Detection never runs a recipe. |
 | `launchEnv` | Built-in entries only. Non-secret variables set when Station starts a connection whose executable has the entry's command name, by name or full path (`/opt/homebrew/bin/goose` gets Goose's; on Windows `C:\tools\Goose.EXE` matches too, case-insensitively and without `.exe`/`.cmd`/`.bat`). Names must start with an engine-scoped prefix (`GOOSE_`, `DROID_`, `FACTORY_`, `AUGMENT_`, `KIRO_CLI_`). The environment Station already launches with wins a conflict. |
 | `platforms` | The host platforms the entry launches on; absent means all. Elsewhere it is reported as not detected and `POST /acp/registry/:id/install` refuses it. |
 | `auth` | Sign-in, matched like `launchEnv` and read from built-in entries only. `statusCommand` (argv) runs only with a `statusRule` (`signedInJsonField`, `signedOutText`, `signedOutExitCodes`, `signedInText`, `exitZeroMeansSignedIn`); anything the rule does not name reads as unknown. `signInHint`; `credentialEnvVars`, the variables whose values a person may store for a connection; `hiddenAuthMethodIds`, advertised methods Station does not offer; `subscriptionTermsNotices` (`provider`, https `termsUrl`, optional `authMethodIds`); and a reviewed `terminalLogin`, offered only after its required flag is observed in the installed CLI's bounded help output. See [Sign an engine in](connections.md#sign-an-engine-in). |
@@ -1586,6 +1612,17 @@ most once every 10 seconds, is shared by every request that arrives while one
 is running (including during the startup capture), and a failed re-read keeps
 the `PATH` Station already had. **Check again** uses it; a device without that
 scope is told so and still gets the plain list.
+
+The answer also carries `detection`: what the host's one engine discovery saw,
+looked at once after the `PATH` was read again. At most one discovery runs at a
+time, and a request that arrives while one runs joins it. `detection` lists
+only the engines whose lookup completed in a discovery that began after the
+re-check (`status: 'observed'`, with `observedAt`), or says no look could be made
+(`status: 'unobserved'`: it ran out of its two-second budget, failed, or was
+already running before the re-check began). The budget stops the discovery's own
+work. An engine turned off is detected on its path and never started. Home and
+the engine page read "Station doesn’t see it" only from an observed row, and say
+Station could not check otherwise.
 
 ### Public agent registry
 

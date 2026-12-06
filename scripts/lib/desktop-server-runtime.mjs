@@ -22,7 +22,11 @@ export const DESKTOP_SERVER_RUNTIME_PACKAGES = STATION_SERVER_EXTERNALS;
  * @type {Readonly<{ maxBytes: number, maxFiles: number }>}
  */
 export const DESKTOP_SERVER_RUNTIME_BUDGET = Object.freeze({
-  maxBytes: 512 * 1024 * 1024,
+  // 640 MiB: the Claude Agent SDK's bundled Linux binary grew from 326 MB
+  // (0.3.322) to 380 MB (0.3.331), taking the staged runtime to ~591 MB.
+  // Raised on the maintainer's decision (#5802), with headroom for one more
+  // engine-binary step; a larger jump should be pruned or reviewed again.
+  maxBytes: 640 * 1024 * 1024,
   // Below the 65,535 ceiling with room for the files this budget does not
   // count — the app binary, dist-server, schemas/ and icons all land in the
   // same CAB. Note this binds macOS/Linux staging to a Windows constraint;

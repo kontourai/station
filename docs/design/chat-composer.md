@@ -136,6 +136,24 @@ A child reader names its parent above the transcript. A running engine child
 with a reported steer target can receive text in its own bottom composer when
 the operator can continue its parent conversation. The child's reported model
 appears there. Read-only records keep their existing limits.
+Instructions sent to that child are user messages in its transcript, not a
+separate list: the instruction panel publishes Station's recorded
+instructions and the one this device is sending
+(`components/chat/childInstructionTimeline.ts`), and the transcript places
+them. Engine transcripts carry no times, so a prompt the engine recorded with
+the same text (Codex records a steer as the child's prompt) is the one proven
+position. In recorded order, each instruction that was not refused claims the
+first later such prompt and is drawn there once, in place of the engine's
+copy; the child's task (the first prompt of a transcript read from its start)
+is never claimed. An unclaimed instruction goes just before the next claimed
+one, or after the last message. Each row carries the shared delivery note
+(delivered, Not sent, May have reached the agent; the one being sent offers
+Check and Discard) and names its sender or app only where they are not this
+viewer on this app. Station pages instructions from the first one sent, so
+**Show later instructions** sits after the transcript. A failed read of them
+keeps its Retry beside the composer. A parent card's expanded subagent, which
+has no transcript beside it, keeps the attributed **Station instructions to**
+list.
 While a child covers its parent, the parent retains its draft but publishes no
 header controls or active-reader shortcuts.
 
@@ -167,8 +185,9 @@ manifest. Later Project identity marks, server run-location updates, Agent
 grouping and Engine & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
 The **⋯** they show held only **Use a visual skill**; that action now appears
-only while the `visual-skills` Feature Preview is on, so by default the
-current composer has no **⋯**.
+only while the `visual-skills` Feature Preview is on, and **Copy link to this
+draft** only while `prompt-links` is on, so by default the current composer
+has no **⋯**.
 
 The Project comparison captures also precede the shared Project Room and
 Overview-first navigation. They retain their original revisions. Direct Agent
@@ -179,12 +198,24 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. First-run Home uses **Start your first conversation** with the Project picker
-beneath it. Other drafts put the selected Project in **What would you like to do?**
+it. First-run Home uses **Start your first conversation**. Station's one-sentence
+note on what it found on this computer sits under that heading, and the Project
+picker is in the message box's own bar, beside the Agent & model control and
+Start (stacked, each 44 px high, at phone width). The location line is left out
+there while no other Station can be chosen, because the note already names the
+computer. When the Agent shown is an engine that is installed but not signed in, on
+first-run Home, Start reads **Sign in and start**: it opens that engine's sign-in
+and sends the message, kept in the field meanwhile, once the engine can run, to the Station, connection and account that were asked for.
+When nothing is installed and nothing else can run chats, three engine cards
+stand above the composer and hold the page's heading, so the composer has none
+of its own (no heading, no lede, no Agent or model choice). Its Start is disabled
+and says why beside itself ("Choose an engine above to start", tied to Start by
+`aria-describedby`); the text field stays editable and keeps what is typed.
+Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. Compact Home drafts shorten the message box.
 
 On the current Station, **Create project** in the Project picker opens the
-standard Project form with **Blank workspace** selected. After creation, the draft
+standard Project form with **Start empty** selected. After creation, the draft
 selects that Project and keeps its message and attachments. Canceling keeps the
 previous Project. A draft targeting another Station uses that Station's existing
 Project list.
@@ -222,7 +253,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   the dock to its toolbar, since there is no chat behind it; a draft someone
   asked for (New chat, a Project or plugin request) dismisses as before, back
   to the dock's own draft with its text kept. A chat that was picked but
-  could not be opened keeps its recovery prompt in its place. A phone (which
+  could not be opened keeps its recovery prompt in its place, and a session
+  a link names (a notification, or an older Activity link) opens its reader:
+  the dock does not open its own draft while that session is on its way in.
+  A phone (which
   shows its Chats list) and a full-screen layout keep their own no-chat
   state, and with no Agents the card remains and says so
   ([`ChatDock`](../../src-ui/src/components/chat-dock/ChatDock.tsx),
@@ -239,7 +273,12 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **Persistence.** Collapsing the dock keeps the draft mounted but hidden, so
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
-  prompt, files, choices, a hand-off or a Task replaces it. Text a draft
+  prompt, files, choices, a hand-off or a Task replaces it, except one that asks
+  to fill only an empty draft (Customize's Ask Station to set something up, and
+  a [prompt link](../user/settings.md#feature-previews)): the
+  pane that takes it looks at its own draft, text and attachments both, fills an
+  empty one and otherwise focuses the draft, keeps it and tells the sender, so
+  a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
   same Project: the dock's Project when the draft closed (a Project
   picked inside the draft does not move it), or none; a draft a sender opened hands
@@ -250,7 +289,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **Covered chat.** It stays mounted, hidden and inert, takes no dropped files
   (the whole draft takes them), and does not count as on screen for turn
   notifications.
-- **Focus.** Dismissal returns focus to the control that opened the draft,
+- **Focus.** A plain New chat draft on desktop normally focuses its input.
+  If a menu already holds focus, this autofocus leaves it there instead, including
+  when revealing the dock mounts its resting draft. Dismissal returns focus to
+  the control that opened the draft,
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
@@ -292,8 +334,10 @@ Send starts a fresh Session with recent authorized conversation text and the
 draft as its first message. The selected connection and source Session are
 checked again at dispatch. Busy or queued work is resolved before switching.
 A refused send leaves the draft and attachments in the composer. If delivery is
-unconfirmed, **Retry Send** uses the same request. After reload, **Check status**
-looks up that attempt before offering a retry. Station retains the exact request
+unconfirmed, **Retry Send** uses the same request. After reload, Station
+automatically checks that attempt in the background before offering **Retry Send**
+or **Withdraw Send**, falling back to **Check status** only if background checks
+cannot confirm it. Station retains the exact request
 in browser storage under the verified Station and person. If the retained
 request expires before Station reserves it, **Withdraw Send** fences that request
 and leaves the draft in the composer.
@@ -370,8 +414,10 @@ of these routes require separate evidence from the source and controlled tests.
 
 Home keeps a screen-reader page title while the shared composer owns the
 visible start heading. A confirmed empty Station shows a first-conversation
-heading and two next steps: review available agents (or open engine setup when
-none can run), and optionally open a Project. The same compact inline composer
+heading and, beside the composer, a list of the coding engines Station found on
+the computer, each with the one step it needs (sign in, add, or none), plus links
+to change the default for new chats (once one is recorded), add a Project and connect
+something else. The same compact inline composer
 starts the conversation. Empty Recent work is omitted only for this confirmed
 first session; loading and failed reads retain their status and recovery.
 
@@ -534,10 +580,32 @@ drafts readable. See [Station connections](station-connection.md) for the full c
 
 Home and New Chat share the heading with its inline Project picker, optional
 No project action, compact Agent/Model row, and Station/location line below the
-message. They reuse the same menus and selection memory. Responsive browser
+message (the first-run Home puts the Project picker in the message box's bar and
+drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
 captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
 promoting this preview.
+
+The shared [start composer](../../src-ui/src/components/chat-start/StartComposer.tsx)
+fits compact drafts to their content, with a 44px minimum and a five-line cap;
+longer drafts scroll inside the field. Width changes and font loading refit the
+draft without resetting its text, selection or focus. Supporting browsers use
+native content sizing; other engines retain the measured textarea fitter with
+width and font lifecycle observation. The full-size composer keeps its existing
+resizable editor. Browser resize coverage lives in
+[`task-first-home.spec.ts`](../../tests/task-first-home.spec.ts); the simulated
+fallback cases do not establish physical-device or native-shell qualification.
+An open initial Task draft stays visible when the dock enters phone layout;
+explicitly opening Chats still shows Inbox, and New chat returns to the kept
+draft. Clearing or editing a manually enlarged compact field resumes content
+sizing; the full-size editor keeps its manual size.
+
+The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
+when Help first opens, then retains its launcher while a prompt is sending,
+even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
+with focus entry and click-away dismissal. A chunk-load error leaves the
+workspace visible and offers an in-place Retry or a full-page Reload.
 
 The Project header leads with its name, description and observed Git branch,
 and with the `project-coordination` preview on, the Project's one-line goal.
@@ -554,7 +622,14 @@ Personal Board proposal tools, and the person previews and applies the result
 in the Board. See [Personal Boards](../user/personal-boards.md).
 
 The Project page’s **New Task** action opens task shaping in the chat dock for
-that Project. Project Room messages remain shared discussion; only an explicit
+that Project. **New Task from this** sends a shaping request in the source
+conversation without consuming its unsent draft or staged files. If a turn
+is running, the shaping request waits as a follow-up rather than steering that
+turn. The entry captures the selected Station before loading its controller;
+navigating away or changing Station while its tools or conversation history
+are loading cancels the pending entry. Opening New Task without a source still
+opens the normal composer immediately. Project Room messages remain shared
+discussion; only an explicit
 **Bring an Agent** request starts Agent work from the Room.
 A project with no folder can still be chosen and runs where the server puts it:
 the home folder, an ACP connection folder or private workspace, or a private
@@ -599,10 +674,16 @@ and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
 A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
-With Sheet gestures preview enabled, mobile rows follow the finger on a left
+With the Swipe actions preview enabled, mobile rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
-Swiping only reveals; Snooze still opens its duration picker. Mark done is one
-verb over three records: with Open and Settled inbox enabled it settles an
+Swiping only reveals; Snooze still opens its duration picker. With Inbox row
+actions preview enabled, desktop right-click (`ContextMenu` / `Shift+F10`)
+opens a point-anchored row menu (Pin to top / Unpin, View details, Copy
+chat/session/task ID, and triage actions), mobile selection adds Pin/Unpin and
+single-row ID copy, and pinned items stay in a Pinned shelf at the top of the
+inbox (waking a snoozed row on pin and preserving folded families and attention
+counts). Settling a pinned conversation moves it to Settled, and reopening
+it returns it to Pinned. Mark done is one verb over three records: with Open and Settled inbox enabled it settles an
 eligible conversation (the person's resolution, across devices) and hides a
 third-party Session per person on the host; otherwise, and for work still
 running or waiting on the person, it dismisses on this device. None of them
@@ -633,6 +714,26 @@ Inbox without unmounting the conversation. Browser Back also returns a phone
 reader to Inbox, including when a notification or direct link opened the chat.
 Child readers and dialogs keep their own Back step above that reader. A send
 finishing in the background updates its conversation without selecting it again.
+Switching conversations and coming back in the same tab keeps the message the
+reader was on at the same point in the viewport when it is still available.
+That position belongs to the verified Station, account and Project scope. A
+message link takes precedence without adding a Back step to the mobile reader.
+Leaving before that link can show its message keeps the reader's previous place.
+If a pending message arrives while the Inbox covers the reader, **Back to chat**
+reveals that message once the transcript is visible again.
+Opening Inbox while reading keeps the saved row even if a reply completes
+behind it and the reader switches to another chat. Opening Inbox also pauses
+automatic paging to recover an older reading position; it resumes when the
+reader returns.
+If the live session exits, the transcript keeps the row in place when the same
+message remains available, including on **Back to chat**. If that row is not
+in the retained messages and history cannot be read, the transcript shows the
+retained replies instead of waiting indefinitely.
+If earlier history is temporarily unavailable, the reader can use the newest
+messages and try again by reopening the conversation; the failed read does not
+erase their saved place.
+Returning to the latest message clears the remembered position so the next
+visit follows new replies.
 Moving between Inbox and its reader uses a short, interruptible entry transition;
 input and navigation do not wait for it. The existing **Appearance → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.
@@ -654,7 +755,15 @@ exact chip selection, which the dock starts through the same path. Setup actions
 through the authority-fenced return journey. A removed preference requires an
 explicit replacement. Only an Agent that can start is remembered or chosen by
 default: a remembered, recent or configured Agent that cannot start yields to
-the next one that can, and an Agent chosen on the way into setup shows only
+the next one that can, then to the Station's
+[default for new chats](../reference/api.md#default-for-new-chats), then to the
+first Agent in the fixed order (Claude Code, Codex, other engines by id,
+Station's own) that can start; a default that cannot start or is not offered
+here is passed over. The menu tags that default's row **Default for new chats**.
+An engine's own row is folded away only when another of that engine's own
+Agents stands in for it, or when it cannot start beside an Agent someone wrote
+for that engine, so the default is always a row the menu shows; a default
+naming a folded alias shows on, and starts with, the Agent standing in for it. An Agent chosen on the way into setup shows only
 once setup makes it ready. An Agent picked from the menu in this tab still
 shows with its repair, so it can run on another Station. The dock's setup card appears
 only when no Agent can start, with each reason under **Details**.
@@ -936,7 +1045,7 @@ work; with none, it settles `unresolved` everywhere at once. A settled call with
 the live record is not seeded from history. Reduced motion disables the highlight and
 makes pill size changes immediate.
 
-On a phone, a settled answer folds its tool activity into a summary. Every call from
+On desktop and mobile, a settled answer folds its tool activity into a summary. Every call from
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
 stay visible. Opening the row lists the calls with that narration in its
@@ -955,8 +1064,8 @@ and 3 tools running"), even before Station's own count catches up; only a single
 task is named. Each running task appears once in the transcript: work the
 transcript already shows (a subagent card, a call in a tool batch) is counted
 "above" ("9 agents above · 3 tools running"), and the strip's card lists only
-the rest, each with a kind glyph and the activity line the Background tasks
-sheet and Agents pane show (latest tool, progress, elapsed time), ticking live.
+the rest, each with a kind glyph and the activity line the Agents pane
+shows (latest tool, progress, elapsed time), ticking live.
 With everything shown above, no list renders.
 A chat that recorded a local failure (a send refused during a restart, an
 earlier session's error) still reads Running in the inbox and header while the
@@ -1011,10 +1120,12 @@ These controls are owned by [ChatInputArea](../../src-ui/src/components/chat/Cha
 
 While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
-Reported running subagents use overlapping identity marks in the pill and
-show their own model and elapsed time in its details. Open a child with a
-transcript to read it in the same dock. Expanded activity is centered above
-the status pill. A writable child uses the regular message editor, Send arrow,
+Reported running subagents show their engine's mark in the pill, one per
+engine, beside the count. In the dock the pill opens the chat's Agents list
+(the Agents pane, or its phone sheet; see placement.md's One Agents list
+amendment), where each subagent shows its own model and elapsed time and opens
+in the same dock. A host with no Agents list keeps the pill's own activity
+details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
 Once work finishes, the pill shows **Waiting** and the earliest armed check-back
@@ -1083,7 +1194,10 @@ without the directory retain the explicitly labelled loaded-window map.
   the latest; if focus was on it or the steps, focus moves to the transcript.
   This explicit request overrides earlier momentum and row-anchor restorations.
   Fresh wheel, touch, scrollbar or keyboard input interrupts its short glide;
-  Reduced motion returns to the latest immediately.
+  Reduced motion returns to the latest immediately. Before either starts, the
+  scroll control leaves and the composer settles its reserved space, so that
+  removing the control does not resize the transcript during the glide or
+  move it back when the glide finishes.
 
 History replay has its own timeline and shows no rail.
 
@@ -1264,8 +1378,11 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   Other ACP engines, including Antigravity, use Station's approval modes for
   the requests they send while keeping their own tool rules. If the host
   has no request-mode support, the chip shows **Approval: Set by engine**.
-  Signed-in users can save personal approval defaults for Codex, Claude, and
-  Muse where the selected Station permits personal defaults.
+  Signed-in users can set an account-wide approval default for new chats on
+  engines with a Station approval knob, including OpenCode and ACP engines
+  whose requests Station answers. The precedence is chat choice, Agent default,
+  Project default, account engine override, account-wide default, Station default,
+  then engine settings. Managed ceilings and device grants still apply.
   Codex's Default likewise names the engine's own settings
   ("Default — Codex's own settings"), and its description states what
   an unconfigured Codex does there, as a bound on which commands run unasked:
@@ -1315,11 +1432,30 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### Turn activity and follow-up delivery
 
-During a running turn, the trailing segment of Send toggles between amber
-**Queue** and green **Steer**. The Send button changes icon and color with the
-mode. Queue is the default and the selection lasts for that conversation
-while the composer is mounted. Stop remains with the Working status when that
+During a running turn, the Send mode segment sits before Send with an 18 px
+crossing-arrows icon. When steering is available, tapping it switches between
+**Queue** and **Steer** in one step. When steering is unavailable (or the draft
+holds attachments on a host that queues files), the segment opens the reason
+and leaves Queue selected. In the compact composer the split button color
+reflects the current mode. Stop remains with the Working status when that
 status is visible.
+
+Queue is the initial default. Signed-in users can save Queue or Steer under
+**Settings → Your account preferences → Default send mode**. Toggling the mode
+in the composer overrides the saved default for the current Session until
+switching Sessions. Unsupported steering and drafts with files on a host that
+queues attachments use Queue for that send without changing the saved default.
+
+After tapping Send, the composer shows **Queueing…** or **Sending steer…**
+while the request is pending. If the conversation advances before Station
+accepts a steer, the composer explains the change so the person can retry.
+
+In the reply composer, tapping Send, clearing the draft, or removing an
+attachment keeps an already focused draft ready for typing. Tapping compact
+settings keeps draft focus while the options are open. Opening the same settings
+from a keyboard-focused trigger moves focus into the picker and Escape returns
+it to that trigger. Model and Agent pickers can take focus for search. Closing
+a picker opened by touch from an active draft returns focus to that draft.
 
 The Queue count opens the list from the composer toolbar. Move changes the
 order of waiting messages. Tap a message to edit its full text in the
@@ -1661,7 +1797,11 @@ remains in its session context card's Workspace row.
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
 
 Chat actions offers **New Task from this** for a writable Station conversation,
-sending shaping instructions immediately in the same conversation. Further focus can be typed as the next message. The
+sending shaping instructions in the same conversation after its tools and
+history are ready. Navigating away or changing Station during preparation
+cancels the request. A running turn keeps its work; the shaping request queues
+as a follow-up. Unsent text and staged files remain in the composer, where
+further focus can be typed as the next message. The
 agent shapes a proposal; only **Create Task** on its card accepts the brief
 and links the source Session without assigning an Agent or execution Session. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
 the person's idea as the visible message. The answer/input **Add to Task**
@@ -1801,7 +1941,7 @@ seven days; older rows sit behind **Show older**, and search shows every row.
 The window is a default, not a setting. With the preview off, Dismiss and both
 shelves behave as before.
 
-Customize → Appearance offers Comfortable, Wide and Full answer widths.
+Appearance offers Comfortable, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
 Agent, model, Mode and Approval remain choices inside Agent & model. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.

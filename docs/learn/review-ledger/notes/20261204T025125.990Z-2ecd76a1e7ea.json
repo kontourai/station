@@ -1,0 +1,11 @@
+{
+  "revision": "fe205ba1f4514033b7f871b74be299b33bd58ddf",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The test's expected lifecycle purls moved from koffi@3.3.7 to koffi@3.3.8, matching the reviewed lockfile; no inventory scope, generation rule or other package changed. None of these documents name a Koffi version, so their claims about SBOM generation still hold.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The test's expected lifecycle purls moved from koffi@3.3.7 to koffi@3.3.8, matching the reviewed lockfile; no inventory scope, generation rule or other package changed. None of these documents name a Koffi version, so their claims about SBOM generation still hold.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/sbom/README.md","note":"The test's expected lifecycle purls moved from koffi@3.3.7 to koffi@3.3.8, matching the reviewed lockfile; no inventory scope, generation rule or other package changed. None of these documents name a Koffi version, so their claims about SBOM generation still hold.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]}
+  ]
+}

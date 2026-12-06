@@ -10,7 +10,7 @@ import type {
   ProjectRoomChannelGuards,
   useProjectRoomChannels,
 } from '@kontourai/station-sdk/project-rooms';
-import { Badge, Field } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
 import {
   ActionOverflowMenu,
@@ -30,6 +30,7 @@ import {
 } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import './ProjectRoomChannels.css';
+import { StatusChip } from '../../components/StatusChip';
 
 export type ProjectRoomChannels = ReturnType<typeof useProjectRoomChannels>;
 type Panel =
@@ -308,7 +309,9 @@ export function ProjectRoomChannelHeader({
                 <SkeletonBlock label="Loading channel" />
               )}
             </h3>
-            {current?.archivedAt && <Badge value="Archived" tone="neutral" />}
+            {current?.archivedAt && (
+              <StatusChip tone="neutral">Archived</StatusChip>
+            )}
             {settings.length > 0 && (
               <ActionOverflowMenu
                 label="Channel settings"
@@ -415,7 +418,7 @@ function ChannelActions({
       returnFocusTarget={anchorRef.current}
       initialFocusRef={firstRef}
       initialFocusPolicy="always"
-      overlayClassName="room-channel-overlay"
+      overlayClassName="room-channel-overlay responsive-sheet"
       panelClassName="room-channel-panel"
     >
       <ResponsiveDialogHeader
@@ -496,7 +499,7 @@ function ChannelSwitcher({
       initialFocusRef={currentRef}
       // Start on the current channel, on phones too: a list button raises no keyboard.
       initialFocusPolicy="always"
-      overlayClassName="room-channel-overlay"
+      overlayClassName="room-channel-overlay responsive-sheet"
       panelClassName="room-channel-panel"
     >
       <ResponsiveDialogHeader
@@ -655,7 +658,7 @@ function ChannelForm({
         withName ? nameRef : panel.kind === 'topic' ? topicRef : confirmRef
       }
       initialFocusPolicy="always"
-      overlayClassName="room-channel-overlay"
+      overlayClassName="room-channel-overlay responsive-sheet"
       panelClassName="room-channel-panel room-channel-panel--form"
     >
       <ResponsiveDialogHeader

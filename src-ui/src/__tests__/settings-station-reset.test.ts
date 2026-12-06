@@ -144,6 +144,9 @@ describe('buildStationResetPlan', () => {
     // file can see. The ordered literal fixes the SET too, and the set is
     // what a reset depends on.
     expect([...RESETTABLE_STATION_SETTING_KEYS]).toEqual([
+      // System. The Station name: clearing it (`null`) puts back the
+      // computer's name, which is what every device shows when none is saved.
+      'stationName',
       // System. #3851: the Automatic server download select SystemSection
       // renders; clearing it (`null`) restores `after-24h`.
       'serverUpdateDownloadPolicy',
@@ -162,6 +165,10 @@ describe('buildStationResetPlan', () => {
       // #3386: conversations outside projects in Activity.
       'attachedSessionsOutsideProjects',
       'mobileDeviceHubUrl',
+      // Clearing it falls back to ANDROID_HOME, then the default location.
+      'androidSdkPath',
+      // Clearing it falls back to JAVA_HOME, PATH, then Android Studio's Java.
+      'javaHomePath',
       // Sources
       'registryUrl',
       'disableDefaultSkillRegistries',
