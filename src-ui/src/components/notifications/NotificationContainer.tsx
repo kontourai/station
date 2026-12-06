@@ -889,19 +889,20 @@ export function NotificationContainer() {
             </span>
             {' · View all'}
           </Button>
-          {transientNotifications.length >= 3 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                for (const notification of transientNotifications) {
-                  dismissToast(notification.id);
-                }
-              }}
-            >
-              Dismiss all
-            </Button>
-          )}
+          {/* In the row at every threshold: wherever the row shows, the
+              person can clear the lot from it (two toasts on a phone: one
+              card and this row). */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              for (const notification of transientNotifications) {
+                dismissToast(notification.id);
+              }
+            }}
+          >
+            Dismiss all
+          </Button>
         </div>
       )}
 

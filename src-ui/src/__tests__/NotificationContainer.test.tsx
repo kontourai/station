@@ -8,6 +8,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -1063,9 +1064,20 @@ describe('NotificationContainer', () => {
     expect(
       screen.getByRole('button', { name: '1 more notification · View all' }),
     ).toBeTruthy();
+    // The same row holds Dismiss all, even with only two toasts: wherever the
+    // overflow row shows, the person can clear the lot from it.
+    const row = screen.getByTestId('toast-overflow');
+    const dismissAll = within(row).getByRole('button', { name: 'Dismiss all' });
+    expect(dismissAll).toBeTruthy();
     fireEvent.click(screen.getByText('msg-a'));
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(dismissToast).toHaveBeenCalledWith('a');
+    dismissToast.mockClear();
+    fireEvent.click(dismissAll);
+    expect(dismissToast.mock.calls.map(([id]) => id).sort()).toEqual([
+      'a',
+      'b',
+    ]);
     vi.unstubAllGlobals();
   });
 
