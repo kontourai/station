@@ -30,7 +30,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
-import { ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import { filterTree } from './fileTreeFilter';
 
 const EMPTY_TREE: FileEntry[] = [];
@@ -474,9 +474,35 @@ export function FileTreePanel({
           />
         )}
         {!loading && !loadError && tree.length === 0 && (
-          <div className="file-tree-panel__hint">
-            {workingDir ? 'No files found' : 'No working directory configured'}
-          </div>
+          // The state family's one empty row, with the next step, never a bare
+          // line or a blank pane.
+          <Empty
+            variant="compact"
+            label={workingDir ? 'No files yet' : 'No folder set'}
+            description={
+              workingDir
+                ? 'Add a file, or add a repository to this project.'
+                : 'Add a repository to this project to see its files.'
+            }
+            action={
+              workingDir ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={(event) => {
+                    const box = event.currentTarget.getBoundingClientRect();
+                    openMenu(
+                      null,
+                      { x: box.left, y: box.bottom + 2 },
+                      event.currentTarget,
+                    );
+                  }}
+                >
+                  New file
+                </Button>
+              ) : undefined
+            }
+          />
         )}
         {!loading &&
           !loadError &&
