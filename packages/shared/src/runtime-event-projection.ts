@@ -1318,11 +1318,11 @@ function createRuntimeMessageProjection(
           const record = unbound.part.inputRequestRecord;
           const asked =
             unbound.ev.payload?.toolName ?? unbound.ev.payload?.tool;
-          // By the call id (or Codex item id) the request named, when it named
-          // one; otherwise by the tool's name.
+          // By the call id (a Codex request's item id is its call id) the
+          // request named, when it named one; otherwise by the tool's name.
           const sameCall =
             unbound.callId !== undefined
-              ? unbound.callId === ev.toolCallId || unbound.callId === ev.itemId
+              ? unbound.callId === ev.toolCallId
               : asked !== undefined && asked === ev.toolName;
           if (
             record?.outcome !== 'pending' ||
