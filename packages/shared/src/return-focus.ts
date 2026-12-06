@@ -147,10 +147,12 @@ export function applyReturnFocus(
   // Nothing in the chain survived (the whole region was replaced): the nearest
   // landmark is the sensible substitute, never `body`.
   const landmark = document.querySelector<HTMLElement>('main, [role="main"]');
-  if (landmark && !surface?.contains(landmark)) {
-    if (landmark.tabIndex < 0 && !landmark.hasAttribute('tabindex'))
-      landmark.setAttribute('tabindex', '-1');
+  if (landmark && !surface?.contains(landmark) && isFocusCandidate(landmark)) {
+    const added = landmark.tabIndex < 0 && !landmark.hasAttribute('tabindex');
+    if (added) landmark.setAttribute('tabindex', '-1');
     landmark.focus();
+    if (added && document.activeElement !== landmark)
+      landmark.removeAttribute('tabindex');
   }
 }
 

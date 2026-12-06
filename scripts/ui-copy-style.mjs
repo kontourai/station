@@ -124,7 +124,8 @@ const HTTP_STATUS = /\bHTTP \d{3}\b/;
 // more kebab parts inside a sentence ("Failure for built-in-coding"). Two parts
 // inside a sentence are ordinary compounds ("read-only"), so they pass.
 const SLUG_ALONE = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
-const SLUG_IN_TEXT = /(?<![\w./@:-])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![\w./@:-])/;
+const SLUG_IN_TEXT =
+  /(?<![\w./@:-])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![\w/@:-]|\.\w)/;
 const SLUG = {
   test: (text) => SLUG_ALONE.test(text) || SLUG_IN_TEXT.test(text),
 };

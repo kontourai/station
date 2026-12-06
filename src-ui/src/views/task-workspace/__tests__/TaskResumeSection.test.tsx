@@ -191,19 +191,19 @@ describe('TaskResumeSection (#4554)', () => {
     await waitFor(() => expect(fixture.dispatch).toHaveBeenCalledTimes(1));
   });
 
-  test('Resume and dispatch on a Task with no agent resumes and dispatches nothing', async () => {
+  test('a Task with no agent offers no Resume and dispatch, and Resume dispatches nothing', async () => {
     renderSection({ ...TASK, agentId: undefined });
     fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Why resume it?'), {
       target: { value: 'Go again' },
     });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'More resume actions' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Resume and dispatch' }),
-    );
+    // The one dispatch decision applies to the resumed Task: with no agent
+    // there is nothing to dispatch to, so the second action is not offered.
+    expect(
+      within(dialog).queryByRole('button', { name: 'More resume actions' }),
+    ).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(fixture.resume).toHaveBeenCalledTimes(1));
     expect(fixture.dispatch).not.toHaveBeenCalled();
   });
