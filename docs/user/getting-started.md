@@ -1625,9 +1625,10 @@ Each conversation is filed under a Project by the folder it ran in:
    repository takes that same subfolder in every worktree.
 3. Otherwise, **No project**. These conversations have no Project assignment.
 
-Rows can show **Directory · …/parent/folder** when a working folder is recorded
-without a Project label. The label provides folder context and leaves Project
-membership unchanged. A reopened delegated chat can show **CLI (reported)**
+Rows can show a folder mark and the folder's own name, or **Chat workspace** for
+a folder Station made for the chat, when a working folder is recorded without a
+Project label. The label provides folder context and leaves Project membership
+unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
 A conversation keeps its Project after its worktree is removed. If its Project

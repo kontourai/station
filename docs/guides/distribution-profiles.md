@@ -57,14 +57,14 @@ defaults whenever no explicit lifecycle override exists. Built-in entries missin
 list every builtin it wants hidden — including builtins added in later Station
 versions. Users can later enable,
 disable, install, or remove eligible entries in **Browse layouts** (a project's
-Add Layout opens it); those
+**Add layout** opens it); those
 explicit choices are persisted separately and do not rewrite profile policy.
 
 ## Lifecycle and trust boundary
 
 Catalogue badges describe the current lifecycle honestly: `installable`,
 `disabled`, or `installed`. Only installed and enabled layouts appear in a
-project's Add Layout picker, and applying one always calls the server's catalog
+project's **Add layout** picker, and applying one always calls the server's catalog
 operation. A visible entry never auto-installs, executes plugin code, or grants
 permission to bypass plugin validation.
 
