@@ -2,7 +2,7 @@
 /**
  * The retry dialog a side chat falls back to when it cannot open quietly (its
  * Agent cannot run, or the fork failed): it is titled for what the person
- * asked, "Ask in a side chat", and an ordinary fork, Regenerate and Edit and
+ * asked, "Open a side chat", and an ordinary fork, Regenerate and Edit and
  * resend keep their own titles.
  */
 
@@ -106,14 +106,14 @@ function mountDialog(forkSource: Partial<ForkSource>) {
 }
 
 describe('the fork dialog title', () => {
-  test('a side chat that could not open quietly says Ask in a side chat', () => {
+  test('a side chat that could not open quietly says Open a side chat', () => {
     mountDialog({
       relation: 'side-chat',
       quiet: true,
       followUp: { mode: 'regenerate', text: 'why?', attachments: [] },
     });
     expect(
-      screen.getByRole('dialog', { name: 'Ask in a side chat' }),
+      screen.getByRole('dialog', { name: 'Open a side chat' }),
     ).toBeTruthy();
   });
 

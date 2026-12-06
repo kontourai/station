@@ -137,7 +137,7 @@ export function ConversationBoundaryDialogs({
           key={`${forkSource.id}\0${forkSource.turnId}`}
           title={
             forkSource.relation === 'side-chat'
-              ? 'Ask in a side chat'
+              ? 'Open a side chat'
               : forkSource.followUp?.mode === 'regenerate'
                 ? 'Regenerate'
                 : forkSource.followUp

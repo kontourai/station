@@ -5,7 +5,6 @@ import {
   sessionReferenceBlockReason,
 } from '../chat/composer-mentions';
 import { type ForkTurnSource, forkTurnSource } from '../chat/fork-turn-source';
-import type { ForkFollowUp } from './useConversationBoundaryDialogs';
 
 /** Shown where a side chat is offered while the chat has nothing to fork. */
 export const SIDE_CHAT_NEEDS_REPLY = 'No finished reply yet';
@@ -13,28 +12,12 @@ export const SIDE_CHAT_NEEDS_REPLY = 'No finished reply yet';
 export const SIDE_CHAT_OPEN_PARENT = 'Open the parent chat first';
 /** Said when the parent's draft has no room for the reference. */
 const SIDE_CHAT_DRAFT_FULL = 'No room in the draft';
-/** Shown in the composer a side chat is opening from. */
-export const SIDE_CHAT_OPENING = 'Opening the side chat…';
-/**
- * Shown where a side chat is offered while the composer holds files or quotes.
- * The side chat's first message is the question alone, so nothing attached
- * would travel with it; the person removes them or sends them in this chat.
- */
-export const SIDE_CHAT_REMOVE_ATTACHMENTS = 'Remove attachments first';
-/** Said when the chat a side chat was asked from is no longer on screen. */
+/** Said by `/side` run from a chat that is not the one on screen. */
 export const SIDE_CHAT_SWITCHED = 'You switched chats';
-
-/** Whether the composer holds files (staged or not) or quotes. */
-export function composerHoldsAttachments(
-  chat: Pick<ChatSession, 'attachments'> & {
-    attachmentStages?: readonly unknown[];
-  },
-  quoteCount: number,
-): boolean {
-  return Boolean(
-    chat.attachments?.length || chat.attachmentStages?.length || quoteCount > 0,
-  );
-}
+/** Said by `/side` run from a side chat: one is not asked of another. */
+export const SIDE_CHAT_NESTED = 'Already a side chat';
+/** Said by `/side` run where a side chat cannot be made. */
+export const SIDE_CHAT_NOT_HERE = 'Not available in this chat';
 
 /**
  * The newest reply a side chat may start from, or `null` when the chat has
@@ -76,23 +59,6 @@ export function latestSideChatSource(
     if (source) return source;
   }
   return null;
-}
-
-/**
- * What the opened side chat does with its question, on the path Regenerate
- * and Edit and resend use: the question is sent. `from` is the chat and line
- * it was typed in, which leaves that chat's draft once the side chat holds it.
- */
-export function sideChatFollowUp(
-  question: string,
-  from?: { chatId: string; line: string },
-): ForkFollowUp {
-  return {
-    mode: 'regenerate',
-    text: question.trim(),
-    attachments: [],
-    ...(from ? { releaseDraftOf: from } : {}),
-  };
 }
 
 /**

@@ -50,14 +50,14 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-type StartSideChat = (question: string) => string | undefined;
+type Host = { unavailable?: string; start: () => string | undefined };
 
-function submit(line: string, startSideChat: StartSideChat | undefined) {
+function submit(line: string, sideChat: Host | undefined) {
   const { result } = renderHook(() => useSlashCommandHandler(), { wrapper });
   return result.current('session-1', line, {
     autocomplete: {
       openModel: vi.fn(),
-      startSideChat,
+      sideChat,
       closeCommand: vi.fn(),
       closeAll: vi.fn(),
     },
@@ -90,57 +90,66 @@ beforeEach(() => {
 
 describe('/side submitted with the Side chats preview on', () => {
   test.each(ENGINES)(
-    'on the $name engine it is Station’s: the question goes to the side chat action as typed, and the line is not sent on',
+    'on the $name engine /side alone is Station’s: it opens the side chat, spends only the bare command and is not sent on',
     async (engine) => {
       onEngine(engine);
-      const start = vi.fn<StartSideChat>();
+      const start = vi.fn<Host['start']>();
       // `true`: handled here. A string would be sent as this chat's message.
-      await expect(
-        submit("/side what's this   flag for?", start),
-      ).resolves.toBe(true);
+      await expect(submit('/side', { start })).resolves.toBe(true);
       expect(start).toHaveBeenCalledTimes(1);
-      expect(start).toHaveBeenCalledWith("what's this   flag for?");
       expect(mocks.addEphemeralMessage).not.toHaveBeenCalled();
-      // The line stays in the composer: it leaves once the side chat holds it.
-      expect(mocks.updateChat).not.toHaveBeenCalled();
+      expect(mocks.updateChat).toHaveBeenCalledExactlyOnceWith('session-1', {
+        input: '',
+      });
     },
   );
 
   test('the action is called in the turn the line is submitted, before any module loads', () => {
     onEngine(ENGINES[0]);
-    const start = vi.fn<StartSideChat>();
-    const pending = submit('/side why?', start);
+    const start = vi.fn<Host['start']>();
+    const pending = submit('/side', { start });
     // No await yet: a delayed run would have read whichever chat was on screen.
     expect(start).toHaveBeenCalledTimes(1);
     return pending;
   });
 
-  test.each(['/side', '/SIDE   '])(
-    '%j alone says a question is needed, keeps its line and starts nothing',
-    async (line) => {
-      onEngine(ENGINES[1]);
-      const start = vi.fn<StartSideChat>();
-      await expect(submit(line, start)).resolves.toBe(true);
+  test.each(ENGINES)(
+    'on the $name engine /side with text creates nothing, keeps the line as typed and says to send it alone',
+    async (engine) => {
+      onEngine(engine);
+      const start = vi.fn<Host['start']>();
+      await expect(
+        submit("/side what's this   flag for?", { start }),
+      ).resolves.toBe(true);
       expect(start).not.toHaveBeenCalled();
       expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
         role: 'system',
-        content: '/side didn’t run. Add a question after /side.',
+        content:
+          '/side didn’t run. Send /side alone, then ask in the side chat.',
       });
       expect(mocks.updateChat).not.toHaveBeenCalled();
     },
   );
 
+  // Finding 1: where no side chat can be made (inside one, or on a chat
+  // without a finished reply) the line is still the host's, so it never
+  // reaches an engine, ACP included, and stays as typed.
   test.each(ENGINES)(
-    'on the $name engine a question that begins with a slash is refused: it is never read as a command',
+    'on the $name engine a /side where no side chat can be made says why, keeps the line and never reaches the engine',
     async (engine) => {
       onEngine(engine);
-      const start = vi.fn<StartSideChat>();
-      await expect(submit('/side /new please', start)).resolves.toBe(true);
+      const start = vi.fn<Host['start']>();
+      for (const line of ['/side', '/side anything', '/side /new']) {
+        mocks.addEphemeralMessage.mockReset();
+        await expect(
+          submit(line, { unavailable: 'Already a side chat', start }),
+        ).resolves.toBe(true);
+        expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
+          role: 'system',
+          content: '/side didn’t run. Already a side chat.',
+        });
+      }
       expect(start).not.toHaveBeenCalled();
-      expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-        role: 'system',
-        content: '/side didn’t run. A question can’t start with /.',
-      });
       expect(mocks.updateChat).not.toHaveBeenCalled();
     },
   );
@@ -150,11 +159,11 @@ describe('/side submitted with the Side chats preview on', () => {
     async (engine) => {
       onEngine(engine);
       await expect(
-        submit('/side why this approach?', () => 'No finished reply yet'),
+        submit('/side', { start: () => 'You switched chats' }),
       ).resolves.toBe(true);
       expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
         role: 'system',
-        content: '/side didn’t run. No finished reply yet.',
+        content: '/side didn’t run. You switched chats.',
       });
       expect(mocks.updateChat).not.toHaveBeenCalled();
     },
@@ -162,14 +171,16 @@ describe('/side submitted with the Side chats preview on', () => {
 
   test('a longer command that starts with side is not /side', async () => {
     onEngine(ENGINES[1]);
-    const start = vi.fn<StartSideChat>();
-    await expect(submit('/sidebar open', start)).resolves.toBe('/sidebar open');
+    const start = vi.fn<Host['start']>();
+    await expect(submit('/sidebar open', { start })).resolves.toBe(
+      '/sidebar open',
+    );
     expect(start).not.toHaveBeenCalled();
   });
 });
 
 describe('/side submitted with the preview off', () => {
-  // No surface passes the action, and the line is handled as it was before.
+  // No surface passes the host, and the line is handled as it was before.
   test.each(['claude', 'codex', 'acp'] as const)(
     'in a %s chat the line still goes to the engine as the chat’s message',
     async (provider) => {

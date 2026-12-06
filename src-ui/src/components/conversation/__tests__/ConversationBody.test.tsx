@@ -128,12 +128,10 @@ function Harness({
   route,
   denyContinue = false,
   sessionFacts = {},
-  lockedReason,
 }: {
   route: 'host' | 'direct' | 'relay';
   denyContinue?: boolean;
   sessionFacts?: Partial<ChatSession>;
-  lockedReason?: string;
 }) {
   const connection = useMemo(() => {
     const value = conversationConnection(route);
@@ -183,9 +181,6 @@ function Harness({
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
-    writeDraft: () => {},
-    releaseDraft: () => {},
-    lockedReason,
     prepareOutgoingText: async () => ({
       text: stored?.input ?? input,
       draft: stored?.input ?? input,
@@ -207,6 +202,7 @@ function Harness({
     commandQuery: null,
     slashCommands: [],
     handleInputChange: setInput,
+    writeDraft: vi.fn(),
     handleSend: async () => {
       await transport.send(
         {
@@ -661,32 +657,5 @@ describe('a conversation this person settled', () => {
     await screen.findByRole('textbox');
     expect(container.querySelector('.settled-conversation-footer')).toBeNull();
     expect(screen.queryByText('Sending reopens this conversation')).toBeNull();
-  });
-});
-
-describe('a composer whose text is being carried to a side chat', () => {
-  test('takes no input and says why, in place of Send', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>(async (input) =>
-        String(input).endsWith('/api/agents')
-          ? Response.json({ success: true, data: [agent] })
-          : Response.json({ success: true, data: [] }),
-      ),
-    );
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    clients.push(client);
-    render(
-      <QueryClientProvider client={client}>
-        <PreviewProvider>
-          <Harness route="host" lockedReason="Opening the side chat…" />
-        </PreviewProvider>
-      </QueryClientProvider>,
-    );
-    const composer = await screen.findByRole('textbox');
-    expect(composer.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Opening the side chat…')).toBeTruthy();
   });
 });

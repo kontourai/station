@@ -95,32 +95,19 @@ const {
     transcript: undefined as Record<string, unknown>[] | undefined,
     /** What the dock asked Station to delete. */
     deleted: [] as { agentSlug: string; conversationId: string }[],
-    /** What the durable outbox holds, as `outboundDispatch.snapshot` lists it. */
-    outbox: [] as { sessionId: string; conversationId?: string }[],
     /** The slash commands the composer offers the chat on screen. */
     slashMenu: [] as string[],
-    /** Why the composer on screen is locked, as the body is told. */
-    lockReason: undefined as string | undefined,
     /** The composer's own handlers, for the chat on screen. */
     chatInput: undefined as
       | {
           handleSend: () => Promise<void>;
           handleInputChange: (value: string) => void;
-          releaseDraft: (chatId: string, captured: string) => void;
         }
       | undefined,
-    /** The Station each fork request named. */
-    forkApiBase: undefined as string | undefined,
     /** Holds a send's slash handling until a test lets it go. */
     beforeSlash: undefined as (() => Promise<void>) | undefined,
-    /** Holds the send's hand-off to the outbox until a test lets it go. */
-    beforeDurable: undefined as (() => Promise<void>) | undefined,
-    /** What each draft held at the moment a send became durable. */
-    atDurable: [] as { chat: string; saved: Record<string, string> }[],
     /** What the slash commands said, by chat. */
     ephemeral: [] as { id: string; content: string }[],
-    /** The outbox cannot be read. */
-    outboxFails: false,
     authority: undefined as
       | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
       | undefined,
@@ -271,16 +258,6 @@ vi.mock('../../../hooks/useActiveChatSessions', async (importOriginal) => ({
         if (handled === true) return undefined;
         if (typeof handled === 'string') text = handled;
       }
-      const options = rest[3] as { onDurable?: () => void } | undefined;
-      await sideChats.beforeDurable?.();
-      sideChats.atDurable.push({
-        chat: sessionId,
-        saved: {
-          'chat-a': chatDraftsStore.get('chat-a'),
-          [sessionId]: chatDraftsStore.get(sessionId),
-        },
-      });
-      options?.onDurable?.();
       return sendMessage(sessionId, agentSlug, conversationId, text, ...rest);
     };
   },
@@ -306,21 +283,6 @@ vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => ({
     clearDraft: (id: string) => chatDraftsStore.clear(id),
   }),
 }));
-// The durable outbox: the dock asks it whether a chat has anything waiting.
-vi.mock('../../../lib/outboundQueue', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('../../../lib/outboundQueue')>();
-  return {
-    ...actual,
-    outboundDispatch: {
-      ...actual.outboundDispatch,
-      snapshot: async () => {
-        if (sideChats.outboxFails) throw new Error('outbox unavailable');
-        return sideChats.outbox;
-      },
-    },
-  };
-});
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -365,12 +327,8 @@ vi.mock('../ChatDockBody', async () => {
     }: {
       chatInput?: {
         slashCommands?: { cmd: string }[];
-        lockedReason?: string;
         handleSend: () => Promise<void>;
         handleInputChange: (value: string) => void;
-        releaseDraft: (chatId: string, captured: string) => void;
-        selectAttachmentFiles: (files: File[]) => Promise<void>;
-        attachmentError?: string | null;
       };
       /** Where the real body publishes the transcript it shows. */
       transcriptSnapshotRef?: { current: unknown };
@@ -392,7 +350,6 @@ vi.mock('../ChatDockBody', async () => {
       sideChats.slashMenu = (chatInput?.slashCommands ?? []).map(
         (command) => command.cmd,
       );
-      sideChats.lockReason = chatInput?.lockedReason;
       sideChats.chatInput = chatInput;
       useEffect(() => {
         onComposerEnabledChange?.(composer.current);
@@ -416,17 +373,6 @@ vi.mock('../ChatDockBody', async () => {
           <button type="button" onClick={() => void chatInput?.handleSend()}>
             Send message
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              void chatInput?.selectAttachmentFiles([
-                new File(['x'], 'late.txt', { type: 'text/plain' }),
-              ])
-            }
-          >
-            Attach a file
-          </button>
-          <p data-testid="composer-lock">{chatInput?.lockedReason ?? ''}</p>
           {/* The composer "+" menu's coding row, as the real composer wires it. */}
           {secondaryActions?.onOpenCodingLayout && (
             <button type="button" onClick={secondaryActions.onOpenCodingLayout}>
@@ -452,7 +398,7 @@ vi.mock('../ChatDockBody', async () => {
               onClick={secondaryActions.sideChat.onSelect}
             >
               {secondaryActions.sideChat.kind === 'start'
-                ? 'Ask in a side chat'
+                ? 'Open a side chat'
                 : 'Add to chat'}
             </button>
           )}
@@ -511,16 +457,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   };
 });
 
-// The side chat's fork request names its Station and authority itself, through
-// the client: the same recorded call, with the Station it named kept aside.
-vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  forkConversation: (apiBase: string, ...args: unknown[]) => {
-    sideChats.forkApiBase = apiBase;
-    return sideChats.fork(...args);
-  },
-}));
-
 vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useConnections: () => ({
@@ -573,15 +509,9 @@ afterEach(async () => {
   sideChats.evidence = null;
   sideChats.fork.mockReset();
   sideChats.deleted.length = 0;
-  sideChats.outbox = [];
-  sideChats.outboxFails = false;
   sideChats.slashMenu = [];
-  sideChats.lockReason = undefined;
   sideChats.chatInput = undefined;
-  sideChats.forkApiBase = undefined;
   sideChats.beforeSlash = undefined;
-  sideChats.beforeDurable = undefined;
-  sideChats.atDurable.length = 0;
   sideChats.ephemeral.length = 0;
   sideChats.transcript = undefined;
   chatDraftsStore.clear('chat-a');
@@ -3265,7 +3195,6 @@ describe('a request that fills only an empty draft', () => {
 describe('side chats', () => {
   const PARENT = 'conversation-parent';
   const SIDE = 'conversation:fork:5f1e0c7a9d2b';
-  const QUESTION = "what's this flag for?";
 
   /** `chat-a` as a started chat with one finished turn and one in flight. */
   function openParentChat() {
@@ -3382,6 +3311,7 @@ describe('side chats', () => {
   const said = () => sideChats.ephemeral.map((entry) => entry.content);
   const sleep = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
+  const input = (chat: string) => activeChatsStore.getSnapshot()[chat]?.input;
 
   /** The composer's own Send, for the chat on screen: its draft, saved first. */
   async function typeAndSend(line: string) {
@@ -3426,115 +3356,108 @@ describe('side chats', () => {
     ];
   }
 
-  test('/side forks this chat as a side chat at its last finished turn, under the Station and authority it was submitted with, and sends the question there; this chat sends nothing', async () => {
+  // Difference 6: the command.
+  test('/side alone opens an empty side chat through the ordinary fork path; this chat loses only the bare command and sends nothing', async () => {
     sideChats.enabled = true;
-    sideChats.authority = {
-      apiBase: 'http://station.test',
-      authorityKey: 'owner@station.test',
-      isCurrent: () => true,
-    };
     stationForksAndOpens();
     await mountParent();
+    // A file in the composer is not the command's: it stays.
+    const attached = [
+      { id: 'file-1', name: 'notes.txt', type: 'text/plain', size: 4 },
+    ];
+    act(() =>
+      activeChatsStore.updateChat('chat-a', {
+        input: '/side',
+        attachments: attached,
+      } as never),
+    );
 
     // Handled here: a string would have been sent as this chat's message.
-    expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+    expect(await typeLine('/side')).toBe(true);
 
     await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+    // The ordinary fork request, with the marker and nothing else added.
     expect(sideChats.fork.mock.calls[0]).toEqual([
       'assistant',
       PARENT,
       'assistant',
-      expect.objectContaining({
+      {
         relation: 'side-chat',
         // The finished turn, not the one still running.
         branchPointTurnId: 'turn-1',
         targetProjectSlug: 'pulse',
         idempotencyKey: expect.any(String),
-        // Named at submission, not read again after an await.
-        requestScope: sideChats.authority,
-      }),
+        signal: expect.anything(),
+      },
     ]);
-    expect(sideChats.forkApiBase).toBe('http://station.test');
-    // The question is the side chat's first message, sent by its composer.
-    await waitFor(() => expect(sentIn('side-tab')).toHaveLength(1));
-    expect(sentIn('side-tab')[0]?.slice(0, 4)).toEqual([
-      'side-tab',
-      'assistant',
+    // Opened the way every fork opens, with an empty composer.
+    await waitFor(() =>
+      expect(openConversationAction).toHaveBeenCalledTimes(1),
+    );
+    expect(openConversationAction.mock.calls[0]?.slice(0, 2)).toEqual([
       SIDE,
-      QUESTION,
+      'assistant',
     ]);
-    expect(sentIn('chat-a')).toEqual([]);
-    // The side chat is on screen, with the way back to its parent.
     expect(navigationStore.getSnapshot().activeChat).toBe(SIDE);
     expect(
       await screen.findByRole('button', { name: 'Back to Pulse chat' }),
     ).toBeTruthy();
-    // Inside a side chat the menu offers Add to chat, not another side chat.
-    expect(
-      screen.queryByRole('button', { name: 'Ask in a side chat' }),
-    ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add to chat' })).toBeTruthy();
+    expect(input('side-tab') ?? '').toBe('');
+    // Nothing was sent anywhere: the side chat is empty, and so is its parent.
+    expect(sendMessage).not.toHaveBeenCalled();
+    // The parent lost the bare command and nothing else.
+    expect(input('chat-a')).toBe('');
+    expect(activeChatsStore.getSnapshot()['chat-a']?.attachments).toHaveLength(
+      1,
+    );
   });
 
-  describe('a side chat always has a question, and it cannot begin with a slash', () => {
-    test('/side alone says what it needs and keeps its line; nothing is forked', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
-      act(() => activeChatsStore.updateChat('chat-a', { input: '/side' }));
-      expect(await typeLine('/side')).toBe(true);
-      expect(await typeLine('/side    ')).toBe(true);
-      expect(sideChats.fork).not.toHaveBeenCalled();
-      expect(said()).toContain('/side didn’t run. Add a question after /side.');
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('/side');
-    });
+  test('/side with text creates nothing, leaves the line exactly as typed and says to send /side alone', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    await mountParent();
+    const line = "/side what's this flag for?";
+    act(() => activeChatsStore.updateChat('chat-a', { input: line }));
+    expect(await typeLine(line)).toBe(true);
+    expect(sideChats.fork).not.toHaveBeenCalled();
+    expect(openConversationAction).not.toHaveBeenCalled();
+    expect(said()).toContain(
+      '/side didn’t run. Send /side alone, then ask in the side chat.',
+    );
+    expect(input('chat-a')).toBe(line);
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
 
-    test('a question that begins with a slash is refused, with the reason, and clears nothing', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
-      const line = '/side /new please';
-      act(() => activeChatsStore.updateChat('chat-a', { input: line }));
-      expect(await typeLine(line)).toBe(true);
-      expect(sideChats.fork).not.toHaveBeenCalled();
-      expect(said()).toContain(
-        '/side didn’t run. A question can’t start with /.',
-      );
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
+  test('the menu row opens the side chat directly, as /side alone does', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    await mountParent();
+    act(() =>
+      activeChatsStore.updateChat('chat-a', { input: 'a draft in progress' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open a side chat' }));
+    await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+    expect(sideChats.fork.mock.calls[0]?.[3]).toMatchObject({
+      relation: 'side-chat',
+      branchPointTurnId: 'turn-1',
     });
+    expect(
+      await screen.findByRole('button', { name: 'Back to Pulse chat' }),
+    ).toBeTruthy();
+    // The menu row spends nothing of the composer.
+    expect(input('chat-a')).toBe('a draft in progress');
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
 
-    test('the menu row opens no side chat: it puts /side and a space in the composer, and what was typed becomes the question', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Ask in a side chat' }),
-      );
-      await act(async () => {});
-      expect(sideChats.fork).not.toHaveBeenCalled();
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('/side ');
-      expect(chatDraftsStore.get('chat-a')).toBe('/side ');
-
-      act(() =>
-        activeChatsStore.updateChat('chat-a', { input: 'why this approach?' }),
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Ask in a side chat' }),
-      );
-      await act(async () => {});
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(
-        '/side why this approach?',
-      );
-      // Typed text that is itself a command is not made into a question.
-      act(() => activeChatsStore.updateChat('chat-a', { input: '/model x' }));
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Ask in a side chat' }),
-      );
-      await act(async () => {});
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('/model x');
-      expect(toasts()).toContain('A question can’t start with /');
-      expect(sideChats.fork).not.toHaveBeenCalled();
-    });
+  test('the picker lists /side only where it can be used, and the menu row is disabled where it cannot', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    await mountParent();
+    expect(sideChats.slashMenu).toContain('/side');
+    expect(await typeLine('/side')).toBe(true);
+    await screen.findByRole('button', { name: 'Back to Pulse chat' });
+    // Inside the side chat it is not offered.
+    expect(sideChats.slashMenu).not.toContain('/side');
   });
 
   test('a chat whose engine records no turn identities forks at the turn Station picks: no branch point is sent', async () => {
@@ -3556,9 +3479,9 @@ describe('side chats', () => {
     renderDockedPane();
     await act(async () => {});
 
-    const row = screen.getByRole('button', { name: 'Ask in a side chat' });
+    const row = screen.getByRole('button', { name: 'Open a side chat' });
     expect((row as HTMLButtonElement).disabled).toBe(false);
-    expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+    expect(await typeLine('/side')).toBe(true);
     await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
     const options = sideChats.fork.mock.calls[0]?.[3] as Record<
       string,
@@ -3592,41 +3515,12 @@ describe('side chats', () => {
     renderDockedPane();
     await act(async () => {});
 
-    const row = screen.getByRole('button', { name: 'Ask in a side chat' });
-    expect((row as HTMLButtonElement).disabled).toBe(false);
-    expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+    expect(await typeLine('/side')).toBe(true);
     await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
     expect(sideChats.fork.mock.calls[0]?.[3]).toMatchObject({
       relation: 'side-chat',
       branchPointTurnId: 'turn-9',
     });
-  });
-
-  test('a reopened chat whose transcript has not loaded keeps the line when Station finds no finished turn', async () => {
-    sideChats.enabled = true;
-    stationForksAndOpens();
-    sideChats.fork.mockRejectedValue(
-      Object.assign(new Error('Fork from a completed assistant turn.'), {
-        code: 'conversation_fork_turn_incomplete',
-      }),
-    );
-    openParentChat();
-    dockProbe.sessions = [
-      { ...chatSession('chat-a'), conversationId: PARENT, messages: [] },
-    ];
-    const line = `/side ${QUESTION}`;
-    activeChatsStore.updateChat('chat-a', { input: line });
-    chatDraftsStore.set('chat-a', line);
-    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
-    renderDockedPane();
-    await act(async () => {});
-    expect(await typeLine(line)).toBe(true);
-    await waitFor(() => expect(toasts()).toContain('No finished reply yet'));
-    expect(openConversationAction).not.toHaveBeenCalled();
-    expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
-    expect(chatDraftsStore.get('chat-a')).toBe(line);
-    // The composer is free again.
-    await waitFor(() => expect(sideChats.lockReason).toBeUndefined());
   });
 
   test('a chat with no finished reply cannot start one: the row is disabled with the reason, and /side keeps its line and says why', async () => {
@@ -3640,35 +3534,26 @@ describe('side chats', () => {
         messages: [{ role: 'user', content: 'Add the flag', turnId: 'turn-1' }],
       },
     ];
-    activeChatsStore.updateChat('chat-a', { input: `/side ${QUESTION}` });
+    activeChatsStore.updateChat('chat-a', { input: '/side' });
     navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
     renderDockedPane();
     await act(async () => {});
 
-    const row = screen.getByRole('button', { name: 'Ask in a side chat' });
+    const row = screen.getByRole('button', { name: 'Open a side chat' });
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(row.getAttribute('title')).toBe('No finished reply yet');
 
-    expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+    expect(await typeLine('/side')).toBe(true);
     expect(sideChats.fork).not.toHaveBeenCalled();
     expect(sentIn('chat-a')).toEqual([]);
     expect(said()).toContain('/side didn’t run. No finished reply yet.');
-    // Not run: the question is still in the composer.
-    expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(
-      `/side ${QUESTION}`,
-    );
+    // Not run: the line is still in the composer.
+    expect(input('chat-a')).toBe('/side');
   });
 
   describe('a /side submitted in one chat and run after another is on screen', () => {
-    let authorityIsCurrent = true;
-    async function submitInAThenSwitchToB() {
-      authorityIsCurrent = true;
+    test('creates nothing and leaves the line in the chat it was typed in', async () => {
       sideChats.enabled = true;
-      sideChats.authority = {
-        apiBase: 'http://station.test',
-        authorityKey: 'owner@station.test',
-        isCurrent: () => authorityIsCurrent,
-      };
       stationForksAndOpens();
       await mountParent();
       openOtherChat();
@@ -3682,57 +3567,25 @@ describe('side chats', () => {
           release = resolve;
         });
       // Chat A's own Send, through the real composer path.
-      const line = `/side ${QUESTION}`;
-      const { done: sent } = await typeAndSend(line);
+      const { done: sent } = await typeAndSend('/side');
       await waitFor(() => expect(release).toBeTypeOf('function'));
-      return { line, sent, release: () => release?.() };
-    }
-
-    test('creates nothing and leaves both drafts as they were', async () => {
-      const { line, sent, release } = await submitInAThenSwitchToB();
       act(() =>
         navigationStore.navigate('/', { dock: 'open', chat: 'chat-b' }),
       );
       await act(async () => {});
-      release();
+      release?.();
       await act(async () => {
         await sent;
       });
       expect(sideChats.fork).not.toHaveBeenCalled();
       expect(openConversationAction).not.toHaveBeenCalled();
-      expect(sentIn('side-tab')).toEqual([]);
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
-      expect(chatDraftsStore.get('chat-a')).toBe(line);
-      expect(activeChatsStore.getSnapshot()['chat-b']?.input).toBe(
-        'my other draft',
-      );
-      expect(toasts().some((text) => text.includes('You switched chats'))).toBe(
-        true,
-      );
+      expect(input('chat-a')).toBe('/side');
+      expect(input('chat-b')).toBe('my other draft');
       expect(said()).toContain('/side didn’t run. You switched chats.');
-    });
-
-    test('and one whose authority changed between the submission and the action creates nothing', async () => {
-      const { sent, release } = await submitInAThenSwitchToB();
-      // The same chat is still on screen, and the dock now has a fresh
-      // authority of its own; the one this line was sent under is not current.
-      authorityIsCurrent = false;
-      sideChats.authority = {
-        apiBase: 'http://station.test',
-        authorityKey: 'owner@station.test',
-        isCurrent: () => true,
-      };
-      act(() => navigationStore.updateParams({ probe: 'renewed' }));
-      await act(async () => {});
-      release();
-      await act(async () => {
-        await sent;
-      });
-      expect(sideChats.fork).not.toHaveBeenCalled();
-      expect(openConversationAction).not.toHaveBeenCalled();
     });
   });
 
+  // Finding 1: with the preview on the line is the host's on every engine.
   describe('on an ACP engine', () => {
     const acpAgent = {
       slug: 'assistant',
@@ -3740,18 +3593,36 @@ describe('side chats', () => {
       engineConnectionType: 'acp',
     };
 
-    test('with the preview on, /side is Station’s: it makes a side chat and sends nothing to the parent', async () => {
+    test('with the preview on, /side alone makes a side chat and sends nothing to the engine', async () => {
       sideChats.enabled = true;
       dockProbe.agents = [acpAgent];
       stationForksAndOpens();
       await mountParent();
       expect(sideChats.slashMenu).toContain('/side');
-      expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+      expect(await typeLine('/side')).toBe(true);
       await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
-      await waitFor(() => expect(sentIn('side-tab')).toHaveLength(1));
-      // Sent in the side chat, never in the parent.
-      expect(sentIn('side-tab')[0]?.[3]).toBe(QUESTION);
-      expect(sentIn('chat-a')).toEqual([]);
+      expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    test('inside an ACP side chat /side anything sends nothing to the engine and the line stays', async () => {
+      sideChats.enabled = true;
+      dockProbe.agents = [acpAgent];
+      stationForksAndOpens();
+      await mountParent();
+      expect(await typeLine('/side')).toBe(true);
+      await screen.findByRole('button', { name: 'Back to Pulse chat' });
+      expect(sideChats.slashMenu).not.toContain('/side');
+
+      for (const line of ['/side anything', '/side']) {
+        sideChats.ephemeral.length = 0;
+        act(() => activeChatsStore.updateChat('side-tab', { input: line }));
+        // `true`: handled here. The engine's own handling returns the line.
+        expect(await typeLine(line, 'side-tab')).toBe(true);
+        expect(said()).toContain('/side didn’t run. Already a side chat.');
+        expect(input('side-tab')).toBe(line);
+      }
+      expect(sideChats.fork).toHaveBeenCalledTimes(1);
+      expect(sendMessage).not.toHaveBeenCalled();
     });
 
     test('with the preview off, the line is the engine’s and the picker is main’s', async () => {
@@ -3760,206 +3631,120 @@ describe('side chats', () => {
       await mountParent();
       expect(sideChats.slashMenu).not.toContain('/side');
       // Native passthrough: the whole line goes on as the chat's message.
-      expect(await typeLine(`/side ${QUESTION}`)).toBe(`/side ${QUESTION}`);
+      expect(await typeLine('/side anything')).toBe('/side anything');
       expect(sideChats.fork).not.toHaveBeenCalled();
     });
   });
 
-  test('inside a side chat /side is not Station’s command and no second side chat starts', async () => {
+  test('inside a side chat /side is refused, nothing is created and nothing is sent', async () => {
     sideChats.enabled = true;
     stationForksAndOpens();
     await mountParent();
-    expect(sideChats.slashMenu).toContain('/side');
-    expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+    expect(await typeLine('/side')).toBe(true);
     await screen.findByRole('button', { name: 'Back to Pulse chat' });
-    // The slash menu of the side chat does not list /side; its parent's did.
-    expect(sideChats.slashMenu).not.toContain('/side');
-    await typeLine('/side again', 'side-tab');
+    act(() => activeChatsStore.updateChat('side-tab', { input: '/side' }));
+    expect(await typeLine('/side', 'side-tab')).toBe(true);
+    expect(said()).toContain('/side didn’t run. Already a side chat.');
+    expect(input('side-tab')).toBe('/side');
     expect(sideChats.fork).toHaveBeenCalledTimes(1);
+    expect(sendMessage).not.toHaveBeenCalled();
+    // The menu offers Add to chat there, not another side chat.
+    expect(
+      screen.queryByRole('button', { name: 'Open a side chat' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add to chat' })).toBeTruthy();
   });
 
-  describe('from the submission until the side chat holds the question', () => {
-    /** A parent whose Station answer is pending, and its line already sent. */
-    async function openingFromTheComposer() {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      const opens = openConversationAction.getMockImplementation()!;
-      let finish: (() => void) | undefined;
-      const gate = new Promise<void>((resolve) => {
-        finish = resolve;
+  // Difference 4: closing a side chat's tab is closing any fork's tab.
+  describe('closing a side chat', () => {
+    /** The parent and its side chat, as Station's inventory records them. */
+    function seedInventory() {
+      const row = (id: string, title: string, forkProvenance?: object) => ({
+        id,
+        title,
+        agentSlug: 'assistant',
+        projectSlug: 'pulse',
+        source: 'runtime',
+        updatedAt: '2026-12-06T12:00:00.000Z',
+        referenceEligibility: {
+          eligible: true,
+          visibility: 'personal-private',
+        },
+        ...(forkProvenance ? { forkProvenance } : {}),
       });
-      openConversationAction.mockImplementation(async (...args) => {
-        await gate;
-        return opens(...args);
-      });
-      await mountParent();
-      const line = `/side ${QUESTION}`;
-      const { done: sent } = await typeAndSend(line);
-      await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
-      return { line, sent, finish: () => finish?.() };
+      act(() =>
+        paneQueryClient!.setQueryData(
+          conversationQueries.inventory().queryKey,
+          {
+            pages: [
+              {
+                items: [
+                  row(PARENT, 'Pulse chat', {
+                    forkedTo: [
+                      {
+                        sourceConversationId: PARENT,
+                        targetConversationId: SIDE,
+                        targetAgent: 'assistant',
+                        forkedAt: '2026-12-06T12:00:00.000Z',
+                        relation: 'side-chat',
+                      },
+                    ],
+                  }),
+                  row(SIDE, 'Side chat: Pulse chat', {
+                    forkedFrom: {
+                      sourceConversationId: PARENT,
+                      targetConversationId: SIDE,
+                      targetAgent: 'assistant',
+                      forkedAt: '2026-12-06T12:00:00.000Z',
+                      relation: 'side-chat',
+                    },
+                    forkedTo: [],
+                  }),
+                ],
+                hasMore: false,
+              },
+            ],
+            pageParams: [undefined],
+          },
+        ),
+      );
     }
 
-    test('the parent’s composer takes no text and no file, and says why', async () => {
-      const { line, sent, finish } = await openingFromTheComposer();
-      expect(sideChats.lockReason).toBe('Opening the side chat…');
-      expect(screen.getByTestId('composer-lock').textContent).toBe(
-        'Opening the side chat…',
+    test('removes the tab like any chat, deletes nothing, and leaves the side chat listed under its parent', async () => {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      await mountParent();
+      seedInventory();
+      expect(await typeLine('/side')).toBe(true);
+      await screen.findByRole('button', { name: 'Back to Pulse chat' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+      await act(async () => {
+        await sleep(25);
+      });
+      expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
+      expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
+      // The same as an ordinary chat: the tab goes, no request deletes anything.
+      expect(sideChats.deleted).toEqual([]);
+
+      // The dock's own list of every conversation, read after the Close: the
+      // parent is one row and its side chat is still listed under it, not gone
+      // and not a row of its own.
+      const rail = await screen.findByRole('complementary', { name: 'Chats' });
+      fireEvent.click(
+        within(rail).getByRole('button', { name: 'Browse all conversations' }),
       );
-      // Typing and a late file are both refused, so nothing arrives that a
-      // later release of the line would sit beside.
-      act(() => sideChats.chatInput!.handleInputChange(`${line} and more`));
-      fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
-      await act(async () => {});
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
-      expect(
-        activeChatsStore.getSnapshot()['chat-a']?.attachments ?? [],
-      ).toEqual([]);
-      finish();
-      await act(async () => {
-        await sent;
+      // History is the pane now; its parent row names its side chats.
+      expect(await screen.findByText('Side chats')).toBeTruthy();
+      const listed = screen.getAllByRole('button', {
+        name: 'Side chat: Pulse chat',
       });
-      await waitFor(() => expect(sideChats.lockReason).toBeUndefined());
-    });
-
-    test('a reload at each step finds the question in the parent’s draft or in the side chat’s, never in neither; the parent’s line leaves last', async () => {
-      const { line, sent, finish } = await openingFromTheComposer();
-      // Step 1, the side chat is created but not open: the parent's saved
-      // draft holds it (saved when the line was sent).
-      expect(chatDraftsStore.get('chat-a')).toBe(line);
-      expect(chatDraftsStore.get('side-tab')).toBe('');
-
-      // Step 2, the side chat opens and saves the question as its own draft,
-      // and its send waits at the outbox's door.
-      let reachDoor: (() => void) | undefined;
-      let letThrough: (() => void) | undefined;
-      const door = new Promise<void>((resolve) => {
-        letThrough = resolve;
-      });
-      const atDoor = new Promise<void>((resolve) => {
-        reachDoor = resolve;
-      });
-      sideChats.beforeDurable = async () => {
-        reachDoor?.();
-        await door;
-      };
-      finish();
-      await act(async () => {});
-      await atDoor;
-      expect(chatDraftsStore.get('side-tab')).toBe(QUESTION);
-      expect(chatDraftsStore.get('chat-a')).toBe(line);
-
-      // Step 3, the outbox holds the question: the side chat's draft is let
-      // go by its own send, then the parent's line.
-      letThrough?.();
-      await act(async () => {
-        await sent;
-      });
-      await waitFor(() => expect(sentIn('side-tab')).toHaveLength(1));
-      expect(chatDraftsStore.get('side-tab')).toBe('');
-      await waitFor(() => expect(chatDraftsStore.get('chat-a')).toBe(''));
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('');
-    });
-
-    test('letting the line go drops the save its typing armed: the old draft timer cannot bring it back', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
-      const line = `/side ${QUESTION}`;
-      // Typed: its save is waiting on its timer.
-      act(() => sideChats.chatInput!.handleInputChange(line));
-      await act(async () => {});
-      act(() => sideChats.chatInput!.releaseDraft('chat-a', line));
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('');
-      await act(async () => {
-        await sleep(700);
-      });
-      expect(chatDraftsStore.get('chat-a')).toBe('');
-    });
-
-    test('text typed in the parent since is not released with the line', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
-      const { done: sent } = await typeAndSend(`/side ${QUESTION}`);
-      await act(async () => {
-        await sent;
-      });
-      await waitFor(() => expect(sentIn('side-tab')).toHaveLength(1));
-      await waitFor(() => expect(chatDraftsStore.get('chat-a')).toBe(''));
-      // Another line there is not released by a second durable report.
-      act(() => activeChatsStore.updateChat('chat-a', { input: 'new work' }));
-      sentIn('side-tab')[0]?.[7]?.onDurable?.();
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('new work');
-    });
-
-    test('a side chat that cannot be made leaves the line exactly as typed', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      sideChats.fork.mockRejectedValue(new Error('Station is unreachable'));
-      await mountParent();
-      const line = `/side ${QUESTION}`;
-      const { done: sent } = await typeAndSend(line);
-      await act(async () => {
-        await sent;
-      });
-      await waitFor(() =>
-        expect(toasts()).toContain('Could not open a side chat'),
-      );
-      expect(openConversationAction).not.toHaveBeenCalled();
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
-      expect(chatDraftsStore.get('chat-a')).toBe(line);
-      await waitFor(() => expect(sideChats.lockReason).toBeUndefined());
-    });
-
-    test('with something attached in the composer /side and the menu row are unavailable, say why, and clear nothing', async () => {
-      sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
-      const line = `/side ${QUESTION}`;
-      const attached = [
-        { id: 'file-1', name: 'notes.txt', type: 'text/plain', size: 4 },
-      ];
-      dockProbe.sessions = dockProbe.sessions.map((session) => ({
-        ...session,
-        attachments: attached,
-      }));
-      act(() =>
-        activeChatsStore.updateChat('chat-a', {
-          input: line,
-          attachments: attached,
-        } as never),
-      );
-      await act(async () => {});
-      const row = screen.getByRole('button', { name: 'Ask in a side chat' });
-      expect((row as HTMLButtonElement).disabled).toBe(true);
-      expect(row.getAttribute('title')).toBe('Remove attachments first');
-
-      expect(await typeLine(line)).toBe(true);
-      expect(sideChats.fork).not.toHaveBeenCalled();
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
-      expect(
-        activeChatsStore.getSnapshot()['chat-a']?.attachments,
-      ).toHaveLength(1);
+      // One entry, under its parent's row: the side chat has no top-level row.
+      expect(listed).toHaveLength(1);
     });
   });
 
-  test('closing a side chat is closing a tab: nothing is deleted, and the side chat stays listed with its parent', async () => {
-    sideChats.enabled = true;
-    stationForksAndOpens();
-    await mountParent();
-    expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
-    await screen.findByRole('button', { name: 'Back to Pulse chat' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
-    await act(async () => {
-      await sleep(25);
-    });
-    expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
-    expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
-    // The same as an ordinary chat: the tab goes, no request deletes anything.
-    expect(sideChats.deleted).toEqual([]);
-  });
-
+  // Difference 5: back link and Add to chat.
   describe('Add to chat', () => {
     async function inASideChatWithAnOpenParent(parentText = '') {
       sideChats.enabled = true;
@@ -3976,7 +3761,7 @@ describe('side chats', () => {
       };
       stationForksAndOpens();
       await mountParent();
-      expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+      expect(await typeLine('/side')).toBe(true);
       await screen.findByRole('button', { name: 'Back to Pulse chat' });
       await markSideChatSent();
       act(() => {
@@ -3994,7 +3779,6 @@ describe('side chats', () => {
     test('writes the reference into the parent’s saved draft, keeps what it held, stays in the side chat, and says how to go back', async () => {
       await inASideChatWithAnOpenParent('See what I found:');
       const before = parentState();
-      const acknowledgements = acknowledgeCalls.length;
       fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }));
       await act(async () => {});
 
@@ -4006,22 +3790,15 @@ describe('side chats', () => {
       expect(parseComposerSessionReferences(saved)).toMatchObject([
         { conversationId: SIDE },
       ]);
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(saved);
-      // Still in the side chat; the parent was not opened.
+      expect(input('chat-a')).toBe(saved);
+      // Still in the side chat; nothing was sent.
       expect(navigationStore.getSnapshot().activeChat).toBe(SIDE);
       expect(
         screen.getByRole('button', { name: 'Back to Pulse chat' }),
       ).toBeTruthy();
       expect(toasts()).toContain('Added to the chat. Use Back to Pulse chat.');
       expect(sentIn('chat-a')).toEqual([]);
-      // Nothing about the parent's read or attention state moved: it was never
-      // focused, so nothing was acknowledged for it.
       expect(parentState()).toEqual(before);
-      expect(
-        acknowledgeCalls
-          .slice(acknowledgements)
-          .filter((call) => call.id === 'chat-a' && call.visible),
-      ).toEqual([]);
     });
 
     test('when the parent’s composer has not restored its saved draft, that text is kept and the reference is saved with it', async () => {
@@ -4043,23 +3820,24 @@ describe('side chats', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }));
       await act(async () => {});
       expect(chatDraftsStore.get('chat-a')).toBe(full);
-      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(full);
+      expect(input('chat-a')).toBe(full);
       expect(toasts()).toContain('No room in the draft');
     });
   });
 
+  // Finding 8: with the preview off the dock is main's.
   test('with the preview off there is no row, no back link, and /side is not Station’s command', async () => {
     stationForksAndOpens();
     await mountParent();
     expect(
-      screen.queryByRole('button', { name: 'Ask in a side chat' }),
+      screen.queryByRole('button', { name: 'Open a side chat' }),
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add to chat' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
     expect(sideChats.slashMenu).not.toContain('/side');
 
     // An unknown command for this engine, exactly as before the preview.
-    expect(await typeLine(`/side quick question`)).toBe(true);
+    expect(await typeLine('/side quick question')).toBe(true);
     expect(sideChats.fork).not.toHaveBeenCalled();
     expect(sentIn('side-tab')).toEqual([]);
     expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();

@@ -3278,7 +3278,6 @@ function LiveConversationBody({
             onEnabledChange={onComposerEnabledChange}
             disabled={
               !agent ||
-              Boolean(chatInput.lockedReason) ||
               recoveryOpen ||
               resolvingOpen ||
               busyWaitBlocksSend ||
@@ -3461,32 +3460,30 @@ function LiveConversationBody({
             onAttachUnavailable={chatInput.setAttachmentError}
             removalUnblocksSend={chatInput.removalUnblocksSend}
             sendBlockedReason={
-              chatInput.lockedReason
-                ? chatInput.lockedReason
-                : recoveryOpen && !unverifiedOpen
-                  ? callerMayStartChat
-                    ? 'This conversation is available read-only. Retry resolution or start a new chat.'
-                    : 'This conversation is available read-only. Retry resolution to check again.'
-                  : !callerMayContinue
-                    ? // The server's open read refused this caller the send;
-                      // say so instead of leaving Send to fail with a 403.
-                      CALLER_CANNOT_SEND_REASON
-                    : workspaceRefusedWithoutNewChat
-                      ? WORKSPACE_REFUSED_WITHOUT_NEW_CHAT_REASON
-                      : resolvingOpen &&
-                          (chatInput.input.trim() ||
-                            chatInput.attachments.length > 0)
-                        ? // A draft hides the placeholder that named the wait,
-                          // so Send says why it is not live yet.
-                          'You can send once this chat opens.'
-                        : recoveryOpen || resolvingOpen || busyWaitBlocksSend
-                          ? // The banner above already says this; repeating the SENTENCE
-                            // under the composer is what made one ordinary reload read as
-                            // three separate problems. `undefined` leaves the composer
-                            // quietly disabled. An `unverified` check (#2424) is the same:
-                            // its notice says what failed and carries the Retry.
-                            undefined
-                          : chatInput.sendBlockedReason
+              recoveryOpen && !unverifiedOpen
+                ? callerMayStartChat
+                  ? 'This conversation is available read-only. Retry resolution or start a new chat.'
+                  : 'This conversation is available read-only. Retry resolution to check again.'
+                : !callerMayContinue
+                  ? // The server's open read refused this caller the send;
+                    // say so instead of leaving Send to fail with a 403.
+                    CALLER_CANNOT_SEND_REASON
+                  : workspaceRefusedWithoutNewChat
+                    ? WORKSPACE_REFUSED_WITHOUT_NEW_CHAT_REASON
+                    : resolvingOpen &&
+                        (chatInput.input.trim() ||
+                          chatInput.attachments.length > 0)
+                      ? // A draft hides the placeholder that named the wait,
+                        // so Send says why it is not live yet.
+                        'You can send once this chat opens.'
+                      : recoveryOpen || resolvingOpen || busyWaitBlocksSend
+                        ? // The banner above already says this; repeating the SENTENCE
+                          // under the composer is what made one ordinary reload read as
+                          // three separate problems. `undefined` leaves the composer
+                          // quietly disabled. An `unverified` check (#2424) is the same:
+                          // its notice says what failed and carries the Retry.
+                          undefined
+                        : chatInput.sendBlockedReason
             }
             sendQueuedForUploads={sendQueuedForUploads}
             onRetryAttachmentStage={chatInput.retryAttachmentStage}

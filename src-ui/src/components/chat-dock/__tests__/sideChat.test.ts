@@ -3,12 +3,7 @@ import { MAX_DRAFT_LENGTH } from '../../../contexts/chat-drafts-store';
 import type { ChatMessage, ChatSession } from '../../../types';
 import { expandComposerMentions } from '../../chat/composer-mention-wire';
 import { parseComposerSessionReferences } from '../../chat/composer-mentions';
-import {
-  composerHoldsAttachments,
-  latestSideChatSource,
-  parentDraftWithSideChat,
-  sideChatFollowUp,
-} from '../sideChat';
+import { latestSideChatSource, parentDraftWithSideChat } from '../sideChat';
 
 const AUTHORITY = 'authority-1';
 
@@ -120,20 +115,6 @@ describe('where a side chat starts', () => {
       ),
     ).toBeNull();
   });
-
-  test('the question is sent as the first message, and the line it was typed in is named for release', () => {
-    expect(sideChatFollowUp("  what's this flag?  ")).toEqual({
-      mode: 'regenerate',
-      text: "what's this flag?",
-      attachments: [],
-    });
-    // The chat and line it was typed in leave that draft once it is open.
-    expect(
-      sideChatFollowUp('why?', { chatId: 'tab-1', line: '/side why?' }),
-    ).toMatchObject({
-      releaseDraftOf: { chatId: 'tab-1', line: '/side why?' },
-    });
-  });
 });
 
 describe('Add to chat', () => {
@@ -196,25 +177,6 @@ describe('Add to chat', () => {
         isCurrent: () => false,
       }),
     ).toHaveProperty('refused');
-  });
-});
-
-describe('files or quotes in the composer', () => {
-  test('staged files, unstaged files and quotes each count; an empty composer does not', () => {
-    expect(composerHoldsAttachments(chat(), 0)).toBe(false);
-    expect(
-      composerHoldsAttachments(
-        chat({ attachments: [{ id: 'f' } as never] }),
-        0,
-      ),
-    ).toBe(true);
-    expect(
-      composerHoldsAttachments(
-        { attachments: [], attachmentStages: [{ clientAttachmentId: 'f' }] },
-        0,
-      ),
-    ).toBe(true);
-    expect(composerHoldsAttachments(chat(), 1)).toBe(true);
   });
 });
 

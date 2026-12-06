@@ -611,8 +611,15 @@ describe('station-control fork_conversation', () => {
   // #5865: a side chat is a fork recorded with `relation: 'side-chat'`,
   // offered behind the Side chats preview. The real registry decides here.
   test('the Side chats preview gates a side chat at the real route, and the parent’s Agent can read the side chat once it has run', async () => {
-    const { personFork, forksOf, callTool, store, project1, featurePreviews } =
-      await setup({ realFeaturePreviews: true });
+    const {
+      fork,
+      personFork,
+      forksOf,
+      callTool,
+      store,
+      project1,
+      featurePreviews,
+    } = await setup({ realFeaturePreviews: true });
     if (!featurePreviews) throw new Error('The real registry was not built.');
     const previews = featurePreviews;
     expect(previews.list()).toContainEqual(
@@ -657,6 +664,20 @@ describe('station-control fork_conversation', () => {
       sourceConversationId: 'a-caller',
       relation: 'side-chat',
     });
+
+    // A side chat is a person's own: an agent's fork_conversation, with the
+    // preview on, never records the marker, whether the tool refuses the
+    // field or drops it.
+    await fork(delegated('a-caller'), {
+      conversationId: 'a-caller',
+      relation: 'side-chat',
+      idempotencyKey: 'agent-side',
+    });
+    expect(
+      store
+        .readConversationForkProvenance('a-caller')
+        .forkedTo.filter((entry) => entry.relation === 'side-chat'),
+    ).toHaveLength(1);
 
     // The side chat's first message starts its Session in the parent's
     // Project, recorded the way the first-send path records a fork's start.

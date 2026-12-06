@@ -125,6 +125,38 @@ describe('side chats in Home and the Inbox', () => {
     ]);
   });
 
+  // Difference 4, said exactly: a group sits in the lane of its most urgent
+  // member, as every group does. A running side chat brings its settled
+  // parent's group into Running; nothing about the parent's own state changes.
+  test('a side chat that is running brings its group into the Running lane, so its work is never hidden under a settled parent', () => {
+    const live = [
+      item('parent'),
+      { ...item('side'), lifecycleLabel: 'Running' as const },
+    ];
+    const workFacts = buildWorkFacts({
+      items: live,
+      inventoryById,
+      foldSideChats: true,
+    });
+    const settledAlone = partitionHomeWorkItems({
+      items: [item('parent')],
+      now: Date.parse(FORKED_AT) + 1000,
+      snoozedUntil: new Map(),
+      workFacts: buildWorkFacts({ items: [item('parent')] }),
+    });
+    expect(settledAlone.running).toEqual([]);
+    const lanes = partitionHomeWorkItems({
+      items: live,
+      now: Date.parse(FORKED_AT) + 1000,
+      snoozedUntil: new Map(),
+      workFacts,
+    });
+    expect(lanes.running.map((entry) => entry.id)).toEqual(['parent']);
+    expect(lanes.childrenById.get('parent')?.map((entry) => entry.id)).toEqual([
+      'side',
+    ]);
+  });
+
   test('with the preview off a side chat is a row of its own, like any fork', () => {
     const workFacts = buildWorkFacts({ items, inventoryById });
     expect(workFacts.get('side')?.runRootId).toBeUndefined();

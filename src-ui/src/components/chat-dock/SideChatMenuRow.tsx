@@ -19,7 +19,7 @@ export type SideChatMenuAction = {
 
 const ROWS = {
   // The hint is the cost: a side chat's first message re-reads this chat.
-  start: { label: 'Ask in a side chat', hint: 'Re-reads this chat' },
+  start: { label: 'Open a side chat', hint: 'Re-reads this chat' },
   'add-to-parent': { label: 'Add to chat', hint: 'As a reference' },
 } as const;
 

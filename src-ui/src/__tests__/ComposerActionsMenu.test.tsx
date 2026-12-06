@@ -257,7 +257,7 @@ describe('ComposerActionsMenu side chat row (preview)', () => {
     const onSelect = vi.fn();
     renderMenu({ sideChat: { kind: 'start', onSelect } });
     open();
-    const row = screen.getByRole('menuitem', { name: /Ask in a side chat/ });
+    const row = screen.getByRole('menuitem', { name: /Open a side chat/ });
     // Visible text, not a tooltip: a phone has no hover.
     expect(row.textContent).toContain('Re-reads this chat');
     fireEvent.click(row);
@@ -275,7 +275,7 @@ describe('ComposerActionsMenu side chat row (preview)', () => {
       },
     });
     open();
-    const row = screen.getByRole('menuitem', { name: /Ask in a side chat/ });
+    const row = screen.getByRole('menuitem', { name: /Open a side chat/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(row.textContent).toContain('No finished reply yet');
     expect(row.textContent).not.toContain('Re-reads this chat');

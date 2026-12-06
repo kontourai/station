@@ -373,7 +373,7 @@ describe('useSlashCommands — /side (Side chats preview)', () => {
     expect(
       result.current.commands.find((command) => command.cmd === '/side')
         ?.description,
-    ).toBe('Ask in a side chat · re-reads this chat');
+    ).toBe('Open a side chat · re-reads this chat');
   });
 
   describe('on an ACP engine', () => {

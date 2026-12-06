@@ -13894,6 +13894,7 @@ export function configureRuntimeRoutes(
           }),
         );
       },
+      sideChatsPreview,
     ),
   );
   // `rename_session`'s own leaf (never the person's `PATCH`, which stamps

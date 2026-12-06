@@ -31,11 +31,15 @@ export type SlashCommandContext = {
     /** The surface's New chat action; absent where there is none. */
     openNewChat?: () => void;
     /**
-     * The surface's side chat action (Side chats preview), run by
-     * `useSlashCommandHandler` as the line is submitted; absent where a side
-     * chat cannot start, and `/side` is then not a Station command.
+     * The surface's side chat host (Side chats preview), run by
+     * `useSlashCommandHandler` as the line is submitted. Present while the
+     * preview is on, whether or not a side chat can start here; absent with
+     * the preview off, and `/side` is then not a Station command.
      */
-    startSideChat?: (question: string) => string | undefined;
+    sideChat?: {
+      unavailable?: string;
+      start: () => string | undefined;
+    };
     closeCommand: () => void;
     closeAll: () => void;
   };

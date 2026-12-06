@@ -541,7 +541,6 @@ export interface ConversationReferenceReadSources {
         sourceSessionId?: string;
         branchPointTurnId?: string;
         continuation?: 'native' | 'replay-seed';
-        relation?: 'side-chat';
       };
     };
     conversationForSession(
@@ -614,19 +613,10 @@ export function conversationReferenceReadDeps(
       );
       if (!window?.sessionLineage)
         return { protocolVersion: 1, status: 'unavailable' };
-      const recorded =
+      const forkedFrom =
         sources.eventStore?.readConversationForkProvenance?.(
           conversationId,
         ).forkedFrom;
-      // A side chat names its parent only to a reader who may read it too.
-      const forkedFrom =
-        recorded?.relation === 'side-chat' &&
-        !(await sources.sessions.readConversationEventWindow?.(
-          recorded.sourceConversationId,
-          { authority: sources.authorityFor(request), turnLimit: 1 },
-        ))
-          ? undefined
-          : recorded;
       const provenance: ConversationReadProvenance = {
         protocolVersion: 1,
         status: 'available',

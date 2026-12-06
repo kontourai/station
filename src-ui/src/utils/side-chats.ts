@@ -1,11 +1,10 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
 /**
  * Side chats (#5865, the `side-chats` Feature Preview): a fork recorded with
- * `relation: 'side-chat'` is a question asked beside its source conversation.
- * Every list reads the same recorded fact, the inventory row's fork
- * provenance, so the relation is the same on every device.
+ * `relation: 'side-chat'` is a side chat of its source conversation. Every
+ * list reads the same recorded fact, the inventory row's fork provenance, so
+ * the relation is the same on every device.
  */
 type ForkedRow = Pick<ConversationListItem, 'id' | 'forkProvenance'>;
 
@@ -32,20 +31,4 @@ export function withoutListedSideChats<T extends ForkedRow>(
     const parentId = sideChatParentId(row);
     return parentId === undefined || !ids.has(parentId);
   });
-}
-
-/**
- * The chat and authority a side chat was asked from, taken at submission. The
- * action checks it again when it runs: if that chat is no longer the one on
- * screen, nothing is created and both drafts stay as they were.
- */
-export interface SideChatOrigin {
-  /** The chat the line was submitted in. */
-  chatId: string;
-  /** The Station the chat belonged to when the line was submitted. */
-  apiBase: string;
-  /** The line as submitted; the chat's draft is released only if it still is. */
-  line?: string;
-  /** The request authority of that chat's Station, read at submission. */
-  authority?: ApiRequestScope & { isCurrent(): boolean };
 }

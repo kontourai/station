@@ -10,12 +10,7 @@ import {
   type ContinuedConversation,
   continuedConversationFromChat,
 } from '../../lib/continue-in-project';
-import {
-  SIDE_CHAT_COMMAND,
-  sideChatLineRefusal,
-  sideChatQuestionRefusal,
-} from '../../slashCommands/side-chat-command';
-import { type SideChatOrigin, sideChatParentId } from '../../utils/side-chats';
+import { sideChatParentId } from '../../utils/side-chats';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
@@ -80,7 +75,6 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { activeChatDurableId } from '../../contexts/active-chats-state';
 import { CONFIG_DEFAULTS, useConfig } from '../../contexts/ConfigContext';
-import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import {
   conversationCanMutate as canMutateConversation,
   conversationOpenPhase,
@@ -286,15 +280,13 @@ import {
   useSessionInventoryHostRegistration,
 } from './sessionInventoryOccurrence';
 import {
-  composerHoldsAttachments,
   latestSideChatSource,
   parentDraftWithSideChat,
   SIDE_CHAT_NEEDS_REPLY,
+  SIDE_CHAT_NESTED,
+  SIDE_CHAT_NOT_HERE,
   SIDE_CHAT_OPEN_PARENT,
-  SIDE_CHAT_OPENING,
-  SIDE_CHAT_REMOVE_ATTACHMENTS,
   SIDE_CHAT_SWITCHED,
-  sideChatFollowUp,
 } from './sideChat';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
@@ -713,11 +705,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
-    /**
-     * Side chats: told once the prompt is durable (held by the outbox) or the
-     * send was admitted, so the line it was asked from can be let go.
-     */
-    onSendKept?: () => void;
     /**
      * A start held for a sign-in: told whether its first send was admitted
      * (`verified`) or refused, left unanswered or never made (`refused`).
@@ -1332,24 +1319,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
     [sideChatsEnabled, inventoryById, openedSideChats],
   );
-  // The chat a side chat is opening from, locked from the submission until the
-  // side chat holds the question (or a retry dialog is closed): its composer
-  // takes no text and no file meanwhile, so nothing can be added that a later
-  // release of the line would sit beside.
-  const [sideChatOpening, setSideChatOpening] = useState<{
-    chatId: string;
-    starting: boolean;
-  } | null>(null);
   // The side chat actions are defined with the fork actions, far below the
   // composer and the menu that offer them.
   const sideChatActionsRef = useRef<{
-    start: (question: string, from: SideChatOrigin) => string | undefined;
-    prefill: () => void;
+    start: (chatId: string) => string | undefined;
     addToParent: () => void;
     openParent: () => void;
   }>({
     start: () => undefined,
-    prefill: () => undefined,
     addToParent: () => undefined,
     openParent: () => undefined,
   });
@@ -1995,18 +1972,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     onAuthError: () => requestAuth?.(),
     onOpenNewChat: () => requestNewChat(),
-    // A side chat starts from a chat of this Station that is not itself one.
-    onStartSideChat:
-      sideChatsEnabled &&
-      hostConversation &&
-      activeSessionForHook &&
-      !sideChatParentOf(activeSessionForHook.conversationId)
-        ? (question, from) => sideChatActionsRef.current.start(question, from)
-        : undefined,
-    lockedReason:
-      sideChatOpening && sideChatOpening.chatId === activeSessionForHook?.id
-        ? SIDE_CHAT_OPENING
-        : undefined,
+    // With the preview on `/side` is the host's on every engine; whether a
+    // side chat can be made from this chat is `unavailable`'s answer.
+    sideChat: sideChatsEnabled
+      ? {
+          unavailable:
+            !hostConversation || !activeSessionForHook
+              ? SIDE_CHAT_NOT_HERE
+              : sideChatParentOf(activeSessionForHook.conversationId)
+                ? SIDE_CHAT_NESTED
+                : activeSessionForHook.conversationId
+                  ? undefined
+                  : SIDE_CHAT_NEEDS_REPLY,
+          start: (chatId) => sideChatActionsRef.current.start(chatId),
+        }
+      : undefined,
     // station#1294 review (SHOULD-FIX-4): a send failing while the dock is
     // collapsed has nowhere visible to render the transcript notice — the
     // generic toast must not be suppressed in that case.
@@ -2093,14 +2073,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         void chatInput
           .handleSend(pendingGoalSend.prompt, pendingGoalSend.attachments, {
             ambientContext: pendingGoalSend.ambientContext,
-            ...(pendingGoalSend.onSendKept
-              ? {
-                  onDurable: pendingGoalSend.onSendKept,
-                  onSent: (admitted: boolean) => {
-                    if (admitted) pendingGoalSend.onSendKept?.();
-                  },
-                }
-              : {}),
             // Only a send Station admitted records the default: a refusal before
             // the start, a message kept for a lookup, or an answer that never
             // came, does not.
@@ -2115,17 +2087,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       void chatInput.handleSend(
         pendingGoalSend.prompt,
         pendingGoalSend.attachments,
-        {
-          ambientContext: pendingGoalSend.ambientContext,
-          ...(pendingGoalSend.onSendKept
-            ? {
-                onDurable: pendingGoalSend.onSendKept,
-                onSent: (admitted: boolean) => {
-                  if (admitted) pendingGoalSend.onSendKept?.();
-                },
-              }
-            : {}),
-        },
+        { ambientContext: pendingGoalSend.ambientContext },
       );
   }, [
     activeSessionId,
@@ -2717,9 +2679,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : !activeSideChatParentId
         ? {
             kind: 'start',
-            // The row only puts `/side ` in the composer: a side chat always
-            // starts with a question, typed and sent from there.
-            onSelect: () => sideChatActionsRef.current.prefill(),
+            // The row opens the side chat directly, as `/side` alone does.
+            onSelect: () => {
+              const reason = sideChatActionsRef.current.start(activeSession.id);
+              if (reason) showToast(reason, 'error');
+            },
             // What this tab knows now. A reopened chat's rows are read by its
             // transcript, not held here; the action reads those when it runs.
             disabledReason:
@@ -2727,12 +2691,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               (activeSession.messages.length > 0 &&
                 !latestSideChatSource(activeSession))
                 ? SIDE_CHAT_NEEDS_REPLY
-                : composerHoldsAttachments(
-                      activeSession,
-                      chatDraftsStore.getQuotes(activeSession.id).length,
-                    )
-                  ? SIDE_CHAT_REMOVE_ATTACHMENTS
-                  : undefined,
+                : undefined,
           }
         : sideChatParent
           ? {
@@ -4187,8 +4146,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     intent = beginCurrentForkIntent(),
     /** `side-chat`: the fork is recorded as a side chat of this chat. */
     relation?: 'side-chat',
-    /** Side chats: the Station and authority the line was submitted under. */
-    origin?: SideChatOrigin,
   ) => {
     if (!intent) return null;
     const [
@@ -4244,7 +4201,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       followUp,
       quiet,
       ...(relation ? { relation } : {}),
-      ...(origin ? { origin } : {}),
     };
     setForkSource(next);
     setForkOperation({ pending: false, error: null });
@@ -4261,18 +4217,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const applyForkFollowUp = (
     conversationId: string,
     followUp: ForkFollowUp,
-  ): boolean => {
+  ) => {
     const sessionId = Object.entries(activeChatsStore.getSnapshot()).find(
       ([, chat]) => chat.conversationId === conversationId,
     )?.[0];
-    if (!sessionId) return false;
-    // Through the composer's draft owner, so the question is the side chat's
-    // own saved draft before anything is sent: a reload from here on finds it
-    // there (and, until it is sent, in the chat it came from).
-    chatInput.writeDraft(sessionId, followUp.text);
-    if (followUp.mode === 'edit' && followUp.attachments.length)
-      updateChat(sessionId, { attachments: followUp.attachments });
-    const from = followUp.releaseDraftOf;
+    if (!sessionId) return;
+    updateChat(sessionId, {
+      input: followUp.text,
+      ...(followUp.mode === 'edit' && followUp.attachments.length
+        ? { attachments: followUp.attachments }
+        : {}),
+    });
     if (followUp.mode === 'regenerate')
       setPendingGoalSend({
         sessionId,
@@ -4281,16 +4236,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         attachments: followUp.attachments.length
           ? followUp.attachments
           : undefined,
-        // Last of all: the line leaves the chat it was asked from once the
-        // question is held by the outbox, and only if it is still that line.
-        ...(from
-          ? {
-              onSendKept: () => chatInput.releaseDraft(from.chatId, from.line),
-            }
-          : {}),
       });
     requestComposerFocus(sessionId, { whileBusy: true });
-    return true;
   };
 
   /**
@@ -4348,26 +4295,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     targetProjectSlug: string | undefined,
     targetProjectName: string | undefined,
     choice?: ForkAgentChoice,
-  ): Promise<string | undefined> => {
-    if (!isForkIntentCurrent()) return undefined;
+  ) => {
+    if (!isForkIntentCurrent()) return;
     const generation = ++forkGenerationRef.current;
     const controller = new AbortController();
     forkAbortRef.current = controller;
     setForkOperation({ pending: true, error: null });
     try {
-      const [
-        { forkConversation },
-        { forkConversation: forkConversationAt },
-        { runForkAttempt },
-        { forkOpenExecution },
-      ] = await Promise.all([
-        import('@kontourai/station-sdk'),
-        import('@kontourai/station-sdk/client'),
-        import('./forkAttemptKey'),
-        import('./forkSourceExecution'),
-      ]);
+      const [{ forkConversation }, { runForkAttempt }, { forkOpenExecution }] =
+        await Promise.all([
+          import('@kontourai/station-sdk'),
+          import('./forkAttemptKey'),
+          import('./forkSourceExecution'),
+        ]);
       if (generation !== forkGenerationRef.current || !isForkIntentCurrent())
-        return undefined;
+        return;
       const opened = await runForkAttempt(
         {
           sourceConversationId: source.id,
@@ -4379,31 +4321,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           targetAgentId: agent.slug,
         },
         async (idempotencyKey) => {
-          const forkOptions = {
-            // No turn named (a side chat of a chat whose engine records
-            // none): Station forks at the latest completed turn.
-            branchPointTurnId: source.turnId || undefined,
-            targetProjectSlug,
-            idempotencyKey,
-            signal: controller.signal,
-            ...(source.relation ? { relation: source.relation } : {}),
-          };
-          // A side chat is asked of the Station and under the authority the
-          // line was submitted with, not whichever is ambient after an await.
-          const result = source.origin
-            ? await forkConversationAt(
-                source.origin.apiBase,
-                source.agentSlug,
-                source.id,
-                agent.slug,
-                { ...forkOptions, requestScope: source.origin.authority },
-              )
-            : await forkConversation(
-                source.agentSlug,
-                source.id,
-                agent.slug,
-                forkOptions,
-              );
+          const result = await forkConversation(
+            source.agentSlug,
+            source.id,
+            agent.slug,
+            {
+              // No turn named (a side chat of a chat whose engine records
+              // none): Station forks at the latest completed turn.
+              branchPointTurnId: source.turnId || undefined,
+              targetProjectSlug,
+              idempotencyKey,
+              signal: controller.signal,
+              ...(source.relation ? { relation: source.relation } : {}),
+            },
+          );
           // Superseded: throw rather than finish, so the key is kept and a
           // later attempt to this Agent replays the fork Station created.
           if (
@@ -4459,7 +4390,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict,
         },
       );
-      if (generation !== forkGenerationRef.current) return undefined;
+      if (generation !== forkGenerationRef.current) return;
       // Close the dialog first (its request is done, so nothing to abort):
       // its focus return then yields to the composer the follow-up focuses.
       if (forkAbortRef.current === controller) forkAbortRef.current = null;
@@ -4471,27 +4402,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       if (source.followUp) applyForkFollowUp(opened, source.followUp);
       invalidate(conversationQueries.inventory().queryKey);
       invalidate(orchestrationQueries.sessions().queryKey);
-      return opened;
     } catch (error) {
       if (generation !== forkGenerationRef.current || controller.signal.aborted)
-        return undefined;
-      // A side chat that could not open says why in a few words and opens no
-      // dialog: the line it came from is still in the chat's composer, as
-      // typed. (One asked on an Agent that cannot run is already a dialog, and
-      // keeps its error and retry there.)
-      if (source.relation === 'side-chat' && source.quiet) {
-        cancelFork();
-        const code = (error as { code?: unknown } | null)?.code;
-        showToast(
-          code === CONVERSATION_FORK_REFUSAL_CODES.turnIncomplete
-            ? SIDE_CHAT_NEEDS_REPLY
-            : code === CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat
-              ? 'Already a side chat'
-              : 'Could not open a side chat',
-          'error',
-        );
-        return undefined;
-      }
+        return;
       // A quiet fork (Regenerate / Edit and resend) that failed now shows its
       // dialog, and keeps showing it through a retry from there.
       if (source.quiet) setForkSource({ ...source, quiet: false });
@@ -4502,7 +4415,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             ? conversationRefusalMessage(error)
             : 'Could not create the fork. Try again.',
       });
-      return undefined;
     } finally {
       if (forkAbortRef.current === controller) forkAbortRef.current = null;
     }
@@ -4594,48 +4506,23 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   };
 
   /**
-   * #5865: ask a side question. A side chat is a fork of this chat at its
-   * latest completed turn, recorded as its side chat, with the same Agent and
-   * Project. It runs the way Regenerate and Edit and resend do: quietly, with
-   * the fork dialog only if it fails or the Agent cannot run. The question is
-   * the side chat's first message, and a side chat always has one. Creating
-   * it calls no model and leaves this chat as it is: from the submission
-   * until the side chat holds the question this chat's composer is locked,
-   * then the line leaves it, and nothing else.
+   * #5865: open a side chat of this chat. It is an ordinary fork, through the
+   * fork actions above (the ones Fork from here, Regenerate and Edit and resend
+   * use): at this chat's latest completed turn, with the same Agent and
+   * Project, an empty composer, and the side chat marker on the request. It
+   * runs quietly, with the fork dialog only if it fails or the Agent cannot
+   * run. It takes no question: the question is asked in the side chat.
    *
-   * Returns why it cannot start, in a few words, or nothing once it has.
+   * `chatId` is the chat the line was submitted in; if that is not the chat on
+   * screen now, nothing is made. Returns why it cannot start, in a few words,
+   * or nothing once it has.
    */
-  const startSideChat = (
-    question: string,
-    from: SideChatOrigin,
-  ): string | undefined => {
+  const startSideChat = (chatId: string): string | undefined => {
     if (!sideChatsEnabled || !activeSession || !hostConversation)
-      return 'Side chats are off';
-    // Bound to the chat and authority it was submitted from. If that chat is
-    // not the one on screen now, nothing is created and both drafts stay.
-    if (
-      activeSession.id !== from.chatId ||
-      from.apiBase !== apiBase ||
-      from.authority?.isCurrent() === false ||
-      requestAuthority?.isCurrent() === false
-    ) {
-      showToast(`${SIDE_CHAT_SWITCHED}. No side chat opened.`, 'info');
-      return SIDE_CHAT_SWITCHED;
-    }
-    const unaskable = sideChatQuestionRefusal(question);
-    if (unaskable) return unaskable;
-    if (sideChatParentOf(activeSession.conversationId))
-      return 'Already a side chat';
+      return SIDE_CHAT_NOT_HERE;
+    if (activeSession.id !== chatId) return SIDE_CHAT_SWITCHED;
+    if (sideChatParentOf(activeSession.conversationId)) return SIDE_CHAT_NESTED;
     if (!activeSession.conversationId) return SIDE_CHAT_NEEDS_REPLY;
-    // The side chat's first message is the question alone: files or quotes in
-    // the composer would not travel with it, so none may be there.
-    if (
-      composerHoldsAttachments(
-        activeSession,
-        chatDraftsStore.getQuotes(activeSession.id).length,
-      )
-    )
-      return SIDE_CHAT_REMOVE_ATTACHMENTS;
     // The chat's rows as its transcript shows them, else the tab's own. A
     // reopened chat holds none in its tab until its transcript has loaded.
     const snapshot = transcriptSnapshotRef.current;
@@ -4647,7 +4534,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const known = latestSideChatSource({ ...activeSession, messages: rows });
     if (rows.length > 0 && !known) return SIDE_CHAT_NEEDS_REPLY;
     // No rows to read yet: Station picks the latest completed turn, and
-    // refuses when there is none (`runFork` then says so, and the line stays).
+    // refuses when there is none (the fork dialog then says so).
     const turn = known ?? { turnId: '', agentSlug: activeSession.agentSlug };
     const intent = beginCurrentForkIntent();
     if (!intent) return 'Unavailable right now';
@@ -4655,64 +4542,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       (entry) =>
         entry.slug === turn.agentSlug && agentRunnability(entry).runnable,
     );
-    setSideChatOpening({ chatId: from.chatId, starting: true });
     void (async () => {
-      try {
-        const source = await openForkDraft(
-          turn,
-          sideChatFollowUp(question, {
-            chatId: from.chatId,
-            line: from.line ?? '',
-          }),
-          Boolean(agent),
-          intent,
-          'side-chat',
-          from,
-        );
-        if (!source || !agent) return;
-        showToast('Opening side chat…');
-        await runFork(source, agent, source.projectSlug, source.projectName);
-      } finally {
-        // A retry dialog still open keeps the lock; closing it frees it.
-        setSideChatOpening((current) =>
-          current ? { ...current, starting: false } : current,
-        );
-      }
+      const source = await openForkDraft(
+        turn,
+        undefined,
+        Boolean(agent),
+        intent,
+        'side-chat',
+      );
+      if (!source || !agent) return;
+      showToast('Opening side chat…');
+      await runFork(source, agent, source.projectSlug, source.projectName);
     })();
     return undefined;
-  };
-
-  // The lock ends with the attempt: once nothing is starting and no retry
-  // dialog is open.
-  useEffect(() => {
-    if (sideChatOpening && !sideChatOpening.starting && !forkSource)
-      setSideChatOpening(null);
-  }, [sideChatOpening, forkSource]);
-
-  /**
-   * The menu row: a side chat always starts with a question, so the row puts
-   * `/side ` in the composer, with the caret after what is there, and sends
-   * nothing. Text already typed becomes the question.
-   */
-  const prefillSideChatLine = () => {
-    const chat = activeSession;
-    if (!chat) return;
-    // What the composer holds now: the derived session can lag the store.
-    const typed = activeChatsStore.getSnapshot()[chat.id]?.input ?? chat.input;
-    const refused = sideChatLineRefusal(typed);
-    if (refused) {
-      showToast(refused, 'error');
-      return;
-    }
-    const line = SIDE_CHAT_COMMAND.prefill(typed);
-    chatInput.writeDraft(chat.id, line);
-    requestComposerFocus(chat.id, { whileBusy: true });
-    requestAnimationFrame(() =>
-      chatInput.textareaRef.current?.setSelectionRange(
-        line.length,
-        line.length,
-      ),
-    );
   };
 
   /** The side chat's parent's open tab, if it has one. */
@@ -4791,7 +4633,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   useLayoutEffect(() => {
     sideChatActionsRef.current = {
       start: startSideChat,
-      prefill: prefillSideChatLine,
       addToParent: addSideChatToParent,
       openParent: () => void returnToSideChatParent(),
     };

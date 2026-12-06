@@ -131,6 +131,7 @@ import {
   createConversationMessageReader,
 } from './conversation-message-reader.js';
 import { conversationOpenCallerAccess } from './conversation-open-caller-access.js';
+import { gateSideChatMarker } from './side-chat-marker-gate.js';
 
 export { CONVERSATION_READ_MAX_SESSIONS } from './conversation-message-reader.js';
 
@@ -1143,6 +1144,15 @@ export function createConversationRoutes(
               .refusal,
             404,
           );
+        // A side chat is a person's own: an agent credential that sends the
+        // marker is refused, while its ordinary forks are not.
+        if (relation && mayUseOwnedConversationRoute?.(c) !== true)
+          return forkRefusal(
+            c,
+            403,
+            CONVERSATION_FORK_REFUSAL_CODES.callerUnresolved,
+            'A side chat is opened by a person, not an agent.',
+          );
         const requestedBranchPoint =
           typeof body.branchPointTurnId === 'string'
             ? body.branchPointTurnId
@@ -1248,30 +1258,6 @@ export function createConversationRoutes(
             );
           }
         }
-        // A side chat is one level: a side chat of a side chat is refused at
-        // the source, so no list has a chat it cannot reach from its parent.
-        // Said only to a caller who may read the source by the ordinary rule
-        // (a saved fork or a Session this caller is authorized for); anyone
-        // else goes on to the ordinary refusals and learns nothing of it.
-        if (
-          relation &&
-          eventStore.readConversationForkProvenance(sourceConversationId)
-            .forkedFrom?.relation === 'side-chat' &&
-          ((await sessionMessageReader?.readForkConversation?.(
-            sourceConversationId,
-            authority,
-          )) ||
-            (await sessionMessageReader?.readSessionConversation(
-              sourceConversationId,
-              authority,
-            )))
-        )
-          return forkRefusal(
-            c,
-            409,
-            CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat,
-            'A side chat cannot have a side chat of its own.',
-          );
         const sourceAdapter = isHostedSessionReadAuthority(authority)
           ? null
           : getAdapter(runtimeAgentKey(sourceAgent));
@@ -1381,6 +1367,20 @@ export function createConversationRoutes(
             'Conversation not found',
           );
         }
+        // A side chat is one level: a side chat of a side chat is refused.
+        // Said only now, after the source has been read as this caller, so it
+        // tells a caller nothing the ordinary source read does not.
+        if (
+          relation &&
+          eventStore.readConversationForkProvenance(sourceConversationId)
+            .forkedFrom?.relation === 'side-chat'
+        )
+          return forkRefusal(
+            c,
+            409,
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat,
+            'A side chat cannot have a side chat of its own.',
+          );
         const slice = selectForkTranscriptSlice(
           messages,
           requestedBranchPoint,
@@ -1432,16 +1432,6 @@ export function createConversationRoutes(
             ? sourceRecord.metadata.projectSlug
             : undefined);
         const targetProjectSlug = requestedProjectSlug ?? sourceProjectSlug;
-        // A side chat stays in its conversation's Project (or, with none,
-        // outside any): decided from the records read above, never from the
-        // request, so a side chat never links two Projects.
-        if (relation && targetProjectSlug !== sourceProjectSlug)
-          return forkRefusal(
-            c,
-            409,
-            CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject,
-            'A side chat stays in the Project of its chat.',
-          );
         const ownedTargetProject =
           typeof resolvedTarget === 'object'
             ? resolvedTarget.project
@@ -2934,38 +2924,6 @@ interface ConversationForkProvenanceReader {
   >;
 }
 
-type ForkProvenanceFacts = ReturnType<
-  ConversationForkProvenanceReader['readConversationForkProvenance']
->;
-
-/**
- * A side chat's link, in either direction, is the reader's only if the reader
- * may read both ends. An end the reader may not read is left out whole, so
- * nothing says it exists. An ordinary fork's facts pass through unchanged.
- */
-async function readableForkProvenance(
-  facts: ForkProvenanceFacts,
-  mayReadOtherEnd: (conversationId: string) => Promise<boolean>,
-): Promise<ForkProvenanceFacts> {
-  const isSideChat = (fork: ConversationForkProvenance) =>
-    fork.relation === 'side-chat';
-  if (
-    !facts.forkedTo.some(isSideChat) &&
-    !(facts.forkedFrom && isSideChat(facts.forkedFrom))
-  )
-    return facts;
-  const parent = facts.forkedFrom;
-  const parentOut =
-    parent &&
-    isSideChat(parent) &&
-    !(await mayReadOtherEnd(parent.sourceConversationId));
-  const forkedTo: ConversationForkProvenance[] = [];
-  for (const fork of facts.forkedTo)
-    if (!isSideChat(fork) || (await mayReadOtherEnd(fork.targetConversationId)))
-      forkedTo.push(fork);
-  return { ...(parent && !parentOut ? { forkedFrom: parent } : {}), forkedTo };
-}
-
 interface ConversationInventoryDeps {
   memoryAdapters: Map<string, FileMemoryAdapter>;
   sessionConversationReader: Pick<
@@ -2982,14 +2940,6 @@ interface ConversationInventoryDeps {
     }>;
   };
   eventStore?: ConversationForkProvenanceReader;
-  /**
-   * Whether `authority` may read a conversation, by the ordinary read rule.
-   * Unwired, a side chat's link is left out of every row.
-   */
-  mayReadConversation?: (
-    conversationId: string,
-    authority: SessionReadAuthority,
-  ) => Promise<boolean>;
 }
 
 /**
@@ -3004,7 +2954,6 @@ async function readConversationInventoryPage(
     memoryAdapters,
     sessionConversationReader,
     eventStore,
-    mayReadConversation,
   }: ConversationInventoryDeps,
   authority: SessionReadAuthority,
   query: { limit: number; cursor?: string },
@@ -3041,33 +2990,24 @@ async function readConversationInventoryPage(
   const provenanceById = eventStore?.readConversationForkProvenanceBatch?.(
     combined.map((item) => item.id),
   );
-  const mayReadOtherEnd = (id: string) =>
-    mayReadConversation
-      ? mayReadConversation(id, authority)
-      : Promise.resolve(false);
-  const items = await Promise.all(
-    combined.map(async (item): Promise<ConversationListItem> => {
-      const found =
-        provenanceById?.get(item.id) ??
-        eventStore?.readConversationForkProvenance(item.id);
-      const forkProvenance = found
-        ? await readableForkProvenance(found, mayReadOtherEnd)
-        : undefined;
-      return {
-        ...item,
-        referenceEligibility: hosted
-          ? {
-              eligible: false as const,
-              reason: 'destination-visibility-unavailable' as const,
-            }
-          : {
-              eligible: true as const,
-              visibility: 'personal-private' as const,
-            },
-        ...(forkProvenance ? { forkProvenance } : {}),
-      };
-    }),
-  );
+  const items = combined.map((item): ConversationListItem => {
+    const forkProvenance =
+      provenanceById?.get(item.id) ??
+      eventStore?.readConversationForkProvenance(item.id);
+    return {
+      ...item,
+      referenceEligibility: hosted
+        ? {
+            eligible: false as const,
+            reason: 'destination-visibility-unavailable' as const,
+          }
+        : {
+            eligible: true as const,
+            visibility: 'personal-private' as const,
+          },
+      ...(forkProvenance ? { forkProvenance } : {}),
+    };
+  });
   return {
     items,
     hasMore:
@@ -3274,7 +3214,7 @@ export function createGlobalConversationRoutes(
   acknowledgementStore?: ConversationAcknowledgementStore,
   /** See `createConversationRoutes` for the request-scoped authority rule. */
   getSessionReadAuthority?: (request: Request) => SessionReadAuthority,
-  eventStore?: ConversationForkProvenanceReader,
+  forkProvenanceStore?: ConversationForkProvenanceReader,
   /** Remote peers report only their own server-authorized excerpts. */
   searchRemoteMessages?: (
     query: string,
@@ -3334,10 +3274,25 @@ export function createGlobalConversationRoutes(
     string,
     NonNullable<ConversationListItem['observedWorkspace']>
   >,
+  /**
+   * The Side chats preview. Fork provenance carries the side chat marker only
+   * while it is on; absent, or off, a side chat reads as an ordinary fork.
+   */
+  sideChatsPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const authorityFor =
     getSessionReadAuthority ?? createRequestAuthorityResolver(getUserId);
+  const eventStore = forkProvenanceStore
+    ? gateSideChatMarker(
+        forkProvenanceStore,
+        () =>
+          sideChatsPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) === true,
+      )
+    : undefined;
 
   const readSavedForkMetadata = async (
     id: string,
@@ -3379,35 +3334,6 @@ export function createGlobalConversationRoutes(
       titleSource,
     };
   };
-
-  /** The ordinary read rule, for one conversation, as these routes apply it. */
-  const mayReadConversation = async (
-    id: string,
-    authority: SessionReadAuthority,
-  ): Promise<boolean> => {
-    try {
-      if (await readSavedForkMetadata(id, authority)) return true;
-      if (
-        await sessionConversationReader.readSessionConversation(id, authority)
-      )
-        return true;
-      if (isHostedSessionReadAuthority(authority)) return false;
-      for (const adapter of memoryAdapters.values()) {
-        const stored = await adapter.getConversation(id);
-        if (stored && stored.userId === authority.userId) return true;
-      }
-    } catch {
-      /* An end that cannot be checked is not shown. */
-    }
-    return false;
-  };
-  const provenanceOf = async (id: string, authority: SessionReadAuthority) =>
-    eventStore
-      ? readableForkProvenance(
-          eventStore.readConversationForkProvenance(id),
-          (other) => mayReadConversation(other, authority),
-        )
-      : undefined;
 
   app.get('/search', async (c) => {
     const parsed = messageSearchQuerySchema.safeParse({
@@ -3499,12 +3425,7 @@ export function createGlobalConversationRoutes(
         );
       }
       const page = await readConversationInventoryPage(
-        {
-          memoryAdapters,
-          sessionConversationReader,
-          eventStore,
-          mayReadConversation,
-        },
+        { memoryAdapters, sessionConversationReader, eventStore },
         authority,
         pageQuery.data,
       );
@@ -3814,7 +3735,9 @@ export function createGlobalConversationRoutes(
           data: {
             ...metadata,
             ...(eventStore
-              ? { forkProvenance: await provenanceOf(id, authority) }
+              ? {
+                  forkProvenance: eventStore.readConversationForkProvenance(id),
+                }
               : {}),
           },
         });
@@ -3856,9 +3779,8 @@ export function createGlobalConversationRoutes(
             ),
             ...(eventStore
               ? {
-                  forkProvenance: await provenanceOf(
+                  forkProvenance: eventStore.readConversationForkProvenance(
                     resolved.conversation.id,
-                    authority,
                   ),
                 }
               : {}),
@@ -3875,7 +3797,9 @@ export function createGlobalConversationRoutes(
             ...projectRecord,
             agentSlug: publicAgentIdFromRuntimeKey(projectRecord.agentSlug),
             ...(eventStore
-              ? { forkProvenance: await provenanceOf(id, authority) }
+              ? {
+                  forkProvenance: eventStore.readConversationForkProvenance(id),
+                }
               : {}),
           },
         });
@@ -3901,7 +3825,10 @@ export function createGlobalConversationRoutes(
               agentSlug: publicAgentIdFromRuntimeKey(conv.resourceId || slug),
               title: conv.title,
               ...(eventStore
-                ? { forkProvenance: await provenanceOf(id, authority) }
+                ? {
+                    forkProvenance:
+                      eventStore.readConversationForkProvenance(id),
+                  }
                 : {}),
             },
           });
@@ -3924,7 +3851,9 @@ export function createGlobalConversationRoutes(
               sessionConversation.agentSlug,
             ),
             ...(eventStore
-              ? { forkProvenance: await provenanceOf(id, authority) }
+              ? {
+                  forkProvenance: eventStore.readConversationForkProvenance(id),
+                }
               : {}),
           },
         });

@@ -151,7 +151,13 @@ describe('scripted fork delivery and canonical history qualification', () => {
     ]);
     // The same Station as a caller sees it: the owner by default, or another
     // person, who may read nothing the owner has.
-    const routesFor = (caller: string) => {
+    const previewSelector = {
+      // The real selector contract, reading the choice at each selection.
+      select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
+        sideChats.enabled ? branches.enabled() : branches.disabled(),
+    };
+    // `person: false` is an agent credential: the request is not a person's.
+    const routesFor = (caller: string, { person = true } = {}) => {
       const who = sessionReadAuthorityFromRequest(caller, undefined, undefined);
       return {
         globalRoutes: createGlobalConversationRoutes(
@@ -164,6 +170,12 @@ describe('scripted fork delivery and canonical history qualification', () => {
           undefined,
           () => who,
           service,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          previewSelector,
         ),
         routes: createConversationRoutes(
           memoryAdapters,
@@ -190,12 +202,9 @@ describe('scripted fork delivery and canonical history qualification', () => {
           undefined,
           undefined,
           undefined,
-          undefined,
-          // The real selector contract, reading the choice at each selection.
-          {
-            select: (branches) =>
-              sideChats.enabled ? branches.enabled() : branches.disabled(),
-          },
+          // Whether the request is a person's own, as the runtime decides it.
+          () => person,
+          previewSelector,
         ),
       };
     };
@@ -1159,6 +1168,8 @@ describe('scripted fork delivery and canonical history qualification', () => {
     expect(await parentState(f)).toEqual(before);
   });
 
+  // Difference 3: reads. A side chat reads as an ordinary fork, and carries
+  // the marker beside the same facts only while the preview is on.
   test('a fork without the marker reads as an ordinary fork', async () => {
     const f = await fixture('codex', { sideChats: { enabled: true } });
     const forkedFrom = f.store.readConversationForkProvenance(
@@ -1171,6 +1182,89 @@ describe('scripted fork delivery and canonical history qualification', () => {
     ).not.toHaveProperty('relation');
   });
 
+  /** A conversation's fork provenance as a point read returns it. */
+  const pointProvenance = async (
+    f: Awaited<ReturnType<typeof fixture>>,
+    id: string,
+  ) => {
+    const lookup = await f.globalRoutes.request(`/${encodeURIComponent(id)}`);
+    expect(lookup.status).toBe(200);
+    return (
+      (await lookup.json()) as {
+        data: {
+          forkProvenance?: {
+            forkedFrom?: Record<string, unknown>;
+            forkedTo: Record<string, unknown>[];
+          };
+        };
+      }
+    ).data.forkProvenance;
+  };
+  const shapeOf = (fact: Record<string, unknown> | undefined) =>
+    Object.entries(fact ?? {})
+      .map(([key, value]) => `${key}:${typeof value}`)
+      .sort();
+
+  test('the marker is read beside fork provenance only while the preview is on; off, a side chat reads exactly as an ordinary fork does', async () => {
+    const f = await fixture('codex', {
+      relation: 'side-chat',
+      sideChats: { enabled: true },
+    });
+    const plain = await forkRequest(f, { idempotencyKey: 'plain-beside' });
+    expect(plain.status).toBe(200);
+    const plainId = (
+      (await plain.json()) as { data: { conversationId: string } }
+    ).data.conversationId;
+    const forkedToOf = (
+      provenance: Awaited<ReturnType<typeof pointProvenance>>,
+      id: string,
+    ) => provenance?.forkedTo.find((fork) => fork.targetConversationId === id);
+
+    // On: the marker sits beside the facts, in a point read and in the list.
+    expect(
+      (await pointProvenance(f, f.conversationId))?.forkedFrom,
+    ).toMatchObject({ sourceConversationId: PARENT, relation: 'side-chat' });
+    expect(
+      forkedToOf(await pointProvenance(f, PARENT), f.conversationId),
+    ).toMatchObject({ relation: 'side-chat' });
+    expect(
+      (await inventoryRow(f, f.conversationId))?.forkProvenance?.forkedFrom,
+    ).toMatchObject({ relation: 'side-chat' });
+
+    // Off, after the side chat exists: no marker anywhere, and what is left
+    // has the shape of an ordinary fork's facts.
+    f.sideChats.enabled = false;
+    const sideFrom = (await pointProvenance(f, f.conversationId))?.forkedFrom;
+    const plainFrom = (await pointProvenance(f, plainId))?.forkedFrom;
+    expect(sideFrom).not.toHaveProperty('relation');
+    expect(shapeOf(sideFrom)).toEqual(shapeOf(plainFrom));
+    const parentFacts = await pointProvenance(f, PARENT);
+    expect(JSON.stringify(parentFacts)).not.toContain('relation');
+    expect(shapeOf(forkedToOf(parentFacts, f.conversationId))).toEqual(
+      shapeOf(forkedToOf(parentFacts, plainId)),
+    );
+    const listedSide = (await inventoryRow(f, f.conversationId))
+      ?.forkProvenance as { forkedFrom?: Record<string, unknown> };
+    const listedPlain = (await inventoryRow(f, plainId))?.forkProvenance as {
+      forkedFrom?: Record<string, unknown>;
+    };
+    expect(listedSide.forkedFrom).not.toHaveProperty('relation');
+    expect(shapeOf(listedSide.forkedFrom)).toEqual(
+      shapeOf(listedPlain.forkedFrom),
+    );
+    const listedParent = (await inventoryRow(f, PARENT))?.forkProvenance;
+    expect(JSON.stringify(listedParent)).not.toContain('relation');
+    // Station's own records still know it: turning the preview on shows it.
+    expect(
+      f.store.readConversationForkProvenance(f.conversationId).forkedFrom,
+    ).toMatchObject({ relation: 'side-chat' });
+    f.sideChats.enabled = true;
+    expect(
+      (await pointProvenance(f, f.conversationId))?.forkedFrom,
+    ).toMatchObject({ relation: 'side-chat' });
+  });
+
+  // Difference 1: the marker is accepted only under its conditions.
   test('with the Side chats preview off a side chat is refused and saves nothing, while an ordinary fork still works', async () => {
     // The fixture's own fork is ordinary and succeeds with the preview off.
     const f = await fixture('codex');
@@ -1210,6 +1304,44 @@ describe('scripted fork delivery and canonical history qualification', () => {
     });
   });
 
+  test('a side chat is a person’s own: an agent credential that sends the marker is refused and saves nothing, while the same credential’s ordinary fork is accepted', async () => {
+    const f = await fixture('codex', { sideChats: { enabled: true } });
+    const asAgent = f.routesFor(OWNER, { person: false }).routes;
+    const post = (body: Record<string, unknown>) =>
+      asAgent.request(`/${PARENT_AGENT}/conversations/${PARENT}/fork`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetAgent: 'codex',
+          branchPointTurnId: 'parent-turn',
+          ...body,
+        }),
+      });
+    const refused = await post({
+      relation: 'side-chat',
+      idempotencyKey: 'agent-side',
+    });
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ success: false });
+    expect(
+      f.store.conversationForkContextForRequest(
+        PARENT,
+        'agent-side',
+        OWNER,
+        undefined,
+      ),
+    ).toBeUndefined();
+    // Ordinary forks stay available to agents, as on main.
+    const ordinary = await post({ idempotencyKey: 'agent-plain' });
+    expect(ordinary.status, await ordinary.clone().text()).toBe(200);
+    // The person's own request, on the same Station, is accepted.
+    const person = await forkRequest(f, {
+      relation: 'side-chat',
+      idempotencyKey: 'person-side',
+    });
+    expect(person.status, await person.clone().text()).toBe(200);
+  });
+
   test('one fork key cannot name both an ordinary fork and a side chat', async () => {
     const f = await fixture('codex', { sideChats: { enabled: true } });
     const asSideChat = await forkRequest(f, {
@@ -1246,35 +1378,12 @@ describe('scripted fork delivery and canonical history qualification', () => {
     });
   });
 
-  test('an unsent side chat that is deleted leaves no conversation, no inventory row and no startable seed', async () => {
-    const f = await fixture('codex', {
-      relation: 'side-chat',
-      sideChats: { enabled: true },
-    });
-    expect(await inventoryRow(f, f.conversationId)).toBeDefined();
-    const deleted = await f.routes.request(
-      `/codex/conversations/${encodeURIComponent(f.conversationId)}`,
-      { method: 'DELETE' },
-    );
-    expect(deleted.status).toBe(200);
-    expect(await inventoryRow(f, f.conversationId)).toBeUndefined();
-    const lookup = await f.globalRoutes.request(
-      `/${encodeURIComponent(f.conversationId)}`,
-    );
-    expect(lookup.status).toBe(404);
-    await expect(
-      f.execute('codex', 'What does that flag do?'),
-    ).rejects.toThrow();
-    expect(f.receiver.starts).toHaveLength(0);
-    expect(f.store.readSessionByThread(PARENT)).toBeUndefined();
-  });
-
   test('a side chat of a side chat is refused with a fixed code and saves nothing, while an ordinary fork of a side chat is not', async () => {
     const f = await fixture('codex', {
       relation: 'side-chat',
       sideChats: { enabled: true },
     });
-    // A side chat is asked of once its question has been answered.
+    // A side chat is asked of once something was sent in it.
     await f.execute('codex', FIRST_MESSAGE);
     await vi.waitFor(async () =>
       expect(
@@ -1325,63 +1434,11 @@ describe('scripted fork delivery and canonical history qualification', () => {
     );
   });
 
-  test('a side chat that was sent in, from another device, is not discarded by a close that arrives after', async () => {
+  test('the nested refusal is said only after the source is read as the caller: a stranger gets the ordinary source refusal', async () => {
     const f = await fixture('codex', {
       relation: 'side-chat',
       sideChats: { enabled: true },
     });
-    // The first message reached Station from elsewhere.
-    await f.execute('codex', 'What does that flag do?');
-    await vi.waitFor(() => expect(f.receiver.turns).toHaveLength(1));
-    const deleted = await f.routes.request(
-      `/codex/conversations/${encodeURIComponent(f.conversationId)}`,
-      { method: 'DELETE' },
-    );
-    expect(deleted.status).not.toBe(200);
-    expect(await inventoryRow(f, f.conversationId)).toBeDefined();
-    expect(f.store.readSessionByThread(f.conversationId)).toBeDefined();
-    expect(
-      f.store.readConversationForkProvenance(f.conversationId).forkedFrom,
-    ).toMatchObject({ sourceConversationId: PARENT, relation: 'side-chat' });
-  });
-
-  test('a side chat stays in its chat’s Project: another Project is refused with a fixed code and saves nothing', async () => {
-    const f = await fixture('codex', { sideChats: { enabled: true } });
-    const refused = await forkRequest(f, {
-      relation: 'side-chat',
-      targetProjectSlug: 'some-other-project',
-      idempotencyKey: 'side-elsewhere',
-    });
-    expect(refused.status).toBe(409);
-    await expect(refused.json()).resolves.toMatchObject({
-      success: false,
-      code: 'conversation_fork_side_chat_other_project',
-    });
-    expect(
-      f.store.conversationForkContextForRequest(
-        PARENT,
-        'side-elsewhere',
-        OWNER,
-        undefined,
-      ),
-    ).toBeUndefined();
-    // The rule is for side chats: the same request as an ordinary fork is
-    // not refused for that reason.
-    const ordinary = await forkRequest(f, {
-      targetProjectSlug: 'some-other-project',
-      idempotencyKey: 'plain-elsewhere',
-    });
-    expect(await ordinary.clone().text()).not.toContain(
-      'conversation_fork_side_chat_other_project',
-    );
-  });
-
-  test('asking a side chat of a side chat is refused only after the caller may read the source: a stranger gets the ordinary refusal', async () => {
-    const f = await fixture('codex', {
-      relation: 'side-chat',
-      sideChats: { enabled: true },
-    });
-    // A side chat is asked of once its question has been answered.
     await f.execute('codex', FIRST_MESSAGE);
     await vi.waitFor(async () =>
       expect(
@@ -1419,46 +1476,6 @@ describe('scripted fork delivery and canonical history qualification', () => {
     });
   });
 
-  test('a side chat’s link is shown only to a reader who may read both ends; an ordinary fork’s link is unchanged', async () => {
-    const f = await fixture('codex', {
-      relation: 'side-chat',
-      sideChats: { enabled: true },
-    });
-    const ordinary = await forkRequest(f, { idempotencyKey: 'plain-link' });
-    const ordinaryId = (
-      (await ordinary.json()) as { data: { conversationId: string } }
-    ).data.conversationId;
-    const provenanceOf = async (id: string) => {
-      const lookup = await f.globalRoutes.request(`/${encodeURIComponent(id)}`);
-      expect(lookup.status).toBe(200);
-      return (
-        (await lookup.json()) as {
-          data: {
-            forkProvenance?: { forkedFrom?: unknown; forkedTo: unknown[] };
-          };
-        }
-      ).data.forkProvenance;
-    };
-    // Both ends readable: the link is there, from either end.
-    expect(await provenanceOf(f.conversationId)).toMatchObject({
-      forkedFrom: { sourceConversationId: PARENT, relation: 'side-chat' },
-    });
-    expect((await provenanceOf(PARENT))?.forkedTo).toHaveLength(2);
-
-    // The parent becomes unreadable to this reader.
-    await f.parentFiles.deleteConversation(PARENT);
-    const sideLink = await provenanceOf(f.conversationId);
-    expect(sideLink?.forkedFrom).toBeUndefined();
-    expect(JSON.stringify(sideLink)).not.toContain(PARENT);
-    const row = await inventoryRow(f, f.conversationId);
-    expect(row?.forkProvenance?.forkedFrom).toBeUndefined();
-    expect(JSON.stringify(row?.forkProvenance)).not.toContain(PARENT);
-    // An ordinary fork keeps showing its source, as before this feature.
-    expect(await provenanceOf(ordinaryId)).toMatchObject({
-      forkedFrom: { sourceConversationId: PARENT },
-    });
-  });
-
   test('a chat has at most 50 side chats: the 51st is refused with a fixed code, and its list holds 50', async () => {
     const f = await fixture('codex', { sideChats: { enabled: true } });
     for (let index = 0; index < 50; index += 1) {
@@ -1491,6 +1508,53 @@ describe('scripted fork delivery and canonical history qualification', () => {
     const plain = await forkRequest(f, { idempotencyKey: 'ordinary-after-50' });
     expect(plain.status).toBe(200);
   }, 120_000);
+
+  // An unsent side chat is an unsent fork: the route that deletes one is the
+  // ordinary one, and nothing about it is left behind.
+  test('the delete route removes an unsent side chat like any unsent fork: no conversation, no inventory row and no startable seed', async () => {
+    const f = await fixture('codex', {
+      relation: 'side-chat',
+      sideChats: { enabled: true },
+    });
+    expect(await inventoryRow(f, f.conversationId)).toBeDefined();
+    const deleted = await f.routes.request(
+      `/codex/conversations/${encodeURIComponent(f.conversationId)}`,
+      { method: 'DELETE' },
+    );
+    expect(deleted.status).toBe(200);
+    expect(await inventoryRow(f, f.conversationId)).toBeUndefined();
+    const lookup = await f.globalRoutes.request(
+      `/${encodeURIComponent(f.conversationId)}`,
+    );
+    expect(lookup.status).toBe(404);
+    await expect(
+      f.execute('codex', 'What does that flag do?'),
+    ).rejects.toThrow();
+    expect(f.receiver.starts).toHaveLength(0);
+    expect(f.store.readSessionByThread(PARENT)).toBeUndefined();
+  });
+
+  // The route's own rule, whatever the dock does when a tab closes: the dock
+  // closes a side chat's tab like any chat and sends no delete at all.
+  test('the delete route refuses a side chat that something was sent in, from any device', async () => {
+    const f = await fixture('codex', {
+      relation: 'side-chat',
+      sideChats: { enabled: true },
+    });
+    // The first message reached Station from elsewhere.
+    await f.execute('codex', 'What does that flag do?');
+    await vi.waitFor(() => expect(f.receiver.turns).toHaveLength(1));
+    const deleted = await f.routes.request(
+      `/codex/conversations/${encodeURIComponent(f.conversationId)}`,
+      { method: 'DELETE' },
+    );
+    expect(deleted.status).not.toBe(200);
+    expect(await inventoryRow(f, f.conversationId)).toBeDefined();
+    expect(f.store.readSessionByThread(f.conversationId)).toBeDefined();
+    expect(
+      f.store.readConversationForkProvenance(f.conversationId).forkedFrom,
+    ).toMatchObject({ sourceConversationId: PARENT, relation: 'side-chat' });
+  });
 
   // The built-in Agent's records are stored under a runtime key that differs
   // from its public identity; an unsent fork to it must still open.
