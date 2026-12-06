@@ -70,6 +70,8 @@ const loadOverflowMenu = () =>
 interface HeaderActionsProps {
   helpPrompts: HeaderHelpPrompt[];
   showHelp: boolean;
+  /** Where focus goes when Help closes and its opener is gone. */
+  helpOpener?: HTMLElement | null;
   showNotifications: boolean;
   showOverflow: boolean;
   userInitials: string;
@@ -156,13 +158,16 @@ const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
 function HelpMenuUnavailable({
   onClose,
   onRetry,
+  returnFocusTarget,
 }: {
   onClose: () => void;
   onRetry: () => void;
+  returnFocusTarget: HTMLElement | null;
 }) {
   const retrying = useRef(false);
   return (
     <HelpMenuSurface
+      returnFocusTarget={returnFocusTarget}
       onClose={() => {
         if (!retrying.current) onClose();
       }}
@@ -194,6 +199,7 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
 export function HeaderActions({
   helpPrompts,
   showHelp,
+  helpOpener,
   showNotifications,
   showOverflow,
   userInitials,
@@ -580,7 +586,11 @@ export function HeaderActions({
           load={loadHelpMenu}
           unavailable={(onRetry) =>
             showHelp ? (
-              <HelpMenuUnavailable onClose={onCloseHelp} onRetry={onRetry} />
+              <HelpMenuUnavailable
+                onClose={onCloseHelp}
+                onRetry={onRetry}
+                returnFocusTarget={helpOpener ?? null}
+              />
             ) : null
           }
           componentProps={{
@@ -588,6 +598,7 @@ export function HeaderActions({
             prompts: helpPrompts,
             onClose: onCloseHelp,
             onSelectPrompt: onHelpPrompt,
+            returnFocusTarget: helpOpener ?? null,
           }}
           pending={null}
         />

@@ -1,19 +1,20 @@
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { takeHelpMenuOpener } from './helpMenuRequest';
 import './HeaderMenu.css';
 
 export function HelpMenuSurface({
   children,
   onClose,
+  returnFocusTarget,
 }: {
   children: ReactNode;
   onClose: () => void;
+  /** Where focus goes on close, when the control that opened Help is gone. */
+  returnFocusTarget?: HTMLElement | null;
 }) {
-  const [opener] = useState(takeHelpMenuOpener);
   const menuRef = useMenuFocus<HTMLDivElement>(true, onClose, undefined, {
-    returnFocusTarget: opener,
+    returnFocusTarget,
   });
   return createPortal(
     <>

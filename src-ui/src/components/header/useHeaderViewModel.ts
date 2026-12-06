@@ -38,12 +38,21 @@ export function useHeaderViewModel({
   };
 
   const [showHelp, setShowHelp] = useState(false);
+  // The control the sidebar named as Help's opener, kept with the open state.
+  const [helpOpener, setHelpOpener] = useState<HTMLElement | null>(null);
   const [showOverflow, setShowOverflow] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   // The account menu moved to the sidebar footer (`SidebarAccountControl`);
   // its "Ask Station for help" row opens this header's menu, which keeps the
   // current view's prompts and Project-scoped chat target.
-  useEffect(() => subscribeHelpMenuRequests(() => setShowHelp(true)), []);
+  useEffect(
+    () =>
+      subscribeHelpMenuRequests((opener) => {
+        setHelpOpener(opener);
+        setShowHelp(true);
+      }),
+    [],
+  );
 
   const helpPrompts = getHelpPrompts(currentView);
   const breadcrumb = getHeaderBreadcrumb(currentView);
@@ -55,6 +64,7 @@ export function useHeaderViewModel({
     launchChat: ReturnType<typeof useLaunchChat>,
   ) {
     setShowHelp(false);
+    setHelpOpener(null);
     // archive#1004 MED: thread the header's current project identity
     // (if any) so a project-owned agent is never picked from the global
     // context — the same A3 rule ChatDockTabBar's selection already
@@ -102,10 +112,14 @@ export function useHeaderViewModel({
     breadcrumb,
     helpPrompts,
     showHelp,
+    helpOpener,
     showNotifications,
     showOverflow,
     userInitials,
-    closeHelp: () => setShowHelp(false),
+    closeHelp: () => {
+      setShowHelp(false);
+      setHelpOpener(null);
+    },
     closeNotifications: () => setShowNotifications(false),
     closeOverflow: () => setShowOverflow(false),
     handleHelpPrompt,
@@ -118,7 +132,10 @@ export function useHeaderViewModel({
      * reads as doing nothing (#1552 review L3). The toolbar button that made a
      * toggle the right shape was removed in D1.
      */
-    openHelp: () => setShowHelp(true),
+    openHelp: () => {
+      setHelpOpener(null);
+      setShowHelp(true);
+    },
     /**
      * OPEN, not toggle (#2081). `useMenuTriggerToggle` decides between opening
      * and closing from the state the bell was in when it was PRESSED, and calls

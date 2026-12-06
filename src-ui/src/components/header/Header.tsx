@@ -65,6 +65,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     openProfile,
     openStation,
     showHelp,
+    helpOpener,
     showNotifications,
     showOverflow,
     openHelp,
@@ -234,6 +235,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       <HeaderActions
         helpPrompts={helpPrompts}
         showHelp={showHelp}
+        helpOpener={helpOpener}
         showNotifications={showNotifications}
         showOverflow={showOverflow}
         userInitials={userInitials}
