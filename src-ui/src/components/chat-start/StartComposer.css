@@ -134,6 +134,11 @@
   /* Match the global focus rule's priority; the box draws the ring. */
   outline: none !important;
 }
+/* The kit also halos a focused field with a box-shadow ring; inside the box that
+   is the second ring beside the box's own (two rings on a phone's composer). */
+.start-composer__box .start-composer__input:focus {
+  box-shadow: none !important;
+}
 .start-composer__input {
   width: 100%;
   box-sizing: border-box;

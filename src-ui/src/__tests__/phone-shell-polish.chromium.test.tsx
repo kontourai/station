@@ -23,6 +23,9 @@ const css = [
   '../components/notifications/NotificationContainer.css',
   '../components/chat-dock/MobileInboxPanel.css',
   '../views/schedule/automations-list.css',
+  '../components/chat-start/ChatStart.css',
+  '../components/chat-start/StartComposer.css',
+  '../components/project-sidebar/ProjectSidebar.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -197,5 +200,88 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
     } finally {
       await page.close();
     }
+  });
+  test("the new-chat setup banner is not cut: its body keeps its content's height, the composer gives way", async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      // The dock's new-chat draft at phone size: a banner as tall as the real
+      // one (three agents), above a composer that does not fit beside it.
+      await page.setContent(
+        `<!doctype html><style>${css}</style><div class="new-chat-modal" style="height:739px;width:390px;container-type:size"><div class="chat-start__body new-chat-draft__body"><div class="chat-start__setup"><div style="height:312px">setup</div></div></div><div class="start-composer"><div style="height:340px">composer</div></div></div>`,
+      );
+      const m = await page.evaluate(() => {
+        const body = document.querySelector('.new-chat-draft__body');
+        return {
+          client: body?.clientHeight ?? 0,
+          scroll: body?.scrollHeight ?? 0,
+        };
+      });
+      expect(m.client, 'the banner body is clipped and scrolls').toBe(m.scroll);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a phone composer draws one focus ring, the box's, not a second halo on the field", async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      await page.setContent(
+        `<!doctype html><style>${css}</style><div class="start-composer"><div class="start-composer__box"><textarea class="editor-textarea start-composer__input"></textarea><button type="button">Start</button></div></div>`,
+      );
+      await page.keyboard.press('Tab');
+      await page.evaluate(() =>
+        (document.querySelector('textarea') as HTMLElement).focus(),
+      );
+      const rings = await page.evaluate(() => {
+        const field = getComputedStyle(
+          document.querySelector('textarea') as Element,
+        );
+        const box = getComputedStyle(
+          document.querySelector('.start-composer__box') as Element,
+        );
+        return {
+          fieldShadow: field.boxShadow,
+          fieldOutline: field.outlineStyle,
+          boxOutline: box.outlineStyle,
+          boxWidth: box.outlineWidth,
+        };
+      });
+      expect(rings.boxOutline).toBe('solid');
+      expect(rings.boxWidth).toBe('2px');
+      expect(rings.fieldOutline).toBe('none');
+      expect(rings.fieldShadow, 'a second ring on the field').toBe('none');
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('the phone drawer header does not fill as hovered under the finger that opened it, and a desktop one still does', async () => {
+    const hovered = async (width: number) => {
+      const page = await browser.newPage({ viewport: { width, height: 844 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><nav class="sidebar sidebar--expanded"><div class="sidebar__header"><button type="button" class="sidebar__home-button" id="home">Station</button></div></nav>`,
+        );
+        await page.hover('#home');
+        return await page.evaluate(
+          () =>
+            getComputedStyle(document.getElementById('home') as Element)
+              .backgroundColor,
+        );
+      } finally {
+        await page.close();
+      }
+    };
+    expect(await hovered(390), 'the phone drawer filled on open').toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    expect(
+      await hovered(1200),
+      'the control: a desktop sidebar still shows hover',
+    ).not.toBe('rgba(0, 0, 0, 0)');
   });
 });
