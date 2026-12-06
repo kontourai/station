@@ -2712,7 +2712,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       // No credential and a wrong credential never reach the route: the
       // auth boundary answers 401.
       for (const headers of [
-        {},
+        {} as Record<string, string>,
         { authorization: 'Bearer wrong-credential' },
       ]) {
         const refused = await ask(`${FEED}/project-1`, headers);

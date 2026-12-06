@@ -26,7 +26,6 @@ import {
   MILESTONE_PAGE_MAX_LIMIT,
 } from '@kontourai/station-contracts/milestone-feed';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
-import type { SessionReadScope } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
@@ -34,6 +33,7 @@ import {
   type MilestoneFeedReads,
   readMilestonePage,
 } from '../../services/orchestration/milestone-feed.js';
+import type { SessionReadScope } from '../../services/orchestration/orchestration-service.js';
 
 /** The Feature Preview that gates reading the feed. */
 const MILESTONE_FEED_PREVIEW = {
