@@ -2026,7 +2026,17 @@ Agent can bind its own provider through `execution.modelConnectionId`.
 For Station-engine Agents, connection selection uses that explicit binding,
 then `defaultLLMProvider`, then the sole enabled LLM connection. Several enabled
 connections without a default are ambiguous; readiness does not silently choose
-one. See [Agent configuration](agent-configuration.md#agent-configuration).
+one. A turn that names a model runs on the same binding, ahead of the Project's
+and Station's defaults, so readiness and the turn agree; a binding that is off,
+missing or lacks a server URL is refused naming the Agent's provider, and the
+turn never falls back to a default connection instead. An Agent with no binding
+keeps the Project, then Station default chain. See
+[Agent configuration](agent-configuration.md#agent-configuration).
+
+A saved connection that cannot be used as it is saved (an OpenAI-compatible
+connection with no server URL, left by a save made before addresses were
+required) is skipped whenever Station picks a connection for a capability: it is
+never the Knowledge search model, whatever its order in the list.
 
 Search models or browse Favorites, Recent and provider collections. Filter by
 capability and adjust settings beside the list; on phones, switch between

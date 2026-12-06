@@ -61,6 +61,12 @@ interface PrepareChatRequestContext {
   capturedWorkspaceRoot?: string;
   /** Test seam; defaults to the shared service. */
   agentPolicyService?: AgentPolicyService;
+  /**
+   * The Agent's own `execution.modelConnectionId`, read by the route from the
+   * spec the runtime agent was built with — never from the request body, so a
+   * caller cannot name a connection the Agent is not bound to.
+   */
+  agentModelConnectionId?: string;
 }
 
 export async function prepareChatRequest(
@@ -115,6 +121,7 @@ export async function prepareChatRequest(
         // the no-override path below would pick, instead of the pairing
         // guard's "must be supplied together" rejection.
         allowModelOnlyFallback: true,
+        agentModelConnectionId: context.agentModelConnectionId,
       });
       if (resolved.model) {
         options.model = resolved.model;
