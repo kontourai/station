@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import {
@@ -19,16 +20,12 @@ export function createCrossProjectKnowledgeRoutes(
   app.get('/status', async (c) => {
     try {
       const connections = providerService.listProviderConnections();
+      // The same lookup the runtime builds its providers from, so the page
+      // never names a connection the index would skip.
       const vectorDbConn =
-        connections.find(
-          (connection) =>
-            connection.enabled && connection.capabilities.includes('vectordb'),
-        ) ?? null;
+        findUsableCapabilityConnection(connections, 'vectordb') ?? null;
       const embeddingConn =
-        connections.find(
-          (connection) =>
-            connection.enabled && connection.capabilities.includes('embedding'),
-        ) ?? null;
+        findUsableCapabilityConnection(connections, 'embedding') ?? null;
 
       const projects = storageAdapter.listProjects();
       let totalDocuments = 0;

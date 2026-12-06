@@ -14,6 +14,7 @@ import type { BedrockAuthMode } from '../../providers/llm/bedrock-credentials.js
 import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import { resolveBedrockRegion } from '../../providers/llm/bedrock-region.js';
 import { resolveExactModelSelector } from '../../providers/llm/model-catalog.js';
+import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
@@ -413,12 +414,10 @@ function findRuntimeCapabilityConnection(
   providerService: Pick<ProviderService, 'listProviderConnections'>,
   capability: ProviderCapability,
 ): ProviderConnection | undefined {
-  return providerService
-    .listProviderConnections()
-    .find(
-      (connection) =>
-        connection.enabled && connection.capabilities.includes(capability),
-    );
+  return findUsableCapabilityConnection(
+    providerService.listProviderConnections(),
+    capability,
+  );
 }
 
 /**

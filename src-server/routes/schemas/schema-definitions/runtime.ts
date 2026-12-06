@@ -1,5 +1,6 @@
 import { parseEngineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { validateChatInputFileParts } from '@kontourai/station-contracts/chat-attachment';
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import {
   isSafeToolServerCredentialKey,
   isSafeToolServerId,
@@ -568,9 +569,9 @@ function refuseMissingOpenAICompatAddress(
   data: ConnectionAddressInput,
   ctx: z.RefinementCtx,
 ) {
-  if (data.type !== 'openai-compat') return;
-  const baseUrl = data.config?.baseUrl;
-  if (typeof baseUrl === 'string' && baseUrl.trim().length > 0) return;
+  // The same judgement the lookups use to skip a record, so what a save
+  // refuses and what a lookup passes over cannot drift apart.
+  if (data.type !== 'openai-compat' || isConnectionUsable(data)) return;
   ctx.addIssue({
     code: z.ZodIssueCode.custom,
     path: ['config', 'baseUrl'],

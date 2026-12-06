@@ -50,4 +50,28 @@ describe('connectionInventory', () => {
       'Disabled DB',
     );
   });
+
+  it('never names an OpenAI-compatible connection with no server URL as the search model', () => {
+    const embedding = (id: string, config: Record<string, unknown>) => ({
+      id,
+      kind: 'model' as const,
+      type: 'openai-compat',
+      name: id,
+      enabled: true,
+      status: 'ready' as const,
+      capabilities: ['embedding' as const],
+      config,
+      prerequisites: [],
+    });
+    const noAddress = embedding('no-address', { baseUrl: '' });
+    const ready = embedding('ready', { baseUrl: 'http://models.example/v1' });
+
+    expect(
+      getKnowledgeInventory([noAddress, ready]).embeddingProvider?.id,
+    ).toBe('ready');
+    expect(
+      getKnowledgeInventory([ready, noAddress]).embeddingProvider?.id,
+    ).toBe('ready');
+    expect(getKnowledgeInventory([noAddress]).embeddingProvider).toBeNull();
+  });
 });

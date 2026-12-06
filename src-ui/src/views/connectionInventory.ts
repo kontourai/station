@@ -1,3 +1,4 @@
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import type {
   ConnectionConfig,
   ModelConnectionConfig,
@@ -15,16 +16,23 @@ export function getKnowledgeInventory(connections: ConnectionConfig[]): {
     vectorDb:
       modelConnections.find(
         (connection) =>
-          connection.enabled && connection.capabilities.includes('vectordb'),
+          connection.enabled &&
+          connection.capabilities.includes('vectordb') &&
+          isConnectionUsable(connection),
       ) ??
       modelConnections.find((connection) =>
         connection.capabilities.includes('vectordb'),
       ) ??
       null,
+    // A record that cannot be used is not the search model, whatever the
+    // server answered: the page would otherwise name a connection the index
+    // never uses.
     embeddingProvider:
       modelConnections.find(
         (connection) =>
-          connection.enabled && connection.capabilities.includes('embedding'),
+          connection.enabled &&
+          connection.capabilities.includes('embedding') &&
+          isConnectionUsable(connection),
       ) ?? null,
   };
 }
