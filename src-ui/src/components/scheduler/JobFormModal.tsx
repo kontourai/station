@@ -608,7 +608,7 @@ export function JobFormModal({
     create.state.kind === 'unconfirmed' || create.state.kind === 'checking';
   const nameTaken =
     create.state.kind === 'refused' && create.state.fix !== undefined;
-  const useSuggestedName = () => {
+  const fillSuggestedName = () => {
     const suggestion = freeAutomationName(form.name.trim(), existingJobs.data);
     create.reset();
     if (suggestion) setForm((current) => ({ ...current, name: suggestion }));
@@ -671,7 +671,7 @@ export function JobFormModal({
             state={create.state}
             onCheck={() => void create.check()}
             onRetry={() => void create.retry()}
-            onFix={useSuggestedName}
+            onFix={fillSuggestedName}
           />
           <Button variant="secondary" onClick={onClose}>
             Cancel

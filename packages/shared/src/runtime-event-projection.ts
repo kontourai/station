@@ -1316,8 +1316,7 @@ function createRuntimeMessageProjection(
           const asked =
             unbound.ev.payload?.toolName ?? unbound.ev.payload?.tool;
           if (
-            !record ||
-            record.outcome !== 'pending' ||
+            record?.outcome !== 'pending' ||
             !openApprovalParts.has(key) ||
             unbound.ev.threadId !== ev.threadId ||
             asked !== ev.toolName
