@@ -7090,9 +7090,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-bottom: 0;
   }
 
+  /* A side region runs the full height of the dock area: the content row AND
+     the bottom row, so the bottom dock sits in the centre column between the
+     two sides instead of running under them. A maximized bottom dock drops
+     the third row (below), which leaves a side region's `2 / -1` on row 2. */
   .app__main > :is([data-region="left"], [data-region="right"]) {
     position: relative;
-    grid-row: 2;
+    grid-row: 2 / -1;
     height: 100%;
     max-height: 100%;
     border-top: none;
@@ -7349,9 +7353,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-width: 0;
   }
 
+  /* The centre column only (the side regions span this row, above). */
   .app__main > [data-region="bottom"] {
     position: relative;
-    grid-column: 1 / -1;
+    grid-column: 2;
     grid-row: 3;
     height: 100%;
     max-height: 100%;
