@@ -6,7 +6,13 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import { StationHttpError } from '@kontourai/station-sdk';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const agentCatalog = vi.hoisted(() => ({
@@ -425,6 +431,47 @@ describe('JobFormModal schedule compatibility', () => {
     expect(document.activeElement).toBe(field);
     expect(screen.queryByText('Name taken')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('focus stays in the dialog while Create is pending, and a taken name moves it to the Name field', async () => {
+    let refuse: (() => void) | undefined;
+    addMutate.mockImplementation((_: unknown, options: any) => {
+      refuse = () =>
+        options.onError(
+          new StationHttpError(409, "Job 'daily-report' already exists", {
+            code: 'job_name_taken',
+            persisted: false,
+          }),
+        );
+    });
+    render(
+      <JobFormModal
+        prefill={{ name: 'Daily report', prompt: 'Duplicate' }}
+        onClose={vi.fn()}
+      />,
+    );
+    const create = screen.getByRole('button', {
+      name: 'Create automation',
+    }) as HTMLButtonElement;
+    create.focus();
+    expect(document.activeElement).toBe(create);
+    fireEvent.click(create);
+
+    // The button goes off while the write is pending. Focus must not rest on
+    // it (a disabled control takes no keys, so Escape would do nothing): it is
+    // still inside the dialog, on something that can take a key.
+    await waitFor(() => expect(create.disabled).toBe(true));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => {
+      const active = document.activeElement as HTMLElement;
+      expect(dialog.contains(active)).toBe(true);
+      expect(active.matches(':disabled')).toBe(false);
+    });
+
+    act(() => refuse?.());
+    const field = (await screen.findByLabelText('Name')) as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.getAttribute('aria-invalid')).toBe('true');
   });
 
   test('a 409 that is not Station’s own taken-name answer is not believed to be one', async () => {

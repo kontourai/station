@@ -437,6 +437,52 @@ export function ResponsiveDialogSurface({
     };
   }, [open]);
 
+  // A control that is disabled or removed while it holds focus (a primary
+  // button that goes off while its write is pending) strands focus on `body`,
+  // where this surface's Escape and Tab handlers never run. Keep focus in the
+  // dialog: when that happens, the panel takes it, and the feature may then
+  // move it somewhere better. The observer runs as a microtask, before the
+  // browser's own focus fix-up can drop focus to `body`.
+  useEffect(() => {
+    if (!open || preservedTextarea) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    let focusWithin = panel.contains(document.activeElement);
+    const onFocusIn = () => {
+      focusWithin = true;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (
+        event.relatedTarget instanceof Node &&
+        !panel.contains(event.relatedTarget)
+      ) {
+        focusWithin = false;
+      }
+    };
+    const keepFocusInside = () => {
+      const active = document.activeElement;
+      const stranded =
+        !active ||
+        active === document.body ||
+        (panel.contains(active) && active.matches(':disabled'));
+      if (stranded && focusWithin) panel.focus();
+    };
+    panel.addEventListener('focusin', onFocusIn);
+    panel.addEventListener('focusout', onFocusOut);
+    const observer = new MutationObserver(keepFocusInside);
+    observer.observe(panel, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'inert'],
+    });
+    return () => {
+      panel.removeEventListener('focusin', onFocusIn);
+      panel.removeEventListener('focusout', onFocusOut);
+      observer.disconnect();
+    };
+  }, [open, preservedTextarea]);
+
   // While open, this surface is a layer: a menu opened inside it is newer, and
   // Escape goes to the newest layer first. A layout effect, so the surface is
   // registered before a menu that mounts open in the same commit registers its

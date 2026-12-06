@@ -610,6 +610,12 @@ export function JobFormModal({
     create.state.kind === 'unconfirmed' || create.state.kind === 'checking';
   const nameTaken =
     create.state.kind === 'refused' && create.state.fix !== undefined;
+  // The refusal names the field to fix, so focus goes there: the Create button
+  // it came from was off while the write was pending, and focus must not rest
+  // on `body`, where Escape would do nothing.
+  useEffect(() => {
+    if (nameTaken) document.getElementById('schedule-name')?.focus();
+  }, [nameTaken]);
   const fillSuggestedName = () => {
     const suggestion = freeAutomationName(form.name.trim(), existingJobs.data);
     create.reset();
