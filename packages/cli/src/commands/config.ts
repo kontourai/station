@@ -145,14 +145,71 @@ export function writeConfigFileAtomically(
   });
 }
 
-/** Booleans and all-digit strings parse; everything else stays a string. `"null"` is handled by the caller (an explicit clear, not a stored string). */
-function parseConfigValue(value: string): unknown {
+/**
+ * Booleans and all-digit strings parse; a composite setting (an object the
+ * registry holds opaquely, such as `agentConnections`) is JSON; everything else
+ * stays a string. `"null"` is handled by the caller (an explicit clear, not a
+ * stored string).
+ */
+function parseConfigValue(key: string, value: string): unknown {
   if (value === 'true') return true;
   if (value === 'false') return false;
   if (value === 'null') return null;
   if (/^\d+$/.test(value)) return parseInt(value, 10);
+  if (isCompositeSetting(key)) {
+    try {
+      return JSON.parse(value);
+    } catch {
+      throw new Error(
+        `${key} takes a JSON object, for example '{"claude":{"enabled":true}}'. That value is not valid JSON.`,
+      );
+    }
+  }
   return value;
 }
+
+function isCompositeSetting(key: string): boolean {
+  return (
+    APP_SETTINGS_REGISTRY.find((candidate) => candidate.key === key)?.descriptor
+      .kind === 'composite'
+  );
+}
+
+/**
+ * The engines whose proxy route an `agentConnections` value would set or
+ * replace, against the route the stored file already has. An unchanged route is
+ * not one: writing back what is already there asks nothing new.
+ */
+function changedEngineProxyRoutes(stored: unknown, next: unknown): string[] {
+  const routeOf = (connections: unknown, engine: string): unknown => {
+    if (!connections || typeof connections !== 'object') return undefined;
+    const entry = (connections as Record<string, unknown>)[engine];
+    const config =
+      entry && typeof entry === 'object'
+        ? (entry as { config?: unknown }).config
+        : undefined;
+    return config && typeof config === 'object'
+      ? (config as { proxyConnectionId?: unknown }).proxyConnectionId
+      : undefined;
+  };
+  if (!next || typeof next !== 'object') return [];
+  return Object.keys(next).filter((engine) => {
+    const route = routeOf(next, engine);
+    return (
+      typeof route === 'string' &&
+      route !== '' &&
+      route !== routeOf(stored, engine)
+    );
+  });
+}
+
+/**
+ * An engine's proxy route is saved only after Station has asked the proxy for
+ * the engine's format, and an offline write cannot ask. It is refused, and the
+ * live command is named instead.
+ */
+const OFFLINE_ENGINE_ROUTE_REFUSAL =
+  'An engine proxy route cannot be written offline: Station checks that the proxy answers the engine’s format before it saves the route, and an offline write cannot ask. Start Station and run station config set agentConnections <json> without --offline, or choose the proxy on the engine’s page under Providers.';
 
 function printIgnoredKeysWarning(ignored: readonly IgnoredKey[]): void {
   if (ignored.length === 0) return;
@@ -340,12 +397,18 @@ function writeConfigOffline(key: string, rawValue: string): void {
   const routeWritten = routeWrittenKeyRefusal({ [key]: true });
   if (routeWritten) throw new Error(routeWritten);
   const config = loadConfigFile();
-  const parsedValue = parseConfigValue(rawValue);
+  const parsedValue = parseConfigValue(key, rawValue);
   const { accepted, ignored, violations } = sanitizeAppConfigUpdate({
     [key]: parsedValue,
   });
   if (violations.length > 0) {
     throw violationsError(violations);
+  }
+  if (
+    key === 'agentConnections' &&
+    changedEngineProxyRoutes(config[key], accepted[key]).length > 0
+  ) {
+    throw new Error(OFFLINE_ENGINE_ROUTE_REFUSAL);
   }
   printIgnoredKeysWarning(ignored);
   // #4517: a locked key is refused; its own locked value writes nothing.
@@ -386,7 +449,7 @@ export async function configSet(
 
   const resolved = resolveApiBaseDetailed(parsed);
   configureApiCredential(parsed, resolved.apiBase);
-  const parsedValue = parseConfigValue(value);
+  const parsedValue = parseConfigValue(key, value);
 
   let result: UpdateAppConfigEnvelope;
   try {

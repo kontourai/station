@@ -6,7 +6,21 @@ import {
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
 import { connectionSpawnEnv } from './connection-env.js';
 
-class EngineProxyConfigurationError extends Error {}
+/**
+ * A proxy choice that cannot be used: the provider is missing, disabled, not
+ * OpenAI-compatible, has no usable address, or has no key. Its message is one
+ * of the fixed sentences below, and every writer of an engine's route refuses
+ * with it, so the connection route, the app config route and a provider edit
+ * all say the same thing.
+ */
+export class EngineProxyConfigurationError extends Error {
+  readonly code = 'engine_proxy_unavailable';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'EngineProxyConfigurationError';
+  }
+}
 
 /**
  * A proxy that was asked for an engine's format and did not answer it. The
@@ -71,6 +85,22 @@ export function proxyProviderEditRefusal(
     answer === 'does-not-answer'
       ? `${name} runs through this proxy, and it doesn't answer ${name}'s format at the new address. Change ${name}'s provider first.`
       : `${name} runs through this proxy, and Station couldn't confirm it still answers ${name}'s format with this change. Change ${name}'s provider first.`,
+  );
+}
+
+/**
+ * A launch through a route that was loaded from the stored config and has no
+ * passing check for its current configuration. One fixed sentence, so the
+ * person is told where to check it, and Station never falls back to another
+ * connection in its place.
+ */
+export function proxyLaunchRefusal(
+  engine: keyof typeof ENGINE_PROXY_FORMAT,
+): EngineProxyFormatError {
+  const { engine: name, format } = ENGINE_FORMAT_WORDS[engine];
+  return new EngineProxyFormatError(
+    'engine_proxy_format_unconfirmed',
+    `Station has not confirmed that this proxy answers ${format}, which ${name} needs. Check the proxy under Providers, then try again.`,
   );
 }
 

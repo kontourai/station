@@ -1,6 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { engineProxyLaunch } from '../engine-proxy-routing.js';
 import { detectProviderFormats } from '../provider-format-check.js';
 
@@ -125,6 +125,55 @@ describe('asking an address which formats it answers', () => {
     expect(answers['openai-chat']).toBe('answers');
   });
 
+  test('Sol 3: a gateway that validates the target and refuses the control path settles nothing, for every format', async () => {
+    // A gateway-shaped policy: an OpenAI-shaped 400 from request validation on
+    // the real routes, and a 403 for any path it does not serve to this caller.
+    // The difference between the two can come from its policy, not from routes.
+    server = await startServer((_method, path, response) =>
+      /station-probe/.test(path)
+        ? json(response, 403, { error: { message: 'forbidden' } })
+        : path === '/v1/messages'
+          ? json(response, 400, anthropicError)
+          : json(response, 400, openAiError),
+    );
+
+    expect(await detect(`${server.origin}/v1`)).toEqual({
+      'openai-chat': 'unknown',
+      'openai-responses': 'unknown',
+      'anthropic-messages': 'unknown',
+    });
+  });
+
+  test.each([401, 403, 429, 500, 200])(
+    'Sol 3: a control answered with %i is not a clear missing route',
+    async (status) => {
+      server = await startServer((_method, path, response) =>
+        /station-probe/.test(path)
+          ? json(response, status, { error: { message: 'x' } })
+          : json(response, 400, openAiError),
+      );
+
+      const answers = await detect(`${server.origin}/v1`);
+
+      expect(answers['openai-chat']).toBe('unknown');
+    },
+  );
+
+  test.each([404, 405, 501])(
+    'Sol 3: a control answered with %i, a clear missing route, still lets the protocol error answer',
+    async (status) => {
+      server = await startServer((_method, path, response) =>
+        /station-probe/.test(path)
+          ? json(response, status, { detail: 'Not Found' })
+          : json(response, 400, openAiError),
+      );
+
+      const answers = await detect(`${server.origin}/v1`);
+
+      expect(answers['openai-chat']).toBe('answers');
+    },
+  );
+
   test('a 404 behind a policy that hides every route is unknown, not "does not answer"', async () => {
     // Every path, served or not, is a 404 until a request is allowed through.
     server = await startServer((_method, _path, response) =>
@@ -192,6 +241,32 @@ describe('asking an address which formats it answers', () => {
 
     const answers = await detect(`${server.origin}/v1`);
     expect(Object.values(answers).every((a) => a === 'unknown')).toBe(true);
+  });
+});
+
+describe('the destination preflight observes the caller’s deadline', () => {
+  test('a resolver that never answers ends the request when the signal aborts, as an abort and not a pass', async () => {
+    const { createProviderCheckFetch } = await import(
+      '../provider-check-destination.js'
+    );
+    const reached = vi.fn();
+    const guarded = createProviderCheckFetch(
+      () => new Promise<string[]>(() => undefined),
+      reached,
+    );
+    const started = Date.now();
+
+    const outcome = await guarded('http://stalled.example.test/v1', {
+      signal: AbortSignal.timeout(150),
+    }).then(
+      () => 'resolved',
+      (error: Error) => error.name,
+    );
+
+    expect(outcome).toBe('TimeoutError');
+    expect(Date.now() - started).toBeLessThan(5_000);
+    // The request was never sent: the destination was never cleared.
+    expect(reached).not.toHaveBeenCalled();
   });
 });
 

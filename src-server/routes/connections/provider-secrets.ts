@@ -5,7 +5,9 @@ import type {
 import {
   FORMAT_EVIDENCE_FIELD,
   retainFormatEvidence,
-  withoutFormatEvidence,
+  settleCredentialRevision,
+  withoutCredentialRevision,
+  withoutStationRecords,
 } from '../../services/connections/provider-format-evidence.js';
 
 const API_KEY_CONFIGURED_FIELD = 'apiKeyConfigured';
@@ -23,9 +25,10 @@ type ProviderConfigOwner = {
 function redactProviderSecrets<T extends ProviderConfigOwner>(
   connection: T,
 ): T {
-  // What a format check saw stays on the server: it is read back through the
-  // provider's check evidence, and a client never writes it.
-  const config = withoutFormatEvidence(connection.config ?? {});
+  // What a format check saw, and the credential revision it was taken at, stay
+  // on the server: the answers are read back through the provider's check
+  // evidence, and a client never writes either.
+  const config = withoutStationRecords(connection.config ?? {});
   const apiKey = typeof config.apiKey === 'string' ? config.apiKey.trim() : '';
   if (!apiKey) {
     const { [API_KEY_CONFIGURED_FIELD]: _configured, ...safeConfig } = config;
@@ -124,20 +127,21 @@ function restoreProviderSecrets<T extends ProviderConfigOwner>(
     throw new ProviderKeyDestinationError();
   }
 
-  // Stored answers are never taken from a client. The saved record's own are
+  // Stored answers and the credential revision are never taken from a client.
+  // The revision moves with the key, and the saved record's own answers are
   // kept only while they still describe the configuration being saved, so an
   // edit to the address, the named format or the key retires them.
   return {
     ...incoming,
     config: retainFormatEvidence(
-      {
-        ...persistedConfig,
+      settleCredentialRevision(existing?.config, {
+        ...withoutCredentialRevision(persistedConfig),
         ...(replacement
           ? { apiKey: replacement }
           : clearRequested !== true && configured === true && existingApiKey
             ? { apiKey: existingApiKey }
             : {}),
-      },
+      }),
       existing?.config?.[FORMAT_EVIDENCE_FIELD],
     ),
   };

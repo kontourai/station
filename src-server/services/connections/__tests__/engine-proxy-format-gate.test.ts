@@ -248,6 +248,137 @@ describe('routing an engine through a proxy asks the proxy for the engine’s fo
   });
 });
 
+describe('a route loaded from the stored config is checked once, before its first launch', () => {
+  let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
+  afterEach(async () => {
+    await proxy?.close();
+    proxy = undefined;
+  });
+
+  const posts = () =>
+    proxy?.seen.filter((entry) => entry.startsWith('POST')).length ?? 0;
+  const launchOf = (
+    service: ReturnType<typeof build>['service'],
+    engine: 'claude' | 'codex' = 'claude',
+  ) =>
+    service.checkedEngineProxyLaunch(engine, { proxyConnectionId: 'proxy-1' });
+
+  test('an unchecked route to a proxy that does not answer is refused at first use, in a fixed sentence, and nothing falls back', async () => {
+    // As if loaded from app.json at boot: the provider has no stored answer.
+    proxy = await startProxy(RESPONSES_ONLY);
+    const { service } = build('claude', proxy.baseUrl, { routedTo: 'proxy-1' });
+    expect(posts()).toBe(0);
+
+    const refused = await launchOf(service).catch((error: Error) => error);
+
+    expect(refused).toBeInstanceOf(Error);
+    expect((refused as Error).message).toBe(
+      "Station has not confirmed that this proxy answers Anthropic's format, which Claude Code needs. Check the proxy under Providers, then try again.",
+    );
+    expect((refused as Error).message).not.toContain(SERVER_WORDS);
+    // It was asked, once, and not once per launch afterwards.
+    const asked = posts();
+    expect(asked).toBeGreaterThan(0);
+    await launchOf(service).catch(() => undefined);
+    await launchOf(service).catch(() => undefined);
+    expect(posts()).toBe(asked);
+  });
+
+  test('launches that arrive together share one check', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service } = build('claude', proxy.baseUrl, { routedTo: 'proxy-1' });
+
+    await Promise.all([
+      launchOf(service),
+      launchOf(service),
+      launchOf(service),
+    ]);
+
+    expect(posts()).toBe(6);
+  });
+
+  test('a proxy that answers is launched through, and the answer is kept for every launch after', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service } = build('claude', proxy.baseUrl, { routedTo: 'proxy-1' });
+
+    const launch = await launchOf(service);
+
+    expect(launch.env?.ANTHROPIC_BASE_URL).toBe(
+      proxy.baseUrl.replace('/v1', ''),
+    );
+    expect(launch.route?.connectionId).toBe('proxy-1');
+    const asked = posts();
+    await launchOf(service);
+    expect(posts()).toBe(asked);
+  });
+
+  test('a route checked when it was saved needs no check at launch', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service, route } = build('claude', proxy.baseUrl);
+    await route('proxy-1');
+    const asked = posts();
+
+    await launchOf(service);
+
+    expect(posts()).toBe(asked);
+  });
+
+  test('an engine on its own sign-in is never asked anything', async () => {
+    proxy = await startProxy(RESPONSES_ONLY);
+    const { service } = build('claude', proxy.baseUrl);
+
+    const launch = await service.checkedEngineProxyLaunch('claude', {});
+
+    expect(launch.route).toBeUndefined();
+    expect(posts()).toBe(0);
+  });
+
+  test('a proxy whose key changed since it was checked is asked again before launch', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service, route, proxy: saved } = build('claude', proxy.baseUrl);
+    await route('proxy-1');
+    const asked = posts();
+    // The key changes under the route, and Station's record of the change
+    // (the credential revision) moves with it.
+    saved.config = {
+      ...saved.config,
+      apiKey: 'sk-another-key',
+      credentialRevision: 'moved-on',
+    };
+
+    await launchOf(service);
+
+    expect(posts()).toBeGreaterThan(asked);
+  });
+});
+
+describe('one prerequisite rule for every writer of a route', () => {
+  let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
+  afterEach(async () => {
+    await proxy?.close();
+    proxy = undefined;
+  });
+
+  test('Sol 1: the dedicated route and the shared writer refuse a keyless proxy with the same sentence', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { route, service, proxy: saved } = build('claude', proxy.baseUrl);
+    saved.config = { baseUrl: saved.config.baseUrl, isProxy: true };
+
+    const dedicated = await route('proxy-1').catch((error: Error) => error);
+    const shared = await service
+      .assertEngineRoutesAnswer(undefined, {
+        claude: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+      } as never)
+      .catch((error: Error) => error);
+
+    expect((dedicated as Error).message).toBe(
+      'Add a key to the selected proxy connection under Providers.',
+    );
+    expect((shared as Error).message).toBe((dedicated as Error).message);
+    expect(proxy.seen.filter((entry) => entry.startsWith('POST'))).toEqual([]);
+  });
+});
+
 describe('asking a saved provider for its formats', () => {
   let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
   afterEach(async () => {

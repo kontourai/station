@@ -12,9 +12,10 @@
  * from a routing or authentication policy that hides routes. So every format is
  * asked twice, and a pass needs evidence that belongs to that route:
  *
- * - the same empty request goes to a control path that cannot exist, and an
- *   address that answers it the way it answers the real route has said nothing
- *   about the route (`unknown`);
+ * - the same empty request goes to a control path that cannot exist. A route
+ *   passes only when the control is plainly missing (404, 405 or 501); an
+ *   address that answers the control any other way, a validation error or a
+ *   401 or 403 included, has said nothing about the route (`unknown`);
  * - the answer must be the protocol's own validation error: OpenAI-style
  *   `{ "error": { … } }`, or Anthropic's `{ "type": "error", "error": { "type": … } }`;
  * - "does not answer" is said only when the address demonstrably tells routes
@@ -179,12 +180,15 @@ async function read(
     send(format, controlRoute(route), input, signal),
   ]);
   if (!asked || !control) return 'unknown';
-  // An address that answers a route that cannot exist the way it answers this
-  // one has not told the two apart, whatever the answer says.
+  // The route answers when its own protocol error is paired with a control
+  // path that is plainly missing. A control that is refused (401, 403), limited,
+  // redirected or answered in any other way is the address's policy speaking:
+  // a gateway can validate a body on one path and refuse another, so the
+  // difference between the two says nothing about whether the route exists.
   if (
     VALIDATION_STATUSES.has(asked.status) &&
     asked.protocolError &&
-    !VALIDATION_STATUSES.has(control.status)
+    NO_ROUTE_STATUSES.has(control.status)
   ) {
     return 'answers';
   }

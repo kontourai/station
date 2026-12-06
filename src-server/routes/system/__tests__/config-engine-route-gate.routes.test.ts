@@ -64,7 +64,12 @@ async function startProxy(answers: 'responses-only' | 'messages-only') {
   };
 }
 
-async function station(baseUrl: string) {
+async function station(
+  baseUrl: string,
+  provider: { apiKey?: string | undefined; enabled?: boolean } = {
+    apiKey: KEY,
+  },
+) {
   const dir = makeTempDir('station-engine-route-gate-');
   const loader = new ConfigLoader({ projectHomeDir: dir });
   await loader.loadAppConfig();
@@ -72,9 +77,13 @@ async function station(baseUrl: string) {
     id: 'proxy-1',
     type: 'openai-compat',
     name: 'Proxy',
-    enabled: true,
+    enabled: provider.enabled ?? true,
     capabilities: ['llm'],
-    config: { baseUrl, apiKey: KEY, isProxy: true } as Record<string, unknown>,
+    config: {
+      baseUrl,
+      ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
+      isProxy: true,
+    } as Record<string, unknown>,
   };
   const providerService = {
     listProviderConnections: vi.fn(() => [proxy]),
@@ -103,6 +112,8 @@ async function station(baseUrl: string) {
   const path = join(dir, 'config', 'app.json');
   return {
     routes,
+    service,
+    loader,
     stored: () =>
       (JSON.parse(readFileSync(path, 'utf8')).agentConnections ?? {}) as Record<
         string,
@@ -233,6 +244,121 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
     expect(result.content[0]!.text).toContain(REFUSAL);
     expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
   });
+
+  test('Sol 1: PUT /config/app refuses a route to a keyless proxy in the dedicated route’s words, asks nothing, and stores nothing', async () => {
+    // A positive Responses/Messages check is not enough: an engine is never
+    // routed through a proxy with no key, whichever writer is asked.
+    proxy = await startProxy('messages-only');
+    const s = await station(proxy.baseUrl, { apiKey: undefined });
+
+    const response = await s.routes.request(
+      '/config/app',
+      put(routeClaudeCode),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Add a key to the selected proxy connection under Providers.',
+      code: 'engine_proxy_unavailable',
+      persisted: false,
+    });
+    expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
+    expect(proxy.asked()).toBe(0);
+  });
+
+  test.each([
+    [
+      'a disabled proxy',
+      { apiKey: KEY, enabled: false },
+      'Choose an available proxy connection under Providers.',
+    ],
+  ])(
+    'Sol 1: %s is refused by the shared writer with the same sentence',
+    async (_label, provider, sentence) => {
+      proxy = await startProxy('messages-only');
+      const s = await station(proxy.baseUrl, provider);
+
+      const response = await s.routes.request(
+        '/config/app',
+        put(routeClaudeCode),
+      );
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: string }).error).toBe(
+        sentence,
+      );
+      expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
+      expect(proxy.asked()).toBe(0);
+    },
+  );
+
+  test('Sol 1: a route to a provider that does not exist is refused, not saved', async () => {
+    proxy = await startProxy('messages-only');
+    const s = await station(proxy.baseUrl);
+
+    const response = await s.routes.request(
+      '/config/app',
+      put({
+        agentConnections: {
+          claude: { enabled: true, config: { proxyConnectionId: 'nope' } },
+        },
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toBe(
+      'Choose an available proxy connection under Providers.',
+    );
+    expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
+  });
+
+  test('Sol 7: the whole guard has one deadline, both engines together, so the config queue is never held longer', async () => {
+    // A server that accepts and never answers: every probe would wait for its
+    // own 8 s deadline, engine after engine. The guard's single 20 s clock
+    // (advanced here, not waited for) ends the whole question at once.
+    const sockets = new Set<import('node:net').Socket>();
+    const stalled = createServer(() => undefined);
+    stalled.on('connection', (socket) => sockets.add(socket));
+    await new Promise<void>((resolve) =>
+      stalled.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = stalled.address() as AddressInfo;
+    const s = await station(`http://127.0.0.1:${port}/v1`);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const started = Date.now();
+      const writing = s.routes.request(
+        '/config/app',
+        put({
+          agentConnections: {
+            claude: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+            codex: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+          },
+        }),
+      );
+      // Let the first probes reach the server (the guard's clock is running by
+      // then), then advance only that clock.
+      for (let turn = 0; sockets.size === 0 && turn < 2_000; turn++)
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(sockets.size).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(20_000);
+      const response = await writing;
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { code: string }).code).toBe(
+        'engine_proxy_format_unconfirmed',
+      );
+      // Real time: far under the per-probe 8 s the stub would have taken, twice.
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
+      expect(s.stored().codex?.config?.proxyConnectionId).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => stalled.close(() => resolve()));
+    }
+  }, 30_000);
 
   test('a write that leaves the route as it is does not ask the proxy again', async () => {
     proxy = await startProxy('messages-only');

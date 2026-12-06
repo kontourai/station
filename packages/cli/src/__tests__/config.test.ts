@@ -647,6 +647,160 @@ Nothing was sent at another approval mode.`);
   });
 });
 
+const ROUTE =
+  '{"claude":{"enabled":true,"config":{"proxyConnectionId":"proxy-1"}}}';
+
+describe('an engine proxy route and `station config set` (Sol 2)', () => {
+  test('live: the agentConnections composite goes to the route as an object, not as a string', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ success: true, data: { agentConnections: {} } }),
+    );
+    const { configSet } = await import('../commands/config.js');
+
+    await configSet('agentConnections', ROUTE, NONE);
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    const body = JSON.parse(String(init?.body));
+    expect(body).toEqual({ agentConnections: JSON.parse(ROUTE) });
+    expect(typeof body.agentConnections).toBe('object');
+  });
+
+  test('live: a proxy refusal carries its own code, and a schema refusal does not', async () => {
+    const { configSet } = await import('../commands/config.js');
+    // What the route answers for a proxy that does not answer the format.
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          success: false,
+          error:
+            "This proxy does not answer Anthropic's format, which Claude Code needs. Station does not translate between formats.",
+          code: 'engine_proxy_format_unanswered',
+          persisted: false,
+        },
+        400,
+      ),
+    );
+    // What the route answers for a value of the wrong shape.
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        { success: false, error: 'agentConnections: must be object' },
+        400,
+      ),
+    );
+
+    const proxyRefusal = await configSet('agentConnections', ROUTE, NONE).then(
+      () => undefined,
+      (error: Error & { code?: string }) => error,
+    );
+    const schemaRefusal = await configSet('agentConnections', ROUTE, NONE).then(
+      () => undefined,
+      (error: Error & { code?: string }) => error,
+    );
+
+    expect(proxyRefusal?.message).toContain('does not answer');
+    expect(proxyRefusal).toMatchObject({
+      code: 'engine_proxy_format_unanswered',
+    });
+    expect(schemaRefusal?.message).toBe('agentConnections: must be object');
+    expect((schemaRefusal as { code?: string }).code).toBeUndefined();
+  });
+
+  test('a value that is not JSON is refused before anything is sent, live or offline', async () => {
+    const { configSet } = await import('../commands/config.js');
+
+    await expect(
+      configSet('agentConnections', 'not json', NONE),
+    ).rejects.toThrow(/takes a JSON object/);
+    await expect(
+      configSet('agentConnections', 'not json', OFFLINE),
+    ).rejects.toThrow(/takes a JSON object/);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(existsSync(join(tempHome, 'config', 'app.json'))).toBe(false);
+  });
+
+  test('--offline refuses to set an engine proxy route, names the live command, and writes nothing', async () => {
+    const { configSet } = await import('../commands/config.js');
+
+    const refusal = await configSet('agentConnections', ROUTE, OFFLINE).then(
+      () => undefined,
+      (error: Error) => error,
+    );
+
+    expect(refusal?.message).toContain(
+      'station config set agentConnections <json> without --offline',
+    );
+    expect(refusal?.message).toContain('cannot be written offline');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(existsSync(join(tempHome, 'config', 'app.json'))).toBe(false);
+  });
+
+  test('--offline refuses to replace a route with another, and leaves the file as it was', async () => {
+    markCurrentHome();
+    mkdirSync(join(tempHome, 'config'), { recursive: true });
+    const stored = JSON.stringify({
+      agentConnections: {
+        claude: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+      },
+    });
+    writeFileSync(join(tempHome, 'config', 'app.json'), stored);
+    const { configSet } = await import('../commands/config.js');
+
+    await expect(
+      configSet(
+        'agentConnections',
+        ROUTE.replace('proxy-1', 'proxy-2'),
+        OFFLINE,
+      ),
+    ).rejects.toThrow(/cannot be written offline/);
+
+    expect(readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8')).toBe(
+      stored,
+    );
+  });
+
+  test('--offline still writes engines that carry no route, and as an object', async () => {
+    const { configSet } = await import('../commands/config.js');
+
+    await configSet(
+      'agentConnections',
+      '{"claude":{"enabled":false,"config":{}}}',
+      OFFLINE,
+    );
+
+    const written = JSON.parse(
+      readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'),
+    );
+    expect(written.agentConnections).toEqual({
+      claude: { enabled: false, config: {} },
+    });
+  });
+
+  test('--offline writes back a route the file already has: nothing new to ask', async () => {
+    markCurrentHome();
+    mkdirSync(join(tempHome, 'config'), { recursive: true });
+    writeFileSync(
+      join(tempHome, 'config', 'app.json'),
+      JSON.stringify({ agentConnections: JSON.parse(ROUTE) }),
+    );
+    const { configSet } = await import('../commands/config.js');
+
+    await configSet(
+      'agentConnections',
+      ROUTE.replace('"enabled":true', '"enabled":false'),
+      OFFLINE,
+    );
+
+    const written = JSON.parse(
+      readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'),
+    );
+    expect(written.agentConnections.claude.enabled).toBe(false);
+    expect(written.agentConnections.claude.config.proxyConnectionId).toBe(
+      'proxy-1',
+    );
+  });
+});
+
 describe('configGet', () => {
   // station#1557: the note names the environment as the SOURCE of a value,
   // and only when nothing is stored. It used to print "AWS_REGION is set and

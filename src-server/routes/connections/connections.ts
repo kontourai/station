@@ -20,7 +20,10 @@ import {
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
-import { EngineProxyFormatError } from '../../services/connections/engine-proxy-routing.js';
+import {
+  EngineProxyConfigurationError,
+  EngineProxyFormatError,
+} from '../../services/connections/engine-proxy-routing.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
@@ -225,7 +228,8 @@ export function createConnectionRoutes(
           ? { modelOptions: error.modelOptions }
           : {}),
         ...(error instanceof EngineRouteRequiredError ||
-        error instanceof EngineProxyFormatError
+        error instanceof EngineProxyFormatError ||
+        error instanceof EngineProxyConfigurationError
           ? { code: error.code }
           : {}),
         persisted: false as const,

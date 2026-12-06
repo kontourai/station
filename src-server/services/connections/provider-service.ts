@@ -14,6 +14,7 @@ import { providerOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { boundConnectionUnusableMessage } from './bound-connection-usability.js';
 import { LaunchabilityRevision } from './launchability-revision.js';
+import { settleCredentialRevision } from './provider-format-evidence.js';
 
 const logger = createLogger({ name: 'provider-service' });
 
@@ -75,7 +76,19 @@ export class ProviderService {
     config: ProviderConnectionConfig,
   ): Promise<void> {
     this.synchronizeProviderConnectionsFingerprint();
-    await this.storageAdapter.saveProviderConnection(config);
+    // The credential revision moves with the key whichever writer saves it, so
+    // answers taken under the old key can never describe the new one.
+    const previous = this.storageAdapter
+      .listProviderConnections()
+      .find((candidate) => candidate.id === config.id);
+    await this.storageAdapter.saveProviderConnection(
+      config.type === 'openai-compat'
+        ? {
+            ...config,
+            config: settleCredentialRevision(previous?.config, config.config),
+          }
+        : config,
+    );
     this.providerConnectionsFingerprint = this.currentProviderFingerprint();
     this.launchabilityRevision.commit();
     providerOps.add(1, { op: 'register', type: config.type });

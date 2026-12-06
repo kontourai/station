@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Hono } from 'hono';
@@ -698,7 +699,7 @@ describe('Detect keeps its result', () => {
     // The key is never part of what is stored beside the answers, and the
     // stored record never reaches a reader.
     const onDisk = JSON.stringify(first.stored);
-    expect(onDisk).toContain('keyMarker');
+    expect(onDisk).toContain('formatEvidence');
     expect(onDisk.split(KEY).length - 1).toBe(1);
     expect(JSON.stringify(read)).not.toContain('formatEvidence');
     expect(JSON.stringify(read)).not.toContain(KEY);
@@ -722,13 +723,13 @@ describe('Detect keeps its result', () => {
         checkedAt: '2026-12-05T00:00:00.000Z',
         address: `${server.origin}/v1`,
         apiFormat: 'detect',
-        keySalt: 'aa',
-        keyMarker: 'none',
+        credentialRevision: 'forged',
       },
+      credentialRevision: 'forged',
     });
 
     expect(saved.status).toBe(201);
-    expect(JSON.stringify(stored)).not.toContain('keyMarker');
+    expect(JSON.stringify(stored)).not.toContain('formatEvidence');
     const read = await json(await app.request('/proxy-1'));
     expect(read.data.readinessEvidence.check.formats).toBeUndefined();
   });
@@ -755,7 +756,7 @@ describe('Detect keeps its result', () => {
     });
 
     expect(moved.status).toBe(200);
-    expect(JSON.stringify(stored)).not.toContain('keyMarker');
+    expect(JSON.stringify(stored)).not.toContain('formatEvidence');
     const read = await json(await app.request('/proxy-1'));
     expect(read.data.readinessEvidence.check.formats).toBeUndefined();
   });
@@ -783,13 +784,74 @@ describe('Detect keeps its result', () => {
         config: { ...withoutKey, apiKeyConfigured: true },
       }),
     });
-    expect(JSON.stringify(stored)).toContain('keyMarker');
+    expect(JSON.stringify(stored)).toContain('formatEvidence');
+    const revisionBefore = stored[0]?.config?.credentialRevision;
+    expect(typeof revisionBefore).toBe('string');
 
     await post(app, '/proxy-1', 'PUT', { ...config, apiKey: 'sk-another-key' });
 
-    expect(JSON.stringify(stored)).not.toContain('keyMarker');
+    // The key changed, so the credential revision moved and the answers went.
+    expect(JSON.stringify(stored)).not.toContain('formatEvidence');
+    expect(stored[0]?.config?.credentialRevision).not.toBe(revisionBefore);
     const read = await json(await app.request('/proxy-1'));
     expect(read.data.readinessEvidence.check.formats).toBeUndefined();
+  });
+
+  test('no key material or derivative is stored beside the answers, and a client cannot supply a revision', async () => {
+    server = await startServer(messagesAndChat);
+    const { app, stored } = buildApp();
+    const config = {
+      baseUrl: `${server.origin}/v1`,
+      apiKey: KEY,
+      apiFormat: 'detect',
+    };
+    await post(app, '/check', 'POST', config);
+    await post(app, '/', 'POST', config);
+
+    const evidence = stored[0]?.config?.formatEvidence as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(evidence).sort()).toEqual([
+      'address',
+      'apiFormat',
+      'checkedAt',
+      'credentialRevision',
+      'formats',
+    ]);
+    // Nothing in the record is the key, a hash of it, or part of either.
+    const record = JSON.stringify(evidence);
+    for (const derived of [
+      KEY,
+      createHash('sha256').update(KEY).digest('hex'),
+      createHash('sha256').update(KEY).digest('hex').slice(0, 16),
+      createHash('sha1').update(KEY).digest('hex'),
+      createHash('md5').update(KEY).digest('hex'),
+      Buffer.from(KEY).toString('base64'),
+      Buffer.from(KEY).toString('hex'),
+    ])
+      expect(record).not.toContain(derived);
+    expect(record).not.toMatch(/salt|marker|hmac|digest/i);
+
+    // The same key saved for another provider carries another revision: the
+    // revision is not a function of the key.
+    const other = buildApp();
+    await post(other.app, '/check', 'POST', config);
+    await post(other.app, '/', 'POST', config);
+    expect(other.stored[0]?.config?.credentialRevision).not.toBe(
+      stored[0]?.config?.credentialRevision,
+    );
+
+    // A client that sends the old revision with a new key does not keep it: the
+    // revision is Station's own and moves with the key.
+    const old = stored[0]?.config?.credentialRevision;
+    await post(app, '/proxy-1', 'PUT', {
+      ...config,
+      apiKey: 'sk-forged-revision-key',
+      credentialRevision: old,
+    });
+    expect(stored[0]?.config?.credentialRevision).not.toBe(old);
+    expect(JSON.stringify(stored)).not.toContain('formatEvidence');
   });
 });
 
@@ -841,7 +903,7 @@ describe('the Anthropic choice checks Anthropic’s format', () => {
       }),
     });
     expect(saved.status).toBe(201);
-    expect(JSON.stringify(stored)).toContain('keyMarker');
+    expect(JSON.stringify(stored)).toContain('formatEvidence');
   });
 
   test('an endpoint that does not answer Anthropic’s format is not added under that choice', async () => {
@@ -935,6 +997,99 @@ describe('editing a provider an engine routes through', () => {
         "Claude Code runs through this proxy, and it doesn't answer Claude Code's format at the new address. Change Claude Code's provider first.",
     });
     expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+  });
+
+  const KEY_REFUSAL =
+    'Add a key to the selected proxy connection under Providers.';
+  const storeProxy = (
+    stored: ReturnType<typeof buildApp>['stored'],
+    origin: string,
+  ) =>
+    stored.push({
+      id: 'proxy-1',
+      type: 'openai-compat',
+      name: 'Proxy',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: `${origin}/v1`, apiKey: KEY, isProxy: true },
+    } as never);
+
+  test('Sol 1: clearing the key of a provider an engine routes through is refused in the route’s own words, before any request', async () => {
+    server = await startServer((_request, response, path) =>
+      path === '/v1/messages'
+        ? validation(response, 'anthropic')
+        : reply(response, 404),
+    );
+    const { app, stored, providerService } = buildApp({
+      agentConnections: routed,
+    });
+    storeProxy(stored, server.origin);
+
+    const response = await edit(app, {
+      baseUrl: `${server.origin}/v1`,
+      isProxy: true,
+      apiKeyClearRequested: true,
+    });
+
+    expect(response.status).toBe(400);
+    expect(await json(response)).toMatchObject({
+      success: false,
+      persisted: false,
+      error: KEY_REFUSAL,
+    });
+    expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+    expect(stored[0]?.config?.apiKey).toBe(KEY);
+    // No format was asked of the address: the refusal needs no network.
+    expect(server.seen.filter((entry) => entry.method === 'POST')).toEqual([]);
+  });
+
+  test('Sol 1: disabling the provider an engine routes through is refused the same way', async () => {
+    server = await startServer((_request, response) => reply(response, 404));
+    const { app, stored, providerService } = buildApp({
+      agentConnections: routed,
+    });
+    storeProxy(stored, server.origin);
+
+    const response = await app.request('/proxy-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'model',
+        type: 'openai-compat',
+        name: 'Proxy',
+        enabled: false,
+        capabilities: ['llm'],
+        id: 'proxy-1',
+        config: {
+          baseUrl: `${server.origin}/v1`,
+          apiKeyConfigured: true,
+          isProxy: true,
+        },
+      }),
+    });
+
+    expect(response.status).toBe(400);
+    expect((await json(response)).error).toBe(
+      'Choose an available proxy connection under Providers.',
+    );
+    expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+  });
+
+  test('Sol 1: a keyless provider no engine routes through still saves, for ordinary model use', async () => {
+    server = await startServer((_request, response) => reply(response, 404));
+    // No engine is routed to this provider.
+    const { app, stored, providerService } = buildApp({ agentConnections: {} });
+    storeProxy(stored, server.origin);
+
+    const response = await edit(app, {
+      baseUrl: `${server.origin}/v1`,
+      isProxy: true,
+      apiKeyClearRequested: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(providerService.saveProviderConnection).toHaveBeenCalled();
+    expect(stored[0]?.config?.apiKey).toBeUndefined();
   });
 
   test('an edit that leaves the address and key as they are never asks the network', async () => {

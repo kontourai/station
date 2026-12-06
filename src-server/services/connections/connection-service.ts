@@ -76,14 +76,19 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
-import { assertEngineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import {
+  assertEngineAllowedByManagedPolicy,
+  managedEngineEnvironmentLocked,
+} from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { builtInAcpEntries, builtInAcpEntryFor } from '../acp/engine-setup.js';
 import {
   type EngineProxyRoute,
   engineNeedsProxyFormat,
+  engineProxyLaunch,
   proxyFormatRefusal,
+  proxyLaunchRefusal,
   proxyProviderEditRefusal,
   resolveEngineProxy,
 } from './engine-proxy-routing.js';
@@ -91,7 +96,10 @@ import {
   buildFormatEvidence,
   FORMAT_EVIDENCE_FIELD,
   readFormatEvidence,
+  sameFormatConfiguration,
+  settleCredentialRevision,
   withoutFormatEvidence,
+  withoutStationRecords,
 } from './provider-format-evidence.js';
 
 type CredentialProfileApplicationSettlement =
@@ -613,6 +621,13 @@ const CHAT_PROBE_TIMEOUT_MS = 15_000;
 const CHECK_BEFORE_SAVE_DEADLINE_MS = 30_000;
 /** How long a proxy's yes for an engine is taken again without asking. */
 const RECENT_ROUTE_ANSWER_MS = 10_000;
+/**
+ * The whole route guard, every engine in a write together, is held to this: it
+ * runs while the config queue is held, so nothing behind it waits longer.
+ */
+const ROUTE_GUARD_DEADLINE_MS = 20_000;
+/** At most this many launch checks of routes are remembered at once. */
+const LAUNCH_CHECKS_LIMIT = 32;
 /** How long a check before a save is remembered for the save that follows it. */
 const PRE_SAVE_FORMATS_MS = 15 * 60_000;
 /** At most this many unsaved checks are remembered at once. */
@@ -3766,12 +3781,20 @@ export class ConnectionService {
       this.preSaveFormatsKey(connection.config),
     );
     if (!seen || seen.expiresAt <= Date.now()) return connection;
+    // The answers are taken at the credential revision this save will carry,
+    // so the revision is settled before the record is built.
+    const config = settleCredentialRevision(
+      this.providerService
+        .listProviderConnections()
+        .find((candidate) => candidate.id === connection.id)?.config,
+      connection.config,
+    );
     return {
       ...connection,
       config: {
-        ...connection.config,
+        ...config,
         [FORMAT_EVIDENCE_FIELD]: buildFormatEvidence(
-          connection.config,
+          config,
           seen.formats,
           seen.checkedAt,
         ),
@@ -3853,17 +3876,15 @@ export class ConnectionService {
     const current = this.providerService
       .listProviderConnections()
       .find((candidate) => candidate.id === asked.id);
-    if (!current) return;
-    const evidence = buildFormatEvidence(asked.config, formats, checkedAt);
-    const stillThat = readFormatEvidence({
-      ...current.config,
-      [FORMAT_EVIDENCE_FIELD]: evidence,
-    });
-    if (!stillThat) return;
+    if (!current || !sameFormatConfiguration(asked.config, current.config))
+      return;
+    // The answers are taken at the credential revision the save will carry.
+    const config = settleCredentialRevision(current.config, current.config);
+    const evidence = buildFormatEvidence(config, formats, checkedAt);
     try {
       await this.providerService.saveProviderConnection({
         ...current,
-        config: { ...current.config, [FORMAT_EVIDENCE_FIELD]: evidence },
+        config: { ...config, [FORMAT_EVIDENCE_FIELD]: evidence },
       });
     } catch (error) {
       logger.debug('Station could not keep a provider format check.', {
@@ -3886,7 +3907,10 @@ export class ConnectionService {
   private async assertProxyAnswersEngineFormat(
     engine: string,
     proxyId: string,
-    { reuseRecent = false }: { reuseRecent?: boolean } = {},
+    {
+      reuseRecent = false,
+      signal,
+    }: { reuseRecent?: boolean; signal?: AbortSignal } = {},
   ): Promise<void> {
     if (!engineNeedsProxyFormat(engine)) return;
     const proxy = this.providerService
@@ -3903,8 +3927,12 @@ export class ConnectionService {
       return;
     let answer: ProviderFormatAnswer;
     try {
-      answer = (await this.checkSavedFormats(proxyId, { forEngineRoute: true }))
-        .formats[ENGINE_PROXY_FORMAT[engine]];
+      answer = (
+        await this.checkSavedFormats(proxyId, {
+          forEngineRoute: true,
+          ...(signal ? { signal } : {}),
+        })
+      ).formats[ENGINE_PROXY_FORMAT[engine]];
     } catch (error) {
       // A refused destination or a deadline is a check that could not tell.
       if (error instanceof Error && /not found/i.test(error.message))
@@ -3932,14 +3960,104 @@ export class ConnectionService {
     before: AppConfig['agentConnections'],
     after: AppConfig['agentConnections'],
   ): Promise<void> {
-    for (const engine of Object.keys(ENGINE_PROXY_FORMAT)) {
+    const changed = Object.keys(ENGINE_PROXY_FORMAT).flatMap((engine) => {
       const next = after?.[engine]?.config?.proxyConnectionId;
-      if (typeof next !== 'string' || !next) continue;
-      if (next === before?.[engine]?.config?.proxyConnectionId) continue;
-      await this.assertProxyAnswersEngineFormat(engine, next, {
-        reuseRecent: true,
-      });
+      if (typeof next !== 'string' || !next) return [];
+      if (next === before?.[engine]?.config?.proxyConnectionId) return [];
+      return [{ engine, proxyId: next }];
+    });
+    if (changed.length === 0) return;
+    // The prerequisites every writer of a route meets, before any network: an
+    // existing, enabled, OpenAI-compatible provider with a valid address and a
+    // key. The dedicated route asks the same question in the same words.
+    const connections = this.providerService.listProviderConnections();
+    for (const { proxyId } of changed)
+      resolveEngineProxy({ proxyConnectionId: proxyId }, connections);
+    // One deadline for the whole guard, both engines together: it runs while
+    // the config queue is held, so nothing behind it waits any longer.
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), ROUTE_GUARD_DEADLINE_MS);
+    try {
+      for (const { engine, proxyId } of changed) {
+        await this.assertProxyAnswersEngineFormat(engine, proxyId, {
+          reuseRecent: true,
+          signal: deadline.signal,
+        });
+      }
+    } finally {
+      clearTimeout(timer);
     }
+  }
+
+  /**
+   * A route loaded from the stored config is active only once Station has seen
+   * its proxy answer the engine's format for its current configuration. Anything
+   * written through a writer was asked before it was saved, and that answer is
+   * stored with the provider; a route that arrives any other way (a file edited
+   * by hand, a config from before this was asked, a proxy whose key or address
+   * changed under it) has no such answer, and is asked once, before the first
+   * launch through it. A proxy that does not answer is a refused launch, in a
+   * fixed sentence that says where to check it: Station never launches the
+   * engine on another connection in its place.
+   */
+  async assertEngineRouteChecked(
+    engine: string,
+    config: Record<string, unknown> | undefined,
+  ): Promise<void> {
+    if (!engineNeedsProxyFormat(engine)) return;
+    const id = config?.proxyConnectionId;
+    if (typeof id !== 'string' || !id) return;
+    const proxy = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === id);
+    // A route to a provider that cannot carry it fails at launch in its own
+    // words (`resolveEngineProxy`), which is not this gate's to word again.
+    if (!proxy) return;
+    const format = ENGINE_PROXY_FORMAT[engine];
+    if (readFormatEvidence(proxy.config)?.formats[format] === 'answers') return;
+    // The configuration as the person set it: the first check may give a provider
+    // that had none its credential revision, which is not a change to it.
+    const key = `${engine}|${id}|${connectionFingerprint({
+      ...proxy,
+      config: withoutStationRecords(proxy.config),
+    })}`;
+    // Asked once for this configuration: a proxy that did not answer stays
+    // refused until the person checks it under Providers (which stores a
+    // passing answer, read above) or changes it (which changes the key).
+    let asking = this.launchChecks.get(key);
+    if (!asking) {
+      if (this.launchChecks.size >= LAUNCH_CHECKS_LIMIT)
+        this.launchChecks.clear();
+      asking = this.checkSavedFormats(id, { forEngineRoute: true })
+        .then((checked) => checked.formats[format])
+        .catch((): ProviderFormatAnswer => 'unknown');
+      this.launchChecks.set(key, asking);
+    }
+    if ((await asking) !== 'answers') throw proxyLaunchRefusal(engine);
+  }
+
+  /** A launch's check of a route, shared by launches that arrive together. */
+  private readonly launchChecks = new Map<
+    string,
+    Promise<ProviderFormatAnswer>
+  >();
+
+  /**
+   * The proxy launch an engine's session is started with: the route from the
+   * stored config, after the check above has let it through.
+   */
+  async checkedEngineProxyLaunch(
+    engine: 'claude' | 'codex',
+    config: Record<string, unknown> | undefined,
+  ): Promise<ReturnType<typeof engineProxyLaunch>> {
+    // Under a locked managed environment no route is applied, so none is asked.
+    if (!managedEngineEnvironmentLocked(engine))
+      await this.assertEngineRouteChecked(engine, config);
+    return engineProxyLaunch(
+      engine,
+      config,
+      this.providerService.listProviderConnections(),
+    );
   }
 
   /**
@@ -3952,27 +4070,38 @@ export class ConnectionService {
     previous: ProviderConnectionConfig | undefined,
     next: ProviderConnectionConfig,
   ): Promise<void> {
-    if (!previous || next.type !== 'openai-compat') return;
+    if (
+      !previous ||
+      (previous.type !== 'openai-compat' && next.type !== 'openai-compat')
+    )
+      return;
     const address = (config: Record<string, unknown>) =>
       typeof config.baseUrl === 'string'
         ? config.baseUrl.trim().replace(/\/+$/, '')
         : '';
     const key = (config: Record<string, unknown>) =>
       typeof config.apiKey === 'string' ? config.apiKey.trim() : '';
-    if (
+    const addressAndKeyKept =
       address(previous.config) === address(next.config) &&
-      key(previous.config) === key(next.config)
+      key(previous.config) === key(next.config);
+    // A rename or a model edit changes nothing a route depends on.
+    if (
+      addressAndKeyKept &&
+      previous.enabled === next.enabled &&
+      previous.type === next.type
     )
       return;
     const settings = (await this.getAppConfig()).agentConnections ?? {};
     const routed = Object.keys(ENGINE_PROXY_FORMAT).filter(
       (engine) => settings[engine]?.config?.proxyConnectionId === next.id,
     ) as Array<keyof typeof ENGINE_PROXY_FORMAT>;
-    if (routed.length === 0 || !address(next.config)) {
-      if (routed.length > 0)
-        throw proxyProviderEditRefusal(routed[0] as 'claude', 'unknown');
-      return;
-    }
+    if (routed.length === 0) return;
+    // An edit may not take away what lets an engine route through this
+    // provider: the same prerequisites a route is saved under, in the same
+    // words, applied to the provider as it would be saved. A keyless provider
+    // is still saved for ordinary model use when no engine is routed to it.
+    resolveEngineProxy({ proxyConnectionId: next.id }, [next]);
+    if (addressAndKeyKept) return;
     let formats: Record<ProviderApiFormat, ProviderFormatAnswer> | undefined;
     try {
       formats = await detectProviderFormats(
