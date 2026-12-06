@@ -5770,7 +5770,9 @@ is moved into the table on open under a fingerprint that matches any request,
 so it answers its own job and makes no second; no read projects a key. A run
 key is bound to the job and the run it started, kept seven days by age (not by
 count), refused for the seven after, and then forgotten; the route compares a
-sent job id before it claims.
+sent job id before it claims. The built-in scheduler advertises the window as
+`requestKeyReplayMs` on its provider row, and Run now's Check sends a key again
+only while the press is younger than it less an hour (otherwise it only reads).
 
 **State, retry and authority.** SQLite serializes claims and mutations across
 processes. A stable `jobId` is distinct from the job's `name` (a slug that routes and

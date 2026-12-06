@@ -1038,7 +1038,10 @@ display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `name`; `replayed: true` says the create repeated an `AddJobOpts.requestKey`
 and was answered with its first job. A provider that answers a repeated create
 or manual run with the first one lists the `request-key-replay`
-`SchedulerCapability`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
+`SchedulerCapability`, and may state in `SchedulerProviderInfo.requestKeyReplayMs`
+how long a manual run's key is answered (a create's key lives with its job); a
+client sends a run key again only while the key is younger than that, less an
+hour, and never when no window is stated. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
