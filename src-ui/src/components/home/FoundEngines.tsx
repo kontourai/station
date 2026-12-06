@@ -45,6 +45,9 @@ export function useFoundEngines(enabled = true) {
   const systemStatus = useSystemStatus();
   const recheckEngines = useEngineRecheck();
   const status = systemStatus.data;
+  const checkingAvailability =
+    connections.isLoading ||
+    (systemStatus.isFetching && !systemStatus.isFetchedAfterMount);
   const presentation = useDevicePresentation();
   const hostName = hostLabel(presentation);
   const rows = connections.data
@@ -57,6 +60,7 @@ export function useFoundEngines(enabled = true) {
     rows,
     hostName,
     loading: connections.isLoading,
+    checkingAvailability,
     error: connections.isError,
     // Nothing is installed only when both reads answered: the connections are
     // what Station already added, and the status is where an engine that is
@@ -64,6 +68,7 @@ export function useFoundEngines(enabled = true) {
     // engine that is there as an engine that is not.
     nothingInstalled:
       enabled &&
+      !checkingAvailability &&
       connections.isSuccess &&
       systemStatus.isSuccess &&
       rows.length === 0,
