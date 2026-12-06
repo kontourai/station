@@ -8,9 +8,9 @@
   width: min(820px, calc(100vw - 24px));
   max-height: min(620px, calc(100dvh - 32px));
   overflow: hidden;
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-bg);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
   box-shadow: var(--st-elev-2);
   color: var(--k-text);
 }

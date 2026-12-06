@@ -75,17 +75,26 @@ const NOT_A_SURFACE: Readonly<Record<string, string>> = {
     'a frame around SessionModelPicker, which paints the surface itself',
   'composer-popover-panel chat-input__model-popover-panel':
     'the same frame, opted out in control-surfaces.css so the picker is not ringed twice',
-  'float-over-chat__browser-dialog':
-    'a full-screen phone page: no radius, edge or shadow because it has no edge to float from',
-  'review-composer':
-    'an inline card in the review layout, not an overlay (the class name is shared with a dialog prop)',
-  'task-outputs__confirmation':
-    'an inline confirmation in the task outputs list, not an overlay',
-  'station-dialog--danger delete-automation':
-    'a destructive confirmation: its danger border is the one intended departure from the line edge',
   'project-page__modal':
     'delivery-owned (ProjectPage.css): handed to the delivery lane with the project page',
 };
+
+// Panels that are overlays but depart from the recipe in named properties only.
+// Every other property is still asserted for them.
+const PARTIAL: Readonly<Record<string, { skip: string[]; why: string }>> = {
+  'float-over-chat__browser-dialog': {
+    skip: ['line', 'radius', 'shadow'],
+    why: 'a full-screen phone page: no edge, radius or shadow, because it has no edge to float from. Its fill is asserted.',
+  },
+  'station-dialog--danger delete-automation': {
+    skip: ['line'],
+    why: 'a destructive confirmation: its danger border is the one intended departure. Its fill, radius and shadow are asserted.',
+  },
+};
+
+// Surfaces that are not handed over as a `panelClassName` but are overlays: the
+// popover's own panel, which the model picker frame defers to.
+const EXTRA_SKINS = ['session-model-picker'];
 
 const MARKUP = `
 <div id="host" style="padding: 24px; background: var(--st-canvas)">
@@ -173,6 +182,7 @@ describe.skipIf(!chromiumAvailable)(
         expect(panels.length).toBeGreaterThan(15);
         const classesOf = panels.map(({ classes, dialog }) => ({
           classes: dialog ? `station-dialog ${classes}` : classes,
+          key: classes,
         }));
         expect(
           classesOf.some(({ classes }) => /new-project-modal/.test(classes)),
@@ -182,48 +192,69 @@ describe.skipIf(!chromiumAvailable)(
           const page = await (
             await browser.newContext({ viewport: { width: 800, height: 600 } })
           ).newPage();
-          const html = classesOf
-            .map(
-              ({ classes }, index) =>
-                `<div class="responsive-surface-overlay"><div class="responsive-surface-panel ${classes}" data-index="${index}"><div class="new-project-modal__actions"></div></div></div>`,
-            )
-            .join('');
+          const html = [
+            ...classesOf.map(
+              ({ classes, key }, index) =>
+                `<div class="responsive-surface-overlay"><div class="responsive-surface-panel ${classes}" data-skin="${key}" data-index="${index}"><div class="new-project-modal__actions"></div></div></div>`,
+            ),
+            ...EXTRA_SKINS.map(
+              (name) =>
+                `<div class="${name}" data-skin="${name}" style="position: static"></div>`,
+            ),
+          ].join('');
           await page.setContent(
             `<!doctype html><html data-theme="${theme}"><head><style>${CSS}</style></head><body>${MARKUP}${html}</body></html>`,
           );
-          const rows = await page.evaluate(() => {
-            const style = (element: Element) => getComputedStyle(element);
-            const overlay = style(
-              document.querySelector('#overlay') as Element,
-            ).backgroundColor;
-            const line = style(
-              document.querySelector('#line') as Element,
-            ).borderTopColor;
-            const shadow = style(
-              document.querySelector('#shadow') as Element,
-            ).boxShadow;
-            return [
-              ...document.querySelectorAll('.responsive-surface-panel'),
-            ].map((panel) => {
-              const s = style(panel);
-              const wrong: string[] = [];
-              if (s.backgroundColor !== overlay) wrong.push('background');
-              if (s.borderTopColor !== line || s.borderTopWidth !== '1px')
-                wrong.push('line');
-              if (s.borderTopLeftRadius !== '10px') wrong.push('radius');
-              if (s.boxShadow !== shadow) wrong.push('shadow');
-              // The New Project footer sits inside the panel: it is the panel's
-              // surface (or clear), never a darker strip of the page canvas.
-              if (/new-project-modal/.test(panel.className)) {
-                const footer = style(
-                  panel.querySelector('.new-project-modal__actions') as Element,
-                ).backgroundColor;
-                if (footer !== overlay && footer !== 'rgba(0, 0, 0, 0)')
-                  wrong.push('footer strip');
-              }
-              return { classes: panel.className, wrong };
-            });
-          });
+          const rows = await page.evaluate(
+            (partial) => {
+              const style = (element: Element) => getComputedStyle(element);
+              const overlay = style(
+                document.querySelector('#overlay') as Element,
+              ).backgroundColor;
+              const line = style(
+                document.querySelector('#line') as Element,
+              ).borderTopColor;
+              const shadow = style(
+                document.querySelector('#shadow') as Element,
+              ).boxShadow;
+              return [...document.querySelectorAll('[data-skin]')].map(
+                (panel) => {
+                  const s = style(panel);
+                  const skip =
+                    partial[panel.getAttribute('data-skin') ?? ''] ?? [];
+                  const wrong: string[] = [];
+                  if (s.backgroundColor !== overlay) wrong.push('background');
+                  if (
+                    !skip.includes('line') &&
+                    (s.borderTopColor !== line || s.borderTopWidth !== '1px')
+                  )
+                    wrong.push('line');
+                  if (
+                    !skip.includes('radius') &&
+                    s.borderTopLeftRadius !== '10px'
+                  )
+                    wrong.push('radius');
+                  if (!skip.includes('shadow') && s.boxShadow !== shadow)
+                    wrong.push('shadow');
+                  // The New Project footer sits inside the panel: it is the panel's
+                  // surface (or clear), never a darker strip of the page canvas.
+                  if (/new-project-modal/.test(panel.className)) {
+                    const footer = style(
+                      panel.querySelector(
+                        '.new-project-modal__actions',
+                      ) as Element,
+                    ).backgroundColor;
+                    if (footer !== overlay && footer !== 'rgba(0, 0, 0, 0)')
+                      wrong.push('footer strip');
+                  }
+                  return { classes: panel.className, wrong };
+                },
+              );
+            },
+            Object.fromEntries(
+              Object.entries(PARTIAL).map(([key, value]) => [key, value.skip]),
+            ),
+          );
           const failures = rows
             .filter((row) => row.wrong.length > 0)
             .map((row) => `${row.classes}: ${row.wrong.join(', ')}`);

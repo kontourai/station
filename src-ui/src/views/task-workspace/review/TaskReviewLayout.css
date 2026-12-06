@@ -549,8 +549,8 @@
   box-sizing: border-box;
   margin: 0;
   padding: var(--k-space-3);
-  background: var(--k-panel-raised);
-  border: var(--k-border-thin) solid var(--k-line-strong);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
   color: var(--k-text);
