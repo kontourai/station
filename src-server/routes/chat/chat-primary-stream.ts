@@ -687,6 +687,7 @@ export function streamPrimaryAgentChat({
               invokeAgent,
             )
           : invokeAgent();
+      let invokedResult: IStreamResult;
       if (memoryBrief) {
         const checked = await memoryBrief.invokeIfCurrent(async () => {
           const pending = callWithForeground();
@@ -699,10 +700,11 @@ export function streamPrimaryAgentChat({
           throw new Error(
             'Private memory changed before the turn was sent. Retry the message.',
           );
-        result = await checked.result.pending;
+        invokedResult = await checked.result.pending;
       } else {
-        result = await callWithForeground();
+        invokedResult = await callWithForeground();
       }
+      result = invokedResult;
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
       ctx.agentStatus.set(slug, 'running');
 
