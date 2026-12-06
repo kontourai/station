@@ -1321,10 +1321,11 @@ When something needs your attention instead, the bubble opens one short line:
 
 A message that may have reached the agent, or got no answer, is never discarded
 automatically:
-**Discard…**, on the message, in the queued-message notice or in the pending
-list above the composer, states the risk and removes it only after **I checked, discard it**, in
-every open window. It does not hold back the messages written after
-it.
+**Discard…**, on the message, in the queued-message notice or in **Queue**,
+states the risk and removes it from every open window only after **I checked,
+discard it**. In a short chat dock, look for **Discard…** by the composer
+controls if the transcript has too little room. The unconfirmed message does
+not hold back later messages.
 
 The chat status says **Needs input** for questions and **Needs approval** for
 tool permissions. Approval takes priority when both wait. Background work keeps

@@ -467,6 +467,7 @@ interface ChatInputAreaProps {
  * that room would cost a short dock's last message its header line.
  */
 const STATUS_FLOAT_MIN_TRANSCRIPT_PX = 240;
+const RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX = 44;
 
 /**
  * What keeps the status row in the composer however much room there is: text
@@ -1279,8 +1280,9 @@ export function ChatInputArea({
         const edge = (name: string) =>
           Number.parseFloat(style.getPropertyValue(name)) || 0;
         const margins = edge('margin-top') + edge('margin-bottom');
+        const isTranscript = child.classList.contains('chat-messages');
         if (
-          child.classList.contains('chat-messages') ||
+          isTranscript ||
           child.classList.contains('chat-dock__session-failure')
         ) {
           yielding +=
@@ -1289,6 +1291,11 @@ export function ChatInputArea({
             edge('padding-bottom') +
             edge('border-top-width') +
             edge('border-bottom-width');
+          if (
+            isTranscript &&
+            root.querySelector('.chat-input__queued-retry-actions')
+          )
+            yielding += RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX;
         } else if (child.classList.contains('queued-messages-presence')) {
           // The pending list yields down to its toggle row and, while open,
           // its first row whole; the rest scroll.

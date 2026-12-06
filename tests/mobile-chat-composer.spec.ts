@@ -6892,6 +6892,13 @@ test.describe('on a touch tablet wider than the phone breakpoint', () => {
   });
 });
 
+async function openPendingQueue(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Queue', exact: true });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 // A send whose delivery is not confirmed is queued and retried by itself: that
 // is not a failure, so the composer does not repeat it as one. Its notice and
 // its one action, Discard, sit in the transcript, which a short dock shrinks
@@ -6912,6 +6919,13 @@ async function queueSendForRetry(
   await page.route('**/api/orchestration/chat{,/background}', (route) =>
     route.abort(),
   );
+  await page.route(
+    /\/api\/orchestration\/conversations\/[^/]+\/turn-deliveries\/[^/?]+(?:\?|$)/,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.abort()
+        : rejectUnexpectedFixtureRequest(route),
+  );
   for (const health of [
     '**/api/system/status',
     '**/api/system/identity',
@@ -6921,7 +6935,7 @@ async function queueSendForRetry(
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
-  ).toHaveCount(0, { timeout: 30_000 });
+  ).toHaveAttribute('aria-label', /Can't connect/, { timeout: 30_000 });
   if (options.maximize) await expandMobileDock(page);
   await closeRunSetup(page);
   await textarea.fill('Message that has to be retried');
@@ -6935,19 +6949,14 @@ async function queueSendForRetry(
   // Measure the settled state: the queue has listed the message (a send with
   // no answer waits for Station to confirm it never arrived before it is
   // sent again, #3652) and the send's "Working" pill has left.
-  const pending = page.getByRole('region', { name: 'Pending messages' });
-  const toggle = pending.getByRole('button', {
-    name: '1 pending message',
-    exact: true,
-  });
-  await toggle.click();
+  const pending = await openPendingQueue(page, 'Queue · 1 pending');
   await expect(
     pending.locator('.message-delivery__label').filter({
       hasText: /^No answer yet\. Resends only if it never arrived\.$/,
     }),
   ).toBeVisible();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await pending.getByRole('button', { name: 'Close queue' }).click();
+  await expect(pending).toBeHidden();
   await expect(page.locator('.chat-status-pill')).toHaveCount(0);
   return { textarea };
 }
@@ -6973,18 +6982,20 @@ async function discardButtonReport(page: Page) {
         rect.x + rect.width / 2,
         rect.y + rect.height / 2,
       );
+      const visualTop = visualViewport?.offsetTop ?? 0;
+      const visualBottom = visualTop + (visualViewport?.height ?? innerHeight);
       const onScreen =
         rect.width > 0 &&
         rect.height > 0 &&
         rect.left >= 0 &&
-        rect.top >= 0 &&
+        rect.top >= visualTop &&
         rect.right <= innerWidth &&
-        rect.bottom <= innerHeight;
+        rect.bottom <= visualBottom;
       return {
         index,
         inComposer: button.closest('.chat-input') !== null,
         box: [rect.left, rect.top, rect.width, rect.height].map(Math.round),
-        viewport: [innerWidth, innerHeight],
+        viewport: [innerWidth, visualTop, visualBottom],
         onScreen,
         touchTarget: rect.width >= 43.99 && rect.height >= 43.99,
         topmost: Boolean(hit && button.contains(hit)),
@@ -7007,12 +7018,16 @@ for (const [name, viewport, maximize] of [
   }, testInfo) => {
     test.setTimeout(60_000);
     const { textarea } = await queueSendForRetry(page, viewport, { maximize });
-    if (!maximize) await setVisualViewport(page, 365);
+    if (!maximize) await setVisualViewport(page, 250);
     await expect
       .poll(async () => {
         const reports = await discardButtonReport(page);
         return reports.some(
-          (report) => report.onScreen && report.touchTarget && report.topmost,
+          (report) =>
+            (maximize || report.inComposer) &&
+            report.onScreen &&
+            report.touchTarget &&
+            report.topmost,
         )
           ? 'reachable'
           : JSON.stringify(reports);
@@ -7084,7 +7099,7 @@ for (const [name, viewport, maximize] of [
       expect(
         withPhantom,
         `the composer Discard stays on screen: ${JSON.stringify(withPhantom)}`,
-      ).toMatchObject({ onScreen: true, topmost: true });
+      ).toMatchObject({ onScreen: true, touchTarget: true, topmost: true });
     } else {
       // Not short enough to engage the composer's priority: the transcript's
       // own Discard serves (the composer does not repeat it), and the draft
@@ -7119,7 +7134,11 @@ for (const [name, viewport, maximize] of [
     }
     // Reachable without a pointer, and it does what the transcript's does.
     const reachable = (await discardButtonReport(page)).find(
-      (report) => report.onScreen && report.touchTarget && report.topmost,
+      (report) =>
+        report.inComposer === priority &&
+        report.onScreen &&
+        report.touchTarget &&
+        report.topmost,
     );
     const discard = noticeDiscards(page).nth(reachable!.index);
     await discard.focus();
@@ -7239,7 +7258,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 1280, height: 900 },
 ]) {
-  test(`outbox rows at ${viewport.width}px: text keeps its own two lines, accepted stays settled, and Sending holds only while its window runs`, async ({
+  test(`outbox rows at ${viewport.width}px: long text has a four-line preview, accepted stays settled, and Sending holds only while its window runs`, async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -7250,12 +7269,10 @@ for (const viewport of [
     if (!phone) await chooseChatRegionRow(page, 'Maximize');
     const longText = `A long follow-up kept on this device ${'that keeps on going '.repeat(30)}until the end`;
     await seedOutboxRows(page, longText);
-    const pendingMessages = page.getByRole('region', {
-      name: 'Pending messages',
-    });
-    await pendingMessages
-      .getByRole('button', { name: /^\d+ pending messages/ })
-      .click();
+    const pendingMessages = await openPendingQueue(
+      page,
+      /^Queue · \d+ pending$/,
+    );
     const list = pendingMessages.locator('.queued-messages--outbox');
     const row = (text: string) =>
       list.locator('.queued-message', { hasText: text });
@@ -7305,7 +7322,7 @@ for (const viewport of [
       acceptedLayout.rowWidth * 0.8,
     );
 
-    // A long pending message: wraps across the row, at most two lines.
+    // A long pending message wraps across the row with a four-line preview.
     const pending = row('A long follow-up kept on this device');
     const pendingLayout = await pending.evaluate((element) => {
       const text = element.querySelector('.queued-message__text')!;
@@ -7323,7 +7340,7 @@ for (const viewport of [
         title: text.getAttribute('title'),
       };
     });
-    expect(pendingLayout.lines).toBe(2);
+    expect(pendingLayout.lines).toBe(4);
     expect(pendingLayout.title).toBe(longText);
     if (phone)
       expect(pendingLayout.textWidth).toBeGreaterThan(
@@ -7360,10 +7377,7 @@ test('deleting the queued message from the queue panel clears its queued-retry n
   await expect(notice).toHaveCount(1);
   // The message may already have reached Station (no answer came back), so
   // the panel withdraws it only through the explicit, risk-stated discard.
-  const pending = page.getByRole('region', { name: 'Pending messages' });
-  await pending
-    .getByRole('button', { name: '1 pending message', exact: true })
-    .click();
+  const pending = await openPendingQueue(page, 'Queue · 1 pending');
   await pending.getByRole('button', { name: 'Discard…' }).click();
   await page.getByRole('button', { name: 'I checked, discard it' }).click();
   await expect(
