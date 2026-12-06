@@ -242,8 +242,9 @@ describe('automationCreatedOn', () => {
     const first = automationCreatedOn(a, [a, b], label, now);
     const second = automationCreatedOn(b, [a, b], label, now);
     expect(first).not.toBe(second);
-    expect(first).toMatch(/^Created Dec 5, \d{1,2}:15:07/);
-    expect(second).toMatch(/^Created Dec 5, \d{1,2}:15:41/);
+    // The second, and no ordinal: the seconds already tell them apart.
+    expect(first).toMatch(/^Created Dec 5, \d{1,2}:15:07\s?[AP]M$/);
+    expect(second).toMatch(/^Created Dec 5, \d{1,2}:15:41\s?[AP]M$/);
   });
 
   test('two made in the very same second are told apart by an ordinal, in creation order', () => {

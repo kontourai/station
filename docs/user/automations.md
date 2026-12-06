@@ -49,6 +49,9 @@ free name.
 
 **Run now** works the same way: each press has its own key, and where Station
 recognises keys, **Check** asks again for that same run and shows how it ended.
+Station remembers a press for seven days. If the automation was deleted and
+another made with the same name, **Check** is refused and says **Not run**; it
+never runs the new one.
 Where it does not, **Check** only reads the run list, and **Run now** stays off
 until it is settled, so a second paid run cannot follow a first. A run that
 started and ended in failure reads **Ran · didn't work** with **See run**,
