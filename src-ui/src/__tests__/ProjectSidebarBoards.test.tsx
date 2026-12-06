@@ -21,7 +21,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextBoardSlug } from '../app-shell/board-slug';
 import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 
@@ -425,6 +425,7 @@ async function renderSidebar(ui: ReactElement) {
 beforeEach(() => {
   viewport.isMobile = false;
   readState.status = 'success';
+  readState.failure = new Error('The Apps read failed');
   readState.refetch.mockClear();
   vi.stubGlobal(
     'ResizeObserver',
@@ -596,6 +597,31 @@ describe('Apps read recovery', () => {
       }
     },
   );
+});
+
+describe('Apps offline with nothing held', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  test('shows one Offline note: no endless skeleton, no blank section, no action', async () => {
+    readState.status = 'pending';
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    await renderSidebar(<ProjectSidebar />);
+    const note = screen.getByText('Offline').closest('[role="status"]');
+    expect(note).not.toBeNull();
+    expect(within(note as HTMLElement).queryByRole('button')).toBeNull();
+    expect(screen.queryByLabelText('Loading apps')).toBeNull();
+  });
+
+  test('a refusal that Retry cannot fix shows the failure row with no Retry', async () => {
+    readState.status = 'error';
+    readState.failure = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText("Couldn't load apps")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
 });
 
 describe('creating a Board from the panel', () => {

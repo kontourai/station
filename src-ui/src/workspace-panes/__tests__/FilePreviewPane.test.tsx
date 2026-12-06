@@ -1037,6 +1037,9 @@ describe('FilePreviewPane', () => {
     expect(status.textContent).toContain(
       'Station has not produced a preview for this file.',
     );
+    // The sole body of a pane: centred, not a list row.
+    expect(status.querySelector('.empty--prominent')).not.toBeNull();
+    expect(status.querySelector('.empty--compact')).toBeNull();
   });
 
   test('offers an executable retry for a transport error', () => {
