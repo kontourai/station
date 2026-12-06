@@ -5645,7 +5645,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   session={activeSession}
                   gitStatus={gitStatus}
                   canOpenFiles={!!sessionCodingLayout}
-                  returnFocusTarget={composerMenuTriggerRef.current}
+                  // The phone opens Active work from its Chat actions sheet; the
+                  // button that opened that sheet is the one still on screen.
+                  returnFocusTarget={
+                    document.querySelector<HTMLElement>(
+                      '.chat-dock__mobile-overflow-trigger',
+                    ) ?? composerMenuTriggerRef.current
+                  }
                   onClose={() => setActiveWorkPanel(null)}
                   onOpenFile={(file) => {
                     setActiveWorkPanel(null);

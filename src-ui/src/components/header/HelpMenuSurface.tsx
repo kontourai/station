@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { takeHelpMenuOpener } from './helpMenuRequest';
 import './HeaderMenu.css';
 
 export function HelpMenuSurface({
@@ -10,7 +11,10 @@ export function HelpMenuSurface({
   children: ReactNode;
   onClose: () => void;
 }) {
-  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
+  const [opener] = useState(takeHelpMenuOpener);
+  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose, undefined, {
+    returnFocusTarget: opener,
+  });
   return createPortal(
     <>
       <button

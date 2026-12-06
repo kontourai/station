@@ -113,7 +113,15 @@ function AccountMenu({
         onOpenProfile: () => onNavigate(profilePath),
         onOpenHelp: () => {
           onDismissDrawer?.();
-          requestHelpMenu();
+          // The phone's drawer closes on this row, so its footer button is
+          // gone: focus returns to the toolbar's drawer toggle that opened it.
+          requestHelpMenu(
+            onDismissDrawer
+              ? document.querySelector<HTMLElement>(
+                  '.app-toolbar__sidebar-toggle',
+                )
+              : anchor,
+          );
         },
         onOpenSettings: () => onNavigate(settingsPath),
       }}

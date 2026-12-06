@@ -36,8 +36,11 @@ export function ProjectAdminRoute({
       isOpen
       onClose={() => {
         if (window.location.pathname !== '/projects/new') return;
-        if (returnTo)
-          navigationStore.navigate(returnTo.pathname + returnTo.search);
+        // Travel back past the form's own entry rather than pushing a copy of
+        // the page it came from: a push would leave the form one Back away.
+        // The dialog folds its own history layer on close, which is its own
+        // single step back; this is the form's.
+        if (returnTo) window.history.go(-1);
         else onReturnToOutlet();
       }}
     />

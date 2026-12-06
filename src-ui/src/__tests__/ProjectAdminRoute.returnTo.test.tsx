@@ -4,7 +4,13 @@
  * SH-11: closing New project returns to the page it was opened from, and falls
  * back to the outlet only when there is no earlier page.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ProjectAdminRoute } from '../app-shell/ProjectAdminRoute';
@@ -46,9 +52,22 @@ describe('closing New project', () => {
 
     const onReturnToOutlet = await closeNewProject();
 
-    expect(window.location.pathname).toBe('/automations');
+    await waitFor(() => expect(window.location.pathname).toBe('/automations'));
     expect(window.location.search).toBe('?view=runs');
     expect(onReturnToOutlet).not.toHaveBeenCalled();
+  });
+
+  test('browser Back from the page it returned to does not reopen the form', async () => {
+    navigationStore.navigate('/home-before');
+    navigationStore.navigate('/automations');
+    navigationStore.navigate('/projects/new');
+
+    await closeNewProject();
+    await waitFor(() => expect(window.location.pathname).toBe('/automations'));
+
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe('/home-before'));
+    expect(window.location.pathname).not.toBe('/projects/new');
   });
 
   test('opened directly, with no earlier page, it returns to the outlet', async () => {
