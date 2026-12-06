@@ -2988,7 +2988,7 @@ describe('settings catalog completeness', () => {
     telemetryStatusFailed = true;
     window.history.replaceState({}, '', '/settings?view=telemetry');
     await renderSettings();
-    expect(screen.getByText(/Sharing status could not be loaded/)).toBeTruthy();
+    expect(screen.getByText(/Couldn't load the sharing status/)).toBeTruthy();
     for (const name of ['Kontour telemetry', 'Operator telemetry']) {
       const select = screen.getByRole('combobox', { name });
       expect(
