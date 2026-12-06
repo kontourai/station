@@ -156,9 +156,10 @@
 }
 
 /* A phone's 44px hit area for the family's one action and the held note's
-   Refresh. The token is set on the phone breakpoint only, so a desktop keeps
-   the compact control. */
+   Refresh. The token is set on the phone breakpoint only; without it the
+   fallback is the SDK's own small-button minimum, so a desktop keeps the
+   compact control instead of shrinking below it. */
 .empty__action .button,
 .held-read-note .button {
-  min-height: var(--touch-target-min, auto);
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
 }

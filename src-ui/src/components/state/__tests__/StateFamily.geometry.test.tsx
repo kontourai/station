@@ -140,9 +140,20 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
     }
   });
 
-  test('on a desktop the same controls keep the compact size', async () => {
+  test('on a desktop the same controls are exactly the small control height', async () => {
     const page = await open(1440);
     try {
+      // The SDK small button's own minimum (--st-control-h-sm), not a
+      // shrunken control and not a phone-sized one: 26px at the default density.
+      const small = await page.evaluate(() => {
+        const probe = document.createElement('i');
+        probe.style.cssText =
+          'height:var(--st-control-h-sm);position:absolute;visibility:hidden';
+        document.body.appendChild(probe);
+        return Math.round(probe.getBoundingClientRect().height);
+      });
+      expect(small).toBeGreaterThan(0);
+      const heights: Record<string, number> = {};
       for (const [scope, label] of [
         ['sidebar', 'Retry'],
         ['dock', 'Retry'],
@@ -152,8 +163,9 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
           .locator(`[data-case="${scope}"]`)
           .getByRole('button', { name: label, exact: true })
           .boundingBox();
-        expect(box?.height ?? 99).toBeLessThan(44);
+        heights[scope] = Math.round(box?.height ?? 0);
       }
+      expect(heights).toEqual({ sidebar: small, dock: small, held: small });
     } finally {
       await page.close();
     }
