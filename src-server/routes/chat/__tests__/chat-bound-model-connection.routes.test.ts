@@ -15,6 +15,7 @@
  */
 
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
@@ -95,9 +96,15 @@ function relay(options: {
         : undefined,
     ),
   } as any;
-  const providerService = new ProviderService(storage, async () => ({
-    ...(options.appDefault ? { defaultLLMProvider: options.appDefault } : {}),
-  }));
+  const providerService = new ProviderService(
+    storage,
+    async () =>
+      ({
+        ...(options.appDefault
+          ? { defaultLLMProvider: options.appDefault }
+          : {}),
+      }) as AppConfig,
+  );
   const spec: AgentSpec = {
     name: AGENT,
     prompt: '',
