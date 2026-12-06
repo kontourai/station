@@ -38,8 +38,8 @@ remain available.
 
 ## Create and edit
 
-Open **Discover** and choose **New Board**; the command palette has no entry
-for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
+Choose **New Board** in the Apps launcher (see Browse Apps above); the command
+palette has no entry for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
 the navigation drawer first; on the collapsed rail, expand the sidebar first).
 **Apps** has no **+**: **Discover** finds apps to add. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
