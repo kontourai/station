@@ -628,6 +628,46 @@ describe('HomeSurface composition', () => {
     ).toEqual([]);
   });
 
+  test('rows held over a failed refresh say From {time} with Refresh, in the shared words', () => {
+    const { model: m } = renderHome({
+      workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+      workHeld: { since: min(5), failed: true },
+    });
+    expect(screen.getByText('Held work')).toBeTruthy();
+    const note = screen.getByRole('status', { name: '' });
+    expect(note.textContent).toMatch(/^From .+ · Refresh$/);
+    expect(screen.queryByText(/last known/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
+  });
+
+  test('offline, held rows read Offline · from {time}, with no Refresh and no Retry', async () => {
+    const { onlineManager } = await import('@tanstack/react-query');
+    onlineManager.setOnline(false);
+    try {
+      renderHome({
+        workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+        workHeld: { since: min(5), failed: false },
+      });
+      expect(screen.getByRole('status').textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('held rows that are fresh and online carry no note at all', () => {
+    renderHome({
+      workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+      workHeld: { since: min(1), failed: false },
+    });
+    expect(screen.queryByText(/^From /)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
   test('an empty list renders no chart, only the one-line empty state', () => {
     renderHome({ workItems: [] });
     expect(

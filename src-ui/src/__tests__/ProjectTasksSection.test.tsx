@@ -2,7 +2,9 @@
  * @vitest-environment jsdom
  */
 
+import { onlineManager } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,7 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useState } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const {
   navigate,
@@ -411,6 +413,49 @@ describe('ProjectTasksSection', () => {
       within(header).getByRole('button', { name: 'Refresh Tasks' }),
     ).toBeTruthy();
     window.removeEventListener('station:shape-task', listener);
+  });
+
+  describe('rows held from an earlier answer (the shared held note)', () => {
+    const heldFor = (error: unknown) =>
+      useTasksQuery.mockImplementation(() => ({
+        data: tasks,
+        error,
+        dataUpdatedAt: Date.now() - 5 * 60_000,
+        isFetching: false,
+        refetch: refetchTasks,
+        isSuccess: !error,
+      }));
+    afterEach(() => onlineManager.setOnline(true));
+
+    test('a failed refresh keeps the rows and says From {time} with Refresh, not "last known results"', () => {
+      heldFor(new Error('tasks read failed'));
+      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.getByText('Existing task')).toBeTruthy();
+      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
+        /^From .+ · Refresh$/,
+      );
+      expect(screen.queryByText(/last known/i)).toBeNull();
+      expect(screen.queryByText("Couldn't load tasks")).toBeNull();
+    });
+
+    test('offline it reads Offline · from {time}, with no Refresh and no Retry', async () => {
+      heldFor(new Error('tasks read failed'));
+      await act(async () => onlineManager.setOnline(false));
+      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.getByText('Existing task')).toBeTruthy();
+      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
+
+    test('a healthy read carries no note', () => {
+      heldFor(undefined);
+      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.getByText('Existing task')).toBeTruthy();
+      expect(screen.queryByText(/^From /)).toBeNull();
+    });
   });
 
   test('an empty board shows the shared empty title beside the list', () => {

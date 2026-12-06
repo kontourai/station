@@ -31,7 +31,7 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { Empty, ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
 
 const SETTLED_PAGE_SIZE = 5;
@@ -74,6 +74,8 @@ interface HomeRecentWorkSectionProps {
   workLoading: boolean;
   workDegraded: boolean;
   workError: boolean;
+  /** Rows held from an earlier answer: when it came, and whether a refresh failed over it. */
+  workHeld?: { since: number; failed: boolean };
   agents: readonly SessionIconAgent[];
   remoteReadError?: { description?: string; retry?: () => void };
   remoteUnavailable: { environmentName: string }[];
@@ -201,6 +203,14 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
             environments={props.remoteAuthenticationRequired}
           />
           <ReadStatusNote items={props.workItems} />
+          {props.workHeld && (
+            <HeldReadNote
+              since={props.workHeld.since}
+              failed={props.workHeld.failed}
+              retrying={props.updating}
+              onRefresh={props.onRetry}
+            />
+          )}
           <HomeWorkContent {...props} controller={controller} />
         </ListRefreshPull>
       </div>
