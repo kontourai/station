@@ -11286,9 +11286,9 @@ export class OrchestrationService {
               )?.predecessorSessionId
             : undefined;
           if (
-            pendingBrief &&
             predecessorId &&
             this.taskHandoffBriefReader &&
+            this.readTaskRoomExecutionBinding(submittedInput.threadId) &&
             this.options.eventStore?.conversationContextBoundaryForSuccessor(
               submittedInput.threadId,
             )?.seed?.kind !== 'task-state'

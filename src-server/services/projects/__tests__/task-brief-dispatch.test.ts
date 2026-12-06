@@ -255,6 +255,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       observeWorkItem?: WorkItemObserver['observeWorkItem'];
       document?: string;
       memory?: TaskRecordWrite[];
+      omitDispatchBrief?: boolean;
       /** Dispatch this existing Task again instead of creating one. */
       taskId?: string;
       /** Who dispatches; the Station operator by default. */
@@ -316,7 +317,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       service.bindMandatoryTaskContextVerifier((sessionId, digest) =>
         source.assertMandatoryContextCurrent(sessionId, digest),
       );
-      return source;
+      return options.omitDispatchBrief ? undefined : source;
     };
     const dispatcher = composeTaskDispatcher(graph, {
       orchestrationService: service,
@@ -382,60 +383,64 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     return { task, sessionId };
   }
 
-  test('an answer added after dispatch reaches the new engine on the first handoff turn', async () => {
-    const { task, sessionId } = await dispatch('codex', {
-      memory: [{ kind: 'question', key: 'rows', text: 'Which row count?' }],
-    });
-    const owner = 'human:local:operator';
-    const answered = eventStore.taskMemoryStore().writeRecord({
-      projectId: task.projectId,
-      taskId: task.id,
-      taskCreatedAt: task.createdAt,
-      author: { kind: 'person', principalId: owner },
-      write: {
-        kind: 'question',
-        key: 'rows',
-        action: 'answer',
-        text: 'Use 10,001 rows.',
-        keepInBrief: true,
-      },
-    });
-    expect(answered.kind).toBe('recorded');
-    const successor = eventStore.reserveNextConversationSession({
-      conversationId: sessionId,
-      predecessorSessionId: sessionId,
-      proposedSessionId: `${sessionId}-handoff`,
-      createdAt: new Date().toISOString(),
-    }).lineage.sessionId;
-    const started = await service.startSessionInternal(
-      {
-        type: 'start-session',
-        input: { threadId: successor, provider: 'claude', cwd: tmp },
-      },
-      { userId: owner },
-      {
-        conversationIdentity: {
-          conversationId: sessionId,
-          environmentId: 'local',
+  test.each([false, true])(
+    'an answer reaches the new engine on the first handoff turn (original brief omitted: %s)',
+    async (omitDispatchBrief) => {
+      const { task, sessionId } = await dispatch('codex', {
+        omitDispatchBrief,
+        memory: [{ kind: 'question', key: 'rows', text: 'Which row count?' }],
+      });
+      const owner = 'human:local:operator';
+      const answered = eventStore.taskMemoryStore().writeRecord({
+        projectId: task.projectId,
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        author: { kind: 'person', principalId: owner },
+        write: {
+          kind: 'question',
+          key: 'rows',
+          action: 'answer',
+          text: 'Use 10,001 rows.',
+          keepInBrief: true,
         },
-      },
-    );
-    expect(started.status).toBe('accepted');
-    await waitFor(() =>
-      eventStore
-        .listEvents(successor)
-        .some((event) => event.method === 'session.started'),
-    );
-    await service.dispatch({
-      type: 'sendTurn',
-      input: { threadId: successor, input: 'Continue.' },
-    });
-    const sent = adapters.find((adapter) => adapter.provider === 'claude')!
-      .sendTurn.mock.calls[0]![0];
-    expect(sent.input).toContain(
-      'Question:\n> Which row count?\nAnswer:\n> Use 10,001 rows.',
-    );
-  });
+      });
+      expect(answered.kind).toBe('recorded');
+      const successor = eventStore.reserveNextConversationSession({
+        conversationId: sessionId,
+        predecessorSessionId: sessionId,
+        proposedSessionId: `${sessionId}-handoff`,
+        createdAt: new Date().toISOString(),
+      }).lineage.sessionId;
+      const started = await service.startSessionInternal(
+        {
+          type: 'start-session',
+          input: { threadId: successor, provider: 'claude', cwd: tmp },
+        },
+        { userId: owner },
+        {
+          conversationIdentity: {
+            conversationId: sessionId,
+            environmentId: 'local',
+          },
+        },
+      );
+      expect(started.status).toBe('accepted');
+      await waitFor(() =>
+        eventStore
+          .listEvents(successor)
+          .some((event) => event.method === 'session.started'),
+      );
+      await service.dispatch({
+        type: 'sendTurn',
+        input: { threadId: successor, input: 'Continue.' },
+      });
+      const sent = adapters.find((adapter) => adapter.provider === 'claude')!
+        .sendTurn.mock.calls[0]![0];
+      expect(sent.input).toContain(
+        'Question:\n> Which row count?\nAnswer:\n> Use 10,001 rows.',
+      );
+    },
+  );
 
   test('#5062: a dispatched Task Session starts with its Project brief too, before the Task brief', async () => {
     await service.shutdown();
