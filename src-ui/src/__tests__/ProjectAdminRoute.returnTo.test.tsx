@@ -15,6 +15,7 @@ import { Suspense, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ProjectAdminRoute } from '../app-shell/ProjectAdminRoute';
 import { navigationStore } from '../contexts/navigation-store';
+import { forgetOpener, rememberOpener } from '../hooks/sectionFocusIntent';
 
 vi.mock('../components/modals/NewProjectModal', () => ({
   NewProjectModal: ({ onClose }: { onClose: () => void }) => (
@@ -27,7 +28,10 @@ vi.mock('../components/modals/NewProjectModal', () => ({
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetOpener();
+});
 
 async function closeNewProject(onReturnToOutlet = vi.fn()) {
   render(
@@ -57,7 +61,11 @@ function HomeAndRoute() {
       <button
         type="button"
         data-return-key="home-new-project"
-        onClick={() => setRoute('new')}
+        onClick={() => {
+          // As the Home card does when it is pressed.
+          rememberOpener('home-new-project');
+          setRoute('new');
+        }}
       >
         New Project
       </button>

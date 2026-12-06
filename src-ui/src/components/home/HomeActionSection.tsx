@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { rememberOpener } from '../../hooks/sectionFocusIntent';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -88,7 +89,10 @@ function HomeActionCard({
       type="button"
       className={`home-view__action${className ? ` ${className}` : ''}`}
       data-return-key={returnKey}
-      onClick={onClick}
+      onClick={() => {
+        if (returnKey) rememberOpener(returnKey);
+        onClick();
+      }}
     >
       <span>{label}</span>
       <strong className="home-view__action-title">
