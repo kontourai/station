@@ -589,6 +589,35 @@ export function NativeRelayEnrollmentWizard({
     finalize.isPending ||
     activate.isPending;
 
+  const candidateDetails = candidate ? (
+    <details
+      className="connections-computers__note"
+      aria-label="Public Device candidate"
+    >
+      <summary>Device request details</summary>
+      <dl>
+        <div>
+          <dt>Device ID</dt>
+          <dd>{candidate.deviceId}</dd>
+        </div>
+        <div>
+          <dt>Binding ID</dt>
+          <dd>{candidate.bindingId}</dd>
+        </div>
+        <div>
+          <dt>Device proof key thumbprint</dt>
+          <dd>
+            <code>{candidate.deviceProofKeyThumbprint}</code>
+          </dd>
+        </div>
+      </dl>
+      <details>
+        <summary>Public Device key</summary>
+        <pre>{JSON.stringify(candidate.deviceProofJwk, null, 2)}</pre>
+      </details>
+    </details>
+  ) : null;
+
   return (
     <section
       className="relay-route-enrollment native-relay-setup connections-computers__note"
@@ -668,202 +697,169 @@ export function NativeRelayEnrollmentWizard({
               Request device access
             </Button>
           ) : null}
+          {candidateDetails}
         </>
-      ) : null}
-
-      {candidate ? (
-        <details
-          className="connections-computers__note"
-          aria-label="Public Device candidate"
-        >
-          <summary>Device request details</summary>
-          <dl>
-            <div>
-              <dt>Device ID</dt>
-              <dd>{candidate.deviceId}</dd>
-            </div>
-            <div>
-              <dt>Binding ID</dt>
-              <dd>{candidate.bindingId}</dd>
-            </div>
-            <div>
-              <dt>Device proof key thumbprint</dt>
-              <dd>
-                <code>{candidate.deviceProofKeyThumbprint}</code>
-              </dd>
-            </div>
-          </dl>
-          <details>
-            <summary>Public Device key</summary>
-            <pre>{JSON.stringify(candidate.deviceProofJwk, null, 2)}</pre>
-          </details>
-        </details>
-      ) : null}
-
-      {phase === 'challenge' ? (
-        <section aria-label="Station account setup">
-          <p>Submit your account details within five minutes.</p>
-          <label className="editor-field">
-            <span className="editor-label">Station account username</span>
-            <input
-              className="editor-input"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoComplete="username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              disabled={busy}
-            />
-          </label>
-          <label className="editor-field">
-            <span className="editor-label">Station account password</span>
-            <input
-              className="editor-input"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={busy}
-            />
-          </label>
-          {registrationAvailable ? (
-            <>
-              <label className="editor-field editor-field--row">
+      ) : (
+        <>
+          {candidateDetails}
+          {phase === 'challenge' ? (
+            <section aria-label="Station account setup">
+              <p>Submit your account details within five minutes.</p>
+              <label className="editor-field">
+                <span className="editor-label">Station account username</span>
                 <input
-                  type="checkbox"
-                  checked={registerAccount}
-                  onChange={(event) => setRegisterAccount(event.target.checked)}
+                  className="editor-input"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
                   disabled={busy}
                 />
-                Create an account with a Project invitation
               </label>
-              {registerAccount ? (
-                <label className="editor-field">
-                  <span className="editor-label">
-                    Project invitation link or code
-                  </span>
-                  <input
-                    className="editor-input"
-                    type="password"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={invitation}
-                    onChange={(event) => setInvitation(event.target.value)}
-                    disabled={busy}
-                  />
-                </label>
+              <label className="editor-field">
+                <span className="editor-label">Station account password</span>
+                <input
+                  className="editor-input"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={busy}
+                />
+              </label>
+              {registrationAvailable ? (
+                <>
+                  <label className="editor-field editor-field--row">
+                    <input
+                      type="checkbox"
+                      checked={registerAccount}
+                      onChange={(event) =>
+                        setRegisterAccount(event.target.checked)
+                      }
+                      disabled={busy}
+                    />
+                    Create an account with a Project invitation
+                  </label>
+                  {registerAccount ? (
+                    <label className="editor-field">
+                      <span className="editor-label">
+                        Project invitation link or code
+                      </span>
+                      <input
+                        className="editor-input"
+                        type="password"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={invitation}
+                        onChange={(event) => setInvitation(event.target.value)}
+                        disabled={busy}
+                      />
+                    </label>
+                  ) : null}
+                </>
               ) : null}
-            </>
+              <Button
+                variant="primary"
+                pending={login.isPending}
+                pendingLabel="Submitting…"
+                disabled={
+                  !username.trim() ||
+                  !password ||
+                  (registerAccount && !invitation.trim())
+                }
+                onClick={submitLogin}
+              >
+                {registerAccount
+                  ? 'Register and request Device approval'
+                  : 'Sign in and request Device approval'}
+              </Button>
+            </section>
+          ) : phase === 'expired' ? (
+            <section aria-label="Device setup expired">
+              <p>
+                This device setup expired. Close this request, then request
+                device access again.
+              </p>
+              <Button
+                variant="primary"
+                disabled={busy}
+                pending={cancelRecovered.isPending}
+                onClick={() => cancelRecovered.mutate()}
+              >
+                Close expired request
+              </Button>
+            </section>
+          ) : phase === 'pending' ? (
+            <section aria-label="Pending operator approval">
+              <p>Waiting for the Station operator to approve this device.</p>
+              <Button
+                disabled={busy}
+                pending={checkStatus.isPending}
+                onClick={() => checkStatus.mutate()}
+              >
+                Check approval
+              </Button>
+              <Button
+                disabled={busy}
+                pending={finalize.isPending}
+                onClick={() => finalize.mutate()}
+              >
+                Continue after approval
+              </Button>
+            </section>
+          ) : phase === 'staged' ? (
+            <section aria-label="Device delivery staged">
+              <p>
+                The Station operator approved this device. Finish device setup
+                to continue.
+              </p>
+              <Button
+                variant="primary"
+                disabled={busy}
+                pending={activate.isPending}
+                pendingLabel="Activating…"
+                onClick={() => activate.mutate()}
+              >
+                Finish device setup
+              </Button>
+            </section>
+          ) : phase === 'verifying' ? (
+            <section aria-label="Device activation status unknown">
+              <p>
+                Station couldn’t confirm whether device setup finished. Check
+                its status before starting another setup.
+              </p>
+              <Button
+                variant="primary"
+                disabled={busy}
+                pending={checkStatus.isPending}
+                onClick={() => checkStatus.mutate()}
+              >
+                Check Device status
+              </Button>
+            </section>
+          ) : phase === 'cancel-required' ? (
+            <section aria-label="Device setup cancellation required">
+              <p>
+                Station requires cancellation of this saved Device setup before
+                another can begin.
+              </p>
+              <Button
+                variant="primary"
+                disabled={busy}
+                pending={cancelRecovered.isPending}
+                onClick={() => cancelRecovered.mutate()}
+              >
+                Confirm Device setup cancellation
+              </Button>
+            </section>
           ) : null}
-          <Button
-            variant="primary"
-            pending={login.isPending}
-            pendingLabel="Submitting…"
-            disabled={
-              !username.trim() ||
-              !password ||
-              (registerAccount && !invitation.trim())
-            }
-            onClick={submitLogin}
-          >
-            {registerAccount
-              ? 'Register and request Device approval'
-              : 'Sign in and request Device approval'}
-          </Button>
-        </section>
-      ) : null}
-
-      {phase === 'expired' ? (
-        <section aria-label="Device setup expired">
-          <p>
-            This device setup expired. Close this request, then request device
-            access again.
-          </p>
-          <Button
-            variant="primary"
-            disabled={busy}
-            pending={cancelRecovered.isPending}
-            onClick={() => cancelRecovered.mutate()}
-          >
-            Close expired request
-          </Button>
-        </section>
-      ) : null}
-
-      {phase === 'pending' ? (
-        <section aria-label="Pending operator approval">
-          <p>Waiting for the Station operator to approve this device.</p>
-          <Button
-            disabled={busy}
-            pending={checkStatus.isPending}
-            onClick={() => checkStatus.mutate()}
-          >
-            Check approval
-          </Button>
-          <Button
-            disabled={busy}
-            pending={finalize.isPending}
-            onClick={() => finalize.mutate()}
-          >
-            Continue after approval
-          </Button>
-        </section>
-      ) : null}
-
-      {phase === 'staged' ? (
-        <section aria-label="Device delivery staged">
-          <p>
-            The Station operator approved this device. Finish device setup to
-            continue.
-          </p>
-          <Button
-            variant="primary"
-            disabled={busy}
-            pending={activate.isPending}
-            pendingLabel="Activating…"
-            onClick={() => activate.mutate()}
-          >
-            Finish device setup
-          </Button>
-        </section>
-      ) : null}
-
-      {phase === 'verifying' ? (
-        <section aria-label="Device activation status unknown">
-          <p>
-            Station couldn’t confirm whether device setup finished. Check its
-            status before starting another setup.
-          </p>
-          <Button
-            variant="primary"
-            disabled={busy}
-            pending={checkStatus.isPending}
-            onClick={() => checkStatus.mutate()}
-          >
-            Check Device status
-          </Button>
-        </section>
-      ) : null}
-
-      {phase === 'cancel-required' ? (
-        <section aria-label="Device setup cancellation required">
-          <p>
-            Station requires cancellation of this saved Device setup before
-            another can begin.
-          </p>
-          <Button
-            variant="primary"
-            disabled={busy}
-            pending={cancelRecovered.isPending}
-            onClick={() => cancelRecovered.mutate()}
-          >
-            Confirm Device setup cancellation
-          </Button>
-        </section>
-      ) : null}
+        </>
+      )}
 
       {phase === 'configured' ? <p role="status">Device configured.</p> : null}
       {notice ? <p role="status">{notice}</p> : null}
