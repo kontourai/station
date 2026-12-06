@@ -3188,13 +3188,16 @@ describe('request keys', () => {
       for (let index = 0; index < 250; index += 1)
         insert.run(jobId, `newer-key-${index}`, jobId, Date.now());
       raw.close();
+      // Another press binds a key and prunes: the oldest must outlive it.
+      await scheduler.runJob('retained-run', undefined, 'run-key-trigger-1');
+      expect(invoke).toHaveBeenCalledTimes(2);
       const again = await scheduler.runJob(
         'retained-run',
         undefined,
         'run-key-oldest-1',
       );
       expect(again.runId).toBe(first.runId);
-      expect(invoke).toHaveBeenCalledTimes(1);
+      expect(invoke).toHaveBeenCalledTimes(2);
 
       // Older than the window, a key is no longer remembered: it is a new run.
       const aged = database(directory);
@@ -3211,7 +3214,7 @@ describe('request keys', () => {
         scheduler.runJob('retained-run', undefined, 'run-key-oldest-1'),
       ).rejects.toBeInstanceOf(SchedulerRequestKeyExpiredError);
       // Refused, never started: the first press may have run.
-      expect(invoke).toHaveBeenCalledTimes(1);
+      expect(invoke).toHaveBeenCalledTimes(2);
 
       // Long after, the key is forgotten and is a new run.
       const forgotten = database(directory);
@@ -3227,14 +3230,14 @@ describe('request keys', () => {
         'run-key-oldest-2',
       );
       expect(fresh.runId).not.toBe(first.runId);
-      expect(invoke).toHaveBeenCalledTimes(2);
+      expect(invoke).toHaveBeenCalledTimes(3);
       const reused = await scheduler.runJob(
         'retained-run',
         undefined,
         'run-key-oldest-1',
       );
       expect(reused.runId).not.toBe(first.runId);
-      expect(invoke).toHaveBeenCalledTimes(3);
+      expect(invoke).toHaveBeenCalledTimes(4);
     } finally {
       await scheduler.stop();
     }
