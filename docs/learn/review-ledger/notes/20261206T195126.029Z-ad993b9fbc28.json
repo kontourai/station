@@ -1,0 +1,7 @@
+{
+  "revision": "0bc0b37294eb4e1da83cd982e0d9c71bb7f74a06",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Checked the supervision setup text against the shared coordinator product name and the chat menu action. The displayed instructions, original wake lookup, and chat navigation still match the reviewed feature and its captures.","inputs":["src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]}
+  ]
+}
