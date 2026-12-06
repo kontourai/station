@@ -54,6 +54,9 @@ const schedulerHooks = vi.hoisted(() => ({
     isLoading: boolean;
     isError: boolean;
     error: unknown;
+    /** When the held answer arrived; absent: nothing was ever held. */
+    dataUpdatedAt?: number;
+    isFetching?: boolean;
   },
   status: {
     data: undefined,
@@ -351,25 +354,25 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       error: null,
     };
     rerender(<ScheduleView />);
-    expect(screen.getByText('Scheduler Unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBe(retry);
     expect(retry.hasAttribute('disabled')).toBe(true);
 
     await act(async () => jobsRequest.resolve());
     expect(retry.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Scheduler Unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
 
     seedTwoRunnableJobs();
     await act(async () => statusRequest.resolve());
     expect(screen.getByText('nightly-digest')).toBeTruthy();
-    expect(screen.queryByText('Scheduler Unavailable')).toBeNull();
+    expect(screen.queryByText("Couldn't load automations")).toBeNull();
   });
 
   test('an unreachable server is the only case that gets connection advice', async () => {
     bothQueriesFail(await transportErrorFor());
     render(<ScheduleView />);
 
-    expect(screen.getByText('Scheduler Unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(
       screen.getByText(
         'Could not connect to the scheduler service. Check that the server is running.',
@@ -391,7 +394,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     bothQueriesFail(error);
     render(<ScheduleView />);
 
-    expect(screen.getByText('Scheduler Error')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(
       screen.getByText(
         'The scheduler service answered with HTTP 500: The scheduler ledger is corrupt. Run `station home restore` to recover it.',
@@ -473,8 +476,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     render(<ScheduleView />);
 
     expect(screen.getByText('nightly-digest')).toBeTruthy();
-    expect(screen.queryByText('Scheduler Error')).toBeNull();
-    expect(screen.queryByText('Scheduler Unavailable')).toBeNull();
+    expect(screen.queryByText("Couldn't load automations")).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -946,6 +948,80 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(runNow('nightly-digest').disabled).toBe(true);
     closeMenu();
     expect(runNow('weekly-report').disabled).toBe(false);
+  });
+
+  test('the first failed read, with nothing held, is one Couldn’t load card with one Retry that shows it is working', async () => {
+    bothQueriesFail(await transportErrorFor());
+    const { rerender } = render(<ScheduleView />);
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+    expect(screen.queryByText(/^From /)).toBeNull();
+    schedulerHooks.jobs = { ...schedulerHooks.jobs, isFetching: true };
+    rerender(<ScheduleView />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+  });
+
+  describe('a refresh that fails after a success keeps the rows it held', () => {
+    const HELD_AT = new Date('2026-11-21T16:52:00.000Z').getTime();
+    const heldRows = () => {
+      seedTwoRunnableJobs();
+      schedulerHooks.jobs = {
+        ...schedulerHooks.jobs,
+        isError: true,
+        error: new Error('down'),
+        dataUpdatedAt: HELD_AT,
+      };
+      schedulerHooks.status = {
+        ...schedulerHooks.status,
+        isError: true,
+        error: new Error('down'),
+      };
+    };
+    afterEach(() => onlineManager.setOnline(true));
+
+    test('rows stay, with From {time} and Refresh; no card replaces the list', () => {
+      heldRows();
+      render(<ScheduleView />);
+      expect(screen.getByText('nightly-digest')).toBeTruthy();
+      expect(screen.getByText('weekly-report')).toBeTruthy();
+      expect(screen.queryByText("Couldn't load automations")).toBeNull();
+      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
+        /^From .+ · Refresh$/,
+      );
+      // One answer, not the status notice as well.
+      expect(
+        screen.queryByText(
+          "Station couldn't check whether automations are running",
+        ),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(retryQueries.jobs).toHaveBeenCalledTimes(1);
+      expect(retryQueries.status).toHaveBeenCalledTimes(1);
+    });
+
+    test('Refresh shows it is working while the reads are in flight', () => {
+      heldRows();
+      schedulerHooks.jobs = { ...schedulerHooks.jobs, isFetching: true };
+      render(<ScheduleView />);
+      expect(
+        screen
+          .getByRole('button', { name: 'Refresh' })
+          .getAttribute('aria-busy'),
+      ).toBe('true');
+    });
+
+    test('offline it reads Offline · from {time}, with no Refresh', async () => {
+      heldRows();
+      await act(async () => onlineManager.setOnline(false));
+      render(<ScheduleView />);
+      expect(screen.getByText('nightly-digest')).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
   });
 
   test('an auth failure whose body is an object never renders [object Object]', async () => {

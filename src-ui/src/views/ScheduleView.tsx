@@ -10,7 +10,9 @@ import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   ErrorState,
   FilteredEmpty,
+  HeldReadNote,
   ReadFailure,
+  readFailureRetryable,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../components/state';
@@ -75,6 +77,7 @@ export function ScheduleView() {
     error: jobsFailure,
     refetch: refetchJobs,
     isFetching: fetchingJobs,
+    dataUpdatedAt: jobsUpdatedAt = 0,
   } = useSchedulerJobs();
   const {
     data: status,
@@ -90,6 +93,10 @@ export function ScheduleView() {
   const agents = useAgents();
   const { projects } = useProjects();
   const schedulerAvailable = !jobsError && !statusError;
+  // Rows from an earlier answer are held when the list was read once.
+  const jobsHeld = jobsUpdatedAt > 0;
+  // A refresh that failed over held rows: the rows stay and say so.
+  const refreshFailed = jobsHeld && jobsError;
   const { isRunning, markErrorShown, getMissedCount } =
     useSchedulerEvents(schedulerAvailable);
   const toggleJob = useToggleJob();
@@ -121,13 +128,18 @@ export function ScheduleView() {
   const [retryFailure, setRetryFailure] = useState<ReturnType<
     typeof selectSchedulerFailure
   > | null>(null);
-  const retryButton = useRef<HTMLButtonElement>(null);
+  // The Retry is off while its read is in flight, which drops focus to the
+  // page; it takes focus back when the read ends, if it was where focus was.
+  const failureRef = useRef<HTMLDivElement>(null);
   const returnRetryFocus = useRef(false);
   useEffect(() => {
     if (retryFailure || !returnRetryFocus.current) return;
     returnRetryFocus.current = false;
-    if (document.activeElement === document.body) retryButton.current?.focus();
+    if (document.activeElement === document.body)
+      failureRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [retryFailure]);
+  const refreshReads = () =>
+    Promise.allSettled([refetchJobs(), refetchStatus()]);
   const [runTarget, setRunTarget] = useState(() =>
     new URLSearchParams(window.location.search).get('run'),
   );
@@ -256,30 +268,27 @@ export function ScheduleView() {
 
   // Both scheduler reads failed. What we may say about that is derived from
   // the errors themselves, not assumed — see `selectSchedulerFailure`.
-  if ((jobsError && statusError) || retryFailure) {
+  // With nothing held, that is "Couldn't load automations" and one Retry.
+  // Rows from an earlier answer are never dropped for a failed refresh: they
+  // stay, under the shared held note (below).
+  if (((jobsError && statusError) || retryFailure) && !jobsHeld) {
     const notice =
       retryFailure ?? selectSchedulerFailure(jobsFailure, statusFailure);
     return (
-      <ErrorState
-        className="schedule__failure"
-        title={notice.title}
-        description={notice.description}
-        action={
-          <Button
-            ref={retryButton}
-            disabled={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
-            onClick={async (event) => {
-              returnRetryFocus.current =
-                event.currentTarget === document.activeElement;
-              setRetryFailure(notice);
-              await Promise.allSettled([refetchJobs(), refetchStatus()]);
-              setRetryFailure(null);
-            }}
-          >
-            Retry
-          </Button>
-        }
-      />
+      <div ref={failureRef} className="schedule__failure">
+        <ErrorState
+          title="Couldn't load automations"
+          description={notice.description}
+          retrying={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
+          onRetry={async () => {
+            returnRetryFocus.current =
+              failureRef.current?.contains(document.activeElement) ?? false;
+            setRetryFailure(notice);
+            await refreshReads();
+            setRetryFailure(null);
+          }}
+        />
+      </div>
     );
   }
 
@@ -308,8 +317,21 @@ export function ScheduleView() {
         <SkeletonBlock count={4} label="Loading automations" />
       ) : (
         <>
+          {/* The held note is the one answer for a refresh that failed (and
+              for being offline); the status notice speaks only when the list
+              itself read fine. */}
+          <HeldReadNote
+            since={jobsUpdatedAt}
+            failed={Boolean(refreshFailed)}
+            retrying={fetchingJobs || fetchingStatus}
+            onRefresh={
+              readFailureRetryable(jobsFailure ?? statusFailure)
+                ? () => void refreshReads()
+                : undefined
+            }
+          />
           <SchedulerNotice
-            statusError={statusError}
+            statusError={statusError && !refreshFailed}
             providers={providers}
             onRetry={() => void refetchStatus()}
           />
