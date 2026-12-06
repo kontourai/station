@@ -280,7 +280,7 @@ test.each(['acp', 'codex'] as const)(
             provider,
             threadId,
             turnId,
-            htmlReply,
+            output: { success: true, htmlReply },
           }),
         ]);
         if (provider === 'codex') {
