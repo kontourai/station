@@ -17,6 +17,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
@@ -210,7 +211,7 @@ describe('a direct turn that names a model runs on the Agent’s bound model con
       connections: two,
       appDefault: 'conn-other',
       execution: {
-        agentConnectionId: 'engine-1',
+        agentConnectionId: engineConnectionId('engine-1'),
         modelConnectionId: 'conn-bound',
       },
     });
