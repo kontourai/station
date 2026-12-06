@@ -2031,8 +2031,10 @@ it with no provider, runs on the same binding, ahead of the Project's and
 Station's defaults, so readiness and the turn agree; a binding that is off,
 missing or lacks a server URL is refused naming the Agent's provider, and the
 turn never falls back to a default connection instead. The same binding makes
-the Agent not ready when it lacks a server URL. An Agent with no binding keeps
-the Project, then Station default chain. See
+the Agent not ready when it lacks a server URL. Without a binding, a relayed
+turn that names a model keeps the Project, then Station default chain, while a
+direct chat that names a model still has to name a configured provider
+connection. See
 [Agent configuration](agent-configuration.md#agent-configuration).
 
 A saved connection that cannot be used as it is saved (an OpenAI-compatible

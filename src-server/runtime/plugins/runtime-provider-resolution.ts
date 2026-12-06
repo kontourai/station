@@ -302,15 +302,25 @@ export function resolveManagedAvailabilityReason(
     gatedConnectionIds?: ReadonlyMap<string, 'failed' | 'unreachable'>;
   },
 ): string | null {
-  try {
-    const identity = resolveManagedModelIdentity(spec, options);
-    // An Agent bound to a connection saved without a setting it cannot run
-    // without is not ready: the relay refuses it with this same sentence, so
-    // readiness must not report it runnable. Only the Agent's own binding is
-    // judged; a default chain is judged where it is chosen.
-    if (spec.execution?.modelConnectionId?.trim()) {
-      return boundConnectionUnusableMessage(identity.providerConnection);
+  // An Agent bound to a connection saved without a setting it cannot run
+  // without is not ready: the relay refuses it with this same sentence, so
+  // readiness must not report it runnable. The binding is judged before the
+  // model selector, so an Agent with neither hears about its connection, as
+  // the relay would tell it. Only the Agent's own binding is judged; a default
+  // chain is judged where it is chosen.
+  if (spec.execution?.modelConnectionId?.trim()) {
+    const bound = classifyManagedProviderConnection(
+      spec,
+      options.appConfig,
+      options.listProviderConnections?.() ?? [],
+    );
+    if (bound.kind === 'resolved') {
+      const unusable = boundConnectionUnusableMessage(bound.connection);
+      if (unusable) return unusable;
     }
+  }
+  try {
+    resolveManagedModelIdentity(spec, options);
     return null;
   } catch (error) {
     if (error instanceof ManagedModelUnavailableError) {

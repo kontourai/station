@@ -651,4 +651,24 @@ describe('an Agent bound to a connection with no address is not ready', () => {
       await readExecutionTargetAgent(contextFor(addressed, { bound }), 'bound'),
     ).not.toHaveProperty('available');
   });
+
+  test('a binding with no model selector still names the connection, as the relay does', async () => {
+    // Saved with a binding and no model: the model selector is missing too,
+    // but the relay names the connection first, so readiness must as well.
+    const bare = { ...noAddress, config: { baseUrl: '' } };
+    const boundNoModel = {
+      name: 'Bound, no model',
+      execution: { modelConnectionId: 'proxy' },
+    };
+    const context = contextFor(bare, { 'bound-no-model': boundNoModel });
+    expect(
+      createStationEngineAvailabilityReader(context)(boundNoModel as never),
+    ).toBe(REASON);
+    await expect(
+      checkStarterAgentReadiness(context, 'bound-no-model'),
+    ).resolves.toEqual({ state: 'unavailable', reason: REASON });
+    expect(
+      await readExecutionTargetAgent(context, 'bound-no-model'),
+    ).toMatchObject({ available: false, unavailableReason: REASON });
+  });
 });
