@@ -33,6 +33,7 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
     <div className="station-nearby">
       <PageRow
         id="lan-discovery"
+        className="page-row--control-inline"
         data-catalog-id="lan-discovery"
         title={label}
         description="Phones and laptops on the same Wi-Fi see it in their list of nearby Stations."

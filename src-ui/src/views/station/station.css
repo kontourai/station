@@ -333,16 +333,3 @@
   flex-direction: column;
   gap: var(--k-space-2);
 }
-
-/* On a phone the switch stays on the right of the title row, as on a Settings
-   toggle row, instead of dropping under the text and away from its 16px edge. */
-@media (max-width: 640px) {
-  .station-nearby .page-row {
-    flex-direction: row;
-    align-items: center;
-  }
-  .station-nearby .page-row__aside,
-  .station-nearby .page-row__control {
-    width: auto;
-  }
-}
