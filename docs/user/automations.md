@@ -270,3 +270,52 @@ For triage rules where a green run is the completion criterion, also set
 agent completes, provided there is no newer episode, open Task question,
 review thread, or declared or kept pull request. Use manual
 completion when the rule also owns remediation or review.
+
+## Run a GitHub rule in steps and answer between them
+
+With the **Automation steps** feature preview enabled (and **GitHub
+automation Tasks**), a GitHub rule can run in up to four steps and wait for
+your answer between them. Use it for work that is "look, then ask me, then
+act".
+
+A step has its own instructions. Every step but the last also has a question
+and up to four choices; each choice either continues to the next step or
+stops. Add `steps` to the rule's `action` in the rule file and create or
+update it with `station automation rule-create` or `rule-update`:
+
+```json
+"steps": [
+  {
+    "id": "look",
+    "instructions": "Find the cause and report it. Change nothing.",
+    "ask": {
+      "question": "Open a pull request with the fix?",
+      "choices": [
+        { "id": "yes", "label": "Open it", "next": "continue" },
+        { "id": "no", "label": "Leave it", "next": "stop" }
+      ]
+    }
+  },
+  { "id": "act", "instructions": "Open a pull request with the fix." }
+]
+```
+
+The rule's turn budget (`budget.maxTurns`) must be at least the number of
+steps. An agent can also propose a rule with steps; its card shows them.
+
+When a step ends, the Task shows in **Needs you** with the question. Open
+the Task and choose an answer under **Plan → Open questions** or
+**Details → Started by automation**. The Station operator answers, in
+person. `station automation answer-step <run-id> <choice-id>` does the same;
+the run id and choice ids are `automation.steps` in the Task's API read.
+
+- All steps run in the same Task and chat, under the rule's one budget and
+  approval setting. Waiting for your answer does not use the time budget.
+- Only your answer starts the next step. The agent cannot answer for you.
+- A question nobody answers in 7 days stops the run.
+- Sending your own message in the Task's chat while it waits stops the run:
+  the chat is yours from then on.
+- Changing the rule's steps, turning the rule off, or turning the preview
+  off stops a run that is waiting. Changing only its instructions or budget
+  does not.
+- Finished steps are not run again after a restart.

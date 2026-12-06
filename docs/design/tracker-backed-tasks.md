@@ -191,6 +191,13 @@ what is risky.
 - A `question` is open until `answer`, which stores the answer beside the
   question. `retire` withdraws any record with a required reason and keeps it
   in the history. `set` on an answered or retired key brings it back.
+- Keys that start `automation-step-` are reserved for a stepped
+  automation's own questions
+  ([Steps](automations.md#steps)). `task_record` and a person's ordinary
+  record write to one are refused (`key-reserved`), and the lead wake skips
+  it. With the `automation-steps` preview on, the Task workspace shows such
+  an open question with the rule's choices as buttons instead of the
+  free-text answer.
 - Live records are capped per kind: 40 active decisions, 20 open questions
   and 30 active dead ends. A new key past the cap is refused with "supersede
   or retire one". Superseding a live key takes no new slot.

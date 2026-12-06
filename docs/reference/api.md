@@ -6891,6 +6891,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `DELETE /automations/rules/:target` | A `dispatch-task` rule. |
 | `GET /automations/episodes?limit=<1-200>` | `{episodes, actionsUnavailable?}`: unclosed episodes, newest first, without their internal key (an open one whose start failed before its Agent carries `startFailed`, and `startFailure` when the Agent cannot take the rule's approval mode); `actionsUnavailable` (`{reason, since}`) while no automation Task can start. |
 | `POST /automations/episodes/:ruleId:episodeId/retry` | One more attempt for an exhausted episode, or an open one marked `startFailed`; `{ruleId, episodeId, retry}`. |
+| `POST /automations/runs/:runId/answer` | `{choiceId}`: a person's choice at a stepped run's open question (`automation-steps` preview); `{runId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the
 `github-automation-observations` Feature Preview (404
@@ -6901,6 +6902,17 @@ refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
 `no-intent`, `stale`, `policy-unavailable` or `task-live` (the Task a failed
 start created is still live; cancel it first). See
 [Operator surface](../design/automations.md#operator-surface).
+
+A `dispatch-task` rule's `action.steps` is accepted only while the
+`automation-steps` Feature Preview is on; off, it is refused with 400 like
+any unknown field. The `runId` an answer names is
+`automation.steps.runId` on the Task (`GET /api/tasks/:taskId`), which also
+carries the open `question` with its `choices` and `expiresAt`. An answer is
+refused with 404 `automation_not_found` (no such run) or
+`feature_preview_disabled`, 400 `unknown-choice`, or 409 `not-waiting`,
+`taken-over`, `already-answered`, `expired` or `unavailable`; a repeat of the
+recorded choice while it is still being applied succeeds. See
+[Steps](../design/automations.md#steps).
 
 ### Open File with System Handler
 
