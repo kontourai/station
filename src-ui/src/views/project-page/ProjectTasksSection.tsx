@@ -1,4 +1,5 @@
 import type { StartTaskStarterLaunchResult } from '@kontourai/station-contracts/starter-work';
+import { taskWorkingDirectory } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskLaneDerivation,
   TaskNextAction,
@@ -1221,7 +1222,9 @@ export function ProjectTasksSection({
                   )}
                   <div>
                     <dt>Working directory</dt>
-                    <dd>{binding?.workingDirectory ?? 'Unavailable'}</dd>
+                    <dd>
+                      {taskWorkingDirectory(selectedTask) ?? 'Unavailable'}
+                    </dd>
                   </div>
                   <div>
                     <dt>Git top-level</dt>
