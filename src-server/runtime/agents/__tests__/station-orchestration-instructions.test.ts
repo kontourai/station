@@ -348,7 +348,7 @@ describe('composition', () => {
     expect(text).toContain('`html_preview`, then `html_render`');
     // Preview failure still permits publication.
     expect(text).toContain(
-      'On preview/Artifact refusal, ensure `html_render` succeeds with the same HTML; no Chromium, file-only result or local server',
+      'If WebRTC or Artifact auth blocks preview, ensure `html_render` publishes it inline. Never substitute a file or local server',
     );
     // Neither line exists when the visual tools are not offered.
     const without = compose(
