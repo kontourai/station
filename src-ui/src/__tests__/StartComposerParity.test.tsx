@@ -2036,7 +2036,7 @@ describe('Home and the dock start the same way', () => {
           );
           await waitFor(() =>
             expect(
-              screen.getByRole('button', { name: /^Agent:/ }),
+              screen.getByRole('button', { name: 'Claude · Opus' }),
             ).toBeTruthy(),
           );
           if (timing === 'late') {
@@ -2261,7 +2261,7 @@ describe('Home and the dock start the same way', () => {
           const message = () =>
             home.getByRole('textbox', { name: 'What would you like done?' });
           expect(home.getByRole('form', { name: 'Start work' })).toBeTruthy();
-          await home.findByRole('button', { name: /^Agent:/ });
+          await home.findByRole('button', { name: 'Claude · Opus' });
           expect(durableHomeRows()).toEqual([]);
           fireEvent.change(message(), {
             target: { value: 'UNVERIFIED_ORIGINAL' },
@@ -2296,7 +2296,7 @@ describe('Home and the dock start the same way', () => {
           other = renderHome(null, 'unavailable');
           const next = within(other.container);
           expect(next.getByRole('form', { name: 'Start work' })).toBeTruthy();
-          await next.findByRole('button', { name: /^Agent:/ });
+          await next.findByRole('button', { name: 'Claude · Opus' });
           expect(
             next.getByRole('textbox', { name: 'What would you like done?' }),
           ).toHaveProperty('value', '');
@@ -2337,7 +2337,7 @@ describe('Home and the dock start the same way', () => {
       try {
         mounted = renderHome();
         expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: /^Agent:/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Claude · Opus' })).toBeTruthy();
         console.info(
           '[Home legacy reproduction] verified Home form and Agent ready; legacy bytes seeded only for fresh-document setup',
         );
