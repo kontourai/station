@@ -1507,8 +1507,9 @@ and the `--project` it was printed for. The command needs the `milestone-feed`
 Feature Preview (Settings → Advanced → Feature previews), which a hosted
 Station does not offer; while it is off the command fails and says so, and a
 `--follow` already running ends. A `--follow` also ends, with the refusal, if
-the credential it uses is revoked or its account signs out. Agents in Station
-do not read the feed.
+the credential it uses is revoked or its account signs out: at the next
+milestone, or when the poll it is holding runs out (at most 50 seconds), and
+it prints nothing in between. Agents in Station do not read the feed.
 
 ### `board` and `boards`
 

@@ -7556,7 +7556,10 @@ again, and decides every milestone. If the authority changed, the response is
 a refusal and never a page: `401` `authentication_required` when the
 credential is no longer accepted or the account signed out or was disabled,
 `403` `authority_changed` when the scope or the device's person changed. Both
-use the boundary's own body, `{error: {code}}`.
+use the boundary's own body, `{error: {code}}`. A revocation does not end a
+poll that is holding open: the poll is refused when it next answers, which is
+when a milestone for its reader arrives or its wait runs out, and it delivers
+nothing in between.
 
 The leaf inherits `orchestration:read`. It refuses every internal request with
 `403` `person_credential_required`. A person may hold four polls open at once
