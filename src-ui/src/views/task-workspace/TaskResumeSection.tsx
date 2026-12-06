@@ -212,15 +212,17 @@ function TaskResumeDialog({
         { apiBase: scope.apiBase, requestScope: scope },
       );
       // Dispatch is its own request, authorized on its own.
-      // Eligibility is asked of the resumed Task: it is Ready now, not the
-      // finished record the dialog was opened on.
+      // Eligibility is asked of the Task the server returned, never of the
+      // finished record the dialog was opened on: its status and its agent are
+      // what is true now.
+      const resumed = result.task;
       const target = andDispatch
-        ? dispatchTarget({ ...task, status: 'ready' }, undefined, false)
+        ? dispatchTarget(resumed, undefined, false)
         : null;
       if (target)
         try {
           await dispatch.mutateAsync({
-            taskId: task.id,
+            taskId: resumed.id,
             apiBase: scope.apiBase,
             requestScope: scope,
             dispatch: { agentId: target.agentId, sourceSurface: 'task-resume' },

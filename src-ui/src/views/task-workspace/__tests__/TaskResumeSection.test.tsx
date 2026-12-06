@@ -191,6 +191,53 @@ describe('TaskResumeSection (#4554)', () => {
     await waitFor(() => expect(fixture.dispatch).toHaveBeenCalledTimes(1));
   });
 
+  test('Resume and dispatch targets the agent the resumed Task has now, not the one the dialog was opened with', async () => {
+    fixture.resume.mockResolvedValueOnce({
+      task: { ...TASK, status: 'ready', agentId: 'agent-2' },
+      resume: {},
+      replayed: false,
+    });
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Why resume it?'), {
+      target: { value: 'Go again' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'More resume actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Resume and dispatch' }),
+    );
+    await waitFor(() => expect(fixture.dispatch).toHaveBeenCalledTimes(1));
+    expect(fixture.dispatch.mock.calls[0][0]).toMatchObject({
+      taskId: TASK.id,
+      dispatch: { agentId: 'agent-2' },
+    });
+  });
+
+  test('Resume and dispatch dispatches nothing when the server returns a Task that is not ready', async () => {
+    fixture.resume.mockResolvedValueOnce({
+      task: { ...TASK, status: 'canceled' },
+      resume: {},
+      replayed: false,
+    });
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Why resume it?'), {
+      target: { value: 'Go again' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'More resume actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Resume and dispatch' }),
+    );
+    await waitFor(() => expect(fixture.resume).toHaveBeenCalledTimes(1));
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+
   test('a Task with no agent offers no Resume and dispatch, and Resume dispatches nothing', async () => {
     renderSection({ ...TASK, agentId: undefined });
     fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));

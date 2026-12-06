@@ -27,13 +27,12 @@ type ClaimActor = {
 };
 
 /**
- * Who holds a claim, in words a person uses: their name, else "another run".
- * Never the runtime and session ids the claim is stored under. A claim the
- * server gave no details for reads "elsewhere".
+ * Who holds a claim, in words a person uses: their name when the claim has one,
+ * else "elsewhere". Never the runtime and session ids the claim is stored
+ * under, so there are two wordings and no third.
  */
 function claimedLabel(actor: ClaimActor | undefined): string {
-  if (!actor) return 'Claimed elsewhere';
-  return actor.human ? `Claimed by ${actor.human}` : 'Claimed by another run';
+  return actor?.human ? `Claimed by ${actor.human}` : 'Claimed elsewhere';
 }
 
 /** One relation in words: what it is and what kind of thing it points at. */
@@ -233,7 +232,11 @@ export function LocalTaskDetail({
           }
         />
         {onCloseDetails ? (
-          <IconButton aria-label="Close details" onClick={onCloseDetails}>
+          <IconButton
+            aria-label="Close details"
+            className="task-detail__close"
+            onClick={onCloseDetails}
+          >
             <CloseGlyph />
           </IconButton>
         ) : null}

@@ -467,6 +467,15 @@ export function ProjectTasksSection({
     );
   }
 
+  // The claim is read for the selected Task only. Where it is known and the
+  // one decision refuses, the card's Start is shown blocked, not offered and
+  // then refused by the handler.
+  const startBlockedTaskIds: ReadonlySet<string> = new Set(
+    selectedTask && taskClaim && !dispatchable(selectedTask)
+      ? [selectedTask.id]
+      : [],
+  );
+
   async function dispatchSelectedTask() {
     const target = selectedTask && dispatchable(selectedTask);
     if (!target) return;
@@ -889,6 +898,7 @@ export function ProjectTasksSection({
                           gitStatus?.isRepo ? gitStatus.branch : undefined
                         }
                         pendingTaskIds={pendingTaskIds}
+                        startBlockedTaskIds={startBlockedTaskIds}
                         notice={
                           board.pullRequests.checking ? (
                             <SkeletonBlock

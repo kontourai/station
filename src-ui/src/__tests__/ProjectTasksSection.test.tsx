@@ -464,6 +464,32 @@ describe('ProjectTasksSection', () => {
     expect(dispatchTask).not.toHaveBeenCalled();
   });
 
+  test('Start is shown blocked when the one decision refuses the selected Task, and offered when it does not', () => {
+    tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
+    taskClaim = {
+      state: 'claimed-by-other',
+      actor: { runtime: 'cli', sessionId: 's-1', host: 'h', human: 'Sam' },
+    };
+    const { unmount } = render(
+      <ProjectTasksSection slug="project-alpha" presentation="board" />,
+    );
+    const blocked = screen.getByRole('button', {
+      name: 'Start Existing task',
+    }) as HTMLButtonElement;
+    expect(blocked.disabled).toBe(true);
+    unmount();
+
+    taskClaim = { state: 'none' };
+    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Start Existing task',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
   test('Start on a Not started card dispatches it exactly as Dispatch does', async () => {
     dispatchTask.mockResolvedValue({ task: { ...tasks[0] } });
     render(
@@ -1440,13 +1466,14 @@ describe('ProjectTasksSection', () => {
         screen.getByRole('button', { name: 'Details for Existing task' }),
       );
 
-      // Words, never the ids the claim is stored under.
-      expect(screen.getByTestId('task-claim-badge').textContent).toContain(
-        'Claimed by another run',
+      // Words, never the ids the claim is stored under: with no name, the
+      // wording is the one an actor-less claim gets.
+      expect(screen.getByTestId('task-claim-badge').textContent).toBe(
+        'Claimed elsewhere',
       );
-      expect(screen.getByTestId('task-claim-badge').textContent).not.toContain(
-        'cli-session-9',
-      );
+      // Neither id appears anywhere on the page.
+      expect(document.body.textContent).not.toContain('cli-session-9');
+      expect(document.body.textContent).not.toContain('flow-agents-cli');
       // Dispatch keeps its name; the claim beside it is the reason.
       const dispatchButton = screen.getByRole('button', {
         name: 'Dispatch',
@@ -1597,7 +1624,7 @@ describe('ProjectTasksSection', () => {
 
       // Never the runtime and session ids the claim is stored under.
       const badge = screen.getByTestId('provider-claim-badge').textContent;
-      expect(badge).toContain('Claimed by another run');
+      expect(badge).toContain('Claimed elsewhere');
       expect(badge).not.toContain('station:task-other-1');
     });
   });
