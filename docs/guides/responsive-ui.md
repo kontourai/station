@@ -106,13 +106,16 @@ delegation dialog, the share picker, the layout
 picker, the request and learning-source inspectors and the Active work phone
 sheet all do. Their scrim, panel and header come from `Dialog`; a sheet that
 owns its own header (Active work) adds `responsive-sheet` to its overlay class.
-The keyboard contract is one helper, `handleSurfaceKey` in
-[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts)
-(Escape dismisses, Tab wraps over `tabStops`, a key something nearer already
-handled is left alone), with the same `captureReturnFocus` and
-`restoreReturnFocus` walk. The shell surface and the SDK's `useDialogFocusTrap`
-(`AutoSelectModal`, `AuthStatusBadge`) both call it, so the shell and the
-package cannot drift. Escape goes to the innermost open surface: every dialog,
+The keyboard contract lives in
+[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts):
+`handleSurfaceKey` (Escape dismisses, Tab wraps over `tabStops`, a key something
+nearer already handled is left alone), the dismissal stack, and the
+`captureReturnFocus` and `restoreReturnFocus` walk. The SDK's
+`useDialogFocusTrap` (`AutoSelectModal`, `AuthStatusBadge`) calls
+`handleSurfaceKey`. The shell's `ResponsiveDialogSurface` handles Escape and Tab
+itself, on its own panel, and shares the dismissal stack and the focus
+primitives with the SDK, so the two cannot drift on what dismisses first or
+where focus goes back. Escape goes to the innermost open surface: every dialog,
 sheet and menu registers in one stack in `return-focus.ts`
 (`enterDismissLayer`), and only the top layer dismisses, so a menu inside a
 dialog closes first whichever of the two parents hosts it. A popover or menu
@@ -512,17 +515,19 @@ with a `reason` is one the scan misreads; one without is a row still to fold.
 
 The same script holds **one filled button per route view**. In a file under
 `views/` or `pages/` (not a dialog), the most one component can return may hold
-a single `variant="primary"` button or `--primary` class, an `ActionRow`
-`primary` slot included. The arms of a ternary and early returns are
+a single explicit primary: a `Button` with `variant="primary"` or a `button`
+with a `--primary` class, wherever it is written, including inside an
+`ActionRow` slot (`primary={<Button variant="primary">…</Button>}`). The arms of a ternary and early returns are
 alternatives, a `Dialog` or `ConfirmModal` inside the file is its own surface,
 and the other actions are secondary or sit in the overflow. The baseline's
 `primaryViews` (file: count) is empty and may not take an entry; `--record`
 lowers a recorded count and drops a view that conforms. The scan reads one
 component's own source: a primary a child component renders is not counted
-beside the parent's, so check such a view by eye. It counts a `Button` with
-`variant="primary"` and a `button` with a `--primary` class. An `ActionRow`
-`primary` slot counts as a labelled action in the run check above, not as a
-filled button here.
+beside the parent's, so check such a view by eye. An `ActionRow` `primary` slot
+does not set a variant, so it is not a filled button by itself: only markup that
+says `variant="primary"` counts here. Slot counting belongs to the labelled-
+action row cap above, where the `primary` and `secondary` slots each count as a
+labelled action.
 
 The scan reads source structure, not layout. It does not see actions assembled
 from an array or split across components, anchors styled as buttons, whether
