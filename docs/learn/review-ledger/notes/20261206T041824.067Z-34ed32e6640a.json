@@ -1,0 +1,7 @@
+{
+  "revision": "c39f34666aa24204d7145546805941d644afff36",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The shipped topics bundle was regenerated with npm run docs:mcp:generate after docs/architecture/module-map.md gained one sentence on stepped automation actions; the only change to station-docs-content.ts is that topic's text and the bundle digest. This page describes how the bundle is served and names no digest or topic text, so its claims are unchanged. npm run docs:mcp:check validates the bundle of 139 topics.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
