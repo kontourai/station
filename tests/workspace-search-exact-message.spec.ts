@@ -60,11 +60,15 @@ test('global search opens a historical message from the header and restores its 
   const store = new EventStore(getOrchestrationDatabasePath(home));
   const a = `search-a-${randomUUID()}`;
   const b = `search-b-${randomUUID()}`;
-  const needle = `heliotrope${randomUUID().replaceAll('-', '')}`;
-  const prefix = `Historical A canonical ${needle}. `;
+  const needle = 'heliotrope';
+  const prefix = 'Prepare the heliotrope release checklist. ';
+  const context =
+    'Verify the release notes, review the rollback plan and confirm the deployment window with the team. ';
   const body =
     prefix +
-    'a'.repeat(4096 - prefix.length) +
+    context
+      .repeat(Math.ceil(4096 / context.length))
+      .slice(0, 4096 - prefix.length) +
     'Second canonical text page from historical A.';
   const seed = (threadId: string, content: string, createdAt: string) => {
     store.upsertSession({
@@ -163,9 +167,13 @@ test('global search opens a historical message from the header and restores its 
     const input = search.getByRole('combobox', { name: 'Search', exact: true });
     await expect(input).toBeFocused();
     await input.fill(needle);
-    const historical = page
-      .getByRole('option')
-      .filter({ hasText: `Historical A canonical ${needle}` });
+    const historical = search
+      .getByRole('listbox')
+      .getByRole('option', { name: /Read matched message/ })
+      .filter({
+        hasText: prefix.trim(),
+        hasNotText: 'Current B different message',
+      });
     await expect(historical).toBeVisible();
     const count = await search.getByRole('listbox').getByRole('option').count();
     for (let step = 0; step < count; step++) {
@@ -173,6 +181,12 @@ test('global search opens a historical message from the header and restores its 
       await input.press('ArrowDown');
     }
     await expect(historical).toHaveAttribute('aria-selected', 'true');
+    await test
+      .info()
+      .attach('global-find-palette', {
+        body: await search.screenshot(),
+        contentType: 'image/png',
+      });
     await input.press('Enter');
     const inspector = page.getByRole('dialog', {
       name: 'Matched message',
