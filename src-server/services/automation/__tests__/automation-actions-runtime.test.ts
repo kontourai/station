@@ -5570,7 +5570,7 @@ test.each([
   ['ask', 'auto'],
   ['auto', 'ask'],
 ] as const)(
-  'a rule that states %s continues under %s after its Session is parked and respawned, whatever the Station default (%s) says',
+  'a rule that states %s continues under it after its Session is parked and respawned, although the Station default says %s',
   async (stated, other) => {
     const w = await steppedWorld({
       approvalMode: stated,
@@ -6199,7 +6199,9 @@ test.each([
     };
     for (let index = 0; index < 200; index += 1)
       insertIntent(w, held, `held-${index}`);
-    // Newer than every one of them: the other rule's ordinary action.
+    // Newer than every one of them, by the ledger's own millisecond clock:
+    // the other rule's ordinary action.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     const ordinary = insertIntent(w, plain!, 'plain-late', plain!.ruleId);
     await w.previews.setEnabled('automation-steps', steps);
     await w.previews.setEnabled('github-automation-actions', true);
