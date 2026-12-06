@@ -66,7 +66,7 @@ import {
   ProjectPullRequestRollup,
   TaskPullRequestRollup,
 } from './TaskPullRequestRollup';
-import { selectTaskDispatch } from './taskDispatch';
+import { dispatchTarget } from './taskDispatch';
 import {
   TASK_TONE,
   type TaskStatusPresentation,
@@ -457,18 +457,21 @@ export function ProjectTasksSection({
     };
   }
 
+  /** Dispatch for a Task, or null: the one eligibility decision. */
+  function dispatchable(task: TaskRecord) {
+    return dispatchTarget(
+      task,
+      // The claim is read for the selected Task only; the server decides the rest.
+      task.id === selectedTaskId ? taskClaim : undefined,
+      dispatchTaskMutation.isPending || pendingTaskIds.has(task.id),
+    );
+  }
+
   async function dispatchSelectedTask() {
-    if (
-      !selectedTask?.agentId?.trim() ||
-      selectTaskDispatch({
-        task: selectedTask,
-        claim: taskClaim,
-        pending: dispatchTaskMutation.isPending,
-      }) !== null
-    )
-      return;
+    const target = selectedTask && dispatchable(selectedTask);
+    if (!target) return;
     const result = await dispatchTaskMutation.mutateAsync(
-      dispatchInput({ ...selectedTask, agentId: selectedTask.agentId }),
+      dispatchInput(target),
     );
     selectLocalTask(result.task.id);
     await invalidateTasks(result.task.id);
@@ -517,10 +520,17 @@ export function ProjectTasksSection({
               taskId,
               status: 'done',
             });
-          else if (task.agentId?.trim())
-            await dispatchTaskMutation.mutateAsync(
-              dispatchInput({ ...task, agentId: task.agentId }),
+          else {
+            // The pending mark above is this action's own; a second Dispatch
+            // is the only thing it must not count against itself.
+            const target = dispatchTarget(
+              task,
+              task.id === selectedTaskId ? taskClaim : undefined,
+              dispatchTaskMutation.isPending,
             );
+            if (target)
+              await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+          }
           await invalidateTasks(taskId);
         } catch (error) {
           toastStore.show(
@@ -642,7 +652,10 @@ export function ProjectTasksSection({
           {(starterId !== 'start-task' ||
             starterLaunchProblem === 'retry-state-corrupt') && (
             <Button
-              variant="primary"
+              // The starter's own Add task is the primary while its form is
+              // open; New Task is the way forward only when that record is
+              // unreadable.
+              variant={starterId === 'start-task' ? 'secondary' : 'primary'}
               onClick={() => requestTaskShaping({ projectSlug: slug })}
             >
               New Task
@@ -685,9 +698,9 @@ export function ProjectTasksSection({
             placeholder="What should the agent work on?"
             aria-label="Task title"
           />
-          <button
-            className="project-page__add-btn project-page__add-btn--primary"
+          <Button
             type="submit"
+            variant="primary"
             disabled={
               !title.trim() ||
               createTaskMutation.isPending ||
@@ -695,7 +708,7 @@ export function ProjectTasksSection({
             }
           >
             Add task
-          </button>
+          </Button>
         </form>
       )}
       {/*
@@ -1018,17 +1031,11 @@ export function ProjectTasksSection({
               : !showRecordDetails && !selectedProviderItem
           }
         >
-          {presentation === 'list' &&
-            showRecordDetails &&
-            !selectedProviderItem && (
-              <Button size="sm" onClick={() => setShowRecordDetails(false)}>
-                Close details
-              </Button>
-            )}
           <TaskDetailPane>
             {selectedProviderItem ? (
               <ProviderItemDetail
                 item={selectedProviderItem}
+                claimed={providerItemClaim?.state === 'claimed'}
                 claimActor={
                   providerItemClaim?.state === 'claimed'
                     ? (providerItemClaim.actor ?? undefined)
@@ -1055,6 +1062,11 @@ export function ProjectTasksSection({
                 links={links}
                 dispatchPending={dispatchTaskMutation.isPending}
                 onDispatch={dispatchSelectedTask}
+                onCloseDetails={
+                  presentation === 'list' && showRecordDetails
+                    ? () => setShowRecordDetails(false)
+                    : undefined
+                }
               />
             ) : (
               /* empty-state action: task selection list is adjacent */
