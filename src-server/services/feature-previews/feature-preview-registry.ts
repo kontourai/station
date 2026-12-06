@@ -107,6 +107,12 @@ export class FeaturePreviewRegistry {
         'Show open-question counts and open the Task Plan from the Inbox.',
     });
     this.rememberConsumer({
+      id: 'global-find',
+      label: 'Global find',
+      description:
+        'Search Tasks, messages and commands together from the header or a Project.',
+    });
+    this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description: 'Show member names and presence in shared Task rooms.',

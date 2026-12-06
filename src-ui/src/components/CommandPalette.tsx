@@ -98,7 +98,9 @@ export function WorkspaceSearchBoundary({
   query: string;
   onQueryChange: (query: string) => void;
   onClose: () => void;
-  onCommands: () => void;
+  onCommands?: () => void;
+  find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
+  projectId?: string;
 }) {
   const frame = (children: ReactNode) => (
     <Dialog
@@ -200,6 +202,8 @@ const SearchIcon = (
 export function CommandPalette() {
   const showSurfacePage = useShowSurfacePage();
   const [open, setOpen] = useState(false);
+  const [initialProject, setInitialProject] = useState<string>();
+  const [connectedSearch, setConnectedSearch] = useState(false);
   const [workspaceSearch, setWorkspaceSearch] = useState(false);
   const [messageSearch, setMessageSearch] = useState<LegacySearchData>();
   const [query, setQuery] = useState('');
@@ -561,15 +565,23 @@ export function CommandPalette() {
   // A pointer or touch opener passes itself as `detail.trigger`: a tapped
   // button is not focused on every touch platform, so `activeElement` alone
   // would miss it (#4694).
-  const openPalette = useCallback((event?: Event) => {
-    const trigger =
-      event instanceof CustomEvent &&
-      event.detail?.trigger instanceof HTMLElement
-        ? event.detail.trigger
-        : null;
-    returnFocusRef.current = captureReturnFocus(trigger);
-    setOpen(true);
-  }, []);
+  const openPalette = useCallback(
+    (event?: Event) => {
+      const trigger =
+        event instanceof CustomEvent &&
+        event.detail?.trigger instanceof HTMLElement
+          ? event.detail.trigger
+          : null;
+      const projectId =
+        event instanceof CustomEvent ? event.detail?.projectId : undefined;
+      if (projectId && !surfaceVisibilityFlags.has('global-find')) return;
+      if (projectId) event?.preventDefault();
+      setInitialProject(projectId);
+      returnFocusRef.current = captureReturnFocus(trigger);
+      setOpen(true);
+    },
+    [surfaceVisibilityFlags],
+  );
 
   useKeyboardShortcut(
     KERNEL_RESERVED_SHORTCUTS.commandPalette.id,
@@ -582,13 +594,17 @@ export function CommandPalette() {
   // Allow non-keyboard surfaces (e.g. the status bar) to open the palette.
   useEffect(() => {
     window.addEventListener('open-command-palette', openPalette);
-    return () =>
+    window.addEventListener('open-project-search', openPalette);
+    return () => {
+      window.removeEventListener('open-project-search', openPalette);
       window.removeEventListener('open-command-palette', openPalette);
+    };
   }, [openPalette]);
 
   const close = useCallback(() => {
     setOpen(false);
     setWorkspaceSearch(false);
+    setConnectedSearch(false);
     setQuery('');
     setActiveIndex(0);
     setPaneNotice(null);
@@ -1101,6 +1117,35 @@ export function CommandPalette() {
   );
 
   if (!open) return null;
+  if (surfaceVisibilityFlags.has('global-find') && !connectedSearch)
+    return (
+      <WorkspaceSearchBoundary
+        key={pluginCommandEffectRequestScope?.authorityKey}
+        query={query}
+        onQueryChange={setQuery}
+        onClose={close}
+        projectId={initialProject}
+        find={{
+          commands,
+          frecency,
+          runCommand,
+          projects,
+          selectedProject,
+          connectedSearch: () => setConnectedSearch(true),
+          notice: paneNotice
+            ? [
+                paneNotice.label,
+                paneNotice.stateLabel,
+                paneNotice.reasonLabel,
+                paneNotice.actionLabel,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : pluginCommandNotice || frecencyNotice,
+          settingsState: settingsCatalogLoadState,
+        }}
+      />
+    );
   if (workspaceSearch)
     return (
       <WorkspaceSearchBoundary
