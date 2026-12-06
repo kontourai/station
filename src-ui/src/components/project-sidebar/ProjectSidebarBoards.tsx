@@ -205,8 +205,6 @@ export function ProjectSidebarBoards({
   // Offline with nothing held is neither empty nor loading: one "Offline" row
   // that asks again when the connection returns.
   const online = useOnline();
-  const offlineNothingHeld = !online && !Array.isArray(boards);
-  useOnReconnect(() => void refetch(), offlineNothingHeld);
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -444,6 +442,11 @@ export function ProjectSidebarBoards({
   const visibleRows = rows.filter(
     (row) => !pendingUndo.has(boardUndoKey(row.slug)),
   );
+  // An empty list on screen is nothing held, whether it never loaded or the
+  // last answer was `[]`: offline, the section says "Offline", not the online
+  // hint, and asks again when the connection returns.
+  const offlineNothingHeld = !online && visibleRows.length === 0;
+  useOnReconnect(() => void refetch(), offlineNothingHeld);
 
   /**
    * Delete and Move to project are deferred behind Undo. The write runs when
@@ -581,11 +584,13 @@ export function ProjectSidebarBoards({
       {online && failure && visibleRows.length === 0 && (
         <ReadFailure
           thing="apps"
+          mark="glyph"
           failure={failure}
           onRetry={() => void refetch()}
         />
       )}
       {!collapsed &&
+        online &&
         Array.isArray(boards) &&
         !failure &&
         visibleRows.length === 0 && (
