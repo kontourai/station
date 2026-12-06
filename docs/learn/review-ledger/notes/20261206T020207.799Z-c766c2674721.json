@@ -1,0 +1,81 @@
+{
+  "revision": "b9f71774b227ea975dafa2fc493f7afaff550cd3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the claims against the changed sources (ProjectSidebarNav.tsx, color-theme-catalog.ts, chat.css, the task review CSS): the page names components and ownership, not fills, borders or shadows. The one mention of a native select (browser automation) is unrelated to the shared select look. No change needed.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/chat.css","src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx","src-ui/src/lib/color-theme-catalog.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/review/TaskReviewLayout.css"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Cites FilePreviewPane.tsx, which this lane did not edit; the change came with the base. The page has no claim about shared control looks, overlays or toasts. No change needed.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/FilePreviewPane.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"Cites notification-delivery.md, which this lane edited (toast actions: one visible link, the rest in the card's menu, an overflow row). The automations page does not describe toast actions. No change needed.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Edited in this lane: a chip in the composer's tool row is one line, the caption stays in the accessible name and is not drawn, and the chip is 28px (44px on touch). Checked the page's other claims against ComposerChoice.tsx and .css: unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/ComposerChoice.css","src-ui/src/components/ComposerChoice.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.css","src-ui/src/components/chat/QueuedMessages.css","src-ui/src/components/chat/TranscriptTurnRail.css","src-ui/src/components/chat/chat.css","src-ui/src/components/session/SessionModelPicker.css","src-ui/src/index.css"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Cites CustomizeLanding.tsx. The page describes connection indicators and toasts for failed checks, not the Customize banner words or links. No change needed.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the claims against the changed CSS: the page limits animation to transform, opacity, box-shadow and background-color for state feedback; this lane added no transition or animation, only static surface recipes. No change needed.","inputs":["docs/design/motion.md","src-ui/src/components/chat/QueuedMessages.css","src-ui/src/components/inbox-row/InboxRow.css","src-ui/src/components/notifications/NotificationHistory.css","src-ui/src/index.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Edited in this lane and checked against NotificationContainer.tsx: explicit actions, then navigation, then Troubleshoot; one visible link and the rest in the card's menu; two cards on a desktop and one on a phone; the rest wait behind one overflow row (n more, View all) with Dismiss all. The 44px touch target is measured through the menu button's hit area.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the claims against the changed CSS: the page's chevrons, tab strips and segmented choice are the dock regions' own controls, not the page tab strip, select look or overlay surface changed here. No change needed.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/BackgroundTasksSheet.css","src-ui/src/components/chat/chat.css","src-ui/src/index.css"]},
+
+    {"path":"docs/design/project-membership.md","note":"Cites MyAccessPanel.tsx and its CSS. This lane only added a compact heading variant for the profile menu; the page's claims are about roles and access, which are unchanged. No change needed.","inputs":["docs/design/project-membership.md","src-ui/src/components/profile/MyAccessPanel.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Cites index.css only through shared styles. The page's claims are about replay and effect sites, with no presentation claim. No change needed.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Cites AppearancePage.tsx, CustomizeNav.tsx and index.css. The page describes tiers, captions and the shared callout; the callout is still the shared one. No claim about tab fills, select looks or overlay surfaces. No change needed.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css","src-ui/src/pages/AppearancePage.tsx","src-ui/src/views/customize/CustomizeNav.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Cites ProjectSidebar.test.tsx. The page's row menu and chevrons are unchanged; a collapsed project row is no longer filled unless it is the current page, which the page does not state either way. No change needed.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Cites theming.md, which this lane edited. The page does not restate the overlay or select rules. No change needed.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Cites CustomizeLanding.tsx. The page describes skeletons, not banner words or links. No change needed.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Cites chat.css and TaskWorkspaceView.css, restyled for the overlay recipe. The page describes connection ownership and one reconnect toast; no presentation claim changed. No change needed.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat/chat.css","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Cites TaskRoomComposer.css. The page describes request flow, not the composer's colours. No change needed.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/workspace-panes/TaskRoomComposer.css"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Cites ProviderConnectionForm.tsx, MyAccessPanel and CustomizeLanding.tsx. The server-address field is now marked invalid only once the person has reached it, and the explanatory message stays visible; the page does not describe either. No change needed.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/profile/MyAccessPanel.css","src-ui/src/components/profile/MyAccessPanel.tsx","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Edited in this lane: the new callout-action finding (one link per callout action, never a filled button or a second control) and the baseline rule that it may only fall. Checked against scripts/component-style-hygiene.mjs and its baseline.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Cites Updates.css only through shared styles. The page covers the desktop build and its overlay config, with no presentation claim. No change needed.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/updates/Updates.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Cites index.css and page-layout.css (tabs now draw an underline). The page does not describe tab looks. No change needed.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md, which this lane edited (the Customize banner now offers one link). This page has no claim about that banner. No change needed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Cites UsageStatsPanel.css, whose drill-down dialog now takes the overlay recipe. The page's claims are about monitoring data and toast dropping on resync; unchanged.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageStatsPanel.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the claims against the changed CSS and the toast code: transient toasts still dismiss with a sideways swipe; the 44px touch floor is held by the same tokens. The page names no tab fill, select look or toast layout that changed. No change needed.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/ComposerChoice.css","src-ui/src/components/ComposerChoice.tsx","src-ui/src/components/CreatePlusButton.css","src-ui/src/components/chat/TranscriptTurnRail.css","src-ui/src/components/chat/chat.css","src-ui/src/components/control-surfaces.css","src-ui/src/components/project-sidebar/ProjectSidebar.css","src-ui/src/index.css","src-ui/src/tokens.css","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Cites ProviderConnectionForm.tsx and CustomizeLanding.tsx. The page describes how an agent configures itself, not field validity marks or banner links. No change needed.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Cites dialog and page CSS restyled onto the overlay recipe. The page describes starter work, with no presentation claim. No change needed.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/index.css","src-ui/src/pages/NotificationsPage.css","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Edited in this lane: one overlay surface for a menu, popover, dialog, sheet or toast (--st-overlay, --st-line, --st-radius-card, --st-elev-2, with feature skins limited to size and layout), the underline tab, the one select look and the picker chip, one toast link action, and the callout-action rule. Checked against index.css, page-layout.css and the computed-style test that scans every dialog panel class.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/editor-controls.css","src-ui/src/index.css","src-ui/src/lib/color-theme-catalog.ts","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Edited in this lane: the lint table row for lint:component-style now names the callout-action finding (a callout offers one link, never a filled button or a second control). Checked against scripts/component-style-hygiene.mjs and the other copy rules on the page, including the toast and boot-wait words, which this change does not alter.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The page states that its captures were taken before the visual refresh and keeps their evidence limits. This lane changes styling only, so the walkthrough steps and their words are unchanged. No change needed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/index.css","src-ui/src/pages/NotificationsPage.css","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/page-layout.css","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Cites responsive-action-surfaces.txt, index.css and tokens.css by the shared pattern list. The page has no claim about presentation. No change needed.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the select claim: Field and Select own the chevron and the select keeps native keyboard and mobile behaviour. The new global select look draws a chevron for a bare select as well and hands the control back to the system under forced colours; the page's rule not to add a bare select with separate caret rules still holds. No change needed.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cites index.css, page-layout.css and ProviderConnectionForm.tsx. The page describes smoke runs, with no presentation claim. No change needed.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css","src-ui/src/views/page-layout.css","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Cites shared CSS only. The acceptance steps describe collaboration behaviour, which is unchanged. No change needed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited in this lane: a desktop shows two notifications at a time and a phone one; the rest wait behind one row, {n} more . View all, with Dismiss all. Checked against NotificationContainer.tsx. The other steps, including the automation form and the Customize banner, were read against the changed dialogs and are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/chat/chat.css","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/index.css","src-ui/src/pages/NotificationsPage.css","src-ui/src/views/ScheduleView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/settings.md","note":"Cites ProjectSettingsView.css, restyled onto the overlay recipe. The page lists settings and where they live, not their look. No change needed.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Cites index.css and page-layout.css. The README describes a knowledge library example, with no presentation claim. No change needed.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Cites CustomizeLanding.tsx and ProviderConnectionForm.tsx. The README describes the example agent, not banner links or field marks. No change needed.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Cites index.css only through shared styles. The page covers desktop icon generation, with no UI claim. No change needed.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Cites ui-copy.md, which this lane edited. This file was not edited (it stays at its size limit); its rule to reuse choice-trigger and choice-caret for compact pickers and to let ResponsiveDialogSurface supply behaviour still holds.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]}
+  ]
+}
