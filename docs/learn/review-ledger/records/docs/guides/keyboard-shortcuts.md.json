@@ -30,7 +30,15 @@
 
     "src-ui/src/__tests__/inbox-dismissal.test.tsx",
 
-    "src-ui/src/__tests__/shortcuts-cheatsheet-layout.browser.test.tsx"
+    "src-ui/src/__tests__/shortcuts-cheatsheet-layout.browser.test.tsx",
+
+    "src-ui/src/components/CommandPalette.tsx",
+
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
+
+    "src-ui/src/views/project-page/ProjectSearch.tsx"
   ],
 
   "checks": [
