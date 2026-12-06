@@ -6935,6 +6935,11 @@ answer is refused with 404 `automation_not_found` (no such run) or
 answer), `not-waiting`, `taken-over`, `already-answered`, `expired` or
 `unavailable`. A refused answer changes nothing. A repeat of the recorded
 choice for the same wait, while it is still being applied, succeeds. A
+recorded `continue` does not promise the next step. The run ends instead,
+with the reason on its intent (`step_posture_changed`,
+`step_grants_changed`, `step_session_ended`, `step_budget_exhausted` or
+`step_wait_ceiling`), when the step cannot be shown to run in the same
+Session under what the first step ran under. A
 stepped run that was not started because too many are open reads
 `suppressed · step-wait-limit` in `GET /automations/deliveries` and
 `startFailure: step-wait-limit` on its episode. See

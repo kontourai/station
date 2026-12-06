@@ -9,8 +9,10 @@ An automation rule can run in steps and wait for a person between them
 action gains optional `steps` (`AutomationStep`, `AutomationStepChoice`);
 `AutomationActionIntent.state` adds `waiting`, with `stepIndex`, `wait`
 (`AutomationStepWait`, whose opaque `id` names the question in every
-answer), `stepAnswers`, a write-once `firstTurnId` and a write-once
-`posture` (`AutomationRunPosture`); a Task read's `automation` gains `steps`
+answer), `stepAnswers`, a write-once `firstTurnId`, a write-once `posture`
+(`AutomationRunPosture`: the approval mode and confinement the engine was
+actually run under at the first turn) and `slotReleasedAt` (set when a run
+with an unknown outcome stops holding an execution slot); a Task read's `automation` gains `steps`
 (`AutomationTaskStepsProjection`) with the open question, its `waitId` and
 every recorded answer. `AUTOMATION_OPERATOR_SURFACE` adds `answer-step`
 (`POST /automations/runs/:target/answer` with `{ waitId, choiceId }`), which

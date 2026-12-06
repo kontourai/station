@@ -2382,7 +2382,10 @@ One caller never takes a child: a stepped automation's turns ask the
 resolver for `sameSessionOnly`. Wherever one of the reasons above would
 reserve or start a child, the resolver refuses instead
 ([`ConversationSameSessionRequiredError`](../../src-server/services/orchestration/conversation-same-session.ts)),
-before it reserves, retires or starts anything
+before it reserves, retires or starts anything. Such a turn also names the
+Session it belongs to (`expectedInboxSessionId`), so the resolver refuses it
+as well once the conversation's current Session is another one, including a
+child that has already started
 ([steps](../design/automations.md#steps)).
 
 The conversation-open read reports that decision for the next ordinary turn

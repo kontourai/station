@@ -313,14 +313,24 @@ does the same; the run id, the question's wait id and the choice ids are
 - All steps run in the same Task and chat, under the rule's one budget and
   approval setting. Waiting for your answer does not use the time budget.
 - Only your answer starts the next step. The agent cannot answer for you.
-- A question nobody answers in 7 days stops the run.
+- A run waits at one question for at most 7 days, counted from when the
+  question appeared. If you answer **continue** while every automation slot
+  is busy, the step starts when one is free, and the 7 days keep counting.
 - Sending your own message in the Task's chat while it waits stops the run:
   the chat is yours from then on.
-- Changing the chat's approval setting while it waits stops the run when you
-  answer **continue**: a step never runs under a different setting than the
-  run started with. The Task says so.
-- If the chat's Session ended while it waited, the next step is not sent and
-  the run stops. Station does not start a new Session for a step.
+- A step never runs under a different approval setting than the first step
+  did. If the setting is different when the next step would start, the run
+  stops and the chat says so. That happens when you change the chat's
+  approval setting while it waits, and when the rule uses the Agent's own
+  approval settings (`connection-default`) and you change the Agent's or the
+  Station's default meanwhile. Station does not switch the setting back.
+- **Allow for this session** on a request from a run in steps allows that
+  one request. Later steps ask again. If the chat still holds a session-wide
+  permission when the next step would start, the run stops instead of using
+  it.
+- If the chat's Session ended or was replaced while it waited, the next step
+  is not sent and the run stops. Station does not send a step to any other
+  Session.
 - One rule can have 5 runs in steps open at once, and the Station 20. A run
   past that does not start; **Settings → Automations** says so on its
   episode, and you can retry it after answering or ending one.
