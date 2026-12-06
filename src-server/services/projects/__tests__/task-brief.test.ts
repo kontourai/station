@@ -453,8 +453,12 @@ describe('buildTaskBrief', () => {
           record('decision', longKey('older'), `older ${'x'.repeat(994)}`, {
             author: person,
           }),
-          record('decision', longKey('newest'), `newest ${'y'.repeat(993)}`, {
+          record('question', longKey('newest'), 'q'.repeat(1000), {
             author: person,
+            action: 'answer',
+            state: 'answered',
+            keepInBrief: true,
+            answer: `newest ${'y'.repeat(993)}`,
           }),
         ],
         sessions: Array.from({ length: 8 }, (_, i) =>

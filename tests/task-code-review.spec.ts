@@ -407,6 +407,7 @@ test('controlled review transport loss never automatically starts another review
     baseSha: f.view.workspace.baseSha,
     headSha: f.view.workspace.headSha,
     freshness: 'different-revision',
+    requirementsFreshness: 'changed',
     reviewers: [{ name: 'Independent reviewer', status: 'failed' }],
   };
   await f.panel
@@ -418,7 +419,26 @@ test('controlled review transport loss never automatically starts another review
   await expect(
     f.panel.getByText('Reviewer execution did not complete.', { exact: true }),
   ).toBeVisible();
+  await expect(
+    f.panel.getByText(
+      'Task requirements changed after this review was requested.',
+      { exact: false },
+    ),
+  ).toBeVisible();
   await capture(page, info, f.task.id, 'pass-2-review');
+  view.requests[0] = { ...view.requests[0], freshness: 'same-revision' };
+  await f.panel
+    .getByRole('button', { name: 'Refresh code review', exact: true })
+    .click();
+  await expect(
+    f.panel.getByText('Same committed revision', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    f.panel.getByText(
+      'Task requirements changed after this review was requested.',
+      { exact: false },
+    ),
+  ).toBeVisible();
   expect(submissions).toBe(2);
   view.requests = [];
   view.requestsUnavailable = true;

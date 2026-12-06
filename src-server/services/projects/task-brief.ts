@@ -575,6 +575,8 @@ function renderSummary(
 
 /** A record: Station's line (key and author), then its text, quoted. */
 function recordLine(record: TaskMemoryRecord): string {
+  if (record.state === 'answered' && record.keepInBrief)
+    return `- \`${record.key}\` (answered by ${authorWords(record.author)}):\nQuestion:\n${quotedLine(record.text, 180)}\nAnswer:\n${quotedLine(record.answer ?? '', RECORD_LINE_MAX)}`;
   const by =
     record.kind === 'question'
       ? `asked by ${authorWords(record.author)}`
@@ -830,7 +832,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   // 1. The Task and its observed work item.
   const head = [
     `# Station Task brief (${TASK_BRIEF_VERSION}, digest ${digest.slice(0, 16)})`,
-    'Context Station attached for this Session, built from the Task as it stood when this brief was made (at dispatch, or by a `get_task_brief` call). It does not update itself; call `get_task_brief` for the current state.',
+    'Context Station attached for this Session, built from the Task as it stood when this brief was made (at dispatch, on handoff, or by a `get_task_brief` call). It does not update itself; call `get_task_brief` for the current state.',
     '',
     `Task id: ${task.id}`,
     `Task document revision: ${documentRevision ?? `unavailable (${cut(oneLine(input.document.kind === 'unavailable' ? input.document.reason : ''), 160)})`}`,
@@ -902,7 +904,9 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
     dead_end: [],
   };
   for (const record of memory?.records ?? []) {
-    if (record.state === 'answered') omitted.answeredQuestions += 1;
+    if (record.state === 'answered' && record.keepInBrief)
+      standing.decision.push(record);
+    else if (record.state === 'answered') omitted.answeredQuestions += 1;
     else if (record.state === 'retired') omitted.retiredRecords += 1;
     else if (record.importance === 'on_topic')
       omitted.onTopic[record.kind] += 1;
@@ -911,7 +915,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   const queues = Object.fromEntries(
     RECORD_SECTIONS.map(({ kind }) => [
       kind,
-      [...standing[kind]]
+      standing[kind]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(recordLine),
     ]),
@@ -994,9 +998,17 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   );
   const budget = Math.max(0, budgetFor() - block(followUps).length);
 
-  const fitted = fitRecords(queues, budget, newest?.kind);
-  for (const { kind } of RECORD_SECTIONS)
-    omitted.standing[kind] = queues[kind].length - fitted.kept[kind].length;
+  const fitted = fitRecords(
+    queues,
+    budget,
+    newest?.keepInBrief ? 'decision' : newest?.kind,
+  );
+  for (const { kind } of RECORD_SECTIONS) {
+    for (const record of standing[kind].slice(fitted.kept[kind].length)) {
+      if (record.state === 'answered') omitted.answeredQuestions += 1;
+      else omitted.standing[kind] += 1;
+    }
+  }
   let sessionBudget = fitted.remaining;
   const shownSessions: string[] = [];
   for (const line of sessionLines) {

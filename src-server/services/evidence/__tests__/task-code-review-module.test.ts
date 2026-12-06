@@ -293,6 +293,8 @@ describe('Task code review producer and consumer', () => {
 
   it('keeps an exact Task review through retries and distinguishes moved HEAD from dirty files', async () => {
     const f = await fixture();
+    let plan = 'Verify 1,000 rows';
+    f.scope.readRequirements = async () => ({ plan, records: [] });
     const before = await f.module.read(f.scope);
     expect(before.workspace).toMatchObject({
       state: 'available',
@@ -309,9 +311,17 @@ describe('Task code review producer and consumer', () => {
       {
         requestId: f.request.requestId,
         freshness: 'same-revision',
+        requirementsFreshness: 'unchanged',
         findings: [],
       },
     ]);
+    plan = 'Verify 10,001 rows';
+    await f.module.run(f.scope, f.request);
+    expect((await f.module.read(f.scope)).requests[0]).toMatchObject({
+      freshness: 'same-revision',
+      requirementsFreshness: 'changed',
+    });
+    expect(f.execute).toHaveBeenCalledTimes(1);
     await writeFile(join(f.root, 'work.txt'), 'uncommitted\n');
     const dirty = await f.module.read(f.scope);
     expect(dirty.workspace.dirty).toBe(true);

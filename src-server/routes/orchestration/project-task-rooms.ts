@@ -307,6 +307,7 @@ const batchSchema = z
 export function createProjectTaskRoomRoutes(
   runtime: ProjectTaskRoomRuntime,
   work?: {
+    keepAnswersInBrief?: () => boolean;
     listAgentRequests(
       taskId: string,
       request: Request,
@@ -585,9 +586,24 @@ export function createProjectTaskRoomRoutes(
   );
   app.post(
     '/:taskId/room/memory/records',
-    validate(taskRecordWriteSchema),
+    validate(
+      taskRecordWriteSchema.extend({ keepInBrief: z.literal(true).optional() }),
+    ),
     async (c) => {
       const body = getBody(c);
+      if (body.keepInBrief && !work?.keepAnswersInBrief?.())
+        return c.json(
+          {
+            success: false,
+            code: 'feature_preview_disabled',
+            previewId: 'task-answer-handoff',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+            error:
+              'Enable Task answer handoff in Settings → Advanced → Feature previews.',
+          },
+          404,
+        );
       const outcome = taskRecordResponse(
         await runtime.writeTaskRecordForPerson({
           taskId: param(c, 'taskId'),

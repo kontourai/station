@@ -252,6 +252,32 @@ export function TaskCodeReviewPanel({
         }
         checkedAt={query.dataUpdatedAt}
       />
+      {Boolean(view.workspace.writers?.length) && (
+        <div>
+          <p>
+            Active chats working in this folder (up to five). Coordinate edits
+            in these chats or wait for their work to finish.
+          </p>
+          <ul>
+            {view.workspace.writers?.map((writer) => (
+              <li key={writer.conversationId}>
+                <Button
+                  onClick={() =>
+                    navigate('/', { chat: writer.conversationId, dock: 'open' })
+                  }
+                >
+                  {writer.title}
+                  {view.workspace.writers?.some(
+                    (other) =>
+                      other.conversationId !== writer.conversationId &&
+                      other.title === writer.title,
+                  ) && ` · ${writer.conversationId.slice(-8)}`}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {view.workspace.dirty && (
         <p className="task-code-review__note">
           Uncommitted changes are outside this review.
@@ -457,6 +483,15 @@ function ReviewEntry({ entry }: { entry: TaskCodeReviewEntry }) {
           ? freshnessLabels[entry.freshness]
           : 'Review evidence pending'}
       </p>
+      {entry.requirementsFreshness === 'changed' && (
+        <p role="status">
+          Task requirements changed after this review was requested. Check the
+          current requirements before accepting the result.
+        </p>
+      )}
+      {(entry.requirementsFreshness ?? 'unavailable') === 'unavailable' && (
+        <p>Task requirements could not be compared with this review.</p>
+      )}
       {incomplete && (
         <p className="task-code-review__note">
           Reviewer execution did not complete.

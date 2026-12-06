@@ -185,13 +185,12 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       () => new Promise<void>((resolve) => server.close(() => resolve())),
     );
     const port = await listening;
+    const enabledPreviews = new Set(['pull-request-agent-feedback']);
     const context = deepStub({
-      // Only pull request agent feedback's preview is on; every other
-      // binding reads off, as on a fresh Station.
       featurePreviews: {
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            definition.id === 'pull-request-agent-feedback'
+            enabledPreviews.has(definition.id)
               ? branches.enabled()
               : branches.disabled(),
         }),
@@ -447,6 +446,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       orchestration,
       taskGraph,
       asOperator,
+      enabledPreviews,
       connect,
       dispatchedTask,
       documentText,
@@ -753,14 +753,33 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       text: 'CLI too?',
     });
     expect((await listed())?.openQuestionCount).toBe(1);
+    const keptAnswer = {
+      kind: 'question',
+      key: 'scope',
+      action: 'answer',
+      text: 'No.',
+      keepInBrief: true,
+    };
+    const refused = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      keptAnswer,
+    );
+    expect(refused.json).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'task-answer-handoff',
+    });
+    expect((await listed())?.openQuestionCount).toBe(1);
+    e.enabledPreviews.add('task-answer-handoff');
     // A person answers from the Task workspace.
     const answered = await e.asOperator(
       'POST',
       `/api/tasks/${taskId}/room/memory/records`,
-      { kind: 'question', key: 'scope', action: 'answer', text: 'No.' },
+      keptAnswer,
     );
     expect(answered.status, JSON.stringify(answered.json)).toBe(200);
     expect(answered.json.data).toMatchObject({
+      keepInBrief: true,
       state: 'answered',
       author: { kind: 'person', principalId: LOCAL_OPERATOR_PRINCIPAL_ID },
     });

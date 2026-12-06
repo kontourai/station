@@ -241,11 +241,17 @@ repeated summary attempts on the turn's critical path.
 
 Supervision wakes the person's coordinator, so it also needs the
 `coordinator-session` preview. Opted-in Task supervision retains the Task
-incarnation, coordinator identity, checkpoint and known wait state.
+incarnation, coordinator identity, checkpoint and known wait state. If no
+coordinator is designated, open **Work chats**, choose a chat, and select
+**Make this Houston** from its **More** menu. Return to Task Overview to set
+the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
 prove unfinished work. Approval, capacity, quota
 and indeterminate delivery remain waits, not invitations to launch duplicates.
 The existing durable inbox places eligible work under the original request key.
+For an uncertain wake, **Check original delivery** reads the receipt and
+**Open original chat** opens the conversation that received the request.
+Neither action sends another wake.
 
 Task-question versions are also a durable wake outbox. A restart between the
 question commit and inbox submission can recover the original version and key.

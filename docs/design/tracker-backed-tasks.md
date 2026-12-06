@@ -243,7 +243,7 @@ order:
    re-read at dispatch, the [tracker follow-ups](#tracker-follow-ups)
    recorded so far (when any were), and the Task document as written;
 2. the Task summary, in full, with its revision and author;
-3. standing decisions;
+3. standing decisions and answers a person chose to keep in future briefs;
 4. open questions, each with who asked;
 5. recent dead ends;
 6. a compact line per Session of the Task, from the same facts
@@ -255,8 +255,15 @@ order:
 7. what was left out, each line naming the call that fetches it;
 
 followed by the rules and, for a Task with a tracker item, the tracker
-guidance. `on_topic` records, answered questions and retired records appear
-only as counts.
+guidance. With the **Task answer handoff** preview enabled, a person can
+select **Include this answer in new Task sessions** when answering a question.
+The question and answer then compete for space alongside standing decisions.
+With the preview on, a Task conversation switching engines reads the current
+brief for its new session’s first turn. An explicit Task-context refresh uses
+its own retained snapshot. The optional Task room message attachment contains
+the Task document.
+Other answered questions, retired records and ordinary `on_topic` records
+appear as counts. The full record remains available through `all_records`.
 
 **Quoted data.** Everything that agents, people or a public tracker wrote is
 rendered as quoted lines, each prefixed `> `, under a line that says who

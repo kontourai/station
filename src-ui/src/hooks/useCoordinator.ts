@@ -101,7 +101,13 @@ export function useCoordinator() {
                 ? { delivery: query.data.delivery }
                 : {}),
             };
-  const settle = () => client.invalidateQueries({ queryKey: key });
+  const settle = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: key }),
+      client.invalidateQueries({
+        queryKey: ['project-supervision', scope?.apiBase, scope?.authorityKey],
+      }),
+    ]);
   const designate = useMutation({
     mutationFn: async (input: {
       conversationId: string;

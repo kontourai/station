@@ -119,6 +119,7 @@ interface ReviewExecutionContext extends ReviewWriteGuard {
   tenantExecutionContext?: import('@kontourai/station-contracts/tenancy').TenantExecutionContext;
   /** Server-derived association retained with submission admission, never receipt claims. */
   taskBinding?: ReviewTaskBinding;
+  requirementsDigest?: string;
   includeTaskReviews?: boolean;
 }
 
@@ -173,6 +174,7 @@ export interface ReviewSubmissionStore {
     request: IndependentReviewRequest;
     startedAt: string;
     taskBinding?: ReviewTaskBinding;
+    requirementsDigest?: string;
     assertCurrent?: () => void;
   }): Promise<ReviewSubmissionAdmission>;
   invoking(input: {
@@ -354,7 +356,12 @@ export class ReviewEvidenceModule {
     const admission = await this.#submissions.begin({
       request,
       startedAt,
-      ...(context.taskBinding ? { taskBinding: context.taskBinding } : {}),
+      ...(context.taskBinding
+        ? {
+            taskBinding: context.taskBinding,
+            requirementsDigest: context.requirementsDigest,
+          }
+        : {}),
       ...(context.assertCurrent
         ? { assertCurrent: context.assertCurrent }
         : {}),

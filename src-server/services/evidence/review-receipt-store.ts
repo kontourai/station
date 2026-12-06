@@ -48,6 +48,7 @@ type RootIdentity = ReviewStorageIdentity;
 interface StoredSubmission {
   schemaVersion: 1 | 2;
   taskBinding?: ReviewTaskBinding;
+  requirementsDigest?: string;
   requestId: string;
   projectSlug: string;
   requestSha256: string;
@@ -305,6 +306,7 @@ export class FileReviewReceiptStore
     request: IndependentReviewRequest;
     startedAt: string;
     taskBinding?: ReviewTaskBinding;
+    requirementsDigest?: string;
     assertCurrent?: () => void;
   }): Promise<ReviewSubmissionAdmission> {
     const projectSlug = input.request.target.projectSlug;
@@ -363,7 +365,12 @@ export class FileReviewReceiptStore
         }
         const record: StoredSubmission = {
           schemaVersion: input.taskBinding ? 2 : 1,
-          ...(input.taskBinding ? { taskBinding: input.taskBinding } : {}),
+          ...(input.taskBinding
+            ? {
+                taskBinding: input.taskBinding,
+                requirementsDigest: input.requirementsDigest,
+              }
+            : {}),
           requestId: input.request.requestId,
           projectSlug,
           requestSha256,
@@ -403,10 +410,13 @@ export class FileReviewReceiptStore
     );
   }
 
-  async taskRequestIds(
+  async listTaskRequests(
     projectSlug: string,
     binding: ReviewTaskBinding,
-  ): Promise<{ requestIds: string[]; omitted: number }> {
+  ): Promise<{
+    requests: { requestId: string; requirementsDigest?: string }[];
+    omitted: number;
+  }> {
     return this.#withProjectLock(
       projectSlug,
       async (root) => {
@@ -445,7 +455,12 @@ export class FileReviewReceiptStore
             a.requestId.localeCompare(b.requestId),
         );
         return {
-          requestIds: records.slice(0, 20).map((record) => record.requestId),
+          requests: records
+            .slice(0, 20)
+            .map(({ requestId, requirementsDigest }) => ({
+              requestId,
+              requirementsDigest,
+            })),
           omitted: Math.max(0, records.length - 20),
         };
       },
@@ -1038,9 +1053,14 @@ function parseStoredSubmission(
     'failureReason',
     'unavailableLenses',
     'taskBinding',
+    'requirementsDigest',
   ];
   if (
     Object.keys(input).some((key) => !allowed.includes(key)) ||
+    (input.requirementsDigest !== undefined &&
+      (input.schemaVersion !== 2 ||
+        typeof input.requirementsDigest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(input.requirementsDigest))) ||
     (input.schemaVersion !== 1 && input.schemaVersion !== 2) ||
     (input.schemaVersion === 2
       ? !validTaskBinding(input.taskBinding)

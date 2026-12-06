@@ -250,7 +250,7 @@ function composeTaskQuestionWakeText(record: TaskMemoryRecord): string {
       ...quotedRecordText(record.text),
       'Answer:',
       ...quotedRecordText(record.answer ?? ''),
-      'It is recorded in Task memory; get_task_brief shows it.',
+      'The full answer is in Task memory. Call get_task_brief with include: "all_records" to read it again.',
     ].join('\n');
   return [
     wakeHeader(record, 'opened'),

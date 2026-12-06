@@ -44,6 +44,9 @@ export interface ProjectSupervisionObservation {
   nextEligibleAt?: number;
   uncertainEffect: boolean;
 }
+export const projectSupervisionWakeKey = (wakeId: string) =>
+  `project-supervision:${wakeId}`;
+
 export interface ProjectSupervisionWake {
   id: string;
   intentKey: string;

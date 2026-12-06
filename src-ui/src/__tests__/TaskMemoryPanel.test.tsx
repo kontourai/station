@@ -37,6 +37,9 @@ import { createSqliteTaskMemoryStore } from '../../../src-server/services/orches
 import { navigationStore } from '../contexts/navigation-store';
 import { TaskMemoryPanel } from '../views/task-workspace/TaskMemoryPanel';
 
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(['task-answer-handoff']),
+}));
 const updateParams = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ updateParams, navigate: vi.fn() }),
@@ -317,10 +320,21 @@ describe('Task memory panel', () => {
     fireEvent.change(within(open).getByRole('textbox'), {
       target: { value: 'No.' },
     });
+    fireEvent.click(
+      within(open).getByRole('checkbox', {
+        name: 'Include this answer in new Task sessions',
+      }),
+    );
     fireEvent.click(within(open).getByRole('button', { name: 'Send answer' }));
     await waitFor(() => expect(store.listOpenQuestions(TASK)).toEqual([]));
     expect(store.listRecords(TASK)).toMatchObject([
-      { key: 'scope', state: 'answered', answer: 'No.', author: PERSON },
+      {
+        key: 'scope',
+        state: 'answered',
+        answer: 'No.',
+        author: PERSON,
+        keepInBrief: true,
+      },
     ]);
     await within(panel).findByText('Nothing is waiting on a person');
     expect(within(panel).getByText('Answer: No.')).toBeTruthy();

@@ -111,6 +111,7 @@ export interface TaskMemoryRecord {
   readonly text: string;
   /** The answer, present exactly when `state` is `answered`. */
   readonly answer?: string;
+  readonly keepInBrief?: true;
   /** Why it was retired, present exactly when `action` is `retire`. */
   readonly reason?: string;
   /** Who wrote THIS version: for an open question, who asked it. */
@@ -128,6 +129,8 @@ export interface TaskRecordWrite {
   readonly text?: string;
   /** Only with `set`; defaults to the key's previous importance, else the kind's default. */
   readonly importance?: TaskRecordImportance;
+  /** Keep this answer with the standing decisions in future Task briefs. */
+  readonly keepInBrief?: true;
   /** Required for `retire`. */
   readonly reason?: string;
 }
@@ -240,7 +243,7 @@ export type TaskMemoryRefusal =
   /** A field the action does not take was sent; nothing is ignored silently. */
   | {
       readonly kind: 'field-not-allowed';
-      readonly field: 'text' | 'importance' | 'reason';
+      readonly field: 'text' | 'importance' | 'reason' | 'keepInBrief';
       readonly action: TaskRecordAction;
     }
   | { readonly kind: 'answer-not-a-question' }
@@ -316,6 +319,11 @@ export function checkTaskRecordWrite(write: TaskRecordWrite):
     !isOneOf(TASK_RECORD_IMPORTANCES, write.importance)
   )
     return refuse({ kind: 'importance-invalid' });
+  if (
+    write.keepInBrief !== undefined &&
+    (action !== 'answer' || write.keepInBrief !== true)
+  )
+    return refuse({ kind: 'field-not-allowed', field: 'keepInBrief', action });
   if (action !== 'set' && write.importance !== undefined)
     return refuse({ kind: 'field-not-allowed', field: 'importance', action });
   if (action !== 'retire' && write.reason !== undefined)

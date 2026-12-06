@@ -163,6 +163,7 @@ export function composeContextEfficiencyRuntime(
     questionWake(): TaskQuestionWake | undefined;
     taskRequestMayRead(request: Request, taskId: string): boolean;
     taskBrief(sessionId: string): Promise<TaskBriefForSession>;
+    keepAnswersInBrief?: () => boolean;
     sessionTaskAccess(
       sessionId: string,
     ): Promise<
@@ -267,6 +268,18 @@ export function composeContextEfficiencyRuntime(
     ]);
     return { task: current, brief: read.brief, revision };
   };
+  if (options.keepAnswersInBrief) {
+    const enabled = options.keepAnswersInBrief;
+    service.bindTaskHandoffBriefReader(async (sessionId) => {
+      if (!enabled()) return undefined;
+      const state = await taskState(sessionId);
+      if (!state)
+        throw new Error(
+          'Current Task context is unavailable for this handoff.',
+        );
+      return state.brief;
+    });
+  }
   service.bindRetainedTaskStateVerifier(async (sessionId, seed) => {
     const current = await taskState(sessionId);
     if (

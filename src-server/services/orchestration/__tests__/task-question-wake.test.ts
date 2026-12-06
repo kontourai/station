@@ -13,6 +13,7 @@
  * new process birth.
  */
 import { join } from 'node:path';
+import { projectSupervisionWakeKey } from '@kontourai/station-contracts/project-supervision';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
@@ -30,7 +31,6 @@ import { OrchestrationService } from '../orchestration-service.js';
 import {
   ProjectSupervision,
   type ProjectSupervisionObservation,
-  projectSupervisionWakeKey,
 } from '../project-supervision.js';
 import { ProjectTaskRoomRuntime } from '../project-task-room-runtime.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../session-lifecycle-service.js';

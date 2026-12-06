@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type { IndependentReviewRequestStatus } from '@kontourai/station-contracts/review-evidence';
@@ -5,6 +6,7 @@ import {
   type TaskRecord,
   taskWorkingDirectory,
 } from '@kontourai/station-contracts/task-graph';
+import type { TaskMemoryRecord } from '@kontourai/station-contracts/task-memory';
 import type {
   TaskCodeReviewEntry,
   TaskCodeReviewRequest,
@@ -29,6 +31,12 @@ export interface TaskCodeReviewScope {
   owner: SessionOwnerStamp;
   assertCurrent(): void;
   assertMayExecute(): void;
+  readWriters?(
+    path: string,
+  ): Promise<NonNullable<TaskCodeReviewWorkspace['writers']>>;
+  readRequirements?(): Promise<
+    { plan: string; records: readonly TaskMemoryRecord[] } | undefined
+  >;
 }
 
 export class TaskCodeReviewError extends Error {
@@ -52,7 +60,7 @@ export class TaskCodeReviewModule {
       reviews: Pick<ReviewEvidenceModule, 'run' | 'status'>;
       submissions: Pick<
         FileReviewReceiptStore,
-        'taskRequestIds' | 'hasTaskRequest'
+        'listTaskRequests' | 'hasTaskRequest'
       >;
       reviewers(
         project: ProjectConfig,
@@ -72,6 +80,39 @@ export class TaskCodeReviewModule {
     };
   }
 
+  private async requirementsDigest(
+    scope: TaskCodeReviewScope,
+  ): Promise<string | undefined> {
+    const sources = await scope.readRequirements?.().catch((error: unknown) => {
+      this.deps.reportError(error);
+      return undefined;
+    });
+    scope.assertCurrent();
+    if (!sources) return undefined;
+    const decisions = sources.records
+      .filter((record) =>
+        record.state === 'answered'
+          ? record.keepInBrief
+          : record.kind === 'decision' &&
+            record.state === 'active' &&
+            record.importance === 'standing',
+      )
+      .map(({ kind, key, text, answer }) =>
+        JSON.stringify([kind, key, text, answer ?? null]),
+      )
+      .sort();
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          scope.task.title,
+          scope.task.description ?? '',
+          sources.plan,
+          decisions,
+        ]),
+      )
+      .digest('hex');
+  }
+
   async read(scope: TaskCodeReviewScope): Promise<TaskCodeReviewView> {
     scope.assertCurrent();
     const workspace = await this.workspace(scope);
@@ -83,12 +124,15 @@ export class TaskCodeReviewModule {
     let omittedRequests = 0;
     const requests: TaskCodeReviewEntry[] = [];
     try {
-      const ids = await this.deps.submissions.taskRequestIds(
+      const ids = await this.deps.submissions.listTaskRequests(
         scope.project.slug,
         this.binding(scope),
       );
       omittedRequests = ids.omitted;
-      for (const id of ids.requestIds) {
+      const currentRequirements = ids.requests.length
+        ? await this.requirementsDigest(scope)
+        : undefined;
+      for (const { requestId: id, requirementsDigest } of ids.requests) {
         scope.assertCurrent();
         const status = await this.deps.reviews.status(id, scope.project.slug);
         if (!status) throw new Error('Task review submission is unavailable.');
@@ -115,6 +159,12 @@ export class TaskCodeReviewModule {
                   receipt.target.headSha === workspace.headSha
                 ? 'same-revision'
                 : 'different-revision',
+          requirementsFreshness:
+            !requirementsDigest || !currentRequirements
+              ? 'unavailable'
+              : requirementsDigest === currentRequirements
+                ? 'unchanged'
+                : 'changed',
           findings: receipt?.findings.slice(0, 8) ?? [],
           omittedFindings: Math.max(0, (receipt?.findings.length ?? 0) - 8),
           reviewers:
@@ -130,6 +180,15 @@ export class TaskCodeReviewModule {
     }
     scope.assertCurrent();
     const { repositoryId: _repositoryId, ...publicWorkspace } = workspace;
+    if (publicWorkspace.path && scope.readWriters) {
+      publicWorkspace.writers = await scope
+        .readWriters(publicWorkspace.path)
+        .catch((error: unknown) => {
+          this.deps.reportError(error);
+          return undefined;
+        });
+      scope.assertCurrent();
+    }
     let canRequest = true;
     try {
       scope.assertMayExecute();
@@ -244,6 +303,9 @@ export class TaskCodeReviewModule {
           ? { ownerAttribution: scope.owner.ownerAttribution }
           : {}),
         taskBinding: this.binding(scope),
+        requirementsDigest: existing
+          ? undefined
+          : await this.requirementsDigest(scope),
         assertCurrent: () => {
           scope.assertCurrent();
           scope.assertMayExecute();

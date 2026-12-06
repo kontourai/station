@@ -18,6 +18,7 @@ import { type FormEvent, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
@@ -353,6 +354,7 @@ function TaskRecordItem({
       {record.answer ? (
         <p className="task-memory__answer">Answer: {record.answer}</p>
       ) : null}
+      {record.keepInBrief && <p>Kept for new Task sessions</p>}
       {record.reason ? (
         <p className="task-memory__answer">Retired: {record.reason}</p>
       ) : null}
@@ -383,12 +385,20 @@ function AnswerForm({
   record: TaskMemoryRecord;
 }) {
   const answer = useWriteTaskRecordMutation(taskId);
+  const canKeepAnswer = useSurfaceVisibilityFlags().has('task-answer-handoff');
+  const [keepInBrief, setKeepInBrief] = useState(false);
   const [text, setText] = useState<string | undefined>(undefined);
   const { DiscardModal } = useUnsavedGuard(Boolean(text));
   if (text === undefined)
     return (
       <div className="task-memory__actions">
-        <Button size="sm" onClick={() => setText('')}>
+        <Button
+          size="sm"
+          onClick={() => {
+            setKeepInBrief(false);
+            setText('');
+          }}
+        >
           Answer
         </Button>
       </div>
@@ -398,7 +408,13 @@ function AnswerForm({
     event.preventDefault();
     if (!text.trim() || tooLong) return;
     answer.mutate(
-      { kind: 'question', key: record.key, action: 'answer', text },
+      {
+        kind: 'question',
+        key: record.key,
+        action: 'answer',
+        text,
+        ...(canKeepAnswer && keepInBrief ? { keepInBrief: true } : {}),
+      },
       { onSuccess: () => setText(undefined) },
     );
   };
@@ -416,6 +432,17 @@ function AnswerForm({
       <p className="task-memory__hint" aria-live="polite">
         {text.length}/{TASK_MEMORY_LIMITS.recordTextChars}
       </p>
+      {canKeepAnswer && (
+        <label>
+          <input
+            type="checkbox"
+            checked={keepInBrief}
+            disabled={answer.isPending}
+            onChange={(event) => setKeepInBrief(event.target.checked)}
+          />
+          Include this answer in new Task sessions
+        </label>
+      )}
       {answer.error ? (
         <p className="task-memory__note" role="alert">
           {errorText(answer.error)}

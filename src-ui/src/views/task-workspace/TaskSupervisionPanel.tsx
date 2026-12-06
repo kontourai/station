@@ -1,6 +1,11 @@
+import type { TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
 import type {
   ProjectSupervisionIntent,
   ProjectSupervisionView,
+} from '@kontourai/station-contracts/project-supervision';
+import {
+  type ProjectSupervisionWake,
+  projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
 import {
   getJson,
@@ -8,13 +13,84 @@ import {
   readEnvelopeOrThrow,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { getTurnDelivery } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { errorText } from '../../utils/errorText';
+import { absoluteTime } from '../../utils/relativeTime';
 import './TaskSupervisionPanel.css';
+
+const wakeDeliveryMessage: Record<TurnDeliveryInspection['outcome'], string> = {
+  started: 'The coordinator started this turn.',
+  queued: 'This wake is queued for the coordinator.',
+  received: 'Station received the wake. The turn has not started.',
+  'not-received': 'No delivery record is visible for this wake.',
+  expired: 'The delivery record has expired.',
+  indeterminate: 'Station cannot confirm whether the turn started.',
+  unknown: 'This Station cannot verify delivery in the original conversation.',
+};
+
+function WakeDelivery({
+  wake,
+  authority,
+}: {
+  wake: ProjectSupervisionWake;
+  authority: ApiRequestScope;
+}) {
+  const delivery = useQuery({
+    queryKey: [
+      'supervision-wake-delivery',
+      authority.apiBase,
+      authority.authorityKey,
+      wake.conversationId,
+      wake.id,
+    ],
+    enabled: false,
+    retry: false,
+    queryFn: ({ signal }) =>
+      getTurnDelivery(
+        authority.apiBase,
+        wake.conversationId,
+        projectSupervisionWakeKey(wake.id),
+        { requestScope: authority, signal },
+      ),
+  });
+  return (
+    <fieldset>
+      <legend>Wake at {absoluteTime(wake.createdAt)}</legend>
+      <p>{wake.reason ?? 'Outcome uncertain'}</p>
+      <Button
+        disabled={delivery.isFetching}
+        onClick={() => void delivery.refetch()}
+      >
+        Check original delivery
+      </Button>
+      <Button
+        onClick={() =>
+          navigationStore.navigate('/', {
+            chat: wake.conversationId,
+            dock: 'open',
+          })
+        }
+      >
+        Open original chat
+      </Button>
+      {delivery.isError ? (
+        <p role="alert">
+          Station could not read the original delivery. You can check again.
+        </p>
+      ) : (
+        delivery.data && (
+          <p role="status">{wakeDeliveryMessage[delivery.data.outcome]}</p>
+        )
+      )}
+    </fieldset>
+  );
+}
 
 export function TaskSupervisionPanel(props: {
   taskId: string;
@@ -103,6 +179,9 @@ function SupervisionControls({
     },
   });
   const intent = query.data?.intent;
+  const latestAttention = query.data?.wakes.find(
+    (wake) => wake.state === 'attention',
+  );
   return (
     <section
       aria-label="Project supervision"
@@ -129,6 +208,21 @@ function SupervisionControls({
             label="Supervision is off"
             description="Enabling it can spend model credits. It grants no setup or publication permission."
           />
+          {!query.data.coordinatorConversationId && (
+            <div>
+              <p>
+                Choose a chat as Houston before enabling supervision. In the
+                chat’s More menu, select Make this Houston.
+              </p>
+              <Button
+                onClick={() =>
+                  navigationStore.updateParams({ taskView: 'work-chats' })
+                }
+              >
+                Open work chats
+              </Button>
+            </div>
+          )}
           <label htmlFor={id}>Maximum coordinator wakes</label>
           <input
             id={id}
@@ -176,6 +270,13 @@ function SupervisionControls({
             <dd>{intent.observation?.checkpointRevision || 'unknown'}</dd>
           </dl>
           {intent.attention && <p>{intent.attention}</p>}
+          {latestAttention && (
+            <WakeDelivery
+              key={latestAttention.id}
+              wake={latestAttention}
+              authority={authority}
+            />
+          )}
           {intent.state === 'active' ? (
             <Button
               disabled={mutate.isPending}
@@ -210,6 +311,10 @@ function SupervisionControls({
                 <li key={wake.id}>
                   {wake.state}
                   {wake.reason ? `: ${wake.reason}` : ''}
+                  {wake.state === 'attention' &&
+                    wake.id !== latestAttention?.id && (
+                      <WakeDelivery wake={wake} authority={authority} />
+                    )}
                 </li>
               ))}
             </ul>

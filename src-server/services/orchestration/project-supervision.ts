@@ -4,10 +4,11 @@ import {
   type ClientOrigin,
   UNKNOWN_CLIENT_REPORTED_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
-import type {
-  ProjectSupervisionIntent,
-  ProjectSupervisionObservation,
-  ProjectSupervisionWake,
+import {
+  type ProjectSupervisionIntent,
+  type ProjectSupervisionObservation,
+  type ProjectSupervisionWake,
+  projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
 import { quotedLines } from './quoted-text.js';
 import type { SqliteDatabase } from './sqlite-database.js';
@@ -53,8 +54,6 @@ export const projectSupervisionKey = (input: {
   taskId: string;
   taskCreatedAt: string;
 }) => hash([input.projectId, input.taskId, input.taskCreatedAt]);
-export const projectSupervisionWakeKey = (wakeId: string) =>
-  `project-supervision:${wakeId}`;
 export function createSqliteProjectSupervisionStore(
   db: SqliteDatabase,
 ): ProjectSupervisionStore {
