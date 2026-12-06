@@ -348,27 +348,7 @@ describe('project-page-frame.css import guard (#1636)', () => {
      * rather than asserted in the reason text.
      */
     singleHostOf?: string;
-  }> = [
-    {
-      file: 'views/project-page/ProjectLayoutsSection.tsx',
-      singleHostOf: 'ProjectLayoutsSection',
-      reason:
-        'Applies `project-page__modal-description` only. It has one host — ' +
-        '`views/ProjectPage.tsx`, which imports the frame stylesheet and ' +
-        'renders the frame ROOT it sits inside — so it cannot reach a chunk ' +
-        "the sheet has not. This is archive#3306's own scope line: the " +
-        'root-classed owner owns the import. Both halves of that claim are ' +
-        'computed by the test below, because a SECOND host mounting it from a ' +
-        'chunk with neither sheet is exactly what already happened to the ' +
-        'picker recorded here until #1616 (archive of that entry: it applied ' +
-        '`project-page__modal-description` and imported no stylesheet, unsafe ' +
-        'because `app-shell/ProjectLayoutRenderer.tsx` mounts it on the ' +
-        'layout route with neither ProjectPage.css nor the frame sheet ' +
-        'loaded — #1616 deleted the usage by moving the picker onto the ' +
-        'shared `Dialog` primitive, so it is no longer frame-classed at all ' +
-        'and is covered by NOT_FRAME_CLASSED_FIXTURES instead).',
-    },
-  ];
+  }> = [];
 
   function appliesFrameClass(source: string): boolean {
     for (const match of source.matchAll(CLASSNAME_ATTR)) {
@@ -386,7 +366,6 @@ describe('project-page-frame.css import guard (#1636)', () => {
   /** Every module that applies a frame class today. */
   const FRAME_CLASSED_FIXTURES = [
     'views/ProjectPage.tsx',
-    'views/project-page/ProjectLayoutsSection.tsx',
     'views/project-page/MemberProjectPage.tsx',
     'workspace-panes/WorkspacePaneRouteView.tsx',
   ];
@@ -400,6 +379,8 @@ describe('project-page-frame.css import guard (#1636)', () => {
    */
   const NOT_FRAME_CLASSED_FIXTURES = [
     'views/project-page/ProjectPageHeader.tsx',
+    // The Add layout picker moved onto `Dialog`, so it applies no frame class.
+    'views/project-page/ProjectLayoutsSection.tsx',
     'views/project-page/ProjectTasksSection.tsx',
     'workspace-panes/WorkspacePaneFrame.tsx',
     'workspace-panes/WorkspacePaneAvailabilityList.tsx',
@@ -502,6 +483,10 @@ describe('project-page-frame.css import guard (#1636)', () => {
     // the sheet". Left as prose it is a label nothing computes — and a second
     // host arriving from a chunk with neither stylesheet is not hypothetical,
     // it is what the next entry records as a live defect.
+    // Nothing is recorded now (the picker that was is on `Dialog`), so there is
+    // no claim to derive; the first entry brings the check, and the guard below,
+    // back.
+    if (RECORDED_NON_IMPORTERS.length === 0) return;
     const singleHosted = RECORDED_NON_IMPORTERS.filter(
       (entry) => entry.singleHostOf,
     );
