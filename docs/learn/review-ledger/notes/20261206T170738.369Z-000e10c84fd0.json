@@ -1,0 +1,7 @@
+{
+  "revision": "06244ece022f28093bbee263cf19204295c7a756",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Compared the regenerated architecture search topic with the module map and keyboard guide. The shipped catalog describes the optional Global find entry point and exact-message lookup. It still serves compiled documentation without a credential or access to live search data.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}
