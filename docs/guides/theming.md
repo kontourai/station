@@ -371,9 +371,15 @@ a navigation row (the sidebar, Customize and the Settings rail) is `NavRow`: 32p
 44px on a touch screen, a soft selected fill. A strip that switches views is a
 tab: an underline in the accent under the current tab, no fill (`.page__tab`).
 Every native `select` and `.editor-select` has no OS chrome and draws the one
-chevron (`select` in `index.css`); a form that uses a kit `Select` or a
-`.choice-trigger` shows the same control. The picker chip in a composer is one
-line, 28px: its caption is in the accessible name and is not drawn.
+caret (`select` in `index.css`), a faint V about 10 by 5 as an inline SVG in two
+inks. The kit `Select` draws the same V with borders in `--st-text-faint`
+(`styles/control-recipes.css`), and a `.choice-trigger` draws it as an icon, so a
+form that mixes them shows one caret. Two limits are accepted: the SVG keeps the
+default faint ink under a colour theme (the kit Select's caret follows the
+theme), and its light ink is keyed on `:root[data-theme="light"]`. Under forced
+colours the native select goes back to the system control with no drawn caret, in
+both schemes. The picker chip in a composer is one line, 28px: its caption is in
+the accessible name and is not drawn.
 
 A transient toast shows one link action: the explicit actions, then navigation,
 then Troubleshoot, in that order, and every one after the first is in the card's
