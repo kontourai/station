@@ -1336,9 +1336,6 @@
     "src-ui/src/components/registry/RegistryCatalog.tsx": {
       "alert-with-action:div": 1
     },
-    "src-ui/src/components/resource-hub/ResourceStatusBadge.tsx": {
-      "state-badge:Badge": 1
-    },
     "src-ui/src/components/review/review-detail.css": {
       "legacy-token:--accent-primary": 2,
       "legacy-token:--border-primary": 5,
