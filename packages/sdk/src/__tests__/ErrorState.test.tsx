@@ -104,4 +104,15 @@ describe('ErrorState retry', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy();
   });
+
+  test('mark="glyph" asks the host stylesheet for the bare mark', () => {
+    const { container } = render(
+      <ErrorState title="Couldn't load" mark="glyph" />,
+    );
+    expect(
+      container.querySelector('.empty')?.classList.contains('empty--glyph'),
+    ).toBe(true);
+    const plain = render(<ErrorState title="Couldn't load" />);
+    expect(plain.container.querySelector('.empty--glyph')).toBeNull();
+  });
 });

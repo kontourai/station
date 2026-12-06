@@ -58,7 +58,15 @@ offered at all. A refresh that fails over rows already held says **Couldn't
 refresh**, and the held rows say how old they are (**From 4:52 PM** · Refresh, or
 **Offline · from 4:52 PM**) in `HeldReadNote`. Do not write "Could not load",
 "Unable to load", "Failed to load" or a sentence telling the reader to try again
-in a moment: the Retry control already says it.
+in a moment: the Retry control already says it. "could not be loaded" and
+"couldn't be loaded" count as the same slip.
+
+A narrow list such as the sidebar passes `mark="glyph"` to the family
+(`ReadFailure`, `ErrorState`, `Empty`): a bare mark, no badge box, and the label
+in body type. An empty row in such a list has no mark and reads as one more
+muted line. The rule lives in `state-family.css`; a list does not write its own
+`.error-state` or `.empty` overrides. On a phone the family's Retry and the held
+note's Refresh are 44px targets.
 
 ### Keep load-bearing copy
 

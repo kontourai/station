@@ -18,6 +18,11 @@ export interface ErrorStateProps {
   /** Words for the button while `retrying`; by default it keeps "Retry" and shows a spinner. */
   retryingLabel?: string;
   variant?: EmptyProps['variant'];
+  /**
+   * `"glyph"` draws the mark bare (no badge box) and the title in body type:
+   * for a narrow list such as a sidebar. The host's stylesheet owns the rule.
+   */
+  mark?: 'badge' | 'glyph';
   className?: string;
 }
 
@@ -79,6 +84,7 @@ export function ErrorState({
   retrying = false,
   retryingLabel,
   variant = 'prominent',
+  mark,
   className,
 }: ErrorStateProps) {
   const retry = onRetry ? (
@@ -99,6 +105,7 @@ export function ErrorState({
     >
       <Empty
         variant={variant}
+        className={mark === 'glyph' ? 'empty--glyph' : undefined}
         icon={
           <span className="error-state__icon" aria-hidden="true">
             <WarningGlyph />

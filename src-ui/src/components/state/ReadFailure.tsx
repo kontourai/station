@@ -18,6 +18,7 @@ export function ReadFailure({
   thing,
   onRetry,
   variant = 'compact',
+  mark,
   className,
 }: {
   failure: Pick<
@@ -28,11 +29,14 @@ export function ReadFailure({
   thing: string;
   onRetry: () => void;
   variant?: 'compact' | 'prominent';
+  /** `"glyph"` for a narrow list (the sidebar): a bare mark, no badge box. */
+  mark?: 'badge' | 'glyph';
   className?: string;
 }) {
   return (
     <ErrorState
       variant={variant}
+      mark={mark}
       className={className}
       // A refresh that failed over rows already held is "Couldn't refresh".
       title={`Couldn't ${failure.held ? 'refresh' : 'load'} ${thing}`}

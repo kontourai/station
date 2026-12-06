@@ -521,7 +521,7 @@ function ProjectSidebarImpl() {
               />
             ) : null}
             {projectsConfirmedEmpty && !effectiveCollapsed ? (
-              <Empty variant="compact" label="Nothing here yet" />
+              <Empty variant="compact" mark="glyph" label="Nothing here yet" />
             ) : null}
             {online && projectsFailure && projects.length === 0 ? (
               // One compact row, never a card: a 216px sidebar has no room
@@ -554,6 +554,7 @@ function ProjectSidebarImpl() {
               ) : (
                 <ReadFailure
                   thing="projects"
+                  mark="glyph"
                   failure={projectsFailure}
                   onRetry={() => void projectsRead.refetch()}
                 />
