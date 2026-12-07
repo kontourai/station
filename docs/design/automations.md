@@ -305,13 +305,12 @@ Two rules shape it: no new authority and no new engine.
   null. The turn and token budgets count from the action's first turn
   (`firstTurnId`, written once), so they span steps, amendment notices and
   restarts. A rule may not declare more steps than `budget.maxTurns`.
-- **One Session, and nothing new in it.** Every turn of a stepped run goes
-  to the Session it started in. A later step runs under exactly the approval
-  level and confinement the first step ran under, and starts with no
-  permission a person gave for the session meanwhile. When that cannot be
-  shown, the run fails with a named reason. Nothing is repaired, restored or
-  guessed (see "What a step runs under", "Permissions given for the whole
-  session" and "One Session").
+- **Only on an engine that cannot act.** A rule in steps runs only on an
+  engine that answers in text and is never offered a tool, so there is
+  nothing to execute, approve or keep between steps. Every other engine is
+  refused (see "Which engines run a rule in steps").
+- **One Session.** Every turn of a stepped run goes to the Session it
+  started in, or nowhere (see "One Session").
 - **A fixed list.** No branches beyond continue or stop, no loops, no
   expressions. A step's output is never passed on as data: a later step's
   prompt is the rule's own text (the step's instructions, and the question
@@ -383,98 +382,80 @@ The question and its answer on the Task are for people to read; only the
 ledger's answer continues a run. An intent body that claims a later step
 without a recorded `continue` for each step before it does not decode.
 
-**What a step runs under.** What is compared is what the engine is
-actually handed: not what the rule declares, and not which decision is on
-record.
+**Which engines run a rule in steps.** A later step is sent into a Session
+that waited for a person, possibly for days, across a parked engine or a
+Station restart. For an engine that can act, Station would have to show
+that the later step is allowed nothing the first step was not: the same
+approval level and confinement on the exact execution that receives the
+turn, and no permission kept from an earlier answer. No engine adapter can
+show that today, so none of them runs a rule in steps:
 
-Every start, respawn and turn of every Session passes one point in the
-approval resolution (`ApprovalPosture.resolve`), after the mode and the
-confinement are settled and before the provider is started or sent anything.
-The runtime observes that point for a stepped run's Session
-(`OrchestrationService.registerPostureAdmission`):
+| Engine | Why it cannot run a rule in steps yet |
+| --- | --- |
+| Claude | It loads the engine's own settings files, where a stored permission rule allows a tool without asking Station, and a step can change those files. |
+| Codex | It sends no approval setting when a parked engine is resumed. |
+| ACP engines, OpenCode over ACP | An agent can be made to keep an "always allow", and the record of it is lost when a parked engine is replaced. |
+| OpenCode serve, Muse, Copilot | Each can apply a permission the engine or its own configuration holds, which Station cannot narrow. |
+| Station agent | It takes no approval setting per run. |
+| Another Station (remote task) | Nothing here can show what engine runs there. |
 
-- At the run's first turn it records the effective values, once (`posture`):
-  the approval mode handed to the engine, or its absence when the engine's
-  own settings decide, and the confinement.
-- At every later start, respawn and turn of the run it compares the values
-  about to be used with that record. Any difference fails the run with
-  `step_posture_changed` and refuses that start or turn, so nothing reaches
-  the provider.
-- A turn that passes no mode to an engine this Station process has resolved
-  no start for cannot be compared: Station cannot say what that engine runs
-  under. That fails the run the same way. So does a run that has a first
-  turn and no record.
+A rule in steps therefore runs only on an engine that can do nothing but
+answer in text. No tool is ever offered to the model, so nothing can be
+executed, approved or kept, and there is no approval level, confinement or
+grant to compare between steps. Today that is the two direct-chat engines:
+the Ollama-compatible engine and Amazon Bedrock direct chat. A stepped rule
+there can draft, summarise and ask. It cannot change files or run
+commands. An engine that can act is a later change with its own proof,
+starting with Claude run with its filesystem permission rules ignored.
 
-A decision a person recorded while the run waited stands, and so does an
-edited default. The run ends, the choice the person made stays answered on
-the Task, and the Session says "Stopped: this chat's approval setting is no
-longer the one this automation started under."
+How it is enforced, with no engine named outside the adapters:
 
-| What changed while the run waited | Why the values differ | Result |
-| --- | --- | --- |
-| A person recorded Auto or Full Access on the Session | A recorded decision wins over what a start or turn carries; Full Access also changes the confinement | `step_posture_changed` |
-| A Default decision is on record, and the Agent's or Station's default was edited | A Default decision resolves to the default as it is now | `step_posture_changed` |
-| The rule leaves approval to the Agent (`connection-default`), the default was edited, and the engine was parked or Station restarted | A new engine start reads the default as it is now | `step_posture_changed` |
-| A managed approval ceiling now lowers the mode, or full access was revoked | The mode or the confinement applied is lower | `step_posture_changed` |
-| Nothing | The same values | The step is sent |
+- **The declaration.** An adapter says it may run stepped rules by declaring
+  a ground (`ProviderAdapterMetadata.steppedAutomation`,
+  [`stepped-automation.ts`](../../src-server/providers/stepped-automation.ts)).
+  The only ground today is `text-only`. No declaration, which is the
+  default, means refused. Admitting another engine later is one declared
+  ground with its guard and its proof; the rule contract, the ledger, the
+  answer route and the UI do not change, and nothing stored names the
+  ground.
+- **Admission.** One question is asked wherever a stepped rule is written
+  (`POST` and `PUT /automations/rules`), proposed or confirmed, and started:
+  which engine does the rule's Agent run on here, and does that engine's
+  adapter declare a ground
+  ([`stepped-engine.ts`](../../src-server/services/automation/stepped-engine.ts))?
+  The engine is resolved by the dispatch's own start resolution, on this
+  Station, at that moment. An engine that would only be chosen later, or
+  that cannot be resolved, is refused. At write the answer is 400
+  `automation_step_engine_unsupported` with a sentence that names the
+  engines that qualify, read from the declarations. At start the intent is
+  `refused` with `step_engine_unsupported` before any Task exists.
+- **Before every later step.** The Session's engine is asked again before a
+  waiting run is resumed, when the step's turn is accepted, and as it is
+  handed to the provider. The orchestration service sends a stepped run's
+  turn only under the ground the receiving adapter declares, and to no
+  adapter that declares none. Any of these fails the run
+  `step_engine_unsupported`, and nothing is sent.
+- **The guard at the model call.** The `text-only` ground brings its own
+  guard, on the line before the model call both engines share
+  (`AiSdkLLMProvider.createStream`). On a stepped run's turn, a tool list
+  that reached the call, or one about to be sent with it, refuses the call
+  before any request is made, and the run fails `step_engine_unsupported`.
+  This is evidence about the exact execution that receives the turn: it
+  holds whatever was parked, respawned or restarted in between. A later
+  ground brings its own guard and does not remove this one.
+- **No approval mode.** These engines take none. A rule in steps that
+  states `approvalMode` is refused when it is written. Its run starts with
+  no model options, exactly as a rule without steps that leaves approval to
+  its Agent (`connection-default`) starts on these engines today.
 
-An engine is parked seconds after its turn ends and is gone after a restart,
-so a later step normally begins with a respawn. A respawn is rebuilt from
-the stored Session, which does not hold the approval mode the first start
-was handed. For a stepped run the runtime supplies it again
-(`registerStartApprovalCarrier`): the mode the run's retained action states,
-which is what the first start carried, and nothing when the rule leaves
-approval to the Agent. It is the same start input, not the recorded values:
-a recorded decision still wins over it, the managed ceiling still lowers it,
-and what the start resolves to is compared like any other. If the carrier
-cannot answer, the respawn resolves the defaults instead and the comparison
-decides.
-
-**Permissions given for the whole session.** A later step never starts with
-a permission a person gave "for this session" during an earlier step. Two
-rules, both enforced on the server:
-
-- On a stepped run's Session, an approval answered for the session applies
-  to that one request. `OrchestrationService` narrows the answer to a
-  one-call accept before the engine adapter hears it
-  (`registerSessionGrantPolicy`). So no adapter stores a grant, the
-  edit-mode answer records no Auto, and Station's own session-wide
-  server-log grant is not kept. This holds from the run's start until it
-  settles or a person takes the chat over; after that the Session is an
-  ordinary one again. A policy that cannot decide is read as the narrower
-  answer.
-- Before a later step is resumed, and again as its turn is handed to the
-  provider, the Session is asked whether it holds any permission that
-  outlives a request (`sessionHoldsStandingGrants`: Station's server-log
-  grant, or anything the adapter reports through
-  `holdsStandingSessionGrants`). If it does, the run fails with
-  `step_grants_changed`. Nothing is taken back.
-
-Every adapter mints a standing grant only from a session answer in
-`respondToRequest`, so the first rule covers all of them, and no engine has
-to be refused at start:
-
-| Adapter | What a session answer leaves behind | On a stepped run's Session |
-| --- | --- | --- |
-| Claude | Tool, escalation, browser-server and all-tools grants; the engine is forwarded its own folder, command-rule and edit-mode updates | Hears a one-call accept: keeps and forwards nothing |
-| Codex | Tool and all-tools grants | One-call accept |
-| ACP engines | Tool and all-tools grants; an OpenCode edit grant; the agent's own memory when it is sent allow-always | One-call accept, sent as allow-once where the agent offers it |
-| Copilot | Its grant list | One-call accept |
-| Station agent | Its approval registry | One-call accept |
-| Muse serve, OpenCode serve | Session grants | One-call accept |
-| Bedrock, Ollama, Muse | Nothing: a session answer is already a one-call approval | Unchanged |
-| Remote task | Nothing: it asks for no approvals | Unchanged |
-
-Two engines can keep something after a one-call accept. Claude remembers a
-network host for the rest of the session once it is allowed. An ACP agent
-that offers no allow-once option is sent its allow-always option, and then
-keeps that permission itself. Both adapters report it through
-`holdsStandingSessionGrants`, along with every grant they hold, so the
-second rule catches it. A parked or restarted engine starts with none of
-these. The other adapters do not report: for them the first rule is the
-whole protection.
-
-Actions without steps and ordinary chats keep every grant as before.
+The proof that the two engines offer no tool: each turn is one call,
+`createStream({ model, messages, signal })`, from the adapter
+(`ollama-adapter.ts`, `bedrock-adapter.ts`), and that function builds its
+request from the model, the messages, the abort signal, a temperature and a
+token limit, and nothing else (`ai-sdk-llm-provider.ts`). Neither adapter
+reads a tool server, a skill or Station's own tools from a start or a turn.
+The Bedrock adapter has one other way to answer a turn, a callback its
+tests use; it is refused on a stepped run.
 
 **One Session.** A step's turn goes to the Session the run started in, or
 nowhere. It is checked at three moments:
@@ -542,12 +523,16 @@ Waiting and the budget:
   Closing its question is tried at that moment and, if Task memory refuses
   or fails, again on every later tick until it is closed. The operator
   surface reads the ledger, so it shows the run settled at once.
-- A stepped run whose handoff has an unknown outcome stays `indeterminate`
-  and is never replayed. It stops holding an execution slot once its Session
-  is quiet: every turn its event log started has ended, no inbox entry of
-  the run is still to be sent, no turn is running, and the run has been
-  untouched for a minute. The intent records the release
-  (`slotReleasedAt`). An action without steps holds its slot as before.
+- A stepped run whose start or handoff has an unknown outcome stays
+  `indeterminate` and is never replayed. It stops holding an execution slot
+  once nothing of it can be running, judged from the Session it reserved,
+  which is saved before any provider start: no Session was reserved; or the
+  reserved Session has no start or send in flight, no turn its event log
+  started and has not ended, no inbox entry of the run still to be sent, and
+  the run has been untouched for a minute. A run whose first start lost its
+  result has no conversation yet, so no entry of it was ever submitted. The
+  intent records the release (`slotReleasedAt`). An action without steps
+  holds its slot as before.
 - An event older than 72 hours still cannot start work. A stepped run whose
   first turn ran is not stopped as stale afterwards: its wall budget and the
   wait ceiling bound it instead.
@@ -559,29 +544,33 @@ What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
 turning the `automation-steps` preview off is `steps-preview-disabled`); a
 closed or superseded episode, or a Task that is done or canceled; a person
 taking over the chat (`person_takeover`); a Session that is no longer the
-conversation's current one (`step_session_ended`); and a permission the
-Session holds for the whole session (`step_grants_changed`). A later answer
-is refused with 409. An instructions or budget edit is still an amendment:
-the wait stands, and no notice turn is sent for an amendment adopted while a
-run waits.
+conversation's current one (`step_session_ended`); an engine that no longer
+declares a ground (`step_engine_unsupported`); and stored steps that are
+not the rule's (`step_mandate_damaged`). A later answer is refused with
+409. An instructions or budget edit is still an amendment: the wait stands,
+and no notice turn is sent for an amendment adopted while a run waits.
 
-What ends a run between a Continue and its next step's turn: an approval
-level or confinement that is not the recorded one
-(`step_posture_changed`), a Session that can no longer take a turn or is no
-longer current (`step_session_ended`), a session-wide permission that
-appeared since (`step_grants_changed`), or a spent budget
-(`step_budget_exhausted`). The recorded choice stays answered on the Task.
+**The steps a run acts on are the steps the rule states.** The prompts, the
+question and what each choice means are read from the mandate captured at
+start, while the rule check compares the intent's action. Editing a rule's
+steps revokes its runs, so the two step lists are equal for every intent
+Station wrote. Wherever the runtime reads a stepped intent it checks that
+they are exactly equal (ids, instructions, questions, choices and what they
+mean, order). If not, the intent is damaged: the run fails
+`step_mandate_damaged` and nothing is asked or sent. Other mandate fields
+may still differ through amendments.
 
-| Reason | State | When |
-| --- | --- | --- |
-| `step_stop_chosen` | `completed` | A person chose a `stop` choice. |
-| `person_takeover` | `stopped` | A person sent their own turn into the chat. |
-| `step_wait_ceiling` | `failed` | Seven days passed since the wait opened, answered or not. |
-| `step_posture_changed` | `failed` | A start, respawn or turn of the run would not run under the recorded approval level and confinement, or that could not be established. |
-| `step_grants_changed` | `failed` | The Session holds a permission that outlives a request when a later step would start. |
-| `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. |
-| `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. |
-| `turn_start_unconfirmed` | `indeterminate` | A step's turn was handed to the engine and nothing confirmed it. Never sent again. |
+| Reason | State | When | What a person does |
+| --- | --- | --- | --- |
+| `step_stop_chosen` | `completed` | A person chose a `stop` choice. | Nothing. |
+| `person_takeover` | `stopped` | A person sent their own turn into the chat. | Continue in the chat. |
+| `step_wait_ceiling` | `failed` | Seven days passed since the wait opened, answered or not. | Retry the episode in Settings if the work is still wanted. |
+| `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent does not run on an engine that may run steps, the engine could not be resolved here, or a tool list reached a text-only model call. | Move the rule to an Agent on an engine that answers in text only, or remove its steps. |
+| `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. | Start the work again; a step is never sent to another Session. |
+| `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
+| `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. | Raise the rule's budget. |
+| `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
+| `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 
 Restart behaviour. Every write involved is idempotent:
 
@@ -592,7 +581,8 @@ Restart behaviour. Every write involved is idempotent:
 | Answer recorded, Task memory not updated | The next tick answers the question and continues. |
 | Resumed, step not submitted | The step is submitted once, under its own inbox key. |
 | Step turn handed to the engine, outcome unknown | The inbox entry reads `unconfirmed` (the turn key's owner is dead). The intent becomes `indeterminate` (`turn_start_unconfirmed`) and the step is never sent again. It gives up its execution slot once its Session is quiet. |
-| Waiting, then a Continue after the restart | The engine is started again with the mode the rule states, and what that start resolves to is compared with the run's record before the step is sent. |
+| Waiting, then a Continue after the restart | The engine is asked again whether it may run steps, the step is sent once, and the guard at the model call applies to it as to every stepped turn. |
+| First start invoked, result lost | The intent is `indeterminate` (`dispatch_response_unknown`) with its reserved Session and no conversation. It is never replayed, and gives up its slot once that Session is quiet. |
 | Run settled, question still open | The next tick closes the question. |
 
 With the preview off, the rule routes and `propose_automation_rule` refuse
@@ -615,20 +605,14 @@ Limits and gaps:
   its refusal otherwise.
 - A waiting run whose rule changes is ended by the next tick, or by an
   answer that arrives first; not at the moment of the edit.
-- A run whose first step ran under a mode that came from a default (a
-  `connection-default` rule, or a Default decision on record) continues only
-  while its next engine start still resolves that mode. An edited default
-  fails the run; it does not move it to the new level.
-- An engine that outlives a Station restart was not started by the new
-  process, so what it runs under cannot be established there: a later step
-  on it fails with `step_posture_changed`.
-- Claude's remembered network host and an ACP agent's allow-always are the
-  only permissions Station knows of that an engine keeps after a one-call
-  answer. An engine that kept something else without its adapter reporting
-  it would not be seen.
-- Only a stepped run gives up the slot of an unknown handoff, and only a
-  stepped run's respawn is handed its rule's approval mode again. An action
-  without steps behaves as before in both.
+- A rule in steps cannot act. On the engines that may run one today it can
+  only produce text between its questions.
+- The proof that an engine offers no tool is in the two adapters and their
+  shared model call. A third text-only adapter would have to show the same
+  before it declares the ground; the guard at the model call covers only
+  engines that reach the model through that call.
+- With the preview off, a stored rule's steps, a waiting run's question and
+  its choice buttons are not shown anywhere.
 - Every turn of a stepped run asks for a same-Session continuation, its
   first turn included. Actions without steps are placed as before.
 - Continuing after a long wait needs the engine to take a new turn in the

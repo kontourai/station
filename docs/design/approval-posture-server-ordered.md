@@ -338,21 +338,6 @@ It is applied at:
   this round, the replay reused the source turn's posture directly on
   `adapter.sendTurn`. That undid any tightening recorded since.
 
-At each of those points, once the mode and the confinement are settled and
-before anything is recorded or reaches the adapter, the resolution reports
-what the engine is about to run under to any registered observer
-(`OrchestrationService.registerPostureAdmission`): the mode handed to the
-engine, or at a turn that passes none the mode this process last passed
-that engine; the confinement; and whether the mode could be established at
-all, which it cannot for a turn on an engine this process resolved no start
-for. An observer may refuse that start or turn. With no observer nothing
-changes. A stepped automation is the one observer: it holds every later
-step to what its first step ran under
-([steps](automations.md#steps)). For such a run, a respawn that carries no
-mode is also handed the mode its Session's own start carried
-(`registerStartApprovalCarrier`). That enters the resolution as the start's
-input, so a recorded decision still wins over it.
-
 The posture is scoped to the conversation rather than to one thread. That is
 forced by the invariant. A continuation child is a new thread, and starting it
 at the defaults would be looser than a recorded Ask whenever a default is

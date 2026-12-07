@@ -504,9 +504,7 @@ approval, including the escalations listed above (owner decision,
 2026-11-16). It covers what it was given on: an answer to a plain call
 covers later plain calls of that tool, and only an answer to an escalation
 also covers the tool's later escalations. A pattern and a guardian allow keep
-the limits above. On the chat of an automation run in steps, the same answer
-allows that one request only, so a later step asks again
-([run a rule in steps](../user/automations.md#run-a-github-rule-in-steps-and-answer-between-them)).
+the limits above.
 
 Claude, Codex, OpenCode, and other ACP engines offer **Allow everything for
 this session** on eligible approvals. Station answers those requests once,

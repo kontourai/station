@@ -6950,10 +6950,14 @@ answer), `not-waiting`, `taken-over`, `already-answered`, `expired` or
 `unavailable`. A refused answer changes nothing. A repeat of the recorded
 choice for the same wait, while it is still being applied, succeeds. A
 recorded `continue` does not promise the next step. The run ends instead,
-with the reason on its intent (`step_posture_changed`,
-`step_grants_changed`, `step_session_ended`, `step_budget_exhausted` or
-`step_wait_ceiling`), when the step cannot be shown to run in the same
-Session under what the first step ran under. A
+with the reason on its intent (`step_engine_unsupported`,
+`step_session_ended`, `step_mandate_damaged`, `step_budget_exhausted` or
+`step_wait_ceiling`), when the step cannot be sent to the same Session on an
+engine that may run steps. A rule with `steps` is written only for an Agent
+whose engine answers in text only and cannot act; any other is refused with
+400 `automation_step_engine_unsupported` and a sentence naming the engines
+that qualify, and a rule with `steps` that states `approvalMode` is refused
+with 400. A
 stepped run that was not started because too many are open reads
 `suppressed · step-wait-limit` in `GET /automations/deliveries` and
 `startFailure: step-wait-limit` on its episode. See

@@ -275,8 +275,15 @@ completion when the rule also owns remediation or review.
 
 With the **Automation steps** feature preview enabled (and **GitHub
 automation Tasks**), a GitHub rule can run in up to four steps and wait for
-your answer between them. Use it for work that is "look, then ask me, then
-act".
+your answer between them.
+
+Steps work today only on engines that answer in text and cannot act: the
+Ollama-compatible engine and Amazon Bedrock direct chat. A rule in steps can
+draft, summarise and ask you something. It cannot change files or run
+commands. Every other engine is refused: for an engine that can act,
+Station cannot yet show that a later step is allowed nothing the first step
+was not, after a wait that may last days. Those engines will be added one at
+a time.
 
 A step has its own instructions. Every step but the last also has a question
 and up to four choices; each choice either continues to the next step or
@@ -310,24 +317,19 @@ person. `station automation answer-step <run-id> <wait-id> <choice-id>`
 does the same; the run id, the question's wait id and the choice ids are
 `automation.steps` in the Task's API read.
 
-- All steps run in the same Task and chat, under the rule's one budget and
-  approval setting. Waiting for your answer does not use the time budget.
+- The rule's Agent must run on one of the engines above. Station checks
+  when you save the rule, when a run starts and before each later step. A
+  rule on another engine is refused with the list of engines that work.
+- A rule in steps states no approval mode (`approvalMode`): its engine never
+  asks for approval. A rule that states one is refused when you save it.
+- All steps run in the same Task and chat, under the rule's one budget.
+  Waiting for your answer does not use the time budget.
 - Only your answer starts the next step. The agent cannot answer for you.
 - A run waits at one question for at most 7 days, counted from when the
   question appeared. If you answer **continue** while every automation slot
   is busy, the step starts when one is free, and the 7 days keep counting.
 - Sending your own message in the Task's chat while it waits stops the run:
   the chat is yours from then on.
-- A step never runs under a different approval setting than the first step
-  did. If the setting is different when the next step would start, the run
-  stops and the chat says so. That happens when you change the chat's
-  approval setting while it waits, and when the rule uses the Agent's own
-  approval settings (`connection-default`) and you change the Agent's or the
-  Station's default meanwhile. Station does not switch the setting back.
-- **Allow for this session** on a request from a run in steps allows that
-  one request. Later steps ask again. If the chat still holds a session-wide
-  permission when the next step would start, the run stops instead of using
-  it.
 - If the chat's Session ended or was replaced while it waited, the next step
   is not sent and the run stops. Station does not send a step to any other
   Session.
@@ -339,3 +341,15 @@ does the same; the run id, the question's wait id and the choice ids are
   off stops a run that is waiting. Changing only its instructions or budget
   does not.
 - Finished steps are not run again after a restart.
+
+When a run in steps stops, the Task's chat and **Settings → Automations**
+say why:
+
+| Reason | What it means | What to do |
+| --- | --- | --- |
+| `step_engine_unsupported` | The rule's Agent does not run on an engine that can run steps, or Station could not tell which engine it runs on. | Choose an Agent on an engine that answers in text only, or remove the steps. |
+| `step_wait_ceiling` | Nobody answered within 7 days, or the next step could not start in that time. | Retry the episode if the work is still wanted. |
+| `step_session_ended` | The Task's chat moved to another Session or its Session ended. | Start the work again. |
+| `step_budget_exhausted` | The rule's turn, token or time budget was used up before the next step. | Raise the budget in the rule. |
+| `step_mandate_damaged` | The steps stored with the run are not the steps the rule states. | Retry the episode; if it repeats, check the Station's data folder. |
+| `step-wait-limit` | Too many runs in steps are open (5 for a rule, 20 for the Station). | Answer or end one, then retry. |

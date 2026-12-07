@@ -446,11 +446,6 @@ A directory suggestion is an allow rule for a file tool (Read, Edit, Write,
 MultiEdit, NotebookEdit) or `addDirectories`. A Bash or PowerShell command
 rule is never one, even when it names a path.
 
-On the Session of an automation run in steps, `OrchestrationService` turns
-a session answer into a one-call accept before the adapter hears it, so
-nothing below is granted there
-([steps](../design/automations.md#steps)).
-
 One shared computation, `toolRequestSessionGrant`, decides what a session
 answer grants. The adapter honours it and the toast, inline card (on a phone,
 its request sheet's overflow item, #3331) and inbox card label it:

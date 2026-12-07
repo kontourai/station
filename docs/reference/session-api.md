@@ -1213,11 +1213,7 @@ the engine as `accept`, and Station keeps the grant itself, because OpenCode's
 "always" for an edit covers every later edit. Station's grant never covers an
 edit of OpenCode configuration or outside the project (#3924). A
 `cursor/create_plan` plan review is a form, so `acceptForSession` is refused
-for it like any form. On the Session of an automation run in steps,
-`acceptForSession` is applied as `accept` from the run's start until it
-settles or a person takes the chat over: no grant is kept and no Auto is
-recorded, so a later step asks again
-([steps](../design/automations.md#steps)).
+for it like any form.
 The ACP response mapper prefers the agent's `allow_once` option. If the
 agent offers only `allow_always`, it falls back to that option; Station's
 one-call decision therefore does not guarantee one-call behavior in the

@@ -5,14 +5,20 @@
 ---
 
 An automation rule can run in steps and wait for a person between them
-(the `automation-steps` Feature Preview, off by default). A `dispatch-task`
-action gains optional `steps` (`AutomationStep`, `AutomationStepChoice`);
-`AutomationActionIntent.state` adds `waiting`, with `stepIndex`, `wait`
-(`AutomationStepWait`, whose opaque `id` names the question in every
-answer), `stepAnswers`, a write-once `firstTurnId`, a write-once `posture`
-(`AutomationRunPosture`: the approval mode and confinement the engine was
-actually run under at the first turn) and `slotReleasedAt` (set when a run
-with an unknown outcome stops holding an execution slot); a Task read's `automation` gains `steps`
+(the `automation-steps` Feature Preview, off by default). Steps run only on
+engines that answer in text and cannot act (the Ollama-compatible engine and
+Amazon Bedrock direct chat): a stepped rule can draft, summarise and ask,
+and cannot change files or run commands. A rule whose Agent runs on any
+other engine is refused when it is written (400
+`automation_step_engine_unsupported`) and when a run starts
+(`step_engine_unsupported`), and a stepped rule states no `approvalMode`.
+
+A `dispatch-task` action gains optional `steps` (`AutomationStep`,
+`AutomationStepChoice`); `AutomationActionIntent.state` adds `waiting`, with
+`stepIndex`, `wait` (`AutomationStepWait`, whose opaque `id` names the
+question in every answer), `stepAnswers`, a write-once `firstTurnId` and
+`slotReleasedAt` (set when a stepped run with an unknown outcome stops
+holding an execution slot); a Task read's `automation` gains `steps`
 (`AutomationTaskStepsProjection`) with the open question, its `waitId` and
 every recorded answer. `AUTOMATION_OPERATOR_SURFACE` adds `answer-step`
 (`POST /automations/runs/:target/answer` with `{ waitId, choiceId }`), which
