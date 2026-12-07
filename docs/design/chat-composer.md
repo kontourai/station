@@ -256,7 +256,11 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   appears only when that fork fails or the Agent cannot run.
 - **No empty pane.** An open desktop dock with no chat in its pane shows
   this draft itself, ready to type, instead of an empty "No chat open" card
-  (#5592). Nothing is created until it is sent. Dismissing that draft folds
+  (#5592). If it loads while focus is elsewhere, such as in the Inbox search,
+  it leaves focus there. Choosing **New chat** in the Inbox focuses the desktop
+  draft unless focus has moved elsewhere by the time it loads. Dismissing a
+  draft opened from that button returns focus to it if focus is not already
+  elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
   the dock to its toolbar, since there is no chat behind it; a draft someone
   asked for (New chat, a Project or plugin request) dismisses as before, back
   to the dock's own draft with its text kept. A chat that was picked but
