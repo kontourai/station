@@ -121,17 +121,3 @@ Acceptance must cover consent off/on/withdrawal, restart, cloned/reset homes,
 destination separation, duplicate retry after a lost acknowledgement, receiver
 outage, deletion/retention and actual packaged upgrades on each supported path.
 Prove first-turn and upgrade events through real callers, not helper fixtures.
-
-## Comparable implementation
-
-T3 Code at `de0bc69004a98d8dfcfb06dfd80c8cda415dac0a` documents a persisted
-random install ID, hashed owner associations resolved at query time, active
-use from command-deduplicated message submissions and event UUID retry
-deduplication. Its owner links are a different collection policy and are not
-part of this proposal. Its docs and code are useful for implementation seams,
-not proof of deployed user-count accuracy:
-
-- [Product analytics and identity](https://github.com/pingdotgg/t3code/blob/de0bc69004a98d8dfcfb06dfd80c8cda415dac0a/docs/internals/08_product-analytics.md)
-- [Identity implementation](https://github.com/pingdotgg/t3code/blob/de0bc69004a98d8dfcfb06dfd80c8cda415dac0a/apps/server/src/telemetry/Identify.ts)
-- [Delivery](https://github.com/pingdotgg/t3code/blob/de0bc69004a98d8dfcfb06dfd80c8cda415dac0a/apps/server/src/telemetry/AnalyticsService.ts)
-- [Provider outcomes and token accounting](https://github.com/pingdotgg/t3code/blob/de0bc69004a98d8dfcfb06dfd80c8cda415dac0a/apps/server/src/telemetry/ProviderUsageAnalytics.ts)
