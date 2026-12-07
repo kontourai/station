@@ -3946,6 +3946,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionInventoryOpen = Boolean(
     useSessionInventoryOccurrence(sessionInventoryHostId),
   );
+  const showBackgroundTasksAction =
+    !chatWorkspace && !isMobile
+      ? showWorkspaceControls
+      : Boolean(activeSessionId && !importedSessionId);
   /**
    * THE list of commands behind this chat's header: the desktop ⋯ menu and the
    * phone's Actions sheet both render rows of it (`buildChatActions`), each
@@ -4017,23 +4021,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 },
               }
             : undefined,
-          backgroundTasks:
-            activeSessionId && !importedSessionId
-              ? {
-                  runningCount: backgroundTasksRunningCount,
-                  limited: backgroundTasksLimited,
-                  opensPane: backgroundTasksOpensPane,
-                  open: isBackgroundTasksOpen,
-                  onSelect: isMobile
-                    ? showBackgroundTasks
-                    : toggleBackgroundTasks,
-                }
-              : undefined,
           copy: copyActions,
           origin: activeOrchestrationSession?.inputOrigin
             ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
             : undefined,
         }),
+    backgroundTasks: showBackgroundTasksAction
+      ? {
+          runningCount: importedSessionId ? 0 : backgroundTasksRunningCount,
+          limited: !importedSessionId && backgroundTasksLimited,
+          opensPane: backgroundTasksOpensPane,
+          open: isBackgroundTasksOpen,
+          onSelect: isMobile ? showBackgroundTasks : toggleBackgroundTasks,
+        }
+      : undefined,
     phone: isMobile
       ? {
           onNewChat: openNewChatDirect,
