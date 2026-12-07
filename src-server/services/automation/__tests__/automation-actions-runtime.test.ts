@@ -102,8 +102,8 @@ import {
   retryAutomationEpisode,
 } from '../automation-operator.js';
 import { AutomationStore } from '../automation-store.js';
-import { createSteppedEngineCheck } from '../stepped-engine.js';
 import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
+import { createSteppedEngineCheck } from '../stepped-engine.js';
 import {
   QUALIFICATION_RULE,
   workflowRun,
@@ -5076,7 +5076,10 @@ test('an unstepped action’s turn cap holds without token telemetry too', async
   expect(w.adapter.sends).toHaveLength(1);
 });
 
-test('an ordinary question whose key starts like a step question is answered, retired and woken as before, with the preview off and on', async () => {
+// Two whole worlds in one test: twice the default time.
+test('an ordinary question whose key starts like a step question is answered, retired and woken as before, with the preview off and on', {
+  timeout: 60_000,
+}, async () => {
   for (const preview of [false, true]) {
     const w = await world();
     await w.previews.setEnabled('automation-steps', preview);
@@ -6480,7 +6483,7 @@ test('an amended run keeps its steps: other mandate fields may differ', async ()
   const amended = w.ledger.readIntent(intent.intentId)!;
   expect(amended.state).toBe('waiting');
   expect((amended.action as NativeAction).instructions).not.toBe(
-    (amended.mandate?.action as NativeAction).instructions,
+    (amended.mandate!.action as NativeAction).instructions,
   );
   expect((await answer(w, amended, 'yes')).kind).toBe('answered');
   await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));

@@ -4,6 +4,7 @@
  * read from the adapters themselves; nothing here names an engine to the
  * code under test.
  */
+import { resolveCredentialProfileApplicationCapability } from '@kontourai/station-contracts/connection-recovery';
 import { describe, expect, test, vi } from 'vitest';
 import { BedrockAdapter } from '../adapters/bedrock-adapter.js';
 import { OllamaAdapter } from '../adapters/ollama-adapter.js';
@@ -125,6 +126,20 @@ describe('the text-only ground', () => {
   );
 
   test.each(adapters)(
+    'the %s adapter declares no credential recovery, the one path that sends a turn to an adapter outside the service',
+    (_provider, create) => {
+      // `CredentialProfileRecovery.restartRecoverySession` calls
+      // `adapter.sendTurn` itself, with no stepped-turn ground around it. It
+      // runs only for an adapter that declares `restart_resume` recovery.
+      expect(
+        resolveCredentialProfileApplicationCapability(
+          create(recordingModel(answer).llm).metadata.recovery,
+        ),
+      ).toBe('unsupported');
+    },
+  );
+
+  test.each(adapters)(
     'a model call the guard refuses fails the %s turn with the reason a stepped run fails for',
     async (provider, create) => {
       // The guard's own error, thrown where the real model call throws it.
@@ -194,6 +209,7 @@ describe('the text-only ground', () => {
     await runSteppedTurn('text-only', () =>
       adapter.sendTurn({ threadId: 'thread-callback', input: 'second' }),
     ).catch(() => undefined);
+    expect(callback).toHaveBeenCalledTimes(1);
     const failure = (await until(iterator, 'runtime.error')).at(-1);
     expect(failure.code).toBe(STEP_ENGINE_UNSUPPORTED_CODE);
     expect(callback).toHaveBeenCalledTimes(1);
