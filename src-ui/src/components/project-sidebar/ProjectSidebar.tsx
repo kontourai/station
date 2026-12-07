@@ -32,6 +32,10 @@ import {
 import { useProjects, useProjectsRead } from '../../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
+import {
+  MOBILE_NAVIGATION_RETURN_KEY,
+  rememberOpener,
+} from '../../hooks/sectionFocusIntent';
 import { useBranding } from '../../hooks/useBranding';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -493,6 +497,9 @@ function ProjectSidebarImpl() {
                   aria-label="New Project"
                   title="New Project"
                   onClick={() => {
+                    // On a phone this row leaves with the drawer, so the form
+                    // returns focus to the control that opened the drawer.
+                    if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
                     navigate('/projects/new');
                     if (isMobile) setMobileOpen(false);
                   }}
