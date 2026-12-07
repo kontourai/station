@@ -554,6 +554,15 @@ class EventAppendTransactionLostError extends Error {
 const SQLITE_BUSY_TIMEOUT_MS = 5_000;
 /** The most side chats one conversation may have (#5865). */
 const SIDE_CHATS_PER_CONVERSATION_MAX = 50;
+/**
+ * SQL for a saved fork snapshot's field `path` (#5865). A snapshot that is not
+ * valid JSON reads as no value instead of throwing, so one damaged row never
+ * fails a read of its siblings, the cap, or a draft. `CASE` evaluates its guard
+ * before the extraction; `AND` does not promise to.
+ */
+function snapshotFieldSql(path: string, column = 'snapshot_json'): string {
+  return `CASE WHEN json_valid(${column}) THEN json_extract(${column}, '${path}') END`;
+}
 
 // The polling projection and writer cleanup must classify exactly the same rows.
 const SESSION_TURN_TERMINAL_RETIREMENT_PREDICATE = `state NOT IN ('lifecycle', 'settled') AND purpose != 'task-dispatch'
@@ -6508,7 +6517,7 @@ export class EventStore {
       .prepare(
         `SELECT 1 AS present FROM orchestration_conversation_fork_context
          WHERE target_conversation_id = ? AND state = 'ready' AND context_digest = ?
-           AND json_extract(snapshot_json, '$.relation') = 'side-chat'`,
+           AND ${snapshotFieldSql('$.relation')} = 'side-chat'`,
       )
       .get(targetId, contextDigest);
     return sideChat ? 'replay' : 'absent';
@@ -7435,7 +7444,7 @@ export class EventStore {
           .prepare(
             `SELECT COUNT(*) AS held FROM orchestration_conversation_fork_context
              WHERE source_conversation_id = ? AND state IN ('prepared', 'ready')
-               AND json_extract(snapshot_json, '$.relation') = 'side-chat'`,
+               AND ${snapshotFieldSql('$.relation')} = 'side-chat'`,
           )
           .get(snapshot.sourceConversationId) as { held: number };
         if (held.held >= SIDE_CHATS_PER_CONVERSATION_MAX)
@@ -7673,13 +7682,13 @@ export class EventStore {
     const sideChats = this.db
       .prepare(
         `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
-                json_extract(snapshot_json, '$.branchPointTurnId') AS branch_point,
-                json_extract(snapshot_json, '$.sourceSessionId') AS source_session
+                ${snapshotFieldSql('$.branchPointTurnId')} AS branch_point,
+                ${snapshotFieldSql('$.sourceSessionId')} AS source_session
          FROM orchestration_conversation_fork_context
          WHERE state = 'ready'
            AND (source_conversation_id IN (${placeholders})
              OR target_conversation_id IN (${placeholders}))
-           AND json_extract(snapshot_json, '$.relation') = 'side-chat'
+           AND ${snapshotFieldSql('$.relation')} = 'side-chat'
          ORDER BY created_at ASC, target_conversation_id ASC`,
       )
       .all(...ids, ...ids) as Array<{
@@ -7707,10 +7716,8 @@ export class EventStore {
         relation: 'side-chat' as const,
       });
     }
-    // Events come in stream order and side chats in creation order; with both
-    // present the list is one creation-ordered list. Without, nothing moves.
-    if (sideChats.length)
-      facts.sort((a, b) => a.forkedAt.localeCompare(b.forkedAt));
+    // Ordinary forks' facts are listed as they always were, in stream order.
+    // Side chats follow them, in creation order: none of them is moved.
     for (const fact of facts) {
       const target = provenance.get(fact.targetConversationId);
       if (target && !target.forkedFrom) target.forkedFrom = fact;
@@ -15030,7 +15037,7 @@ export class EventStore {
                SELECT 1 FROM orchestration_conversation_fork_context ctx
                WHERE ctx.target_conversation_id = asked.conversation_id
                  AND ctx.state = 'ready'
-                 AND json_extract(ctx.snapshot_json, '$.relation') = 'side-chat'
+                 AND ${snapshotFieldSql('$.relation', 'ctx.snapshot_json')} = 'side-chat'
              ) AS has_copied_history
            FROM asked`,
         )

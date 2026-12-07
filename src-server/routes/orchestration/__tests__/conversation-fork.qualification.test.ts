@@ -1591,4 +1591,113 @@ describe('scripted fork delivery and canonical history qualification', () => {
       expect(lookup.status).toBe(200);
     }
   });
+
+  // Finding 5: nothing side-chat-specific is stored in a title.
+  test('a side chat is saved with an ordinary fork’s title, with the preview on or off', async () => {
+    const f = await fixture('codex', {
+      relation: 'side-chat',
+      sideChats: { enabled: true },
+    });
+    const plain = await forkRequest(f, { idempotencyKey: 'plain-title' });
+    const plainId = (
+      (await plain.json()) as { data: { conversationId: string } }
+    ).data.conversationId;
+    for (const enabled of [true, false]) {
+      f.sideChats.enabled = enabled;
+      const side = (await inventoryRow(f, f.conversationId)) as {
+        title: string;
+      };
+      const ordinary = (await inventoryRow(f, plainId)) as { title: string };
+      expect(side.title).toMatch(/^Fork of /);
+      expect(side.title).toBe(ordinary.title);
+      expect(side.title.toLowerCase()).not.toContain('side chat');
+    }
+  });
+
+  // Finding 7: a side chat never wrote a fact to its parent, and deleting an
+  // unsent one reads the same as deleting an ordinary one reads on main.
+  test.each([false, true])(
+    'deleting an unsent side chat and an unsent ordinary fork from their parent (preview on: %s): the ordinary fork keeps its fact, the side chat leaves none, and the order is the stream’s',
+    async (enabled) => {
+      const f = await fixture('codex', {
+        relation: 'side-chat',
+        sideChats: { enabled: true },
+      });
+      const idOf = async (response: Response) =>
+        ((await response.json()) as { data: { conversationId: string } }).data
+          .conversationId;
+      const first = await idOf(
+        await forkRequest(f, { idempotencyKey: 'ordinary-first' }),
+      );
+      const second = await idOf(
+        await forkRequest(f, { idempotencyKey: 'ordinary-second' }),
+      );
+      f.sideChats.enabled = enabled;
+      const listed = async () =>
+        (await pointProvenance(f, PARENT))?.forkedTo.map(
+          (fork) => fork.targetConversationId as string,
+        ) ?? [];
+      // What main reads: the parent's own fork events, in stream order.
+      const streamOrder = f.store
+        .listEvents(PARENT)
+        .map((event) => event.payload as unknown as Record<string, unknown>)
+        .filter((payload) => payload.method === 'conversation.forked')
+        .map((payload) => payload.targetConversationId as string);
+      expect(streamOrder).toEqual([first, second]);
+      const ordinaryOnly = (ids: string[]) =>
+        ids.filter((id) => id !== f.conversationId);
+      expect(ordinaryOnly(await listed())).toEqual(streamOrder);
+      expect(await listed()).toContain(f.conversationId);
+
+      const remove = async (id: string) =>
+        f.routes.request(`/codex/conversations/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+      expect((await remove(f.conversationId)).status).toBe(200);
+      expect(await listed()).toEqual(streamOrder);
+      expect((await remove(first)).status).toBe(200);
+      // The ordinary fork's fact stays, as on main, in the same place.
+      expect(await listed()).toEqual(streamOrder);
+    },
+  );
+
+  // Finding 8: the existing damaged-context case, with a side chat beside it.
+  test.each([false, true])(
+    'a fork whose saved context is damaged does not fail the inventory page, with a side chat beside it (preview on: %s)',
+    async (enabled) => {
+      const f = await fixture('codex', {
+        relation: 'side-chat',
+        sideChats: { enabled: true },
+      });
+      const made = await forkRequest(f, { idempotencyKey: 'damaged-sibling' });
+      const damaged = (
+        (await made.json()) as { data: { conversationId: string } }
+      ).data.conversationId;
+      f.store['db']
+        .prepare(
+          'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
+        )
+        .run('{private-context-canary', damaged);
+      f.sideChats.enabled = enabled;
+      const page = await f.globalRoutes.request('/?limit=50');
+      expect(page.status, await page.clone().text()).toBe(200);
+      const items = (
+        (await page.json()) as {
+          data: {
+            items: { id: string; forkProvenance?: Record<string, unknown> }[];
+          };
+        }
+      ).data.items;
+      // The page answers, with the parent and the side chat in it, and the
+      // marker only while the preview is on.
+      expect(items.map((item) => item.id)).toEqual(
+        expect.arrayContaining([PARENT, f.conversationId]),
+      );
+      const side = items.find((item) => item.id === f.conversationId);
+      const forkedFrom = (side?.forkProvenance as { forkedFrom?: object })
+        ?.forkedFrom;
+      if (enabled) expect(forkedFrom).toMatchObject({ relation: 'side-chat' });
+      else expect(forkedFrom).not.toHaveProperty('relation');
+    },
+  );
 });

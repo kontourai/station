@@ -3122,10 +3122,14 @@ anything is read or saved, and an agent credential that sends it is refused 403
 for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409
-`conversation_fork_side_chat_limit`. Fork provenance, on a row and in a point
-read, carries the marker only while the preview is on; off, a side chat reads
-exactly as an ordinary fork does, and its parent, title and replay receipt are
-exposed as any fork's are. One `idempotencyKey` names either an ordinary fork or
+`conversation_fork_side_chat_limit`. Fork provenance carries the marker on the
+conversation list rows and in the conversation point read, and only while the
+preview is on; `read_conversation` and every other read return an ordinary
+fork's provenance and never the marker. Off, a side chat reads exactly as an
+ordinary fork does, and its parent, title and replay receipt are exposed as any
+fork's are. A side chat is saved under an ordinary fork's title (`Fork of …`).
+It never wrote a fact to its source, so deleting an unsent one leaves none there,
+while an ordinary fork's fact stays as it always did, in the same order. One `idempotencyKey` names either an ordinary fork or
 a side chat, never both
 (`conversation_fork_idempotency_conflict`). A
 successor's own record

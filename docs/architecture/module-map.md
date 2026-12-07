@@ -2334,9 +2334,16 @@ marker, and nothing is appended to the source's stream.
 `readConversationForkProvenanceBatch` reads a side chat from its saved context
 row (indexed by source), so the source's `forkedTo` list does not depend on any
 event of the source, and survives its archive. A source lists at most 50 side
-chats (counted inside the reservation). The routes return the marker beside fork
-provenance only while the preview is on (`gateSideChatMarker`); otherwise a
-side chat reads as an ordinary fork.
+chats (counted inside the reservation). The conversation list rows and the
+conversation point read return the marker beside fork provenance only while the
+preview is on (`gateSideChatMarker`); `read_conversation` and every other read
+are an ordinary fork's, and with the preview off a side chat reads as an
+ordinary fork. The saved title is an ordinary fork's (`Fork of …`). A source's
+ordinary facts are listed in stream order whether or not it has side chats; the
+side chats follow, in creation order, and a deleted unsent side chat leaves no
+fact. The marker is read from the saved snapshot with a JSON guard
+(`snapshotFieldSql`), so a damaged snapshot reads as no marker and fails no
+read.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion

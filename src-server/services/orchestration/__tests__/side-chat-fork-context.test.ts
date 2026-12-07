@@ -57,6 +57,7 @@ function seedParent(store: EventStore) {
 function snapshotFor(
   target: string,
   relation: 'side-chat' | undefined,
+  createdAt = '2026-01-01T00:00:00.000Z',
 ): ConversationForkContextSnapshot {
   return createConversationForkContext({
     forkEventId: `conversation-fork:${target}`,
@@ -65,7 +66,7 @@ function snapshotFor(
     targetConversationId: target,
     targetAgent: 'assistant',
     ownerUserId: OWNER,
-    createdAt: '2026-01-01T00:00:00.000Z',
+    createdAt,
     sourceTitle: 'Parent chat',
     branchPointTurnId: 'turn-1',
     messages: [
@@ -285,5 +286,150 @@ describe('a side chat leaves its parent untouched', () => {
       db.close();
       store.close();
     }
+  });
+
+  // What an ordinary fork's facts are on main: the conversation.forked events of
+  // the parent's stream, in stream order. A side chat is not among them, and a
+  // side chat that is present must not move them.
+  const ordinaryFacts = (
+    store: EventStore,
+    id: string,
+  ): ReadonlyArray<Record<string, unknown>> =>
+    store
+      .readConversationForkProvenance(id)
+      .forkedTo.filter((fork) => fork.relation !== 'side-chat');
+
+  test("a side chat never writes a fact to its parent: the parent's ordinary facts are exactly main's and in main's order, with it present, and after it or an ordinary fork is deleted", () => {
+    const mixed = fixture();
+    const control = fixture();
+    try {
+      // Stream order is X then Y, while Y was forked at an earlier time: main
+      // lists them in stream order, and so must a parent that has a side chat.
+      const X = ['ordinary-x', undefined, '2026-03-02T00:00:00.000Z'] as const;
+      const Y = ['ordinary-y', undefined, '2026-03-01T00:00:00.000Z'] as const;
+      for (const store of [mixed.store, control.store]) {
+        publish(store, snapshotFor(...X));
+        if (store === mixed.store)
+          publish(
+            store,
+            snapshotFor(
+              'side-between',
+              'side-chat',
+              '2026-03-01T12:00:00.000Z',
+            ),
+          );
+        publish(store, snapshotFor(...Y));
+      }
+      const ids = (facts: ReadonlyArray<Record<string, unknown>>) =>
+        facts.map((fact) => fact.targetConversationId);
+
+      expect(ids(ordinaryFacts(control.store, PARENT))).toEqual([
+        'ordinary-x',
+        'ordinary-y',
+      ]);
+      // With the side chat present: the same facts, the same order, the same
+      // objects field for field.
+      expect(ordinaryFacts(mixed.store, PARENT)).toEqual(
+        ordinaryFacts(control.store, PARENT),
+      );
+      expect(
+        mixed.store
+          .readConversationForkProvenance(PARENT)
+          .forkedTo.map((fork) => fork.targetConversationId),
+      ).toContain('side-between');
+      // The parent's stream holds the ordinary forks' events only.
+      expect(
+        mixed.db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM orchestration_events WHERE thread_id = ? AND method = 'conversation.forked'",
+          )
+          .get(PARENT),
+      ).toEqual({ n: 2 });
+
+      // Deleting the side chat leaves no fact on the parent: it never had one.
+      mixed.store.deleteUnstartedConversationForkContext('side-between');
+      expect(
+        mixed.store
+          .readConversationForkProvenance(PARENT)
+          .forkedTo.map((fork) => fork.targetConversationId),
+      ).toEqual(['ordinary-x', 'ordinary-y']);
+      expect(ordinaryFacts(mixed.store, PARENT)).toEqual(
+        ordinaryFacts(control.store, PARENT),
+      );
+
+      // Deleting an ordinary fork leaves its fact, as on main, in the same order.
+      for (const store of [mixed.store, control.store])
+        store.deleteUnstartedConversationForkContext('ordinary-x');
+      expect(ids(ordinaryFacts(mixed.store, PARENT))).toEqual([
+        'ordinary-x',
+        'ordinary-y',
+      ]);
+      expect(ordinaryFacts(mixed.store, PARENT)).toEqual(
+        ordinaryFacts(control.store, PARENT),
+      );
+    } finally {
+      for (const { db, store } of [mixed, control]) {
+        db.close();
+        store.close();
+      }
+    }
+  });
+
+  // A saved snapshot that is not valid JSON belongs to one fork. Reading the
+  // marker must never turn it into a failure of the page, the cap or a draft.
+  test('a malformed saved snapshot is read as no marker, and breaks no read of its siblings, the cap or a draft', () => {
+    const { store, db } = fixture();
+    try {
+      publish(store, snapshotFor('side-ok', 'side-chat'));
+      publish(store, snapshotFor('ordinary-bad', undefined));
+      db.prepare(
+        'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
+      ).run('{private-context-canary', 'ordinary-bad');
+
+      // The page read: the side chat and the ordinary fork's event are both
+      // still there, and nothing throws.
+      const read = store.readConversationForkProvenanceBatch([
+        PARENT,
+        'side-ok',
+        'ordinary-bad',
+      ]);
+      expect(
+        read.get(PARENT)?.forkedTo.map((fork) => fork.targetConversationId),
+      ).toEqual(['ordinary-bad', 'side-ok']);
+      expect(read.get('side-ok')?.forkedFrom).toMatchObject({
+        relation: 'side-chat',
+      });
+      expect(read.get('ordinary-bad')?.forkedFrom).not.toHaveProperty(
+        'relation',
+      );
+      // A draft read and a delivery read of the malformed row do not throw.
+      expect(() => store.conversationDraftFacts('ordinary-bad')).not.toThrow();
+      expect(
+        store.conversationDraftFacts('ordinary-bad').hasCopiedHistory,
+      ).toBe(true);
+      // The cap counts the parent's rows, the malformed one among them.
+      expect(() =>
+        publish(
+          store,
+          snapshotFor('side-next', 'side-chat', '2026-01-02T00:00:00.000Z'),
+        ),
+      ).not.toThrow();
+      expect(
+        store
+          .readConversationForkProvenance(PARENT)
+          .forkedTo.filter((fork) => fork.relation === 'side-chat')
+          .map((fork) => fork.targetConversationId),
+      ).toEqual(['side-ok', 'side-next']);
+    } finally {
+      db.close();
+      store.close();
+    }
+  });
+
+  test('a side chat is saved exactly as an ordinary fork is: the stored title is Fork of, with nothing side-chat-specific in it', () => {
+    const side = snapshotFor('side-title', 'side-chat');
+    const ordinary = snapshotFor('ordinary-title', undefined);
+    expect(ordinary.title).toBe('Fork of Parent chat');
+    expect(side.title).toBe(ordinary.title);
   });
 });

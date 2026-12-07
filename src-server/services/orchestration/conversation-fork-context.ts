@@ -404,9 +404,7 @@ export function createConversationForkContext(
       protocolVersion: 1 as const,
       title: imported
         ? `${cleanLabel(sourceTitle) || 'Previous conversation'} (from ${cleanLabel(imported.stationName)})`
-        : input.relation === 'side-chat'
-          ? `Side chat: ${sourceTitle}`
-          : `Fork of ${sourceTitle}`,
+        : `Fork of ${sourceTitle}`,
       copiedMessagesJson: JSON.stringify(copyMessages(textOnly)),
       seedPinJson: JSON.stringify(seedPin),
     };

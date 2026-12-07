@@ -2587,7 +2587,12 @@ export interface ConversationForkProvenance {
   branchPointTurnId?: string;
   sourceSessionId?: string;
   continuation?: 'native' | 'replay-seed';
-  /** Absent on an ordinary fork and on older hosts. */
+  /**
+   * Absent on an ordinary fork and on older hosts. Where the fork is a side
+   * chat, the conversation list rows and the conversation point read carry it,
+   * and only while the Side chats preview is on. `read_conversation` and every
+   * other read of fork provenance are an ordinary fork's and never carry it.
+   */
   relation?: ConversationForkRelation;
 }
 
