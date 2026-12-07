@@ -758,15 +758,15 @@ test('older chats remain visible while the next inventory page loads in All and 
     await screen.findByRole('option', { name: /Cobalt chat 6/ }),
   ).toBeTruthy();
   fireEvent.change(input, { target: { value: '' } });
-  expect(
-    screen.getAllByRole('option', { name: /Cobalt chat.*Chats/ }),
-  ).toHaveLength(4);
+  expect(screen.getAllByRole('option', { name: /^Cobalt chat/ })).toHaveLength(
+    4,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Show all chats' }));
   expect(
     screen.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed'),
   ).toBe('true');
-  expect(
-    screen.getAllByRole('option', { name: /Cobalt chat.*Chats/ }),
-  ).toHaveLength(7);
+  expect(screen.getAllByRole('option', { name: /^Cobalt chat/ })).toHaveLength(
+    7,
+  );
   expect(screen.getByRole('option', { name: /Cobalt chat 6/ })).toBeTruthy();
 });

@@ -317,7 +317,10 @@ describe('CommandPalette empty query (navigation-22)', () => {
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'alpha' },
     });
-    expect(sectionLabels()).toEqual(['Go to', 'Ask']);
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
+    expect(options[0]?.textContent).toMatch(/^Alpha/);
+    expect(options.at(-1)?.textContent).toBe('Ask Station about “alpha”');
+    expect(sectionLabels()).toEqual([]);
     expect(
       document.querySelector('.command-palette__group-rows--columns'),
     ).toBeNull();

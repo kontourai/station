@@ -191,9 +191,8 @@ export function GlobalFind({
         (prefixed
           ? command.group === ACTIONS_GROUP
           : kind !== 'Commands' ||
-            !['Projects', CHATS_GROUP, 'Agents', 'Skills'].includes(
-              command.group,
-            )),
+            (command.kind !== 'Project' &&
+              ![CHATS_GROUP, 'Agents', 'Skills'].includes(command.group))),
     );
     if (guided) {
       for (const group of emptyQueryGroups(commands)) {
