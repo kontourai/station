@@ -136,6 +136,8 @@ export type ChatContentPart = {
     // Persisted SDK refresh parts arrive as `tool-<toolName>`.
     | (string & {});
   content?: string;
+  /** The engine item that streamed this text or reasoning part. */
+  itemId?: string;
   url?: string;
   /** See `MessagePart.blobRef` — the bytes are fetched, not inline. */
   blobRef?: string;
