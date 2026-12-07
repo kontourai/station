@@ -6,8 +6,8 @@
   min-block-size: 28px;
   padding-inline: var(--k-space-3);
   border-block-end: 1px solid var(--k-line);
-  background: var(--k-panel-sunken);
-  color: var(--k-text-secondary);
+  background: var(--k-bg);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 

@@ -44,12 +44,12 @@
   width: 28px;
   height: 28px;
   border-radius: var(--k-radius-sm);
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
 }
 
 .chat-workspace-region-rail
   > button:is(:hover, :focus-visible, [data-selected]) {
-  background: var(--k-panel-sunken);
+  background: var(--k-bg);
   color: var(--k-text);
 }
 

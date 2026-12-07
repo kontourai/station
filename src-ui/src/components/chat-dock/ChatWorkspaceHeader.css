@@ -80,7 +80,7 @@
 }
 
 .chat-workspace-header__title small {
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
@@ -96,8 +96,8 @@
   gap: var(--k-space-1);
   padding-inline: var(--k-space-2);
   border-radius: var(--st-radius-pill);
-  color: var(--k-text-secondary);
-  background: var(--k-panel-sunken);
+  color: var(--k-text-muted);
+  background: var(--k-bg);
 }
 
 .chat-workspace-header__status[data-tone="active"],

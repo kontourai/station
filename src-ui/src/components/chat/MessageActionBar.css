@@ -7,7 +7,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
 }
 
 .message-action-bar button {

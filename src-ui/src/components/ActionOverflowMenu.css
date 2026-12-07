@@ -204,7 +204,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
 }
 
 .action-overflow__choice-buttons > button[aria-checked="true"] {

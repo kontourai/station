@@ -335,13 +335,13 @@
   align-items: center;
   gap: var(--k-space-2);
   padding: var(--k-space-2) var(--k-space-3);
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
 }
 
 .session-context-card__section {
   list-style: none;
   padding: var(--k-space-2) var(--k-space-3);
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: 600;
 }
