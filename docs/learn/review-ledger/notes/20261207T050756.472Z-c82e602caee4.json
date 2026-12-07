@@ -1,0 +1,7 @@
+{
+  "revision": "c598e671a57c178d631c06e041499d4e59c17ada",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed Ubuntu setup against ChromiumAcquisition.system browser selection and the Browser launch failure path. The PATH-based installed browser and Station-managed Chromium are separate supported options. The executable-specific profile compiled with apparmor_parser -Q -K, without loading it. A restricted host can still deny namespaces. No privileged host configuration or successful Chromium launch was tested.","inputs":["docs/guides/browser-workspace.md"]}
+  ]
+}

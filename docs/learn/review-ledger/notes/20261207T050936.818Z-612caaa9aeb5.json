@@ -1,0 +1,9 @@
+{
+  "revision": "a725b7e71f027f1cb8311b2a0fbb6579ab5771bc",
+
+  "notes": [
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reviewed the guide citations in Agent interaction capabilities and Verified action replay. The edited Ubuntu troubleshooting section covers sandboxed launch and host setup. Existing principal, Project, profile, live-session, control and replay boundaries still match the cited guide.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Reviewed the guide citations in Agent interaction capabilities and Verified action replay. The edited Ubuntu troubleshooting section covers sandboxed launch and host setup. Existing principal, Project, profile, live-session, control and replay boundaries still match the cited guide.","inputs":["docs/guides/browser-workspace.md"]}
+  ]
+}
