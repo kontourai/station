@@ -1025,7 +1025,8 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     expect(menuRows(true)).toEqual([
-      'Open chat…',
+      'Open chat… (Ctrl+O)',
+      'Refresh chats',
       'New Task from this',
       'Changed files (2)',
       'Task context',

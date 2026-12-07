@@ -5216,7 +5216,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         <div className="chat-dock__active-identity">
                           <div className="chat-dock__active-identity-text">
                             <span className="chat-dock__active-identity-title">
-                              {openingLabel}
+                              {workspaceShown ? 'Chat' : openingLabel}
                             </span>
                           </div>
                         </div>

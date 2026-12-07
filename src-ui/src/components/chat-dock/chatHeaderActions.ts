@@ -3,7 +3,6 @@ import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
   surface?: 'desktop' | 'phone';
-  hint?: string;
 };
 
 /**
@@ -280,7 +279,6 @@ export function buildChatActions(
       surface: 'phone',
       label: 'Clear project scope',
       hint: phone.clearScope.name,
-      ariaLabel: 'Clear project chat scope',
       onSelect: phone.clearScope.onSelect,
     });
   }

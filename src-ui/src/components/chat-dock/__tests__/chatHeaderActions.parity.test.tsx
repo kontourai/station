@@ -17,10 +17,6 @@ import {
   type ChatWorkspaceAction,
 } from '../chatHeaderActions';
 
-const copyRows: ChatWorkspaceAction[] = [
-  { key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() },
-];
-
 function fullInput(
   overrides: Partial<ChatActionsInput> = {},
 ): ChatActionsInput {
@@ -33,7 +29,7 @@ function fullInput(
     saveToProject: vi.fn(),
     inventory: { ready: true, open: false, onSelect: vi.fn() },
     backgroundTasks: { runningCount: 2, open: false, onSelect: vi.fn() },
-    copy: copyRows,
+    copy: [{ key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() }],
     origin: 'Driven from delegated task: Release',
     phone: {
       onNewChat: vi.fn(),
