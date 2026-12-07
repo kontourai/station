@@ -10,8 +10,6 @@ mod channel_ports_generated;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(target_os = "windows")]
-mod windows_frame;
-#[cfg(target_os = "windows")]
 mod desktop_discovery;
 #[cfg(not(mobile))]
 mod desktop_installation;
@@ -72,6 +70,8 @@ mod ssh_launcher;
 mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
+#[cfg(target_os = "windows")]
+mod windows_frame;
 mod windows_path_trust;
 
 #[cfg(not(mobile))]
@@ -107,10 +107,9 @@ use std::{
 use tauri::Emitter;
 use tauri::{ipc::Channel, AppHandle, State};
 #[cfg(not(mobile))]
-use tauri::{
-    webview::{DownloadEvent, NewWindowResponse, PageLoadEvent},
-    Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent,
-};
+use tauri::{webview::PageLoadEvent, Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+#[cfg(all(not(mobile), not(target_os = "windows")))]
+use tauri::webview::{DownloadEvent, NewWindowResponse};
 #[cfg(not(mobile))]
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
@@ -6513,7 +6512,10 @@ fn profile_lock_birth_with_current_process_cache(
 }
 
 #[cfg(not(mobile))]
-fn native_profile_lock_birth<R: Runtime>(app: &AppHandle<R>, pid: u32) -> Result<Option<String>, String> {
+fn native_profile_lock_birth<R: Runtime>(
+    app: &AppHandle<R>,
+    pid: u32,
+) -> Result<Option<String>, String> {
     static CURRENT_BIRTH: std::sync::OnceLock<(u32, String)> = std::sync::OnceLock::new();
     profile_lock_birth_with_current_process_cache(pid, &CURRENT_BIRTH, || {
         let resource_dir = desktop_runtime_resource_dir(app)
@@ -9672,7 +9674,8 @@ async fn open_local_browser_preview_window(
     let label = format!("browser-preview-{session_id}");
     let origin = grant.target_origin.clone();
     #[cfg(target_os = "windows")]
-    let response = windows_frame::build_browser_preview_window(&app, &label, grant.target.clone(), origin);
+    let response =
+        windows_frame::build_browser_preview_window(&app, &label, grant.target.clone(), origin);
     #[cfg(not(target_os = "windows"))]
     let response =
         WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(grant.target.clone()))
@@ -15203,12 +15206,6 @@ If a stable instance is running, this launch will focus its window and exit.",
         ));
     }
     let builder = tauri::Builder::default();
-    #[cfg(target_os = "windows")]
-    let builder = builder.plugin(
-        tauri::plugin::Builder::new("station-windows-frame")
-            .on_window_ready(|window| windows_frame::configure_window(&window))
-            .build(),
-    );
     #[cfg(not(mobile))]
     let plugin_requests = plugin_bundle_protocol::RequestGate::new();
     #[cfg(not(mobile))]
@@ -15289,6 +15286,13 @@ If a stable instance is running, this launch will focus its window and exit.",
             }
         }
     }));
+
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::new("station-windows-frame")
+            .on_window_ready(|window| windows_frame::configure_window(&window))
+            .build(),
+    );
 
     #[cfg(not(mobile))]
     let builder = builder.plugin(
@@ -15528,8 +15532,12 @@ If a stable instance is running, this launch will focus its window and exit.",
         let webview = invoke.message.webview();
         if webview.label().starts_with("browser-preview-") {
             let chrome = webview.label().starts_with("browser-preview-chrome-");
-            let caption_command = matches!(invoke.message.command(),
-                "station_windows_maximize_hit_target" | "station_desktop_quit" | "station_desktop_open_devtools");
+            let caption_command = matches!(
+                invoke.message.command(),
+                "station_windows_maximize_hit_target"
+                    | "station_desktop_quit"
+                    | "station_desktop_open_devtools"
+            );
             if !chrome || !caption_command {
                 invoke.resolver.reject("Station commands are unavailable in Browser Preview");
                 return true;

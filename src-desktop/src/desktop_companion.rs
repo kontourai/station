@@ -330,6 +330,7 @@ mod tests {
     #[test]
     fn quit_ipc_refuses_to_exit_when_the_service_pause_cannot_be_saved() {
         let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join("instances.json"), "invalid registry").unwrap();
         let runtime = home.path().join("runtime");
         std::fs::create_dir(&runtime).unwrap();
         let registration_path = runtime.join("desktop-companion.json");
