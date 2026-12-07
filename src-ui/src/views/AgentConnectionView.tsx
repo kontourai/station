@@ -1554,13 +1554,13 @@ function CredentialRecoveryStatus({
   const capability = application?.capability ?? 'unsupported';
   return (
     <div className="credential-recovery__status" aria-live="polite">
-      <span className="plugins__cap plugins__cap--ref">
+      <Tag>
         {capability === 'restart_resume'
           ? 'Restart and resume'
           : capability === 'hot_apply'
             ? 'Apply without restart'
             : 'Not supported'}
-      </span>
+      </Tag>
       {application?.activeProfileRef && (
         <span className="credential-recovery__status-value">
           Active: {application.activeProfileRef}
