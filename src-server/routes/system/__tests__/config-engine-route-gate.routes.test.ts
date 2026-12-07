@@ -66,7 +66,11 @@ async function startProxy(
   return {
     baseUrl: `http://127.0.0.1:${port}/v1`,
     asked: () => seen.filter((entry) => entry.startsWith('POST')).length,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }
 
@@ -99,11 +103,17 @@ async function station(
     mkdirSync(join(dir, 'config'), { recursive: true });
     writeFileSync(providersPath, JSON.stringify([proxy]));
   }
+  const providerWrites: Promise<boolean>[] = [];
   const providerService = realProviderFile
     ? {
         listProviderConnections: () => adapter.listProviderConnections(),
-        saveProviderConnection: (saved: typeof proxy) =>
-          adapter.saveProviderConnection(saved as never),
+        updateProviderConnection: (
+          ...args: Parameters<FileStorageAdapter['updateProviderConnection']>
+        ) => {
+          const write = adapter.updateProviderConnection(...args);
+          providerWrites.push(write);
+          return write;
+        },
         checkHealth: vi.fn().mockResolvedValue(true),
       }
     : {
@@ -136,6 +146,7 @@ async function station(
     routes,
     service,
     loader,
+    providerWrites,
     holdProviderFile: () =>
       acquireFileMutationLockAsync(`${providersPath}.mutation`),
     stored: () =>
@@ -415,13 +426,18 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       );
       // Real time: let the first engine's checks finish and reach the lock.
       const until = Date.now() + 20_000;
-      while (proxy.asked() < 6 && Date.now() < until)
+      while (s.providerWrites.length === 0 && Date.now() < until)
         await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(proxy.asked()).toBeGreaterThanOrEqual(6);
+      expect(s.providerWrites).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(20_000);
       const [refused, written] = await Promise.all([twoEngines, unrelated]);
 
       expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        code: 'engine_proxy_format_unconfirmed',
+      });
+      expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
+      expect(s.stored().codex?.config?.proxyConnectionId).toBeUndefined();
       expect(written.status).toBe(200);
       expect(Date.now() - started).toBeLessThan(10_000);
       expect(
@@ -431,6 +447,7 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
     } finally {
       vi.useRealTimers();
       await release();
+      await Promise.allSettled(s.providerWrites);
     }
   }, 30_000);
 

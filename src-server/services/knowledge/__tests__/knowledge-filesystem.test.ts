@@ -457,6 +457,22 @@ describe('knowledge-filesystem helpers', () => {
     expect(result.skipped).toBe(1);
   });
 
+  test('a file edited before it opens is picked up on the next scan', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    mkdirSync(workingDirectory, { recursive: true });
+    writeFileSync(join(workingDirectory, 'note.md'), '# original\n');
+
+    const first = await scanWorkspace(workingDirectory, undefined, {
+      beforeOpen: (path) => appendFileSync(path, 'New paragraph\n'),
+    });
+    expect(first.uploaded).toEqual([]);
+    expect(first.result.skipped).toBe(1);
+
+    const next = await scanWorkspace(workingDirectory);
+    expect(next.uploaded).toEqual(['note.md']);
+    expect(next.uploadedContent).toEqual(['# original\nNew paragraph\n']);
+  });
+
   test('a file that grows past the cap after its size was checked is cut off and not indexed', async () => {
     const workingDirectory = join(dir, 'workspace');
     mkdirSync(workingDirectory, { recursive: true });

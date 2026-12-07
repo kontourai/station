@@ -16375,7 +16375,7 @@ export function configureDevicePairingPublicRoutes(
       // The device's own receipt: what it may use now, which is the grant
       // capped by its person's group, and whether it acts as an owner device.
       // A device must not have to guess either from the scope it was given.
-      const effectiveScope = pairing.effectiveScope(result.credential);
+      const effectiveScope = pairing.effectiveScopeOfDevice(result.device.id);
       const stationName = await options.stationName?.().catch(() => undefined);
       const access: DevicePairingExchangeAccess | undefined = effectiveScope
         ? {

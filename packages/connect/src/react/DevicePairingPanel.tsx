@@ -604,6 +604,7 @@ export function JoinDevicePairingPanel({
           ? window.location.origin
           : undefined
       : undefined;
+  const [recoveryWarning, setRecoveryWarning] = useState(false);
   const [pending, setPending] = useState<PendingPairingExchange | null>(() =>
     restorableEndpoint
       ? loadPendingExchange(restorableEndpoint, 'direct')
@@ -613,10 +614,7 @@ export function JoinDevicePairingPanel({
     if (!restorableEndpoint) return;
     let disposed = false;
     void restoreHeldPairingExchanges().then(({ status, held }) => {
-      if (!disposed && status !== 'available')
-        setError(
-          'Previous pairing attempts could not be fully recovered. Check paired devices on the computer before creating another invitation.',
-        );
+      if (!disposed) setRecoveryWarning(status !== 'available');
       const current = held.find(
         (entry) =>
           new URL(entry.endpoint).origin === new URL(restorableEndpoint).origin,
@@ -1514,6 +1512,12 @@ export function JoinDevicePairingPanel({
       )}
       {mode === 'direct' ? (
         <div style={{ display: 'grid', gap: 10 }}>
+          {restorableEndpoint && recoveryWarning && (
+            <div className="pairing-error" role="alert">
+              Previous pairing attempts could not be fully recovered. Check
+              paired devices on the computer before creating another invitation.
+            </div>
+          )}
           {!ownAddressTarget && (
             <p
               style={{

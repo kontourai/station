@@ -44,12 +44,6 @@ interface GuidedConnectProps {
   /** Called when the person opens Station after a connection has committed a usable session. */
   onSessionEstablished?: () => void;
   /**
-   * archive#2652 / archive#1772: open the unpaired sample workspace so a reviewer
-   * can look around without a Station host. `tour: false` opens it without the
-   * coachmark tour.
-   */
-  onExploreSample?: (options?: { tour: boolean }) => void;
-  /**
    * Broker routes are hidden for v1, so this screen never opens one; the gate
    * still offers the callback, and it is accepted so it can be handed over.
    */
@@ -64,7 +58,6 @@ interface GuidedConnectProps {
 
 export function GuidedConnect({
   onSessionEstablished,
-  onExploreSample,
   notice,
 }: GuidedConnectProps) {
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
@@ -294,19 +287,6 @@ export function GuidedConnect({
           <p className="guided-connect__footer">
             On the computer running Station?{' '}
             <a href={browserHandoff}>Open it in the Station app.</a>
-          </p>
-        )}
-        {profile.isTauri && profile.isMobile && onExploreSample && (
-          <p className="guided-connect__footer">
-            You can also{' '}
-            <button
-              type="button"
-              className="guided-connect__tour"
-              onClick={() => onExploreSample({ tour: false })}
-            >
-              look around a sample
-            </button>{' '}
-            before connecting.
           </p>
         )}
       </div>

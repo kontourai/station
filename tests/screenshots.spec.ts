@@ -7148,6 +7148,11 @@ const SCREENS: Screen[] = [
             },
           },
         };
+        const cleanupAddressCheck = await withRoute(
+          page,
+          `${receiverOrigin}/.well-known/station/v1/pairing/address-status`,
+          (route) => route.fulfill({ json: { accepts: true } }),
+        );
         const cleanup = await withRoute(
           page,
           `${receiverOrigin}/.well-known/station/v1`,
@@ -7164,8 +7169,17 @@ const SCREENS: Screen[] = [
             .getByRole('button', { name: 'Connect a Station', exact: true })
             .click();
           await dialog
-            .getByRole('textbox', { name: 'Station address', exact: true })
+            .getByRole('button', { name: 'Pairing code', exact: true })
+            .click();
+          await dialog
+            .getByRole('textbox', {
+              name: 'Station address for a short code',
+              exact: true,
+            })
             .fill(receiverOrigin);
+          await dialog
+            .getByRole('textbox', { name: 'Pairing code', exact: true })
+            .fill('ABCDEF');
           await dialog
             .getByRole('button', { name: 'Continue', exact: true })
             .click();
@@ -7193,8 +7207,8 @@ const SCREENS: Screen[] = [
           const consent = dialog.getByRole('checkbox', {
             name: 'Allow an unencrypted connection',
           });
-          const requestAccess = dialog.getByRole('button', {
-            name: 'Request access',
+          const connect = dialog.getByRole('button', {
+            name: 'Connect',
             exact: true,
           });
           // The consent and its disabled button end the dialog body, so the
@@ -7207,10 +7221,11 @@ const SCREENS: Screen[] = [
             .evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
           await expect(consent).not.toBeChecked();
           await expect(consent).toBeInViewport({ ratio: 1 });
-          await expect(requestAccess).toBeDisabled();
-          await expect(requestAccess).toBeInViewport({ ratio: 1 });
+          await expect(connect).toBeDisabled();
+          await expect(connect).toBeInViewport({ ratio: 1 });
         } finally {
           await cleanup();
+          await cleanupAddressCheck();
         }
       },
     },

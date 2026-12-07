@@ -2138,7 +2138,7 @@ describe('project guest administration over the production composition', () => {
     const handle = (
       await readJson<{ data: { requestId: string; state: string } }>(response)
     ).data;
-    expect(handle.state).toBe('started');
+    expect(handle.state, JSON.stringify(handle)).toBe('started');
     expect(handle).not.toHaveProperty('sessionId');
     expect(handle).not.toHaveProperty('executionCorrelationId');
     expect(h.start).toHaveBeenCalledTimes(1);

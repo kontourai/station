@@ -192,17 +192,6 @@
   color: var(--k-text-muted);
 }
 
-.guided-connect__tour {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--k-action);
-  text-decoration: underline;
-  min-height: 44px;
-  cursor: pointer;
-}
-
 /* After a code connects: the same column and card, said back to the person. */
 .connected-to-station__facts {
   display: grid;

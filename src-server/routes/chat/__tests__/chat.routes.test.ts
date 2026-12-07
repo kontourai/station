@@ -53,6 +53,10 @@ const { parseManagedPolicyDocument, summarizeManagedPolicy } = await import(
 );
 const makeTempDir = trackTempDirs();
 
+afterEach(() => {
+  vi.mocked(prepareChatRequest).mockReset();
+});
+
 type ProjectChatFixture = Pick<
   RuntimeContext,
   | 'appConfig'
@@ -920,7 +924,7 @@ describe('Chat Routes', () => {
       logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     } as any);
 
-    const response = await app.request('/default/chat', {
+    const response = await app.request('/station/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ input: 'ping', options: { model: 'model-a' } }),
@@ -1100,7 +1104,7 @@ describe('Chat Routes', () => {
         loadAgent: vi.fn(async () => ({
           name: 'assistant',
           prompt: 'You are a helpful assistant.',
-          execution: { agentConnectionId: 'ollama-local' },
+          execution: { modelConnectionId: 'ollama-local' },
         })),
       },
       appConfig: { defaultMaxTurns: 9 },

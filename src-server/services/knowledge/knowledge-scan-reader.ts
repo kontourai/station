@@ -11,11 +11,11 @@ import { isAbsolute, relative, sep } from 'node:path';
  * outside the folder.
  */
 
-/** Which file the walk saw: the device and file number of its own entry. */
-export interface ScanFileIdentity {
-  dev: bigint;
-  ino: bigint;
-}
+/** The walked entry's identity and change time, since a file number can be reused. */
+export type ScanFileIdentity = Pick<
+  BigIntStats,
+  'dev' | 'ino' | 'ctimeNs' | 'size'
+>;
 
 /** Whether `candidate` is `root` or lies below it. Both must be real paths. */
 export function isInsideScanRoot(root: string, candidate: string): boolean {
@@ -37,7 +37,12 @@ export async function scanFileIdentity(
   try {
     const info = await lstat(path, { bigint: true });
     if (info.isSymbolicLink() || !info.isFile()) return null;
-    return { dev: info.dev, ino: info.ino };
+    return {
+      dev: info.dev,
+      ino: info.ino,
+      ctimeNs: info.ctimeNs,
+      size: info.size,
+    };
   } catch {
     return null;
   }
@@ -77,7 +82,11 @@ export type ScanFileRead =
 
 function sameFile(info: BigIntStats, expected: ScanFileIdentity): boolean {
   return (
-    info.isFile() && info.dev === expected.dev && info.ino === expected.ino
+    info.isFile() &&
+    info.dev === expected.dev &&
+    info.ino === expected.ino &&
+    info.ctimeNs === expected.ctimeNs &&
+    info.size === expected.size
   );
 }
 
@@ -85,8 +94,8 @@ function sameFile(info: BigIntStats, expected: ScanFileIdentity): boolean {
  * Reads one file the walk found, holding it by handle.
  *
  * - The file is opened without following a final link where the host can say
- *   so, and the OPEN HANDLE is then checked: its device and file number must
- *   be the ones the walk's own `lstat` saw, so a path swapped for a link since
+ *   so, and the OPEN HANDLE is then checked: its device and file number, change time and size must
+ *   match the walk's own `lstat`, so a path swapped for a link since
  *   the walk is a different file and is refused. A swap after the check cannot
  *   matter: the handle stays on the file that passed.
  * - The path's real location, resolved after the open, must lie inside

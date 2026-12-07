@@ -577,9 +577,8 @@ test('a browser offers no sample workspace, and the code form stays one tap away
     // The sample lives in the native phone app only: neither its entry nor its
     // workspace exists in a browser, which instead keeps the inline form.
     await expect(
-      page.getByRole('button', { name: 'Explore a sample workspace' }),
+      page.getByRole('button', { name: 'look around a sample' }),
     ).toHaveCount(0);
-    await expect(page.getByText('look around a sample')).toHaveCount(0);
     await expect(page.getByTestId('unpaired-sample-workspace')).toHaveCount(0);
     await expect(
       screen.getByRole('textbox', { name: 'Pairing code', exact: true }),

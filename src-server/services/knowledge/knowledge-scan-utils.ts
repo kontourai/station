@@ -546,7 +546,7 @@ async function readIgnoreRules(
   }
   const read = await readScanFile(
     path,
-    { dev: info.dev, ino: info.ino },
+    info,
     root,
     MAX_IGNORE_FILE_BYTES,
     hooks,

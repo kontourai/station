@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../../lib/connectionModalEvents';
+import { firstRunStore } from '../first-run/first-run-store';
 import { MobileWelcomeBoundary } from '../MobileWelcomeBoundary';
 
 const state = vi.hoisted(() => ({
@@ -22,7 +23,10 @@ vi.mock('../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: state.isMobile }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  firstRunStore.reset();
+});
 beforeEach(() => {
   state.isMobile = true;
   state.connections = [];
@@ -89,6 +93,39 @@ describe('fresh phone connection entry', () => {
       });
     } finally {
       window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, onOpen);
+    }
+  });
+
+  it('opens the sample without the tour, pairing, or the application', async () => {
+    const request = vi.spyOn(globalThis, 'fetch');
+    const openPairing = vi.fn();
+    window.addEventListener(OPEN_CONNECTIONS_MODAL_EVENT, openPairing);
+    try {
+      render(
+        <MobileWelcomeBoundary>
+          <div>Protected workspace</div>
+        </MobileWelcomeBoundary>,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'look around a sample' }),
+      );
+      const sample = await screen.findByTestId('unpaired-sample-workspace');
+      expect(within(sample).queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText('Protected workspace')).toBeNull();
+      expect(openPairing).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(sample).getAllByRole('button', {
+          name: 'Connect your Station',
+        })[0]!,
+      );
+      expect(
+        screen.getByRole('button', { name: 'look around a sample' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Protected workspace')).toBeNull();
+    } finally {
+      request.mockRestore();
+      window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, openPairing);
     }
   });
 

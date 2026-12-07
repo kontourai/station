@@ -38,11 +38,6 @@ const loadGuidedConnect = () =>
     default: module.GuidedConnect,
   }));
 
-const loadUnpairedSampleWorkspace = async () => {
-  const module = await import('./first-run/UnpairedSampleWorkspace');
-  return { default: module.UnpairedSampleWorkspace };
-};
-
 /** Whether an identity read's address is other than this page's own. */
 function readsAnotherOrigin(apiBase: string): boolean {
   try {
@@ -78,9 +73,8 @@ function RetryAttempt({ attempt }: { attempt: number }) {
 
 /**
  * Keeps the protected application tree unmounted until this browser has a
- * device session. The access screen mounts pairing actions and the unpaired
- * sample workspace (#2652 / #1772). Neither path starts query providers,
- * polling, or protected-data retries.
+ * device session. The access screen mounts pairing actions without starting
+ * query providers, polling, or protected-data retries.
  */
 export function LocalUiSessionGate({
   apiBase,
@@ -140,9 +134,6 @@ export function LocalUiSessionGate({
     promise: Promise<Awaited<ReturnType<typeof resolveLocalUiSession>>>;
     reason: 'launcher' | 'pairing' | 'recovery';
   } | null>(null);
-  const [sampleOpen, setSampleOpen] = useState(false);
-  // Whether the sample opens with the coachmark tour, or just to look around.
-  const [sampleTour, setSampleTour] = useState(true);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   // The person chose to connect with a code from the host-recovery screen.
   const [pairingRequested, setPairingRequested] = useState(false);
@@ -400,22 +391,6 @@ export function LocalUiSessionGate({
     effectiveResolution.kind === 'access-required' ||
     (effectiveResolution.kind === 'host-unavailable' && pairingRequested)
   ) {
-    if (sampleOpen) {
-      return (
-        <section aria-label="Station sample workspace">
-          <LazyBoundary
-            load={loadUnpairedSampleWorkspace}
-            componentProps={{
-              onConnect: () => setSampleOpen(false),
-              tour: sampleTour,
-            }}
-            pending={
-              <SkeletonBlock count={2} label="Opening the sample workspace" />
-            }
-          />
-        </section>
-      );
-    }
     return (
       <section aria-label="Station access required">
         <LazyBoundary
@@ -428,10 +403,6 @@ export function LocalUiSessionGate({
                 ? effectiveResolution.message
                 : undefined,
             onSessionEstablished: handleSessionEstablished,
-            onExploreSample: (options?: { tour: boolean }) => {
-              setSampleTour(options?.tour ?? true);
-              setSampleOpen(true);
-            },
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
           pending={
