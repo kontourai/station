@@ -152,7 +152,7 @@
     textarea,
     select
   ) {
-  font-size: var(--st-heading);
+  font-size: max(var(--st-field-floor), var(--st-heading));
 }
 
 /* R3: pinned. Never part of the scrolling body. */

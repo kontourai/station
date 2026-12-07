@@ -374,7 +374,7 @@
   }
 
   .coding-terminal-command-executor__input {
-    font-size: var(--st-heading) !important;
+    font-size: max(var(--st-field-floor), var(--st-heading)) !important;
   }
 
   .coding-layout__terminal-empty button,

@@ -2289,7 +2289,7 @@
 
   .chat-input textarea {
     min-height: 40px;
-    font-size: var(--st-heading); /* prevents iOS zoom on focus */
+    font-size: max(var(--st-field-floor), var(--st-heading)); /* prevents iOS zoom on focus */
   }
 
   /* The row's only gap declaration at this breakpoint — the `--space-1` copy

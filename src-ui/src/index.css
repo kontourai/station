@@ -5905,7 +5905,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     textarea:not([readonly]),
     select:not([multiple])
   ) {
-    font-size: var(--st-heading);
+    font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
   /* Chat text size is user-configurable from 10–24px. Preserve larger choices

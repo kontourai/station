@@ -31,9 +31,9 @@ import {
   TEXT_SIZE_MIN,
 } from '@kontourai/station-contracts/device-settings';
 
-export const FONT_SCALE_PROPERTY = '--st-font-scale';
-export const INTERFACE_FONT_PROPERTIES = ['--st-font-ui', '--k-font-ui'];
-export const CODE_FONT_PROPERTIES = ['--st-font-mono', '--k-font-mono'];
+const FONT_SCALE_PROPERTY = '--st-font-scale';
+const INTERFACE_FONT_PROPERTIES = ['--st-font-ui', '--k-font-ui'];
+const CODE_FONT_PROPERTIES = ['--st-font-mono', '--k-font-mono'];
 
 export type FontRole = 'interface' | 'code';
 
@@ -142,12 +142,6 @@ export function resolveFont(role: FontRole, value: unknown): ResolvedFont {
 export function customFontChoice(name: unknown): string | null {
   const family = sanitizeFontFamily(name);
   return family ? `${CUSTOM_PREFIX}${family}` : null;
-}
-
-/** The family name inside a stored custom choice, for the text field. */
-export function customFontName(value: unknown): string {
-  const resolved = resolveFont('interface', value);
-  return resolved.kind === 'custom' ? resolved.family : '';
 }
 
 /**
