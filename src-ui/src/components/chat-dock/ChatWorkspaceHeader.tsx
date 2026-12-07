@@ -105,7 +105,19 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const changeLabel = changes
     ? `${changes.count} ${changes.count === 1 ? 'file' : 'files'}`
     : undefined;
-  const folded: OverflowAction[] = [];
+  const changesFolded = width <= (isMobile ? 360 : 330);
+  const folded: OverflowAction[] = isMobile
+    ? []
+    : [
+        {
+          key: 'chats',
+          label: 'Chats',
+          glyph: <InboxGlyph />,
+          haspopup: 'dialog',
+          expanded: props.switcherOpen,
+          onSelect: props.onSwitchChat,
+        },
+      ];
   if (canMaximize && width <= 480)
     folded.push({
       key: 'maximize',
@@ -113,7 +125,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       glyph: <MaximizeGlyph />,
       onSelect: chrome.toggleDockMaximize,
     });
-  if (changes && (width <= 330 || isMobile))
+  if (changes && changesFolded)
     folded.push({
       key: 'folded-changes',
       label: 'Changes',
@@ -122,14 +134,6 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       checked: changes.open,
       onSelect: changes.onOpen,
     });
-  if (width <= 270 && !isMobile)
-    folded.push({
-      key: 'folded-chats',
-      label: 'Chats',
-      glyph: <InboxGlyph />,
-      onSelect: props.onSwitchChat,
-    });
-
   const thisChat: OverflowAction[] = details
     ? [
         {
@@ -230,6 +234,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     MaximizeGlyph,
     maximizeLabel,
     changeLabel,
+    changesFolded,
     rows,
   };
 }
@@ -252,6 +257,8 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         type="button"
         className="chat-workspace-header__chats"
         aria-label={isMobile ? 'Back to Chats' : 'Chats'}
+        aria-haspopup={isMobile ? undefined : 'dialog'}
+        aria-expanded={isMobile ? undefined : props.switcherOpen}
         onClick={isMobile ? props.onBack : props.onSwitchChat}
       >
         {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
@@ -304,7 +311,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         )}
       </div>
       <div className="chat-workspace-header__actions">
-        {changes && (
+        {changes && !model.changesFolded && (
           <button
             type="button"
             className="chat-workspace-header__changes"
@@ -317,9 +324,11 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             <span className="chat-workspace-header__files">
               {model.changeLabel}
             </span>
-            <span className="chat-workspace-header__count">
-              {changes.count}
-            </span>
+            {!isMobile && (
+              <span className="chat-workspace-header__count">
+                {changes.count}
+              </span>
+            )}
           </button>
         )}
         <ActionOverflowMenu

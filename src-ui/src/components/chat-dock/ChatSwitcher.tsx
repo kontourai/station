@@ -38,7 +38,7 @@ export function ChatSwitcher({
   onRefresh?: () => void;
   children: ReactNode;
 }) {
-  const popupRef = useMenuFocus<HTMLDivElement>(open, onClose);
+  const popupRef = useMenuFocus<HTMLElement>(open, onClose);
   const [position, setPosition] = useState<{ left: number; top: number }>({
     left: 0,
     top: 0,
@@ -98,6 +98,7 @@ export function ChatSwitcher({
       ref={popupRef}
       className="chat-switcher"
       id={id}
+      role="dialog"
       aria-label="Switch chat"
       tabIndex={-1}
       style={position}

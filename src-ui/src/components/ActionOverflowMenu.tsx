@@ -632,7 +632,9 @@ export function ActionOverflowMenu({
               action.expanded ?? (action.haspopup ? false : undefined)
             }
             aria-keyshortcuts={
-              action.shortcut ? ariaShortcut(action.shortcut) : undefined
+              action.shortcut && !sheet
+                ? ariaShortcut(action.shortcut)
+                : undefined
             }
             onClick={(event) => {
               event.stopPropagation();
@@ -660,7 +662,7 @@ export function ActionOverflowMenu({
                 {action.hint}
               </span>
             )}
-            {action.shortcut && !coarse && (
+            {action.shortcut && !coarse && !sheet && (
               <span className="action-overflow__shortcut" aria-hidden="true">
                 {action.shortcut}
               </span>

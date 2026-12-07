@@ -109,8 +109,9 @@ different owners.
 With the [Chat workspace preview](../user/settings.md#feature-previews)
 enabled, the side regions use the full dock area height and the bottom region
 sits beneath the centre column. When space runs short, the side regions fold
-to icon rails to leave about 480px for the centre. A maximized region can
-still take the whole dock area. The bottom Chat dock defaults to half the
+to icon rails to leave about 480px for the centre. Each rail button names its
+pane and opens it in the maximized region. Restoring the region returns it to
+the rail if space is still tight. The bottom Chat dock defaults to half the
 height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
@@ -2171,9 +2172,11 @@ crowded and that nothing said what belonged in it. The rule:
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the Chats button and title open the chat switcher. On phones, Back
+On desktop, the title, Chats button and **More → Chats** open the chat
+switcher. On phones, Back
 opens the grouped Chats list. The status opens **This chat**, where you can
-see the workspace, branch, model, approvals, work and usage. The Changes
+see the workspace, branch, model, approvals, work and usage. The summary
+shows the chat's age with the absolute start time in a tooltip. The Changes
 button shows the visible conversation's changed-file count and opens its
 file list.
 
@@ -2181,7 +2184,9 @@ The title area keeps at least 40% of the header. As the header narrows, the
 file count gets shorter, Maximize moves into More, the status text becomes
 a dot, and Changes and the Chats button move into More. The title remains
 available to open the switcher. The region header is the drag handle. More
-opens as a menu on desktop and a sheet on phones.
+opens as a menu on desktop and a sheet on phones. The phone header keeps the
+full file count label until Changes moves into More. The sheet omits
+keyboard shortcut hints.
 
 The run strip appears below the header during a turn. Stop takes the Send
 position, and Queue submits the next message when the running chat can accept

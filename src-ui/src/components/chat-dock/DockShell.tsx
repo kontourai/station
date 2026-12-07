@@ -14,6 +14,7 @@ import {
 } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
+import { RegionSurfaceGlyph } from '../icons/RegionSurfaceGlyph';
 import { ResizeEdge } from '../ResizeEdge';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
 import './DockShell.css';
@@ -100,6 +101,7 @@ export function DockShell({
   const folded =
     isSidePanel &&
     isPaneOpen &&
+    !isPaneMaximized &&
     (renderedRegion === 'left' ? preview.foldLeft : preview.foldRight);
   const dockHeight = chrome.dockHeight;
   // A collapsed phone bar anchors to the visible viewport's bottom edge, so a
@@ -108,6 +110,10 @@ export function DockShell({
   // no text entry of its own, so while another surface types it steps aside;
   // the moment the keyboard closes it is back.
   const shellRef = useRef<HTMLElement | null>(null);
+  const unfold = () => {
+    shellRef.current?.focus();
+    chrome.toggleDockMaximize();
+  };
   const keyboardTarget = useSoftKeyboardTarget();
   const hiddenForKeyboard =
     chrome.isMobile &&
@@ -124,6 +130,7 @@ export function DockShell({
       data-keyboard-hidden={hiddenForKeyboard ? '' : undefined}
       data-region={renderedRegion}
       data-region-rail={folded || undefined}
+      tabIndex={preview.enabled && isSidePanel ? -1 : undefined}
       // Chat keeps the parity-pinned "Dock" landmark. A second shell needs a
       // distinct accessible name, so a non-Chat region uses its registered
       // surface title (#928). `<section>` with an accessible name carries an
@@ -157,19 +164,20 @@ export function DockShell({
               type="button"
               aria-label={pane.title}
               title={pane.title}
-              aria-pressed={pane.selected}
+              data-selected={pane.selected || undefined}
               onClick={() => {
                 chrome.selectRegionPane(pane.id);
-                chrome.toggleDockMaximize();
+                unfold();
               }}
             >
-              {pane.title[0]}
+              <RegionSurfaceGlyph icon={resolveRegionSurface(pane.id)?.icon} />
             </button>
           ))}
           <button
             type="button"
             aria-label={`Unfold ${landmarkLabel}`}
-            onClick={chrome.toggleDockMaximize}
+            title={`Unfold ${landmarkLabel}`}
+            onClick={unfold}
           >
             {renderedRegion === 'left' ? (
               <ArrowRightGlyph />

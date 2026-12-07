@@ -5,6 +5,11 @@ import {
   type ReactNode,
   useLayoutEffect,
 } from 'react';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
+import {
+  formatDateTime,
+  relativeTimeAgoFromIso,
+} from '../../utils/relativeTime';
 import type { WorkStatusTone } from '../../views/home/work-status';
 import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
@@ -223,6 +228,9 @@ export function SessionContextRows({
   inventoryTrigger?: HTMLElement | null;
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
+  const startedAt = details?.startedAt;
+  const now = useCoarseNow(undefined, { enabled: Boolean(startedAt) });
+  const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
   return (
@@ -237,10 +245,13 @@ export function SessionContextRows({
               {status.text}
             </span>
           )}
-          {details.startedAt && (
-            <time dateTime={details.startedAt}>
-              {new Date(details.startedAt).toLocaleString()}
-            </time>
+          {relativeStart && (
+            <>
+              {status && <span aria-hidden="true">·</span>}
+              <time dateTime={startedAt} title={formatDateTime(startedAt)}>
+                {relativeStart}
+              </time>
+            </>
           )}
         </div>
       )}

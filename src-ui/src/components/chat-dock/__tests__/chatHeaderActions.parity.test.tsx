@@ -224,6 +224,36 @@ describe('the one chat action list', () => {
     ]);
   });
 
+  test('the sheet omits keyboard shortcuts and keeps action details', () => {
+    render(
+      <NavigationProvider>
+        <ActionOverflowMenu
+          label="More"
+          presentation="sheet"
+          actions={[
+            {
+              key: 'details',
+              label: 'Details',
+              shortcut: 'Ctrl+I',
+              onSelect: vi.fn(),
+            },
+            {
+              key: 'changes',
+              label: 'Changes',
+              hint: '3 files',
+              onSelect: vi.fn(),
+            },
+          ]}
+        />
+      </NavigationProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const details = screen.getByRole('menuitem', { name: 'Details' });
+    expect(details.textContent).toBe('Details');
+    expect(details.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(screen.getByText('3 files')).toBeTruthy();
+  });
+
   test('an unavailable chat leaves only Chat settings, on both surfaces', () => {
     const actions = buildChatActions({ onChatSettings: vi.fn() });
     // One row renders as its own button rather than behind a ⋯ of one.

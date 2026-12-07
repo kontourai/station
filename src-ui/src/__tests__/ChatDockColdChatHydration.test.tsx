@@ -433,6 +433,11 @@ test.each([false, true])(
       expect(
         screen.queryByRole('button', { name: 'Chat settings' }),
       ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'More' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Chats' }));
+      expect(
+        await screen.findByRole('dialog', { name: 'Switch chat' }),
+      ).toBeTruthy();
     } else {
       expect(
         await screen.findByRole('button', {
