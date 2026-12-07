@@ -7,7 +7,9 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * A new automation's row comes into view after the create dialog closes, on a
  * phone, and the opener keeps focus.
  *
- * The row is below the fold (twelve tall rows above it), so only a real scroll
+ * The opener sits at the top of the scrolling page, as the page's New automation
+ * button does, so handing focus back to it scrolls the page up. The row is below
+ * the fold (twelve tall rows above it), so only a real scroll
  * can bring it into view. The dialog is the real `Dialog` bottom sheet, which
  * hands focus back to its opener a frame after it closes; that focus can scroll
  * the page back up, so a scroll made while the dialog was still open (or in the
@@ -38,9 +40,9 @@ const fixture = `
     };
     return (
       <div className="app">
-        <header><button type="button" onClick={() => setOpen(true)}>New automation</button></header>
         <main className="main-content">
           <div className="content-view">
+            <header><button type="button" onClick={() => setOpen(true)}>New automation</button></header>
             <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
               {names.map((name) => (
                 <li key={name} id={'row-' + name} style={{ height: 120, flex: '0 0 auto', borderBottom: '1px solid #888' }}>{name}</li>
