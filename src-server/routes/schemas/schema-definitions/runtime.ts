@@ -79,6 +79,7 @@ export const acpConnectionSchema = z.object({
  * connection; any other key in `config` is dropped, not saved.
  */
 export const acpConnectionUpdateSchema = acpConnectionSchema.partial().extend({
+  argsClearRequested: z.boolean().optional(),
   config: z.object({ defaultModel: z.string().max(512).optional() }).optional(),
 });
 

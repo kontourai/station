@@ -174,6 +174,7 @@ export function routeConfig(
 ): Record<string, unknown> {
   const next = { ...config };
   delete next.env;
+  delete next.envConfigured;
   delete next.configHome;
   delete next.proxyConnectionId;
   delete next.defaultModel;

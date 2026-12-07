@@ -3,6 +3,10 @@ import type {
   ProviderConnectionConfig,
 } from '@kontourai/station-contracts/tool';
 import {
+  projectConnectionEnv,
+  restoreConnectionEnv,
+} from '../../services/connections/connection-env.js';
+import {
   FORMAT_EVIDENCE_FIELD,
   retainFormatEvidence,
   settleCredentialRevision,
@@ -47,12 +51,11 @@ function redactProviderSecrets<T extends ProviderConfigOwner>(
   };
 }
 
-export function redactConnectionSecrets(
-  connection: ConnectionConfig,
-): ConnectionConfig {
-  return connection.kind === 'model'
-    ? redactProviderSecrets(connection)
-    : connection;
+export function redactConnectionSecrets<T extends ConnectionConfig>(
+  connection: T,
+): T {
+  if (connection.kind === 'model') return redactProviderSecrets(connection);
+  return { ...connection, config: projectConnectionEnv(connection.config) };
 }
 
 /** Thrown when a save would send a saved key to an address the key was not saved for. */
@@ -151,12 +154,22 @@ export function restoreConnectionSecrets(
   incoming: ConnectionConfig,
   existing?: ConnectionConfig | null,
 ): ConnectionConfig {
-  return incoming.kind === 'model'
-    ? (restoreProviderSecrets(
-        incoming,
-        existing?.kind === 'model' ? existing : null,
-      ) as ConnectionConfig)
-    : incoming;
+  if (incoming.kind === 'model') {
+    return restoreProviderSecrets(
+      incoming,
+      existing?.kind === 'model' ? existing : null,
+    );
+  }
+  const previous =
+    existing?.kind === 'agent' &&
+    incoming.id === existing.id &&
+    incoming.type === existing.type
+      ? existing.config
+      : undefined;
+  return {
+    ...incoming,
+    config: restoreConnectionEnv(incoming.config, previous),
+  };
 }
 
 export function redactLegacyProviderSecrets(

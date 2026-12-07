@@ -39,6 +39,7 @@ describe('routeConfig', () => {
     const next = routeConfig(
       {
         env: { A: '1' },
+        envConfigured: ['OTHER_VARIABLE'],
         configHome: '/h',
         defaultModel: 'm',
         proxyConnectionId: 'old',

@@ -53,6 +53,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { projectAgentConnectionEnvironments } from '@kontourai/station-contracts/connection';
 import {
   APP_SETTINGS_REGISTRY,
   NULLABLE_APP_CONFIG_KEYS,
@@ -543,7 +544,17 @@ function printConfigFromFile(key?: string): void {
   // defaults applied; the file itself is not changed. The note is the live
   // read's, from the same installed policy.
   const { config, provenance } = appConfigOffline(loadConfigFile());
-  printConfigValue(config, key);
+  printConfigValue(
+    Object.hasOwn(config, 'agentConnections')
+      ? {
+          ...config,
+          agentConnections: projectAgentConnectionEnvironments(
+            config.agentConnections,
+          ),
+        }
+      : config,
+    key,
+  );
   const note = key ? describeProvenanceNote(key, provenance) : undefined;
   if (note) console.error(`  (${note})`);
 }

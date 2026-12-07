@@ -23,6 +23,16 @@ can read remote tokens directly. Remote MCP
 proxy delivery does not provide encryption at rest or protection from same-user
 filesystem access. See [connected accounts](../guides/connections.md#connect-an-oauth-mcp-server-to-an-agent).
 
+Engine environment values and ACP launch arguments are withheld from the
+connection and Settings responses that paired clients, the CLI and Station
+Control can read. The host's launch settings and offline home backups carry
+the original values needed for restore. Engine processes can read the values
+passed to them and can include them in their own output. A connection or
+Settings save can keep saved environment values while removing entries.
+Changing or adding an entry, the engine type, or the selected launch target
+requires supplying the values again. Changing the sign-in namespace requires
+engine sign-in permission.
+
 ## Nearby discovery and interrupted exchange
 
 Opt-in DNS-SD publication exposes a service name, actual bound API port and

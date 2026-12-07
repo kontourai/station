@@ -65,6 +65,7 @@ import {
   isOperatorInPersonNotAgent,
   mayGrantFullAccess,
 } from '../../security/coding-authority.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import {
   clampToManagedCeiling,
   managedCeilingRefuses,
@@ -85,6 +86,11 @@ import {
   type LogLevel,
   LogLevelEditService,
 } from '../../services/config/log-level-edit-service.js';
+import {
+  loginTargetSettings,
+  projectConnectionEnv,
+  restoreConnectionEnv,
+} from '../../services/connections/connection-env.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
@@ -177,8 +183,11 @@ function projectPublicAppConfig(config: Record<string, any>) {
     agentConnections: Object.fromEntries(
       Object.entries(config.agentConnections).map(
         ([id, settings]: [string, any]) => {
+          const projected = settings.config
+            ? { ...settings, config: projectConnectionEnv(settings.config) }
+            : settings;
           const recovery = settings.credentialRecovery;
-          if (!recovery) return [id, settings];
+          if (!recovery) return [id, projected];
           const {
             pendingApplication: _pending,
             applicationReceipts: _receipts,
@@ -187,24 +196,34 @@ function projectPublicAppConfig(config: Record<string, any>) {
           if (safe.profiles !== undefined) {
             safe.profiles = projectPublicCredentialProfiles(safe.profiles);
           }
-          return [id, { ...settings, credentialRecovery: safe }];
+          return [id, { ...projected, credentialRecovery: safe }];
         },
       ),
     ),
   };
 }
 
-function persistPublicSafeProfiles(
-  agentConnections: Record<string, any>,
-): Record<string, any> {
+function persistAgentConnectionSettings(
+  agentConnections: NonNullable<AppConfig['agentConnections']>,
+  current: AppConfig['agentConnections'],
+): NonNullable<AppConfig['agentConnections']> {
   return Object.fromEntries(
     Object.entries(agentConnections).map(([id, settings]) => {
+      const restored = settings?.config
+        ? {
+            ...settings,
+            config: restoreConnectionEnv(
+              settings.config,
+              current?.[id]?.config,
+            ),
+          }
+        : settings;
       const recovery = settings?.credentialRecovery;
-      if (!recovery || recovery.profiles === undefined) return [id, settings];
+      if (!recovery || recovery.profiles === undefined) return [id, restored];
       return [
         id,
         {
-          ...settings,
+          ...restored,
           credentialRecovery: {
             ...recovery,
             profiles: persistableCredentialProfiles(recovery.profiles),
@@ -579,9 +598,21 @@ export function createConfigRoutes(
       // storing it would write a policy value into the user's file); any
       // other value is refused before every other rule, so a locked key gets
       // the same answer whichever setting it is.
-      const managedCheck = withoutLockedNoOps(
-        getBody(c) as Record<string, unknown>,
-      );
+      const submitted = { ...(getBody(c) as Record<string, unknown>) };
+      const managed = installedManagedAppSettings();
+      const lockedConnections = managed?.entries.get('agentConnections');
+      if (
+        lockedConnections?.locked &&
+        Object.hasOwn(submitted, 'agentConnections') &&
+        isDeepStrictEqual(
+          submitted.agentConnections,
+          projectPublicAppConfig({ agentConnections: lockedConnections.value })
+            .agentConnections,
+        )
+      ) {
+        delete submitted.agentConnections;
+      }
+      const managedCheck = withoutLockedNoOps(submitted, managed);
       if (managedCheck.refused) {
         logRefusal('managed_setting_locked');
         return managedSettingRefusal(c, managedCheck.refused);
@@ -1090,19 +1121,6 @@ export function createConfigRoutes(
         }
       }
 
-      // `agentConnections` is a composite that replaces the stored value
-      // wholesale. Credential profiles written this way (including a settings
-      // import) are normalized like any registry write, so an invalid env
-      // overlay is persisted only as its value-free marker (#2966).
-      if (
-        accepted.agentConnections &&
-        typeof accepted.agentConnections === 'object' &&
-        !Array.isArray(accepted.agentConnections)
-      ) {
-        accepted.agentConnections = persistPublicSafeProfiles(
-          accepted.agentConnections as Record<string, any>,
-        );
-      }
       if (
         Object.hasOwn(accepted, 'builtinAgentEngineConnectionId') &&
         accepted.builtinAgentEngineConnectionId !== null
@@ -1172,8 +1190,44 @@ export function createConfigRoutes(
       // tier write that is not itself a Home choice (see below).
       let recoveryPending: TelemetryConsentRecoveryPendingError | undefined;
       const update = async (beginMutation: () => void) => {
-        beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
+          const engineSettings = accepted.agentConnections;
+          // Resolve configured names against the settings this write replaces.
+          const updates =
+            engineSettings &&
+            typeof engineSettings === 'object' &&
+            !Array.isArray(engineSettings)
+              ? {
+                  ...accepted,
+                  agentConnections: persistAgentConnectionSettings(
+                    engineSettings as NonNullable<
+                      AppConfig['agentConnections']
+                    >,
+                    current.agentConnections,
+                  ),
+                }
+              : accepted;
+          if (
+            Object.hasOwn(updates, 'agentConnections') &&
+            !maySignInEngines(c)
+          ) {
+            const before = current.agentConnections ?? {};
+            const after = (updates.agentConnections ?? {}) as NonNullable<
+              AppConfig['agentConnections']
+            >;
+            const ids = new Set([
+              ...Object.keys(before),
+              ...Object.keys(after),
+            ]);
+            for (const id of ids) {
+              if (
+                loginTargetSettings(before[id]?.config) !==
+                loginTargetSettings(after[id]?.config)
+              ) {
+                throw new Error('ENGINE_LOGIN_AUTHORITY_REQUIRED');
+              }
+            }
+          }
           if (Object.hasOwn(accepted, 'projectParallelWriterPolicies')) {
             const policies = accepted.projectParallelWriterPolicies;
             if (
@@ -1365,7 +1419,8 @@ export function createConfigRoutes(
               (mergeAppConfigUpdate(current, accepted)
                 .telemetryTier as PendingConsentTiers) ?? null,
             );
-          return accepted;
+          if (Object.keys(updates).length > 0) beginMutation();
+          return updates;
         });
         // The preference is durable. A choice that carries receipts completes
         // here, so the answer to the person is decided by this commit and
@@ -1452,7 +1507,11 @@ export function createConfigRoutes(
       if (rebindsBuiltinEngine) {
         await rebindBuiltinAgents?.();
       }
-      if (!telemetryChoiceOnly && !allowanceChoiceOnly)
+      if (
+        Object.keys(accepted).length > 0 &&
+        !telemetryChoiceOnly &&
+        !allowanceChoiceOnly
+      )
         eventBus?.emit(SERVER_EVENTS.SYSTEM_STATUS_CHANGED, {
           source: 'config',
         });
@@ -1525,6 +1584,21 @@ export function createConfigRoutes(
       if (error instanceof Error && error.message === MANAGED_TELEMETRY_OFF) {
         logRefusal('managed_telemetry_off');
         return c.json(managedCapabilityRefusalBody('usage sharing'), 403);
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'ENGINE_LOGIN_AUTHORITY_REQUIRED'
+      ) {
+        logRefusal('engine_login_authority_required');
+        return c.json(
+          {
+            success: false,
+            error:
+              'Changing where an engine keeps its sign-in needs permission to sign engines in.',
+            persisted: false,
+          },
+          403,
+        );
       }
       if (error instanceof ManagedSettingLockedError) {
         logRefusal('managed_setting_locked');
