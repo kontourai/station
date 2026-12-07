@@ -1,0 +1,15 @@
+{
+  "revision": "1e740001e749fbd46f3c47745f7e726f50108b08",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only a doc comment on latestQueuedRetryNotice changed (the notice is now removed by the outbox projection on acceptance). No rendered behavior in ConversationBody changed; citing pages' claims still hold.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a doc comment on latestQueuedRetryNotice changed (the notice is now removed by the outbox projection on acceptance). No rendered behavior in ConversationBody changed; citing pages' claims still hold.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Only a doc comment on latestQueuedRetryNotice changed (the notice is now removed by the outbox projection on acceptance). No rendered behavior in ConversationBody changed; citing pages' claims still hold.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Only a doc comment on latestQueuedRetryNotice changed (the notice is now removed by the outbox projection on acceptance). No rendered behavior in ConversationBody changed; citing pages' claims still hold.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only a doc comment on latestQueuedRetryNotice changed (the notice is now removed by the outbox projection on acceptance). No rendered behavior in ConversationBody changed; citing pages' claims still hold.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

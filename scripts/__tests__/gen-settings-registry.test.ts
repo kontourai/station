@@ -303,6 +303,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'experimental-station-updates': 'device',
   'experimental-sheet-gestures': 'device',
   'experimental-inbox-row-actions': 'device',
+  'experimental-linked-pull-requests': 'device',
   'shared-answers': 'station',
   'github-automations': 'station',
   'plugin-visibility': 'station',

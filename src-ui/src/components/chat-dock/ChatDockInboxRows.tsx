@@ -888,7 +888,12 @@ export function InboxRow({
   const claims = useSessionWorkClaims(facts?.hostDetails === false ? {} : item);
   const remoteProject = Boolean(item.environmentId || facts?.station);
   const stationLabel = facts?.station?.label ?? item.environmentLabel;
-  const chips = inboxRowChips(item, { isWoken, claims, stationLabel });
+  const chips = inboxRowChips(item, {
+    isWoken,
+    claims,
+    stationLabel,
+    unread,
+  });
   // Provider identity does not establish which app originated a transcript.
   const agentText = item.agentLabel;
   const directoryContext =

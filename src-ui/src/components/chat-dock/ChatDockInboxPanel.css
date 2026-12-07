@@ -369,6 +369,16 @@
   color: var(--k-positive);
 }
 
+/* Linked pull requests preview: the mark owns its colors, the chip stays
+   neutral, and the reserved title space shrinks to the shorter mark. */
+.inbox-row__pull-request[data-visual] .inbox-row__chip {
+  color: var(--k-text-muted);
+  padding-inline: var(--k-space-2);
+}
+.inbox-row:has(> .inbox-row__pull-request[data-visual]) > .inbox-row__open {
+  padding-inline-end: calc(9ch + var(--inbox-row-pad-inline));
+}
+
 .inbox-row__diff-stat {
   position: absolute;
   inset-inline-end: var(--inbox-row-pad-inline);

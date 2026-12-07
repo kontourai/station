@@ -539,6 +539,29 @@ describe('a reason is readable in full on every surface', () => {
 });
 
 describe('the chip line exists only when a chip does', () => {
+  it('a finished row another agent messaged names the sender until it is read', () => {
+    const base = rowFor();
+    const fromAgent = (unread: boolean): Row => ({
+      ...base,
+      item: {
+        ...base.item,
+        lifecycleLabel: 'Completed',
+        receivedAgentMessage: 'From Codex',
+        unread,
+      },
+    });
+    const { unmount } = renderRow(fromAgent(true));
+    expect(
+      [...document.querySelectorAll('.inbox-row__chip')].map((chip) => [
+        chip.getAttribute('data-chip'),
+        chip.textContent?.trim(),
+      ]),
+    ).toEqual([['agent-message', 'From Codex']]);
+    unmount();
+    renderRow(fromAgent(false));
+    expect(screen.queryByTestId('inbox-row-chips')).toBeNull();
+  });
+
   it('renders no chip line for a row with no chip facts', () => {
     renderRow(rowFor());
     expect(screen.queryByTestId('inbox-row-chips')).toBeNull();
@@ -612,13 +635,51 @@ describe('the chip line exists only when a chip does', () => {
 
   it('the chip derivation, fact by fact', () => {
     expect(inboxRowChips({})).toEqual([]);
-    expect(inboxRowChips({ receivedAgentMessage: true })).toEqual([
-      { kind: 'agent-message', label: 'Agent message' },
+    expect(inboxRowChips({ receivedAgentMessage: 'From Codex' })).toEqual([
+      { kind: 'agent-message', label: 'From Codex' },
     ]);
     expect(inboxRowChips({}, { isWoken: false })).toEqual([]);
     expect(inboxRowChips({ environmentLabel: 'box' })).toEqual([
       { kind: 'remote', label: 'Station: box' },
     ]);
+  });
+});
+
+describe('the agent-message chip names the sender while it needs a look', () => {
+  const fromCodex = { receivedAgentMessage: 'From Codex' } as const;
+  const agentChip = { kind: 'agent-message', label: 'From Codex' };
+
+  it('shows on live work, whatever the read state', () => {
+    for (const lifecycleLabel of [
+      'Running',
+      'Needs attention',
+      'Ready',
+    ] as const)
+      expect(inboxRowChips({ ...fromCodex, lifecycleLabel })).toEqual([
+        agentChip,
+      ]);
+  });
+
+  it('shows on finished work the person has not read', () => {
+    for (const lifecycleLabel of ['Completed', 'Failed', 'Stopped'] as const)
+      expect(
+        inboxRowChips({ ...fromCodex, lifecycleLabel }, { unread: true }),
+      ).toEqual([agentChip]);
+  });
+
+  it('drops from finished work once read, so a Done row keeps one line', () => {
+    for (const lifecycleLabel of ['Completed', 'Failed', 'Stopped'] as const) {
+      expect(inboxRowChips({ ...fromCodex, lifecycleLabel })).toEqual([]);
+      expect(
+        inboxRowChips({ ...fromCodex, lifecycleLabel }, { unread: false }),
+      ).toEqual([]);
+    }
+  });
+
+  it('never shows for input a person sent', () => {
+    expect(
+      inboxRowChips({ lifecycleLabel: 'Running' }, { unread: true }),
+    ).toEqual([]);
   });
 });
 
