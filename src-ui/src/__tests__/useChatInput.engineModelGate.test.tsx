@@ -375,6 +375,7 @@ describe('useChatInput engine capability model gate', () => {
       availableModels: [
         {
           ...bigPickle,
+          providerId: 'ollama-local',
           capabilities: {
             serviceTiers: [{ id: 'ultrafast', name: 'Ultrafast' }],
           },

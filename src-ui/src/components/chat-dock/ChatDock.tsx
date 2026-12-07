@@ -189,6 +189,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type EffectiveModelSource,
   isSessionWorkActive,
+  isTurnStreamLive,
 } from '../../utils/execution';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
@@ -4104,7 +4105,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ) && !(sessionContextCardShown && action.key === 'background-tasks'),
   );
   const previewStatus =
-    activeSession?.status === 'sending' || activeSession?.turnInFlight
+    activeSession?.status === 'sending' || isTurnStreamLive(activeSession)
       ? { word: 'Running', text: 'Running', tone: 'active' as const }
       : sessionContextStatus;
   const previewActions: DockMoreAction[] = [

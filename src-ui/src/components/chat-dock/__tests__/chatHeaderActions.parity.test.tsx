@@ -8,6 +8,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
+import { ActionOverflowMenu } from '../../ActionOverflowMenu';
 import {
   ChatDockHeaderMoreMenu,
   type DockMoreAction,
@@ -74,13 +75,16 @@ function desktopNames(actions: readonly DockMoreAction[]): string[] {
 function phoneNames(actions: readonly DockMoreAction[]): string[] {
   const { unmount } = render(
     <NavigationProvider>
-      <ChatDockMobileOverflowSheet
-        overflow={{ actions: actionsForSurface(actions, 'phone') }}
-        onClose={vi.fn()}
+      <ActionOverflowMenu
+        label="More"
+        actions={groupDockMoreActions(actionsForSurface(actions, 'phone'))}
+        presentation="sheet"
+        showIndicators
       />
     </NavigationProvider>,
   );
-  const names = rowNames(screen.getByRole('menu', { name: 'Chat actions' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  const names = rowNames(screen.getByRole('dialog', { name: 'More' }));
   unmount();
   return names;
 }
@@ -158,23 +162,65 @@ describe('the one chat action list', () => {
     expect(rowNames(document.body)).toEqual([]);
   });
 
-  test('a row built once keeps its meaning on both surfaces (names, toggles, popups)', () => {
-    const input = fullInput({
-      changedFiles: { count: 3, checked: true, onToggle: vi.fn() },
-      inventory: { ready: false, open: false, onSelect: vi.fn() },
-    });
-    const actions = buildChatActions(input);
-    const desktop = desktopNames(actions);
-    const phone = phoneNames(actions);
+  test.each(['menu', 'sheet'] as const)(
+    'the %s announces the checked and expanded action states',
+    (presentation) => {
+      const actions = buildChatActions(
+        fullInput({
+          changedFiles: { count: 3, checked: true, onToggle: vi.fn() },
+          inventory: { ready: true, open: true, onSelect: vi.fn() },
+        }),
+      );
+      render(
+        <NavigationProvider>
+          <ActionOverflowMenu
+            label="More"
+            actions={actions}
+            presentation={presentation}
+            showIndicators
+          />
+        </NavigationProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'More' }));
+      expect(
+        screen.getByRole('menuitemcheckbox', { name: 'Changed files (3)' }),
+      ).toHaveAttribute('aria-checked', 'true');
+      const inventory = screen.getByRole('menuitem', {
+        name: 'Chat inventory',
+      });
+      expect(inventory).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(inventory).toHaveAttribute('aria-expanded', 'true');
+    },
+  );
 
-    for (const names of [desktop, phone]) {
-      expect(names).toContain('Changed files (3)');
-      expect(names).toContain('Chat inventory — loading');
-      expect(names).toContain('Background tasks — 2 running');
-      expect(names).toContain('New Task from this');
-      expect(names).toContain('Save to Project…');
-      expect(names).toContain('Copy chat ID');
-    }
+  test('the original phone sheet keeps its action order', () => {
+    render(
+      <NavigationProvider>
+        <ChatDockMobileOverflowSheet
+          overflow={{
+            actions: actionsForSurface(buildChatActions(fullInput()), 'phone'),
+          }}
+          onClose={vi.fn()}
+        />
+      </NavigationProvider>,
+    );
+    const names = rowNames(screen.getByRole('menu', { name: 'Chat actions' }));
+    expect(names).toEqual([
+      'New chat',
+      'Browse turns',
+      'Chat inventory',
+      'Changed files (3)',
+      'Task context',
+      'Copy chat ID',
+      'Chats',
+      'Browse all conversations',
+      'New Task from this',
+      'History',
+      'Background tasks — 2 running',
+      'Open projectKontour',
+      'Full screen',
+      'Chat settings',
+    ]);
   });
 
   test('an unavailable chat leaves only Chat settings, on both surfaces', () => {

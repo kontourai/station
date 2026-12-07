@@ -159,19 +159,19 @@
 .action-overflow__check {
   width: 16px;
   height: 16px;
-  color: var(--accent-primary);
+  color: var(--k-action, var(--k-brand));
 }
 
 .action-overflow__switch {
   position: relative;
   width: 26px;
   height: 16px;
-  border-radius: var(--radius-pill);
-  background: var(--border-primary);
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line);
 }
 
 .action-overflow__switch[data-checked="true"] {
-  background: var(--accent-primary);
+  background: var(--k-action, var(--k-brand));
 }
 
 .action-overflow__switch::before {
@@ -182,7 +182,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--bg-primary);
+  background: var(--k-bg);
 }
 
 .action-overflow__switch[data-checked="true"]::before {
@@ -199,10 +199,10 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--text-secondary);
+  color: var(--k-text-secondary);
 }
 
 .action-overflow__choice-buttons > button[aria-checked="true"] {
-  color: var(--accent-primary);
-  background: var(--bg-secondary);
+  color: var(--k-action, var(--k-brand));
+  background: var(--k-panel);
 }

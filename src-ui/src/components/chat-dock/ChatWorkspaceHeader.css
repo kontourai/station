@@ -90,7 +90,7 @@
   flex-shrink: 0;
   gap: var(--k-space-1);
   padding-inline: var(--k-space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--st-radius-pill);
   color: var(--k-text-secondary);
   background: var(--k-panel-sunken);
 }
@@ -101,11 +101,11 @@
 }
 
 .chat-workspace-header__status[data-tone="caution"] {
-  color: var(--warning-text);
+  color: var(--st-warning-ink);
 }
 
 .chat-workspace-header__status[data-tone="broken"] {
-  color: var(--status-error);
+  color: var(--st-danger-ink);
 }
 
 .chat-workspace-header__status-dot {
