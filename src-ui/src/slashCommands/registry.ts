@@ -27,11 +27,6 @@ export type SlashCommandContext = {
     openModel: () => void;
     /** The surface's New chat action; absent where there is none. */
     openNewChat?: () => void;
-    /** The surface's side chat host; `/side` is dispatched before here. */
-    sideChat?: {
-      unavailable?: string;
-      start: () => string | undefined;
-    };
     closeCommand: () => void;
     closeAll: () => void;
   };

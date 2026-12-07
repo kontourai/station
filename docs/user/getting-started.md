@@ -779,39 +779,28 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 ### Open a side chat
 
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
-can ask about the work in a chat without adding to that chat. Send `/side` on a
-line of its own, or choose **Open a side chat** in the composer's **+** menu.
-Station opens an empty side chat with the same Agent and Project, and you ask
-your question there. `/side` takes no question: sent with text after it, nothing
-is created, the line stays exactly as you typed it, and a short message says to
-send `/side` alone and ask in the side chat. Sent alone, it spends only the
-command: anything else in the composer (a file, a quote) stays.
+can ask about the work in a chat without adding to that chat. Choose **Open a
+side chat** in the composer's **+** menu. Station opens an empty side chat with
+the same Agent and Project, and you ask your question there. There is no slash
+command for it yet: typing `/side` is handled exactly as it is with the preview
+off.
 
 A side chat is a fork of the chat at its last finished reply, made the way
-**Fork from here** makes one, so it knows what that chat said up to then. It
+**Fork from here** makes one, so it knows what that chat said up to then. It is
+saved as an ordinary fork is, with an ordinary fork's title (**Fork of …**). It
 does not see a reply still being written, and it needs one finished reply to
 start from: until then the menu row is disabled and says **No finished reply
 yet**. Your first message there re-reads the chat's text, which costs about as
 much as that chat's history; a very long chat is read in part, so a side chat
 can miss its oldest messages. Opening the side chat appends nothing to the chat
 you asked from, and does not touch its messages, title, times or archive state.
-
-Where a side chat cannot be made (inside a side chat, which cannot have one of
-its own, in a chat with no finished reply, or after switching to another chat)
-`/side` says why in a few words and leaves the line as typed. With the preview
-on, `/side` is always Station's: it is never sent on to an engine, whichever
-engine the chat uses, and the slash menu lists it only where it can be used. A
-chat has at most 50 side chats.
+Station writes no fact about it to that chat either, so deleting an unsent side
+chat leaves nothing of it there. A side chat is not offered inside a side chat,
+which cannot have one of its own. A chat has at most 50 side chats.
 
 The side chat takes the chat's place on screen. **Back to …** in its header
 returns to the chat it was asked from (on a phone, **Back to parent chat** in
-the chat's **⋯** sheet). In the side chat's **+** menu, **Add to chat** puts a
-reference to the side chat into that chat's saved draft and keeps you in the
-side chat, saying so (**Added to the chat. Use Back to …**); nothing is sent and
-the chat is not opened. Open the chat and send it, and the Agent there can then
-read the side chat. It needs the chat open in a tab, and it leaves the draft
-alone, saying **No room in the draft**, if the reference would not fit in a saved
-draft.
+the chat's **⋯** sheet).
 
 Side chats are listed under their chat, using the grouping Home, the Inbox and
 History already have, not as chats of their own. A group sits in the lane of its
@@ -825,11 +814,13 @@ like any unsent fork, and Home does not list it until something is sent in it.
 To delete a side chat with nothing sent in it, choose the **×** beside its
 entry under **Side chats** in History. It asks the same question and deletes the
 same way as the **×** on any History row; the chat it was asked from is not
-changed, and its entry leaves the list. Once something has been sent in a side
-chat it has run, and no chat that has run can be deleted, so its entry has no
-**×**, as the row of a fork that has run has none. What someone who reads a side chat
-can see of its chat is what a reader of any fork can see of its source. Turning
-the preview off lists a side chat as an ordinary fork; none is deleted.
+changed, and its entry leaves the list. **Clear all** in History deletes such a
+side chat with the rest, as it would with the preview off. Once something has
+been sent in a side chat it has run, and no chat that has run can be deleted, so
+its entry has no **×**, as the row of a fork that has run has none. What someone
+who reads a side chat can see of its chat is what a reader of any fork can see of
+its source. Turning the preview off lists a side chat as an ordinary fork; none
+is deleted.
 
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind

@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ComposerActionsMenu } from '../components/chat-dock/ComposerActionsMenu';
 
@@ -250,12 +244,11 @@ describe('ComposerActionsMenu side chat row (preview)', () => {
     renderMenu({ onOpenHandoff: vi.fn() });
     open();
     expect(screen.queryByRole('menuitem', { name: /side chat/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Add to chat/ })).toBeNull();
   });
 
   test('the row says what a side chat costs and starts one', () => {
     const onSelect = vi.fn();
-    renderMenu({ sideChat: { kind: 'start', onSelect } });
+    renderMenu({ sideChat: { onSelect } });
     open();
     const row = screen.getByRole('menuitem', { name: /Open a side chat/ });
     // Visible text, not a tooltip: a phone has no hover.
@@ -269,7 +262,6 @@ describe('ComposerActionsMenu side chat row (preview)', () => {
     const onSelect = vi.fn();
     renderMenu({
       sideChat: {
-        kind: 'start',
         onSelect,
         disabledReason: 'No finished reply yet',
       },
@@ -281,29 +273,5 @@ describe('ComposerActionsMenu side chat row (preview)', () => {
     expect(row.textContent).not.toContain('Re-reads this chat');
     fireEvent.click(row);
     expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  test('inside a side chat the row is Add to chat, disabled until something was asked', () => {
-    const onSelect = vi.fn();
-    renderMenu({
-      sideChat: {
-        kind: 'add-to-parent',
-        onSelect,
-        disabledReason: 'Ask something first',
-      },
-    });
-    open();
-    const blocked = screen.getByRole('menuitem', { name: /Add to chat/ });
-    expect((blocked as HTMLButtonElement).disabled).toBe(true);
-    expect(blocked.textContent).toContain('Ask something first');
-    expect(screen.queryByRole('menuitem', { name: /side chat/i })).toBeNull();
-    cleanup();
-
-    renderMenu({ sideChat: { kind: 'add-to-parent', onSelect } });
-    open();
-    const row = screen.getByRole('menuitem', { name: /Add to chat/ });
-    expect(row.textContent).toContain('As a reference');
-    fireEvent.click(row);
-    expect(onSelect).toHaveBeenCalledOnce();
   });
 });

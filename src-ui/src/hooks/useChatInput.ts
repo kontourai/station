@@ -32,10 +32,6 @@ import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
-import {
-  isSideChatLine,
-  type SideChatCommandHost,
-} from '../slashCommands/side-chat-command';
 import type { FileAttachment } from '../types';
 import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
@@ -166,15 +162,6 @@ interface UseChatInputOptions {
   onAuthError?: () => void;
   onOpenNewChat?: () => void;
   /**
-   * Side chats preview: present while it is on. The host then reads `/side` on
-   * every engine path, so it never reaches one. `unavailable` is why a side
-   * chat cannot be made from this chat (absent when it can; the line then stays
-   * and says why), and `start` makes one from the chat the line came from.
-   */
-  sideChat?: SideChatCommandHost & {
-    start: (chatId: string) => string | undefined;
-  };
-  /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
    * right now — e.g. `ChatDock`'s `isDockOpen`. Defaults to `true` for
@@ -225,7 +212,6 @@ export function useChatInput({
   onSessionMigrate,
   onAuthError,
   onOpenNewChat,
-  sideChat,
   isChatVisible = true,
   attachmentCapabilities = { images: false, files: false },
   workingDirectory,
@@ -297,20 +283,12 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
-    sideChat !== undefined && !sideChat.unavailable,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
-      // With Side chats on, `/side` is the host's on every route: a chat on
-      // another Station is told it is not available here, never sent it.
-      if (
-        connection &&
-        connection.routeKind !== 'host' &&
-        !(sideChat && isSideChatLine(command))
-      )
-        return false;
+      if (connection && connection.routeKind !== 'host') return false;
       const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
@@ -329,10 +307,6 @@ export function useChatInput({
         autocomplete: {
           openModel,
           openNewChat: onOpenNewChat,
-          sideChat: sideChat && {
-            unavailable: sideChat.unavailable,
-            start: () => sideChat.start(sid),
-          },
           closeCommand,
           closeAll,
         },
@@ -354,7 +328,6 @@ export function useChatInput({
       connection,
       openModel,
       onOpenNewChat,
-      sideChat,
       closeCommand,
       closeAll,
       onInputCleared,
@@ -546,23 +519,6 @@ export function useChatInput({
       setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
     },
     [sessionId, updateChat, flushDraft],
-  );
-
-  /**
-   * Sets any chat's composer text and its saved draft together, the two writes
-   * a keystroke makes (without waiting out the save delay). Add to chat, which
-   * adds to another chat's draft, goes through here so the text survives a
-   * reload before the person types.
-   */
-  const writeDraft = useCallback(
-    (targetId: string, text: string) => {
-      const cleanValue = sanitizeChatInput(text);
-      updateChat(targetId, { input: cleanValue });
-      if (pendingDraftRef.current?.sessionId === targetId)
-        pendingDraftRef.current = null;
-      setDraft(targetId, cleanValue);
-    },
-    [updateChat, setDraft],
   );
 
   // Assigned below, once the attachment scheduler exists.
@@ -1398,7 +1354,6 @@ export function useChatInput({
         connection && connection.routeKind !== 'host' ? [] : slashCommands,
       // Handlers
       handleInputChange,
-      writeDraft,
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,
@@ -1449,7 +1404,6 @@ export function useChatInput({
       commandQuery,
       slashCommands,
       handleInputChange,
-      writeDraft,
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,

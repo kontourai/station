@@ -8,8 +8,7 @@ import { isRecord } from '../utils/isRecord';
 
 const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';
 const MAX_DRAFTS = 20;
-/** The most text a saved draft holds; the rest is cut when it is saved. */
-export const MAX_DRAFT_LENGTH = 20_000;
+const MAX_DRAFT_LENGTH = 20_000;
 const MAX_STASHED_IMAGES = 5;
 
 interface StoredDraft {

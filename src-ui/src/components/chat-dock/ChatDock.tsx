@@ -285,12 +285,10 @@ import {
 } from './sessionInventoryOccurrence';
 import {
   latestSideChatSource,
-  parentDraftWithSideChat,
   SIDE_CHAT_NEEDS_REPLY,
   SIDE_CHAT_NESTED,
   SIDE_CHAT_NOT_HERE,
-  SIDE_CHAT_OPEN_PARENT,
-  SIDE_CHAT_SWITCHED,
+  sideChatMenuRow,
 } from './sideChat';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
@@ -1326,12 +1324,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // The side chat actions are defined with the fork actions, far below the
   // composer and the menu that offer them.
   const sideChatActionsRef = useRef<{
-    start: (chatId: string) => string | undefined;
-    addToParent: () => void;
+    start: () => string | undefined;
     openParent: () => void;
   }>({
     start: () => undefined,
-    addToParent: () => undefined,
     openParent: () => undefined,
   });
 
@@ -2002,21 +1998,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     onAuthError: () => requestAuth?.(),
     onOpenNewChat: () => requestNewChat(),
-    // With the preview on `/side` is the host's on every engine; whether a
-    // side chat can be made from this chat is `unavailable`'s answer.
-    sideChat: sideChatsEnabled
-      ? {
-          unavailable:
-            !hostConversation || !activeSessionForHook
-              ? SIDE_CHAT_NOT_HERE
-              : sideChatParentOf(activeSessionForHook.conversationId)
-                ? SIDE_CHAT_NESTED
-                : activeSessionForHook.conversationId
-                  ? undefined
-                  : SIDE_CHAT_NEEDS_REPLY,
-          start: (chatId) => sideChatActionsRef.current.start(chatId),
-        }
-      : undefined,
     // station#1294 review (SHOULD-FIX-4): a send failing while the dock is
     // collapsed has nowhere visible to render the transcript notice — the
     // generic toast must not be suppressed in that case.
@@ -2676,8 +2657,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
 
-  // The chat this one is a side chat of, as the header link and Add to chat
-  // name it: an open tab, else its inventory row. With neither there is
+  // The chat this one is a side chat of, as the header link names it: an open tab, else its inventory row. With neither there is
   // nothing to return to yet, and both are left out.
   const activeSideChatParentId = hostConversation
     ? sideChatParentOf(activeSession?.conversationId)
@@ -2701,38 +2681,31 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       tabId: tab?.id,
     };
   }, [activeSideChatParentId, allSessions, inventoryById]);
-  // The composer menu's one side chat row: start one from an ordinary chat,
-  // or add this side chat to the chat it was asked from.
+  // The composer menu's one side chat row. One function decides whether it is
+  // offered, and nothing else offers a side chat.
+  const sideChatMenuOffer = sideChatMenuRow({
+    previewOn: sideChatsEnabled,
+    canFork: conversationCanMutate,
+    isSideChat: Boolean(activeSideChatParentId),
+    conversationId: activeSession?.conversationId,
+    // What this tab knows now. A reopened chat's rows are read by its
+    // transcript, not held here; the action reads those when it runs.
+    hasFinishedReply:
+      activeSession === undefined
+        ? false
+        : activeSession.messages.length === 0 ||
+          latestSideChatSource(activeSession) !== null,
+  });
   const sideChatMenuAction: ComposerActionsMenuProps['sideChat'] =
-    !sideChatsEnabled || !hostConversation || !activeSession
-      ? undefined
-      : !activeSideChatParentId
-        ? {
-            kind: 'start',
-            // The row opens the side chat directly, as `/side` alone does.
-            onSelect: () => {
-              const reason = sideChatActionsRef.current.start(activeSession.id);
-              if (reason) showToast(reason, 'error');
-            },
-            // What this tab knows now. A reopened chat's rows are read by its
-            // transcript, not held here; the action reads those when it runs.
-            disabledReason:
-              !activeSession.conversationId ||
-              (activeSession.messages.length > 0 &&
-                !latestSideChatSource(activeSession))
-                ? SIDE_CHAT_NEEDS_REPLY
-                : undefined,
-          }
-        : sideChatParent
-          ? {
-              kind: 'add-to-parent',
-              onSelect: () => sideChatActionsRef.current.addToParent(),
-              // It writes the parent's saved draft, which an open tab owns.
-              disabledReason: sideChatParent.tabId
-                ? undefined
-                : SIDE_CHAT_OPEN_PARENT,
-            }
-          : undefined;
+    sideChatMenuOffer.offered
+      ? {
+          onSelect: () => {
+            const reason = sideChatActionsRef.current.start();
+            if (reason) showToast(reason, 'error');
+          },
+          disabledReason: sideChatMenuOffer.disabledReason,
+        }
+      : undefined;
 
   // Project actions remain project-scoped. Agent handoff is a conversation
   // action, so the same menu is also present for global conversations.
@@ -2810,7 +2783,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
 
   // Get updateChat from context
-  const { updateChat, getDraft } = useActiveChatActions();
+  const { updateChat } = useActiveChatActions();
 
   const stagedAgentChange = useStagedAgentChange({
     apiBase,
@@ -4336,6 +4309,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     choice?: ForkAgentChoice,
   ) => {
     if (!isForkIntentCurrent()) return;
+    // A request that asks to be a side chat is not made once the preview is
+    // off, which is also how a dialog left open for it cannot retry it.
+    if (source.relation && !sideChatsEnabled) {
+      cancelFork();
+      return;
+    }
     const generation = ++forkGenerationRef.current;
     const controller = new AbortController();
     forkAbortRef.current = controller;
@@ -4552,14 +4531,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    * runs quietly, with the fork dialog only if it fails or the Agent cannot
    * run. It takes no question: the question is asked in the side chat.
    *
-   * `chatId` is the chat the line was submitted in; if that is not the chat on
-   * screen now, nothing is made. Returns why it cannot start, in a few words,
-   * or nothing once it has.
+   * Returns why it cannot start, in a few words, or nothing once it has.
    */
-  const startSideChat = (chatId: string): string | undefined => {
+  const startSideChat = (): string | undefined => {
     if (!sideChatsEnabled || !activeSession || !hostConversation)
       return SIDE_CHAT_NOT_HERE;
-    if (activeSession.id !== chatId) return SIDE_CHAT_SWITCHED;
     if (sideChatParentOf(activeSession.conversationId)) return SIDE_CHAT_NESTED;
     if (!activeSession.conversationId) return SIDE_CHAT_NEEDS_REPLY;
     // The chat's rows as its transcript shows them, else the tab's own. A
@@ -4625,54 +4601,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (!opened) showToast('That chat could not be opened.', 'error');
   };
 
-  /**
-   * Add to chat: a reference to this side chat goes into the parent chat's
-   * saved draft, through its composer's draft owner, and this side chat stays
-   * on screen. The parent is not focused, so nothing of its read or attention
-   * state is touched; the confirmation names the way back.
-   */
-  const addSideChatToParent = () => {
-    const sideChat = activeSession;
-    if (!sideChat?.conversationId || !sideChatParent) return;
-    const parentTab = findSideChatParentTab();
-    const parent = parentTab
-      ? activeChatsStore.getSnapshot()[parentTab]
-      : undefined;
-    if (!parentTab || !parent) {
-      showToast(SIDE_CHAT_OPEN_PARENT, 'error');
-      return;
-    }
-    const added = parentDraftWithSideChat({
-      // What the parent's composer holds, else its saved draft: a reloaded
-      // parent restores that into an empty composer only when it is shown.
-      parentDraft: parent.input || getDraft(parentTab),
-      parentConversationId: sideChatParent.conversationId,
-      sideChat: {
-        conversationId: sideChat.conversationId,
-        // Station's title for it. A tab opened from a fork keeps the
-        // placeholder title until its own transcript names it.
-        title:
-          inventoryById.get(sideChat.conversationId)?.title ||
-          (sideChat.title === 'New chat' ? '' : sideChat.title),
-        projectSlug: sideChat.projectSlug,
-      },
-      authority: mentionAuthority,
-      isCurrent: requestAuthority?.isCurrent,
-    });
-    if ('refused' in added) {
-      showToast(added.refused, 'error');
-      return;
-    }
-    // Through the composer's own draft owner: the composer and the saved
-    // draft change together, so the reference survives a reload.
-    chatInput.writeDraft(parentTab, added.draft);
-    showToast(`Added to the chat. Use Back to ${sideChatParent.title}.`);
-  };
+  // Turning the preview off retires a dialog still open for a side chat.
+  const forkIsSideChat = forkSource?.relation === 'side-chat';
+  useEffect(() => {
+    if (!sideChatsEnabled && forkIsSideChat) cancelFork();
+  }, [sideChatsEnabled, forkIsSideChat, cancelFork]);
 
   useLayoutEffect(() => {
     sideChatActionsRef.current = {
       start: startSideChat,
-      addToParent: addSideChatToParent,
       openParent: () => void returnToSideChatParent(),
     };
   });

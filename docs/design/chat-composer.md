@@ -1270,18 +1270,17 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    and of the phone's Actions sheet.
    The `side-chats` Feature Preview adds one row at the head of **This
    conversation**: **Open a side chat**, with its cost ("Re-reads this chat") as
-   the row's hint, or, inside a side chat, **Add to chat** ("As a reference"). It
-   also adds `/side` to the slash menu and a **Back to …** link ahead of the agent
-   in a side chat's header (a **Back to parent chat** row of the phone's Actions
-   sheet). Each is one definition: `SIDE_CHAT_COMMAND`, `SideChatMenuRow` and
-   `SideChatBackLink`. With the preview off none of them renders. A side chat is
-   an ordinary fork with a marker and takes no question: the row, and `/side`
-   sent alone, call the same fork action **Fork from here** uses and open an
-   empty side chat; `/side` with text creates nothing and keeps the line. The
-   menu lists `/side` and enables the row only where a side chat can be made, but
-   the host reads `/side` on every engine path whether or not one can, so it
-   never reaches an engine. Inside a side chat the row is **Add to chat**, which
-   writes the parent's saved draft and stays.
+   the row's hint, and a **Back to …** link ahead of the agent in a side chat's
+   header (a **Back to parent chat** row of the phone's Actions sheet). Each is
+   one definition: `SideChatMenuRow` and `SideChatBackLink`. With the preview off
+   neither renders. A side chat is an ordinary fork with a marker and takes no
+   question: the row calls the same fork action **Fork from here** uses and opens
+   an empty side chat. One function, `sideChatMenuRow`, decides whether the row
+   is offered (the preview is on, the chat is one a person can fork, and it is
+   not itself a side chat), and nothing else offers a side chat. A side chat
+   command (`/side`) and an **Add to chat** action are not part of this
+   surface: they belong to the shared composer's submission boundary and come
+   back as their own change.
    Send stays a labeled primary button. Every item: real `button` role, accessible name,
    44px target (the ResponsiveDialogSurface/actions floor already owns this on mobile).
    A disabled row states why in its own text, since a touch screen has no tooltip.
