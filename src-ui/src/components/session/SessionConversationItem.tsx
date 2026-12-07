@@ -73,6 +73,14 @@ interface SessionConversationItemProps {
   onDeleteSideChat?: (conversationId: string) => void;
   canDeleteSideChat?: (conversationId: string) => boolean;
   /**
+   * A listed side chat's title and its Open, resolved by the host from the same
+   * scoped inventory it draws its rows from: a child that would have no row in
+   * this scope has no entry here. They stand in for `resolveConversationTitle`
+   * and `onOpenForkConversation`, which ordinary forks keep.
+   */
+  resolveSideChatTitle?: (conversationId: string) => string | undefined;
+  onOpenSideChat?: (conversationId: string) => void;
+  /**
    * The Side chats preview is on: this row lists its side chats apart from
    * its forks. Off, a side chat reads as any other fork.
    */
@@ -152,6 +160,8 @@ export function SessionConversationItem({
   resolveConversationTitle,
   onDeleteSideChat,
   canDeleteSideChat,
+  resolveSideChatTitle,
+  onOpenSideChat,
   sideChats = false,
   onTitleChange,
 }: SessionConversationItemProps) {
@@ -165,7 +175,9 @@ export function SessionConversationItem({
   // gone, and its recorded fork fact names nothing to open.
   const openSideChats = everyFork.flatMap((fork) => {
     const title = isSideChat(fork)
-      ? resolveConversationTitle?.(fork.targetConversationId)
+      ? (resolveSideChatTitle ?? resolveConversationTitle)?.(
+          fork.targetConversationId,
+        )
       : undefined;
     return title ? [{ id: fork.targetConversationId, title }] : [];
   });
@@ -335,13 +347,15 @@ export function SessionConversationItem({
             <ul>
               {openSideChats.map((sideChat) => (
                 <li key={sideChat.id} className="session-item__side-chat">
-                  {onOpenForkConversation ? (
+                  {(onOpenSideChat ?? onOpenForkConversation) ? (
                     <button
                       type="button"
                       className="session-item__provenance-link"
                       onClick={(event) => {
                         event.stopPropagation();
-                        onOpenForkConversation(sideChat.id);
+                        (onOpenSideChat ?? onOpenForkConversation)?.(
+                          sideChat.id,
+                        );
                       }}
                     >
                       {sideChat.title}

@@ -13,13 +13,10 @@ export function WorkItemFamily<T extends HomeWorkItem>({
   expanded: controlledExpanded,
   onExpandedChange,
   onMembersHidden,
-  sideChats = false,
 }: {
   root: T;
   members?: readonly T[];
   now: number;
-  /** Every member is a side chat of `root`, so the family names them so. */
-  sideChats?: boolean;
   renderRow: (item: T) => ReactNode;
   forceExpanded?: boolean;
   expanded?: boolean;
@@ -37,11 +34,8 @@ export function WorkItemFamily<T extends HomeWorkItem>({
   useEffect(() => {
     if ((needsYou > 0 || forceExpanded) && !expanded) setExpanded(true);
   }, [needsYou, forceExpanded, expanded, setExpanded]);
-  const noun = sideChats
-    ? members.length === 1
-      ? 'side chat'
-      : 'side chats'
-    : root.kind === 'task'
+  const noun =
+    root.kind === 'task'
       ? members.length === 1
         ? 'work chat'
         : 'work chats'
@@ -71,7 +65,7 @@ export function WorkItemFamily<T extends HomeWorkItem>({
         <section
           id={id}
           className="inbox-row-family__children"
-          aria-label={`${sideChats ? 'Side chats' : root.kind === 'task' ? 'Work chats' : 'Subtasks'} of ${root.title}`}
+          aria-label={`${root.kind === 'task' ? 'Work chats' : 'Subtasks'} of ${root.title}`}
         >
           {members.map((item) => (
             <div key={item.id}>{renderRow(item)}</div>

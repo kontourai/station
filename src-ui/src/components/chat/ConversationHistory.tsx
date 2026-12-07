@@ -143,6 +143,12 @@ export function ConversationHistory({
   const conversationsById = new Map(
     conversations.map((conversation) => [conversation.id, conversation]),
   );
+  // A side chat's entry (its title, Open and Delete) is drawn from the scoped
+  // inventory the rows are: a child that would have no row in this scope has
+  // no entry, and so no Delete.
+  const scopedById = new Map(
+    scopedConversations.map((conversation) => [conversation.id, conversation]),
+  );
 
   const handleSelectConversation = (conv: {
     id: string;
@@ -273,12 +279,19 @@ export function ConversationHistory({
                 conversationsById.get(conversationId)?.title
               }
               sideChats={sideChatsEnabled}
+              resolveSideChatTitle={(conversationId) =>
+                scopedById.get(conversationId)?.title
+              }
+              onOpenSideChat={(conversationId) => {
+                const sideChat = scopedById.get(conversationId);
+                if (sideChat) handleSelectConversation(sideChat);
+              }}
               onDeleteSideChat={(conversationId) => {
-                const sideChat = conversationsById.get(conversationId);
+                const sideChat = scopedById.get(conversationId);
                 if (sideChat) menu.handleDelete(sideChat);
               }}
               canDeleteSideChat={(conversationId) =>
-                conversationsById.get(conversationId)?.mutable !== false
+                scopedById.get(conversationId)?.mutable !== false
               }
               onTitleChange={menu.setNewTitle}
             />

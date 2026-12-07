@@ -5728,9 +5728,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 /* A side chat's entry: its link and its Delete stay on one row, the link
-   taking the width and wrapping inside it. */
+   taking the width and wrapping inside it. Each entry takes a line of its own,
+   so no two entries' Delete targets can share or overlap a line. */
 .session-item__side-chat {
   display: flex;
+  flex: 1 1 100%;
   align-items: flex-start;
   gap: var(--k-space-1);
   min-width: 0;
@@ -5743,7 +5745,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   overflow-wrap: anywhere;
 }
 
-/* A finger needs the full target; the margins keep the row from growing by it. */
+/* A finger needs the full target, and each target its own space: the entry
+   grows to hold it, with no negative margin to let a neighbour's overlap it. */
 @media (pointer: coarse) {
   .session-item__side-chat {
     align-items: center;
@@ -5752,7 +5755,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .session-item__side-chat .session-item__action-btn {
     min-width: 44px;
     min-height: 44px;
-    margin: -10px -4px -10px 0;
   }
 }
 

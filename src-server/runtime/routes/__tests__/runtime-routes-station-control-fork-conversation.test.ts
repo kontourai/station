@@ -457,11 +457,9 @@ describe('station-control fork_conversation', () => {
       fork,
       personFork,
       forksOf,
-      callTool,
       agentForkOverHttp,
       store,
       featurePreviews,
-      project1: p1,
     };
   }
 
@@ -649,16 +647,9 @@ describe('station-control fork_conversation', () => {
 
   // #5865: a side chat is a fork recorded with `relation: 'side-chat'`,
   // offered behind the Side chats preview. The real registry decides here.
-  test('the Side chats preview gates a side chat at the real route, and the parent’s Agent can read the side chat once it has run', async () => {
-    const {
-      personFork,
-      forksOf,
-      callTool,
-      agentForkOverHttp,
-      store,
-      project1,
-      featurePreviews,
-    } = await setup({ realFeaturePreviews: true });
+  test('the Side chats preview gates a side chat at the real route, and a side chat is a person’s own', async () => {
+    const { personFork, forksOf, agentForkOverHttp, store, featurePreviews } =
+      await setup({ realFeaturePreviews: true });
     if (!featurePreviews) throw new Error('The real registry was not built.');
     const previews = featurePreviews;
     expect(previews.list()).toContainEqual(
@@ -732,50 +723,5 @@ describe('station-control fork_conversation', () => {
     );
     expect(agentOrdinary.status, JSON.stringify(agentOrdinary.body)).toBe(200);
     expect(agentOrdinary.body.data).not.toHaveProperty('relation');
-
-    // The side chat's first message starts its Session in the parent's
-    // Project, recorded the way the first-send path records a fork's start.
-    // The parent's Agent then reads it by the id Add to chat puts in the
-    // parent's draft, with no more than its own Project scope.
-    const context = store.conversationForkContextReference(sideChat);
-    if (!context) throw new Error('The side chat has no saved context.');
-    const startedAt = new Date(BASE_TIME + 3_600_000).toISOString();
-    store.appendEvent({
-      eventId: `${sideChat}:start`,
-      threadId: sideChat,
-      sessionId: sideChat,
-      provider: 'codex',
-      method: 'session.started',
-      createdAt: startedAt,
-      metadata: {
-        userId: A,
-        agentSlug: AGENT,
-        [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: project1.id,
-        projectSlug: project1.slug,
-        forkContextOrigin: {
-          contextId: context.forkEventId,
-          contextDigest: context.digest,
-        },
-      },
-    } as never);
-    store.upsertSession({
-      threadId: sideChat,
-      provider: 'codex',
-      status: 'ready',
-      createdAt: startedAt,
-      updatedAt: startedAt,
-    } as never);
-    const read = await callTool(delegated('a-caller'), 'read_conversation', {
-      conversationId: sideChat,
-    });
-    expect(read.isError, JSON.stringify(read.body)).toBe(false);
-    expect(read.body.data).toMatchObject({
-      conversationId: sideChat,
-      access: 'scope',
-    });
-    // What it reads is the side chat: the history it was seeded with.
-    expect(JSON.stringify(read.body.data.messages)).toContain(
-      'Answer in a-caller',
-    );
   });
 });

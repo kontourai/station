@@ -91,7 +91,7 @@ describe('where a side chat starts', () => {
         chat({
           messages: [
             { role: 'user', content: 'Add the flag' } as ChatMessage,
-            stored({ model: 'scripted-echo' }),
+            stored({ model: 'model-a' }),
           ],
         }),
       ),
@@ -99,7 +99,7 @@ describe('where a side chat starts', () => {
       turnId: '',
       agentSlug: 'assistant',
       sessionId: undefined,
-      model: 'scripted-echo',
+      model: 'model-a',
     });
     // Nothing answered yet, a notice, or a reply marked incomplete: no start.
     expect(
@@ -120,7 +120,7 @@ describe('whether the composer menu offers Open a side chat', () => {
   const ready = {
     previewOn: true,
     canFork: true,
-    isSideChat: false,
+    relation: 'none' as 'none' | 'unknown' | 'side-chat',
     conversationId: 'conversation-1' as string | undefined,
     hasFinishedReply: true,
   };
@@ -142,7 +142,13 @@ describe('whether the composer menu offers Open a side chat', () => {
   });
 
   test('it is not offered inside a side chat: one is not asked of another', () => {
-    expect(sideChatMenuRow({ ...ready, isSideChat: true })).toEqual({
+    expect(sideChatMenuRow({ ...ready, relation: 'side-chat' })).toEqual({
+      offered: false,
+    });
+  });
+
+  test('it is not offered while the chat is not yet known to be an ordinary chat', () => {
+    expect(sideChatMenuRow({ ...ready, relation: 'unknown' })).toEqual({
       offered: false,
     });
   });

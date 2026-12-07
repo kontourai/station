@@ -10,7 +10,6 @@ import {
   type ContinuedConversation,
   continuedConversationFromChat,
 } from '../../lib/continue-in-project';
-import { sideChatParentId } from '../../utils/side-chats';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
@@ -303,6 +302,10 @@ import { useCoordinatorDockActions } from './useCoordinatorDockActions';
 import { useDockCopyActions } from './useDockCopyActions';
 import { useFirstRunDockNudge } from './useFirstRunDockNudge';
 import { useInboxNeedsYouCount, useInboxWorkingCount } from './useInboxGroups';
+import {
+  useConversationPointRead,
+  useSideChatRelation,
+} from './useSideChatRelation';
 import { useStagedAgentChange } from './useStagedAgentChange';
 import { useTaskStartedNotice } from './useTaskStartedNotice';
 
@@ -1295,34 +1298,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const previewFlags = useSurfaceVisibilityFlags();
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
   const workFactSources = useMemo(
-    () => ({
-      tasks: durableTasks.data ?? [],
-      inventoryById,
-      foldSideChats: sideChatsEnabled,
-    }),
-    [durableTasks.data, inventoryById, sideChatsEnabled],
+    () => ({ tasks: durableTasks.data ?? [], inventoryById }),
+    [durableTasks.data, inventoryById],
   );
   const workFacts = useWorkFacts(
     taskItems,
     orchestrationSessions,
     workFactSources,
   );
-  // Side chats this dock opened, by conversation, with the chat each was
-  // asked from: it names the parent until the inventory read does.
-  const [openedSideChats, setOpenedSideChats] = useState<
-    ReadonlyMap<string, string>
-  >(() => new Map());
-  /** The chat `conversationId` is a side chat of, while the preview is on. */
-  const sideChatParentOf = useCallback(
-    (conversationId: string | undefined) =>
-      sideChatsEnabled && conversationId
-        ? (sideChatParentId(inventoryById.get(conversationId)) ??
-          openedSideChats.get(conversationId))
-        : undefined,
-    [sideChatsEnabled, inventoryById, openedSideChats],
-  );
   // The side chat actions are defined with the fork actions, far below the
   // composer and the menu that offer them.
+  // The live value of the preview, for work that began under an older render.
+  const sideChatsEnabledRef = useRef(sideChatsEnabled);
   const sideChatActionsRef = useRef<{
     start: () => string | undefined;
     openParent: () => void;
@@ -1430,6 +1417,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeSession && hostConversation
       ? canMutateConversation(activeSession)
       : false;
+  // Whether the chat on screen is a side chat, and of which chat, is the
+  // answer of its own conversation point read: not the loaded inventory page,
+  // not a record of chats made in this tab. Until it answers the relation is
+  // unknown, and the chat has neither a way back nor a side chat row.
+  const sideChatRelation = useSideChatRelation({
+    enabled: sideChatsEnabled && hostConversation,
+    apiBase,
+    conversationId: activeSession?.conversationId,
+  });
   const inventoryExecutionId = conversationCanMutate
     ? (activeSession?.currentSessionId ?? inventoryChatStoreId)
     : undefined;
@@ -1473,6 +1469,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     forkAbortRef,
     forkGenerationRef,
     cancelFork,
+    retireMarkedFork,
     beginForkIntent,
     isForkIntentCurrent,
     moveForkIntentToLiveView,
@@ -2657,11 +2654,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
 
-  // The chat this one is a side chat of, as the header link names it: an open tab, else its inventory row. With neither there is
-  // nothing to return to yet, and both are left out.
-  const activeSideChatParentId = hostConversation
-    ? sideChatParentOf(activeSession?.conversationId)
-    : undefined;
+  // The chat this one is a side chat of, as the header link names it. It is
+  // opened by id through the ordinary open path, so the parent need not be in
+  // any loaded page: its own point read supplies what the open needs when no
+  // tab or inventory row does.
+  const activeSideChatParentId =
+    sideChatRelation.state === 'side-chat'
+      ? sideChatRelation.parentId
+      : undefined;
+  const sideChatParentRead = useConversationPointRead({
+    enabled: Boolean(activeSideChatParentId),
+    apiBase,
+    conversationId: activeSideChatParentId,
+  });
   const sideChatParent = useMemo(() => {
     if (!activeSideChatParentId) return undefined;
     const tab = allSessions.find(
@@ -2670,23 +2675,29 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         chatBelongsToStation(session),
     );
     const row = inventoryById.get(activeSideChatParentId);
-    const agentSlug = tab?.agentSlug ?? row?.agentSlug;
+    const read = sideChatParentRead.data ?? undefined;
+    const agentSlug = tab?.agentSlug ?? row?.agentSlug ?? read?.agentSlug;
     if (!agentSlug) return undefined;
     return {
       conversationId: activeSideChatParentId,
-      title: tab?.title || row?.title || 'Chat',
+      title: tab?.title || row?.title || read?.title || 'Chat',
       agentSlug,
-      projectSlug: tab?.projectSlug ?? row?.projectSlug,
-      model: row?.model,
+      projectSlug: tab?.projectSlug ?? row?.projectSlug ?? read?.projectSlug,
+      model: row?.model ?? read?.model,
       tabId: tab?.id,
     };
-  }, [activeSideChatParentId, allSessions, inventoryById]);
+  }, [
+    activeSideChatParentId,
+    allSessions,
+    inventoryById,
+    sideChatParentRead.data,
+  ]);
   // The composer menu's one side chat row. One function decides whether it is
   // offered, and nothing else offers a side chat.
   const sideChatMenuOffer = sideChatMenuRow({
     previewOn: sideChatsEnabled,
     canFork: conversationCanMutate,
-    isSideChat: Boolean(activeSideChatParentId),
+    relation: sideChatRelation.state,
     conversationId: activeSession?.conversationId,
     // What this tab knows now. A reopened chat's rows are read by its
     // transcript, not held here; the action reads those when it runs.
@@ -4133,7 +4144,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ],
   );
 
-  const beginCurrentForkIntent = () => {
+  const beginCurrentForkIntent = (relation?: 'side-chat') => {
     const viewId = activeSession?.id ?? activeChat;
     const view = viewId ? activeChatsStore.getSnapshot()[viewId] : undefined;
     if (
@@ -4146,6 +4157,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const generation = beginForkIntent(
       { id: viewId, conversationId: view.conversationId },
       () => requestAuthority?.isCurrent() !== false,
+      relation,
     );
     return { generation, viewId, view };
   };
@@ -4309,8 +4321,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   ) => {
     if (!isForkIntentCurrent()) return;
     // A request that asks to be a side chat is not made once the preview is
-    // off, which is also how a dialog left open for it cannot retry it.
-    if (source.relation && !sideChatsEnabled) {
+    // off, which is also how a dialog left open for it cannot retry it. The
+    // live value is read, not the one this call was created with.
+    if (source.relation && !sideChatsEnabledRef.current) {
       cancelFork();
       return;
     }
@@ -4338,6 +4351,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           targetAgentId: agent.slug,
         },
         async (idempotencyKey) => {
+          // The last look before the request leaves.
+          if (
+            source.relation &&
+            (!sideChatsEnabledRef.current || !isForkIntentCurrent())
+          ) {
+            cancelFork();
+            throw new DOMException('Fork superseded', 'AbortError');
+          }
           const result = await forkConversation(
             source.agentSlug,
             source.id,
@@ -4353,10 +4374,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             },
           );
           // Superseded: throw rather than finish, so the key is kept and a
-          // later attempt to this Agent replays the fork Station created.
+          // later attempt to this Agent replays the fork Station created. A
+          // marked fork is also superseded by the preview being turned off.
           if (
             generation !== forkGenerationRef.current ||
-            !isForkIntentCurrent()
+            !isForkIntentCurrent() ||
+            (source.relation && !sideChatsEnabledRef.current)
           )
             throw new DOMException('Fork superseded', 'AbortError');
           const open = await openConversation(
@@ -4374,7 +4397,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 // entry: settle first.
                 if (
                   !isForkIntentCurrent() ||
-                  generation !== forkGenerationRef.current
+                  generation !== forkGenerationRef.current ||
+                  (source.relation && !sideChatsEnabledRef.current)
                 )
                   return false;
                 selectForkDestination();
@@ -4412,10 +4436,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       // its focus return then yields to the composer the follow-up focuses.
       if (forkAbortRef.current === controller) forkAbortRef.current = null;
       cancelFork();
-      if (source.relation === 'side-chat')
-        setOpenedSideChats((current) =>
-          new Map(current).set(opened, source.id),
-        );
       if (source.followUp) applyForkFollowUp(opened, source.followUp);
       invalidate(conversationQueries.inventory().queryKey);
       invalidate(orchestrationQueries.sessions().queryKey);
@@ -4535,7 +4555,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const startSideChat = (): string | undefined => {
     if (!sideChatsEnabled || !activeSession || !hostConversation)
       return SIDE_CHAT_NOT_HERE;
-    if (sideChatParentOf(activeSession.conversationId)) return SIDE_CHAT_NESTED;
+    if (sideChatRelation.state === 'side-chat') return SIDE_CHAT_NESTED;
+    if (sideChatRelation.state === 'unknown') return SIDE_CHAT_NOT_HERE;
     if (!activeSession.conversationId) return SIDE_CHAT_NEEDS_REPLY;
     // The chat's rows as its transcript shows them, else the tab's own. A
     // reopened chat holds none in its tab until its transcript has loaded.
@@ -4550,7 +4571,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     // No rows to read yet: Station picks the latest completed turn, and
     // refuses when there is none (the fork dialog then says so).
     const turn = known ?? { turnId: '', agentSlug: activeSession.agentSlug };
-    const intent = beginCurrentForkIntent();
+    const intent = beginCurrentForkIntent('side-chat');
     if (!intent) return 'Unavailable right now';
     const agent = agents.find(
       (entry) =>
@@ -4600,11 +4621,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (!opened) showToast('That chat could not be opened.', 'error');
   };
 
-  // Turning the preview off retires a dialog still open for a side chat.
-  const forkIsSideChat = forkSource?.relation === 'side-chat';
-  useEffect(() => {
-    if (!sideChatsEnabled && forkIsSideChat) cancelFork();
-  }, [sideChatsEnabled, forkIsSideChat, cancelFork]);
+  // Turning the preview off retires a fork that asked to be a side chat. The
+  // intent carries the relation from the moment it begins, so this also
+  // reaches one still waiting on its imports, before a dialog or a request.
+  useLayoutEffect(() => {
+    sideChatsEnabledRef.current = sideChatsEnabled;
+    if (!sideChatsEnabled) retireMarkedFork();
+  }, [sideChatsEnabled, retireMarkedFork]);
 
   useLayoutEffect(() => {
     sideChatActionsRef.current = {

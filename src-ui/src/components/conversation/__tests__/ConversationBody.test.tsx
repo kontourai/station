@@ -202,7 +202,6 @@ function Harness({
     commandQuery: null,
     slashCommands: [],
     handleInputChange: setInput,
-    writeDraft: vi.fn(),
     handleSend: async () => {
       await transport.send(
         {

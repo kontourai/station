@@ -1,5 +1,6 @@
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type {
+  ConversationForkProvenance,
   ConversationListItem,
   OrchestrationCommand,
   OrchestrationSessionDetail,
@@ -54,6 +55,14 @@ export interface ConversationLookup {
   acceptedModel?: string;
   /** Server-resolved Station/Environment namespace that owns this record. */
   environmentId?: string;
+  /**
+   * Where this conversation was forked from and to. The side chat marker
+   * (`relation`) is present only while the host's Side chats preview is on.
+   */
+  forkProvenance?: {
+    forkedFrom?: ConversationForkProvenance;
+    forkedTo: ConversationForkProvenance[];
+  };
 }
 
 export interface ConversationMessagePart {

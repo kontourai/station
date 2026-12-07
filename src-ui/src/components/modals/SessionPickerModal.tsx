@@ -4,7 +4,6 @@ import {
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
-import { withoutListedSideChats } from '../../utils/side-chats';
 import { type AutoSelectItem, AutoSelectModal } from './AutoSelectModal';
 
 interface SessionPickerModalProps {
@@ -17,11 +16,6 @@ interface SessionPickerModalProps {
   agents: Array<{ slug: string; name: string }>;
   projects: Array<{ slug: string; name: string }>;
   activeConversationIds?: string[];
-  /**
-   * The Side chats preview is on: a side chat whose parent is listed is left
-   * out, and opened from that parent instead.
-   */
-  sideChats?: boolean;
 }
 
 export function SessionPickerModal({
@@ -31,20 +25,21 @@ export function SessionPickerModal({
   agents,
   projects,
   activeConversationIds = [],
-  sideChats = false,
 }: SessionPickerModalProps) {
   const inventoryQuery = useConversationInventoryQuery({ enabled: isOpen });
-  const conversations = useMemo(() => {
-    const listed = (inventoryQuery.data ?? [])
-      // File-store history is still listed elsewhere, but lacks the
-      // principal-aware point-read contract this picker requires. Never
-      // offer a row that authoritative open must deny.
-      .filter((conversation) => conversation.source === 'runtime');
-    return (sideChats ? withoutListedSideChats(listed) : listed).sort(
-      (a, b) =>
-        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
-  }, [inventoryQuery.data, sideChats]);
+  const conversations = useMemo(
+    () =>
+      [...(inventoryQuery.data ?? [])]
+        // File-store history is still listed elsewhere, but lacks the
+        // principal-aware point-read contract this picker requires. Never
+        // offer a row that authoritative open must deny.
+        .filter((conversation) => conversation.source === 'runtime')
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        ),
+    [inventoryQuery.data],
+  );
 
   const items: AutoSelectItem<ConversationListItem>[] = conversations.map(
     (conv) => {

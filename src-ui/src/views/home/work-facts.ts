@@ -16,7 +16,6 @@ import {
   orchestrationLifecycleLabel,
   sessionAttentionKind,
 } from '../../utils/session-state';
-import { sideChatParentId } from '../../utils/side-chats';
 import { requestAttentionKind } from '../../utils/waiting-approvals';
 import { groupDelegatedSessionRuns } from '../sessions/run-groups';
 import {
@@ -90,8 +89,6 @@ export interface WorkFacts {
   resumableDelegationResult?: true;
   /** Recorded run root, resolved against this presentation's row identities. */
   runRootId?: string;
-  /** The row is a side chat, listed under the chat it was asked from. */
-  sideChat?: true;
   station?: { id: string; label: string };
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
@@ -219,12 +216,6 @@ interface WorkFactSources {
     environmentId: string;
     sessions: readonly OrchestrationSessionSummary[];
   }[];
-  /**
-   * The Side chats preview is on: a conversation the inventory records as a
-   * side chat is listed under the chat it was asked from. Off, it is a row of
-   * its own, like any fork.
-   */
-  foldSideChats?: boolean;
 }
 
 /**
@@ -241,7 +232,6 @@ export function buildWorkFacts({
   sessions = [],
   tasks = [],
   remoteEnvironments = [],
-  foldSideChats = false,
 }: WorkFactSources): Map<string, WorkFacts> {
   const sessionByThread = new Map(
     sessions.map((session) => [session.threadId, session]),
@@ -448,27 +438,6 @@ export function buildWorkFacts({
         if (!child || child.id === root.id) continue;
         facts.set(child.id, { ...facts.get(child.id), runRootId: root.id });
       }
-    }
-  }
-  if (foldSideChats && inventoryById) {
-    // A side chat folds under its parent's row the way a delegated child
-    // folds under its run root. The parent is found by the conversation the
-    // inventory recorded; with no row for it here, the side chat stays a row
-    // of its own.
-    const rowByConversation = new Map<string, HomeWorkItem>();
-    for (const item of items) {
-      if (item.kind === 'remote-session' || item.environmentId) continue;
-      rowByConversation.set(item.conversationId ?? item.id, item);
-    }
-    for (const [conversationId, item] of rowByConversation) {
-      const parentId = sideChatParentId(inventoryById.get(conversationId));
-      const parent = parentId ? rowByConversation.get(parentId) : undefined;
-      if (!parent || parent.id === item.id) continue;
-      facts.set(item.id, {
-        ...facts.get(item.id),
-        runRootId: parent.id,
-        sideChat: true,
-      });
     }
   }
   const taskItems = items.filter((item) => item.kind === 'task');

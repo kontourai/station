@@ -172,7 +172,6 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     commandQuery: null,
     slashCommands: [],
     handleInputChange: vi.fn(),
-    writeDraft: vi.fn(),
     handleSend: vi.fn(async () => {}),
     sendComposedMessage: vi.fn(async () => true),
     handleCancel: vi.fn(),

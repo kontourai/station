@@ -104,7 +104,10 @@ const { ConversationHistory } = await import(
 
 afterEach(cleanup);
 
-function renderHistory(sideChats: boolean) {
+function renderHistory(
+  sideChats: boolean,
+  projectScope?: { slug: string; name: string },
+) {
   const onOpenConversation = vi.fn();
   const history = () => (
     <ConversationHistory
@@ -113,6 +116,7 @@ function renderHistory(sideChats: boolean) {
       agents={[{ slug: 'claude', name: 'Claude' }]}
       projects={[]}
       sideChats={sideChats}
+      projectScope={projectScope}
       onTitleUpdate={vi.fn()}
       onDelete={vi.fn()}
       onSelect={vi.fn()}
@@ -247,6 +251,67 @@ describe('Deleting a side chat from History (preview on)', () => {
       screen.getByRole('button', { name: 'Delete Side question' }),
     );
     expect(onOpenConversation).not.toHaveBeenCalled();
+  });
+});
+
+describe('side chats under a Project scope', () => {
+  test('a side chat in another Project than the scope has no nested entry and no Delete, as its row would not be listed', () => {
+    conversations = [
+      row('parent', 'Parent chat', {
+        projectSlug: 'alpha',
+        forkProvenance: { forkedTo: [fork('side', 'side-chat')] },
+      }),
+      // An editable side chat that went to another Project.
+      row('side', 'Elsewhere side chat', {
+        projectSlug: 'beta',
+        forkProvenance: { forkedFrom: fork('side', 'side-chat'), forkedTo: [] },
+      }),
+    ];
+    renderHistory(true, { slug: 'alpha', name: 'Alpha' });
+    // Its row is not in this scope, and neither is its entry or its Delete.
+    expect(screen.queryByText('Elsewhere side chat')).toBeNull();
+    expect(screen.queryByText('Side chats')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Delete Elsewhere side chat/ }),
+    ).toBeNull();
+  });
+
+  test('a side chat in the scope, or one with no Project, is listed with its Open and Delete', () => {
+    conversations = [
+      row('parent', 'Parent chat', {
+        projectSlug: 'alpha',
+        forkProvenance: {
+          forkedTo: [fork('side', 'side-chat'), fork('legacy', 'side-chat')],
+        },
+      }),
+      row('side', 'Same Project', {
+        projectSlug: 'alpha',
+        forkProvenance: { forkedFrom: fork('side', 'side-chat'), forkedTo: [] },
+      }),
+      // Older history keeps its row under a scope, so it keeps its entry.
+      row('legacy', 'No Project yet', {
+        forkProvenance: {
+          forkedFrom: fork('legacy', 'side-chat'),
+          forkedTo: [],
+        },
+      }),
+    ];
+    const { onOpenConversation } = renderHistory(true, {
+      slug: 'alpha',
+      name: 'Alpha',
+    });
+    for (const title of ['Same Project', 'No Project yet'])
+      expect(
+        screen.getByRole('button', { name: `Delete ${title}` }),
+      ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Same Project' }));
+    expect(onOpenConversation).toHaveBeenCalledWith(
+      'side',
+      'claude',
+      'alpha',
+      undefined,
+      undefined,
+    );
   });
 });
 

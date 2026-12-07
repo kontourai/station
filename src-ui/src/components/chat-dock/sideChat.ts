@@ -57,18 +57,20 @@ export function latestSideChatSource(
  *
  * It is offered when the preview is on, the chat is one a person can fork
  * (`canFork`: a chat of this Station that the person may change, the rule the
- * menu's other conversation actions use) and the chat is not itself a side
- * chat. It is shown but disabled, saying why, while the chat has nothing to
- * fork from.
+ * menu's other conversation actions use) and the Station has answered that the
+ * chat is not itself a side chat (`relation`: its own point read's answer; while
+ * that is `unknown`, nothing is offered). It is shown but disabled, saying why,
+ * while the chat has nothing to fork from.
  */
 export function sideChatMenuRow(input: {
   previewOn: boolean;
   canFork: boolean;
-  isSideChat: boolean;
+  /** What the chat's own point read says it is: see `useSideChatRelation`. */
+  relation: 'none' | 'unknown' | 'side-chat';
   conversationId: string | undefined;
   hasFinishedReply: boolean;
 }): { offered: false } | { offered: true; disabledReason?: string } {
-  if (!input.previewOn || !input.canFork || input.isSideChat)
+  if (!input.previewOn || !input.canFork || input.relation !== 'none')
     return { offered: false };
   return !input.conversationId || !input.hasFinishedReply
     ? { offered: true, disabledReason: SIDE_CHAT_NEEDS_REPLY }
