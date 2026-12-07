@@ -698,7 +698,7 @@ test('a disabled global find option cannot run by click or Enter', async () => {
   mount(undefined, undefined, {
     ...findShell,
     runCommand,
-    commands: [{ ...findShell.commands[0], disabled: true }],
+    commands: [{ ...findShell.commands[0], group: 'Actions', disabled: true }],
   });
   const field = screen.getByRole('combobox', { name: 'Search' });
   fireEvent.change(field, { target: { value: '>cobalt' } });

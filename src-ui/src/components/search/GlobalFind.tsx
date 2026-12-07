@@ -174,7 +174,10 @@ export function GlobalFind({
           : [ACTIONS_GROUP, 'Commands', 'Plugins'].includes(group)
             ? 'Run command'
             : undefined,
-      activate: (beside) => shell.runCommand(command, { beside }),
+      activate: (beside) =>
+        beside
+          ? shell.runCommand(command, { beside })
+          : shell.runCommand(command),
     });
   }
   if (includesCommands || kind === 'Chats') {
