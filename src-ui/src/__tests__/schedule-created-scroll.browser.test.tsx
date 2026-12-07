@@ -39,11 +39,15 @@ const fixture = `
     return (
       <div className="app">
         <header><button type="button" onClick={() => setOpen(true)}>New automation</button></header>
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-          {names.map((name) => (
-            <li key={name} id={'row-' + name} style={{ height: 120, borderBottom: '1px solid #888' }}>{name}</li>
-          ))}
-        </ul>
+        <main className="main-content">
+          <div className="content-view">
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+              {names.map((name) => (
+                <li key={name} id={'row-' + name} style={{ height: 120, flex: '0 0 auto', borderBottom: '1px solid #888' }}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        </main>
         <Dialog open={open} title="New automation" closeLabel="Close" onClose={() => setOpen(false)}>
           <button type="button" onClick={create}>Create</button>
         </Dialog>
@@ -111,7 +115,7 @@ for (const order of ['before-close', 'same-tick', 'after-close']) {
           top: row.top,
           bottom: row.bottom,
           innerHeight,
-          scrollY,
+          scrolled: document.querySelector('.content-view')!.scrollTop,
           focused: `${active?.tagName}:${active?.textContent}`,
         };
       });
@@ -119,7 +123,7 @@ for (const order of ['before-close', 'same-tick', 'after-close']) {
       expect(settled.bottom, JSON.stringify(settled)).toBeLessThanOrEqual(
         settled.innerHeight,
       );
-      expect(settled.scrollY).toBeGreaterThan(0);
+      expect(settled.scrolled).toBeGreaterThan(0);
       expect(settled.focused).toBe('BUTTON:New automation');
       expect(errors).toEqual([]);
     } finally {
