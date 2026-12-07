@@ -1567,11 +1567,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const opener = inboxDraftReturnFocus.current?.[0];
     if (!restingDraft.current && !opener) return true;
     const focused = document.activeElement;
+    const draft =
+      conversationSurfaceRef.current?.querySelector('.new-chat-modal');
     return (
       !focused ||
       focused === document.body ||
       focused === opener ||
-      conversationSurfaceRef.current?.contains(focused) === true
+      draft?.contains(focused) === true
     );
   }, []);
   // Set when that draft is dismissed: the dock is folding, so the pane must
@@ -1640,7 +1642,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (inboxDraftReturnFocus.current)
       applyReturnFocus(
         inboxDraftReturnFocus.current,
-        conversationSurfaceRef.current,
+        conversationSurfaceRef.current?.querySelector('.new-chat-modal'),
       );
     const before = dockBeforeDraft.current;
     if (before) {
