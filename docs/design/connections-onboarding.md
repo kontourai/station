@@ -114,11 +114,11 @@ reference. Choosing a route explicitly replaces custom connection environment/co
 overrides. Station never edits the user's global CLI configuration. A managed policy that
 locks the engine's environment (#4520) makes the route and those overrides inert.
 
-Save the connection to discover its models, choose a **Default model**, and use **Check
-connection**. The check sends one short, potentially billable message. It can retry an old
+Choose the route to save it and discover its models. Choose a **Default model** in
+**Models** and use **Check connection**. The check sends one short, potentially billable message. It can retry an old
 authentication failure, but cannot bypass missing binaries or other prerequisites. A failed
 or timed-out check leaves failure evidence; only a proven successful turn restores runtime
-health. **Refresh models** re-reads the connection catalog and does not send a chat turn.
+health. **Refresh** in **Models** re-reads the connection catalog without sending a chat turn.
 
 Claude uses the proxy's Messages root. Codex uses child-process provider overrides and its
 native model catalog, preserving the existing config home and resume history. A selected

@@ -81,6 +81,7 @@ import {
 } from '../hooks/useACPConnections';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
+import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
 import type { AgentSummary, NavigationView } from '../types';
 import { connectionEngineId } from '../utils/execution';
@@ -481,9 +482,7 @@ export function AgentConnectionView({
   const engineLocked = selectedManagedState?.pin?.locked === true;
   const isStationEngine = connectionEngineId(form ?? undefined) === 'station';
   const matchesEngine = (agent: AgentSummary | undefined) =>
-    agent !== undefined &&
-    (agent.execution?.agentConnectionId === form?.id ||
-      (isStationEngine && agent.slug === 'station'));
+    form !== null && chatEngineConnectionId(agent) === form.id;
   const defaultChoice =
     defaultChoices.choices.find(
       (agent) => matchesEngine(agent) && String(agent.slug) === form?.id,

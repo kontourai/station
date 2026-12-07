@@ -1,5 +1,15 @@
 import { useAgents } from '../contexts/AgentsContext';
 import { useConfig } from '../contexts/ConfigContext';
+import type { AgentSummary } from '../types';
+
+export function chatEngineConnectionId(
+  agent: Pick<AgentSummary, 'engineId' | 'execution'> | undefined,
+): string | undefined {
+  return (
+    agent?.execution?.agentConnectionId ??
+    (agent?.engineId === 'station' ? 'station' : undefined)
+  );
+}
 
 /**
  * The engine connection Station has recorded as the default for new chats, or
@@ -9,6 +19,7 @@ import { useConfig } from '../contexts/ConfigContext';
 export function useNewChatDefaultEngineId(): string | undefined {
   const config = useConfig();
   const agents = useAgents();
-  return agents.find((agent) => agent.slug === config?.newChatDefault?.agent)
-    ?.execution?.agentConnectionId;
+  return chatEngineConnectionId(
+    agents.find((agent) => agent.slug === config?.newChatDefault?.agent),
+  );
 }

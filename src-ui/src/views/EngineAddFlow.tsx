@@ -656,7 +656,7 @@ function NativeEngineSetup({
               <li>Checks whether it is ready to run work.</li>
             </ul>
             <p className="acp-add-dialog__confirm-note">
-              To undo this, reset it from its engine page.
+              You can remove it from its engine page.
             </p>
           </div>
         )}

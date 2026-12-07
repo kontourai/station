@@ -21,12 +21,20 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+const defaultChoices = vi.hoisted(() => ({
+  current: undefined as
+    | { slug: string; execution: { agentConnectionId: string } }
+    | undefined,
+  choices: [] as Array<{
+    slug: string;
+    engineId?: string;
+    execution?: { agentConnectionId: string };
+  }>,
+  canChange: false,
+  record: vi.fn(),
+}));
 vi.mock('../components/NewChatDefaultChooser', () => ({
-  useNewChatDefaultChoices: () => ({
-    choices: [],
-    current: undefined,
-    canChange: false,
-  }),
+  useNewChatDefaultChoices: () => defaultChoices,
 }));
 
 import { hostActionCopy } from '../components/host-action/host-action-copy';
@@ -92,7 +100,10 @@ let devicePresentation:
   | undefined;
 // The Details card names the default engine; which one is the default is the
 // config's business, not this page's.
-vi.mock('../hooks/useNewChatDefaultEngineId', () => ({
+vi.mock('../hooks/useNewChatDefaultEngineId', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useNewChatDefaultEngineId')
+  >()),
   useNewChatDefaultEngineId: () => undefined,
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
@@ -418,7 +429,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     };
   },
   useRecordNewChatDefaultMutation: () => ({
-    mutate: vi.fn(),
+    mutate: defaultChoices.record,
     isPending: false,
   }),
   useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
@@ -675,6 +686,10 @@ describe('AgentConnectionView', () => {
       },
     }));
     devicePresentation = undefined;
+    defaultChoices.current = undefined;
+    defaultChoices.choices = [];
+    defaultChoices.canChange = false;
+    defaultChoices.record.mockClear();
     resetMutate.mockClear();
     save.mockReset();
     clearMutate.mockReset();
@@ -2660,6 +2675,87 @@ describe('AgentConnectionView', () => {
       screen.queryByRole('menuitem', { name: 'Remove engine' }),
     ).toBeNull();
   });
+
+  test.each(['station', 'acp-proof'])(
+    'Use for new chats follows the Station Agent binding to %s',
+    async (binding) => {
+      const providerBefore = modelConnections;
+      try {
+        connectionQueryData = DEFAULT_AGENT_CONNECTIONS[1];
+        modelConnections = [
+          {
+            id: 'ollama',
+            kind: 'model',
+            type: 'ollama',
+            name: 'Ollama',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['llm'],
+            prerequisites: [],
+            config: { baseUrl: 'http://localhost:11434' },
+            readinessEvidence: {
+              evidenceVersion: 1,
+              level: 'catalog-ready',
+              observedAt: '2026-12-02T09:00:00.000Z',
+              freshness: 'fresh',
+              summary: 'The provider listed its models.',
+              smoke: {
+                status: 'not-tested',
+                freshness: 'unknown',
+                turnLimit: 1,
+              },
+              check: {
+                status: 'passed',
+                checkedAt: '2026-12-02T09:00:00.000Z',
+              },
+            },
+          },
+        ];
+        defaultChoices.current = {
+          slug: 'acp-proof',
+          execution: { agentConnectionId: 'acp-proof' },
+        };
+        defaultChoices.choices = [
+          defaultChoices.current,
+          binding === 'station'
+            ? { slug: 'station', engineId: 'station' }
+            : {
+                slug: 'station',
+                engineId: 'acp',
+                execution: { agentConnectionId: binding },
+              },
+        ];
+        defaultChoices.canChange = true;
+
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="station"
+            onNavigate={vi.fn()}
+          />,
+        );
+        expect(within(publishedTitle()).getByText('Ready')).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Manage Station engine' }),
+        );
+        const action = screen.queryByRole('menuitem', {
+          name: 'Use for new chats',
+        });
+        if (binding === 'station') {
+          expect(action).not.toBeNull();
+          fireEvent.click(action!);
+          expect(defaultChoices.record).toHaveBeenCalledExactlyOnceWith({
+            agent: 'station',
+            reason: 'chosen',
+          });
+        } else {
+          expect(action).toBeNull();
+          expect(defaultChoices.record).not.toHaveBeenCalled();
+        }
+      } finally {
+        modelConnections = providerBefore;
+      }
+    },
+  );
 
   describe('user ACP settings', () => {
     const opencode = () => ({
