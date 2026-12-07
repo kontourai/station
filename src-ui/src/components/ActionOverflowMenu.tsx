@@ -464,10 +464,11 @@ export function ActionOverflowMenu({
    * and the anchor's `roomNeededPx` are derived from, so a future third branch
    * cannot slip past this.
    */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the row count is this effect's trigger, not a value it reads.
+  const detachedMenu =
+    actions.length === 0 || (inlineSingle && actions.length === 1);
   useEffect(() => {
-    setOpen(false);
-  }, [actions.length]);
+    if (detachedMenu) setOpen(false);
+  }, [detachedMenu]);
 
   useImperativeHandle(
     handleRef,

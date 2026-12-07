@@ -68,6 +68,7 @@ function useContextMeter({
 }: ContextPercentageSource): {
   percentage: number | null;
   reportedCost: ChatLiveUsage['reportedCost'] | undefined;
+  stats: ReturnType<typeof useStats>['stats'];
 } {
   const { stats, refetch } = useStats(agentSlug, conversationId, apiBase, true);
   useEffect(() => {
@@ -92,7 +93,45 @@ function useContextMeter({
     (stored
       ? { amount: stored.amount, unit: stored.unit, scope: 'session' as const }
       : undefined);
-  return { percentage, reportedCost };
+  return { percentage, reportedCost, stats };
+}
+
+export function ChatDetailsUsage(source: ContextPercentageSource) {
+  const { percentage, stats } = useContextMeter(source);
+  if (percentage === null && !stats) return <>Usage unavailable</>;
+  return (
+    <>
+      {percentage !== null && (
+        <div className="chat-details-usage__context">
+          <meter
+            min={0}
+            max={100}
+            value={Math.min(100, percentage)}
+            aria-label="Context used"
+          />
+          <span>{Math.round(percentage)}%</span>
+        </div>
+      )}
+      {stats && (
+        <dl className="chat-details-usage__totals">
+          <div>
+            <dt>Turns</dt>
+            <dd>{stats.turns}</dd>
+          </div>
+          <div>
+            <dt>Tool calls</dt>
+            <dd>{stats.toolCalls}</dd>
+          </div>
+          {stats.totalTokens !== undefined && (
+            <div>
+              <dt>Tokens</dt>
+              <dd>{stats.totalTokens.toLocaleString()}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </>
+  );
 }
 
 /** The live engine-reported cost, in the engine's unit, for the meter's label. */

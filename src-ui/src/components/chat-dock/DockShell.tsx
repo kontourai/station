@@ -16,7 +16,6 @@ import type { DockMode } from '../../types';
 import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { ResizeEdge } from '../ResizeEdge';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
-import { CHAT_WORKSPACE_DOCK_MIN_HEIGHT } from './dockSnap';
 import './DockShell.css';
 
 /**
@@ -102,18 +101,7 @@ export function DockShell({
     isSidePanel &&
     isPaneOpen &&
     (renderedRegion === 'left' ? preview.foldLeft : preview.foldRight);
-  const workHeight = chrome.visualViewport.height - chrome.toolbarHeight;
-  const defaultHeight = Math.max(
-    CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
-    Math.round(workHeight / 2),
-  );
-  const previewBottom = preview.enabled && holdsChat && !chrome.isMobile;
-  const dockHeight = previewBottom
-    ? Math.max(
-        CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
-        chrome.dockHeight === 320 ? defaultHeight : chrome.dockHeight,
-      )
-    : chrome.dockHeight;
+  const dockHeight = chrome.dockHeight;
   // A collapsed phone bar anchors to the visible viewport's bottom edge, so a
   // software keyboard opened for a field elsewhere (Home's composer) lifted
   // it onto the keyboard, half under the accessory bar. A collapsed bar has
@@ -229,7 +217,7 @@ export function DockShell({
             ariaLabel={resizeLabel}
             mode={chrome.isMobile ? 'mobile-snap' : 'desktop-free'}
             currentHeight={dockHeight}
-            previewDefaultHeight={previewBottom ? defaultHeight : undefined}
+            previewDefaultHeight={chrome.previewDefaultHeight}
             snap={
               !isPaneOpen
                 ? 'collapsed'

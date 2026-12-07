@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import {
+  CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
   DEFAULT_DOCK_SNAP,
   DOCK_COLLAPSED_HEIGHT,
   type DockSnap,
@@ -49,6 +50,9 @@ import { useMobileVisualViewport } from './useMobileVisualViewport';
 const MIN_DOCK_HEIGHT = 200;
 const MAX_DOCK_HEIGHT_OFFSET = 150;
 const MIN_DOCK_WIDTH = 280;
+const DEFAULT_DEVICE_DOCK_HEIGHT = DEVICE_SETTINGS_REGISTRY.find(
+  (setting) => setting.key === 'chatDockHeight',
+)?.defaultValue;
 const DEFAULT_DOCK_WIDTH = DEVICE_SETTINGS_REGISTRY.find(
   (setting) => setting.key === 'chatDockWidth',
 )?.defaultValue as number;
@@ -101,6 +105,7 @@ export interface DockShellChrome {
   isDockMaximized: boolean;
   dockMode: DockMode;
   dockHeight: number;
+  previewDefaultHeight?: number;
   dockWidth: number;
   setDockHeight: (value: number) => void;
   setDockWidth: (value: number) => void;
@@ -527,6 +532,35 @@ export function useDockShellChrome({
   // shows it later), and a non-maximized full dock sized from that early read
   // then sits on top of it. Follow the element's own size instead.
   const [toolbarHeight, setToolbarHeight] = useState(() => readToolbarHeight());
+  const previewDefaultHeight =
+    preview.enabled &&
+    shellHoldsChat &&
+    !isMobile &&
+    effectiveDockSlotPlacement === 'bottom'
+      ? Math.max(
+          CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
+          Math.round((visualViewport.height - toolbarHeight) / 2),
+        )
+      : undefined;
+  const renderedDockHeight =
+    previewDefaultHeight === undefined
+      ? dockHeight
+      : Math.max(
+          CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
+          dockHeight === DEFAULT_DEVICE_DOCK_HEIGHT
+            ? previewDefaultHeight
+            : dockHeight,
+        );
+  const renderedDockWidth =
+    preview.workspaceWidth > 0
+      ? Math.min(
+          dockWidth,
+          Math.max(
+            MIN_DOCK_WIDTH,
+            preview.workspaceWidth * MAX_DOCK_WIDTH_PERCENT,
+          ),
+        )
+      : dockWidth;
   useEffect(() => {
     const toolbar = document.querySelector('.app-toolbar');
     if (!toolbar || typeof ResizeObserver === 'undefined') return;
@@ -577,7 +611,10 @@ export function useDockShellChrome({
     (next: DockSnap) => {
       setDockSnap(next);
       if (shellHoldsChat) writeDockSnap(next);
-      const px = dockSnapPixels(next, snapMetrics);
+      const px =
+        next === 'half' && previewDefaultHeight !== undefined
+          ? previewDefaultHeight
+          : dockSnapPixels(next, snapMetrics);
       if (next === 'collapsed') {
         setShellDockState(false, false);
       } else if (next === 'full') {
@@ -588,7 +625,13 @@ export function useDockShellChrome({
         setShellDockState(true, false);
       }
     },
-    [snapMetrics, setDockHeight, setShellDockState, shellHoldsChat],
+    [
+      previewDefaultHeight,
+      snapMetrics,
+      setDockHeight,
+      setShellDockState,
+      shellHoldsChat,
+    ],
   );
 
   const restoreDockFromMaximized = useCallback(() => {
@@ -839,8 +882,8 @@ export function useDockShellChrome({
     const geometry = deriveDockSlotGeometry({
       placement: effectiveDockSlotPlacement,
       isOpen: readerIsDockOpen,
-      height: dockHeight,
-      width: dockWidth,
+      height: renderedDockHeight,
+      width: renderedDockWidth,
       liveDragHeight,
     });
     onRenderedRegionGeometryChange?.(effectiveDockSlotPlacement, geometry);
@@ -849,9 +892,9 @@ export function useDockShellChrome({
     };
   }, [
     effectiveDockSlotPlacement,
-    dockWidth,
+    renderedDockWidth,
     readerIsDockOpen,
-    dockHeight,
+    renderedDockHeight,
     liveDragHeight,
     publishesDockSlotClearance,
     onRenderedRegionGeometryChange,
@@ -932,8 +975,9 @@ export function useDockShellChrome({
     isDockOpen: readerIsDockOpen,
     isDockMaximized: effectiveIsDockMaximized,
     dockMode: readerDockMode,
-    dockHeight,
-    dockWidth,
+    dockHeight: renderedDockHeight,
+    dockWidth: renderedDockWidth,
+    previewDefaultHeight,
     setDockHeight,
     setDockWidth,
     isDragging,

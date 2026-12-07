@@ -415,7 +415,7 @@ function ProjectSidebarImpl() {
           style={
             resizable && sidebarWidth.width !== null
               ? ({
-                  '--sidebar-width': `clamp(${SIDEBAR_MIN_WIDTH}px, ${sidebarWidth.width}px, min(480px, 40vw))`,
+                  '--sidebar-width': `${Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidth.width, sidebarMaxWidth()))}px`,
                 } as CSSProperties)
               : undefined
           }

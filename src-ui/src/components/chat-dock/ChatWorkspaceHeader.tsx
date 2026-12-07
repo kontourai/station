@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
+import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { regionLabel } from '../../regions/region-model';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
@@ -71,6 +72,7 @@ const glyphs: Record<string, typeof InfoGlyph> = {
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const { chrome, isMobile, fullscreen, changes, details, actions } = props;
   const slots = useRegionChromeSlots();
+  const detailsShortcut = useShortcutDisplay('dock.details');
   const header = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
   const absorb =
@@ -135,6 +137,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           glyph: <InfoGlyph />,
           haspopup: 'dialog',
           expanded: details.open,
+          shortcut: detailsShortcut || undefined,
           onSelect: details.onOpen,
         },
       ]

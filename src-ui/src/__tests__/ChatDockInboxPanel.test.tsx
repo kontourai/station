@@ -62,6 +62,7 @@ const items = [
 
 function renderPanel(
   overrides: Partial<React.ComponentProps<typeof ChatDockInboxPanel>> = {},
+  preview = false,
 ) {
   const props: React.ComponentProps<typeof ChatDockInboxPanel> = {
     items,
@@ -75,7 +76,25 @@ function renderPanel(
     now: NOW,
     ...overrides,
   };
-  return { ...render(<ChatDockInboxPanel {...props} />), props };
+  const panel = <ChatDockInboxPanel {...props} />;
+  return {
+    ...render(
+      preview ? (
+        <ChatWorkspacePreviewContext.Provider
+          value={resolveChatWorkspaceGeometry(
+            window.innerWidth,
+            DEFAULT_DEVICE_REGION_ARRANGEMENT,
+            { projectSidebarWidth: null, projectSidebarCollapsed: false },
+          )}
+        >
+          {panel}
+        </ChatWorkspacePreviewContext.Provider>
+      ) : (
+        panel
+      ),
+    ),
+    props,
+  };
 }
 
 /** Opens a row's ⋯ menu by the row's title. */
@@ -1211,12 +1230,12 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     });
 
     it('the column has a named resize separator; the switcher variant has none and no browse-all link', () => {
-      const { unmount } = renderPanel();
+      const { unmount } = renderPanel({}, true);
       expect(
         screen.getByRole('separator', { name: 'Resize chats' }),
       ).toBeTruthy();
       unmount();
-      renderPanel({ variant: 'popover' });
+      renderPanel({ variant: 'popover' }, true);
       expect(screen.queryByRole('separator')).toBeNull();
       expect(
         screen.queryByRole('button', { name: 'Browse all conversations' }),
@@ -1231,7 +1250,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         value: 1000,
         configurable: true,
       });
-      const { unmount } = renderPanel();
+      const { unmount } = renderPanel({}, true);
       const edge = screen.getByRole('separator', { name: 'Resize chats' });
       // The default is `clamp(240px, 24vw, 360px)`: 240 at this width.
       expect(edge.getAttribute('aria-valuenow')).toBe('240');
@@ -1247,7 +1266,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       unmount();
 
       // A later visit opens at that width; double-click gives the default back.
-      renderPanel();
+      renderPanel({}, true);
       fireEvent.doubleClick(
         screen.getByRole('separator', { name: 'Resize chats' }),
       );
@@ -1316,3 +1335,9 @@ it('filters Chats by a known PR state without matching an unknown check', () => 
   expect(screen.queryByText('active title')).toBeNull();
   expect(screen.queryByText('attention title')).toBeNull();
 });
+
+import {
+  ChatWorkspacePreviewContext,
+  resolveChatWorkspaceGeometry,
+} from '../app-shell/chat-workspace-preview';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';

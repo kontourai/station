@@ -273,13 +273,27 @@ const appearanceHook = (id: string) =>
 // LazyBoundary catches it, and the panel renders its error alert where the
 // section belongs (#2084/#2095). Retries are off so a failing fetch settles in
 // one tick instead of holding the test open.
-function renderSidebar(ui: ReactElement) {
+function renderSidebar(ui: ReactElement, preview = false) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>
+      <KeyboardShortcutsProvider>
+        {preview ? (
+          <ChatWorkspacePreviewContext.Provider
+            value={resolveChatWorkspaceGeometry(
+              window.innerWidth,
+              DEFAULT_DEVICE_REGION_ARRANGEMENT,
+              { projectSidebarWidth: null, projectSidebarCollapsed: false },
+            )}
+          >
+            {ui}
+          </ChatWorkspacePreviewContext.Provider>
+        ) : (
+          ui
+        )}
+      </KeyboardShortcutsProvider>
     </QueryClientProvider>,
   );
 }
@@ -1008,7 +1022,7 @@ describe('ProjectSidebar resize edge', () => {
 
   test('an expanded desktop sidebar has a named separator, and a key press saves the width on this device', () => {
     resetState();
-    renderSidebar(<ProjectSidebar />);
+    renderSidebar(<ProjectSidebar />, true);
     const edge = screen.getByRole('separator', { name: 'Resize sidebar' });
     expect(edge.getAttribute('aria-valuenow')).toBe('216');
     expect(edge.getAttribute('aria-valuemin')).toBe('180');
@@ -1022,7 +1036,7 @@ describe('ProjectSidebar resize edge', () => {
   test('a saved width is the sidebar’s width on the next visit, and double-click clears it to the default', () => {
     resetState();
     deviceSettingsStore.set('projectSidebarWidth', 300);
-    renderSidebar(<ProjectSidebar />);
+    renderSidebar(<ProjectSidebar />, true);
     expect(sidebar().style.getPropertyValue('--sidebar-width')).toBe('300px');
 
     fireEvent.doubleClick(
@@ -1037,7 +1051,7 @@ describe('ProjectSidebar resize edge', () => {
     resetState();
     deviceSettingsStore.set('projectSidebarWidth', 300);
     deviceSettingsStore.set('projectSidebarCollapsed', true);
-    renderSidebar(<ProjectSidebar />);
+    renderSidebar(<ProjectSidebar />, true);
 
     expect(
       screen.queryByRole('separator', { name: 'Resize sidebar' }),
@@ -1050,7 +1064,7 @@ describe('ProjectSidebar resize edge', () => {
     resetState();
     presentation.isMobile = true;
     try {
-      renderSidebar(<ProjectSidebar />);
+      renderSidebar(<ProjectSidebar />, true);
       expect(
         screen.queryByRole('separator', { name: 'Resize sidebar' }),
       ).toBeNull();
@@ -1059,3 +1073,9 @@ describe('ProjectSidebar resize edge', () => {
     }
   });
 });
+
+import {
+  ChatWorkspacePreviewContext,
+  resolveChatWorkspaceGeometry,
+} from '../app-shell/chat-workspace-preview';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';

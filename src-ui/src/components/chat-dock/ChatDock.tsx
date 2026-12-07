@@ -10,13 +10,14 @@ import {
   type ContinuedConversation,
   continuedConversationFromChat,
 } from '../../lib/continue-in-project';
+import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
-import { ContextPercentage } from '../conversation-stats/ContextPercentage';
+import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
 import { ArrowDownGlyph } from '../icons/Glyph';
@@ -5991,17 +5992,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               .filter(Boolean)
                               .join(' · '),
                             startedAt: activeOrchestrationSession?.createdAt,
+                            approvals: activeSession.lastAppliedApprovalMode
+                              ? approvalModeLabel(
+                                  activeSession.lastAppliedApprovalMode,
+                                )
+                              : undefined,
                             usage: activeSession.conversationId && (
-                              <ContextPercentage
+                              <ChatDetailsUsage
                                 agentSlug={activeSession.agentSlug}
                                 conversationId={activeSession.conversationId}
                                 apiBase={apiBase}
                                 messageCount={activeSession.messages.length}
                                 liveUsage={activeSession.liveUsage}
-                                onClick={() => {
-                                  setIsSessionContextSheetOpen(false);
-                                  setShowStatsPanel(true);
-                                }}
                               />
                             ),
                           }

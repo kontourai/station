@@ -73,6 +73,7 @@ export interface SessionContextCardProps {
   }[];
   details?: {
     agentModel?: string;
+    approvals?: string;
     startedAt?: string;
     usage?: ReactNode;
   };
@@ -315,6 +316,7 @@ export function SessionContextRows({
             </span>
           </Row>
         )}
+        {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
         {details && <li className="session-context-card__section">Work</li>}
         {details && changed > 0 && (
           <Row
