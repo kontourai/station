@@ -951,7 +951,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
               {
                 id: 'runtime-authentication',
                 name: 'Claude Code authentication',
-                description: 'Claude Code rejected a real runtime request.',
+                description: 'Claude Code rejected the credentials for a chat.',
                 status: 'missing',
                 category: 'required',
               },
