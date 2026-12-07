@@ -125,19 +125,24 @@ function harness() {
     React.createElement(QueryClientProvider, { client }, children);
   return { client, wrapper };
 }
-test('missing host scope disables search instead of choosing ambient cache or destination', async () => {
-  const { client, wrapper } = harness();
-  const fetch = vi.fn().mockResolvedValue(response());
-  vi.stubGlobal('fetch', fetch);
-  const hook = renderHook(() => useUnifiedSearchQuery(request), { wrapper });
-  await act(async () => {
-    await Promise.resolve();
-  });
-  expect(fetch).not.toHaveBeenCalled();
-  expect(hook.result.current.data).toBeUndefined();
-  hook.unmount();
-  client.clear();
-});
+test.each([undefined, { requestScope: scopeA, enabled: false }])(
+  'absent scope or explicit disabled intent suppresses search transport (%j)',
+  async (config) => {
+    const { client, wrapper } = harness();
+    const fetch = vi.fn().mockResolvedValue(response());
+    vi.stubGlobal('fetch', fetch);
+    const hook = renderHook(() => useUnifiedSearchQuery(request, config), {
+      wrapper,
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(hook.result.current.data).toBeUndefined();
+    hook.unmount();
+    client.clear();
+  },
+);
 test('authority replacement during the lazy client boundary rejects before transport', async () => {
   let active = scopeA;
   setClientCredentialResolver(() => {

@@ -1810,7 +1810,11 @@
 
     "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
 
-    "src-ui/src/__tests__/active-chats-store.test.ts"
+    "src-ui/src/__tests__/active-chats-store.test.ts",
+
+    "src-server/services/orchestration/ensemble-presets.ts",
+
+    "src-server/services/orchestration/ensemble-inspection.ts"
   ],
 
   "checks": [

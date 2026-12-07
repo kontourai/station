@@ -29,6 +29,8 @@ rows, including an inbox dismissal restored with Undo, have a short opacity and
 position entrance; revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
+Home's attention pulses stop while a full-screen chat covers Home. Restoring
+the dock brings back the pulses unless reduced motion is active.
 
 ## When motion stays off
 

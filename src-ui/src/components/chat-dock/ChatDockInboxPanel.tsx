@@ -11,6 +11,7 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
+import { NewChatAction } from '../NewChatAction';
 import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
@@ -54,6 +55,7 @@ export interface ChatDockInboxPanelProps {
   /** Marks the rendered conversation version as seen before opening it. */
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
+  onNewChat?: (opener: HTMLButtonElement) => void;
   sync?: {
     failed: boolean;
     pending: boolean;
@@ -116,6 +118,7 @@ function ChatDockInboxPanelImpl({
   onCloseChat,
   onAcknowledgeConversation,
   onOpenHistory,
+  onNewChat,
   sync,
   exiting = false,
   variant = 'column',
@@ -221,6 +224,12 @@ function ChatDockInboxPanelImpl({
           onChange={(event) => setQuery(event.target.value)}
         />
         <InboxScopeFilter scope={scope} inline />
+        {onNewChat && (
+          <NewChatAction
+            iconOnly
+            onClick={(event) => onNewChat(event.currentTarget)}
+          />
+        )}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"

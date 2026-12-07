@@ -360,7 +360,7 @@ export function useChatDockActions({
       setActiveChat(conversationId);
       if (options.revealDock ?? true) {
         dismissPhoneLayer();
-        setDockState(true, false);
+        setDockState(true, isMobile);
       }
       return true;
     },
@@ -373,6 +373,7 @@ export function useChatDockActions({
       setActiveSessionId,
       setActiveChat,
       setDockState,
+      isMobile,
       dismissPhoneLayer,
     ],
   );

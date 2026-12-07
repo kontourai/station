@@ -39,6 +39,7 @@ export function queryTranscriptMessages(
   turnId?: string;
   role: 'user' | 'assistant';
   content: string;
+  title?: string;
   createdAt: string;
   agentSlug?: string;
   projectSlug?: string;
@@ -92,6 +93,7 @@ export function queryTranscriptMessages(
                 ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${column('s.content', 131072)} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
+                ${column('h.title', 1024)} AS title,
                 ${overflow} AS oversized,
                 ${column(turnAnchor)} AS turn_anchor_id
            FROM orchestration_message_search_v3 s
@@ -127,6 +129,7 @@ export function queryTranscriptMessages(
     turn_id: string | null;
     role: 'user' | 'assistant';
     content: string;
+    title: string | null;
     created_at: string;
     agent_slug: string | null;
     project_slug: string | null;
@@ -146,6 +149,7 @@ export function queryTranscriptMessages(
     ...(row.turn_id ? { turnId: row.turn_id } : {}),
     role: row.role,
     content: row.content,
+    ...(row.title ? { title: row.title } : {}),
     createdAt: row.created_at,
     ...(row.agent_slug ? { agentSlug: row.agent_slug } : {}),
     ...(row.project_slug ? { projectSlug: row.project_slug } : {}),

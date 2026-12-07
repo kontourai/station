@@ -1,0 +1,25 @@
+{
+  "revision": "4a3af06172236c9657dfe49cf9953c9247f23053",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The telemetry-broker importer resolves PGlite 0.6.1 as a development dependency. Its private publication posture and use of the root lock remain as described.","inputs":["docs/design/pnpm-workspace-installation.md","pnpm-lock.yaml#/importers/packages~1telemetry-broker/devDependencies/@electric-sql~1pglite"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the exact dependency and graph delta, including the Sigstore core/verify pairing and the jose pin. The existing dependency policy, exceptions, and lifecycle decisions are unchanged.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/development.md","note":"The Basis and Board manifests change the React type declarations while retaining workspace linking, peer dependency and scripts.","inputs":["docs/guides/development.md","packages/basis-pane/package.json","packages/board-pane/package.json"]},
+
+    {"path":"docs/guides/theming.md","note":"The Pierre Diffs 1.7.2 update retains the existing component ownership of shadow-root styling and the shared Station theme tokens.","inputs":["docs/guides/theming.md","package.json#/dependencies/@pierre~1diffs"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared the lockfile changes with Station's data inventory. The Hono and jose patch updates leave Station's configured routes, payload declarations and consent owners in place. Telemetry library and exporter pins are unchanged.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the revised package graph against the disclosed local and remote data paths. The payload and destination handling remain in the existing Station inventory and route owners.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK has a React declaration dependency update. Its package exports, runtime React peer and server API remain as documented.","inputs":["docs/reference/sdk.md","packages/sdk/package.json"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the jose patch-level dependency change against Station's existing credential, issuer and subject checks. Routes and verification parameters are unchanged in this dependency batch.","inputs":["docs/security/remote-access-threat-model.md","package.json#/dependencies/jose"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"The example changes its React type declarations. The local controls and workspace setup described by the example remain in place.","inputs":["examples/builder-delivery-viewer/README.md","examples/builder-delivery-viewer/package.json"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Hono resolves to 4.13.23 and PGlite to 0.6.1. The package still builds a separate receiver with PGlite restricted to development and focused fixture execution.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/package.json"]}
+  ]
+}

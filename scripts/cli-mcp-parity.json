@@ -500,6 +500,30 @@
       "exempt": "local-host",
       "reason": "Acts on this machine's install, not a Station API."
     },
+    "group session-cancel": {
+      "exempt": "person-only",
+      "reason": "The Session groups preview uses the verified personal Station credential. Session-authored Station Control callers cannot operate these routes."
+    },
+    "group session-create": {
+      "exempt": "person-only",
+      "reason": "The Session groups preview uses the verified personal Station credential. Session-authored Station Control callers cannot operate these routes."
+    },
+    "group session-get": {
+      "exempt": "person-only",
+      "reason": "The Session groups preview uses the verified personal Station credential. Session-authored Station Control callers cannot operate these routes."
+    },
+    "group session-list": {
+      "exempt": "person-only",
+      "reason": "The Session groups preview lists groups bound to the verified personal Station credential."
+    },
+    "group session-run": {
+      "exempt": "person-only",
+      "reason": "The Session groups preview uses the verified personal Station credential. Session-authored Station Control callers cannot operate these routes."
+    },
+    "group session-sync": {
+      "exempt": "person-only",
+      "reason": "The sync route requires the verified personal Station credential that owns the group."
+    },
     "home backup": {
       "exempt": "local-host",
       "reason": "Station home backup/restore/reset on disk."

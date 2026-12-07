@@ -229,6 +229,69 @@ describe('owned isolated Task search', () => {
     expect('results' in fresh && fresh.results.length).toBe(3);
   }, 15_000);
 
+  test('finds older authorized Tasks by Project and exact ID beyond the content window', async () => {
+    const directory = root();
+    const graph = new TaskGraphService(directory, {
+      resolveProjectWorkspace: async () => '',
+    });
+    const task = await graph.createTask({
+      projectId: 'alpha',
+      title: 'Older repair',
+      description:
+        '前置 '.repeat(300) +
+        'cobalt receipt needs review ' +
+        '後続 '.repeat(300),
+      createdBy: 'user',
+    });
+    const path = join(directory, 'task-graph.json');
+    const data = JSON.parse(readFileSync(path, 'utf8'));
+    data.tasks = [
+      ...Array.from({ length: 1_001 }, () => ({
+        ...data.tasks[0],
+        id: randomUUID(),
+        projectId: 'beta',
+        title: `${task.id} duplicate title`,
+        description: 'cobalt elsewhere',
+        updatedAt: '2099-01-01T00:00:00.000Z',
+      })),
+      data.tasks[0],
+    ];
+    writeFileSync(path, JSON.stringify(data));
+    const owned = graph.createPersonalSearchReader('station-a');
+    readers.push(owned);
+    await owned.whenReady();
+    const search = new UnifiedSearchService([owned.provider]);
+    const scoped = await search.search({
+      version: UNIFIED_SEARCH_V1,
+      query: 'cobalt',
+      filters: { projectId: 'alpha' },
+    });
+    expect(scoped.state).toBe('complete');
+    if (scoped.state === 'invalid') throw new Error('invalid query');
+    expect(scoped.results).toHaveLength(1);
+    expect(scoped.results[0]).toMatchObject({ id: task.id });
+    expect(scoped.results[0].snippet).toContain('cobalt receipt needs review');
+    expect(
+      Buffer.byteLength(scoped.results[0].snippet!, 'utf8'),
+    ).toBeLessThanOrEqual(512);
+    const exact = await search.search({
+      version: UNIFIED_SEARCH_V1,
+      query: task.id,
+    });
+    if (exact.state === 'invalid') throw new Error('invalid query');
+    expect(exact.results[0].id).toBe(task.id);
+    expect(exact.state).toBe('partial');
+    const filtered = await search.search({
+      version: UNIFIED_SEARCH_V1,
+      query: 'cobalt',
+      filters: { taskId: task.id },
+    });
+    expect(filtered).toMatchObject({
+      state: 'complete',
+      results: [{ id: task.id }],
+    });
+  }, 15_000);
+
   test('preserves missing-primary recovery, strict corruption and canonical shape validation', async () => {
     const directory = root();
     const graph = new TaskGraphService(directory, {
