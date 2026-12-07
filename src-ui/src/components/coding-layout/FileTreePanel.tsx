@@ -430,16 +430,20 @@ export function FileTreePanel({
         </div>
       )}
 
-      <div className="file-tree-panel__search">
-        <input
-          type="search"
-          className="file-tree-panel__search-input"
-          aria-label="Filter files"
-          placeholder="Filter files…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      {/* A filter over nothing has nothing to say: it shows once there is a
+          tree to filter, and stays while a filter is typed. */}
+      {(loading || tree.length > 0 || search !== '') && (
+        <div className="file-tree-panel__search">
+          <input
+            type="search"
+            className="file-tree-panel__search-input"
+            aria-label="Filter files"
+            placeholder="Filter files…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
 
       {opError && <div className="file-tree-panel__error">{opError}</div>}
 
@@ -474,14 +478,16 @@ export function FileTreePanel({
           />
         )}
         {!loading && !loadError && tree.length === 0 && (
-          // The state family's one empty row, with the next step, never a bare
-          // line or a blank pane.
+          // The state family's one empty row, never a bare line or a blank
+          // pane. With a folder it states its own fact and offers its own one
+          // action: the repository step belongs to Diff, which needs Git. With
+          // no folder there is no action here, so the line says what to do.
           <Empty
             variant="compact"
             label={workingDir ? 'No files yet' : 'No folder set'}
             description={
               workingDir
-                ? 'Add a file, or add a repository to this project.'
+                ? undefined
                 : 'Add a repository to this project to see its files.'
             }
             action={
