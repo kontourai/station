@@ -2,13 +2,9 @@
  * Unpaired sample workspace — the #2652 first-run tour when there is no
  * Station host (Apple 4.2 / #1772).
  *
- * Lives on the access screen on purpose. `LocalUiSessionGate` must not mount
- * the protected application tree (queries, identity, polling) without a
- * session. This shell reuses the shipped tour copy and the same
- * `data-first-run-anchor` names so Coachmark points at a real sample surface
- * instead of falling back unanchored.
- *
- * The cards are labeled Sample. They do not wear a derived verdict.
+ * The native phone welcome can open this workspace without loading the
+ * protected application. The optional coachmarks point at the sample cards
+ * using the shared tour's anchors.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -43,13 +39,15 @@ export function UnpairedSampleWorkspace({
   const surface = sampleSurfaceForAnchor(step.anchor);
 
   useEffect(() => {
-    firstRunStore.enterChapter('tour');
-    firstRunStore.recordTourStep(step.id);
+    if (tour) {
+      firstRunStore.enterChapter('tour');
+      firstRunStore.recordTourStep(step.id);
+    }
     if (focusInspector.current) {
       focusInspector.current = false;
       inspectorHeading.current?.focus();
     }
-  }, [step.id]);
+  }, [step.id, tour]);
 
   const endTour = useCallback(() => {
     firstRunStore.finish();

@@ -16,10 +16,14 @@ const state = vi.hoisted(() => ({
   isMobile: true,
   connections: [] as SavedConnection[],
 }));
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({ connections: state.connections }),
 }));
-vi.mock('../../platform/PlatformProfileContext', () => ({
+vi.mock('../../platform/PlatformProfileContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../platform/PlatformProfileContext')
+  >()),
   usePlatformProfile: () => ({ isMobile: state.isMobile }),
 }));
 
