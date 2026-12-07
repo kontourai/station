@@ -3210,9 +3210,11 @@ describe('AgentConnectionView', () => {
       });
       await openClaude({ prerequisites: [row('error')] });
       await openAdvanced();
-      const prerequisites = screen.getByRole('heading', {
-        name: 'Prerequisites',
-      }).parentElement as HTMLElement;
+      const prerequisites = screen
+        .getByRole('heading', {
+          name: 'Prerequisites',
+        })
+        .closest('section') as HTMLElement;
       expect(within(prerequisites).getByText('Check failed')).toBeTruthy();
       expect(within(prerequisites).queryByText('error')).toBeNull();
       cleanup();

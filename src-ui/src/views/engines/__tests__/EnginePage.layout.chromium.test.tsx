@@ -136,8 +136,11 @@ async function measure(width: number, height: number) {
           box('#tools').top - box('#models').bottom,
           box('#about').top - box('#tools').bottom,
           box('#advanced').top - box('#about').bottom,
-          box('#accounts-run-out').top - box('#details').bottom,
         ],
+        asideGap: parseFloat(
+          getComputedStyle(document.querySelector('#aside') as Element).rowGap,
+        ),
+        asideCardGap: box('#accounts-run-out').top - box('#details').bottom,
         signInCard: (() => {
           const style = getComputedStyle(
             document.querySelector('#signin-body') as Element,
@@ -187,6 +190,9 @@ describe.skipIf(!chromiumAvailable)(
       expect(desktop.columnGap).toBeGreaterThan(0);
       for (const gap of desktop.cardGaps)
         expect(Math.abs(gap - desktop.columnGap)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(desktop.asideCardGap - desktop.asideGap),
+      ).toBeLessThanOrEqual(1);
       expect(desktop.signInCard).toEqual({ margin: 0, border: 0, padding: 0 });
     });
 
