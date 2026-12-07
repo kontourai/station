@@ -10,9 +10,7 @@
       "get": {
         "operationId": "getAppConfig",
         "summary": "Get application configuration",
-        "tags": [
-          "config"
-        ],
+        "tags": ["config"],
         "responses": {
           "200": {
             "description": "Success",
@@ -35,9 +33,7 @@
       "put": {
         "operationId": "updateAppConfig",
         "summary": "Update application configuration",
-        "tags": [
-          "config"
-        ],
+        "tags": ["config"],
         "requestBody": {
           "required": true,
           "content": {
@@ -75,9 +71,7 @@
       "get": {
         "operationId": "listAgents",
         "summary": "List enriched agents",
-        "tags": [
-          "agents"
-        ],
+        "tags": ["agents"],
         "responses": {
           "200": {
             "description": "Success",
@@ -100,9 +94,7 @@
       "post": {
         "operationId": "createAgent",
         "summary": "Create an agent",
-        "tags": [
-          "agents"
-        ],
+        "tags": ["agents"],
         "requestBody": {
           "required": true,
           "content": {
@@ -130,9 +122,7 @@
       "get": {
         "operationId": "listEngineConnections",
         "summary": "List added engine connections",
-        "tags": [
-          "connections"
-        ],
+        "tags": ["connections"],
         "responses": {
           "200": {
             "description": "Success",
@@ -157,9 +147,7 @@
       "put": {
         "operationId": "updateAgent",
         "summary": "Update an agent",
-        "tags": [
-          "agents"
-        ],
+        "tags": ["agents"],
         "requestBody": {
           "required": true,
           "content": {
@@ -185,9 +173,7 @@
       "delete": {
         "operationId": "deleteAgent",
         "summary": "Delete an agent",
-        "tags": [
-          "agents"
-        ],
+        "tags": ["agents"],
         "responses": {
           "200": {
             "description": "Success"
@@ -215,9 +201,7 @@
       "get": {
         "operationId": "listIntegrations",
         "summary": "List integrations",
-        "tags": [
-          "integrations"
-        ],
+        "tags": ["integrations"],
         "responses": {
           "200": {
             "description": "Success"
@@ -233,9 +217,7 @@
       "post": {
         "operationId": "createIntegration",
         "summary": "Create or update an integration",
-        "tags": [
-          "integrations"
-        ],
+        "tags": ["integrations"],
         "requestBody": {
           "required": true,
           "content": {
@@ -263,9 +245,7 @@
       "get": {
         "operationId": "getIntegration",
         "summary": "Get an integration",
-        "tags": [
-          "integrations"
-        ],
+        "tags": ["integrations"],
         "responses": {
           "200": {
             "description": "Success"
@@ -281,9 +261,7 @@
       "put": {
         "operationId": "updateIntegration",
         "summary": "Update an integration",
-        "tags": [
-          "integrations"
-        ],
+        "tags": ["integrations"],
         "requestBody": {
           "required": true,
           "content": {
@@ -309,9 +287,7 @@
       "delete": {
         "operationId": "deleteIntegration",
         "summary": "Delete an integration",
-        "tags": [
-          "integrations"
-        ],
+        "tags": ["integrations"],
         "responses": {
           "200": {
             "description": "Success"
@@ -339,9 +315,7 @@
       "post": {
         "operationId": "reconnectIntegration",
         "summary": "Reconnect an integration",
-        "tags": [
-          "integrations"
-        ],
+        "tags": ["integrations"],
         "responses": {
           "200": {
             "description": "Success"
@@ -369,9 +343,7 @@
       "get": {
         "operationId": "listSkills",
         "summary": "List installed skills",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "responses": {
           "200": {
             "description": "Success"
@@ -389,9 +361,7 @@
       "get": {
         "operationId": "getSkill",
         "summary": "Get a skill (resolves a legacy identifier)",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "responses": {
           "200": {
             "description": "Success"
@@ -407,9 +377,7 @@
       "put": {
         "operationId": "updateSkill",
         "summary": "Update a local skill, including its command and variables",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "requestBody": {
           "required": true,
           "content": {
@@ -438,9 +406,7 @@
       "delete": {
         "operationId": "deleteSkill",
         "summary": "Remove an installed skill",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "responses": {
           "200": {
             "description": "Success"
@@ -468,9 +434,7 @@
       "post": {
         "operationId": "createLocalSkill",
         "summary": "Create a local skill package",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "requestBody": {
           "required": true,
           "content": {
@@ -504,9 +468,7 @@
       "post": {
         "operationId": "importSkills",
         "summary": "Import markdown files as local skills",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "requestBody": {
           "required": true,
           "content": {
@@ -540,9 +502,7 @@
       "post": {
         "operationId": "trackSkillRun",
         "summary": "Track a skill run",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "responses": {
           "200": {
             "description": "Success"
@@ -576,9 +536,7 @@
       "post": {
         "operationId": "recordSkillOutcome",
         "summary": "Record skill outcome quality",
-        "tags": [
-          "skills"
-        ],
+        "tags": ["skills"],
         "requestBody": {
           "required": true,
           "content": {
@@ -622,9 +580,7 @@
       "get": {
         "operationId": "listRegistryPlugins",
         "summary": "List available registry plugins",
-        "tags": [
-          "registry"
-        ],
+        "tags": ["registry"],
         "responses": {
           "200": {
             "description": "Success"
@@ -642,9 +598,7 @@
       "get": {
         "operationId": "listInstalledRegistryPlugins",
         "summary": "List installed registry plugins",
-        "tags": [
-          "registry"
-        ],
+        "tags": ["registry"],
         "responses": {
           "200": {
             "description": "Success"
@@ -662,9 +616,7 @@
       "post": {
         "operationId": "installRegistryPlugin",
         "summary": "Install a plugin from the registry",
-        "tags": [
-          "registry"
-        ],
+        "tags": ["registry"],
         "requestBody": {
           "required": true,
           "content": {
@@ -698,9 +650,7 @@
       "delete": {
         "operationId": "uninstallRegistryPlugin",
         "summary": "Uninstall a registry plugin",
-        "tags": [
-          "registry"
-        ],
+        "tags": ["registry"],
         "responses": {
           "200": {
             "description": "Success"
@@ -731,9 +681,7 @@
       "get": {
         "operationId": "listPlugins",
         "summary": "List installed plugins",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -751,9 +699,7 @@
       "post": {
         "operationId": "previewPluginInstall",
         "summary": "Preview a plugin before install",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "requestBody": {
           "required": true,
           "content": {
@@ -784,9 +730,7 @@
       "post": {
         "operationId": "validatePlugin",
         "summary": "Check a local plugin folder for authoring errors without installing, copying, or building it (local absolute paths only)",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "requestBody": {
           "required": true,
           "content": {
@@ -814,9 +758,7 @@
       "post": {
         "operationId": "installPlugin",
         "summary": "Install a plugin from a source",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "requestBody": {
           "required": true,
           "content": {
@@ -850,9 +792,7 @@
       "get": {
         "operationId": "checkPluginUpdates",
         "summary": "Check installed plugins for updates",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -870,9 +810,7 @@
       "get": {
         "operationId": "previewPluginRecovery",
         "summary": "Inspect retained plugin recovery and fresh permission requirements",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -906,9 +844,7 @@
       "post": {
         "operationId": "recoverPlugin",
         "summary": "Recover a retained plugin with freshly reviewed permission revisions",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "requestBody": {
           "required": true,
           "content": {
@@ -955,9 +891,7 @@
       "post": {
         "operationId": "updatePlugin",
         "summary": "Update an installed plugin",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -991,9 +925,7 @@
       "delete": {
         "operationId": "deletePlugin",
         "summary": "Delete an installed plugin",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1024,9 +956,7 @@
       "post": {
         "operationId": "admitPluginCommandEffect",
         "summary": "Admit one plugin palette command effect for a browser document",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1066,9 +996,7 @@
       "post": {
         "operationId": "settlePluginCommandEffects",
         "summary": "Record how a browser document settled its plugin command effects",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1095,9 +1023,7 @@
       "get": {
         "operationId": "listPluginCommandWithdrawals",
         "summary": "List open plugin command withdrawals, then the most recent closed ones (operator only)",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1121,9 +1047,7 @@
       "get": {
         "operationId": "listUncapturedPluginCommandEffects",
         "summary": "List outstanding plugin command effects no withdrawal captured (operator only)",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1147,9 +1071,7 @@
       "post": {
         "operationId": "abandonPluginCommandEffect",
         "summary": "Abandon an aged outstanding effect no withdrawal captured (operator only)",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1189,9 +1111,7 @@
       "get": {
         "operationId": "getPluginCommandWithdrawal",
         "summary": "Read a plugin command effect withdrawal (operator only)",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1228,9 +1148,7 @@
       "post": {
         "operationId": "resolvePluginCommandWithdrawal",
         "summary": "Accept an indeterminate withdrawal (operator only)",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1270,9 +1188,7 @@
       "post": {
         "operationId": "reloadPlugins",
         "summary": "Reload installed plugin providers",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1290,9 +1206,7 @@
       "get": {
         "operationId": "getPluginProviders",
         "summary": "Get provider state for a plugin",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1320,9 +1234,7 @@
       "get": {
         "operationId": "getPluginOverrides",
         "summary": "Get plugin override state",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1338,9 +1250,7 @@
       "put": {
         "operationId": "updatePluginOverrides",
         "summary": "Update plugin override state",
-        "tags": [
-          "plugins"
-        ],
+        "tags": ["plugins"],
         "requestBody": {
           "required": true,
           "content": {
@@ -1412,10 +1322,7 @@
             "additionalProperties": true
           }
         },
-        "required": [
-          "success",
-          "data"
-        ],
+        "required": ["success", "data"],
         "additionalProperties": true,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -1470,9 +1377,7 @@
             "maxLength": 10
           }
         },
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "additionalProperties": true,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -1480,6 +1385,42 @@
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
       "EngineInventoryResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "properties": {
+                    "envConfigured": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "addedBy": {
+                  "type": "string",
+                  "const": "station",
+                  "description": "Absent for an explicit Add or an older Station that did not record who added it."
+                }
+              },
+              "required": ["config"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["success", "data"],
+        "additionalProperties": true,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
       "AgentUpdate": {
@@ -1551,11 +1492,7 @@
           },
           "transport": {
             "type": "string",
-            "enum": [
-              "stdio",
-              "sse",
-              "streamable-http"
-            ]
+            "enum": ["stdio", "sse", "streamable-http"]
           },
           "command": {
             "type": "string"
@@ -1624,11 +1561,7 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": [
-                  "jsonrpc",
-                  "http",
-                  "command"
-                ]
+                "enum": ["jsonrpc", "http", "command"]
               },
               "path": {
                 "type": "string"
@@ -1650,17 +1583,12 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "owner"
-            ],
+            "required": ["owner"],
             "additionalProperties": false
           },
           "contentTrust": {
             "type": "string",
-            "enum": [
-              "untrusted",
-              "trusted"
-            ]
+            "enum": ["untrusted", "trusted"]
           },
           "trustReadOnlyHints": {
             "type": "boolean"
@@ -1670,11 +1598,7 @@
             "properties": {
               "default": {
                 "type": "string",
-                "enum": [
-                  "ask",
-                  "allow",
-                  "deny"
-                ]
+                "enum": ["ask", "allow", "deny"]
               },
               "tools": {
                 "type": "object",
@@ -1714,9 +1638,7 @@
             "additionalProperties": false
           }
         },
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -1740,11 +1662,7 @@
           },
           "transport": {
             "type": "string",
-            "enum": [
-              "stdio",
-              "sse",
-              "streamable-http"
-            ]
+            "enum": ["stdio", "sse", "streamable-http"]
           },
           "command": {
             "type": "string"
@@ -1813,11 +1731,7 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": [
-                  "jsonrpc",
-                  "http",
-                  "command"
-                ]
+                "enum": ["jsonrpc", "http", "command"]
               },
               "path": {
                 "type": "string"
@@ -1839,17 +1753,12 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "owner"
-            ],
+            "required": ["owner"],
             "additionalProperties": false
           },
           "contentTrust": {
             "type": "string",
-            "enum": [
-              "untrusted",
-              "trusted"
-            ]
+            "enum": ["untrusted", "trusted"]
           },
           "trustReadOnlyHints": {
             "type": "boolean"
@@ -1859,11 +1768,7 @@
             "properties": {
               "default": {
                 "type": "string",
-                "enum": [
-                  "ask",
-                  "allow",
-                  "deny"
-                ]
+                "enum": ["ask", "allow", "deny"]
               },
               "tools": {
                 "type": "object",
@@ -1911,10 +1816,7 @@
         "properties": {
           "dataPolicy": {
             "type": "string",
-            "enum": [
-              "preserve",
-              "retain-and-reset"
-            ]
+            "enum": ["preserve", "retain-and-reset"]
           },
           "expectedInstallation": {
             "anyOf": [
@@ -1954,9 +1856,7 @@
                         "pattern": "^sha256:[0-9a-f]{64}$"
                       }
                     },
-                    "required": [
-                      "digest"
-                    ],
+                    "required": ["digest"],
                     "additionalProperties": false
                   }
                 },
@@ -2070,10 +1970,7 @@
                 "maxItems": 256
               }
             },
-            "required": [
-              "permissions",
-              "contentDigest"
-            ],
+            "required": ["permissions", "contentDigest"],
             "additionalProperties": false
           },
           "proposalId": {
@@ -2081,9 +1978,7 @@
             "format": "uuid"
           }
         },
-        "required": [
-          "source"
-        ],
+        "required": ["source"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2199,18 +2094,11 @@
                 "maxItems": 256
               }
             },
-            "required": [
-              "grantRevision",
-              "permissions",
-              "contentDigest"
-            ],
+            "required": ["grantRevision", "permissions", "contentDigest"],
             "additionalProperties": false
           }
         },
-        "required": [
-          "recoveryRevision",
-          "consent"
-        ],
+        "required": ["recoveryRevision", "consent"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2223,9 +2111,7 @@
             "maxLength": 4096
           }
         },
-        "required": [
-          "source"
-        ],
+        "required": ["source"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2237,9 +2123,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2290,9 +2174,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "enabled"
-            ],
+            "required": ["enabled"],
             "additionalProperties": false
           },
           "variables": {
@@ -2314,9 +2196,7 @@
                   "maxLength": 2000
                 }
               },
-              "required": [
-                "name"
-              ],
+              "required": ["name"],
               "additionalProperties": false
             },
             "maxItems": 50
@@ -2329,12 +2209,7 @@
                 "properties": {
                   "kind": {
                     "type": "string",
-                    "enum": [
-                      "agent",
-                      "plugin",
-                      "user",
-                      "asset"
-                    ]
+                    "enum": ["agent", "plugin", "user", "asset"]
                   },
                   "agentSlug": {
                     "type": "string"
@@ -2344,9 +2219,7 @@
                   },
                   "action": {
                     "type": "string",
-                    "enum": [
-                      "provider-capability-to-skill"
-                    ]
+                    "enum": ["provider-capability-to-skill"]
                   },
                   "convertedAt": {
                     "type": "string"
@@ -2356,10 +2229,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "enum": [
-                          "skill",
-                          "provider-capability"
-                        ]
+                        "enum": ["skill", "provider-capability"]
                       },
                       "id": {
                         "type": "string"
@@ -2369,12 +2239,7 @@
                       },
                       "owner": {
                         "type": "string",
-                        "enum": [
-                          "user",
-                          "registry",
-                          "plugin",
-                          "provider"
-                        ]
+                        "enum": ["user", "registry", "plugin", "provider"]
                       },
                       "providerId": {
                         "type": "string"
@@ -2383,18 +2248,11 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "kind",
-                      "id",
-                      "name",
-                      "owner"
-                    ],
+                    "required": ["kind", "id", "name", "owner"],
                     "additionalProperties": false
                   }
                 },
-                "required": [
-                  "kind"
-                ],
+                "required": ["kind"],
                 "additionalProperties": false
               },
               "updatedFrom": {
@@ -2407,10 +2265,7 @@
             "$ref": "#/components/schemas/SkillCreate/properties/provenance/properties/createdFrom"
           }
         },
-        "required": [
-          "name",
-          "body"
-        ],
+        "required": ["name", "body"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2433,19 +2288,14 @@
                   "maxLength": 100000
                 }
               },
-              "required": [
-                "filename",
-                "content"
-              ],
+              "required": ["filename", "content"],
               "additionalProperties": false
             },
             "minItems": 1,
             "maxItems": 50
           }
         },
-        "required": [
-          "files"
-        ],
+        "required": ["files"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2454,15 +2304,10 @@
         "properties": {
           "outcome": {
             "type": "string",
-            "enum": [
-              "success",
-              "failure"
-            ]
+            "enum": ["success", "failure"]
           }
         },
-        "required": [
-          "outcome"
-        ],
+        "required": ["outcome"],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -2513,9 +2358,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "enabled"
-            ],
+            "required": ["enabled"],
             "additionalProperties": false
           },
           "variables": {
@@ -2537,9 +2380,7 @@
                   "maxLength": 2000
                 }
               },
-              "required": [
-                "name"
-              ],
+              "required": ["name"],
               "additionalProperties": false
             },
             "maxItems": 50
@@ -2552,12 +2393,7 @@
                 "properties": {
                   "kind": {
                     "type": "string",
-                    "enum": [
-                      "agent",
-                      "plugin",
-                      "user",
-                      "asset"
-                    ]
+                    "enum": ["agent", "plugin", "user", "asset"]
                   },
                   "agentSlug": {
                     "type": "string"
@@ -2567,9 +2403,7 @@
                   },
                   "action": {
                     "type": "string",
-                    "enum": [
-                      "provider-capability-to-skill"
-                    ]
+                    "enum": ["provider-capability-to-skill"]
                   },
                   "convertedAt": {
                     "type": "string"
@@ -2579,10 +2413,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "enum": [
-                          "skill",
-                          "provider-capability"
-                        ]
+                        "enum": ["skill", "provider-capability"]
                       },
                       "id": {
                         "type": "string"
@@ -2592,12 +2423,7 @@
                       },
                       "owner": {
                         "type": "string",
-                        "enum": [
-                          "user",
-                          "registry",
-                          "plugin",
-                          "provider"
-                        ]
+                        "enum": ["user", "registry", "plugin", "provider"]
                       },
                       "providerId": {
                         "type": "string"
@@ -2606,18 +2432,11 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "kind",
-                      "id",
-                      "name",
-                      "owner"
-                    ],
+                    "required": ["kind", "id", "name", "owner"],
                     "additionalProperties": false
                   }
                 },
-                "required": [
-                  "kind"
-                ],
+                "required": ["kind"],
                 "additionalProperties": false
               },
               "updatedFrom": {

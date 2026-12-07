@@ -1,3 +1,4 @@
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
 import type { ProviderConnection } from '../../provider-settings/types';
@@ -8,9 +9,11 @@ import {
 } from '../connection-health';
 
 /** An engine in the shape `/api/connections/agents` returns. */
-function engine(overrides: Partial<AgentConnectionView> = {}) {
+function engine(
+  overrides: Partial<AgentConnectionView> = {},
+): AgentConnectionView {
   return {
-    id: 'muse',
+    id: engineConnectionId('muse'),
     kind: 'agent',
     type: 'muse',
     name: 'Muse Code',
@@ -21,7 +24,7 @@ function engine(overrides: Partial<AgentConnectionView> = {}) {
     prerequisites: [],
     setup: { state: 'ready', detected: true, configured: true },
     ...overrides,
-  } as AgentConnectionView;
+  };
 }
 
 const OBSERVED = '2026-08-20T10:00:00.000Z';
@@ -121,7 +124,7 @@ describe('deriveConnectionHealth', () => {
     const health = deriveConnectionHealth(
       engineHealthInput(
         engine({
-          id: 'station',
+          id: engineConnectionId('station'),
           type: 'station',
           status: 'missing_prerequisites',
           prerequisites: [

@@ -371,7 +371,16 @@ export function AgentConnectionView({
           patch.name !== undefined
             ? { name: patch.name }
             : { config: { defaultModel: patch.config?.defaultModel ?? '' } };
-        await updateAcp.mutateAsync({ id, updates });
+        const updated = await updateAcp.mutateAsync({ id, updates });
+        queryClient.setQueryData<AgentConnectionViewData | null>(
+          ['connections', id],
+          (record) =>
+            record && {
+              ...record,
+              name: updated?.name ?? patch.name ?? record.name,
+              config: { ...record.config, ...patch.config },
+            },
+        );
       } else {
         const saved = await save.mutateAsync({
           connection: {

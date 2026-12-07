@@ -64,7 +64,8 @@ export function EngineRunsThrough({
     typeof connection.config.proxyConnectionId === 'string'
       ? connection.config.proxyConnectionId
       : '';
-  const hasSavedEnv = Boolean(connection.config.envConfigured?.length);
+  const envNames = connection.config.envConfigured ?? [];
+  const hasSavedEnv = envNames.length > 0;
   const custom =
     !selected && Boolean(hasSavedEnv || connection.config.configHome);
   const candidates = (providers as ProviderConnection[]).filter(

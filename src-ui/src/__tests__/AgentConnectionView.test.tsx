@@ -3075,6 +3075,11 @@ describe('AgentConnectionView', () => {
       const models = screen
         .getByRole('heading', { name: 'Models' })
         .closest('section')!;
+      const names = screen.getByRole('list', {
+        name: 'Engine environment variables',
+      });
+      expect(within(names).getByText('DEMO_TOKEN')).toBeTruthy();
+      expect(within(names).getByText('EMPTY_MASK')).toBeTruthy();
       fireEvent.change(within(models).getByLabelText('Default model'), {
         target: { value: 'm1' },
       });

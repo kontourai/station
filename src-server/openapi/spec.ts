@@ -82,16 +82,16 @@ const appConfigResponseSchema = zV3
   })
   .passthrough();
 
-const engineInventoryResponseSchema = z
+const engineInventoryResponseSchema = zV3
   .object({
-    success: z.literal(true),
-    data: z.array(
-      z
+    success: zV3.literal(true),
+    data: zV3.array(
+      zV3
         .object({
-          config: z
-            .object({ envConfigured: z.array(z.string()).optional() })
+          config: zV3
+            .object({ envConfigured: zV3.array(zV3.string()).optional() })
             .passthrough(),
-          addedBy: z
+          addedBy: zV3
             .literal('station')
             .optional()
             .describe(
