@@ -68,7 +68,7 @@ export interface ChatActionsInput {
   onChatSettings: () => void;
 }
 
-export const CHAT_SETTINGS_ACTION_KEY = 'chat-settings';
+const CHAT_SETTINGS_ACTION_KEY = 'chat-settings';
 
 /** The rows of a surface: everything not tagged for the other one. */
 export function actionsForSurface(
@@ -80,7 +80,7 @@ export function actionsForSurface(
   );
 }
 
-export function backgroundTasksLabel(
+function backgroundTasksLabel(
   runningCount: number,
   limited?: boolean,
 ): string {

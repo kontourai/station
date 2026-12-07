@@ -28,7 +28,7 @@ export function clampResize(value: number, min: number, max: number): number {
 }
 
 /** +1 when moving the pointer right grows the panel, -1 when it shrinks it. */
-export function growDirection(edge: ResizeEdgeSide): 1 | -1 {
+function growDirection(edge: ResizeEdgeSide): 1 | -1 {
   return edge === 'end' ? 1 : -1;
 }
 
