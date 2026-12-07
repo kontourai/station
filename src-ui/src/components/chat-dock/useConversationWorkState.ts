@@ -9,6 +9,8 @@ import {
   createElement,
   type ReactNode,
   useContext,
+  useEffect,
+  useRef,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
@@ -19,9 +21,25 @@ import type { WorkFacts } from '../../views/home/work-facts';
 /** One person/authority-scoped snapshot shared by inbox hosts; no per-row polling. */
 function useLiveConversationWorkState() {
   const scope = useHostRequestAuthorityScope();
-  const enabled = useSurfaceVisibilityFlags().has('conversation-resolution');
+  const flags = useSurfaceVisibilityFlags();
+  const enabled = flags.has('conversation-resolution');
+  // #5105: needs Open and Settled inbox as well as its own preview.
+  const settlePreview = enabled && flags.has('settle-when-done');
   const cache = useQueryClient();
-  const key = ['conversation-work-state', scope?.apiBase, scope?.authorityKey];
+  const apiBase = scope?.apiBase;
+  const authorityKey = scope?.authorityKey;
+  const key = ['conversation-work-state', apiBase, authorityKey];
+  // Whether the read carries `autoSettled` follows the settle preview. When
+  // it changes, read again, so nothing read under the old choice is taken
+  // for the new one.
+  const lastSettlePreview = useRef(settlePreview);
+  useEffect(() => {
+    if (lastSettlePreview.current === settlePreview) return;
+    lastSettlePreview.current = settlePreview;
+    void cache.invalidateQueries({
+      queryKey: ['conversation-work-state', apiBase, authorityKey],
+    });
+  }, [settlePreview, cache, apiBase, authorityKey]);
   const query = useQuery({
     queryKey: key,
     enabled: enabled && !!scope?.isCurrent(),
@@ -135,6 +153,9 @@ function useLiveConversationWorkState() {
     change,
     supported,
     settled: query.data?.settled ?? EMPTY_SETTLED,
+    // #5105: only while both of its previews are on now, whatever an
+    // earlier read carried.
+    autoSettled: (settlePreview && query.data?.autoSettled) || EMPTY_SETTLED,
     hideSupported,
     hidden: (hideSupported && query.data?.hidden) || EMPTY_SETTLED,
     hide: hiding,
@@ -149,6 +170,11 @@ const EMPTY_SETTLED: Readonly<Record<string, string>> = Object.freeze({});
 interface WorkState {
   supported: boolean;
   settled: Readonly<Record<string, string>>;
+  /**
+   * #5105: when each chat was settled because its pull requests merged. A
+   * chat's settlement was automatic while this equals its `settled` time.
+   */
+  autoSettled?: Readonly<Record<string, string>>;
   /** The host keeps hidden third-party Sessions per person (`hidden` present). */
   hideSupported: boolean;
   /** Hidden third-party Session thread id to when it was hidden. */

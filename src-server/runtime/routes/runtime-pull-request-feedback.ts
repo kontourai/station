@@ -65,7 +65,10 @@ import {
   PullRequestFeedbackOwnership,
   pullRequestFeedbackSendsKind,
 } from '../../services/pull-requests/pull-request-feedback-ownership.js';
-import { PullRequestFeedbackPoller } from '../../services/pull-requests/pull-request-feedback-poller.js';
+import {
+  PullRequestFeedbackPoller,
+  type PullRequestFeedbackPollerPorts,
+} from '../../services/pull-requests/pull-request-feedback-poller.js';
 import {
   type PullRequestFeedbackStore,
   PullRequestFeedbackStoreHolder,
@@ -164,6 +167,11 @@ export interface PullRequestFeedbackRuntimeDeps {
   featurePreviews: FeaturePreviewRegistry;
   eventStore: EventStore | undefined;
   inbox: ThreadInboxDelivery | undefined;
+  /**
+   * #5105: told, after a poll's deliveries, which pull requests that poll
+   * saw merge and for which chats (`PullRequestFeedbackPollerPorts`).
+   */
+  onMerged?: PullRequestFeedbackPollerPorts['onMerged'];
   orchestration: {
     currentConversationSessionId(conversationId: string): string;
     sessionRecordedOwnerId(threadId: string): string | undefined;
@@ -254,6 +262,13 @@ export interface PullRequestFeedbackRuntime {
   ): { id: string; status: 'armed' | 'already-armed' | 'capacity' } | undefined;
   mayReadStatusWatch(sourceConversationId: string, prKey: string): boolean;
   linkedSnapshotsEnabled(): boolean;
+  /**
+   * Every pull request linked to the chat now: what a person linked or kept
+   * on its Task, and what Station found on its Task's own branch.
+   */
+  linkedPullRequests(conversationId: string): ConversationPullRequestLink[];
+  /** Whether the poller's stored observation of a pull request is merged. */
+  recordedMerged(prKey: string): boolean;
   snapshotsForConversations(
     ids: readonly string[],
   ): ReadonlyMap<string, ConversationPullRequestLinkObservation[]>;
@@ -359,6 +374,28 @@ export function createFeedbackSessionReaders(deps: {
         .map((linked) => linked.sessionId),
     ]),
   ];
+  /**
+   * #5105: whether the chat's current Session stopped on a failed turn.
+   * The same projection `session` reads, kept apart so that reader, which
+   * feedback delivery uses, is unchanged.
+   */
+  const lastTurnFailed = (conversationId: string): boolean => {
+    const sessionId =
+      orchestration.currentConversationSessionId(conversationId);
+    const persisted = eventStore.readSessionByThread(sessionId);
+    return (
+      persisted !== undefined &&
+      projectSessionLifecycle({
+        session: persisted,
+        events: eventStore.listEventPayloads(
+          sessionId,
+          LIFECYCLE_METHODS,
+          false,
+          true,
+        ),
+      }).lifecycleState === 'failed'
+    );
+  };
   const session = (conversationId: string): FeedbackSessionState => {
     const sessionId =
       orchestration.currentConversationSessionId(conversationId);
@@ -430,6 +467,7 @@ export function createFeedbackSessionReaders(deps: {
     turnWindows,
     lastTurnAt,
     openTurnKey,
+    lastTurnFailed,
   };
 }
 
@@ -847,6 +885,7 @@ export function composePullRequestFeedbackRuntime(
     statusWatches: () => deps.coordination?.watchedPullRequests() ?? [],
     observeStatus: (prKey, observation) =>
       deps.coordination?.observePullRequest(prKey, observation),
+    ...(deps.onMerged ? { onMerged: deps.onMerged } : {}),
     session,
     lastTurnAt,
     delivery: () => delivery,
@@ -1021,6 +1060,9 @@ export function composePullRequestFeedbackRuntime(
     snapshotFor,
     snapshotsForConversations,
     linkedSnapshotsEnabled: enabled,
+    linkedPullRequests: linkedNow,
+    recordedMerged: (prKey) =>
+      holder.forRead()?.observation(prKey)?.observation.state === 'MERGED',
     factFor: (identity, request, taskSessionId) => {
       const store = enabled() ? holder.forRead() : undefined;
       if (!store || !deps.access.current(request)) return undefined;
