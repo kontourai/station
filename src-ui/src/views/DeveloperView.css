@@ -62,10 +62,10 @@
 }
 .developer-tab__stat dt {
   color: var(--text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
 }
 .developer-tab__stat dd {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--st-title);
   font-weight: 600;
 }

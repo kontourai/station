@@ -52,7 +52,7 @@
 
 .detail-header__title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--st-heading);
   line-height: 1.25;
   font-weight: 680;
   color: var(--text-primary);
@@ -100,7 +100,7 @@
      text's, and the width is still whatever the identity gives it. */
   contain: inline-size;
   overflow-wrap: anywhere;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   line-height: 1.45;
   color: var(--text-muted);
   margin: 4px 0 0;

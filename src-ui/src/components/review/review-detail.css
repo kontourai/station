@@ -30,20 +30,20 @@
 .review-queue-detail__header h3 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1.15rem;
+  font-size: var(--st-heading);
 }
 
 .review-queue-detail__header p {
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 .review-queue-detail__eyebrow {
   margin: 0 0 0.35rem !important;
   color: var(--accent-primary) !important;
   font-family: var(--font-mono);
-  font-size: 0.7rem !important;
+  font-size: var(--st-label) !important;
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
@@ -61,7 +61,7 @@
   gap: 0.5rem;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 
 .review-queue-detail__meta span {
@@ -81,7 +81,7 @@
 .review-comment-detail__body p {
   margin: 0;
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -122,7 +122,7 @@
   overflow-wrap: anywhere;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.55;
 }
 
@@ -169,7 +169,7 @@
   .review-queue-diff pre {
     min-height: 12rem;
     max-height: 45vh;
-    font-size: 0.82rem;
+    font-size: var(--st-body);
   }
 }
 
@@ -187,7 +187,7 @@
     var(--error-text, #f87171) 10%,
     var(--bg-primary, #111827)
   );
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 
@@ -207,7 +207,7 @@
   display: grid;
   gap: 0.35rem;
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 
 .review-run-modal__fields input,

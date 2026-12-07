@@ -68,7 +68,7 @@
 
 .plugin-permissions__label {
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--st-body);
 }
 
 /* The identifier is for the reader who wants to search for it, not the one
@@ -88,7 +88,7 @@
 .plugin-permissions__hint,
 .plugin-permissions__requested-header {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1.5;
   margin: 0 0 8px;
 }
@@ -108,7 +108,7 @@
    replaced — so they must not read alike. */
 .plugin-permissions__binding {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1.5;
   margin: 0 0 10px;
 }

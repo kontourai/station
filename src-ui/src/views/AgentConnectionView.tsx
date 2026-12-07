@@ -1313,7 +1313,7 @@ export function AgentConnectionView({
                                         style={{
                                           margin: '4px 0 0',
                                           paddingLeft: 20,
-                                          fontSize: 12,
+                                          fontSize: 'var(--st-meta)',
                                           color: 'var(--text-secondary)',
                                         }}
                                       >
@@ -1339,7 +1339,7 @@ export function AgentConnectionView({
                                               display: 'inline-block',
                                               marginTop: 4,
                                               marginRight: 12,
-                                              fontSize: 12,
+                                              fontSize: 'var(--st-meta)',
                                               color: 'var(--accent-primary)',
                                             }}
                                           >

@@ -2,8 +2,27 @@
 
 Station's **Appearance** page (`/appearance`, opened from the command palette
 and from **Open Appearance** in Settings) sets the mode, a color theme, the
-accent, density and motion. Its **Custom** section adds your own look on top: a
+accent, density, motion, text size and fonts. Its **Custom** section adds your own look on top: a
 palette and CSS that belong to you on this Station. Other people on the same Station never get yours.
+
+## Text size and fonts
+
+**Text size** (90%, 100%, 110% or 125%), **Interface font** and **Code font**
+sit under **Text**. They are saved on this device only, never on your account or
+this Station, because a font installed here may not be installed elsewhere.
+
+- **Text size** scales text across Station, in either density, and also the
+  chat text size you set. Spacing does not change.
+- **Interface font** is Station's own, **System**, **Humanist**, **Serif**, or
+  **Custom…**. **Code font** is Station's own, **System**, **Courier**, or
+  **Custom…**.
+- **Custom…** takes the name of a font installed on this device, such as
+  `Fira Code`. Use letters, numbers, spaces and `. _ + -`, up to 64
+  characters. A name that is not installed shows in a system font. A name with
+  other characters is not applied.
+- **Reset** on a row returns it to the default.
+
+Terminal views keep their own font.
 
 ## Ask an agent
 

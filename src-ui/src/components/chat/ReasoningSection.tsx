@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { scaledPx } from '../../lib/font-preferences';
 import { countWords } from '../../utils/text-display';
 import { BrainGlyph } from '../icons/Glyph';
 
@@ -106,7 +107,7 @@ export function ReasoningSection({
   // the reading column, at the same weight as a collapsed tool-call batch,
   // rather than as a bordered card competing with the answer text.
   return (
-    <div className="reasoning-section" style={{ fontSize: `${fontSize}px` }}>
+    <div className="reasoning-section" style={{ fontSize: scaledPx(fontSize) }}>
       <button
         type="button"
         id={summaryId}

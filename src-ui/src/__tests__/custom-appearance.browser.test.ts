@@ -157,7 +157,7 @@ describe('custom appearance in Chromium', () => {
     expect(
       await page.evaluate(() =>
         getComputedStyle(document.documentElement)
-          .getPropertyValue('--text-base')
+          .getPropertyValue('--st-body')
           .trim(),
       ),
     ).toBe('18px');
@@ -181,7 +181,7 @@ describe('custom appearance in Chromium', () => {
     expect(
       await page.evaluate(() =>
         getComputedStyle(document.documentElement)
-          .getPropertyValue('--text-base')
+          .getPropertyValue('--st-body')
           .trim(),
       ),
     ).not.toBe('18px');

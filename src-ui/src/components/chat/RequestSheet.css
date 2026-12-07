@@ -152,7 +152,7 @@
     textarea,
     select
   ) {
-  font-size: 16px;
+  font-size: var(--st-heading);
 }
 
 /* R3: pinned. Never part of the scrolling body. */

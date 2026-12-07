@@ -47,7 +47,7 @@
 .mcp-tool-ui-frame__eyebrow {
   margin: 0 0 8px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--st-meta);
   font-weight: 700;
   letter-spacing: 0;
   text-transform: uppercase;
@@ -56,14 +56,14 @@
 .mcp-tool-ui-frame__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 18px;
+  font-size: var(--st-heading);
   line-height: 1.35;
 }
 
 .mcp-tool-ui-frame__description {
   margin: 10px 0 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--st-prose);
   line-height: 1.5;
 }
 
@@ -75,7 +75,7 @@
   border-left: 3px solid var(--warning-text);
   padding-left: 10px;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -94,7 +94,7 @@
   background: var(--bg-secondary);
   padding: 4px 10px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--st-meta);
 }
 
 .mcp-tool-ui-frame__fallback {

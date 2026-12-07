@@ -18,7 +18,7 @@
 
 .shared-answer__title {
   margin: 0 0 var(--k-space-2);
-  font-size: var(--k-text-lg, 1.125rem);
+  font-size: var(--k-text-lg);
 }
 
 .shared-answer__subtitle,

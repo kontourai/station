@@ -186,7 +186,7 @@
   margin: 0;
   padding: 0 var(--space-3);
   color: var(--warning-text);
-  font-size: 12px;
+  font-size: var(--st-meta);
 }
 
 .chat-dock-inbox__show-more {

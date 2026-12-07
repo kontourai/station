@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { cssDeclarations, inspectCssSlop } from '../ui-css-slop.mjs';
+import {
+  cssDeclarations,
+  FONT_SIZE_ALLOWED,
+  inspectCssSlop,
+  inspectInlineFontSizes,
+  STRICT_KINDS,
+  strictFindings,
+} from '../ui-css-slop.mjs';
 
 const kinds = (css: string) => inspectCssSlop(css).map(({ kind }) => kind);
+const inlineKinds = (source: string) =>
+  inspectInlineFontSizes(source).map(({ kind }) => kind);
 // The decoration kinds, without the role-layer literals counted below.
 const decoration = (css: string) =>
   kinds(css).filter(
     (kind) =>
       ![
         'font-size-literal',
+        'font-size-relative',
+        'font-family-literal',
         'heavy-weight',
         'radius-literal',
         'shadow-literal',
@@ -175,7 +186,7 @@ describe('UI CSS slop policy', () => {
     const cases: Array<[string, string[]]> = [
       [
         '.a { font-size: 1em; } .b { font-size: 120% }',
-        ['font-size-literal', 'font-size-literal'],
+        ['font-size-relative', 'font-size-relative'],
       ],
       [
         '.a { font-size: .875REM; } .b { font-size: +12px }',
@@ -184,7 +195,7 @@ describe('UI CSS slop policy', () => {
       ['.a { font-size: var(--st-body, 17px); }', ['font-size-literal']],
       [
         '.a { font-size: var(--k-text-sm, var(--k-text-md, 1.1em)); }',
-        ['font-size-literal'],
+        ['font-size-relative'],
       ],
       [
         '.a { font-weight: 800; } .b { font-weight: 650.5 } .c { font-weight: BOLD }',
@@ -193,7 +204,7 @@ describe('UI CSS slop policy', () => {
       ['.a { font-weight: var(--st-w-strong, 700); }', ['heavy-weight']],
       [
         '.a { font: bold 12px/1.4 Inter, sans-serif; }',
-        ['font-size-literal', 'heavy-weight'],
+        ['font-size-literal', 'font-family-literal', 'heavy-weight'],
       ],
       [
         '.a { font: 400 var(--st-body)/1.5 var(--k-font-ui); } .b { font: 600 13px x }',
@@ -227,7 +238,7 @@ describe('UI CSS slop policy', () => {
     const exponents: Array<[string, string[]]> = [
       [
         '.a { font-size: 1e2%; } .b { font-size: .5E1rem } .c { font-size: 1.5e+1px }',
-        ['font-size-literal', 'font-size-literal', 'font-size-literal'],
+        ['font-size-relative', 'font-size-literal', 'font-size-literal'],
       ],
       [
         '.a { font-weight: 7e2; } .b { font-weight: 6.6E2 } .c { font-weight: 1e3 }',
@@ -239,7 +250,7 @@ describe('UI CSS slop policy', () => {
       ],
       [
         '.a { font-size: var(--st-body, 1e2%); font-weight: var(--st-w-strong, 7e2); }',
-        ['font-size-literal', 'heavy-weight'],
+        ['font-size-relative', 'heavy-weight'],
       ],
     ];
     for (const [css, expected] of exponents)
@@ -264,6 +275,109 @@ describe('UI CSS slop policy', () => {
       '.a { font-size: var(--text-lg, 14px); border-radius: var(--radius-md, 6px); }',
     ])
       expect(kinds(css), css).toEqual([]);
+  });
+
+  it('refuses an absolute or viewport size, in a math function too, and lets roles and unitless factors through', () => {
+    for (const css of [
+      '.a { font-size: 12px; }',
+      '.a { font-size: 0.75rem; }',
+      '.a { font-size: 4vw; }',
+      '.a { font-size: 6cqh; }',
+      '.a { font-size: calc(var(--k-text-xs) - 2px); }',
+      '.a { font-size: clamp(28px, 4vw, 44px); }',
+      '.a { font-size: max(16px, 1em); }',
+      '.a { font-size: var(--st-body, 13px); }',
+      '.a { font: 600 0.8rem var(--font-sans); }',
+    ])
+      expect(kinds(css), css).toContain('font-size-literal');
+    for (const css of [
+      '.a { font-size: calc(var(--st-label) * 0.8); }',
+      '.a { font-size: max(var(--st-field-floor), var(--composer-font-size, var(--st-prose))); }',
+      '.a { font-size: clamp(var(--st-hero), 4vw, var(--st-display)); }',
+      '.a { font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui); }',
+    ])
+      expect(kinds(css), css).toEqual([]);
+  });
+
+  it('keeps em and % as their own, baselined kind', () => {
+    for (const css of [
+      '.a { font-size: 0.85em; }',
+      '.a { font-size: 90%; }',
+      '.a { font-size: calc(1em + 2%); }',
+    ])
+      expect(kinds(css), css).toEqual(['font-size-relative']);
+    expect(STRICT_KINDS).not.toContain('font-size-relative');
+  });
+
+  it('allows only the exact declarations on the font-size allowlist', () => {
+    expect(FONT_SIZE_ALLOWED.size).toBeGreaterThan(0);
+    for (const [declaration, reason] of FONT_SIZE_ALLOWED) {
+      expect(reason.length, declaration).toBeGreaterThan(20);
+      expect(kinds(`.a { ${declaration}; }`), declaration).toEqual([]);
+    }
+    // A near miss is not the allowlisted declaration.
+    expect(
+      kinds('.a { font-size: calc(var(--icon-size, 24px) * 0.73); }'),
+    ).toContain('font-size-literal');
+  });
+
+  it('refuses a family that is not a token, and lets tokens and generic fallbacks through', () => {
+    for (const css of [
+      '.a { font-family: "DM Sans", sans-serif; }',
+      '.a { font-family: monospace; }',
+      '.a { font-family: Georgia; }',
+      '.a { font-family: var(--font-mono, "Fira Code", monospace); }',
+      '.a { font: 12px "Fira Code", monospace; }',
+    ])
+      expect(kinds(css), css).toContain('font-family-literal');
+    for (const css of [
+      '.a { font-family: var(--font-sans); }',
+      '.a { font-family: var(--font-mono, ui-monospace, monospace); }',
+      '.a { font-family: var(--k-font-ui); }',
+      '.a { font-family: inherit; } .b { font-family: initial }',
+    ])
+      expect(kinds(css), css).toEqual([]);
+  });
+
+  it('reads literal inline sizes in script and skips computed ones', () => {
+    expect(inlineKinds("<div style={{ fontSize: '13px' }} />")).toEqual([
+      'font-size-literal',
+    ]);
+    expect(inlineKinds('const s = { fontSize: 12, color: "red" };')).toEqual([
+      'font-size-literal',
+    ]);
+    expect(inlineKinds('const s = { fontSize: "0.8rem" };')).toEqual([
+      'font-size-literal',
+    ]);
+    expect(
+      inlineKinds('<span style="color: red; font-size: 14px">x</span>'),
+    ).toEqual(['font-size-literal']);
+    expect(inlineKinds("const s = { fontSize: '0.9em' };")).toEqual([
+      'font-size-relative',
+    ]);
+    for (const source of [
+      "const s = { fontSize: 'var(--st-meta)' };",
+      "const s = { fontSize: 'inherit' };",
+      'const s = { fontSize: chatFontSize };',
+      ['const s = { fontSize: `', '$', '{size / 2}px` };'].join(''),
+      '<Reader fontSize={14} />',
+      '// fontSize: 12 stays in a comment',
+      ' * font-size: 13px in a block comment',
+    ])
+      expect(inlineKinds(source), source).toEqual([]);
+  });
+
+  it('reports strict findings per file and ignores the baselined kinds', () => {
+    expect(
+      strictFindings({
+        'a.css': { 'font-size-literal': 2, 'font-size-relative': 5 },
+        'b.css': { 'hex-color': 1 },
+        'c.tsx': { 'font-family-literal': 1 },
+      }),
+    ).toEqual([
+      { file: 'a.css', key: 'font-size-literal', added: 2 },
+      { file: 'c.tsx', key: 'font-family-literal', added: 1 },
+    ]);
   });
 
   it('counts one finding per kind per declaration', () => {

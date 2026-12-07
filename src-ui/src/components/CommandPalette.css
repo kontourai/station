@@ -65,7 +65,7 @@
   outline: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .command-palette__search-field .command-palette__input:focus-visible {
@@ -101,7 +101,7 @@
   padding: 8px 14px;
   cursor: pointer;
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 .command-palette__option--active {

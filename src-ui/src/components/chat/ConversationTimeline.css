@@ -160,7 +160,7 @@
   .conversation-timeline__execution select {
     width: 100%;
     min-width: 0;
-    font-size: 16px;
+    font-size: var(--st-heading);
   }
 
   .conversation-timeline__map {

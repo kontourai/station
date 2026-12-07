@@ -28,7 +28,7 @@ export function customAppearanceVisualCss(
   if (fontSize !== undefined) {
     const size = `${fontSize}px !important`;
     rules.push(`
-      :root { --text-base: ${size}; --text-md: ${size}; --k-text-md: ${size}; }
+      :root { --st-body: ${size}; --k-text-md: ${size}; }
       [data-surface="transcript"] { font-size: ${size}; }
     `);
   }

@@ -192,8 +192,7 @@ preferences, which keep them in the same sibling file as the color theme so
 an older server never parses them.
 
 - **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
-  which reads the shared kit's `--k-text-sm`, and the legacy `--text-base` and
-  `--text-md` that alias it. Compact is the kit's 12.5px body; `--st-meta`
+  which reads the shared kit's `--k-text-sm`. Compact is the kit's 12.5px body; `--st-meta`
   stays 12px, the floor for times, counts and second lines (#4403). Compact
   also tightens the rhythm roles: row padding (`--st-row-y`), control height
   (`--st-control-h`), section gap, card padding and the page gutter.
@@ -223,6 +222,52 @@ measures the applied sizes and the startup stamp in Chromium;
 [AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx)
 and [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)
 cover the controls, keyboard use, 44px hit areas and a reload.
+
+## Text size and fonts
+
+The Appearance page's Text section holds three more choices, saved on the
+device only (`scope: 'device'` in the
+[device-settings registry](../../packages/contracts/src/device-settings.ts)): no
+account file and no server state, so an older server is unaffected.
+
+- **Text size** is a percentage of the type scale (`textSize`, 85 to 130, the
+  page offers 90, 100, 110 and 125). It is applied as `--st-font-scale` on
+  the root, a multiplier every size role reads: `--st-meta` is
+  `calc(12px * var(--st-font-scale))`, and `--st-body` reads `--k-text-sm`,
+  which is the density's base size times the same multiplier. The kit's own
+  `--k-text-*` sizes are scaled in [tokens.css](../../src-ui/src/tokens.css)
+  too, because kit components read those directly. Density and Text size
+  compose: Compact at 125% is 12.5px times 1.25. `--st-field-floor` (16px,
+  the size under which iOS zooms a focused field) is the one size that does
+  not scale. Spacing in `rem` and `px` does not scale either; only text does. A chat font size a person
+  set in px reaches the message through `scaledPx`
+  ([font-preferences.ts](../../src-ui/src/lib/font-preferences.ts)), so it
+  scales too.
+- **Interface font** and **Code font** (`interfaceFont`, `codeFont`) are a
+  preset id (`default`, a stack of fonts every device has) or `custom:` and a
+  family name. They are applied as `--st-font-ui` and `--st-font-mono`, which
+  tokens.css reads into `--font-sans` and `--font-mono` ahead of Station's own
+  stacks, and the kit's `--k-font-ui` and `--k-font-mono` are set to the same
+  stack, so kit components follow. With no choice nothing is set on the root
+  and each keeps its own face: Station's chrome is DM Sans and
+  JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
+  IBM Plex Mono, an existing difference this setting does not remove. A custom
+  name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
+  to 64 characters, and it is applied inside quotes with a generic fallback.
+  Anything else is the default. The terminal view draws on a canvas with its own
+  font and is not affected.
+
+[startup-theme.js](../../src-ui/public/startup-theme.js) applies all three before
+first paint from the device envelope (the account appearance cache holds
+account values only), the same checks as
+[font-preferences.ts](../../src-ui/src/lib/font-preferences.ts), and
+[bindColorThemeToSettings](../../src-ui/src/lib/color-theme-apply.ts) keeps them
+following the settings store. Evidence:
+[text-size-fonts.browser.test.tsx](../../src-ui/src/__tests__/text-size-fonts.browser.test.tsx)
+measures computed sizes and families on a chat message, a sidebar row, a page
+title and code, with Compact on and off, and runs the real startup script;
+[font-preferences.test.ts](../../src-ui/src/lib/__tests__/font-preferences.test.ts)
+covers the sanitizer.
 
 ## Custom appearance
 
@@ -328,7 +373,7 @@ density.
 
 | Group | Roles |
 | --- | --- |
-| Type | `--st-hero`, `--st-title`, `--st-heading`, `--st-body`, `--st-meta`, `--st-label` (the uppercase label above a live list), `--st-prose` (chat answers and the composer), `--st-mono`; weights `--st-w-regular`, `-medium`, `-strong` |
+| Type | `--st-display` (40px, an empty-state or error glyph), `--st-hero`, `--st-title`, `--st-heading`, `--st-body`, `--st-meta`, `--st-label` (the uppercase label above a live list), `--st-prose` (chat answers and the composer), `--st-mono`, each its size at 100% times `--st-font-scale`; `--st-field-floor` (16px, never scaled); weights `--st-w-regular`, `-medium`, `-strong`; families `--font-sans` and `--font-mono` |
 | Rhythm | `--st-space-page`, `--st-space-section`, `--st-space-label`, `--st-row-y`, `--st-row-x`, `--st-card-pad`, `--st-control-h`, `--st-control-h-sm`, `--st-chip-h`, `--st-touch` |
 | Surfaces and text | `--st-canvas`, `--st-surface`, `--st-sunken`, `--st-hover`, `--st-selected`, `--st-line`, `--st-line-strong`, `--st-text`, `-muted`, `-faint` |
 | Accent | `--st-accent`, `--st-on-accent`, `--st-accent-hover`, `--st-link`, `--st-focus-ring`: the one primary button, keyboard focus, the selected indicator and links, and nothing else |
@@ -337,8 +382,9 @@ density.
 
 The legacy aliases for the same jobs point at the roles in `index.css`:
 `--success-*`, `--error-*`, `--warning-*` and `--health-*` at the five tones,
-`--shadow-*` at the two elevations, `--radius-*` at the three radii and
-`--text-*` at the type roles. The one exception is the colour themes: the
+`--shadow-*` at the two elevations and `--radius-*` at the three radii. The
+`--text-*` size names are retired: a stylesheet reads the type role, and
+`ui-css-slop` refuses a literal size or family (below). The one exception is the colour themes: the
 catalog still writes its own `--error-*`, `--success-*`, `--warning-*` and
 `--health-*` values for each flavor (13 properties in
 [color-theme-catalog.ts](../../src-ui/src/lib/color-theme-catalog.ts)), and a
@@ -347,9 +393,19 @@ that still reads an old status name gets the catalog's tuned value while a
 `StatusChip` gets the role tone. Both clear the same contrast rules, but the
 hue can differ a little. The entries go when the last reader of the old names
 does; `npm run lint:component-style` already refuses new readers. New CSS reads
-`--st-*`; that gate and `npm run ui-css-slop:ratchet` count the old names and
-the literal sizes, weights, radii and shadows (also inside a `var()` fallback
-and a `font` shorthand), and neither count may rise.
+`--st-*`; that gate counts the old names, and `npm run ui-css-slop:ratchet`
+counts literal weights, radii and shadows (also inside a `var()` fallback and a
+`font` shorthand); neither count may rise. Sizes and families are stricter,
+because a literal one ignores the Text size, Interface font and Code font
+settings: a `px`, `rem` or viewport `font-size` (in a stylesheet, or inline in
+`.ts` and `.tsx`), and a `font-family` that is not a family token (`--k-font-ui` or
+`--k-font-mono`; the older `--font-sans` and `--font-mono` are accepted where
+they already are), fail with no baseline, and `--update` never records one. An
+`em` or `%` size follows its parent's role, so it is counted in the baseline
+and only shrinks. The few exceptions are exact entries, each with its reason, in
+`FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED` in
+[ui-css-slop.mjs](../../scripts/ui-css-slop.mjs). The pane packages are held to
+the same type rules.
 
 The state ink is the tone pulled toward the mode's own text colour (`CanvasText`),
 not toward `--k-text`: a theme whose text is only just legible on its page, such

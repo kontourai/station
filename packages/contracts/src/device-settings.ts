@@ -326,6 +326,32 @@ export const DENSITY_PREFERENCES = [
 ] as const satisfies readonly DensityPreference[];
 
 /**
+ * Interface text size, a percentage of the type scale. 100 is the scale as
+ * designed; every `--st-*` size role multiplies by `percent / 100` (applied as
+ * `--st-font-scale` on the document root, src-ui/src/lib/display-preferences.ts).
+ * Per device: a size that suits one screen is not another's. The settings page
+ * offers {@link TEXT_SIZE_STEPS}; the stored value may be any whole percent in
+ * range, so an import or a later control is not refused for a step this
+ * client does not list.
+ */
+export const TEXT_SIZE_DEFAULT = 100;
+export const TEXT_SIZE_MIN = 85;
+export const TEXT_SIZE_MAX = 130;
+export const TEXT_SIZE_STEPS = [90, 100, 110, 125] as const;
+
+/**
+ * The shape of a stored interface-font or code-font choice: a preset id
+ * (`default` follows Station's own font) or `custom:` and a family name of up
+ * to 64 characters. Presets are ids rather than font stacks so a newer client
+ * may name one this client does not know; the UI resolves any unknown id, and
+ * any family name it will not quote safely, to the default
+ * (src-ui/src/lib/font-preferences.ts). The pattern bounds shape and length;
+ * the UI sanitizer is the authority on what reaches CSS.
+ */
+export const FONT_CHOICE_PATTERN =
+  '^(?:[a-z][a-z-]{1,23}|custom:[^\\r\\n]{1,64})$';
+
+/**
  * Interface motion (#4692). `system`, the default, follows the device's
  * `prefers-reduced-motion`; `reduce` reduces motion on this interface even
  * when the device does not ask for it.
@@ -361,6 +387,15 @@ export interface DeviceSettings {
   density: DensityPreference;
   /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
   motion: MotionPreference;
+  /** Interface text size in percent of the type scale; see {@link TEXT_SIZE_DEFAULT}. */
+  textSize: number;
+  /**
+   * Interface font: `default`, a preset id, or `custom:<family>`; see
+   * {@link FONT_CHOICE_PATTERN}. Per device, because an installed font is.
+   */
+  interfaceFont: string;
+  /** Code font, the same shape as {@link DeviceSettings.interfaceFont}. */
+  codeFont: string;
   featureSettings: FeatureSettings;
   sttProvider: string;
   ttsProvider: string;
@@ -822,6 +857,42 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
     description: 'Interface motion: follow the device, or always reduce.',
     defaultValue: 'system',
+  }),
+  // Per device, not per account: a size and an installed font belong to the
+  // screen they were chosen on, and nothing about them is stored on a Station.
+  defineDeviceSetting({
+    key: 'textSize',
+    scope: 'device',
+    descriptor: {
+      kind: 'number',
+      integer: true,
+      min: TEXT_SIZE_MIN,
+      max: TEXT_SIZE_MAX,
+    },
+    label: 'Text size',
+    help: 'Text across Station is scaled by this percentage on this device.',
+    description: 'Interface text size as a percentage of the default (85-130).',
+    defaultValue: TEXT_SIZE_DEFAULT,
+  }),
+  defineDeviceSetting({
+    key: 'interfaceFont',
+    scope: 'device',
+    descriptor: { kind: 'string', pattern: FONT_CHOICE_PATTERN },
+    label: 'Interface font',
+    help: 'Buttons, lists and chat text on this device use this font when it is installed.',
+    description:
+      'Interface font: default, a preset, or custom:<family name> for an installed font.',
+    defaultValue: 'default',
+  }),
+  defineDeviceSetting({
+    key: 'codeFont',
+    scope: 'device',
+    descriptor: { kind: 'string', pattern: FONT_CHOICE_PATTERN },
+    label: 'Code font',
+    help: 'Code blocks and file paths on this device use this font when it is installed.',
+    description:
+      'Code font: default, a preset, or custom:<family name> for an installed font.',
+    defaultValue: 'default',
   }),
   defineDeviceSetting({
     key: 'featureSettings',
@@ -1391,6 +1462,9 @@ export const PREFERENCE_DEVICE_KEYS = [
   'colorThemeAccent',
   'density',
   'motion',
+  'textSize',
+  'interfaceFont',
+  'codeFont',
   'featureSettings',
   'sttProvider',
   'ttsProvider',

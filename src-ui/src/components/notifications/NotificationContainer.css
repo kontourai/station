@@ -41,7 +41,7 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--st-body);
   font-weight: 650;
 }
 
@@ -69,7 +69,7 @@
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--text-on-accent);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1;
 }
 
@@ -163,19 +163,19 @@
 .toast-card__time {
   margin-left: auto;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--st-label);
 }
 
 .toast-card__message {
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: var(--st-prose);
   line-height: 1.4;
 }
 
 .toast-card__detail {
   margin-top: 6px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1.4;
   white-space: pre-line;
 }
@@ -198,7 +198,7 @@
   gap: 6px;
   margin-top: 6px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--st-body);
 }
 
 .toast-card__link {
@@ -227,7 +227,7 @@
   border-radius: 4px;
   background: var(--bg-tertiary);
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
 }
 
@@ -247,7 +247,7 @@
   background: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 20px;
+  font-size: var(--st-title);
   line-height: 1;
 }
 
@@ -268,7 +268,7 @@
   border: 1px solid transparent;
   border-radius: 7px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--st-body);
   font-weight: 600;
 }
 
@@ -314,7 +314,7 @@
   background: var(--bg-tertiary);
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--st-meta);
   font-weight: 550;
   pointer-events: auto;
 }
