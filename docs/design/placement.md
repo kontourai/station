@@ -750,7 +750,10 @@ decides what a link names by PARSING absolute URLs (the pathname names a
 pull request; a host carrying the shape in its query is external) and
 `ChatMarkdownAnchor` opens it, leaving the browser what the browser owns: a
 modified or non-primary click, a middle click, an already-prevented event,
-and every anchor outside a conversation. The CONVERSATION's project resolves
+and every anchor outside a conversation. Chat links such as
+`/activity?session=<id>` and `/?surface=chat&session=<id>` use Station's
+navigation history. Older addresses resolve through the same redirect as a
+direct visit. The CONVERSATION's project resolves
 a path, not the dock's binding; where they differ the link keeps the
 `setLayout` route it had, because a dock pane binds the DOCK's project and
 rebinding would name a file in a checkout the conversation never mentioned.
