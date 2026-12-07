@@ -257,6 +257,7 @@ describe('ActiveChatsStore', () => {
     });
     store.addEphemeralMessage('planner:session', {
       role: 'system',
+      endsWhen: 'dismissed',
       content: 'queued',
     });
 
@@ -268,6 +269,63 @@ describe('ActiveChatsStore', () => {
       ephemeral: true,
       timestamp: new Date('2026-01-01T00:00:05.000Z').getTime() + 1,
     });
+  });
+
+  test('a turn-bound notice goes with the turn state it described, and nothing else does', () => {
+    const store = new ActiveChatsStore({
+      storage: new MemoryStorage(),
+      now: () => 100,
+      randomId: () => 'seed',
+      getBackendMessages: () => [],
+    });
+    store.initChat('chat', {
+      agentSlug: 'planner',
+      agentName: 'Planner',
+      title: 'Chat',
+    });
+    // A turn is running but has not reported its id yet.
+    store.updateChat('chat', { status: 'sending' });
+    for (const [endsWhen, content] of [
+      ['turn-started', 'Wait for the turn to start'],
+      ['turn-idle', 'Send it after the turn finishes'],
+      ['next-send', 'Model selected'],
+      ['dismissed', 'Not sent'],
+    ] as const)
+      store.addEphemeralMessage('chat', {
+        role: 'system',
+        endsWhen,
+        content,
+      });
+    const contents = () =>
+      store.getSnapshot().chat.ephemeralMessages?.map((m) => m.content);
+
+    // An unrelated update while nothing changed keeps every notice.
+    store.updateChat('chat', { input: 'draft' });
+    expect(contents()).toEqual([
+      'Wait for the turn to start',
+      'Send it after the turn finishes',
+      'Model selected',
+      'Not sent',
+    ]);
+
+    // The turn started: only the notice that waited for that goes.
+    store.updateChat('chat', {
+      status: 'idle',
+      orchestrationTurnOpen: true,
+      openTurnId: 'turn-1',
+    });
+    expect(contents()).toEqual([
+      'Send it after the turn finishes',
+      'Model selected',
+      'Not sent',
+    ]);
+
+    // The turn ended: the turn-bound notice goes; the others stay.
+    store.updateChat('chat', {
+      orchestrationTurnOpen: false,
+      openTurnId: undefined,
+    });
+    expect(contents()).toEqual(['Model selected', 'Not sent']);
   });
 
   test('reorders queued messages, notifies subscribers, and persists the new order (#613, UX audit T3)', () => {

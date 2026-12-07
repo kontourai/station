@@ -1,0 +1,7 @@
+{
+  "revision": "07883d5339a7a63bb8a2af6ba5b2aecdffd9eb64",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Updated the inset-bridge paragraph: the bridge now publishes the system-bar bottom inset minus the visible IME bottom inset, so --safe-bottom is 0 under the keyboard. Checked against StationAndroidInsetsBridge.kt publish() and android-window-insets.test.ts.","inputs":["docs/guides/android-build.md","scripts/templates/android/StationAndroidInsetsBridge.kt"]}
+  ]
+}

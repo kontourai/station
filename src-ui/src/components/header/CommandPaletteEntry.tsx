@@ -32,9 +32,7 @@ export function CommandPaletteEntry() {
           ? 'app-toolbar__icon-btn app-toolbar__palette-entry app-toolbar__palette-entry--compact'
           : 'app-toolbar__palette-entry'
       }
-      // The phone glyph needs a name; the pill's visible text is its name,
-      // shortcut included, so it is not overridden.
-      aria-label={isMobile ? LABEL : undefined}
+      aria-label={isMobile || !chord ? LABEL : `${LABEL} ${chord}`}
       aria-haspopup="dialog"
       title={isMobile || !chord ? LABEL : `${LABEL} (${chord})`}
       onClick={(event) =>

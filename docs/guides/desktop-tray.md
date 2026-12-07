@@ -29,7 +29,11 @@ from 30 seconds to five minutes; a tray failure does not tear down the service.
 
 Background launches leave the main window hidden. A normal app launch or an
 explicit window action still reveals it through the existing startup-readiness
-authority. Closing the main window keeps the tray alive. Explicitly choosing
+authority. Closing the main window keeps the tray alive. Use **Quit Station**
+in the tray on desktop. On Windows and Linux, **Quit Station** also appears in
+the command palette and shortcut list with the default chord **Ctrl+Q**. The
+macOS application menu keeps **Quit** and **⌘Q**.
+
 Quit pauses automatic tray restoration for the current service run; opening
 the app or restarting the service enables it again. After logout, the next
 service run can therefore restore the tray. Station does not fight a deliberate

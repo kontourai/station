@@ -18,7 +18,10 @@ import {
   serializeOpenFilePreviewIntent,
 } from '../workspace-panes/openFilePreviewIntent';
 import { MAIN_PAGE_HISTORY_KEY } from './main-page-history';
-import { parseSurfaceDeepLink } from './surface-deep-link';
+import {
+  clearSurfaceDeepLinkParams,
+  parseSurfaceDeepLink,
+} from './surface-deep-link';
 
 /** An exact temporary return location, owned and restored by this navigator. */
 export type NavigationLocation = Readonly<{ pathname: string; search: string }>;
@@ -74,6 +77,14 @@ const LAST_PROJECT_KEY = 'lastProject';
 export const LAST_PROJECT_LAYOUT_KEY = 'lastProjectLayout';
 const LAYOUT_TAB_MEMORY_KEY = 'station-layout-tabs';
 const NAVIGATION_INDEX_KEY = '__stationNavigationIndex';
+const TRANSCRIPT_CHAT_LINK_KEY = '__stationTranscriptChatLink';
+
+export function isTranscriptChatLinkEntry(): boolean {
+  return (
+    window.history.state?.[TRANSCRIPT_CHAT_LINK_KEY] === true &&
+    new URLSearchParams(window.location.search).get('surface') === 'chat'
+  );
+}
 /**
  * How many history entries' locations the store remembers (`entryLocations`).
  * Enough for any Back/Forward control to answer "is the adjacent entry one of
@@ -884,6 +895,7 @@ class NavigationStore {
     params?: Record<string, string | null>,
     options?: {
       preserveChatProjectDefault?: boolean;
+      transcriptChatLink?: boolean;
       /**
        * Replace the current history entry instead of adding one. For a
        * navigation that only resolves where the entry should have pointed (a
@@ -968,6 +980,12 @@ class NavigationStore {
       }
     }
 
+    if (isTranscriptChatLinkEntry()) {
+      for (const key of Object.keys(clearSurfaceDeepLinkParams())) {
+        url.searchParams.delete(key);
+      }
+    }
+
     // Destination query params describe the route being entered. Apply them
     // after clearing the previous route's params, then let the structured
     // `params` argument override them below when a caller explicitly needs
@@ -1007,7 +1025,20 @@ class NavigationStore {
     // dialog opened. Carrying it into a new route makes ordinary dialog
     // cleanup treat the destination as its own marker and immediately Back
     // out of the navigation (observed from New Chat's Connect repair).
-    delete nextHistoryState[DIALOG_HISTORY_KEY];
+    // A transcript link and its source share the mobile reader's Inbox boundary.
+    const marker = nextHistoryState[DIALOG_HISTORY_KEY];
+    if (options?.transcriptChatLink) {
+      nextHistoryState[TRANSCRIPT_CHAT_LINK_KEY] = true;
+    } else {
+      delete nextHistoryState[TRANSCRIPT_CHAT_LINK_KEY];
+    }
+    if (
+      !options?.transcriptChatLink ||
+      typeof marker !== 'string' ||
+      !marker.startsWith('station-mobile-reader:')
+    ) {
+      delete nextHistoryState[DIALOG_HISTORY_KEY];
+    }
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
@@ -1211,8 +1242,16 @@ class NavigationStore {
     this.updateParams({ conversation: id });
   }
 
+  dismissTranscriptChatLink() {
+    if (isTranscriptChatLinkEntry())
+      this.updateParams(clearSurfaceDeepLinkParams());
+  }
+
   setActiveChat(id: string | null) {
-    this.updateParams({ chat: id });
+    this.updateParams({
+      ...(isTranscriptChatLinkEntry() && clearSurfaceDeepLinkParams()),
+      chat: id,
+    });
   }
 
   setActiveTab(tabId: string | null) {

@@ -573,6 +573,23 @@ This contract does not prove code signing, notarization, installer
 publication, auto-update delivery, or mobile packaging. Those require their
 own release and real-device evidence.
 
+## Desktop window chrome
+
+Windows draws the caption in Station's toolbar or the open right dock header.
+The main window and pop-outs retain native resize borders and a shadow. The main
+window has a 440 logical-pixel minimum width to fit the toolbar and caption.
+Startup and recovery screens use a shared drag strip until the toolbar mounts.
+A transparent Win32 hit target over Maximize gives Windows 11 the native Snap
+Layouts hover target. The renderer republishes its bounds when the window
+resizes or changes display scale. Close follows Tauri's normal close request.
+Windows and Linux have no application menu bar. Linux keeps its native window
+frame and macOS keeps its overlay title bar and application menu.
+
+On Windows and Linux, **Ctrl+Q** and the command palette's **Quit Station**
+use the same companion shutdown path and error dialog as tray Quit.
+Development and Nightly builds use WebView2’s **F12** shortcut on Windows.
+On Linux, Station opens DevTools with **Ctrl+Shift+I**.
+
 ## Packaged Browser Preview fixture (macOS)
 
 **Current limitation:** the checked-in fixture is not a working acceptance

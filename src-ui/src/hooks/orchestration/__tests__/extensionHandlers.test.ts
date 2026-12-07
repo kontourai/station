@@ -255,6 +255,47 @@ describe('handleExtensionNotificationEvent', () => {
     });
   });
 
+  test('a compaction in progress never reads as done, and each report replaces the one line', () => {
+    const report = (eventId: string, payload: Record<string, unknown>) =>
+      handleExtensionNotificationEvent({
+        eventId,
+        provider: 'acp',
+        threadId,
+        createdAt: '2026-07-03T00:00:00.000Z',
+        method: 'extension.notification',
+        namespace: '_kiro.dev',
+        type: 'compaction/status',
+        payload,
+      });
+    const lines = () =>
+      activeChatsStore
+        .getSnapshot()
+        [threadId]?.ephemeralMessages?.map((message) => message.content);
+
+    report('evt-1', { status: 'in_progress' });
+    expect(lines()).toEqual(['Compacting context…']);
+    report('evt-2', { status: 'in_progress' });
+    expect(lines()).toEqual(['Compacting context…']);
+    report('evt-3', {});
+    expect(lines()).toEqual(['Context compacted.']);
+  });
+
+  test('a clear in progress never reads as done', () => {
+    handleExtensionNotificationEvent({
+      eventId: 'evt-1',
+      provider: 'acp',
+      threadId,
+      createdAt: '2026-07-03T00:00:00.000Z',
+      method: 'extension.notification',
+      namespace: '_kiro.dev',
+      type: 'clear/status',
+      payload: { status: 'in_progress' },
+    });
+    expect(
+      activeChatsStore.getSnapshot()[threadId]?.ephemeralMessages,
+    ).toMatchObject([{ content: 'Clearing history…' }]);
+  });
+
   test('an unrelated namespace/type is a no-op', () => {
     handleExtensionNotificationEvent({
       eventId: 'evt-1',
