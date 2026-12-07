@@ -15289,7 +15289,7 @@ If a stable instance is running, this launch will focus its window and exit.",
 
     #[cfg(target_os = "windows")]
     let builder = builder.plugin(
-        tauri::plugin::Builder::new("station-windows-frame")
+        tauri::plugin::Builder::<tauri::Wry>::new("station-windows-frame")
             .on_window_ready(|window| windows_frame::configure_window(&window))
             .build(),
     );
