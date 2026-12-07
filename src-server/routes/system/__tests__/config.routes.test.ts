@@ -1430,6 +1430,176 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
+  test('the settings round trip keeps engine environment values off responses and logs', async () => {
+    const home = makeTempDir('station-config-engine-env-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const app = withOperatorPrincipal(createConfigRoutes(loader, mockLogger));
+    const value = 'fixture-engine-env-value';
+    mockLogger.info.mockClear();
+    try {
+      await loader.updateAppConfig({
+        agentConnections: {
+          codex: { config: { env: { ENGINE_TOKEN: value } } },
+        },
+      });
+      const read = await app.request('/app');
+      expect(read.status).toBe(200);
+      const { data } = await json(read);
+      expect(data.agentConnections.codex.config).toEqual({
+        envConfigured: ['ENGINE_TOKEN'],
+      });
+      const save = await app.request('/app', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentConnections: data.agentConnections }),
+      });
+      expect(save.status).toBe(200);
+      expect((await json(save)).data.agentConnections.codex.config).toEqual({
+        envConfigured: ['ENGINE_TOKEN'],
+      });
+      expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(value);
+      const stored = JSON.parse(
+        readFileSync(join(home, 'config', 'app.json'), 'utf8'),
+      );
+      expect(stored.agentConnections.codex.config).toEqual({
+        env: { ENGINE_TOKEN: value },
+      });
+    } finally {
+      loader.dispose();
+    }
+  });
+  test('settings refuses edits that would reuse saved engine values under a changed launch configuration', async () => {
+    const home = makeTempDir('station-config-engine-env-refusal-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const beginMutation = vi.fn();
+    const app = withOperatorPrincipal(
+      createConfigRoutes(loader, mockLogger, undefined, (operation) =>
+        operation(beginMutation),
+      ),
+    );
+    try {
+      await loader.updateAppConfig({
+        agentConnections: {
+          codex: {
+            config: { env: { ENGINE_TOKEN: 'fixture-value', RETIRED: '' } },
+          },
+        },
+      });
+      const path = join(home, 'config', 'app.json');
+      const before = readFileSync(path, 'utf8');
+      const { data } = await json(await app.request('/app'));
+      const observed = data.agentConnections.codex.config;
+      const put = (config: Record<string, unknown>) =>
+        app.request('/app', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ agentConnections: { codex: { config } } }),
+        });
+      for (const edit of [
+        { env: { NODE_OPTIONS: '--no-warnings' } },
+        { env: { ANTHROPIC_VERTEX_BASE_URL: 'https://example.invalid' } },
+        { env: { HOME: '/fixture-home' } },
+        { env: { RETIRED: 'different-value' } },
+        { configHome: '/fixture-config' },
+        { useAppHome: true },
+        { proxyConnectionId: 'fixture-proxy' },
+      ]) {
+        const response = await put({ ...observed, ...edit });
+        expect(response.status, JSON.stringify(edit)).toBe(400);
+        expect((await json(response)).error).toMatch(
+          /Enter the environment values again/,
+        );
+      }
+      const missing = await put({ envConfigured: ['MISSING_TOKEN'] });
+      expect(missing.status).toBe(400);
+      expect((await json(missing)).error).toMatch(
+        /Saved environment values could not be restored/,
+      );
+      expect(beginMutation).not.toHaveBeenCalled();
+      expect(readFileSync(path, 'utf8')).toBe(before);
+
+      const remove = await put({ envConfigured: ['ENGINE_TOKEN'] });
+      expect(remove.status).toBe(200);
+      expect(
+        JSON.parse(readFileSync(path, 'utf8')).agentConnections.codex.config,
+      ).toEqual({ env: { ENGINE_TOKEN: 'fixture-value' } });
+      expect(beginMutation).toHaveBeenCalledOnce();
+    } finally {
+      loader.dispose();
+    }
+  });
+
+  test('settings requires engine sign-in authority to change the sign-in namespace', async () => {
+    const home = makeTempDir('station-config-engine-login-authority-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const beginMutation = vi.fn();
+    const routes = createConfigRoutes(
+      loader,
+      mockLogger,
+      undefined,
+      (operation) => operation(beginMutation),
+    );
+    const paired = new Hono<{ Variables: Record<string, unknown> }>();
+    paired.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'credential',
+        credential: 'paired',
+        authority: undefined,
+        deviceId: 'paired',
+        deviceKind: 'device',
+        source: 'bearer',
+      });
+      setGrantedPairingScope(c, 'orchestration:read orchestration:operate');
+      await next();
+    });
+    paired.route('/', routes);
+    const operator = withOperatorPrincipal(routes);
+    const update = (
+      app: Pick<Hono, 'request'>,
+      config: Record<string, unknown>,
+    ) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentConnections: { codex: { config } } }),
+      });
+    try {
+      await loader.updateAppConfig({ agentConnections: { codex: {} } });
+      const path = join(home, 'config', 'app.json');
+      const before = readFileSync(path, 'utf8');
+      for (const config of [
+        { configHome: '/fixture-config' },
+        { useAppHome: true },
+      ]) {
+        const response = await update(paired, config);
+        expect(response.status).toBe(403);
+        expect(await json(response)).toMatchObject({
+          persisted: false,
+          error: expect.stringMatching(/permission to sign engines in/),
+        });
+      }
+      expect(beginMutation).not.toHaveBeenCalled();
+      expect(readFileSync(path, 'utf8')).toBe(before);
+      const allowed = await update(operator, { configHome: '/fixture-config' });
+      expect(allowed.status).toBe(200);
+      expect(
+        JSON.parse(readFileSync(path, 'utf8')).agentConnections.codex.config,
+      ).toEqual({ configHome: '/fixture-config' });
+      expect(beginMutation).toHaveBeenCalledOnce();
+    } finally {
+      loader.dispose();
+    }
+  });
+
   test('a kontour-only PUT preserves stored operator Off', async () => {
     const home = makeTempDir('station-tier-publisher-merge-');
     const loader = new ConfigLoader({
