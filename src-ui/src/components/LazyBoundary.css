@@ -36,3 +36,38 @@
   align-items: center;
   gap: var(--st-space-label);
 }
+
+/* The row is its own container, so it answers to the room it has, not the
+   screen's: in the 216px sidebar the label and two controls do not fit on one
+   line, and the label would wrap to three. Below 240px the controls drop under
+   the label, from its left edge: the label on line one, Retry and the overflow
+   on line two. The 280px phone drawer is wider and keeps the one-row layout. */
+.lazy-boundary__row {
+  container-type: inline-size;
+}
+
+@container (max-width: 240px) {
+  .lazy-boundary__row .empty.empty--compact {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "icon label"
+      "icon action";
+  }
+
+  .lazy-boundary__row .empty--compact > .empty__label {
+    grid-row: auto;
+    align-self: center;
+  }
+
+  .lazy-boundary__row .empty--compact > .empty__action {
+    margin: var(--k-space-1) 0 0;
+    justify-self: start;
+  }
+}
+
+/* The account row stands in the sidebar's footer, which insets its rows by one
+   step; the failed row takes the same inset, so its mark lines up with the
+   other failed rows' marks. */
+.lazy-boundary__row[data-lazy-surface="sidebar-account"] {
+  padding-inline: var(--k-space-2);
+}
