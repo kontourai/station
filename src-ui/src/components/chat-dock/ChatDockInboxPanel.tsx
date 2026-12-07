@@ -241,7 +241,7 @@ function ChatDockInboxPanelImpl({
           query.trim() ? (
           <FilteredEmpty
             query={query}
-            noun="work"
+            noun="chats"
             onClear={() => setQuery('')}
           />
         ) : (
