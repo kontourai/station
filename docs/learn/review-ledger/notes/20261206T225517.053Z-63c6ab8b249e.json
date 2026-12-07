@@ -1,0 +1,7 @@
+{
+  "revision": "20277ca352e5c4b6fd225bc572232f0e00edad9e",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Reviewed the documentation guide against the real capture-manifest check. The check still verifies captured bytes, metadata, recorded source bindings and capture freshness using all capture histories. Document-record history is independently checked by the documentation freshness gate.","inputs":["scripts/__tests__/learning-media.test.ts"]}
+  ]
+}

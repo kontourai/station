@@ -996,7 +996,11 @@ worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 worktree exists on disk) on each row, from one record read per list. A row's
 `workspaceBinding` stays as recorded at creation; a reader shows
 `taskWorktree` first. A worktree record left by an earlier Task with the same
-id is not projected.
+id is not projected. The optional `limit` query parameter accepts an integer
+from 1 through 100; invalid values return 400. It selects the most recently
+updated Tasks within the Project before work-chat, memory, summary and worktree
+enrichment. Omitting `limit` returns the complete list. The canonical store
+read remains a full read; this limit bounds enrichment and response rows.
 
 ## Pull request facts for the Task board
 
