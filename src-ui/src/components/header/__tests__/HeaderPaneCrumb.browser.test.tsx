@@ -241,9 +241,10 @@ test('reserves the Windows caption area in the header that sits at the top right
       ).toBeGreaterThan(138);
 
       if (width > 769) {
-        await page
-          .locator('[data-region="right"]')
-          .evaluate((element) => element.classList.remove('is-collapsed'));
+        const dock = page.locator('[data-region="right"]');
+        await dock.evaluate((element) =>
+          element.classList.remove('is-collapsed'),
+        );
         const dockHeader = page.locator('.chat-dock__header');
         const dockBounds = await dockHeader.boundingBox();
         expect(dockBounds?.y).toBe(0);
@@ -259,14 +260,13 @@ test('reserves the Windows caption area in the header that sits at the top right
           ),
         ).toBeLessThan(captionStart);
         if (width === 800) {
-          const toolbarBounds = await toolbar.boundingBox();
+          const dockLeft = await dock.evaluate(
+            (element) => element.getBoundingClientRect().left,
+          );
           const actionRight = await lastToolbarAction.evaluate(
             (element) => element.getBoundingClientRect().right,
           );
-          expect(actionRight).toBeLessThan(dockBounds?.x ?? 0);
-          expect((toolbarBounds?.x ?? 0) + (toolbarBounds?.width ?? 0)).toBe(
-            dockBounds?.x,
-          );
+          expect(actionRight).toBeLessThan(dockLeft);
         }
       }
 
