@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { ConversationForkProvenance } from '@kontourai/station-contracts/orchestration';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -294,7 +295,7 @@ describe('a side chat leaves its parent untouched', () => {
   const ordinaryFacts = (
     store: EventStore,
     id: string,
-  ): ReadonlyArray<Record<string, unknown>> =>
+  ): ReadonlyArray<ConversationForkProvenance> =>
     store
       .readConversationForkProvenance(id)
       .forkedTo.filter((fork) => fork.relation !== 'side-chat');
@@ -320,7 +321,7 @@ describe('a side chat leaves its parent untouched', () => {
           );
         publish(store, snapshotFor(...Y));
       }
-      const ids = (facts: ReadonlyArray<Record<string, unknown>>) =>
+      const ids = (facts: ReadonlyArray<ConversationForkProvenance>) =>
         facts.map((fact) => fact.targetConversationId);
 
       expect(ids(ordinaryFacts(control.store, PARENT))).toEqual([

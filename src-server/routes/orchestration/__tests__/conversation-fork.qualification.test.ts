@@ -1061,7 +1061,11 @@ describe('scripted fork delivery and canonical history qualification', () => {
     expect(response.status).toBe(200);
     const page = (await response.json()) as {
       data: {
-        items: { id: string; forkProvenance?: Record<string, unknown> }[];
+        items: {
+          id: string;
+          title?: string;
+          forkProvenance?: Record<string, unknown>;
+        }[];
       };
     };
     return page.data.items.find((row) => row.id === id);
@@ -1604,13 +1608,11 @@ describe('scripted fork delivery and canonical history qualification', () => {
     ).data.conversationId;
     for (const enabled of [true, false]) {
       f.sideChats.enabled = enabled;
-      const side = (await inventoryRow(f, f.conversationId)) as {
-        title: string;
-      };
-      const ordinary = (await inventoryRow(f, plainId)) as { title: string };
-      expect(side.title).toMatch(/^Fork of /);
-      expect(side.title).toBe(ordinary.title);
-      expect(side.title.toLowerCase()).not.toContain('side chat');
+      const side = (await inventoryRow(f, f.conversationId))?.title ?? '';
+      const ordinary = (await inventoryRow(f, plainId))?.title ?? '';
+      expect(side).toMatch(/^Fork of /);
+      expect(side).toBe(ordinary);
+      expect(side.toLowerCase()).not.toContain('side chat');
     }
   });
 
