@@ -264,13 +264,15 @@ export function createConnectionRoutes(
     readEngineInventory(c, async (signal) => {
       const { connections, failures } =
         await connectionService.listRuntimeConnectionInventory({ signal });
-      return { data: connections, failures };
+      return { data: connections.map(redactConnectionSecrets), failures };
     }),
   );
 
   app.get('/agents/catalog', (c) =>
     readEngineInventory(c, async (signal) => ({
-      data: await connectionService.listRuntimeConnectionCatalog({ signal }),
+      data: (
+        await connectionService.listRuntimeConnectionCatalog({ signal })
+      ).map(redactConnectionSecrets),
     })),
   );
 
@@ -413,34 +415,41 @@ export function createConnectionRoutes(
     try {
       const body = getBody(c) as ConnectionConfig;
       const id = param(c, 'id');
-      const outcome = await withConnectionNamespaceLock(id, async () => {
-        // Only its saved settings are read, to restore secrets the client does
-        // not hold and to guard the namespace. Inspecting the row as it is now
-        // would start the engine of a connection this save is turning off.
-        const existing = await connectionService.getConnection(id, {
-          includePrerequisites: false,
-          includeModelCatalog: false,
-          includeCommands: false,
-        });
-        const refused = namespaceWriteRefusal(c, id, existing, body);
-        if (refused) return { refused };
-        return {
-          mutation: await saveConnection(
-            restoreConnectionSecrets({ ...body, id }, existing),
-            {
-              onWriteBegin: () => {
-                writeBegan = true;
+      const mutation = await withConnectionNamespaceLock(id, () =>
+        captureConfigurationMutation(
+          options.applyConfigurationMutation,
+          async (beginMutation) => {
+            // This read shares the configuration queue with the settings update.
+            // Inspecting prerequisites here could start an engine being turned off.
+            const existing = await connectionService.getConnection(id, {
+              includePrerequisites: false,
+              includeModelCatalog: false,
+              includeCommands: false,
+            });
+            const restored = restoreConnectionSecrets(
+              { ...body, id },
+              existing,
+            );
+            const refused = namespaceWriteRefusal(c, id, existing, restored);
+            if (refused) return { refused };
+            const connection = await connectionService.saveConnection(
+              restored,
+              {
+                onWriteBegin: () => {
+                  writeBegan = true;
+                },
               },
-            },
-          ),
-        };
-      });
-      if ('refused' in outcome) return outcome.refused;
-      const { mutation } = outcome;
+            );
+            beginMutation();
+            return { connection };
+          },
+        ),
+      );
+      if ('refused' in mutation.value) return mutation.value.refused;
       return c.json(
         {
           success: true,
-          data: redactConnectionSecrets(mutation.value),
+          data: redactConnectionSecrets(mutation.value.connection),
           ...configurationActivationPayload(mutation.activation),
         },
         configurationMutationStatus(mutation.activation, 200),
