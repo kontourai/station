@@ -137,7 +137,7 @@ describe('ActiveWorkContextFrame', () => {
         panel="files"
         isMobile={false}
         session={session}
-        gitStatus={{ ...gitStatus, isRepo: false, changes: [] }}
+        gitStatus={{ isRepo: false }}
         canOpenFiles
         onClose={vi.fn()}
         onOpenFile={onOpenFile}

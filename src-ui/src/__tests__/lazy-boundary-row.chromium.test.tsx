@@ -43,7 +43,9 @@ async function failedRowHtml(label: string, surfaceId: string) {
     render(
       <LazyBoundaryPlacementProvider value="row">
         <LazyBoundary
-          load={() => Promise.reject(new Error('chunk unavailable'))}
+          load={async () => {
+            throw new Error('chunk unavailable');
+          }}
           componentProps={{}}
           pending={null}
           surface={{ id: surfaceId, label }}
