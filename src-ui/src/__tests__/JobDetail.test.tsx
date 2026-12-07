@@ -136,6 +136,43 @@ describe('JobDetail run-history status column', () => {
   });
 });
 
+describe('JobDetail run-history status: the shared chip and the reason row', () => {
+  test('a run’s status is the shared status chip, not an outlined capsule', () => {
+    renderWithRuns([makeRun('failed', 'r1'), makeRun('completed', 'r2')]);
+    const failed = screen.getByText('Failed');
+    expect(failed.className).toContain('status-pill');
+    expect(failed.className).toContain('status-pill--negative');
+    expect(screen.getByText('Completed').className).toContain(
+      'status-pill--positive',
+    );
+    expect(document.querySelector('.schedule__status-pill')).toBeNull();
+  });
+
+  test('the reason is its own row under its run, across the table’s columns', () => {
+    renderWithRuns([
+      {
+        ...makeRun('failed', 'r-reason'),
+        failureMessage: 'The agent was not signed in',
+      },
+    ]);
+    const reason = screen.getByText('The agent was not signed in');
+    const reasonRow = reason.closest('tr') as HTMLTableRowElement;
+    expect(reasonRow.className).toContain('schedule__failure-row');
+    expect((reasonRow.firstElementChild as HTMLTableCellElement).colSpan).toBe(
+      6,
+    );
+    // The run's own row is the one before it, and does not hold the reason.
+    const runRow = reasonRow.previousElementSibling as HTMLElement;
+    expect(runRow.getAttribute('data-run-id')).toBe('r-reason');
+    expect(runRow.textContent).not.toContain('The agent was not signed in');
+  });
+
+  test('a run with no reason adds no second row', () => {
+    renderWithRuns([makeRun('completed', 'r-fine')]);
+    expect(document.querySelector('.schedule__failure-row')).toBeNull();
+  });
+});
+
 test.each([false, true])(
   'opens the monitor Task with canonical navigation only for a plain click (metaKey=%s)',
   (metaKey) => {
