@@ -19,8 +19,10 @@
 
 .chat-workspace-header[data-mobile] {
   --chat-header-hit: 44px;
+  flex: none;
   min-block-size: 56px;
   padding-inline: var(--k-space-1);
+  touch-action: none;
 }
 
 .chat-workspace-header button {
