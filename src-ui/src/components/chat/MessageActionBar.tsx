@@ -14,11 +14,7 @@ export function MessageActionBar({
   children?: ReactNode;
 }) {
   return (
-    <div
-      className="message-action-bar"
-      role="group"
-      aria-label="Message actions"
-    >
+    <fieldset className="message-action-bar" aria-label="Message actions">
       {copy && (
         <button
           type="button"
@@ -50,6 +46,6 @@ export function MessageActionBar({
         </button>
       )}
       {children}
-    </div>
+    </fieldset>
   );
 }

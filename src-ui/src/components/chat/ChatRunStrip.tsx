@@ -14,7 +14,10 @@ export function ChatRunStrip({
   const since = activity ? openTurnStartedAtMs(activity) : startedAt;
   return (
     <div className="chat-run-strip" role="status" data-testid="chat-run-strip">
-      <span className="chat-run-strip__spinner" aria-hidden="true" />
+      <span
+        className="button__spinner chat-run-strip__spinner"
+        aria-hidden="true"
+      />
       <span>Working</span>
       {since !== undefined && Number.isFinite(since) && (
         <ElapsedDuration since={since} />

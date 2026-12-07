@@ -11,14 +11,11 @@
   font-size: var(--k-text-sm);
 }
 
-.chat-run-strip__spinner {
-  flex: none;
+.chat-run-strip .chat-run-strip__spinner {
   width: 12px;
   height: 12px;
   border: 1px solid var(--k-line);
   border-inline-start-color: var(--k-positive);
-  border-radius: 50%;
-  animation: spin var(--motion-status-spin) var(--ease-linear) infinite;
 }
 
 .chat-run-strip .streaming-activity {

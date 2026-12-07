@@ -85,7 +85,7 @@ export function backgroundTasksLabel(
   limited?: boolean,
 ): string {
   return runningCount > 0
-    ? `Background tasks — ${runningCount} running${limited ? ' shown' : ''}`
+    ? `Background tasks (${runningCount} running${limited ? ' shown' : ''})`
     : 'Background tasks';
 }
 
@@ -173,7 +173,7 @@ export function buildChatActions(
     rows.push({
       key: 'session-inventory',
       group: 'chat',
-      label: inventory.ready ? 'Chat inventory' : 'Chat inventory — loading',
+      label: inventory.ready ? 'Chat inventory' : 'Loading chat inventory',
       haspopup: 'dialog',
       expanded: inventory.open,
       disabled: !inventory.ready,

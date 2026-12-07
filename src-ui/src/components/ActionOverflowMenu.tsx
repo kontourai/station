@@ -554,6 +554,13 @@ export function ActionOverflowMenu({
   const rows = ordered.map((action, index) => {
     const explained = Boolean(action.disabled && action.disabledReason);
     const reasonId = `${reasonIdPrefix}${action.key}-reason`;
+    const menuItemRole = action.exclusive
+      ? 'menuitemradio'
+      : 'menuitemcheckbox';
+    const menuItemState =
+      action.checked === undefined
+        ? { role: 'menuitem' }
+        : { role: menuItemRole, 'aria-checked': action.checked };
     const select = (run: () => void) => {
       if (explained) return;
       setOpen(false);
@@ -572,9 +579,8 @@ export function ActionOverflowMenu({
           </div>
         )}
         {action.choices ? (
-          <div
+          <fieldset
             className="menu-row action-overflow__choices"
-            role="group"
             aria-label={action.label}
           >
             <span className="menu-row__glyph" aria-hidden="true">
@@ -599,7 +605,7 @@ export function ActionOverflowMenu({
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
         ) : (
           <button
             type="button"
@@ -608,14 +614,7 @@ export function ActionOverflowMenu({
             aria-disabled={explained || undefined}
             aria-label={explained ? action.label : undefined}
             aria-describedby={explained ? reasonId : undefined}
-            role={
-              action.checked === undefined
-                ? 'menuitem'
-                : action.exclusive
-                  ? 'menuitemradio'
-                  : 'menuitemcheckbox'
-            }
-            aria-checked={action.checked}
+            {...menuItemState}
             aria-haspopup={action.haspopup}
             aria-expanded={
               action.expanded ?? (action.haspopup ? false : undefined)

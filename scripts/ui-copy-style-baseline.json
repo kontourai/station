@@ -34,14 +34,17 @@
     "src-ui/src/components/chat-dock/ChatDock.tsx": {
       "em-dash": 1
     },
+    "src-ui/src/components/chat-dock/ChatDockHeader.tsx": {
+      "em-dash": 2
+    },
+    "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx": {
+      "em-dash": 1
+    },
     "src-ui/src/components/chat-dock/SessionContextCard.tsx": {
       "em-dash": 4
     },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "em-dash": 1
-    },
-    "src-ui/src/components/chat-dock/chatHeaderActions.ts": {
-      "em-dash": 2
     },
     "src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx": {
       "em-dash": 2
