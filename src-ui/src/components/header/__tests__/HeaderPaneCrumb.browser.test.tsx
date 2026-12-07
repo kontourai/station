@@ -217,6 +217,8 @@ test('reserves the Windows caption area in the header that sits at the top right
       expect((closeBox?.x ?? 0) + 46).toBe(width);
       const captionStart = (closeBox?.x ?? 0) - 92;
       const toolbar = page.locator('.app-toolbar');
+      const dragStrip = page.locator('.windows-caption-drag-strip');
+      expect(await dragStrip.isVisible()).toBe(false);
       if (width === 800) {
         await page.locator('.app__main').evaluate((element) => {
           element.style.marginInlineStart = '216px';
@@ -279,5 +281,44 @@ test('reserves the Windows caption area in the header that sits at the top right
     } finally {
       await page.close();
     }
+  }
+});
+
+test('Windows startup owns a drag region until the toolbar mounts', async () => {
+  const caption = renderToStaticMarkup(<WindowsCaption />);
+  const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
+  try {
+    await page.setContent(
+      `<!doctype html><html data-platform="native-windows"><head><style>${css}</style></head>` +
+        `<body>${caption}<main><p>Preparing this device</p></main></body></html>`,
+    );
+    const strip = page.locator('.windows-caption-drag-strip');
+    const stripBounds = await strip.boundingBox();
+    const closeBounds = await page
+      .getByRole('button', { name: 'Close' })
+      .boundingBox();
+    expect(stripBounds).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 800,
+      height: closeBounds?.height,
+    });
+    expect(
+      await page.evaluate(() =>
+        document
+          .elementFromPoint(100, 12)
+          ?.hasAttribute('data-tauri-drag-region'),
+      ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(() =>
+        document
+          .elementFromPoint(780, 12)
+          ?.closest('button')
+          ?.getAttribute('aria-label'),
+      ),
+    ).toBe('Close');
+  } finally {
+    await page.close();
   }
 });

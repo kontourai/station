@@ -9,6 +9,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  KeyboardShortcutsProvider,
+  useShortcutRegistry,
+} from '../contexts/KeyboardShortcutsContext';
 import { DesktopWindowShortcuts } from '../platform/native/DesktopWindowShortcuts';
 import { WindowsDesktopCaption } from '../platform/native/WindowsCaption';
 
@@ -17,8 +21,10 @@ const host = vi.hoisted(() => ({
   maximized: false,
   fullscreen: false,
   resize: () => {},
+  scaleChanged: (_event: { payload: { scaleFactor: number } }) => {},
   onHitTarget: (_event: { payload: string }) => {},
   invoke: vi.fn(async () => undefined),
+  reserve: vi.fn(),
   minimize: vi.fn(async () => undefined),
   toggleMaximize: vi.fn(async () => undefined),
   close: vi.fn(async () => undefined),
@@ -43,6 +49,10 @@ vi.mock('@tauri-apps/api/window', () => ({
     isFullscreen: async () => host.fullscreen,
     onResized: async (callback: () => void) => {
       host.resize = callback;
+      return () => {};
+    },
+    onScaleChanged: async (callback: typeof host.scaleChanged) => {
+      host.scaleChanged = callback;
       return () => {};
     },
     minimize: host.minimize,
@@ -115,6 +125,42 @@ test('uses native actions and swaps the glyph after a maximize or restore resize
   expect(host.close).toHaveBeenCalledOnce();
 });
 
+test('the native maximize hit target toggles the window on activation', async () => {
+  render(<WindowsDesktopCaption />);
+  await waitFor(() =>
+    expect(host.invoke).toHaveBeenCalledWith(
+      'station_windows_maximize_hit_target',
+      expect.objectContaining({ bounds: expect.anything() }),
+    ),
+  );
+  act(() => host.onHitTarget({ payload: 'hover' }));
+  act(() => host.onHitTarget({ payload: 'pressed' }));
+  expect(host.toggleMaximize).not.toHaveBeenCalled();
+  act(() => host.onHitTarget({ payload: 'activate' }));
+  expect(host.toggleMaximize).toHaveBeenCalledOnce();
+});
+
+test('publishes physical maximize bounds when the native scale changes without DOM resize', async () => {
+  render(<WindowsDesktopCaption />);
+  await waitFor(() =>
+    expect(host.invoke).toHaveBeenCalledWith(
+      'station_windows_maximize_hit_target',
+      expect.objectContaining({ bounds: expect.anything() }),
+    ),
+  );
+  vi.spyOn(
+    screen.getByRole('button', { name: 'Maximize' }),
+    'getBoundingClientRect',
+  ).mockReturnValue(new DOMRect(-92, 0, 46, 38));
+  await act(() => host.scaleChanged({ payload: { scaleFactor: 1.5 } }));
+  expect(host.invoke).toHaveBeenLastCalledWith(
+    'station_windows_maximize_hit_target',
+    {
+      bounds: { right: 69, top: 0, width: 69, height: 57 },
+    },
+  );
+});
+
 test('removes the buttons and native hit target when the window goes fullscreen', async () => {
   render(<WindowsDesktopCaption />);
   await waitFor(() =>
@@ -143,10 +189,10 @@ test.each(['windows', 'linux'])(
   async (target) => {
     host.profile = { target, isDesktop: true, isTauri: true };
     render(
-      <>
+      <KeyboardShortcutsProvider>
         <DesktopWindowShortcuts />
         <input aria-label="Draft" />
-      </>,
+      </KeyboardShortcutsProvider>,
     );
     const input = screen.getByRole('textbox', { name: 'Draft' });
     input.focus();
@@ -156,5 +202,43 @@ test.each(['windows', 'linux'])(
     );
     fireEvent.keyDown(input, { ctrlKey: true, key: 'q', repeat: true });
     expect(host.invoke).toHaveBeenCalledOnce();
+  },
+);
+
+function QuitReservationProbe() {
+  const { findReservedConflict } = useShortcutRegistry();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const result = findReservedConflict({ key: 'q', modifiers: ['ctrl'] });
+        if (result) host.reserve(result.id);
+      }}
+    >
+      Check Ctrl+Q reservation
+    </button>
+  );
+}
+
+test.each([
+  ['windows', true, true, true],
+  ['linux', true, true, true],
+  ['macos', true, true, false],
+  ['web', false, false, false],
+])(
+  'reserves Ctrl+Q only where the native Quit shortcut is registered on %s',
+  (target, isDesktop, isTauri, reserved) => {
+    host.profile = { target, isDesktop, isTauri };
+    render(
+      <KeyboardShortcutsProvider>
+        <DesktopWindowShortcuts />
+        <QuitReservationProbe />
+      </KeyboardShortcutsProvider>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Check Ctrl+Q reservation' }),
+    );
+    if (reserved) expect(host.reserve).toHaveBeenCalledWith('app.quit');
+    else expect(host.reserve).not.toHaveBeenCalled();
   },
 );

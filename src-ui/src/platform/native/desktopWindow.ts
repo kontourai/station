@@ -2,15 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-export async function quitStation(): Promise<void> {
-  try {
-    await invoke('station_desktop_quit');
-  } catch (error) {
-    console.error(error);
-    window.alert(
-      'Could not save your background preference. Try quitting again.',
-    );
-  }
+export function quitStation(): Promise<void> {
+  return invoke('station_desktop_quit');
 }
 
 export function openDesktopDevTools(): Promise<void> {
@@ -41,12 +34,14 @@ export function listenForMaximizeHitTarget(
   );
 }
 
-export function setMaximizeHitTarget(button: HTMLButtonElement | null) {
+export function setMaximizeHitTarget(
+  button: HTMLButtonElement | null,
+  ratio = window.devicePixelRatio,
+) {
   if (!button) {
     return invoke('station_windows_maximize_hit_target', { bounds: null });
   }
   const rect = button.getBoundingClientRect();
-  const ratio = window.devicePixelRatio;
   return invoke('station_windows_maximize_hit_target', {
     bounds: {
       right: Math.round(

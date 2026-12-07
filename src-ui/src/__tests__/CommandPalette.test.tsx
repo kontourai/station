@@ -167,6 +167,15 @@ vi.mock('../components/plugin-command-effect-transport', () => ({
 }));
 
 let inDesktopApp = false;
+let quitShortcut:
+  | {
+      id: string;
+      key: string;
+      modifiers: string[];
+      description: string;
+      handler: () => void;
+    }
+  | undefined;
 const invokeDesktopCommand = vi.hoisted(() =>
   vi.fn().mockResolvedValue(undefined),
 );
@@ -176,6 +185,7 @@ vi.mock('../platform/PlatformProfileContext', () => ({
     isMobile: false,
     isTauri: inDesktopApp,
     isDesktop: inDesktopApp,
+    target: inDesktopApp ? 'windows' : 'web',
   }),
 }));
 
@@ -189,6 +199,7 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
   evaluateShortcutWhen: () => shortcutWhenEnabled,
   useShortcutRegistry: () => ({
     getAllShortcuts: () => [
+      ...(quitShortcut ? [quitShortcut] : []),
       {
         ...registeredShortcutIdentity,
         handler: registeredCommand,
@@ -225,17 +236,25 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
 let openHandler: (() => void) | null = null;
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: (
-    _id: string,
-    _key: string,
-    _mods: string[],
-    _desc: string,
+    id: string,
+    key: string,
+    modifiers: string[],
+    description: string,
     handler: () => void,
+    enabled = true,
   ) => {
-    openHandler = handler;
+    if (id === 'app.quit') {
+      quitShortcut = enabled
+        ? { id, key, modifiers, description, handler }
+        : undefined;
+    } else {
+      openHandler = handler;
+    }
   },
 }));
 
 import { CommandPalette } from '../components/CommandPalette';
+import { DesktopWindowShortcuts } from '../platform/native/DesktopWindowShortcuts';
 
 afterEach(() => {
   inDesktopApp = false;
@@ -343,6 +362,7 @@ async function renderCommandPalette() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
+          <DesktopWindowShortcuts />
           <CommandPalette />
         </ConnectionsProvider>
       </QueryClientProvider>,
@@ -363,9 +383,9 @@ test('runs the desktop quit command from the command palette', async () => {
   await act(async () =>
     fireEvent.change(input, { target: { value: 'Quit Station' } }),
   );
-  await act(async () =>
-    fireEvent.click(screen.getByRole('option', { name: /^Quit Station/ })),
-  );
+  const quit = screen.getByRole('option', { name: /^Quit Station/ });
+  expect(quit.textContent).toMatch(/Ctrl\s*\+?\s*Q/i);
+  await act(async () => fireEvent.click(quit));
   await vi.waitFor(() =>
     expect(invokeDesktopCommand).toHaveBeenCalledWith('station_desktop_quit'),
   );

@@ -248,7 +248,7 @@ export function CommandPalette() {
     isDockOpen,
   } = useNavigation();
   const { getAllShortcuts } = useShortcutRegistry();
-  const { isMobile, isDesktop, isTauri } = usePlatformProfile();
+  const { isMobile, isDesktop } = usePlatformProfile();
   const { locale } = useLocale();
 
   useEffect(() => {
@@ -644,7 +644,8 @@ export function CommandPalette() {
       // carries the ones that exist.
       if (SESSION_SWITCH_SHORTCUT.test(shortcut.id)) continue;
       const canExecute = () =>
-        !shortcut.disabled &&
+        (shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id ||
+          !shortcut.disabled) &&
         (!shortcut.when || evaluateShortcutWhen(shortcut.when));
       list.push({
         id: `command:${shortcut.id}`,
@@ -657,19 +658,6 @@ export function CommandPalette() {
         disabled: !canExecute(),
         canExecute,
         run: shortcut.handler,
-      });
-    }
-
-    if (isTauri && isDesktop) {
-      list.push({
-        id: 'action:quit-station',
-        label: 'Quit Station',
-        group: 'Actions',
-        run: () => {
-          void import('../platform/native/desktopWindow')
-            .then(({ quitStation }) => quitStation())
-            .catch(console.error);
-        },
       });
     }
 
@@ -1033,8 +1021,6 @@ export function CommandPalette() {
     pluginPaletteCommands,
     runPluginCommand,
     showSurfacePage,
-    isTauri,
-    isDesktop,
   ]);
 
   const ranked = useMemo(

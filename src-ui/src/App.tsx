@@ -772,18 +772,12 @@ function App({
               </button>
               {!isPanePopOut && <ProjectSidebar />}
               <div
-                className={`app__main${
+                className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
                   isMobileDockFullscreen
                     ? ' app__main--mobile-dock-fullscreen'
                     : ''
                 }`}
               >
-                {isPanePopOut && (
-                  <div
-                    className="windows-caption-drag-strip"
-                    data-tauri-drag-region
-                  />
-                )}
                 {!isPanePopOut && (
                   <Header
                     currentView={displayCurrentView}

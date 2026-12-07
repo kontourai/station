@@ -18,8 +18,9 @@ use windows_sys::Win32::{
             CreateWindowExW, DefWindowProcW, FindWindowExW, GetClientRect, GetWindowLongPtrW,
             IsZoomed, RegisterClassW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWLP_USERDATA,
             HTMAXBUTTON, HWND_TOP, SM_CYFRAME, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-            WM_ERASEBKGND, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
-            WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WNDCLASSW, WS_CHILD, WS_EX_TRANSPARENT,
+            WM_ERASEBKGND, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
+            WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WNDCLASSW, WS_CHILD,
+            WS_EX_TRANSPARENT,
         },
     },
 };
@@ -146,7 +147,11 @@ fn caption_rect(bounds: CaptionBounds, client: RECT, top_resize: i32, dpi: u32) 
     } = bounds;
     // The renderer can reserve part of the top-right frame, never another UI surface.
     let frame_limit = i32::try_from(dpi).ok()?;
-    if !(0..=frame_limit).contains(&right)
+    // The Close button uses the 46 CSS-pixel caption column. Reject geometry
+    // from before a DPI increase that would intercept clicks on that column.
+    let close_width = (46_i64 * i64::from(dpi) + 48) / 96;
+    let close_width = i32::try_from(close_width).ok()?;
+    if !(close_width..=close_width.saturating_add(1)).contains(&right)
         || !(0..=frame_limit / 2).contains(&top)
         || !(1..=frame_limit).contains(&width)
         || !(1..=frame_limit).contains(&height)
@@ -244,7 +249,7 @@ unsafe extern "system" fn hit_target_proc(
                     (*state).publish("idle");
                     return 0;
                 }
-                WM_NCLBUTTONDOWN => {
+                WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK => {
                     (*state).pressing = true;
                     (*state).publish("pressed");
                     return 0;
@@ -259,6 +264,83 @@ unsafe extern "system" fn hit_target_proc(
             }
         }
         DefWindowProcW(child, message, wparam, lparam)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CLIENT: RECT = RECT {
+        left: 0,
+        top: 0,
+        right: 1200,
+        bottom: 800,
+    };
+
+    #[test]
+    fn caption_rect_stays_left_of_close_at_each_scale() {
+        for (dpi, button_width, toolbar_height, resize_border) in
+            [(96, 46, 38, 8), (144, 69, 57, 12), (192, 92, 76, 16)]
+        {
+            for top_resize in [0, resize_border] {
+                let rect = caption_rect(
+                    CaptionBounds {
+                        right: button_width,
+                        top: 0,
+                        width: button_width,
+                        height: toolbar_height,
+                    },
+                    CLIENT,
+                    top_resize,
+                    dpi,
+                )
+                .expect("the maximize button is in the caption");
+                assert_eq!(rect.left, CLIENT.right - 2 * button_width);
+                assert_eq!(rect.right, CLIENT.right - button_width);
+                assert_eq!(rect.top, top_resize);
+                assert_eq!(rect.bottom, toolbar_height);
+            }
+        }
+    }
+
+    #[test]
+    fn caption_rect_rejects_stale_dpi_and_out_of_range_bounds() {
+        for (right, top, width, height) in [
+            (46, 0, 46, 38),
+            (92, 0, 92, 76),
+            (69, -1, 69, 57),
+            (69, 0, 145, 57),
+            (69, 0, 69, 0),
+        ] {
+            assert!(caption_rect(
+                CaptionBounds {
+                    right,
+                    top,
+                    width,
+                    height
+                },
+                CLIENT,
+                12,
+                144,
+            )
+            .is_none());
+        }
+        assert!(caption_rect(
+            CaptionBounds {
+                right: 69,
+                top: 0,
+                width: 69,
+                height: 57
+            },
+            RECT {
+                right: 120,
+                ..CLIENT
+            },
+            12,
+            144,
+        )
+        .is_none());
     }
 }
 

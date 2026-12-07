@@ -19,7 +19,7 @@
   z-index: var(--layer-system);
   display: flex;
   width: var(--titlebar-inset-right);
-  height: var(--app-toolbar-total-height, 38px);
+  height: var(--app-toolbar-total-height);
   color: var(--k-text);
 }
 
@@ -33,6 +33,10 @@
   color: inherit;
 }
 
+.windows-caption > button:focus-visible {
+  outline-offset: -2px !important;
+}
+
 .windows-caption > button:is(:hover, [data-native-pointer="hover"]) {
   background: var(--k-panel-raised);
 }
@@ -43,7 +47,7 @@
 
 .windows-caption > .windows-caption__close:hover {
   background: var(--windows-caption-close-hover);
-  color: white;
+  color: var(--st-on-danger-fill);
 }
 
 .windows-caption > .windows-caption__close:active {
@@ -52,19 +56,25 @@
     var(--windows-caption-close-hover) 78%,
     var(--k-panel)
   );
-  color: white;
+  color: var(--st-on-danger-fill);
 }
 
 .windows-caption-drag-strip {
   display: none;
 }
 
-:root:has(.windows-caption) .windows-caption-drag-strip {
+:root:has(.windows-caption):not(:has(.app-toolbar, .windows-preview-titlebar))
+  .windows-caption-drag-strip {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--layer-system);
   display: block;
-  height: var(--app-toolbar-total-height, 38px);
-  flex: none;
-  padding-right: var(--titlebar-inset-right);
+  height: var(--app-toolbar-total-height);
   background: var(--k-panel);
+}
+
+:root:has(.windows-caption) .app__main--pane-pop-out {
+  padding-top: var(--app-toolbar-total-height);
 }
 
 /* DockShell renders narrow and coarse-pointer layouts as the bottom region. */
@@ -98,7 +108,7 @@
   > [data-region="right"]:not(.is-collapsed)
   .chat-dock__header {
   min-height: var(--app-toolbar-total-height);
-  padding-right: calc(12px + var(--titlebar-inset-right, 0px));
+  padding-right: calc(var(--k-space-3) + var(--titlebar-inset-right, 0px));
 }
 
 .windows-preview-titlebar {

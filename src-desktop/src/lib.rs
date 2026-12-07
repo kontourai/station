@@ -103,13 +103,13 @@ use std::{
     net::{SocketAddr, TcpStream},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+#[cfg(all(not(mobile), not(target_os = "windows")))]
+use tauri::webview::{DownloadEvent, NewWindowResponse};
 #[cfg(not(mobile))]
 use tauri::Emitter;
 use tauri::{ipc::Channel, AppHandle, State};
 #[cfg(not(mobile))]
 use tauri::{webview::PageLoadEvent, Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-#[cfg(all(not(mobile), not(target_os = "windows")))]
-use tauri::webview::{DownloadEvent, NewWindowResponse};
 #[cfg(not(mobile))]
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
@@ -15423,6 +15423,7 @@ If a stable instance is running, this launch will focus its window and exit.",
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
         desktop_companion::station_desktop_quit,
+        #[cfg(target_os = "linux")]
         desktop_companion::station_desktop_open_devtools,
         #[cfg(target_os = "windows")]
         windows_frame::station_windows_maximize_hit_target,
@@ -15538,12 +15539,12 @@ If a stable instance is running, this launch will focus its window and exit.",
             let chrome = webview.label().starts_with("browser-preview-chrome-");
             let caption_command = matches!(
                 invoke.message.command(),
-                "station_windows_maximize_hit_target"
-                    | "station_desktop_quit"
-                    | "station_desktop_open_devtools"
+                "station_windows_maximize_hit_target" | "station_desktop_quit"
             );
             if !chrome || !caption_command {
-                invoke.resolver.reject("Station commands are unavailable in Browser Preview");
+                invoke
+                    .resolver
+                    .reject("Station commands are unavailable in Browser Preview");
                 return true;
             }
         }

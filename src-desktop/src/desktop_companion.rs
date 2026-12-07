@@ -238,7 +238,7 @@ pub(crate) fn with_desktop_menu<R: tauri::Runtime>(
     #[cfg(target_os = "macos")]
     let builder = builder.menu(desktop_menu).on_menu_event(|app, event| {
         if event.id().as_ref() == QUIT_MENU_ID {
-            request_quit_or_dialog(app);
+            let _ = request_quit_or_dialog(app);
         }
     });
     builder
@@ -257,11 +257,12 @@ pub(crate) async fn station_desktop_quit<R: tauri::Runtime>(
     if !desktop_window_action_allowed(webview.label()) {
         return Err("Quit is unavailable in this view".into());
     }
-    tauri::async_runtime::spawn_blocking(move || request_quit(webview.app_handle()))
+    tauri::async_runtime::spawn_blocking(move || request_quit_or_dialog(webview.app_handle()))
         .await
         .map_err(|error| error.to_string())?
 }
 
+#[cfg(target_os = "linux")]
 #[tauri::command]
 pub(crate) fn station_desktop_open_devtools(webview: tauri::Webview) -> Result<(), String> {
     #[cfg(any(debug_assertions, feature = "native-devtools"))]
@@ -279,14 +280,17 @@ fn request_quit<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn request_quit_or_dialog<R: tauri::Runtime>(app: &AppHandle<R>) {
-    use tauri_plugin_dialog::DialogExt;
-    if request_quit(app).is_err() {
-        app.dialog()
-            .message("Station could not save its background preference. Please try quitting again.")
-            .title("Could not quit Station")
-            .show(|_| {});
-    }
+pub(crate) fn request_quit_or_dialog<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    request_quit(app).inspect_err(|_| {
+        if let Some(dialog) = app.try_state::<tauri_plugin_dialog::Dialog<R>>() {
+            dialog
+                .message(
+                    "Station could not save its background preference. Please try quitting again.",
+                )
+                .title("Could not quit Station")
+                .show(|_| {});
+        }
+    })
 }
 
 /// Pause restoration for this service run. A new service process (including
