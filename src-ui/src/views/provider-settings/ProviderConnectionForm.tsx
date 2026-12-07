@@ -606,7 +606,7 @@ export function ProviderConnectionForm({
             <div
               style={{
                 color: 'var(--text-muted)',
-                fontSize: '12px',
+                fontSize: 'var(--st-meta)',
                 marginTop: '6px',
               }}
             >
@@ -879,7 +879,7 @@ export function ProviderConnectionForm({
             alignItems: 'center',
             gap: '8px',
             cursor: 'pointer',
-            fontSize: '13px',
+            fontSize: 'var(--st-body)',
             color: 'var(--text-primary)',
           }}
         >
@@ -935,7 +935,7 @@ export function ProviderConnectionForm({
           {testResult && (
             <div
               style={{
-                fontSize: '13px',
+                fontSize: 'var(--st-body)',
                 color: testResult.healthy
                   ? 'var(--success-text, #22c55e)'
                   : 'var(--error-text)',
@@ -960,7 +960,7 @@ export function ProviderConnectionForm({
           {testError && (
             <div
               style={{
-                fontSize: '13px',
+                fontSize: 'var(--st-body)',
                 color: 'var(--error-text)',
                 marginTop: '6px',
               }}

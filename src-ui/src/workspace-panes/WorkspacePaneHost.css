@@ -10,7 +10,7 @@
 .workspace-pane-host__persistence {
   margin: 0 0 0.5rem;
   color: var(--text-muted, #667085);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
 }
 .workspace-pane-host__group,
 .workspace-pane-host__branch {
@@ -59,7 +59,7 @@
 .workspace-pane-host__command-menu p {
   margin: 6px 8px;
   color: var(--text-muted, #667085);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
 }
 .workspace-pane-host__tabs button {
   border: 0;
@@ -78,7 +78,7 @@
   outline-offset: -2px;
 }
 .workspace-pane-host__close {
-  font-size: 18px;
+  font-size: var(--st-heading);
   line-height: 1;
 }
 .workspace-pane-host__panel {

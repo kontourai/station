@@ -40,6 +40,11 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
+**Text size**, **Interface font** and **Code font** are on the **Appearance**
+page, next to Density. They are saved on this device only, so a font you have
+installed here is not assumed on another device. See
+[Text size and fonts](appearance.md#text-size-and-fonts).
+
 **Default send mode** in Your account preferences sets how follow-ups are
 sent during a running turn on this Station. Queue is the default. Steer
 applies when the current turn and draft support it. You can change the mode
