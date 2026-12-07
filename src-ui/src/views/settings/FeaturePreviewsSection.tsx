@@ -11,6 +11,7 @@ import {
   type WriteState,
 } from '../../hooks/useConfirmedWrite';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
 
@@ -137,14 +138,14 @@ export function FeaturePreviewsSection() {
             label="Loading feature previews"
           />
         ) : previews.error && (previews.data ?? []).length === 0 ? (
+          // The family's failed read: what the shared translator can safely
+          // say about this failure, and its ghost Retry with a spinner.
           <ErrorState
+            variant="compact"
             title="Couldn't load feature previews"
-            description="Station could not determine which previews this instance currently offers."
-            action={
-              <button type="button" onClick={() => previews.refetch()}>
-                Retry
-              </button>
-            }
+            description={describeStationFailure(previews.error).body}
+            retrying={previews.isFetching}
+            onRetry={() => void previews.refetch()}
           />
         ) : (previews.data ?? []).length === 0 ? (
           <Empty

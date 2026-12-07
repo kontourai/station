@@ -47,6 +47,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 });
 
 import { COORDINATOR_PRODUCT_NAME } from '../../../lib/productNames';
+import { describeStationFailure } from '../../../utils/stationFailure';
 import { FeaturePreviewsSection } from '../FeaturePreviewsSection';
 
 // archive#3313: the standalone /feature-previews view retired into this
@@ -86,11 +87,13 @@ describe('FeaturePreviewsSection', () => {
     state.query.error = new Error('store unavailable');
     rerender(<FeaturePreviewsSection />);
     expect(screen.getByText("Couldn't load feature previews")).toBeTruthy();
+    // What the shared translator can safely say, never a fixed guess, and the
+    // family's one ghost Retry rather than a bare button.
     expect(
-      screen.getByText(
-        'Station could not determine which previews this instance currently offers.',
-      ),
+      screen.getByText(describeStationFailure(state.query.error).body),
     ).toBeTruthy();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.classList.contains('button--ghost')).toBe(true);
   });
 
   test('renders a server-backed toggle for a runtime-offered preview, inside the settings section shell', () => {

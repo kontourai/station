@@ -20,7 +20,7 @@ import {
  * ran. `unknown`: nothing proves it either way (a plain 403 or 404 may be a
  * proxy's), so it is checked, never simply retried.
  */
-export function runNowFailure(
+function runNowFailure(
   error: unknown,
 ):
   | { kind: 'ran-failed'; runId?: string }

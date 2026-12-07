@@ -337,14 +337,14 @@ export const RUN_REQUEST_KEY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
  * refused rather than started again: after the window the first run may have
  * happened, so a fresh run under that key would be a guess. Then it is dropped.
  */
-export const RUN_REQUEST_KEY_EXPIRED_MS = 2 * RUN_REQUEST_KEY_RETENTION_MS;
+const RUN_REQUEST_KEY_EXPIRED_MS = 2 * RUN_REQUEST_KEY_RETENTION_MS;
 
 /**
  * The fingerprint of a key an earlier version stored inside the job's own
  * data. What it was asked cannot be rebuilt, so it matches any request under
  * that key and answers the job it created.
  */
-export const LEGACY_REQUEST_FINGERPRINT = 'legacy';
+const LEGACY_REQUEST_FINGERPRINT = 'legacy';
 
 export type SchedulerClaimOutcome =
   | { kind: 'claimed'; receipt: SchedulerDispatchReceipt }
