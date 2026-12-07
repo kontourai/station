@@ -83,8 +83,8 @@ test.each([
       );
     });
     try {
-      // @ts-expect-error The report is a Node ESM tool, consumed directly without a TS declaration.
       const { collectPassiveSignals } = await import(
+        // @ts-expect-error The report is a Node ESM tool, consumed directly without a TS declaration.
         '../../passive-signals.mjs'
       );
       const report = await collectPassiveSignals();
