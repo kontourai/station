@@ -1,10 +1,10 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { homedir, platform, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import type { CliAuthState, CliCommandResult } from './cli-auth.js';
-import { readKeychainSignIn } from './macos-keychain.js';
 
 type ClaudeCredentials = {
   claudeAiOauth?: {
@@ -27,6 +27,35 @@ export function hasOAuthCredential(value: unknown): boolean {
         typeof oauth.refreshToken === 'string' &&
         oauth.refreshToken.length > 0))
   );
+}
+
+/** Reads the selected engine login and returns only its sign-in state. */
+export function readKeychainSignIn(
+  service: string,
+  account: string,
+  hasCredential: (value: unknown) => boolean,
+): Promise<CliAuthState | undefined> {
+  return new Promise((complete) => {
+    execFile(
+      '/usr/bin/security',
+      ['find-generic-password', '-a', account, '-w', '-s', service],
+      { timeout: 5000, maxBuffer: 65536, encoding: 'utf8', windowsHide: true },
+      (error, stdout) => {
+        if (error) {
+          // security returns errSecItemNotFound (-25300) as exit 44.
+          complete(error.code === 44 && !error.killed ? undefined : 'unknown');
+          return;
+        }
+        try {
+          complete(
+            hasCredential(JSON.parse(stdout)) ? 'authenticated' : 'unknown',
+          );
+        } catch {
+          complete('unknown');
+        }
+      },
+    );
+  });
 }
 
 async function secureAuthState(

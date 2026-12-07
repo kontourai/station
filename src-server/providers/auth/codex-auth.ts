@@ -3,8 +3,8 @@ import { readFile, realpath } from 'node:fs/promises';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import { readKeychainSignIn } from './claude-auth.js';
 import type { CliAuthState } from './cli-auth.js';
-import { readKeychainSignIn } from './macos-keychain.js';
 
 type CodexCredentials = {
   tokens?: {
