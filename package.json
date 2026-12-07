@@ -502,7 +502,7 @@
     "better-call": "1.4.4",
     "esbuild": "^0.28.2",
     "fallow": "^3.48.0",
-    "glob": "^14.0.7",
+    "glob": "^14.0.8",
     "js-tiktoken": "1.0.21",
     "jsdom": "^31.0.1",
     "node-datachannel": "0.33.6",
