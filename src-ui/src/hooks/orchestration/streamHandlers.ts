@@ -117,6 +117,7 @@ export function handleTextDeltaEvent(
       streamingMessage.contentParts,
       'text',
       event.delta,
+      event.itemId,
     ),
   };
 
@@ -156,6 +157,7 @@ export function handleReasoningDeltaEvent(
       streamingMessage.contentParts,
       'reasoning',
       event.delta,
+      event.itemId,
     ),
   };
 
