@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { regionLabel } from '../../regions/region-model';
@@ -101,6 +102,10 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 
   const docked = !fullscreen && !isMobile;
   const canMaximize = (docked || isMobile) && chrome.canMaximize;
+  const maximizeFolded = width <= 480;
+  const compactStatus = width <= 400;
+  const compactChanges = !isMobile && width <= 560;
+  const showChats = isMobile || width > 270;
   const MaximizeGlyph = chrome.isDockMaximized ? RestoreGlyph : ExpandGlyph;
   const maximizeLabel = chrome.isDockMaximized ? 'Restore size' : 'Maximize';
   const changeLabel = changes
@@ -118,7 +123,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           onSelect: props.onSwitchChat,
         },
       ];
-  if (canMaximize && width <= 480)
+  if (canMaximize && maximizeFolded)
     folded.push({
       key: 'maximize',
       label: maximizeLabel,
@@ -216,7 +221,10 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     header,
     slots,
     docked,
-    canMaximize,
+    showMaximize: canMaximize && !maximizeFolded,
+    showChats,
+    compactStatus,
+    compactChanges,
     MaximizeGlyph,
     maximizeLabel,
     changeLabel,
@@ -227,31 +235,35 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const model = useChatHeaderModel(props);
+  const coarse = useCoarsePointer();
   const { isMobile, chrome, changes, details } = props;
   const header = (
     <div
       ref={model.header}
       className="chat-workspace-header"
       data-mobile={isMobile || undefined}
+      data-touch={isMobile || coarse || undefined}
       data-surface="chat-header"
       data-testid={isMobile ? 'chat-dock-mobile-header' : undefined}
       onPointerDown={isMobile ? chrome.onHeaderDragPointerDown : undefined}
       onClickCapture={isMobile ? chrome.onHeaderDragClickCapture : undefined}
       data-dock-drag-surface=""
     >
-      <button
-        type="button"
-        className="chat-workspace-header__chats"
-        aria-label={isMobile ? 'Back to Chats' : 'Chats'}
-        aria-expanded={isMobile ? undefined : props.switcherOpen}
-        aria-controls={
-          isMobile || !props.switcherOpen ? undefined : props.switcherId
-        }
-        data-reveal-chat=""
-        onClick={isMobile ? props.onBack : props.onSwitchChat}
-      >
-        {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-      </button>
+      {model.showChats && (
+        <button
+          type="button"
+          className="chat-workspace-header__chats"
+          aria-label={isMobile ? 'Back to Chats' : 'Chats'}
+          aria-expanded={isMobile ? undefined : props.switcherOpen}
+          aria-controls={
+            isMobile || !props.switcherOpen ? undefined : props.switcherId
+          }
+          data-reveal-chat=""
+          onClick={isMobile ? props.onBack : props.onSwitchChat}
+        >
+          {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+        </button>
+      )}
       <div className="chat-workspace-header__title-zone">
         {isMobile ? (
           <div className="chat-workspace-header__title">
@@ -279,6 +291,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             ref={details.trigger}
             type="button"
             className="chat-workspace-header__status"
+            data-compact={model.compactStatus || undefined}
             data-tone={details.status?.tone}
             aria-label={
               details.status ? `Details: ${details.status.text}` : 'Details'
@@ -294,9 +307,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               className="chat-workspace-header__status-dot"
               aria-hidden="true"
             />
-            <span className="chat-workspace-header__status-label">
-              {details.status?.word ?? 'Details'}
-            </span>
+            {!model.compactStatus && (
+              <span>{details.status?.word ?? 'Details'}</span>
+            )}
           </button>
         )}
       </div>
@@ -311,14 +324,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             onClick={changes.onOpen}
           >
             <DiffGlyph />
-            <span className="chat-workspace-header__files">
-              {model.changeLabel}
+            <span>
+              {model.compactChanges ? changes.count : model.changeLabel}
             </span>
-            {!isMobile && (
-              <span className="chat-workspace-header__count">
-                {changes.count}
-              </span>
-            )}
           </button>
         )}
         <ActionOverflowMenu
@@ -329,7 +337,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
           showIndicators
           triggerClassName="chat-workspace-header__more"
         />
-        {model.canMaximize && (
+        {model.showMaximize && (
           <button
             type="button"
             className="chat-workspace-header__maximize"

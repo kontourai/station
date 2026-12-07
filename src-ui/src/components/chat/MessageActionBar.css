@@ -19,19 +19,7 @@
   color: inherit;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .message-row:not([data-message-mobile]):not(:hover):not(:focus-within)
-    .message-action-bar {
-    opacity: 0;
-  }
-}
-
-@media (pointer: coarse) {
-  .message-action-bar {
-    --message-action-hit: 44px;
-  }
-}
-
-.message-row[data-message-mobile] .message-action-bar {
+.message-action-bar[data-coarse],
+.message-row[data-message-mobile="true"] .message-action-bar {
   --message-action-hit: 44px;
 }

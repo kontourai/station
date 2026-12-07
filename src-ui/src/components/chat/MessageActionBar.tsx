@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { BranchGlyph, CopyGlyph, RefreshGlyph } from '../icons/Glyph';
 import './MessageActionBar.css';
 
@@ -13,8 +14,13 @@ export function MessageActionBar({
   fork?: () => void;
   children?: ReactNode;
 }) {
+  const coarse = useCoarsePointer();
   return (
-    <fieldset className="message-action-bar" aria-label="Message actions">
+    <fieldset
+      className="message-action-bar"
+      aria-label="Message actions"
+      data-coarse={coarse || undefined}
+    >
       {copy && (
         <button
           type="button"

@@ -1898,6 +1898,12 @@
     pointer-events: none;
   }
 
+  .message-row[data-message-mobile="false"]:not(:hover):not(:focus-within)
+    .message-action-bar:not([data-coarse]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .turn-footer__actions .message__rating {
     min-height: 0;
   }
