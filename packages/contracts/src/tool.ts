@@ -1016,6 +1016,8 @@ export interface AgentConnectionView extends ConnectionConfig {
   id: EngineConnectionId;
   kind: 'agent';
   config: ConnectionConfig['config'] & {
+    engineId?: unknown;
+    executionClass?: unknown;
     /** Saved environment variable names, including empty-string masks. */
     envConfigured?: string[];
   };
