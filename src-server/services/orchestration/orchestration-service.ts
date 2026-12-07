@@ -18293,6 +18293,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
     },
   ): boolean {
     const store = this.options.eventStore;
@@ -18302,37 +18303,35 @@ export class OrchestrationService {
         facts?.delegatedChild ||
         attestedAncestorSessionIds.length > 0,
     );
+    const blockedByAncestor = this.hasNonInteractiveAttestedAncestor(
+      attestedAncestorSessionIds,
+    );
 
     if (options?.dispatchOrigin !== undefined) {
       if (options.dispatchOrigin === 'interactive') {
-        return true;
+        return !blockedByAncestor;
       }
       if (options.dispatchOrigin === 'delegation') {
-        return (
-          isAttestedDelegation &&
-          !this.hasNonInteractiveAttestedAncestor(attestedAncestorSessionIds)
-        );
+        return isAttestedDelegation && !blockedByAncestor;
       }
       return false;
     }
 
-    if (!facts) return true;
+    if (!facts) return false;
     const prior = facts.priorOrigin();
     if (prior === 'automation' || prior === 'task-dispatch') {
       return false;
     }
     if (prior === 'interactive') {
-      return true;
+      return !blockedByAncestor;
     }
     if (prior === 'delegation' || isAttestedDelegation) {
-      return (
-        isAttestedDelegation &&
-        !this.hasNonInteractiveAttestedAncestor(attestedAncestorSessionIds)
-      );
+      return isAttestedDelegation && !blockedByAncestor;
     }
-    // `unknown` (e.g., interactive session before its first turn is recorded):
-    // allow only non-Task-bound sessions.
-    return !facts.taskBound;
+    // `unknown` is rejected for execution/tool checks (fail closed); only the
+    // read-only banner posture query may display an armed grant before the
+    // first turn is sent on a non-Task-bound session.
+    return options?.allowPreFirstTurnDisplay === true && !facts.taskBound;
   }
 
   autopilotGrantsFor(
@@ -18345,6 +18344,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
     },
   ): readonly AutopilotGrant[] {
     if (!this.autopilotGrantResolver || !threadId) return [];
@@ -18383,6 +18383,7 @@ export class OrchestrationService {
         readonly parentSessionId?: string;
       };
       dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
     },
   ): AutopilotGrant | undefined {
     return this.autopilotGrantsFor(threadId, options)[0];
@@ -18404,7 +18405,9 @@ export class OrchestrationService {
   }
 
   autopilotPosture(threadId: string): AutopilotPosture {
-    return autopilotPostureForGrant(this.autopilotGrantFor(threadId));
+    return autopilotPostureForGrant(
+      this.autopilotGrantFor(threadId, { allowPreFirstTurnDisplay: true }),
+    );
   }
 
   delegationGrantPosture(threadId: string) {

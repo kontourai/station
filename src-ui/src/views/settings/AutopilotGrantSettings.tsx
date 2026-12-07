@@ -352,13 +352,15 @@ function AutopilotControls({
           </Button>
         </section>
       ))}
-      {!previewEnabled && activeGrants.length > 0 && (
-        <Button
-          disabled={mutate.isPending}
-          onClick={() => mutate.mutate({ kind: 'revoke-all' })}
-        >
-          Stop all autopilot
-        </Button>
+      {activeGrants.length > 0 && (
+        <div>
+          <Button
+            disabled={mutate.isPending}
+            onClick={() => mutate.mutate({ kind: 'revoke-all' })}
+          >
+            Stop all autopilot
+          </Button>
+        </div>
       )}
       {previewEnabled && grants.isSuccess && !grants.data?.managedBlocked && (
         <form
@@ -408,14 +410,6 @@ function AutopilotControls({
           ) : (
             <Button type="submit" disabled={mutate.isPending}>
               Start autopilot for all chats
-            </Button>
-          )}
-          {activeGrants.length > 0 && (
-            <Button
-              disabled={mutate.isPending}
-              onClick={() => mutate.mutate({ kind: 'revoke-all' })}
-            >
-              Stop all autopilot
             </Button>
           )}
         </form>
