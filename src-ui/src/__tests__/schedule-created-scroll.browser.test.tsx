@@ -91,7 +91,7 @@ for (const order of ['before-close', 'same-tick', 'after-close']) {
           const row = document
             .getElementById('row-made')!
             .getBoundingClientRect();
-          return row.top >= 0 && row.bottom <= innerHeight;
+          return row.top >= 0 && row.bottom <= innerHeight + 1;
         },
         undefined,
         { timeout: 4000 },
@@ -120,8 +120,9 @@ for (const order of ['before-close', 'same-tick', 'after-close']) {
         };
       });
       expect(settled.top, JSON.stringify(settled)).toBeGreaterThanOrEqual(0);
+      // Flush with the bottom edge, give or take a sub-pixel border.
       expect(settled.bottom, JSON.stringify(settled)).toBeLessThanOrEqual(
-        settled.innerHeight,
+        settled.innerHeight + 1,
       );
       expect(settled.scrolled).toBeGreaterThan(0);
       expect(settled.focused).toBe('BUTTON:New automation');
