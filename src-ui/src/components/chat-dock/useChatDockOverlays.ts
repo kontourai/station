@@ -53,6 +53,7 @@ export function useChatDockOverlays({
   setDeviceSetting,
   setShowNewChatModalState,
   hasConversationIntent,
+  transcriptChatLink,
   onReaderIntent,
   hostSessionRef,
   workingParentPending = false,
@@ -63,6 +64,7 @@ export function useChatDockOverlays({
   setDeviceSetting: DeviceSettingsActions['setDeviceSetting'];
   setShowNewChatModalState: (open: boolean) => void;
   hasConversationIntent: boolean;
+  transcriptChatLink?: boolean;
   onReaderIntent: () => void;
   hostSessionRef?: RefObject<WorkingParent | null>;
   /**
@@ -89,6 +91,14 @@ export function useChatDockOverlays({
     SurfaceIntentRecord & { workingSessionId?: string }
   >();
   const consumeIntent = regionModel?.consumeSurfaceIntent;
+  const wasTranscriptChatLink = useRef(false);
+  useEffect(() => {
+    if (wasTranscriptChatLink.current && !transcriptChatLink) {
+      setImportedSessionId(null);
+      setReaderSurfaceIntent(undefined);
+    }
+    wasTranscriptChatLink.current = Boolean(transcriptChatLink);
+  }, [transcriptChatLink]);
   useEffect(() => {
     if (!incoming?.session) return;
     const opensChild = Boolean(

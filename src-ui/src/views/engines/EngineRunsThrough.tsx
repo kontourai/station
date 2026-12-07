@@ -10,6 +10,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { StatusChip } from '../../components/StatusChip';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   deriveConnectionHealth,
@@ -63,8 +64,9 @@ export function EngineRunsThrough({
     typeof connection.config.proxyConnectionId === 'string'
       ? connection.config.proxyConnectionId
       : '';
+  const hasSavedEnv = Boolean(connection.config.envConfigured?.length);
   const custom =
-    !selected && Boolean(connection.config.env || connection.config.configHome);
+    !selected && Boolean(hasSavedEnv || connection.config.configHome);
   const candidates = (providers as ProviderConnection[]).filter(
     (item) => item.enabled && item.type === 'openai-compat',
   );
@@ -84,13 +86,12 @@ export function EngineRunsThrough({
 
   function chooseProvider(value: string) {
     if (value === 'custom') return;
-    const config = { ...connection.config };
-    delete config.env;
-    delete config.configHome;
-    delete config.proxyConnectionId;
-    delete config.defaultModel;
-    if (value) config.proxyConnectionId = value;
-    onChange(config);
+    onChange({
+      proxyConnectionId: value || undefined,
+      envConfigured: undefined,
+      configHome: undefined,
+      defaultModel: undefined,
+    });
   }
 
   return (
@@ -181,6 +182,23 @@ export function EngineRunsThrough({
           {proxy
             ? `Uses the address and key saved for ${proxy.name}. Tools still run on this Station.`
             : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
+        </p>
+      )}
+      {envNames.length > 0 && (
+        <ul
+          aria-label="Engine environment variables"
+          className="engine-runs-through__note"
+        >
+          {envNames.map((name) => (
+            <li key={name}>
+              <code>{name}</code> <StatusChip>Set</StatusChip>
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasSavedEnv && selected && (
+        <p className="engine-runs-through__note">
+          Changing providers clears this engine's saved environment variables.
         </p>
       )}
       {/* Whatever Provider and Account are set to, a change here reaches every

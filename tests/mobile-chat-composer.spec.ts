@@ -2,12 +2,16 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationAgentSchedule } from '@kontourai/station-contracts/agent-schedule';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
-import type { TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
+import type {
+  OrchestrationSessionDetail,
+  TurnDeliveryInspection,
+} from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -5404,6 +5408,132 @@ for (const destination of ['inbox', 'another chat'] as const) {
     }
   });
 }
+
+test('mobile chat link Back restores the source message and draft', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      if (this.classList.contains('chat-dock__conversation-surface')) {
+        const initialLeft = this.getBoundingClientRect().left;
+        performance.mark('linked-reader-transition');
+        void animation.finished.then(
+          () =>
+            performance.mark('linked-reader-transition-complete', {
+              detail: initialLeft - this.getBoundingClientRect().left,
+            }),
+          () => {},
+        );
+      }
+      return animation;
+    };
+  });
+  const displacement = () =>
+    page.evaluate(() => {
+      const entry = performance
+        .getEntriesByName('linked-reader-transition-complete')
+        .at(-1);
+      return entry instanceof PerformanceMark ? entry.detail : null;
+    });
+  await seedMobileTaskSwitcher(page);
+  await installMockOrchestrationSse(page, { generalEvents: true });
+  for (const id of ['conv-running', 'conv-review']) {
+    const turns = buildLongSessionTurns({
+      threadId: id,
+      provider: 'codex',
+      turnCount: 8,
+      replyText: (index) =>
+        id === 'conv-running' && index === 5
+          ? '[Open review chat](/activity?session=conv-review)'
+          : `${id} answer ${index}. ${'More transcript text. '.repeat(18)}`,
+    });
+    await mockRuntimeConversation(page, {
+      id,
+      agentSlug: 'station',
+      title: 'Station Chat',
+      provider: 'codex',
+      model: 'model-selected',
+      projectSlug: 'default',
+      canContinue: true,
+      turns: () => turns,
+    });
+    await page.route(
+      `**/api/orchestration/sessions/${id}/event-window?*`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? createLongSessionEventWindowHandler({
+              threadId: id,
+              provider: 'codex',
+              availableTurns: () => turns,
+            })(route)
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(`**/api/orchestration/sessions/${id}`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                session: {
+                  threadId: id,
+                  provider: 'codex',
+                  model: 'model-selected',
+                  assignedAgentSlug: agentId('station'),
+                  projectSlug: 'default',
+                  status: 'ready',
+                  controlMode: 'station-owned',
+                  answerability: { answerable: true },
+                  isLoaded: true,
+                  isPersisted: true,
+                  updatedAt: '2026-07-19T10:05:00Z',
+                  createdAt: '2026-07-19T10:00:00Z',
+                  eventCount: turns.flat().length,
+                } satisfies OrchestrationSessionDetail['session'],
+                events: turns.flat(),
+              },
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+    );
+  }
+
+  await page.goto('/?dock=open&maximize=true&chat=conv-running');
+  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  await composer.fill('Draft in the originating chat');
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
+  const link = transcript.getByRole('link', { name: 'Open review chat' });
+  await link.scrollIntoViewIfNeeded();
+  await expect(link).toBeInViewport();
+  const offset = (await link.boundingBox())!.y;
+  await link.click();
+  await expect(transcript.getByText(/^conv-review answer 7/)).toBeInViewport();
+  await expect.poll(displacement).toBeGreaterThan(1);
+
+  await page.goBack();
+  await expect.poll(displacement).toBeLessThan(-1);
+  await expect(composer).toHaveValue('Draft in the originating chat');
+  await expect(link).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const position = await link.boundingBox();
+      return position ? Math.abs(position.y - offset) : Infinity;
+    })
+    .toBeLessThanOrEqual(24);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => performance.clearMarks('linked-reader-transition'));
+  await page.goForward();
+  await expect(transcript.getByText(/^conv-review answer 7/)).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => performance.getEntriesByName('linked-reader-transition').length,
+    ),
+  ).toBe(0);
+});
 
 for (const history of [
   'newest window',

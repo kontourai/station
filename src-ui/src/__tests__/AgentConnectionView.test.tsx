@@ -3056,9 +3056,14 @@ describe('AgentConnectionView', () => {
       },
     );
 
-    test('Models is visible and the default model saves without opening Advanced', async () => {
+    test('the default model saves with the existing environment names and launch settings', async () => {
+      const config = {
+        envConfigured: ['DEMO_TOKEN', 'EMPTY_MASK'],
+        configHome: '/fixture-config',
+      };
       connectionQueryData = {
         ...DEFAULT_AGENT_CONNECTIONS[0],
+        config,
         runtimeCatalog: {
           source: 'live',
           models: [{ id: 'm1', name: 'Model One', originalId: 'm1' }],
@@ -3076,7 +3081,7 @@ describe('AgentConnectionView', () => {
       expect(await within(models).findByText('Saved')).toBeTruthy();
       expect(save).toHaveBeenCalledExactlyOnceWith({
         connection: expect.objectContaining({
-          config: expect.objectContaining({ defaultModel: 'm1' }),
+          config: { ...config, defaultModel: 'm1' },
         }),
         isNew: false,
       });
@@ -4426,7 +4431,10 @@ test('the warning about existing chats stays in view on a saved proxy and when o
     capabilities: ['agent-runtime'],
     status: 'ready',
     prerequisites: [],
-    config: { proxyConnectionId: 'proxy-home' },
+    config: {
+      proxyConnectionId: 'proxy-home',
+      envConfigured: ['DEMO_TOKEN'],
+    },
   };
   await render(
     <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
@@ -4440,12 +4448,18 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   ).toBeTruthy();
   expect(within(panel).getByText(warning)).toBeTruthy();
   expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
-  // Proxy to proxy: the warning remains after the select commits.
+  expect(
+    within(panel).getByText(
+      "Changing providers clears this engine's saved environment variables.",
+    ),
+  ).toBeTruthy();
   fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-work' },
   });
   expect(within(panel).getByText(warning)).toBeTruthy();
   expect(await within(panel).findByText('Saved')).toBeTruthy();
+  const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
+  expect(sent.connection.config).toEqual({ proxyConnectionId: 'proxy-work' });
   modelConnections = [];
 });
 

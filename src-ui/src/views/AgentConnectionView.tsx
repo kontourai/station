@@ -84,6 +84,7 @@ import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
 import type { AgentSummary, NavigationView } from '../types';
+import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { connectionEngineId } from '../utils/execution';
 import { formatBytes } from '../utils/formatBytes';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -365,25 +366,19 @@ export function AgentConnectionView({
     setCommit(null);
     setRouteRefusedId(null);
     try {
-      const next = { ...form, ...patch };
       if (form.type === 'acp' && selectedAcpConnection?.source !== 'plugin') {
         const updates =
           patch.name !== undefined
             ? { name: patch.name }
-            : { config: { defaultModel: next.config.defaultModel ?? '' } };
-        const updated = await updateAcp.mutateAsync({ id, updates });
-        queryClient.setQueryData<AgentConnectionViewData | null>(
-          ['connections', id],
-          (record) =>
-            record && {
-              ...record,
-              ...patch,
-              name: updated?.name ?? next.name,
-            },
-        );
+            : { config: { defaultModel: patch.config?.defaultModel ?? '' } };
+        await updateAcp.mutateAsync({ id, updates });
       } else {
         const saved = await save.mutateAsync({
-          connection: next,
+          connection: {
+            ...form,
+            name: patch.name ?? form.name,
+            config: { ...engineSettingsForSave(form.config), ...patch.config },
+          },
           isNew: false,
         });
         queryClient.setQueryData(['connections', id], saved);
@@ -833,7 +828,7 @@ export function AgentConnectionView({
                 disabled={controlsDisabled}
                 onModelChange={(defaultModel) =>
                   void saveField('models', {
-                    config: { ...form.config, defaultModel },
+                    config: { defaultModel },
                   })
                 }
                 feedback={commitFeedback('models')}
@@ -899,7 +894,7 @@ export function AgentConnectionView({
                         disabled={controlsDisabled}
                         onChange={(provideSkills) =>
                           void saveField('advanced', {
-                            config: { ...form.config, provideSkills },
+                            config: { provideSkills },
                           })
                         }
                       />
@@ -924,7 +919,7 @@ export function AgentConnectionView({
                           disabled={controlsDisabled}
                           onToggle={(useAppHome) =>
                             void saveField('advanced', {
-                              config: { ...form.config, useAppHome },
+                              config: { useAppHome },
                             })
                           }
                         />
@@ -1148,11 +1143,12 @@ function AppHomeProfileField({
   disabled: boolean;
   connectionId: string;
   engineLabel: string;
-  config: Record<string, unknown>;
+  config: AgentConnectionViewData['config'];
   onToggle: (value: boolean) => void;
 }) {
   const useAppHome = appHomeActive(config);
   const hasConfiguredHome = !!sanitizeConnectionConfigHome(config.configHome);
+  const hasSavedEnv = Boolean(config.envConfigured?.length);
   const [includeCredentials, setIncludeCredentials] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   // Read-only status peek (docs/design/agent-engine-unification.md §6.1) —
@@ -1170,7 +1166,7 @@ function AppHomeProfileField({
         <Checkbox
           id={`${connectionId}-use-app-home`}
           checked={useAppHome}
-          disabled={hasConfiguredHome || disabled}
+          disabled={hasConfiguredHome || hasSavedEnv || disabled}
           onChange={onToggle}
         >
           Run sessions in a Station-managed app home
@@ -1178,6 +1174,10 @@ function AppHomeProfileField({
         {hasConfiguredHome ? (
           <p className="editor-help">
             A custom home is configured for this Engine connection.
+          </p>
+        ) : hasSavedEnv ? (
+          <p className="editor-help">
+            Changing the app home requires re-entering saved environment values.
           </p>
         ) : (
           <p className="editor-help">

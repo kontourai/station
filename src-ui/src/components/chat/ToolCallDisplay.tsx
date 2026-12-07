@@ -1,3 +1,4 @@
+import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -1158,6 +1159,12 @@ function ToolCallDetails({
    * shown here rather than as a collapsed line that would read as live. */
   lastProgress?: string;
 }) {
+  const mcpRef = parseMcpToolRef(
+    toolName.replace(/^mcp__([^/]+?)__(?=[^/]+$)/, '$1/'),
+  );
+  const detailServer = server || mcpRef?.serverId;
+  const detailTool =
+    mcpRef && mcpRef.serverId === detailServer ? mcpRef.toolName : toolName;
   const [showFullResult, setShowFullResult] = useState(false);
   // A shell-style `command` argument renders as its own readable, wrapped
   // monospace block instead of going through the generic JSON dump — inside
@@ -1360,15 +1367,16 @@ function ToolCallDetails({
         <span>
           <strong>ID:</strong> <code>{id}</code>
         </span>
-        {server && (
+        {detailServer && (
           <span>
-            <strong>Server:</strong> <code>{server}</code>
+            <strong>Server:</strong>{' '}
+            <code dir="ltr">{isolateRightToLeft(detailServer, 0)}</code>
           </span>
         )}
-        {toolName && (
+        {detailTool && (
           <span>
             <strong>Tool:</strong>{' '}
-            <code dir="ltr">{isolateRightToLeft(toolName, 0)}</code>
+            <code dir="ltr">{isolateRightToLeft(detailTool, 0)}</code>
           </span>
         )}
         {originalName && originalName !== `${server}_${toolName}` && (

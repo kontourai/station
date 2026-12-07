@@ -4,6 +4,7 @@ import {
   useUpdateACPConnectionMutation,
 } from '@kontourai/station-sdk';
 import { useRef, useState } from 'react';
+import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { useACPConnections } from './useACPConnections';
 
 type EngineSwitchTarget =
@@ -38,7 +39,11 @@ export function useSetEngineEnabled() {
 
         try {
           return await save.mutateAsync({
-            connection: { ...connection, enabled },
+            connection: {
+              ...connection,
+              enabled,
+              config: engineSettingsForSave(connection.config),
+            },
             isNew: false,
           });
         } catch (error) {
