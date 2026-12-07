@@ -576,8 +576,9 @@ own release and real-device evidence.
 ## Desktop window chrome
 
 Windows draws the caption in Station's toolbar or the open right dock header.
-The main window and pop-outs retain native resize borders and a shadow. A
-transparent Win32 hit target over Maximize gives Windows 11 the native Snap
+The main window and pop-outs retain native resize borders and a shadow. The main
+window has a 440 logical-pixel minimum width to fit the toolbar and caption.
+A transparent Win32 hit target over Maximize gives Windows 11 the native Snap
 Layouts hover target. Window Close follows Tauri's normal close request.
 Windows and Linux have no application menu bar. Linux keeps its native window
 frame and macOS keeps its overlay title bar and application menu.

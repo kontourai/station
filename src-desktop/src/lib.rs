@@ -15125,6 +15125,10 @@ pub fn run() {
         for window in &mut context.config_mut().app.windows {
             window.decorations = false;
             window.shadow = true;
+            if window.label == "main" {
+                // Keep the narrow toolbar actions clear of the caption buttons.
+                window.min_width = Some(window.min_width.unwrap_or_default().max(440.0));
+            }
         }
         context
     };
