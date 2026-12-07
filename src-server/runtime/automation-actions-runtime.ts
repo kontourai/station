@@ -5,12 +5,20 @@ import {
   type AutomationActionsUnavailable,
   type AutomationRevocationCause,
   type AutomationRule,
+  type AutomationStepEngine,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
-import { PROVIDER_SESSION_START_FAILED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  type EngineId,
+  PROVIDER_SESSION_START_FAILED_CODE,
+} from '@kontourai/station-contracts/provider';
 import { deriveThreadView } from '@kontourai/station-contracts/task-review';
 import { SessionStartRefusedError } from '../providers/adapter-shape.js';
-import { STEP_ENGINE_UNSUPPORTED_CODE } from '../providers/stepped-automation.js';
+import {
+  STEP_ENGINE_UNSUPPORTED_CODE,
+  SteppedEngineRefusedError,
+  type SteppedModelProvider,
+} from '../providers/stepped-automation.js';
 import {
   automationAmendmentMessage,
   automationIntentMessage,
@@ -28,7 +36,10 @@ import type {
 } from '../services/automation/automation-ledger.js';
 import { boundedText } from '../services/automation/automation-operator.js';
 import type { AutomationStore } from '../services/automation/automation-store.js';
-import type { SteppedEngineCheck } from '../services/automation/stepped-engine.js';
+import {
+  type SteppedEngine,
+  sameStepEngine,
+} from '../services/automation/stepped-engine.js';
 import {
   AgentCatalogRefreshingError,
   UnsupportedModelOptionsError,
@@ -86,7 +97,7 @@ interface AutomationActionsOptions {
    * in steps, from the adapters' own declarations. Asked before a stepped
    * run starts; the rule routes and the proposal routes ask the same.
    */
-  steppedEngine: SteppedEngineCheck;
+  steppedEngine: SteppedEngine;
   ledger: () => AutomationLedger;
   existingLedger: () => AutomationLedger | undefined;
   taskGraph: Pick<
@@ -107,6 +118,8 @@ interface AutomationActionsOptions {
     | 'hasActiveTurn'
     | 'currentConversationSessionId'
     | 'sessionSteppedAutomationGround'
+    | 'sessionEngineProvider'
+    | 'configureSteppedModelProviders'
     | 'conversationArchiveBlocked'
   >;
   eventStore: Pick<
@@ -214,7 +227,7 @@ export function bindAutomationStepsPreview(
     id: 'automation-steps',
     label: 'Automation steps',
     description:
-      'Let a GitHub automation rule run in steps and wait for your answer between them. Works on engines that answer in text only and cannot act. Each step can spend provider credits.',
+      'Let a GitHub automation rule run in steps and wait for your answer between them. Its Agent answers in text and cannot use tools. Each step can spend provider credits.',
   });
 }
 
@@ -386,6 +399,13 @@ class AutomationActionsRuntime implements AutomationActions {
       // waits together are bounded by the ceiling instead.
       personWait: { ceilingMs: AUTOMATION_PERSON_WAIT_CEILING_MS },
     });
+    // #5869: the adapters that answer from a saved model provider learn
+    // from this runtime, and from nothing else, which provider a Session's
+    // stepped run is bound to.
+    options.orchestration.configureSteppedModelProviders(
+      (sessionId) => this.steppedModelProvider(sessionId),
+      (sessionId) => this.steppedRun(sessionId)?.stepEngine?.modelProviderId,
+    );
     if (!options.hosted) {
       try {
         const existing = options.existingLedger();
@@ -912,6 +932,12 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       throw new Error(STEP_SESSION_ENDED_MESSAGE);
     }
+    // One Session, one engine: the Agent is resolved again before any
+    // step's turn is placed, and must resolve to the engine the run recorded.
+    if (stepped && !(await this.stepEngineStill(intent))) {
+      this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
+      throw new Error(STEP_ENGINE_MESSAGE);
+    }
     this.arm(intent);
     const placed = intent;
     let result: SessionStartResult;
@@ -928,12 +954,7 @@ class AutomationActionsRuntime implements AutomationActions {
       // lineage moved between the check above and the handoff. Either way
       // the turn reached no other Session. A run already failed for another
       // reason keeps that reason.
-      if (
-        stepped &&
-        !this.options.orchestration.sessionSteppedAutomationGround(
-          input.threadId,
-        )
-      )
+      if (stepped && !this.stepEngineHolds(placed))
         this.failStep(placed, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
       else if (
         stepped &&
@@ -1274,7 +1295,12 @@ class AutomationActionsRuntime implements AutomationActions {
     intent: NativeAutomationIntent,
     projectSlug: string,
   ): Promise<
-    | { kind: 'options'; modelOptions?: { approvalMode: 'ask' | 'auto' } }
+    | {
+        kind: 'options';
+        modelOptions?: { approvalMode: 'ask' | 'auto' };
+        /** #5869: the engine a rule in steps starts on, recorded first. */
+        stepEngine?: AutomationStepEngine;
+      }
     | { kind: 'refused'; reason: string; message: string }
     | { kind: 'deferred' }
   > {
@@ -1289,7 +1315,7 @@ class AutomationActionsRuntime implements AutomationActions {
           message:
             'A rule that runs in steps states no approval mode: its engine never asks for approval.',
         };
-      const engine = await this.options.steppedEngine({
+      const engine = await this.options.steppedEngine.check({
         agentId: intent.action.agentId,
         projectId: intent.action.projectId,
       });
@@ -1302,7 +1328,7 @@ class AutomationActionsRuntime implements AutomationActions {
         };
       // These engines take no approval mode. The run starts as an unstepped
       // rule that leaves approval to its Agent does: with no model options.
-      return { kind: 'options' };
+      return { kind: 'options', stepEngine: engine.engine };
     }
     if (stated === 'connection-default') return { kind: 'options' };
     const modelOptions = { approvalMode: stated ?? ('ask' as const) };
@@ -1493,7 +1519,17 @@ class AutomationActionsRuntime implements AutomationActions {
         return;
       }
       const deadlineAt = Date.now() + intent.action.budget.maxWallRuntimeMs;
-      ledger.updateIntent(intent.intentId, { deadlineAt }, Date.now());
+      ledger.updateIntent(
+        intent.intentId,
+        {
+          deadlineAt,
+          // #5869: one Session, one engine. Recorded before the Session is
+          // reserved; every later step must resolve to it again, and the
+          // engine's adapter reads it to know what the Session answers from.
+          ...(start.stepEngine ? { stepEngine: start.stepEngine } : {}),
+        },
+        Date.now(),
+      );
       const controller = new AbortController();
       this.active.set(intent.intentId, controller);
       const outcome = await runWithUnattendedPrincipal(
@@ -1521,6 +1557,17 @@ class AutomationActionsRuntime implements AutomationActions {
             signal: controller.signal,
             ...(start.modelOptions
               ? { runtimeConfig: { modelOptions: start.modelOptions } }
+              : {}),
+            // #5869: an Agent on Station's own engine has its stepped run
+            // started on the adapter that answers from its saved model
+            // provider. No other dispatch sets this.
+            ...(start.stepEngine?.modelProviderId && start.stepEngine.modelId
+              ? {
+                  steppedAutomationStart: {
+                    provider: start.stepEngine.provider as EngineId,
+                    modelId: start.stepEngine.modelId,
+                  },
+                }
               : {}),
             monitor: {
               agentId: intent.action.agentId,
@@ -2099,6 +2146,85 @@ class AutomationActionsRuntime implements AutomationActions {
   }
 
   /**
+   * #5869: one Session, one engine. Whether the run's Session runs on an
+   * engine that still declares a ground for stepped rules, and that engine
+   * is the one the run recorded when it started: the same adapter, and the
+   * same saved model provider, still saved, turned on and unchanged. Reads
+   * no network and touches no provider.
+   */
+  private stepEngineHolds(intent: AutomationActionIntent): boolean {
+    if (
+      !intent.sessionId ||
+      !this.options.orchestration.sessionSteppedAutomationGround(
+        intent.sessionId,
+      )
+    )
+      return false;
+    return (
+      !!intent.stepEngine &&
+      this.options.orchestration.sessionEngineProvider(intent.sessionId) ===
+        intent.stepEngine.provider &&
+      this.options.steppedEngine.unchanged(intent.stepEngine)
+    );
+  }
+
+  /**
+   * #5869: before a later step is resumed or placed, the rule's Agent is
+   * resolved again, as at the start, and must resolve to the engine the run
+   * recorded. An Agent given another model provider, a provider edited or
+   * removed, or an engine that no longer qualifies ends the run.
+   */
+  private async stepEngineStill(
+    intent: AutomationActionIntent,
+  ): Promise<boolean> {
+    if (!this.stepEngineHolds(intent) || !nativeIntent(intent)) return false;
+    const now = await this.options.steppedEngine.check({
+      agentId: intent.action.agentId,
+      projectId: intent.action.projectId,
+    });
+    return (
+      now.supported === true && sameStepEngine(now.engine, intent.stepEngine)
+    );
+  }
+
+  /** The stepped run that owns `sessionId`, if one does. */
+  private steppedRun(sessionId: string): NativeAutomationIntent | undefined {
+    const intentId = this.sessionIntentId(sessionId);
+    const intent = intentId
+      ? this.options.existingLedger()?.readIntent(intentId)
+      : undefined;
+    return nativeIntent(intent) && automationSteps(intent) ? intent : undefined;
+  }
+
+  /**
+   * #5869: what a Session's engine adapter answers from, for an adapter
+   * that answers from a saved model provider. Undefined for a Session that
+   * is not a stepped run's. Throws when it is one and its provider is not
+   * the one the run started on.
+   */
+  async steppedModelProvider(
+    sessionId: string,
+  ): Promise<SteppedModelProvider | undefined> {
+    let intent: NativeAutomationIntent | undefined;
+    try {
+      intent = this.steppedRun(sessionId);
+    } catch {
+      throw new SteppedEngineRefusedError(
+        'the run that owns its Session could not be read',
+      );
+    }
+    if (!intent) return undefined;
+    if (!intent.stepEngine)
+      throw new SteppedEngineRefusedError(
+        'its run recorded no engine to answer from',
+      );
+    return this.options.steppedEngine.modelProvider(
+      intent.stepEngine,
+      intent.action.agentId,
+    );
+  }
+
+  /**
    * #5869: the checks every turn of a stepped run passes, when it is
    * accepted and again as it is handed to the provider: its Session is still
    * the conversation's current one, and the engine that Session runs on
@@ -2112,11 +2238,7 @@ class AutomationActionsRuntime implements AutomationActions {
       this.failStep(intent, STEP_MANDATE_REASON, STEP_MANDATE_MESSAGE);
       return `${STEP_MANDATE_MESSAGE} Nothing was sent.`;
     }
-    if (
-      !this.options.orchestration.sessionSteppedAutomationGround(
-        intent.sessionId,
-      )
-    ) {
+    if (!this.stepEngineHolds(intent)) {
       this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
       return `${STEP_ENGINE_MESSAGE} Nothing was sent.`;
     }
@@ -2521,13 +2643,10 @@ class AutomationActionsRuntime implements AutomationActions {
       });
       return;
     }
-    // The engine must still qualify. It is asked again when the step's
-    // turn is accepted and as it is handed to the provider.
-    if (
-      !this.options.orchestration.sessionSteppedAutomationGround(
-        intent.sessionId,
-      )
-    ) {
+    // The engine must still qualify and be the one the run started on. It
+    // is asked again when the step's turn is placed and accepted, and as it
+    // is handed to the provider.
+    if (!(await this.stepEngineStill(intent))) {
       await this.endWaiting(intent, {
         state: 'failed',
         reason: STEP_ENGINE_REASON,

@@ -409,7 +409,29 @@ export interface AutomationActionIntent {
    * never replayed.
    */
   slotReleasedAt?: string;
+  /**
+   * The engine a stepped run started on (#5869), written before its Session
+   * starts and never after. Every later step must resolve to the same
+   * engine, or the run fails `step_engine_unsupported`. It records what is
+   * needed to refuse a run whose engine changed and nothing about why the
+   * engine was admitted.
+   */
+  stepEngine?: AutomationStepEngine;
 }
+
+/** The engine a stepped run started on (#5869). */
+export type AutomationStepEngine = Readonly<{
+  /** The engine adapter the run's Session runs on. */
+  provider: string;
+  /**
+   * For an Agent on Station's own engine: the saved model provider the
+   * Session answers from, a digest of that provider as it was saved then,
+   * and the model resolved against it.
+   */
+  modelProviderId?: string;
+  modelProviderDigest?: string;
+  modelId?: string;
+}>;
 
 /** A person's recorded choice at one step's question (#5869). */
 export type AutomationStepAnswer = Readonly<{

@@ -298,7 +298,12 @@ type TaskDispatchOrchestration = Pick<
   OrchestrationService,
   'dispatch' | 'seedSessionRecord'
 > &
-  Partial<Pick<OrchestrationService, 'claimTaskDispatchBoundary'>>;
+  Partial<
+    Pick<
+      OrchestrationService,
+      'claimTaskDispatchBoundary' | 'getProviderAdapter'
+    >
+  >;
 
 interface TaskGraphServiceDeps {
   orchestrationService?: TaskDispatchOrchestration;
@@ -4865,6 +4870,30 @@ export class TaskGraphService {
             kind: 'refused' as const,
             reason: `Agent '${agentId}' runs on ${agentStart.provider}, not ${explicitProvider}`,
           };
+        // #5869: a stepped automation run, and only that, starts on the
+        // engine its admission resolved. The Agent resolved above as for any
+        // dispatch; only the engine, the model and the model options differ.
+        if (input.steppedAutomationStart) {
+          // Whatever asked, the engine must itself declare that it runs
+          // stepped rules from a saved model provider. Any other engine is
+          // refused here, before the reservation and any provider effect.
+          if (
+            !orchestrationService?.getProviderAdapter?.(
+              input.steppedAutomationStart.provider,
+            )?.metadata.steppedAutomation?.modelProviderTypes
+          )
+            return {
+              kind: 'refused' as const,
+              reason:
+                'A rule in steps starts only on an engine that declares it may run one. Nothing was started.',
+            };
+          const { modelOptions: _none, ...resolvedStart } = agentStart;
+          agentStart = {
+            ...resolvedStart,
+            provider: input.steppedAutomationStart.provider,
+            modelId: input.steppedAutomationStart.modelId,
+          };
+        }
         // #4507: a worktree-isolated Project runs every Session of a Task in
         // that Task's own worktree, provisioned here: inside the dispatch
         // deadline, before the reservation and any provider effect, so a

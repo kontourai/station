@@ -1266,7 +1266,7 @@ import {
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
 } from './runtime-route-support.js';
-import { composeSteppedEngineCheck } from './stepped-engine-composition.js';
+import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
   createTaskMemberAdmission,
@@ -8068,10 +8068,7 @@ export function configureRuntimeRoutes(
                 enabled: () => true,
                 disabled: () => false,
               }),
-            steppedEngine: composeSteppedEngineCheck(
-              context.orchestrationService,
-              context.projectService,
-            ),
+            steppedEngine: composeSteppedEngine(context).check,
             projectSlugForId: (projectId: string) =>
               context.projectService
                 .listProjects()
@@ -14506,10 +14503,7 @@ export function configureRuntimeRoutes(
               },
               actionsUnavailable: () => automationActions?.unavailable(),
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
-              steppedEngine: composeSteppedEngineCheck(
-                context.orchestrationService,
-                context.projectService,
-              ),
+              steppedEngine: composeSteppedEngine(context).check,
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
                 (await automationActions?.answerStep(input)) ?? {

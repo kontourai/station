@@ -134,6 +134,7 @@ const facts = {
   steppedEngine: {
     supported: true,
     ground: 'text-only',
+    engine: { provider: 'fixture-engine' },
   } as SteppedEngineAnswer,
 };
 
@@ -384,7 +385,11 @@ beforeEach(() => {
   facts.mayNotSend.clear();
   facts.onOperatorCheck = undefined;
   facts.stepsEnabled = false;
-  facts.steppedEngine = { supported: true, ground: 'text-only' };
+  facts.steppedEngine = {
+    supported: true,
+    ground: 'text-only',
+    engine: { provider: 'fixture-engine' },
+  };
   AGENTS.set('writer', WRITER);
 });
 
@@ -1770,7 +1775,11 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
         .status,
     ).toBe(200);
     // Confirming: the Agent moved to another engine since the proposal.
-    facts.steppedEngine = { supported: true, ground: 'text-only' };
+    facts.steppedEngine = {
+      supported: true,
+      ground: 'text-only',
+      engine: { provider: 'fixture-engine' },
+    };
     const proposed = await agent('bound', sessionId, 'POST', RULES, stepped);
     expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
     const before = configured().rules.length;

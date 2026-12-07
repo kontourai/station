@@ -9,6 +9,7 @@ import type {
   AutomationStep,
   AutomationStepAnswer,
   AutomationStepChoice,
+  AutomationStepEngine,
   AutomationStepWait,
   AutomationTaskMandate,
 } from '@kontourai/station-contracts/automation';
@@ -557,6 +558,7 @@ export function decodeAutomationActionIntent(
     throw new Error('Invalid Automation slot release');
   const slotReleasedAt =
     typeof value.slotReleasedAt === 'string' ? value.slotReleasedAt : undefined;
+  const stepEngine = decodeStepEngine(value.stepEngine);
   if (
     value.taskCreatedAt !== undefined &&
     (typeof value.taskCreatedAt !== 'string' ||
@@ -618,8 +620,44 @@ export function decodeAutomationActionIntent(
       ? { firstTurnId: value.firstTurnId }
       : {}),
     ...(slotReleasedAt ? { slotReleasedAt } : {}),
+    ...(stepEngine ? { stepEngine } : {}),
     ...progress,
   };
+}
+
+/** #5869: the engine a stepped run started on, or a damaged record. */
+function decodeStepEngine(value: unknown): AutomationStepEngine | undefined {
+  if (value === undefined) return undefined;
+  const keys = [
+    'provider',
+    'modelProviderId',
+    'modelProviderDigest',
+    'modelId',
+  ];
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).some((key) => !keys.includes(key))
+  )
+    throw new Error('Invalid Automation step engine');
+  const engine = value as Record<string, unknown>;
+  const short = (candidate: unknown) =>
+    typeof candidate === 'string' &&
+    candidate.length > 0 &&
+    candidate.length <= 512;
+  if (
+    !short(engine.provider) ||
+    keys
+      .slice(1)
+      .some((key) => engine[key] !== undefined && !short(engine[key]))
+  )
+    throw new Error('Invalid Automation step engine');
+  // A model provider is recorded whole or not at all.
+  const bound = keys.slice(1).filter((key) => engine[key] !== undefined);
+  if (bound.length !== 0 && bound.length !== 3)
+    throw new Error('Invalid Automation step engine');
+  return engine as AutomationStepEngine;
 }
 
 /**

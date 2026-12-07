@@ -116,7 +116,7 @@ import { createAgentActivitySessionReader } from './agent-activity-session-reade
 import { wireNotificationDelivery } from './notification-delivery-wiring.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
-import { composeSteppedEngineCheck } from './stepped-engine-composition.js';
+import { composeSteppedEngine } from './stepped-engine-composition.js';
 
 const WEB_PUSH_FALLBACK_SUBJECT = 'mailto:push@station.local';
 
@@ -841,10 +841,7 @@ export function configureRuntimeSupportServices(
                 context.orchestrationService,
               ),
             ),
-          steppedEngine: composeSteppedEngineCheck(
-            context.orchestrationService,
-            context.projectService,
-          ),
+          steppedEngine: composeSteppedEngine(context),
           ledger: () => automationLedger.get(),
           existingLedger: () => automationLedger.getExisting(),
           taskGraph: context.taskGraphService,

@@ -489,6 +489,14 @@ export function createAutomationRoutes(
     rule: z.infer<typeof STEPPED_DISPATCH_RULE>,
   ) => {
     if (!rule.action.steps?.length) return;
+    // First, because it is true whatever the engine: a person who states an
+    // approval mode on a rule in steps is told so, not told about the engine.
+    if (rule.action.approvalMode !== undefined)
+      throw new RouteRefusal(
+        400,
+        'A rule that runs in steps states no approval mode. Its steps run on an engine that answers in text and never asks for approval. Remove the approval mode, or remove the steps.',
+        'automation_step_approval_mode_stated',
+      );
     const answer = await deps.steppedEngine?.({
       agentId: rule.action.agentId,
       projectId: rule.action.projectId,

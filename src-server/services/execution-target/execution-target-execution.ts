@@ -844,6 +844,23 @@ export async function executeForegroundMessage(
     throw new Error('The conversation changed while this message was waiting.');
   if (!input.handoffIntent?.stagedHandoff)
     resolved = keepConversationProvider(resolved, binding);
+  // #5869: a turn bound to its own Session (`sameSessionOnly`, a stepped
+  // automation's) runs on the engine that Session started on. The Agent
+  // resolves to Station's own engine; its stepped runs start on the adapter
+  // that answers from its saved model provider, and stay there. Only an
+  // adapter that declares it serves such runs is kept, and only for an
+  // Agent bound to no engine connection. Whether the engine still
+  // qualifies is the run's own check, before this and at the handoff.
+  if (
+    context?.sameSessionOnly &&
+    binding?.provider &&
+    binding.provider !== resolved.provider &&
+    resolved.engine.kind === 'station' &&
+    !binding.connectionId &&
+    deps.getProviderAdapter(binding.provider)?.metadata.steppedAutomation
+      ?.modelProviderTypes
+  )
+    resolved = { ...resolved, provider: binding.provider };
   const initialContext = binding
     ? undefined
     : await deps.readInitialConversationContext(resolved.access, {

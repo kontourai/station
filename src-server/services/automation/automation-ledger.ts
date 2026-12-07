@@ -573,6 +573,7 @@ export interface AutomationLedger {
         | 'revocation'
         | 'personTakeoverAt'
         | 'firstTurnId'
+        | 'stepEngine'
       >
     >,
     now: number,
@@ -1439,6 +1440,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         | 'revocation'
         | 'personTakeoverAt'
         | 'firstTurnId'
+        | 'stepEngine'
       >
     >,
     now: number,
@@ -1460,6 +1462,24 @@ class SqliteAutomationLedger implements AutomationLedger {
       )
         throw new AutomationPolicyUnavailableError(
           'Automation step wait changes only through its own transitions',
+        );
+      // #5869: the engine a stepped run starts on is recorded before its
+      // Session exists and never changes once it does.
+      if (
+        update.stepEngine !== undefined &&
+        current.sessionId !== undefined &&
+        // Field by field: a stored record's keys are not in written order.
+        (
+          [
+            'provider',
+            'modelProviderId',
+            'modelProviderDigest',
+            'modelId',
+          ] as const
+        ).some((key) => update.stepEngine?.[key] !== current.stepEngine?.[key])
+      )
+        throw new AutomationPolicyUnavailableError(
+          'Automation step engine is written before the run has a Session',
         );
       const next = {
         ...current,

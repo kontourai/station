@@ -18,6 +18,7 @@
  * ledger, the answer route and the UI do not change.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { ILLMProvider } from './llm/model-provider-types.js';
 
 /**
  * The grounds on which an engine may run a stepped rule.
@@ -41,7 +42,42 @@ export const STEPPED_AUTOMATION_GROUND_LABELS: Readonly<
 /** What an adapter declares to run stepped rules. */
 export interface SteppedAutomationDeclaration {
   readonly ground: SteppedAutomationGround;
+  /**
+   * The saved model provider types (`ProviderConnectionConfig.type`) this
+   * adapter can answer from. An Agent that runs on Station's own engine with
+   * a model from a provider of one of these types has its stepped runs
+   * started on this adapter, bound to that saved provider
+   * ({@link SteppedModelProviderResolver}). Absent: the adapter runs a
+   * stepped rule only for an Agent bound to it directly.
+   */
+  readonly modelProviderTypes?: readonly string[];
 }
+
+/**
+ * What a stepped run's Session answers from: the saved model provider the
+ * run started on, and what of its Agent reaches the model. Nothing else of
+ * the Agent does: no tool, tool server, skill, memory or workspace access.
+ */
+export interface SteppedModelProvider {
+  /** The saved provider's own client, built by the provider factory. */
+  readonly llm: Pick<ILLMProvider, 'createStream' | 'healthCheck'>;
+  /** The model the run started on, already resolved against the provider. */
+  readonly modelId: string;
+  /** The Agent's own instructions, sent as the system message. */
+  readonly systemPrompt?: string;
+}
+
+/**
+ * Answers, for a Session, the saved model provider its stepped run is bound
+ * to. `undefined`: the Session is not a stepped run's, and the adapter
+ * behaves as it always has. Throws {@link SteppedEngineRefusedError} when
+ * the Session is a stepped run's and its provider is no longer the one the
+ * run started on (edited, turned off or removed). The only source is the
+ * run's own record; no caller of a start or a turn can name a provider.
+ */
+export type SteppedModelProviderResolver = (
+  threadId: string,
+) => Promise<SteppedModelProvider | undefined>;
 
 /** The reason a stepped run fails when its engine may not, or may no longer, run it. */
 export const STEP_ENGINE_UNSUPPORTED_CODE = 'step_engine_unsupported';
@@ -93,6 +129,22 @@ export function offersTools(tools: unknown): boolean {
 export function refuseTextOnlyViolation(violated: boolean, what: string): void {
   if (steppedTurn.getStore() === 'text-only' && violated)
     throw new SteppedEngineRefusedError(what);
+}
+
+/**
+ * A text-only adapter that can answer from a saved provider calls this for
+ * every turn, with the provider its Session is bound to. A stepped run's
+ * turn is answered only from that provider: with none, the turn is refused
+ * before any request, so a stepped run never reaches an address or an
+ * account a person did not save for it.
+ */
+export function refuseUnboundSteppedTurn(
+  bound: SteppedModelProvider | undefined,
+): void {
+  refuseTextOnlyViolation(
+    bound === undefined,
+    'its Session is not bound to a saved model provider',
+  );
 }
 
 /**

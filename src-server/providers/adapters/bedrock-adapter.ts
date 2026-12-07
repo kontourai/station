@@ -34,6 +34,9 @@ import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
 import {
   refuseTextOnlyViolation,
+  refuseUnboundSteppedTurn,
+  type SteppedModelProvider,
+  type SteppedModelProviderResolver,
   steppedRefusalCode,
 } from '../stepped-automation.js';
 import { bedrockReportedUsage } from './ai-sdk-reported-usage.js';
@@ -70,8 +73,13 @@ export class BedrockAdapter implements ProviderAdapterShape {
     // #5869: a turn is one model call made with a model, the messages and
     // an abort signal (`sendTurn` below). No tool, tool server or skill is
     // read from a start or a turn. The one other way a turn can be answered
-    // here, a `sendTurn` callback, is refused on a stepped run.
-    steppedAutomation: { ground: 'text-only' as const },
+    // here, a `sendTurn` callback, is refused on a stepped run. A stepped
+    // run's Session answers from the saved provider it is bound to
+    // (`configureSteppedModelProvider`), with that provider's credentials.
+    steppedAutomation: {
+      ground: 'text-only' as const,
+      modelProviderTypes: ['bedrock'] as const,
+    },
     displayName: 'Amazon Bedrock',
     description:
       'Built-in Station agent runtime backed by Amazon Bedrock. AWS credentials and Bedrock model access are required.',
@@ -104,6 +112,16 @@ export class BedrockAdapter implements ProviderAdapterShape {
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private llm?: BedrockLLMProvider;
   private modelCatalog?: Pick<BedrockModelCatalog, 'resolveModelId'>;
+  private steppedModelProvider?: SteppedModelProviderResolver;
+
+  /**
+   * #5869: how this adapter learns the saved provider a stepped run's
+   * Session is bound to. A Session that is not a stepped run's resolves to
+   * nothing and is served as before.
+   */
+  configureSteppedModelProvider(resolver: SteppedModelProviderResolver): void {
+    this.steppedModelProvider = resolver;
+  }
 
   constructor(
     private readonly callbacks: BedrockAdapterCallbacks = {},
@@ -136,8 +154,17 @@ export class BedrockAdapter implements ProviderAdapterShape {
     return this.modelCatalog;
   }
 
-  async getPrerequisites(): Promise<Prerequisite[]> {
-    const hasCredentials = await checkBedrockCredentials();
+  async getPrerequisites(options?: {
+    signal?: AbortSignal;
+    threadId?: string;
+  }): Promise<Prerequisite[]> {
+    // #5869: a stepped run's Session uses its saved provider's credentials;
+    // the default credential chain is not what it runs on, so it is not
+    // what is checked for it.
+    const bound = options?.threadId
+      ? await this.steppedModelProvider?.(options.threadId)
+      : undefined;
+    const hasCredentials = bound ? true : await checkBedrockCredentials();
     return [
       {
         id: 'bedrock-credentials',
@@ -171,16 +198,27 @@ export class BedrockAdapter implements ProviderAdapterShape {
         'Bedrock adapter requires an evidence-backed model selector.',
       );
     }
-    const modelCatalog = this.requireModelCatalog();
-    let model = await modelCatalog.resolveModelId(requestedModel);
+    // #5869: a stepped run's Session takes its model and its system
+    // message from the run's own binding. The model was resolved against
+    // the saved provider's own account when the run was admitted, so the
+    // process-wide catalog (the default credential chain) is not asked.
+    const bound = await this.steppedModelProvider?.(input.threadId);
+    let model = bound
+      ? bound.modelId
+      : await this.requireModelCatalog().resolveModelId(requestedModel);
     const resolvedInput = { ...input, modelId: model };
     const now = new Date().toISOString();
-    const callbackResult = await this.callbacks.startSession?.(resolvedInput);
+    const callbackResult = bound
+      ? undefined
+      : await this.callbacks.startSession?.(resolvedInput);
     if (callbackResult?.model && callbackResult.model !== model) {
-      model = await modelCatalog.resolveModelId(callbackResult.model);
+      model = await this.requireModelCatalog().resolveModelId(
+        callbackResult.model,
+      );
     }
-    const systemPrompt =
-      typeof input.modelOptions?.systemPrompt === 'string'
+    const systemPrompt = bound
+      ? bound.systemPrompt
+      : typeof input.modelOptions?.systemPrompt === 'string'
         ? input.modelOptions.systemPrompt
         : undefined;
     const session: BedrockSession = {
@@ -263,8 +301,19 @@ export class BedrockAdapter implements ProviderAdapterShape {
         'Bedrock adapter requires an evidence-backed model selector.',
       );
     }
+    // #5869: read once per turn; a failure to read it fails this turn
+    // below and never falls back to the default credentials.
+    let bound: SteppedModelProvider | undefined;
+    let boundFailure: unknown;
+    try {
+      bound = await this.steppedModelProvider?.(input.threadId);
+    } catch (error) {
+      boundFailure = error;
+    }
     const model =
-      await this.requireModelCatalog().resolveModelId(requestedModel);
+      bound || boundFailure
+        ? (session.model ?? requestedModel)
+        : await this.requireModelCatalog().resolveModelId(requestedModel);
     const resolvedInput = { ...input, modelId: model };
     const acceptedLaunchPlan = acceptModelLaunchPlan(
       input.metadata?.[MODEL_LAUNCH_PLAN_METADATA_KEY] as
@@ -355,6 +404,8 @@ export class BedrockAdapter implements ProviderAdapterShape {
     });
 
     try {
+      if (boundFailure) throw boundFailure;
+      refuseUnboundSteppedTurn(bound);
       refuseTextOnlyViolation(
         this.callbacks.sendTurn !== undefined,
         'this turn would be answered by a callback instead of the model',
@@ -417,7 +468,9 @@ export class BedrockAdapter implements ProviderAdapterShape {
       // event, never an event of zeros.
       let turnUsage: LLMStreamChunk['usage'];
 
-      for await (const chunk of this.requireLLM().createStream({
+      // The one model call of a turn: a model, the messages and a signal.
+      const llm = bound?.llm ?? this.requireLLM();
+      for await (const chunk of llm.createStream({
         model,
         messages,
         signal: controller.signal,

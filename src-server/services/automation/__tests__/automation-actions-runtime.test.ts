@@ -31,6 +31,7 @@ import type {
 import {
   refuseTextOnlyViolation,
   type SteppedAutomationGround,
+  type SteppedModelProviderResolver,
   steppedRefusalCode,
 } from '../../../providers/stepped-automation.js';
 import { automationOperatorProof } from '../../../routes/operations/automation-operator-proof.js';
@@ -103,7 +104,7 @@ import {
 } from '../automation-operator.js';
 import { AutomationStore } from '../automation-store.js';
 import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
-import { createSteppedEngineCheck } from '../stepped-engine.js';
+import { createSteppedEngine } from '../stepped-engine.js';
 import {
   QUALIFICATION_RULE,
   workflowRun,
@@ -140,11 +141,39 @@ class RecordingAdapter extends GateTestAdapter {
    * #5869: what this engine declares for stepped rules. Nothing by default,
    * as every engine that can act; a test may change it at any time.
    */
-  declareSteppedGround(ground: SteppedAutomationGround | undefined) {
+  declareSteppedGround(
+    ground: SteppedAutomationGround | undefined,
+    modelProviderTypes?: readonly string[],
+  ) {
     const { steppedAutomation: _dropped, ...rest } = this.metadata;
     (this as { metadata: ProviderAdapterMetadata }).metadata = ground
-      ? { ...rest, steppedAutomation: { ground } }
+      ? {
+          ...rest,
+          steppedAutomation: {
+            ground,
+            ...(modelProviderTypes ? { modelProviderTypes } : {}),
+          },
+          // An adapter that answers from a saved provider takes that
+          // provider's model at start, as the real ones declare.
+          ...(modelProviderTypes
+            ? {
+                modelLaunch: {
+                  defaultAtStart: 'station-resolved' as const,
+                  omissionAtResume: 'retain-session-model' as const,
+                  omissionPerTurn: 'retain-session-model' as const,
+                  overrideAtStart: true,
+                  overrideAtResume: true,
+                  overridePerTurn: true,
+                },
+              }
+            : {}),
+        }
       : rest;
+  }
+  /** #5869: the resolver the runtime hands an adapter that takes one. */
+  steppedModelProvider?: SteppedModelProviderResolver;
+  configureSteppedModelProvider(resolver: SteppedModelProviderResolver) {
+    this.steppedModelProvider = resolver;
   }
   /**
    * As a text-only engine that came to offer its model a tool: the guard of
@@ -178,7 +207,11 @@ class RecordingAdapter extends GateTestAdapter {
   }
   override async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
-    const session = await super.startSession(input);
+    const session = {
+      ...(await super.startSession(input)),
+      // As a real engine reports it: the model the Session started on.
+      ...(input.modelId ? { model: input.modelId } : {}),
+    };
     this.events.push({
       method: 'session.started',
       eventId: `started-${input.threadId}`,
@@ -311,6 +344,18 @@ async function world(
      * fixture engine). `null`: it cannot be resolved here.
      */
     agentProvider?: string | null;
+    /**
+     * #5869: the Agent runs on Station's own engine with a model from this
+     * saved provider, and the fixture engine answers from providers of
+     * `modelProviderTypes`.
+     */
+    modelProvider?: {
+      id: string;
+      type: string;
+      name?: string;
+      modelId?: string;
+    };
+    modelProviderTypes?: readonly string[];
   } = {},
 ) {
   const ruleModes = options.ruleModes ?? ['live'];
@@ -443,6 +488,27 @@ async function world(
   const ledgerReads = vi.fn(() => ledger);
   /** Successor Sessions the continuation resolver reserved and placement started. */
   const successorStarts: string[] = [];
+  const savedProviders: {
+    agent: string | undefined;
+    saved: Map<
+      string,
+      {
+        type: string;
+        name: string;
+        digest: string;
+        modelId: string;
+        enabled: boolean;
+      }
+    >;
+  } = { agent: options.modelProvider?.id, saved: new Map() };
+  if (options.modelProvider)
+    savedProviders.saved.set(options.modelProvider.id, {
+      type: options.modelProvider.type,
+      name: options.modelProvider.name ?? 'Saved provider',
+      digest: 'digest-as-saved',
+      modelId: options.modelProvider.modelId ?? 'model-a',
+      enabled: true,
+    });
   let births = 0;
   /**
    * One Station process over the same files. Each has its own birth, so what
@@ -461,6 +527,7 @@ async function world(
         : options.steps
           ? 'text-only'
           : undefined,
+      options.modelProviderTypes,
     );
     const eventStore = new EventStore(
       join(home, 'events.sqlite'),
@@ -541,11 +608,18 @@ async function world(
       });
     // The production check, over this world's Agent resolution: which
     // engine the Agent runs on here, and what that engine's adapter declares.
-    const steppedEngine = createSteppedEngineCheck({
+    const steppedEngine = createSteppedEngine({
       resolveEngine: async () => {
         if (options.agentProvider === null)
           throw new Error('The Agent is not bound to an engine here.');
-        return { provider: options.agentProvider ?? adapter.provider };
+        // An Agent with a saved model provider runs on Station's own engine,
+        // which is another engine than the fixture's and declares nothing.
+        return savedProviders.agent
+          ? { provider: 'station-own-engine', stationEngine: true }
+          : {
+              provider: options.agentProvider ?? adapter.provider,
+              stationEngine: false,
+            };
       },
       refreshing: () => false,
       projectSlug: (projectId) =>
@@ -554,6 +628,35 @@ async function world(
           .find(({ id, slug }) => id === projectId || slug === projectId)?.slug,
       engines: () => service.steppedAutomationEngines(),
       engineName: (provider) => service.engineDisplayName(provider),
+      agentModelProvider: async () => {
+        const id = savedProviders.agent;
+        const provider = id ? savedProviders.saved.get(id) : undefined;
+        if (!id || !provider)
+          throw new Error('No enabled LLM provider connection is configured.');
+        return {
+          id,
+          type: provider.type,
+          name: provider.name,
+          digest: provider.digest,
+          modelId: provider.modelId,
+        };
+      },
+      savedModelProvider: (id) => {
+        const provider = savedProviders.saved.get(id);
+        return provider
+          ? {
+              type: provider.type,
+              enabled: provider.enabled,
+              digest: provider.digest,
+              client: () => ({
+                createStream: () => {
+                  throw new Error('The fixture engine makes no model call.');
+                },
+              }),
+            }
+          : undefined;
+      },
+      agentInstructions: async () => 'You are the fixture Agent.',
     });
     const makeRuntime = () =>
       createAutomationActionsRuntime({
@@ -747,7 +850,13 @@ async function world(
     intake,
     /** The stepped-engine check this world's runtime and routes ask. */
     steppedEngine: (input: { agentId: string; projectId: string }) =>
-      station.steppedEngine(input),
+      station.steppedEngine.check(input),
+    /**
+     * The model providers a person saved, and the one this world's Agent
+     * uses on Station's own engine (none: the Agent is bound to the fixture
+     * engine directly). A test edits, turns off or removes one at any time.
+     */
+    savedProviders,
     firstEvent: normalized.event,
     rules,
     store,
@@ -4464,7 +4573,7 @@ function stepRoutes(
               : branches.enabled(),
         },
         answerStep: (input) => w.runtime.answerStep(input),
-        steppedEngine: w.steppedEngine,
+        steppedEngine: (input) => w.steppedEngine(input),
         operator: automationOperatorProof({
           hosted: () => false,
           principalCurrent: () => true,
@@ -5603,6 +5712,47 @@ test('two handoffs with unknown outcomes stop holding both action slots once the
   ).toEqual([]);
 });
 
+test('an unknown handoff keeps its slot when only the Session’s event log shows a turn still open, as after a Station restart', async () => {
+  const forward = clockForward();
+  const w = await steppedWorld({
+    ruleModes: ['live', 'live'],
+    maxWallRuntimeMs: 60 * MINUTE,
+  });
+  const { first, second } = await twoUnknownHandoffs(w);
+  const session = w.ledger.readIntent(first.intentId)!.sessionId!;
+  w.adapter.events.push({
+    method: 'turn.started',
+    eventId: 'late-turn-started',
+    provider: w.adapter.provider,
+    threadId: session,
+    turnId: 'late-turn',
+    createdAt: new Date().toISOString(),
+    prompt: 'Open the pull request.',
+  } as CanonicalRuntimeEvent);
+  await vi.waitFor(() =>
+    expect(
+      w.eventStore
+        .listEvents(session)
+        .some(({ payload }) => payload.eventId === 'late-turn-started'),
+    ).toBe(true),
+  );
+  // What a process that just started knows: nothing in memory says a turn
+  // is in flight or that the Session may not be archived. Only the durable
+  // log says the turn began and has not ended.
+  vi.spyOn(w.service, 'hasActiveTurn').mockReturnValue(false);
+  vi.spyOn(w.service, 'conversationArchiveBlocked').mockReturnValue(false);
+  forward(2 * MINUTE);
+  await w.runtime.tick();
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(second.intentId)?.slotReleasedAt).toEqual(
+    expect.any(String),
+  );
+  expect(w.ledger.readIntent(first.intentId)).toMatchObject({
+    state: 'indeterminate',
+  });
+  expect(w.ledger.readIntent(first.intentId)?.slotReleasedAt).toBeUndefined();
+});
+
 test('an unknown handoff keeps its slot while a turn of its Session is still running', async () => {
   const forward = clockForward();
   const w = await steppedWorld({
@@ -5798,9 +5948,10 @@ test('a rule at its cap of open runs is freed when its waits pass the ceiling, a
   const w = await steppedWorld();
   // The waits below are retained rows with made-up Sessions; their engine
   // is not what this test is about.
-  vi.spyOn(w.service, 'sessionSteppedAutomationGround').mockReturnValue(
-    'text-only',
-  );
+  vi.spyOn(
+    w.runtime as unknown as { stepEngineStill(): Promise<boolean> },
+    'stepEngineStill',
+  ).mockResolvedValue(true);
   await w.previews.setEnabled('github-automation-actions', true);
   const pending = w.ledger.listActionIntents()[0]!;
   // Both global slots are taken by another rule, so no answered wait can
@@ -6054,9 +6205,10 @@ test('the service sends a stepped turn to no adapter that declares no ground', a
   expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
   // The runtime still believes the engine qualifies; the adapter that would
   // receive the turn declares nothing.
-  vi.spyOn(w.service, 'sessionSteppedAutomationGround').mockReturnValue(
-    'text-only',
-  );
+  vi.spyOn(
+    w.runtime as unknown as { stepEngineHolds(): boolean },
+    'stepEngineHolds',
+  ).mockReturnValue(true);
   w.adapter.declareSteppedGround(undefined);
   await expect(
     w.service.dispatch(
@@ -6136,9 +6288,9 @@ test('a rule in steps that states an approval mode is refused at write; a rule w
     ...routeRule(w, TWO_STEPS),
     action: { ...routeRule(w, TWO_STEPS).action, approvalMode: 'auto' },
   });
-  expect(refused.status).toBe(409);
+  expect(refused.status).toBe(400);
   expect(JSON.stringify(await refused.json())).toMatch(
-    /states no approvalMode/,
+    /states no approval mode.*automation_step_approval_mode_stated/,
   );
   const plain = await world();
   await editRule(plain, (rule) => ({
@@ -6269,6 +6421,192 @@ test.each([
     expect(send).not.toHaveBeenCalled();
   },
 );
+
+/**
+ * #5869: an Agent on Station's own engine, with a model from a provider a
+ * person saved, on a Station whose fixture engine answers from providers of
+ * that type.
+ */
+const SAVED_PROVIDER = {
+  modelProvider: {
+    id: 'saved-one',
+    type: 'fixture-model',
+    name: 'Saved one',
+    modelId: 'model-a',
+  },
+  modelProviderTypes: ['fixture-model'],
+} as const;
+
+test('an Agent on Station’s own engine starts its stepped run on the adapter that answers from its saved model provider, and the run records that engine', async () => {
+  const w = await steppedWorld(SAVED_PROVIDER);
+  const dispatch = vi.spyOn(w.dispatcher, 'dispatch');
+  const intent = await running(w);
+  // The start the Agent's own resolution answered, with the engine, the
+  // model and no model options from the run's admission.
+  expect(dispatch.mock.calls[0]![1].steppedAutomationStart).toEqual({
+    provider: w.adapter.provider,
+    modelId: 'model-a',
+  });
+  expect(w.adapter.starts[0]).toMatchObject({
+    provider: w.adapter.provider,
+    modelId: 'model-a',
+  });
+  expect(w.adapter.starts[0]?.modelOptions).toBeUndefined();
+  expect(w.ledger.readIntent(intent.intentId)?.stepEngine).toEqual({
+    provider: w.adapter.provider,
+    modelProviderId: 'saved-one',
+    modelProviderDigest: 'digest-as-saved',
+    modelId: 'model-a',
+  });
+  // The adapter learns what the Session answers from, from the run alone:
+  // the saved provider's client, the model and the Agent's instructions.
+  const bound = await w.adapter.steppedModelProvider!(intent.sessionId!);
+  expect(bound).toMatchObject({
+    modelId: 'model-a',
+    systemPrompt: 'You are the fixture Agent.',
+  });
+  expect(Object.keys(bound!).sort()).toEqual([
+    'llm',
+    'modelId',
+    'systemPrompt',
+  ]);
+  // A Session that is no stepped run's is bound to nothing.
+  await expect(
+    w.adapter.steppedModelProvider!('a-session-of-something-else'),
+  ).resolves.toBeUndefined();
+});
+
+test('the same Agent’s rule without steps is dispatched as before: no engine is chosen for it and none is recorded', async () => {
+  const w = await world(SAVED_PROVIDER);
+  const dispatch = vi.spyOn(w.dispatcher, 'dispatch');
+  const intent = await running(w);
+  expect(dispatch.mock.calls[0]![1].steppedAutomationStart).toBeUndefined();
+  expect(w.adapter.starts[0]?.modelOptions).toMatchObject({
+    approvalMode: 'ask',
+  });
+  expect(w.ledger.readIntent(intent.intentId)?.stepEngine).toBeUndefined();
+  // The fixture engine declares nothing in this world, so it was handed no
+  // resolver at all.
+  expect(w.adapter.steppedModelProvider).toBeUndefined();
+});
+
+test('an Agent whose model comes from a provider no adapter answers from is refused, and told what a rule in steps needs', async () => {
+  const w = await steppedWorld({
+    ...SAVED_PROVIDER,
+    modelProviderTypes: ['some-other-type'],
+  });
+  await w.previews.setEnabled('github-automation-actions', true);
+  const pending = w.ledger.listActionIntents()[0]!;
+  await w.runtime.tick();
+  await w.runtime.tick();
+  expect(settled(w, pending)).toMatchObject({
+    state: 'refused',
+    reason: 'step_engine_unsupported',
+  });
+  expect(w.adapter.starts).toEqual([]);
+  const refusal = await w.steppedEngine({
+    agentId: FIXTURE_TASK_AGENT,
+    projectId: 'project',
+  });
+  expect(refusal.supported).toBe(false);
+  if (refusal.supported !== false) return;
+  // The provider is named as the person named it, and the engines that
+  // answer from a saved provider are read from the declarations.
+  expect(refusal.message).toContain('“Saved one”');
+  expect(refusal.message).toContain(
+    `runs on Station’s own engine and takes its model from one of these providers: ${w.service.engineDisplayName(w.adapter.provider)}.`,
+  );
+  expect(refusal.message).toContain('answers in text and cannot use tools');
+  expect(refusal.message).not.toMatch(/Choose an Agent on one of them/);
+});
+
+test.each([
+  [
+    'edited',
+    (w: World) => {
+      w.savedProviders.saved.get('saved-one')!.digest = 'digest-after-an-edit';
+    },
+  ],
+  [
+    'turned off',
+    (w: World) => {
+      w.savedProviders.saved.get('saved-one')!.enabled = false;
+    },
+  ],
+  [
+    'removed',
+    (w: World) => {
+      w.savedProviders.saved.delete('saved-one');
+    },
+  ],
+  [
+    'no longer the Agent’s: the Agent was given another provider',
+    (w: World) => {
+      w.savedProviders.saved.set('saved-two', {
+        ...w.savedProviders.saved.get('saved-one')!,
+        name: 'Saved two',
+      });
+      w.savedProviders.agent = 'saved-two';
+    },
+  ],
+] as const)(
+  'one Session, one engine: a model provider %s while the run waits fails the run at Continue, and nothing is sent',
+  async (_name, change) => {
+    const w = await steppedWorld(SAVED_PROVIDER);
+    const intent = await waitingAfterStepOne(w);
+    change(w);
+    expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+    expect(settled(w, intent)).toMatchObject({
+      state: 'failed',
+      reason: 'step_engine_unsupported',
+    });
+    expect(w.adapter.sends).toHaveLength(1);
+    expect(w.ledger.readIntent(intent.intentId)?.stepIndex ?? 0).toBe(0);
+    await w.runtime.tick();
+    expect(w.adapter.sends).toHaveLength(1);
+  },
+);
+
+test('a model provider edited after Continue is caught as the step is handed to the provider, and the adapter is told nothing to answer from', async () => {
+  const gate = handoffGate();
+  const w = await steppedWorld({
+    ...SAVED_PROVIDER,
+    turnPreparation: gate.preparation,
+  });
+  const intent = await waitingAfterStepOne(w);
+  const send = vi.spyOn(w.adapter, 'sendTurn');
+  gate.hold();
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(gate.entered).toHaveBeenCalled(), {
+    timeout: 15_000,
+  });
+  w.savedProviders.saved.get('saved-one')!.digest = 'digest-after-an-edit';
+  gate.release();
+  await failedWith(w, intent, 'step_engine_unsupported');
+  expect(send).not.toHaveBeenCalled();
+  // What the adapter would be told for that Session now: a refusal, never a
+  // provider to fall back to.
+  await expect(
+    w.adapter.steppedModelProvider!(intent.sessionId!),
+  ).rejects.toMatchObject({ code: 'step_engine_unsupported' });
+});
+
+test('the engine a run started on is written before its Session exists and never after', async () => {
+  const w = await steppedWorld(SAVED_PROVIDER);
+  const intent = await running(w);
+  expect(
+    () =>
+      w.ledger.updateIntent(
+        intent.intentId,
+        { stepEngine: { provider: 'another-engine' } },
+        Date.now(),
+      ),
+    // The ledger refuses the write; its reason is not shown to a caller.
+  ).toThrow(/Automation policy is unavailable/);
+  expect(w.ledger.readIntent(intent.intentId)?.stepEngine?.provider).toBe(
+    w.adapter.provider,
+  );
+});
 
 /** A dispatch whose provider start happened and whose result never came back. */
 function loseDispatchResults(w: World) {

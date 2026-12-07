@@ -294,7 +294,10 @@ import type {
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import type { AsyncEventStreamOptions } from './sessions/async-event-queue.js';
-import type { SteppedAutomationDeclaration } from './stepped-automation.js';
+import type {
+  SteppedAutomationDeclaration,
+  SteppedModelProviderResolver,
+} from './stepped-automation.js';
 
 export type {
   ProviderSendTurnInput,
@@ -774,6 +777,12 @@ export interface ProviderAdapterShape {
   streamEvents(
     options?: AsyncEventStreamOptions<CanonicalRuntimeEvent>,
   ): AsyncIterable<CanonicalRuntimeEvent>;
+  /**
+   * #5869: implemented by an adapter that declares
+   * `steppedAutomation.modelProviderTypes`. It is handed the resolver that
+   * says which saved model provider a Session's stepped run is bound to.
+   */
+  configureSteppedModelProvider?(resolver: SteppedModelProviderResolver): void;
   getPrerequisites?(options?: {
     signal?: AbortSignal;
     /**
@@ -783,6 +792,13 @@ export interface ProviderAdapterShape {
      * that own a single connection (Bedrock, Ollama, etc.).
      */
     connectionId?: string;
+    /**
+     * #5869: the Session a start is being checked for, when there is one.
+     * An adapter whose readiness depends on what that Session is bound to
+     * (a stepped automation run's saved model provider) reads it; every
+     * other adapter ignores it.
+     */
+    threadId?: string;
     /**
      * Detect without starting: read the path, files and what the engine's own
      * files say, and run no program of the engine (no `--version`, no sign-in
