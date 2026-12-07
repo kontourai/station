@@ -380,11 +380,13 @@ describe('outboundQueueProjection (station#1224 restart hydration)', () => {
     projectOutboundQueueEntries([pending]);
     activeChatsStore.addEphemeralMessage('session-1', {
       role: 'system',
+      endsWhen: 'retry-settled',
       content: "Send wasn't confirmed — queued to retry automatically",
       queuedRetry: true,
     });
     activeChatsStore.addEphemeralMessage('session-1', {
       role: 'system',
+      endsWhen: 'dismissed',
       content: 'Stop requested.',
     });
 

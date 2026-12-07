@@ -683,7 +683,8 @@ export function CommandPalette() {
       // Go to's Settings row opens the same place and shows this chord.
       if (shortcut.id === SETTINGS_SHORTCUT_ID) continue;
       const canExecute = () =>
-        !shortcut.disabled &&
+        (shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id ||
+          !shortcut.disabled) &&
         (!shortcut.when || evaluateShortcutWhen(shortcut.when));
       list.push({
         id: `command:${shortcut.id}`,

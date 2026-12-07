@@ -1,0 +1,11 @@
+{
+  "revision": "50f49f6e6db25b3eebbaa5b543ceca0c0af3e928",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the cited startup-readiness source assertions. The command check now reads the desktop registration table used by the guarded dispatcher. It still requires the startup commands to be unconditionally registered on desktop.","inputs":["scripts/__tests__/startup-readiness-static.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the cited startup-readiness source assertions. The command check now reads the desktop registration table used by the guarded dispatcher. It still requires the startup commands to be unconditionally registered on desktop.","inputs":["scripts/__tests__/startup-readiness-static.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the cited startup-readiness source assertions. The command check now reads the desktop registration table used by the guarded dispatcher. It still requires the startup commands to be unconditionally registered on desktop.","inputs":["scripts/__tests__/startup-readiness-static.test.ts"]}
+  ]
+}

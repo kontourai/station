@@ -130,7 +130,7 @@ const ITEMS: HomeWorkItem[] = [
   item({
     id: 'idle',
     environmentLabel: 'home-media',
-    receivedAgentMessage: true,
+    receivedAgentMessage: 'From Codex',
   }),
   item({
     id: 'failed',

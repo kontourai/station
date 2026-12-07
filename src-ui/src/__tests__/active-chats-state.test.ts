@@ -502,6 +502,7 @@ describe('active chat state helpers', () => {
       },
       {
         role: 'system',
+        endsWhen: 'dismissed',
         content: 'Something failed',
         action: { label: 'Retry', handler },
       },

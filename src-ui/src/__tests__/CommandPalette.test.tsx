@@ -180,8 +180,27 @@ vi.mock('../components/plugin-command-effect-transport', () => ({
   }),
 }));
 
+let inDesktopApp = false;
+let quitShortcut:
+  | {
+      id: string;
+      key: string;
+      modifiers: string[];
+      description: string;
+      handler: () => void;
+    }
+  | undefined;
+const invokeDesktopCommand = vi.hoisted(() =>
+  vi.fn().mockResolvedValue(undefined),
+);
+vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeDesktopCommand }));
 vi.mock('../platform/PlatformProfileContext', () => ({
-  usePlatformProfile: () => ({ isMobile: false }),
+  usePlatformProfile: () => ({
+    isMobile: false,
+    isTauri: inDesktopApp,
+    isDesktop: inDesktopApp,
+    target: inDesktopApp ? 'windows' : 'web',
+  }),
 }));
 
 vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
@@ -194,6 +213,7 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
   evaluateShortcutWhen: () => shortcutWhenEnabled,
   useShortcutRegistry: () => ({
     getAllShortcuts: () => [
+      ...(quitShortcut ? [quitShortcut] : []),
       {
         ...registeredShortcutIdentity,
         handler: registeredCommand,
@@ -244,20 +264,30 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
 let openHandler: (() => void) | null = null;
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: (
-    _id: string,
-    _key: string,
-    _mods: string[],
-    _desc: string,
+    id: string,
+    key: string,
+    modifiers: string[],
+    description: string,
     handler: () => void,
+    enabled = true,
   ) => {
-    openHandler = handler;
+    if (id === 'app.quit') {
+      quitShortcut = enabled
+        ? { id, key, modifiers, description, handler }
+        : undefined;
+    } else {
+      openHandler = handler;
+    }
   },
 }));
 
 import { CommandPalette } from '../components/CommandPalette';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
+import { DesktopWindowShortcuts } from '../platform/native/DesktopWindowShortcuts';
 
 afterEach(() => {
+  inDesktopApp = false;
+  invokeDesktopCommand.mockClear();
   enableGlobalFind = false;
   indexRebuilds.count = 0;
   navigateMock.mockReset();
@@ -374,6 +404,7 @@ async function renderCommandPalette() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
+          <DesktopWindowShortcuts />
           <CommandPalette />
         </ConnectionsProvider>
       </QueryClientProvider>,
@@ -383,6 +414,24 @@ async function renderCommandPalette() {
     });
   });
 }
+
+test('runs the desktop quit command from the command palette', async () => {
+  inDesktopApp = true;
+  await renderCommandPalette();
+  open();
+  const input = screen.getByRole('combobox', {
+    name: 'Search commands, projects and chats',
+  });
+  await act(async () =>
+    fireEvent.change(input, { target: { value: 'Quit Station' } }),
+  );
+  const quit = screen.getByRole('option', { name: /^Quit Station/ });
+  expect(quit.textContent).toMatch(/Ctrl\s*\+?\s*Q/i);
+  await act(async () => fireEvent.click(quit));
+  await vi.waitFor(() =>
+    expect(invokeDesktopCommand).toHaveBeenCalledWith('station_desktop_quit'),
+  );
+});
 
 // --- fuzzy scorer ----------------------------------------------------------
 
