@@ -947,8 +947,10 @@ a chip in the dock header. The app header keeps connection health, the drawer, a
 for creating a project, including a short first-project prompt when empty.
 
 On a phone, pull down from the top of Chats, Home’s **Recent work**, or the
-Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. A floating status pill shows what’s refreshing. When a refresh fails, the rows
-stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
+Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
+the dock that status is an icon with a tooltip, and on a phone Home’s and
+Project tasks’ headers show the icon too. The header never says a failure. When
+a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
 while the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
