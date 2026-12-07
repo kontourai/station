@@ -1738,6 +1738,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   sheet on a phone) so the short dock cannot clip it: focus moves to **Keep
   it**, and Keep it, Escape or a tap outside returns focus to **Discard…**.
   Confirming from any of these places removes the queued turn and its notice.
+  The notice also goes as soon as Station accepts the message, even while the
+  turn it started is still running, so it never offers Discard for a message
+  that was delivered.
   With composer priority, the chip strip drops to one scrolling row before
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
