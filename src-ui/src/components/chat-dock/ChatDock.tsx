@@ -44,7 +44,10 @@ import {
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { captureReturnFocus } from '@kontourai/station-shared/return-focus';
+import {
+  applyReturnFocus,
+  captureReturnFocus,
+} from '@kontourai/station-shared/return-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useCallback,
@@ -1634,6 +1637,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       setDockState(false, lastDockMaximized);
       return;
     }
+    if (inboxDraftReturnFocus.current)
+      applyReturnFocus(
+        inboxDraftReturnFocus.current,
+        conversationSurfaceRef.current,
+      );
     const before = dockBeforeDraft.current;
     if (before) {
       if (!before.open) setDockState(false, before.remembered);
@@ -3588,6 +3596,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           composerDraft: detail.composerDraft,
         });
         restingDraft.current = false;
+        inboxDraftReturnFocus.current = null;
         setShowNewChatModal(true);
         telemetry.track('ui.chat.entry', {
           source: detail.source ?? UNNAMED_PROJECT_CHAT_ENTRY_SOURCE,
@@ -3615,6 +3624,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           name: projectName,
         });
         restingDraft.current = false;
+        inboxDraftReturnFocus.current = null;
         setShowNewChatModal(true);
         return;
       }
@@ -3644,6 +3654,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         name: projectName,
       });
       restingDraft.current = false;
+      inboxDraftReturnFocus.current = null;
       setShowNewChatModal(true);
       telemetry.track('ui.chat.entry', {
         source: detail.source ?? UNNAMED_PROJECT_CHAT_ENTRY_SOURCE,
