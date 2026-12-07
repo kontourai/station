@@ -281,6 +281,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   navigation set it. Back uses a history entry held only while the draft is on
   screen; collapsing releases it in place (not by travelling back, which could
   cancel a concurrent navigation, #2414), which can cost one extra Back press.
+  A change to only the address fragment (a chat message link, a prompt link, a
+  same-page link) is not leaving the draft: it stays on screen with its text.
 - **Persistence.** Collapsing the dock keeps the draft mounted but hidden, so
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a

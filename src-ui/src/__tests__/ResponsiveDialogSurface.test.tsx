@@ -13,6 +13,7 @@ import { act, StrictMode, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DialogHistoryHostBoundary } from '../components/DialogHistoryHost';
+import { registerDialogHistory } from '../components/dialog-history';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -807,6 +808,306 @@ describe('ResponsiveDialogSurface', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Outer dialog' })).toBeNull(),
     );
+  });
+
+  // #5876: the browser makes an entry for a fragment change and fires the
+  // event Back fires. The layer stays; its own Back and close still work.
+  test('a fragment change keeps the dialog, Back from it returns to the dialog, and the next Back closes it', async () => {
+    setMobileViewport(true);
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#section');
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+
+    // Back undoes the fragment change and lands on the dialog's own entry.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('');
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+
+    act(() => window.history.back());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull(),
+    );
+    expect(window.location.pathname).toBe('/dialog-test');
+  });
+
+  // The entry beneath a dialog can itself be a fragment entry with no state:
+  // Back onto it is still Back, at the address the dialog was opened on.
+  test('Back onto a fragment entry the dialog was opened over still closes it', async () => {
+    setMobileViewport(true);
+    window.location.hash = 'opened-here';
+    await flushHistoryTraversals();
+    expect(window.history.state ?? null).toBeNull();
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+    act(() => window.history.back());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull(),
+    );
+    expect(window.location.hash).toBe('#opened-here');
+  });
+
+  // #5876, found again in review: the entry the browser makes for a fragment
+  // change is told apart from the entry beneath the dialog by what each carries,
+  // not by its address. Set back to the address the dialog was opened on, the
+  // new entry is still a new entry.
+  test('a fragment changed and then set back to the address the dialog opened on keeps the dialog, through Back and Forward', async () => {
+    setMobileViewport(true);
+    window.location.hash = 'original';
+    await flushHistoryTraversals();
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    const dialog = () =>
+      screen.queryByRole('dialog', { name: 'History picker' });
+    expect(dialog()).toBeTruthy();
+
+    act(() => {
+      window.location.hash = 'other';
+    });
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#other');
+    expect(dialog()).toBeTruthy();
+
+    // Not Back: a new entry that happens to carry the remembered address.
+    act(() => {
+      window.location.hash = 'original';
+    });
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#original');
+    expect(dialog()).toBeTruthy();
+
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#other');
+    expect(dialog()).toBeTruthy();
+
+    act(() => window.history.forward());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#original');
+    expect(dialog()).toBeTruthy();
+
+    // Back to the dialog's own entry, then off it: only that one closes it.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(dialog()).toBeTruthy();
+    act(() => window.history.back());
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(window.location.hash).toBe('#original');
+  });
+
+  // #5876, round 2: the app rewrites the query of the live entry in place (the
+  // navigation store spreads the state it finds and adds its index). A fragment
+  // entry that has been given state that way is still a fragment entry.
+  test('a fragment entry whose query was rewritten still keeps the dialog on Back and Forward', async () => {
+    setMobileViewport(true);
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+    render(<Harness />);
+    const dialog = () =>
+      screen.queryByRole('dialog', { name: 'History picker' });
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    expect(dialog()).toBeTruthy();
+    act(() => {
+      window.history.replaceState(
+        { ...(window.history.state ?? {}), __stationNavigationIndex: 7 },
+        '',
+        `${window.location.pathname}?dock=1${window.location.hash}`,
+      );
+    });
+    expect(window.location.search).toBe('?dock=1');
+    // Back to the dialog's own entry, then Forward onto the rewritten entry.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(dialog()).toBeTruthy();
+    act(() => window.history.forward());
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#section');
+    expect(dialog()).toBeTruthy();
+    // Back, then Back again: only the second leaves the dialog's own entry.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    act(() => window.history.back());
+    await waitFor(() => expect(dialog()).toBeNull());
+  });
+
+  // #5876, round 3: a layer that is closed out of view and opened again under
+  // the same id (the draft when the dock is collapsed and shown again) is a new
+  // registration. The fragment entry the earlier one stamped, which the new
+  // layer now sits over, is the entry a Back off the layer lands on: it closes
+  // the layer.
+  test('a layer opened again under the same id over a fragment entry its earlier registration stamped closes on Back', async () => {
+    const closed = vi.fn();
+    const host = { removed: false };
+    const release = registerDialogHistory('draft-layer', closed, host);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    // The dock collapses with the draft still mounted: released out of view.
+    host.removed = true;
+    release();
+    await flushHistoryTraversals();
+    // Shown again, on that fragment.
+    host.removed = false;
+    const releaseAgain = registerDialogHistory('draft-layer', closed, host);
+    await flushHistoryTraversals();
+    expect(closed).not.toHaveBeenCalled();
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledWith('back');
+    releaseAgain();
+    await flushHistoryTraversals();
+  });
+
+  test('a route change while the dialog is open still closes it after a fragment change', async () => {
+    setMobileViewport(true);
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <p>Dialog content</p>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+    render(<Harness />);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    expect(screen.getByRole('dialog', { name: 'History picker' })).toBeTruthy();
+    // The app moves to another route and says so, as its navigation store does.
+    act(() => {
+      window.history.pushState({ page: 'elsewhere' }, '', '/dialog-elsewhere');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'History picker' }),
+      ).toBeNull(),
+    );
+    expect(window.location.pathname).toBe('/dialog-elsewhere');
+  });
+
+  // Closing by its own control after a fragment change leaves the dialog's
+  // entry behind as one Back skips, so Back does not stop on a dead layer.
+  test('a dialog closed after a fragment change leaves an entry Back skips', async () => {
+    setMobileViewport(true);
+    window.history.pushState({ page: 'inventory' }, '', '/dialog-inventory');
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="History picker"
+          onClose={() => setOpen(false)}
+        >
+          <button type="button" onClick={() => setOpen(false)}>
+            Done
+          </button>
+        </ResponsiveDialogSurface>
+      ) : (
+        <p>Closed</p>
+      );
+    }
+
+    render(<Harness />);
+    act(() => {
+      window.location.hash = 'section';
+    });
+    await flushHistoryTraversals();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await flushHistoryTraversals();
+    expect(window.location.hash).toBe('#section');
+
+    // One Back: over the fragment entry's predecessor (the closed dialog's
+    // layer, skipped) to the page the dialog was opened on.
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.pathname).toBe('/dialog-inventory');
+    expect(window.location.hash).toBe('');
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+    expect(window.location.pathname).toBe('/dialog-test');
   });
 
   test('ordinary close removes its history layer', async () => {
