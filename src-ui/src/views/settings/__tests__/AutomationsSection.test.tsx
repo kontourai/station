@@ -9,6 +9,10 @@ const episodes = vi.fn();
 const deliveries = vi.fn();
 const retry = vi.fn();
 
+const previewFlags = vi.hoisted(() => ({ on: new Set(['automation-steps']) }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previewFlags.on,
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useAutomationSources: () => sources(),
   useAutomationRules: () => rules(),
@@ -442,4 +446,44 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
   // Read-only: nothing here edits a step.
   expect(within(stepped!).queryByRole('textbox')).toBeNull();
   expect(within(stepped!).queryByRole('button')).toBeNull();
+});
+
+test('with the steps preview off a stored rule’s steps are not listed (#5869)', () => {
+  previewFlags.on = new Set();
+  try {
+    rules.mockReturnValue(
+      ok({
+        configurationFingerprint: 'f'.repeat(64),
+        rules: [
+          {
+            ...RULE,
+            id: 'rule-2',
+            name: 'Fix red main',
+            action: {
+              kind: 'dispatch-task',
+              steps: [
+                {
+                  id: 'look',
+                  instructions: 'Find the cause.',
+                  ask: {
+                    question: 'Open a fix?',
+                    choices: [
+                      { id: 'yes', label: 'Open it', next: 'continue' },
+                    ],
+                  },
+                },
+                { id: 'act', instructions: 'Open the pull request.' },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    render(<AutomationsSection />);
+    const list = screen.getByRole('region', { name: /^Rules/ });
+    expect(within(list).queryByTestId('automation-step-list')).toBeNull();
+    expect(within(list).queryByText('Steps')).toBeNull();
+  } finally {
+    previewFlags.on = new Set(['automation-steps']);
+  }
 });

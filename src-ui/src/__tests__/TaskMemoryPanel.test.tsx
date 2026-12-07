@@ -39,8 +39,11 @@ import { createSqliteTaskMemoryStore } from '../../../src-server/services/orches
 import { navigationStore } from '../contexts/navigation-store';
 import { TaskMemoryPanel } from '../views/task-workspace/TaskMemoryPanel';
 
+const previewFlags = vi.hoisted(() => ({
+  on: new Set(['task-answer-handoff', 'automation-steps']),
+}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['task-answer-handoff']),
+  useSurfaceVisibilityFlags: () => previewFlags.on,
 }));
 const updateParams = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
@@ -598,6 +601,24 @@ describe('Task memory panel', () => {
         keepInBrief: true,
       },
     ]);
+  });
+
+  test('with the steps preview off a waiting run’s question shows no choice buttons and no free-text answer (#5869)', async () => {
+    previewFlags.on = new Set(['task-answer-handoff']);
+    try {
+      askAutomationQuestion();
+      renderPanel(WAITING);
+      const open = await screen.findByRole('region', {
+        name: /^Open questions/,
+      });
+      await within(open).findByText('Open a pull request with the fix?');
+      expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+      for (const name of ['Open it', 'Leave it', 'Answer', 'Send answer'])
+        expect(within(open).queryByRole('button', { name })).toBeNull();
+      expect(within(open).queryByRole('textbox')).toBeNull();
+    } finally {
+      previewFlags.on = new Set(['task-answer-handoff', 'automation-steps']);
+    }
   });
 
   test('an answered question says who answered it, a Session included (F11a)', async () => {

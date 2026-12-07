@@ -1216,8 +1216,23 @@ describe('TaskWorkspaceView', () => {
       },
     });
 
+  test('with the steps preview off a waiting stepped Task shows no question, no choice buttons and no step list (#5869)', () => {
+    queryResult.data = steppedTask(true);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByTestId('automation-step-list')).toBeNull();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open it' })).toBeNull();
+  });
+
   test('a stepped automation waiting for an answer shows its question and choices on Overview, and a choice answers the run (#5869)', () => {
     answerAutomationStep.mockReset();
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
     queryResult.data = steppedTask(true);
     render(<TaskWorkspaceView taskId="task-alpha" />);
     // Overview is where a Needs you row opens the Task.
@@ -1252,6 +1267,7 @@ describe('TaskWorkspaceView', () => {
   });
 
   test('a stepped automation shows the choice a person recorded beside the step it answered (#5869)', () => {
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
     queryResult.data = steppedTask(false, [
       {
         stepIndex: 0,
@@ -1277,6 +1293,7 @@ describe('TaskWorkspaceView', () => {
   });
 
   test('a stepped automation that is not waiting offers no answer, and an unstepped one shows no steps (#5869)', () => {
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
     queryResult.data = steppedTask(false);
     const view = render(<TaskWorkspaceView taskId="task-alpha" />);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));

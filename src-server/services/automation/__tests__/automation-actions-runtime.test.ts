@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import {
   AUTOMATION_EXECUTION_LIMITS,
@@ -22,10 +23,16 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import type {
+  ProviderAdapterMetadata,
   ProviderSendTurnInput,
   ProviderSessionStartInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import {
+  refuseTextOnlyViolation,
+  type SteppedAutomationGround,
+  steppedRefusalCode,
+} from '../../../providers/stepped-automation.js';
 import { automationOperatorProof } from '../../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../../routes/operations/automations.js';
 import {
@@ -95,11 +102,25 @@ import {
   retryAutomationEpisode,
 } from '../automation-operator.js';
 import { AutomationStore } from '../automation-store.js';
+import { createSteppedEngineCheck } from '../stepped-engine.js';
 import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
 import {
   QUALIFICATION_RULE,
   workflowRun,
 } from './fixtures/workflow-run-fixture.js';
+
+const require = createRequire(import.meta.url);
+const { DatabaseSync } = require('node:sqlite') as {
+  DatabaseSync: new (
+    path: string,
+  ) => {
+    prepare(sql: string): {
+      get(...values: unknown[]): unknown;
+      run(...values: unknown[]): unknown;
+    };
+    close(): void;
+  };
+};
 
 const makeTempDir = trackTempDirs();
 const cleanup: (() => Promise<void>)[] = [];
@@ -115,51 +136,28 @@ class RecordingAdapter extends GateTestAdapter {
     threadId: string;
   }[] = [];
   readonly starts: ProviderSessionStartInput[] = [];
-  /** Every answer to a request the adapter heard, in order. */
-  readonly answers: {
-    threadId: string;
-    requestId: string;
-    decision: string;
-  }[] = [];
   /**
-   * Keep each started engine until it is stopped, as an engine process is
-   * kept: a turn then reaches the engine that is running, and a parked
-   * Session is respawned from its resume cursor.
+   * #5869: what this engine declares for stepped rules. Nothing by default,
+   * as every engine that can act; a test may change it at any time.
    */
-  resident = false;
-  private readonly engines = new Set<string>();
-  /** Sessions whose engine holds a permission that outlives one request. */
-  readonly standingGrants = new Set<string>();
-  holdsStandingSessionGrants(threadId: string) {
-    return this.standingGrants.has(threadId);
+  declareSteppedGround(ground: SteppedAutomationGround | undefined) {
+    const { steppedAutomation: _dropped, ...rest } = this.metadata;
+    (this as { metadata: ProviderAdapterMetadata }).metadata = ground
+      ? { ...rest, steppedAutomation: { ground } }
+      : rest;
   }
-  override async stopSession(threadId: string) {
-    this.engines.delete(threadId);
-    this.standingGrants.delete(threadId);
-  }
-  override async respondToRequest(
-    threadId = '',
-    requestId = '',
-    decision = '',
-  ): Promise<void> {
-    this.answers.push({ threadId, requestId, decision });
-    this.events.push({
-      method: 'request.resolved',
-      eventId: `resolved-${requestId}`,
-      provider: this.provider,
-      threadId,
-      createdAt: new Date().toISOString(),
-      requestId,
-      status: decision === 'decline' ? 'denied' : 'approved',
-    } as CanonicalRuntimeEvent);
-  }
+  /**
+   * As a text-only engine that came to offer its model a tool: the guard of
+   * that ground refuses the model call of a stepped run's turn, and the
+   * turn fails as the real adapters report it.
+   */
+  toolsReachModelCall = false;
   /**
    * Hold its Sessions live and answer an interrupt as an engine does: cancel
    * the turn and abort it.
    */
   acknowledgeInterrupts = false;
   override async hasSession(threadId: string) {
-    if (this.resident) return this.engines.has(threadId);
     return this.acknowledgeInterrupts
       ? this.starts.some((start) => start.threadId === threadId)
       : super.hasSession(threadId);
@@ -180,11 +178,7 @@ class RecordingAdapter extends GateTestAdapter {
   }
   override async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
-    this.engines.add(input.threadId);
-    const started = await super.startSession(input);
-    const session = this.resident
-      ? { ...started, resumeCursor: { fixture: input.threadId } }
-      : started;
+    const session = await super.startSession(input);
     this.events.push({
       method: 'session.started',
       eventId: `started-${input.threadId}`,
@@ -217,6 +211,25 @@ class RecordingAdapter extends GateTestAdapter {
       prompt: input.input,
       invocationId: input.invocationId,
     } as CanonicalRuntimeEvent);
+    try {
+      refuseTextOnlyViolation(
+        this.toolsReachModelCall,
+        'a tool list reached the model call of an engine that may only answer in text',
+      );
+    } catch (error) {
+      this.events.push({
+        method: 'runtime.error',
+        eventId: `refused-${turnId}`,
+        provider: this.provider,
+        threadId: input.threadId,
+        turnId,
+        createdAt: new Date().toISOString(),
+        severity: 'error',
+        message: error instanceof Error ? error.message : 'refused',
+        invocationId: input.invocationId,
+        ...steppedRefusalCode(error),
+      } as CanonicalRuntimeEvent);
+    }
     return { threadId: input.threadId, turnId };
   }
 }
@@ -289,12 +302,15 @@ async function world(
      */
     maxTurns?: number;
     /**
-     * This Station's default approval mode (`AppConfig.defaultApprovalMode`),
-     * read per call: a test edits `mode` to edit the default.
+     * #5869: what the fixture engine declares for stepped rules. Default:
+     * nothing, as an engine that can act.
      */
-    stationDefault?: { mode?: 'ask' | 'auto' | 'never' };
-    /** Engines stay up until stopped (`RecordingAdapter.resident`). */
-    resident?: boolean;
+    engineGround?: SteppedAutomationGround;
+    /**
+     * The engine the rule's Agent resolves to on this Station (default: the
+     * fixture engine). `null`: it cannot be resolved here.
+     */
+    agentProvider?: string | null;
   } = {},
 ) {
   const ruleModes = options.ruleModes ?? ['live'];
@@ -437,7 +453,15 @@ async function world(
     const identity = { pid: process.pid, start: `automation-world-${births}` };
     const bus = new EventBus();
     const adapter = new RecordingAdapter();
-    adapter.resident = options.resident === true;
+    // A world whose rule has steps runs on an engine that qualifies, unless
+    // the test says otherwise (`engineGround: undefined`).
+    adapter.declareSteppedGround(
+      'engineGround' in options
+        ? options.engineGround
+        : options.steps
+          ? 'text-only'
+          : undefined,
+    );
     const eventStore = new EventStore(
       join(home, 'events.sqlite'),
       TURN_DEDUP_MAX_ENTRIES,
@@ -453,10 +477,6 @@ async function world(
       eventBus: bus,
       eventStore,
       resolveSessionAgent: fixtureTaskAgentSessionResolver,
-      resolveStationDefaultApprovalMode: async () =>
-        options.stationDefault?.mode,
-      // The fixture engine reports no exit; a park does not wait for one.
-      idleSessionParkExitWaitMs: 10,
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
     const graph = new TaskGraphService(graphHome, {
@@ -519,9 +539,26 @@ async function world(
         options.turnPreparation!.entered();
         await options.turnPreparation!.wait;
       });
+    // The production check, over this world's Agent resolution: which
+    // engine the Agent runs on here, and what that engine's adapter declares.
+    const steppedEngine = createSteppedEngineCheck({
+      resolveEngine: async () => {
+        if (options.agentProvider === null)
+          throw new Error('The Agent is not bound to an engine here.');
+        return { provider: options.agentProvider ?? adapter.provider };
+      },
+      refreshing: () => false,
+      projectSlug: (projectId) =>
+        projects
+          .listProjects()
+          .find(({ id, slug }) => id === projectId || slug === projectId)?.slug,
+      engines: () => service.steppedAutomationEngines(),
+      engineName: (provider) => service.engineDisplayName(provider),
+    });
     const makeRuntime = () =>
       createAutomationActionsRuntime({
         hosted: false,
+        steppedEngine,
         projects: real?.service ?? {
           listProjects: () => [...projectIds].map((id) => ({ id, slug: id })),
         },
@@ -652,6 +689,7 @@ async function world(
     return {
       bus,
       adapter,
+      steppedEngine,
       eventStore,
       controller,
       service,
@@ -707,6 +745,9 @@ async function world(
       await station.inbox.reconcile();
     },
     intake,
+    /** The stepped-engine check this world's runtime and routes ask. */
+    steppedEngine: (input: { agentId: string; projectId: string }) =>
+      station.steppedEngine(input),
     firstEvent: normalized.event,
     rules,
     store,
@@ -3369,9 +3410,16 @@ const TWO_STEPS: AutomationStep[] = [
 /** A wait's own question key: its step number, then part of its wait id. */
 const STEP_KEY = /^automation-step-1-[0-9a-f]{12}$/;
 
-/** A stepped world with both previews on. */
+/**
+ * A stepped world with both previews on, whose engine declares that it
+ * answers in text only (the one ground a rule in steps runs on today).
+ */
 async function steppedWorld(options: Parameters<typeof world>[0] = {}) {
-  const w = await world({ steps: TWO_STEPS, ...options });
+  const w = await world({
+    steps: TWO_STEPS,
+    engineGround: 'text-only',
+    ...options,
+  });
   await w.previews.setEnabled('automation-steps', true);
   return w;
 }
@@ -4416,6 +4464,7 @@ function stepRoutes(
               : branches.enabled(),
         },
         answerStep: (input) => w.runtime.answerStep(input),
+        steppedEngine: w.steppedEngine,
         operator: automationOperatorProof({
           hosted: () => false,
           principalCurrent: () => true,
@@ -4544,7 +4593,7 @@ const routeRule = (w: World, steps?: AutomationStep[]) => ({
 });
 
 test('with the steps preview off the rule route refuses steps exactly as it refuses an unknown field, and a rule without them is unchanged', async () => {
-  const w = await world();
+  const w = await world({ engineGround: 'text-only' });
   const off = stepRoutes(w, { stepsPreview: false });
   const stepped = await off.post('/automations/rules', routeRule(w, TWO_STEPS));
   const unknown = await off.post('/automations/rules', {
@@ -4610,7 +4659,7 @@ test.each([
 ])(
   'a rule with %s is refused and nothing is stored',
   async (_label, steps, problem) => {
-    const w = await world();
+    const w = await world({ engineGround: 'text-only' });
     const response = await stepRoutes(w).post(
       '/automations/rules',
       routeRule(w, steps as AutomationStep[]),
@@ -4925,128 +4974,6 @@ test('an answer names the wait it answers: a replay of answer one cannot approve
   expect(w.adapter.sends[2]?.input).toContain('Open the pull request.');
 });
 
-/**
- * Records an approval decision on the run's Session through the Session's
- * standalone approval command: it sends no turn.
- */
-const setApproval = (
-  w: World,
-  intent: AutomationActionIntent,
-  approvalMode: 'ask' | 'auto' | 'never',
-) =>
-  w.service.dispatch(
-    {
-      type: 'setApprovalMode',
-      threadId: intent.sessionId!,
-      approvalMode,
-      basedOnSequence: null,
-    },
-    { clientOrigin: PERSON_ORIGIN },
-  );
-
-const POSTURE_MESSAGE =
-  'Stopped: this chat’s approval setting is no longer the one this automation started under.';
-
-test.each([
-  ['Auto recorded while the run waits', 'auto'],
-  ['a Full Access decision while the run waits', 'never'],
-] as const)(
-  'the approval posture cannot change between steps: %s fails the run and sends nothing',
-  async (_name, mode) => {
-    const w = await steppedWorld();
-    const intent = await waitingAfterStepOne(w);
-    expect(await setApproval(w, intent, mode)).toMatchObject({
-      recorded: true,
-    });
-    // The command sent no turn and is not a takeover: the run still waits.
-    expect(w.adapter.sends).toHaveLength(1);
-    const still = w.ledger.readIntent(intent.intentId)!;
-    expect(still.state).toBe('waiting');
-    expect(still.personTakeoverAt).toBeUndefined();
-    const engineStarts = w.adapter.starts.length;
-    expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-    // Refused where the step's engine start is resolved: the recorded
-    // decision is what that start would run under.
-    await vi.waitFor(
-      () =>
-        expect(settled(w, intent)).toMatchObject({
-          state: 'failed',
-          reason: 'step_posture_changed',
-          delivery: 'failed',
-        }),
-      { timeout: 15_000 },
-    );
-    expect(w.adapter.sends).toHaveLength(1);
-    expect(w.adapter.starts).toHaveLength(engineStarts);
-    // The person's choice stays on the Task, and the Session says why.
-    expect(stepQuestions(w, intent).at(-1)).toMatchObject({
-      state: 'answered',
-      answer: 'Open it',
-    });
-    const blocked = w.eventStore
-      .listEvents(intent.sessionId!)
-      .map((event) => event.payload)
-      .filter((event) => event.method === 'session.state-changed')
-      .at(-1) as { sessionState?: string; reason?: string } | undefined;
-    expect(blocked).toMatchObject({
-      sessionState: 'blocked',
-      reason: POSTURE_MESSAGE,
-    });
-    // Nothing "restores" the posture: the decision the person recorded stands.
-    expect(
-      w.eventStore
-        .listEvents(intent.sessionId!)
-        .map((event) => event.payload)
-        .filter((event) => event.method === 'session.approval-mode-set'),
-    ).toHaveLength(1);
-    await w.runtime.tick();
-    expect(w.adapter.sends).toHaveLength(1);
-    // What it was compared with: the posture captured at the first turn.
-    expect(intent.posture).toEqual({
-      approvalMode: 'ask',
-      confinement: 'workspace',
-    });
-  },
-);
-
-test('an unchanged approval posture continues: Ask recorded on an Ask run changes nothing', async () => {
-  const w = await steppedWorld();
-  const intent = await waitingAfterStepOne(w);
-  expect(await setApproval(w, intent, 'ask')).toMatchObject({ recorded: true });
-  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
-  expect(w.ledger.readIntent(intent.intentId)?.state).toMatch(/queued|running/);
-});
-
-test('a posture changed after the answer was applied is refused at turn admission and fails the run', async () => {
-  const w = await steppedWorld();
-  const intent = await waitingAfterStepOne(w);
-  // The window after the continue was applied in the ledger and before the
-  // step's turn reaches the engine.
-  ledgerAnswer(w, intent, 'yes');
-  expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
-  await setApproval(w, intent, 'auto');
-  await expect(
-    w.service.dispatch(
-      {
-        type: 'sendTurn',
-        input: {
-          threadId: intent.sessionId!,
-          input: 'Open the pull request.',
-          clientTurnId: `automation:${intent.intentId}:step:2`,
-        },
-      },
-      { clientOrigin: INTERNAL_ORIGIN },
-    ),
-  ).rejects.toThrow(/approval setting is no longer/);
-  expect(settled(w, intent)).toMatchObject({
-    state: 'failed',
-    reason: 'step_posture_changed',
-  });
-  await w.runtime.tick();
-  expect(w.adapter.sends).toHaveLength(1);
-});
-
 test('a step is placed only in its own Session: one that stopped while the run waited starts no successor', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
@@ -5309,19 +5236,14 @@ test('a Stop is kept with the settled run even when Task memory could not be wri
 test('a Continue on the last question is kept when the run ends before its step is sent', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
-  await setApproval(w, intent, 'auto');
+  // The engine stops qualifying while the run waits.
+  w.adapter.declareSteppedGround(undefined);
   expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await vi.waitFor(
-    () =>
-      expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
-        state: 'failed',
-        reason: 'step_posture_changed',
-        stepAnswers: [
-          { stepIndex: 0, waitId: intent.wait!.id, choiceId: 'yes' },
-        ],
-      }),
-    { timeout: 15_000 },
-  );
+  expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+    state: 'failed',
+    reason: 'step_engine_unsupported',
+    stepAnswers: [{ stepIndex: 0, waitId: intent.wait!.id, choiceId: 'yes' }],
+  });
 });
 
 /** Inserts a retained intent for another episode of `ruleId`, as intake does. */
@@ -5445,15 +5367,9 @@ test('a crash while a step’s turn is being handed to the engine is indetermina
   expect(w.ledger.readIntent(intent.intentId)?.stepIndex).toBe(1);
 });
 
-// --- What a long-lived Session carries from one step into the next (#5869) ---
+// --- Which engines run a rule in steps, the Session pin, capacity (#5869) ---
 
 const DAY = 24 * 60 * MINUTE;
-
-/** The approval mode each engine start of `sessionId` was handed. */
-const startModes = (w: World, sessionId: string) =>
-  w.adapter.starts
-    .filter((start) => start.threadId === sessionId)
-    .map((start) => start.modelOptions?.approvalMode);
 
 /** Waits until the run has failed with `reason`. */
 const failedWith = (w: World, intent: AutomationActionIntent, reason: string) =>
@@ -5461,12 +5377,6 @@ const failedWith = (w: World, intent: AutomationActionIntent, reason: string) =>
     () => expect(settled(w, intent)).toMatchObject({ state: 'failed', reason }),
     { timeout: 15_000 },
   );
-
-const decisionCount = (w: World, intent: AutomationActionIntent) =>
-  w.eventStore
-    .listEvents(intent.sessionId!)
-    .filter(({ payload }) => payload.method === 'session.approval-mode-set')
-    .length;
 
 /** Moves the clock forward; timers keep running. */
 function clockForward() {
@@ -5476,242 +5386,6 @@ function clockForward() {
   });
   return (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
 }
-
-/** Parks the run's idle engine, as the idle sweep does after half an hour. */
-async function parkEngine(w: World, intent: AutomationActionIntent) {
-  expect(await w.service.sweepIdleSessions(Date.now() + 31 * MINUTE)).toEqual([
-    intent.sessionId,
-  ]);
-  expect(await w.adapter.hasSession(intent.sessionId!)).toBe(false);
-}
-
-test('a Station default edited under a recorded Default decision fails the run before its next step reaches the engine', async () => {
-  const stationDefault: { mode?: 'ask' | 'auto' } = { mode: 'ask' };
-  const w = await steppedWorld({ stationDefault });
-  // A Default decision stands on the run's Session before its first turn.
-  const update = w.ledger.updateIntent.bind(w.ledger);
-  vi.spyOn(w.ledger, 'updateIntent').mockImplementation(
-    (intentId, change, now) => {
-      update(intentId, change, now);
-      if (change.state === 'queued' && change.sessionId)
-        expect(
-          w.service.recordApprovalModeDecision({
-            threadId: change.sessionId,
-            provider: w.adapter.provider,
-            approvalMode: 'connection-default',
-            basedOnSequence: null,
-            clientOrigin: PERSON_ORIGIN,
-          }).recorded,
-        ).toBe(true);
-    },
-  );
-  const intent = await waitingAfterStepOne(w);
-  // What the engine was actually sent with at the first turn.
-  expect(intent.posture).toEqual({
-    approvalMode: 'ask',
-    confinement: 'workspace',
-  });
-  expect(decisionCount(w, intent)).toBe(1);
-  const engineStarts = w.adapter.starts.length;
-  // The default is edited while the run waits. No decision is recorded.
-  stationDefault.mode = 'auto';
-  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await failedWith(w, intent, 'step_posture_changed');
-  expect(decisionCount(w, intent)).toBe(1);
-  // Nothing reached the provider: no start, no turn.
-  expect(w.adapter.starts).toHaveLength(engineStarts);
-  expect(w.adapter.sends).toHaveLength(1);
-  await w.runtime.tick();
-  expect(w.adapter.sends).toHaveLength(1);
-});
-
-test.each([
-  ['edited to Auto', 'auto', false],
-  ['left as it was', 'ask', true],
-] as const)(
-  'a parked Session whose approval came from the Station default is respawned with the default %s',
-  async (_name, later, continues) => {
-    const stationDefault: { mode?: 'ask' | 'auto' } = { mode: 'ask' };
-    // The rule leaves approval to the Agent, so the defaults decide it.
-    const w = await steppedWorld({
-      approvalMode: 'connection-default',
-      stationDefault,
-      resident: true,
-    });
-    const intent = await waitingAfterStepOne(w);
-    expect(intent.posture).toEqual({
-      approvalMode: 'ask',
-      confinement: 'workspace',
-    });
-    await parkEngine(w, intent);
-    const engineStarts = w.adapter.starts.length;
-    stationDefault.mode = later;
-    expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-    if (continues) {
-      await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
-      expect(w.adapter.sends[1]).toMatchObject({
-        threadId: intent.sessionId,
-        input: expect.stringContaining('Open the pull request.'),
-      });
-      expect(startModes(w, intent.sessionId!).at(-1)).toBe('ask');
-      expect(w.ledger.readIntent(intent.intentId)?.state).toMatch(
-        /queued|running/,
-      );
-      return;
-    }
-    await failedWith(w, intent, 'step_posture_changed');
-    // The respawn was refused before the engine was started.
-    expect(w.adapter.starts).toHaveLength(engineStarts);
-    expect(w.adapter.sends).toHaveLength(1);
-  },
-);
-
-test.each([
-  ['ask', 'auto'],
-  ['auto', 'ask'],
-] as const)(
-  'a rule that states %s continues under it after its Session is parked and respawned, although the Station default says %s',
-  async (stated, other) => {
-    const w = await steppedWorld({
-      approvalMode: stated,
-      stationDefault: { mode: other },
-      resident: true,
-    });
-    const intent = await waitingAfterStepOne(w);
-    expect(intent.posture).toEqual({
-      approvalMode: stated,
-      confinement: 'workspace',
-    });
-    await parkEngine(w, intent);
-    expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-    await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
-    // Every start of this engine, the first and the respawn, was handed
-    // the mode the rule states.
-    expect(new Set(startModes(w, intent.sessionId!))).toEqual(
-      new Set([stated]),
-    );
-    expect(w.ledger.readIntent(intent.intentId)?.state).toMatch(
-      /queued|running/,
-    );
-  },
-);
-
-test('after a restart an explicit Ask run is recovered under Ask, never under the Station default', async () => {
-  const w = await steppedWorld({
-    approvalMode: 'ask',
-    stationDefault: { mode: 'auto' },
-  });
-  const intent = await waitingAfterStepOne(w);
-  expect(intent.posture).toEqual({
-    approvalMode: 'ask',
-    confinement: 'workspace',
-  });
-  // The new process holds no engine and has applied nothing to one.
-  await w.crashAndRestart();
-  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(1));
-  expect(w.adapter.sends[0]?.input).toContain('Open the pull request.');
-  expect(startModes(w, intent.sessionId!)).not.toContain('auto');
-  expect(startModes(w, intent.sessionId!).at(-1)).toBe('ask');
-  expect(w.ledger.readIntent(intent.intentId)?.state).toMatch(/queued|running/);
-});
-
-test('a stepped Session never keeps an answer given for the whole session; other Sessions keep it as before', async () => {
-  const answerFor = async (
-    w: World,
-    intent: AutomationActionIntent,
-    requestId: string,
-  ) => {
-    await openApproval(w, intent, requestId);
-    await w.service.dispatch(
-      {
-        type: 'respondToRequest',
-        threadId: intent.sessionId!,
-        requestId,
-        decision: 'acceptForSession',
-      },
-      { clientOrigin: PERSON_ORIGIN, userId: LOCAL_OPERATOR_PRINCIPAL_ID },
-    );
-    return w.adapter.answers.at(-1);
-  };
-  // During step one of a stepped run: this one request only.
-  const stepped = await steppedWorld({ resident: true });
-  const run = await running(stepped);
-  expect(await answerFor(stepped, run, 'approval-1')).toMatchObject({
-    threadId: run.sessionId,
-    requestId: 'approval-1',
-    decision: 'accept',
-  });
-  // Answering is not a takeover: the run goes on.
-  expect(
-    stepped.ledger.readIntent(run.intentId)?.personTakeoverAt,
-  ).toBeUndefined();
-  // An ordinary automation run keeps the session answer, as before.
-  const plain = await world({ resident: true });
-  const ordinary = await running(plain);
-  expect(await answerFor(plain, ordinary, 'approval-1')).toMatchObject({
-    decision: 'acceptForSession',
-  });
-  // And a stepped Session a person took over is theirs again.
-  await stepped.service.dispatch(
-    {
-      type: 'sendTurn',
-      input: { threadId: run.sessionId!, input: 'I will take it from here.' },
-    },
-    { clientOrigin: PERSON_ORIGIN },
-  );
-  expect(await answerFor(stepped, run, 'approval-2')).toMatchObject({
-    decision: 'acceptForSession',
-  });
-});
-
-test('a Session that holds a session-wide permission at Continue fails the run and step two is not sent', async () => {
-  const w = await steppedWorld({ resident: true });
-  const intent = await waitingAfterStepOne(w);
-  // What the engine itself kept from step one (a remembered network host).
-  w.adapter.standingGrants.add(intent.sessionId!);
-  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await failedWith(w, intent, 'step_grants_changed');
-  expect(w.adapter.sends).toHaveLength(1);
-  // The person's choice stays on the Task, and the Session says why.
-  expect(stepQuestions(w, intent).at(-1)).toMatchObject({
-    state: 'answered',
-    answer: 'Open it',
-  });
-  const blocked = w.eventStore
-    .listEvents(intent.sessionId!)
-    .map((event) => event.payload)
-    .filter((event) => event.method === 'session.state-changed')
-    .at(-1) as { sessionState?: string; reason?: string } | undefined;
-  expect(blocked?.sessionState).toBe('blocked');
-  expect(blocked?.reason).toMatch(/permission given for the whole session/);
-});
-
-test('a session-wide permission that appears after Continue is caught as the step is handed to the provider', async () => {
-  const w = await steppedWorld({ resident: true });
-  const intent = await waitingAfterStepOne(w);
-  ledgerAnswer(w, intent, 'yes');
-  expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
-  w.adapter.standingGrants.add(intent.sessionId!);
-  await expect(
-    w.service.dispatch(
-      {
-        type: 'sendTurn',
-        input: {
-          threadId: intent.sessionId!,
-          input: 'Open the pull request.',
-          clientTurnId: `automation:${intent.intentId}:step:2`,
-        },
-      },
-      { clientOrigin: INTERNAL_ORIGIN },
-    ),
-  ).rejects.toThrow(/permission given for the whole session/);
-  expect(settled(w, intent)).toMatchObject({
-    state: 'failed',
-    reason: 'step_grants_changed',
-  });
-  expect(w.adapter.sends).toHaveLength(1);
-});
 
 test('placement admits an entry of a stepped run only when it names the Session the run started in', async () => {
   const w = await steppedWorld();
@@ -5736,26 +5410,6 @@ test('placement admits an entry of a stepped run only when it names the Session 
   expect(refusal('some-other-session')?.reasonCode).toBe(
     'automation_policy_unavailable',
   );
-});
-
-test('a session-wide permission ends the run at the wait, before the step is resumed', async () => {
-  const w = await steppedWorld({ resident: true });
-  const intent = await waitingAfterStepOne(w);
-  w.adapter.standingGrants.add(intent.sessionId!);
-  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  // Settled by the time the answer returns, still at step one: the run was
-  // never resumed, so no slot was taken and no entry was submitted.
-  expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
-    state: 'failed',
-    reason: 'step_grants_changed',
-  });
-  expect(w.ledger.readIntent(intent.intentId)?.stepIndex ?? 0).toBe(0);
-  expect(
-    w.inbox.entry(
-      intent.conversationId!,
-      `automation:${intent.intentId}:step:2`,
-    ),
-  ).toBeUndefined();
 });
 
 /** Moves the conversation on to a successor Session, started or only reserved. */
@@ -5834,29 +5488,6 @@ test('a lineage that moves to a started successor after the placement check send
     { refused: 'The conversation changed while this message was waiting.' },
   ]);
   await w.runtime.tick();
-  expect(w.adapter.sends).toHaveLength(1);
-});
-
-test('a lineage that moves after the continuation picked the Session is caught at provider handoff', async () => {
-  const w = await steppedWorld();
-  const intent = await waitingAfterStepOne(w);
-  const resolve = w.service.resolveConversationContinuation.bind(w.service);
-  let moved = false;
-  vi.spyOn(w.service, 'resolveConversationContinuation').mockImplementation(
-    async (conversationId, authority, requested) => {
-      const picked = await resolve(conversationId, authority, requested);
-      // The continuation still saw the run's Session as current.
-      if (conversationId === intent.conversationId && !moved) {
-        moved = true;
-        expect(picked.sessionId).toBe(intent.sessionId);
-        await moveLineage(w, intent, false);
-      }
-      return picked;
-    },
-  );
-  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  await failedWith(w, intent, 'step_session_ended');
-  expect(moved).toBe(true);
   expect(w.adapter.sends).toHaveLength(1);
 });
 
@@ -6162,6 +5793,11 @@ test('a question left open by a revoked run is retired although nothing else kee
 test('a rule at its cap of open runs is freed when its waits pass the ceiling, answered or not', async () => {
   const forward = clockForward();
   const w = await steppedWorld();
+  // The waits below are retained rows with made-up Sessions; their engine
+  // is not what this test is about.
+  vi.spyOn(w.service, 'sessionSteppedAutomationGround').mockReturnValue(
+    'text-only',
+  );
   await w.previews.setEnabled('github-automation-actions', true);
   const pending = w.ledger.listActionIntents()[0]!;
   // Both global slots are taken by another rule, so no answered wait can
@@ -6230,7 +5866,10 @@ test.each([
 ] as const)(
   '200 older pending stepped intents of one rule do not hide another rule’s action, with the steps preview %s',
   async (_name, steps) => {
-    const w = await world({ ruleModes: ['live', 'live'] });
+    const w = await world({
+      ruleModes: ['live', 'live'],
+      engineGround: 'text-only',
+    });
     const [steppedFirst, plain] = w.rules.map(
       (rule) =>
         w.ledger.listActionIntents().find(({ ruleId }) => ruleId === rule.id)!,
@@ -6306,3 +5945,543 @@ test.each([
     );
   },
 );
+
+// --- Round 3: a rule in steps runs only on an engine that declares it may ---
+
+const blockedReason = (w: World, intent: AutomationActionIntent) =>
+  (
+    w.eventStore
+      .listEvents(intent.sessionId!)
+      .map((event) => event.payload)
+      .filter((event) => event.method === 'session.state-changed')
+      .at(-1) as { sessionState?: string; reason?: string } | undefined
+  )?.reason;
+
+test.each([
+  [
+    'an engine that declares nothing',
+    { engineGround: undefined },
+    /cannot run a rule in steps yet/,
+  ],
+  [
+    'an Agent bound to another engine than the one that qualifies',
+    { engineGround: 'text-only', agentProvider: 'some-other-engine' },
+    /runs on some-other-engine, which cannot run a rule in steps yet\. A rule can run in steps on an engine that answers in text only and cannot act: Claude Code\./,
+  ],
+  [
+    'an Agent whose engine cannot be resolved on this Station',
+    { engineGround: 'text-only', agentProvider: null },
+    /could not tell which engine/,
+  ],
+] as const)(
+  'a rule in steps is refused at start for %s, before any Task exists',
+  async (_name, engine, message) => {
+    const w = await world({ steps: TWO_STEPS, ...engine });
+    await w.previews.setEnabled('automation-steps', true);
+    await w.previews.setEnabled('github-automation-actions', true);
+    const pending = w.ledger.listActionIntents()[0]!;
+    await w.runtime.tick();
+    await w.runtime.tick();
+    expect(settled(w, pending)).toMatchObject({
+      state: 'refused',
+      reason: 'step_engine_unsupported',
+    });
+    expect(w.graph.listTasks()).toEqual([]);
+    expect(w.adapter.starts).toEqual([]);
+    expect(w.adapter.sends).toEqual([]);
+    // The reason names what a person can do, from the declarations alone.
+    const answer = await w.steppedEngine({
+      agentId: FIXTURE_TASK_AGENT,
+      projectId: 'project',
+    });
+    expect(answer.supported).toBe(false);
+    if (answer.supported === false) expect(answer.message).toMatch(message);
+  },
+);
+
+test('the same rule without steps starts on that engine exactly as before', async () => {
+  // The fixture engine declares nothing here, as an engine that can act.
+  const w = await world();
+  const intent = await running(w);
+  expect(intent.state).toBe('running');
+  expect(w.adapter.starts[0]?.modelOptions).toMatchObject({
+    approvalMode: 'ask',
+  });
+});
+
+test('a rule in steps starts with no model options, as a rule that leaves approval to its Agent does', async () => {
+  const stepped = await steppedWorld();
+  await running(stepped);
+  const plain = await world({ approvalMode: 'connection-default' });
+  await running(plain);
+  expect(stepped.adapter.starts[0]?.modelOptions).toEqual(
+    plain.adapter.starts[0]?.modelOptions,
+  );
+  expect(stepped.adapter.starts[0]?.modelOptions?.approvalMode).toBeUndefined();
+});
+
+test('an engine that stops qualifying while the run waits fails the run at Continue, and step two is not sent', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  w.adapter.declareSteppedGround(undefined);
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  expect(settled(w, intent)).toMatchObject({
+    state: 'failed',
+    reason: 'step_engine_unsupported',
+    delivery: 'failed',
+  });
+  expect(w.adapter.sends).toHaveLength(1);
+  // Still at step one: the run was never resumed and no entry was submitted.
+  expect(w.ledger.readIntent(intent.intentId)?.stepIndex ?? 0).toBe(0);
+  expect(
+    w.inbox.entry(
+      intent.conversationId!,
+      `automation:${intent.intentId}:step:2`,
+    ),
+  ).toBeUndefined();
+  expect(blockedReason(w, intent)).toMatch(/may not run a rule in steps/);
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('the service sends a stepped turn to no adapter that declares no ground', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  ledgerAnswer(w, intent, 'yes');
+  expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
+  // The runtime still believes the engine qualifies; the adapter that would
+  // receive the turn declares nothing.
+  vi.spyOn(w.service, 'sessionSteppedAutomationGround').mockReturnValue(
+    'text-only',
+  );
+  w.adapter.declareSteppedGround(undefined);
+  await expect(
+    w.service.dispatch(
+      {
+        type: 'sendTurn',
+        input: {
+          threadId: intent.sessionId!,
+          input: 'Open the pull request.',
+          clientTurnId: `automation:${intent.intentId}:step:2`,
+        },
+      },
+      { clientOrigin: INTERNAL_ORIGIN },
+    ),
+  ).rejects.toThrow(/may not run an automation in steps/);
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('a tool list that reaches the model call of a text-only engine fails the run, on step one or a later step', async () => {
+  // Step two: the engine came to offer a tool while the run waited.
+  const later = await steppedWorld();
+  const waiting = await waitingAfterStepOne(later);
+  later.adapter.toolsReachModelCall = true;
+  expect((await answer(later, waiting, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(later.adapter.sends).toHaveLength(2));
+  await vi.waitFor(async () => {
+    await later.runtime.tick();
+    expect(settled(later, waiting)).toMatchObject({
+      state: 'failed',
+      reason: 'step_engine_unsupported',
+    });
+  });
+  // The turn's own failure says what happened.
+  expect(
+    later.eventStore
+      .listEvents(waiting.sessionId!)
+      .map((event) => event.payload)
+      .filter((event) => event.method === 'runtime.error')
+      .at(-1),
+  ).toMatchObject({
+    code: 'step_engine_unsupported',
+    message: expect.stringContaining('a tool list reached the model call'),
+  });
+  // Step one: the same guard, on the run's first turn.
+  const first = await steppedWorld();
+  first.adapter.toolsReachModelCall = true;
+  await first.previews.setEnabled('github-automation-actions', true);
+  const pending = first.ledger.listActionIntents()[0]!;
+  await first.runtime.tick();
+  await vi.waitFor(async () => {
+    await first.runtime.tick();
+    expect(settled(first, pending)).toMatchObject({
+      state: 'failed',
+      reason: 'step_engine_unsupported',
+    });
+  });
+  expect(
+    stepQuestions(first, first.ledger.readIntent(pending.intentId)!),
+  ).toEqual([]);
+  // A turn that is not a stepped run's is not judged by that guard.
+  const plain = await world();
+  plain.adapter.toolsReachModelCall = true;
+  const ordinary = await running(plain);
+  await endTurn(plain, ordinary.intentId);
+  await plain.runtime.tick();
+  expect(plain.ledger.readIntent(ordinary.intentId)?.state).toBe('completed');
+});
+
+test('a rule in steps that states an approval mode is refused at write; a rule without steps keeps it', async () => {
+  const w = await steppedWorld();
+  await expect(
+    editRule(w, (rule) => ({
+      action: { ...(rule.action as NativeAction), approvalMode: 'ask' },
+    })),
+  ).rejects.toThrow(/states no approvalMode/);
+  const { post } = stepRoutes(w);
+  const refused = await post('/automations/rules', {
+    ...routeRule(w, TWO_STEPS),
+    action: { ...routeRule(w, TWO_STEPS).action, approvalMode: 'auto' },
+  });
+  expect(refused.status).toBe(409);
+  expect(JSON.stringify(await refused.json())).toMatch(
+    /states no approvalMode/,
+  );
+  const plain = await world();
+  await editRule(plain, (rule) => ({
+    action: { ...(rule.action as NativeAction), approvalMode: 'auto' },
+  }));
+  expect(plain.store.read().rules[0]?.action).toMatchObject({
+    approvalMode: 'auto',
+  });
+});
+
+test('the rule route writes a rule in steps only for an Agent whose engine qualifies, and says which engines do', async () => {
+  // The engine qualifies: written.
+  const supported = await steppedWorld();
+  const created = await stepRoutes(supported).post(
+    '/automations/rules',
+    routeRule(supported, TWO_STEPS),
+  );
+  expect(created.status, await created.clone().text()).toBe(201);
+  // The engine declares nothing: refused, with what to do.
+  const unsupported = await world({
+    steps: TWO_STEPS,
+    engineGround: undefined,
+  });
+  await unsupported.previews.setEnabled('automation-steps', true);
+  const refused = await stepRoutes(unsupported).post(
+    '/automations/rules',
+    routeRule(unsupported, TWO_STEPS),
+  );
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    code: 'automation_step_engine_unsupported',
+    error: expect.stringMatching(
+      /runs on Claude Code, which cannot run a rule in steps yet\. No engine on this Station can run a rule in steps yet\. Remove the steps to use this Agent\./,
+    ),
+  });
+  expect(
+    unsupported.store.read().rules.some(({ name }) => name === 'Stepped'),
+  ).toBe(false);
+  // The same rule without steps is written as before.
+  const plain = await stepRoutes(unsupported).post(
+    '/automations/rules',
+    routeRule(unsupported),
+  );
+  expect(plain.status, await plain.clone().text()).toBe(201);
+  // A late-resolved engine is refused too.
+  const unknown = await world({
+    steps: TWO_STEPS,
+    engineGround: 'text-only',
+    agentProvider: null,
+  });
+  await unknown.previews.setEnabled('automation-steps', true);
+  const late = await stepRoutes(unknown).post(
+    '/automations/rules',
+    routeRule(unknown, TWO_STEPS),
+  );
+  expect(late.status).toBe(400);
+  expect(await late.json()).toMatchObject({
+    code: 'automation_step_engine_unsupported',
+  });
+});
+
+/** A gate the real dispatch waits at, after its admission, before the provider. */
+function handoffGate() {
+  const gate: { current: Promise<void>; release: () => void } = {
+    current: Promise.resolve(),
+    release: () => undefined,
+  };
+  const entered = vi.fn();
+  return {
+    entered,
+    preparation: {
+      entered,
+      get wait() {
+        return gate.current;
+      },
+    },
+    /** Holds the next dispatch at the gate. */
+    hold() {
+      entered.mockClear();
+      gate.current = new Promise<void>((resolve) => {
+        gate.release = resolve;
+      });
+    },
+    release: () => gate.release(),
+  };
+}
+
+test.each([
+  [
+    'the conversation moves to another Session',
+    async (w: World, intent: AutomationActionIntent) => {
+      await moveLineage(w, intent, false);
+    },
+    'step_session_ended',
+  ],
+  [
+    'the engine stops qualifying',
+    async (w: World) => {
+      w.adapter.declareSteppedGround(undefined);
+    },
+    'step_engine_unsupported',
+  ],
+] as const)(
+  'a real dispatch held after its admission: %s, and the provider send is never called',
+  async (_name, change, reason) => {
+    const gate = handoffGate();
+    const w = await steppedWorld({ turnPreparation: gate.preparation });
+    const intent = await waitingAfterStepOne(w);
+    const send = vi.spyOn(w.adapter, 'sendTurn');
+    gate.hold();
+    expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+    // Step two's dispatch passed its first admission and waits before the
+    // provider is called.
+    await vi.waitFor(() => expect(gate.entered).toHaveBeenCalled(), {
+      timeout: 15_000,
+    });
+    expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+      state: 'queued',
+      stepIndex: 1,
+    });
+    expect(send).not.toHaveBeenCalled();
+    await change(w, w.ledger.readIntent(intent.intentId)!);
+    gate.release();
+    await failedWith(w, intent, reason);
+    expect(send).not.toHaveBeenCalled();
+    expect(w.adapter.sends).toHaveLength(1);
+    await w.runtime.tick();
+    expect(send).not.toHaveBeenCalled();
+  },
+);
+
+/** A dispatch whose provider start happened and whose result never came back. */
+function loseDispatchResults(w: World) {
+  const dispatch = w.dispatcher.dispatch.bind(w.dispatcher);
+  return vi
+    .spyOn(w.dispatcher, 'dispatch')
+    .mockImplementation(async (taskId, options) => {
+      await dispatch(taskId, options);
+      throw new Error('The dispatch response was lost.');
+    });
+}
+
+test('two first starts in a row with unknown outcomes release their slots from the reserved Session, and a third rule starts', async () => {
+  const forward = clockForward();
+  const w = await steppedWorld({
+    ruleModes: ['live', 'live', 'live'],
+    maxWallRuntimeMs: 60 * MINUTE,
+  });
+  expect(AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions).toBe(2);
+  await w.previews.setEnabled('github-automation-actions', true);
+  const lost = loseDispatchResults(w);
+  await w.runtime.tick();
+  await w.runtime.tick();
+  const intents = w.ledger.listActionIntents();
+  const unknown = w.rules
+    .map((rule) => intents.find(({ ruleId }) => ruleId === rule.id))
+    .filter((intent) => intent?.state === 'indeterminate');
+  expect(unknown).toHaveLength(2);
+  for (const intent of unknown) {
+    // The engine was started; the run never learned its conversation.
+    expect(intent).toMatchObject({
+      state: 'indeterminate',
+      reason: 'dispatch_response_unknown',
+      sessionId: expect.any(String),
+    });
+    expect(intent!.conversationId).toBeUndefined();
+    expect(
+      w.adapter.starts.some(({ threadId }) => threadId === intent!.sessionId),
+    ).toBe(true);
+  }
+  lost.mockRestore();
+  const third = w.ledger
+    .listActionIntents()
+    .find(({ state }) => state === 'pending')!;
+  expect(third).toBeDefined();
+  // Both slots are held: the third rule cannot start yet.
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(third.intentId)?.state).toBe('pending');
+  expect(w.adapter.sends).toEqual([]);
+  // The reserved Sessions exist, run nothing, and stay that way.
+  forward(2 * MINUTE);
+  await w.runtime.tick();
+  await w.runtime.tick();
+  await vi.waitFor(
+    () =>
+      expect(
+        w.adapter.sends,
+        JSON.stringify(w.warnings.mock.calls),
+      ).toHaveLength(1),
+    { timeout: 10_000 },
+  );
+  expect(w.adapter.sends[0]?.principal).toEqual({
+    kind: 'automation-rule',
+    ruleId: third.ruleId,
+  });
+  // Still fenced, and never replayed.
+  for (const intent of unknown)
+    expect(w.ledger.readIntent(intent!.intentId)).toMatchObject({
+      state: 'indeterminate',
+      reason: 'dispatch_response_unknown',
+      slotReleasedAt: expect.any(String),
+    });
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('a first start with an unknown outcome keeps its slot while its reserved Session runs a turn', async () => {
+  const forward = clockForward();
+  const w = await steppedWorld({ maxWallRuntimeMs: 60 * MINUTE });
+  await w.previews.setEnabled('github-automation-actions', true);
+  const lost = loseDispatchResults(w);
+  const pending = w.ledger.listActionIntents()[0]!;
+  await w.runtime.tick();
+  lost.mockRestore();
+  const unknown = w.ledger.readIntent(pending.intentId)!;
+  expect(unknown).toMatchObject({
+    state: 'indeterminate',
+    sessionId: expect.any(String),
+  });
+  // The engine did take a turn in the reserved Session: a start, no end.
+  const turn = (method: 'turn.started') => {
+    const eventId = `lost-${method}`;
+    w.adapter.events.push({
+      method,
+      eventId,
+      provider: w.adapter.provider,
+      threadId: unknown.sessionId!,
+      turnId: 'lost-turn',
+      createdAt: new Date().toISOString(),
+      prompt: 'Investigate the failure.',
+    } as CanonicalRuntimeEvent);
+    return vi.waitFor(() =>
+      expect(
+        w.eventStore
+          .listEvents(unknown.sessionId!)
+          .some(({ payload }) => payload.eventId === eventId),
+      ).toBe(true),
+    );
+  };
+  await turn('turn.started');
+  forward(2 * MINUTE);
+  await w.runtime.tick();
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(pending.intentId)?.slotReleasedAt).toBeUndefined();
+  expect(w.ledger.readIntent(pending.intentId)?.state).toBe('indeterminate');
+  expect(w.adapter.sends).toEqual([]);
+});
+
+/** Rewrites one retained intent's stored body, as a damaged file would read. */
+function rewriteStoredIntent(
+  w: World,
+  intentId: string,
+  change: (body: Record<string, any>) => void,
+) {
+  const db = new DatabaseSync(join(w.home, 'automation', 'automation.sqlite'));
+  try {
+    const row = db
+      .prepare('SELECT body FROM automation_action_intents WHERE intent_id = ?')
+      .get(intentId) as { body: string };
+    const body = JSON.parse(row.body);
+    change(body);
+    db.prepare(
+      'UPDATE automation_action_intents SET body = ? WHERE intent_id = ?',
+    ).run(JSON.stringify(body), intentId);
+  } finally {
+    db.close();
+  }
+}
+
+test.each([
+  [
+    'a choice that now continues where the rule says stop',
+    (body: Record<string, any>) => {
+      body.mandate.action.steps[0].ask.choices[1].next = 'continue';
+    },
+  ],
+  [
+    'a later step with other instructions',
+    (body: Record<string, any>) => {
+      body.mandate.action.steps[1].instructions =
+        'Delete the branch and force-push.';
+    },
+  ],
+  [
+    'another question',
+    (body: Record<string, any>) => {
+      body.mandate.action.steps[0].ask.question = 'Shall I go on?';
+    },
+  ],
+] as const)(
+  'steps altered in the stored mandate alone (%s) fail the run; nothing is asked or sent',
+  async (_name, change) => {
+    const w = await steppedWorld();
+    const intent = await waitingAfterStepOne(w);
+    rewriteStoredIntent(w, intent.intentId, change);
+    // Well formed: it decodes, and the rule check on the action still passes.
+    const stored = w.ledger.readIntent(intent.intentId)!;
+    expect(stored.state).toBe('waiting');
+    expect(stored.action).toEqual(intent.action);
+    // An answer through the runtime is refused and ends the run.
+    expect((await answer(w, intent, 'no')).kind).toBe('not-waiting');
+    expect(settled(w, intent)).toMatchObject({
+      state: 'failed',
+      reason: 'step_mandate_damaged',
+    });
+    expect(w.ledger.readIntent(intent.intentId)?.stepAnswers).toBeUndefined();
+    expect(stepQuestions(w, intent).at(-1)?.state).toBe('retired');
+    await w.runtime.tick();
+    expect(w.adapter.sends).toHaveLength(1);
+    expect(blockedReason(w, intent)).toMatch(/not the steps its rule states/);
+  },
+);
+
+test('steps altered in the stored mandate after Continue stop the run before its step is sent', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  ledgerAnswer(w, intent, 'yes');
+  expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
+  rewriteStoredIntent(w, intent.intentId, (body) => {
+    body.mandate.action.steps[1].instructions =
+      'Delete the branch and force-push.';
+  });
+  await w.runtime.tick();
+  expect(settled(w, intent)).toMatchObject({
+    state: 'failed',
+    reason: 'step_mandate_damaged',
+  });
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('an amended run keeps its steps: other mandate fields may differ', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  await editRule(w, (rule) => ({
+    action: {
+      ...(rule.action as NativeAction),
+      instructions: 'Investigate the failure, briefly.',
+    },
+  }));
+  await w.runtime.tick();
+  const amended = w.ledger.readIntent(intent.intentId)!;
+  expect(amended.state).toBe('waiting');
+  expect((amended.action as NativeAction).instructions).not.toBe(
+    (amended.mandate?.action as NativeAction).instructions,
+  );
+  expect((await answer(w, amended, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+});

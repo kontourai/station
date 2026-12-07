@@ -3270,63 +3270,6 @@ describe('ClaudeAdapter', () => {
       await adapter.stopSession('thread-read-no-signal');
     });
 
-    test('#5869: reports a permission that outlives its request, and nothing after a one-call answer', async () => {
-      const threadId = 'thread-standing-grants';
-      const { adapter, ask } = await grantHarness(threadId);
-      expect(adapter.holdsStandingSessionGrants(threadId)).toBe(false);
-      expect(adapter.holdsStandingSessionGrants('no-such-thread')).toBe(false);
-      // Allowed once: nothing is kept.
-      const once = await ask('Read', { file_path: '/work/a/.env' });
-      if (once.kind !== 'prompted') throw new Error('expected a prompt');
-      await once.answer('accept');
-      expect(adapter.holdsStandingSessionGrants(threadId)).toBe(false);
-      const again = await ask('Read', { file_path: '/work/a/.env.local' });
-      if (again.kind !== 'prompted') throw new Error('expected a prompt');
-      // Allowed for the session: the adapter now answers later reads itself.
-      await again.answer('acceptForSession');
-      expect(adapter.holdsStandingSessionGrants(threadId)).toBe(true);
-      expect((await ask('Read', { file_path: '/work/a/.npmrc' })).kind).toBe(
-        'allowed',
-      );
-      // The grant dies with the engine.
-      await adapter.stopSession(threadId);
-      expect(adapter.holdsStandingSessionGrants(threadId)).toBe(false);
-    });
-
-    test('#5869: a network host allowed once is reported, because the engine keeps it for the session', async () => {
-      const threadId = 'thread-standing-network';
-      const { adapter, ask } = await grantHarness(threadId);
-      const host = await ask(
-        'SandboxNetworkAccess',
-        { host: 'api.example.com' },
-        {
-          displayName: 'SandboxNetworkAccess',
-          description: 'Allow network connection to api.example.com?',
-        },
-      );
-      if (host.kind !== 'prompted') throw new Error('expected a prompt');
-      await host.answer('accept');
-      expect(adapter.holdsStandingSessionGrants(threadId)).toBe(true);
-      await adapter.stopSession(threadId);
-    });
-
-    test('#5869: a declined network host keeps nothing', async () => {
-      const threadId = 'thread-standing-network-declined';
-      const { adapter, ask } = await grantHarness(threadId);
-      const host = await ask(
-        'SandboxNetworkAccess',
-        { host: 'api.example.com' },
-        {
-          displayName: 'SandboxNetworkAccess',
-          description: 'Allow network connection to api.example.com?',
-        },
-      );
-      if (host.kind !== 'prompted') throw new Error('expected a prompt');
-      await host.answer('decline');
-      expect(adapter.holdsStandingSessionGrants(threadId)).toBe(false);
-      await adapter.stopSession(threadId);
-    });
-
     test('a session answer on an escalating request mints no tool grant', async () => {
       const { adapter, ask } = await grantHarness('thread-escalation-no-mint');
       // The engine's Bash path check for a read outside the working

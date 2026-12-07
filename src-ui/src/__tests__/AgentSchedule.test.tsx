@@ -57,6 +57,10 @@ const scheduler = vi.hoisted(() => ({
   run: vi.fn(),
   toggle: vi.fn(),
 }));
+const previewFlags = vi.hoisted(() => ({ on: new Set(['automation-steps']) }));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previewFlags.on,
+}));
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: () => ({
     data: scheduler.jobs,
@@ -511,6 +515,21 @@ describe('an Automation proposal waits for the person (#4830)', () => {
       'Open the pull request.',
     ]);
     view.unmount();
+    // With the steps preview off the same proposal lists no steps.
+    previewFlags.on = new Set();
+    try {
+      const off = mount(
+        <AgentScheduleNotes conversationId={CONVERSATION} refreshKey="off" />,
+      );
+      const card = await screen.findByRole('region', {
+        name: 'Written by the agent',
+      });
+      expect(screen.queryByTestId('automation-step-list')).toBeNull();
+      expect(within(card).queryByText('Steps')).toBeNull();
+      off.unmount();
+    } finally {
+      previewFlags.on = new Set(['automation-steps']);
+    }
     schedule = { ...schedule, automationProposals: [ruleProposal] };
     mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="2" />);
     await screen.findByRole('region', { name: 'Written by the agent' });

@@ -32,6 +32,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../__test-utils__/orchestration-gate-test-harness.js';
+import type { SteppedEngineAnswer } from '../../services/automation/stepped-engine.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { acquireAgentIdentityMutationLockAtHome } from '../../domain/agent-registry.js';
 import {
@@ -129,6 +130,11 @@ const facts = {
   onOperatorCheck: undefined as (() => void) | undefined,
   /** The `automation-steps` preview (#5869). */
   stepsEnabled: false,
+  /** #5869: what the stepped-engine check answers for a rule's Agent. */
+  steppedEngine: {
+    supported: true,
+    ground: 'text-only',
+  } as SteppedEngineAnswer,
 };
 
 const PROJECTS = new Map([
@@ -249,6 +255,7 @@ function compose() {
       projectSlugForId: (id) => PROJECTS.get(id),
       projectName: (id) => (id === 'local-project-a' ? 'Project A' : undefined),
       stepsEnabled: () => facts.stepsEnabled,
+      steppedEngine: async () => facts.steppedEngine,
       agentDefinition: async (slug) => {
         const agent = AGENTS.get(slug);
         return agent
@@ -377,6 +384,7 @@ beforeEach(() => {
   facts.mayNotSend.clear();
   facts.onOperatorCheck = undefined;
   facts.stepsEnabled = false;
+  facts.steppedEngine = { supported: true, ground: 'text-only' };
   AGENTS.set('writer', WRITER);
 });
 
@@ -1740,6 +1748,54 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     expect(
       configured().rules.find(({ id }) => id === confirmed.body.data.createdId),
     ).toMatchObject({ mode: 'observe', action: { steps: STEPS } });
+  });
+
+  test('a stepped rule is proposed and created only for an Agent whose engine may run steps', async () => {
+    facts.stepsEnabled = true;
+    const { sessionId, conversationId, sourceId } = await confirmedSource();
+    const stepped = rule({ sourceId }, { action: action({ steps: STEPS }) });
+    const message =
+      'This rule’s Agent runs on Claude Code, which cannot run a rule in steps yet.';
+    // Proposing: refused with the reason, and nothing is kept.
+    facts.steppedEngine = { supported: false, message };
+    const refused = await agent('bound', sessionId, 'POST', RULES, stepped);
+    expect(refused.body).toMatchObject({
+      success: false,
+      code: 'automation_proposal_invalid',
+      error: message,
+    });
+    // The same rule without steps is proposed as before.
+    expect(
+      (await agent('bound', sessionId, 'POST', RULES, rule({ sourceId })))
+        .status,
+    ).toBe(200);
+    // Confirming: the Agent moved to another engine since the proposal.
+    facts.steppedEngine = { supported: true, ground: 'text-only' };
+    const proposed = await agent('bound', sessionId, 'POST', RULES, stepped);
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    const before = configured().rules.length;
+    facts.steppedEngine = { supported: false, message };
+    const unconfirmed = await person(
+      'POST',
+      answer(conversationId, proposed.body.data.id, 'confirm'),
+    );
+    expect(unconfirmed.status).toBe(409);
+    expect(unconfirmed.body).toMatchObject({
+      code: 'automation_proposal_invalid',
+      error: message,
+    });
+    expect(configured().rules).toHaveLength(before);
+    // An engine that cannot be told right now is not a yes.
+    facts.steppedEngine = { supported: 'later' };
+    expect(
+      (
+        await person(
+          'POST',
+          answer(conversationId, proposed.body.data.id, 'confirm'),
+        )
+      ).status,
+    ).toBe(409);
+    expect(configured().rules).toHaveLength(before);
   });
 
   test('a stepped rule the validator would not store is refused with its problem', async () => {
