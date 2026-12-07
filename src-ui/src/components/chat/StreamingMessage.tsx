@@ -325,20 +325,12 @@ function StreamingMessageWithApps({
                 subagents,
               ];
             }
-            const inlineRows = [...run.calls, ...(run.interludes ?? [])]
-              .sort((a, b) => a.index - b.index)
-              .map(({ part, index }) =>
-                part.type === 'reasoning'
-                  ? renderInterlude(part, index)
-                  : renderToolCall(part, index),
-              );
             return [
               <ToolCallBatchBoundary
                 key={block.key}
                 run={run}
                 renderCall={renderToolCall}
                 renderInterlude={renderInterlude}
-                pending={inlineRows}
               />,
               subagents,
             ];

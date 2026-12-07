@@ -1092,7 +1092,11 @@ the summary counts reasoning steps separately from tools. Opening the group
 keeps reasoning disclosures among the calls in their original order. The
 **Show reasoning** setting removes both the steps and their count. Standalone
 reasoning keeps its existing disclosure; commentary, artifacts, errors and
-approval controls retain their visible boundaries.
+approval controls retain their visible boundaries. While the summary's code is
+still loading, or if it fails to load, the group stays one line counting its
+tool calls and reasoning steps; as in the summary, a call waiting on a grant
+and the calls running now stay visible below it. Opening that line lists the rows in order and retries the load
+([boundary](../../src-ui/src/components/chat/ToolCallBatchBoundary.tsx)).
 
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
