@@ -932,9 +932,11 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       throw new Error(STEP_SESSION_ENDED_MESSAGE);
     }
-    // One Session, one engine: the Agent is resolved again before any
-    // step's turn is placed, and must resolve to the engine the run recorded.
-    if (stepped && !(await this.stepEngineStill(intent))) {
+    // One Session, one engine. The Agent was resolved again, over the
+    // network, when the run started and when its wait was resumed; placing
+    // the turn reads only what is already known here, so a slow provider can
+    // never hold a conversation's inbox.
+    if (stepped && !this.stepEngineHolds(intent)) {
       this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
       throw new Error(STEP_ENGINE_MESSAGE);
     }
@@ -2176,12 +2178,15 @@ class AutomationActionsRuntime implements AutomationActions {
    */
   private async stepEngineStill(
     intent: AutomationActionIntent,
-  ): Promise<boolean> {
+  ): Promise<boolean | 'later'> {
     if (!this.stepEngineHolds(intent) || !nativeIntent(intent)) return false;
     const now = await this.options.steppedEngine.check({
       agentId: intent.action.agentId,
       projectId: intent.action.projectId,
     });
+    // The Agent could not be resolved just now (Agents reloading, or its
+    // provider slow to answer): not a verdict either way.
+    if (now.supported === 'later') return 'later';
     return (
       now.supported === true && sameStepEngine(now.engine, intent.stepEngine)
     );
@@ -2646,7 +2651,11 @@ class AutomationActionsRuntime implements AutomationActions {
     // The engine must still qualify and be the one the run started on. It
     // is asked again when the step's turn is placed and accepted, and as it
     // is handed to the provider.
-    if (!(await this.stepEngineStill(intent))) {
+    const engine = await this.stepEngineStill(intent);
+    // Not resolvable just now: the answer stays recorded and the next tick
+    // asks again. The wait's ceiling still ends it.
+    if (engine === 'later') return;
+    if (!engine) {
       await this.endWaiting(intent, {
         state: 'failed',
         reason: STEP_ENGINE_REASON,

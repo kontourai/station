@@ -1256,6 +1256,10 @@ describe('TaskWorkspaceView', () => {
     const block = screen.getByRole('region', { name: 'Started by automation' });
     expect(within(block).getByRole('button', { name: 'Open it' })).toBeTruthy();
     expect(within(block).getByText('Step 1 of 2')).toBeTruthy();
+    // A run in steps answers in text: no approval posture is claimed.
+    expect(
+      within(block).getByText('None: answers in text, no tools'),
+    ).toBeTruthy();
     expect(
       within(within(block).getByTestId('automation-step-list'))
         .getAllByRole('listitem')

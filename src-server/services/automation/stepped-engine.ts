@@ -159,6 +159,30 @@ export function steppedEngineRefusal(
   }`;
 }
 
+/**
+ * How long the check waits for the Agent's engine and model to be resolved.
+ * Resolving the model asks the saved provider for its models, and a provider
+ * that accepts a request and never answers must not hold the automation tick
+ * or a step's placement. Past it the answer is "not yet": nothing is refused
+ * for it at write or start, and a later step is not sent.
+ */
+export const STEPPED_ENGINE_CHECK_DEADLINE_MS = 20_000;
+
+class SteppedEngineCheckDeadlineError extends Error {}
+
+function withinDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    work,
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new SteppedEngineCheckDeadlineError()),
+        ms,
+      );
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 /** The saved model provider behind a recorded engine, as it is saved now. */
 export interface SavedModelProvider {
   readonly type: string;
@@ -193,7 +217,12 @@ export function createSteppedEngine(deps: {
   savedModelProvider(id: string): SavedModelProvider | undefined;
   /** The Agent's own instructions, or nothing when it has none. */
   agentInstructions(agentId: string): Promise<string | undefined>;
+  /** For tests; {@link STEPPED_ENGINE_CHECK_DEADLINE_MS} otherwise. */
+  deadlineMs?: number;
 }): SteppedEngine {
+  const deadlineMs = deps.deadlineMs ?? STEPPED_ENGINE_CHECK_DEADLINE_MS;
+  const notYet = (error: unknown) =>
+    error instanceof SteppedEngineCheckDeadlineError || deps.refreshing(error);
   /** The adapter that answers from a saved provider of `type`. */
   const serving = (type: string) =>
     deps.engines().find((engine) => engine.modelProviderTypes?.includes(type));
@@ -242,9 +271,12 @@ export function createSteppedEngine(deps: {
       if (!projectSlug) return refused({ kind: 'unknown' });
       let resolved: { provider: string; stationEngine: boolean };
       try {
-        resolved = await deps.resolveEngine({ agentId, projectSlug });
+        resolved = await withinDeadline(
+          deps.resolveEngine({ agentId, projectSlug }),
+          deadlineMs,
+        );
       } catch (error) {
-        if (deps.refreshing(error)) return { supported: 'later' };
+        if (notYet(error)) return { supported: 'later' };
         // An engine that is not known and local now is refused: a rule in
         // steps never starts on an engine chosen later.
         return refused({ kind: 'unknown' });
@@ -267,9 +299,12 @@ export function createSteppedEngine(deps: {
         });
       let model: SteppedAgentModelProvider;
       try {
-        model = await deps.agentModelProvider(agentId);
+        model = await withinDeadline(
+          deps.agentModelProvider(agentId),
+          deadlineMs,
+        );
       } catch (error) {
-        if (deps.refreshing(error)) return { supported: 'later' };
+        if (notYet(error)) return { supported: 'later' };
         return refused({
           kind: 'unknown',
           detail:

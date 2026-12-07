@@ -490,6 +490,8 @@ async function world(
   const successorStarts: string[] = [];
   const savedProviders: {
     agent: string | undefined;
+    /** The provider accepts a request for its models and never answers. */
+    hang?: boolean;
     saved: Map<
       string,
       {
@@ -629,6 +631,7 @@ async function world(
       engines: () => service.steppedAutomationEngines(),
       engineName: (provider) => service.engineDisplayName(provider),
       agentModelProvider: async () => {
+        if (savedProviders.hang) await new Promise(() => undefined);
         const id = savedProviders.agent;
         const provider = id ? savedProviders.saved.get(id) : undefined;
         if (!id || !provider)
@@ -657,6 +660,8 @@ async function world(
           : undefined;
       },
       agentInstructions: async () => 'You are the fixture Agent.',
+      // A short deadline, so a provider that never answers is seen quickly.
+      deadlineMs: 300,
     });
     const makeRuntime = () =>
       createAutomationActionsRuntime({
@@ -6589,6 +6594,30 @@ test('a model provider edited after Continue is caught as the step is handed to 
   await expect(
     w.adapter.steppedModelProvider!(intent.sessionId!),
   ).rejects.toMatchObject({ code: 'step_engine_unsupported' });
+});
+
+test('a saved provider that never answers does not hold the check or the tick: the answer stays recorded, nothing is sent, and the step goes out once the provider answers again', async () => {
+  const w = await steppedWorld(SAVED_PROVIDER);
+  const intent = await waitingAfterStepOne(w);
+  // The provider accepts the request for its models and never answers.
+  w.savedProviders.hang = true;
+  const started = Date.now();
+  await expect(
+    w.steppedEngine({ agentId: FIXTURE_TASK_AGENT, projectId: 'project' }),
+  ).resolves.toEqual({ supported: 'later' });
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await w.runtime.tick();
+  await w.runtime.tick();
+  // Each check gave up at its deadline; none hung.
+  expect(Date.now() - started).toBeLessThan(10_000);
+  expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+    state: 'waiting',
+    wait: { answer: { choiceId: 'yes' } },
+  });
+  expect(w.adapter.sends).toHaveLength(1);
+  w.savedProviders.hang = false;
+  await w.runtime.tick();
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
 });
 
 test('the engine a run started on is written before its Session exists and never after', async () => {

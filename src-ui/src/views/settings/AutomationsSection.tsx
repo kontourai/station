@@ -107,6 +107,8 @@ const STALLED: Record<AutomationActionsUnavailable['reason'], string> = {
 /** A rule's effective approval posture, in a few words. */
 function rulePosture(rule: AutomationRule): string | undefined {
   if (rule.action.kind !== 'dispatch-task') return undefined;
+  // #5869: a rule in steps runs in text only: there is nothing to approve.
+  if (rule.action.steps) return 'Answers in text, no tools';
   if (rule.action.approvalMode === 'auto') return 'Approves its own tool calls';
   if (rule.action.approvalMode === 'connection-default')
     return "Agent's own approval settings";

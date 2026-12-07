@@ -434,6 +434,9 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
   expect(within(plain!).queryByTestId('automation-step-list')).toBeNull();
   expect(stepped?.textContent).toContain('Fix red main · dispatch-task');
   expect(stepped?.textContent).toContain('2 steps');
+  // A rule in steps runs in text only: it is not said to ask for approval.
+  expect(stepped?.textContent).toContain('Answers in text, no tools');
+  expect(stepped?.textContent).not.toContain('Asks before acting');
   const steps = within(stepped!).getByTestId('automation-step-list');
   expect(
     within(steps)

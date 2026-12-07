@@ -1532,7 +1532,12 @@ function AutomationMandateSection({
           <>
             <TaskDetail
               label="Approval"
-              value={action.approvalMode ?? 'Agent default'}
+              value={
+                // #5869: a run in steps answers in text; it asks for no approval.
+                action.steps
+                  ? 'None: answers in text, no tools'
+                  : (action.approvalMode ?? 'Agent default')
+              }
             />
             <TaskDetail
               label="Budget"
