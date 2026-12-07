@@ -433,6 +433,8 @@ button.chat-status-pill {
 .chat-status-pill__island .chat-input__stop-btn:hover:not(:disabled) {
   background: var(--st-danger-fill-hover);
   color: var(--st-on-danger-fill);
+  /* The composer's buttons fade on hover; Stop darkens instead. */
+  opacity: 1;
 }
 .chat-activity-caret {
   display: inline-flex;

@@ -67,7 +67,7 @@ describe.skipIf(!chromiumAvailable)('the status island Stop', () => {
       });
       try {
         await page.setContent(
-          `<!doctype html><html data-theme="${theme}"><head><style>${css}</style><style>*{animation:none!important;transition:none!important}</style></head><body style="padding:24px;background:var(--bg-primary)">${html}<i id="fill" style="background:var(--st-danger-fill)"></i><i id="fill-hover" style="background:var(--st-danger-fill-hover)"></i></body></html>`,
+          `<!doctype html><html data-theme="${theme}"><head><style>${css}</style><style>*{animation:none!important;transition:none!important}</style></head><body style="padding:24px;background:var(--bg-primary)"><div class="chat-input">${html}</div><i id="fill" style="background:var(--st-danger-fill)"></i><i id="fill-hover" style="background:var(--st-danger-fill-hover)"></i></body></html>`,
         );
         const stop = page.locator(
           '.chat-status-pill__island button.chat-input__stop-btn',
@@ -94,6 +94,9 @@ describe.skipIf(!chromiumAvailable)('the status island Stop', () => {
         // The danger fill, and not the island's neutral one it used to wear.
         expect(rest.color).toBe(dangerFill);
         expect(rest.color).not.toBe((await backgroundPaint(island)).color);
+        const opacityOf = () =>
+          stop.evaluate((element) => getComputedStyle(element).opacity);
+        expect(await opacityOf()).toBe('1');
         expect(
           await contrastRatio(stop),
           `Stop at rest in ${theme}`,
@@ -108,6 +111,9 @@ describe.skipIf(!chromiumAvailable)('the status island Stop', () => {
         const hovered = await backgroundPaint(stop);
         expect(hovered.alpha, `hover fill ${hovered.color}`).toBe(1);
         expect(hovered.color).toBe(dangerFillHover);
+        // Mounted inside the composer, where the app mounts it: the
+        // composer's buttons fade to 0.8 on hover, and Stop must not.
+        expect(await opacityOf()).toBe('1');
         expect(
           await contrastRatio(stop),
           `Stop on hover in ${theme}`,
