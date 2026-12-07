@@ -342,38 +342,21 @@ describe('GuidedConnect', () => {
     ).toBeTruthy();
   });
 
-  describe('the sample, only in the native phone app', () => {
-    test.each([
-      ['a web browser', false, false],
-      ['the desktop app', true, false],
-      ['a phone browser', false, true],
-    ] as const)('is not offered in %s', (_name, isTauri, isMobile) => {
+  test.each([
+    ['a web browser', false, false],
+    ['the desktop app', true, false],
+    ['a phone browser', false, true],
+    ['the native phone access gate', true, true],
+  ] as const)(
+    'keeps the sample off the pairing screen in %s',
+    (_name, isTauri, isMobile) => {
       native.isTauri = isTauri;
       native.isMobile = isMobile;
-      render(<GuidedConnect onExploreSample={vi.fn()} />);
-      expect(screen.queryByText('look around a sample')).toBeNull();
-    });
-
-    test('is one text line whose link opens it without the tour', () => {
-      native.isTauri = true;
-      native.isMobile = true;
-      const onExploreSample = vi.fn();
-      render(<GuidedConnect onExploreSample={onExploreSample} />);
-      const link = screen.getByRole('button', { name: 'look around a sample' });
-      expect(link.closest('p')?.textContent).toBe(
-        'You can also look around a sample before connecting.',
-      );
-      fireEvent.click(link);
-      expect(onExploreSample).toHaveBeenCalledWith({ tour: false });
-    });
-
-    test('is not offered when the access gate cannot open it', () => {
-      native.isTauri = true;
-      native.isMobile = true;
       render(<GuidedConnect />);
+      expect(screen.getByText(/Station runs on your computer/)).toBeTruthy();
       expect(screen.queryByText('look around a sample')).toBeNull();
-    });
-  });
+    },
+  );
 
   test.each([
     ['web browser profile', false, false, 'true'],

@@ -110,9 +110,13 @@ describe('fresh phone connection entry', () => {
           <div>Protected workspace</div>
         </MobileWelcomeBoundary>,
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'look around a sample' }),
+      const sampleEntry = screen.getByRole('button', {
+        name: 'look around a sample',
+      });
+      expect(sampleEntry.closest('p')?.textContent).toBe(
+        'You can also look around a sample before connecting.',
       );
+      fireEvent.click(sampleEntry);
       const sample = await screen.findByTestId('unpaired-sample-workspace');
       expect(within(sample).queryByRole('dialog')).toBeNull();
       expect(screen.queryByText('Protected workspace')).toBeNull();

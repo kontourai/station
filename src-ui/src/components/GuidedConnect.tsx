@@ -7,9 +7,9 @@
  *
  * One column, one card. The code from the computer is typed (or the square code
  * scanned) right here, inline, so there is no button between a person and the
- * field they came to fill. Asking for access, and a first look at a sample, are
- * quieter rows beneath it. After a code connects, the screen says whose Station
- * this is now and what the device may do there before it opens it.
+ * field they came to fill. Asking for access is a quieter row beneath it.
+ * After a code connects, the screen says whose Station this is and what the
+ * device may do there before it opens it.
  */
 
 import {
