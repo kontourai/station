@@ -182,14 +182,15 @@ describe('the one chat action list', () => {
         </NavigationProvider>,
       );
       fireEvent.click(screen.getByRole('button', { name: 'More' }));
-      expect(
-        screen.getByRole('menuitemcheckbox', { name: 'Changed files (3)' }),
-      ).toHaveAttribute('aria-checked', 'true');
+      const changed = screen.getByRole('menuitemcheckbox', {
+        name: 'Changed files (3)',
+      });
       const inventory = screen.getByRole('menuitem', {
         name: 'Chat inventory',
       });
-      expect(inventory).toHaveAttribute('aria-haspopup', 'dialog');
-      expect(inventory).toHaveAttribute('aria-expanded', 'true');
+      expect(changed.getAttribute('aria-checked')).toBe('true');
+      expect(inventory.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(inventory.getAttribute('aria-expanded')).toBe('true');
     },
   );
 
