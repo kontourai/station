@@ -467,6 +467,7 @@ interface ChatInputAreaProps {
  * that room would cost a short dock's last message its header line.
  */
 const STATUS_FLOAT_MIN_TRANSCRIPT_PX = 240;
+const RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX = 44;
 
 /**
  * What keeps the status row in the composer however much room there is: text
@@ -1302,7 +1303,14 @@ export function ChatInputArea({
           others += child.getBoundingClientRect().height + margins;
         }
       }
-      const priority = needed + others + yielding > body.clientHeight + 0.5;
+      const transcriptSpace = body.clientHeight - (needed + others + yielding);
+      const priority = transcriptSpace < -0.5;
+      body.toggleAttribute(
+        'data-composer-retry-action',
+        !priority &&
+          transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
+          root.querySelector('.chat-input__queued-retry-actions') !== null,
+      );
       if (priority) {
         body.setAttribute('data-composer-priority', '');
         // The send-failure line shows only now, and it is part of what the
@@ -1354,6 +1362,7 @@ export function ChatInputArea({
       // `.chat-dock__body`, which outlives this composer (replay mounts
       // none): do not leave it behind.
       body?.removeAttribute('data-composer-priority');
+      body?.removeAttribute('data-composer-retry-action');
       body?.removeAttribute('data-status-floats');
       body?.removeAttribute('data-status-room');
       root.style.minHeight = '';

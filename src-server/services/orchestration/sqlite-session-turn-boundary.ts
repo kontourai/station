@@ -71,12 +71,14 @@ export function createSqliteSessionTurnBoundaryCoordinator({
       return row ? decodeTerminal(row) : undefined;
     },
     find(database, query) {
-      // Every retained scoped assertion is decoded before the pure selector filters candidates.
+      // Only retiring methods can become candidates (`decodeTerminal`), so the
+      // read skips the Session's other events instead of decoding them all
+      // (#5739). Every retained terminal row is still decoded and checked.
       const rows = database
         .prepare(
-          'SELECT id, provider, thread_id, turn_id, method, created_at, payload FROM orchestration_events WHERE thread_id = ?',
+          `SELECT id, provider, thread_id, turn_id, method, created_at, payload FROM orchestration_events WHERE thread_id = ? AND method IN (${RETIRING_TERMINAL_METHODS.map(() => '?').join(', ')})`,
         )
-        .all(query.threadId);
+        .all(query.threadId, ...RETIRING_TERMINAL_METHODS);
       const facts = rows.flatMap((row) => {
         const fact = decodeTerminal(row);
         return fact?.invocationId === query.invocationId ? [fact] : [];
@@ -857,6 +859,12 @@ const terminalPayload = z
   })
   .passthrough();
 
+const RETIRING_TERMINAL_METHODS: readonly string[] = [
+  'turn.completed',
+  'turn.aborted',
+  'runtime.error',
+];
+
 function decodeTerminal(raw: unknown): InvocationTerminalFact | undefined {
   const row = canonicalTerminalRow.parse(raw);
   const event = terminalPayload.parse(JSON.parse(row.payload));
@@ -877,9 +885,7 @@ function decodeTerminal(raw: unknown): InvocationTerminalFact | undefined {
     terminalCreatedAt: event.createdAt,
     ...(event.turnId === undefined ? {} : { providerTurnId: event.turnId }),
     retire:
-      ['turn.completed', 'turn.aborted', 'runtime.error'].includes(
-        event.method,
-      ) &&
+      RETIRING_TERMINAL_METHODS.includes(event.method) &&
       !(event.method === 'turn.aborted' && event.recoveryTerminal === true) &&
       !(
         event.method === 'runtime.error' &&

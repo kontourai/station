@@ -336,7 +336,9 @@ function selectSnapshotRows(
         (row) =>
           row.lastEventMethod === 'turn.completed' ||
           row.lastEventMethod === 'turn.aborted' ||
-          row.lastEventMethod === 'runtime.error',
+          (row.lastEventMethod === 'runtime.error' &&
+            (row.lifecycleState === undefined ||
+              row.lifecycleState === 'failed')),
       )
       .sort((left, right) =>
         (left.lastEventAt ?? '').localeCompare(right.lastEventAt ?? ''),

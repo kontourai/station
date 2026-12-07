@@ -1,0 +1,9 @@
+{
+  "revision": "8b93a8334bedeb1c6b14c13a52005bec9d121c36",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The module map points to the composed personal review routes as evidence for authorization and review access. The new two-principal regression checks the same boundary for active writer chats, including a permission revoked between listing and reading, deduplication, and the five-result cap.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The module map points to the composed personal review routes as evidence for authorization and review access. The new two-principal regression checks the same boundary for active writer chats, including a permission revoked between listing and reading, deduplication, and the five-result cap.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts"]}
+  ]
+}

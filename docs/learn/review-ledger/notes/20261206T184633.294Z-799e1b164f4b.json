@@ -1,0 +1,39 @@
+{
+  "revision": "1343ca6af89ca1c0e09f3e654547ef72939caed2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the live and reloaded turn-activity projection through the SQLite event store. The lifecycle service still owns open-turn identity and the event store still supplies the ordered facts.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/__tests__/conversation-turn-activity.test.ts","src-server/services/orchestration/__tests__/event-store.test.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the bell against the request and approval delivery flow. The close button calls the same panel dismissal handler and does not answer a request.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked snapshot turn-end selection and queued follow-ups. A running Codex retry keeps the turn open while a failed snapshot still supplies terminal failure information.","inputs":["docs/design/chat-composer.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the notification CSS and shared gesture hook. The tray uses the shared snap animation and retains its existing row dismissal animation.","inputs":["docs/design/motion.md","src-ui/src/components/notifications/NotificationHistory.css"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked Needs attention and Activity tabs, the open-session link, Mark done and Undo, and the mobile handle and close button against the notification tray.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationHistoryRow.tsx","src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the covered child reader and its transcript card. The dock keeps the breadcrumb in the header and the footer uses the reported child status and result.","inputs":["docs/design/placement.md","src-ui/src/components/chat/SubagentTranscriptCard.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked Session, turn and Mark done terminology against the contract clarification. A Codex retry continues the same turn and the failure action still acknowledges the item.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the active-turn owner cited by the development guide. Keeping a retry open lets active-turn consumers observe the ongoing work until it ends.","inputs":["docs/guides/development.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked references to the public session contract. The retry correction changes the value of existing lifecycle fields while preserving their shapes.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked smoke status and evidence boundaries against the session summary. A reconnect is an in-flight turn observation and does not establish a successful smoke result.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the session summary consumed through the orchestration API. Failed turns retain their error and a retry of an open Codex turn reports running.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked lifecycle state, active turn and last runtime error through current and previously failed-stamped Codex retry events. Genuine failures still carry a terminal error.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-session-state.ts","src-server/services/orchestration/session-lifecycle-service.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked session list and snapshot consumption and the child instruction panel. The UI uses existing lifecycle, engine, model, status and result fields without introducing an SDK operation.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/components/chat/ChildWorkInstructionPanel.tsx","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked session failures, child-work transcript reads and snapshot recovery against session projection and the UI snapshot handler. The transport and instruction request contracts hold.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the documentation examples that read session lists. The retry correction keeps the existing session summary and query types.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared notification handle, corner close button and undoable failure acknowledgement on desktop, portrait and landscape. The child reader still opens through its parent chat.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChildChatNavigation.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the linked session contract and its domain imports. The implementation consumes the published retry predicate and the existing session lifecycle type.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

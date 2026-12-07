@@ -45,6 +45,10 @@ import {
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import {
+  applyReturnFocus,
+  captureReturnFocus,
+} from '@kontourai/station-shared/return-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useCallback,
@@ -1573,6 +1577,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // It keeps the dock's size: only a draft someone asked for takes a phone
   // to full height.
   const restingDraft = useRef(false);
+  const inboxDraftReturnFocus = useRef<HTMLElement[] | null>(null);
+  const canFocusDraft = useCallback(() => {
+    const opener = inboxDraftReturnFocus.current?.[0];
+    if (!restingDraft.current && !opener) return true;
+    const focused = document.activeElement;
+    const draft =
+      conversationSurfaceRef.current?.querySelector('.new-chat-modal');
+    return (
+      !focused ||
+      focused === document.body ||
+      focused === opener ||
+      draft?.contains(focused) === true
+    );
+  }, []);
   // Set when that draft is dismissed: the dock is folding, so the pane must
   // not open another one before it has. Cleared once the pane is closed.
   const restingSuppressed = useRef(false);
@@ -1636,6 +1654,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       setDockState(false, lastDockMaximized);
       return;
     }
+    if (inboxDraftReturnFocus.current)
+      applyReturnFocus(
+        inboxDraftReturnFocus.current,
+        conversationSurfaceRef.current?.querySelector<HTMLElement>(
+          '.new-chat-modal',
+        ),
+      );
     const before = dockBeforeDraft.current;
     if (before) {
       if (!before.open) setDockState(false, before.remembered);
@@ -1687,7 +1712,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // draft, text and attachments both, decides, and a draft with anything in
   // it is kept as a plain New chat keeps it.
   const requestNewChat = useCallback(
-    (intent?: NewChatIntent) => {
+    (intent?: NewChatIntent, inboxOpener?: HTMLButtonElement) => {
+      inboxDraftReturnFocus.current = inboxOpener
+        ? captureReturnFocus(inboxOpener)
+        : null;
       // Asked for, it is an ordinary draft now, whoever opened it.
       restingDraft.current = false;
       cancelReaderOpen();
@@ -1698,11 +1726,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           (intent?.fillOnlyIfEmpty && newChatDraftHasContent()))
       ) {
         revealDockForDraft();
-        requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!canFocusDraft()) return;
           conversationSurfaceRef.current
             ?.querySelector<HTMLTextAreaElement>('.new-chat-modal textarea')
-            ?.focus(),
-        );
+            ?.focus();
+        });
         intent?.onDraftKept?.();
         return;
       }
@@ -1714,6 +1743,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       newChatDraftHasContent,
       cancelReaderOpen,
       setMobileInboxOpen,
+      canFocusDraft,
     ],
   );
   // Leaving the draft is also derived from state: when anything moves the
@@ -2990,26 +3020,31 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     requestNewChat();
   }, [requestNewChat, setImportedSessionId]);
   const [visibleNewChatEpoch, setVisibleNewChatEpoch] = useState<number>();
-  const openNewChatFromDesktopInbox = useCallback(() => {
-    // A warm child focuses on mount, before the dock's reveal effect.
-    if (
-      isPaneOpen &&
-      !isMobile &&
-      !importedSessionId &&
-      !isChildReaderOpen &&
-      !newChatDraftOpen.current
-    ) {
-      setVisibleNewChatEpoch(newChatRequestEpoch + 1);
-    }
-    openNewChatDirect();
-  }, [
-    isPaneOpen,
-    isMobile,
-    importedSessionId,
-    isChildReaderOpen,
-    newChatRequestEpoch,
-    openNewChatDirect,
-  ]);
+  const openNewChatFromDesktopInbox = useCallback(
+    (opener: HTMLButtonElement) => {
+      // A warm child focuses on mount, before the dock's reveal effect.
+      if (
+        isPaneOpen &&
+        !isMobile &&
+        !importedSessionId &&
+        !isChildReaderOpen &&
+        !newChatDraftOpen.current
+      ) {
+        setVisibleNewChatEpoch(newChatRequestEpoch + 1);
+      }
+      setImportedSessionId(null);
+      requestNewChat(undefined, opener);
+    },
+    [
+      isPaneOpen,
+      isMobile,
+      importedSessionId,
+      isChildReaderOpen,
+      newChatRequestEpoch,
+      requestNewChat,
+      setImportedSessionId,
+    ],
+  );
   const openConversationInScopedPane = useCallback(
     (
       conversationId: string,
@@ -3551,6 +3586,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     if (!paneHasNoChat) return;
     restingDraft.current = true;
+    inboxDraftReturnFocus.current = null;
     setShowNewChatModal(true);
   }, [paneHasNoChat, isPaneOpen, setShowNewChatModal]);
 
@@ -3583,6 +3619,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           composerDraft: detail.composerDraft,
         });
         restingDraft.current = false;
+        inboxDraftReturnFocus.current = null;
         setShowNewChatModal(true);
         telemetry.track('ui.chat.entry', {
           source: detail.source ?? UNNAMED_PROJECT_CHAT_ENTRY_SOURCE,
@@ -3610,6 +3647,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           name: projectName,
         });
         restingDraft.current = false;
+        inboxDraftReturnFocus.current = null;
         setShowNewChatModal(true);
         return;
       }
@@ -3639,6 +3677,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         name: projectName,
       });
       restingDraft.current = false;
+      inboxDraftReturnFocus.current = null;
       setShowNewChatModal(true);
       telemetry.track('ui.chat.entry', {
         source: detail.source ?? UNNAMED_PROJECT_CHAT_ENTRY_SOURCE,
@@ -5380,6 +5419,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   },
                                   onClose: dismissNewChatDraft,
                                   onLeave: closeNewChatDraft,
+                                  canFocusDraft,
+                                  returnFocusOverride: inboxDraftReturnFocus,
                                   historyActive:
                                     workspaceShown && !mobileInboxShown,
                                   onReturnFromSetup: revealDockForDraft,

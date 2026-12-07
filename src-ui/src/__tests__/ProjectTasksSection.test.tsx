@@ -72,6 +72,7 @@ let tasks: Array<{
   createdBy: string;
   agentId?: string;
   sessionId?: string;
+  taskWorktreeUnknown?: true;
   taskWorktree?: {
     path: string;
     branch: string;
@@ -671,7 +672,7 @@ describe('ProjectTasksSection', () => {
     expect(within(running).getByText('Existing task')).toBeTruthy();
   });
 
-  test('Details shows the Task’s own worktree branch, not its creation binding, and why it was kept', () => {
+  test('Details shows where the Task runs, its worktree branch and why it was kept', () => {
     tasks[0] = {
       ...tasks[0],
       workspaceBinding: {
@@ -686,7 +687,7 @@ describe('ProjectTasksSection', () => {
         kept: { reason: 'uncommitted', at: '2026-05-03T00:00:00.000Z' },
       },
     };
-    render(<ProjectTasksSection slug="project-alpha" />);
+    const { rerender } = render(<ProjectTasksSection slug="project-alpha" />);
     fireEvent.click(
       screen.getByRole('button', { name: 'Details for Existing task' }),
     );
@@ -694,8 +695,21 @@ describe('ProjectTasksSection', () => {
       screen.getByText(term, { selector: 'dt' }).nextElementSibling
         ?.textContent;
     expect(row('Branch')).toBe('station/task/task-1');
+    expect(row('Working directory')).toBe('/repo-worktrees/task-1');
+    expect(row('Project Git top-level')).toBe('/repo');
     expect(row('Worktree')).toBe('/repo-worktrees/task-1');
     expect(row('Kept')).toBe('it has uncommitted changes');
+
+    tasks = [
+      { ...tasks[0], taskWorktree: undefined, taskWorktreeUnknown: true },
+    ];
+    rerender(<ProjectTasksSection slug="project-alpha" />);
+    expect(row('Working directory')).toBe('Unavailable');
+    expect(row('Worktree')).toBe('Unknown (worktree record unreadable)');
+
+    tasks = [{ ...tasks[0], taskWorktreeUnknown: undefined }];
+    rerender(<ProjectTasksSection slug="project-alpha" />);
+    expect(row('Working directory')).toBe('/repo');
   });
 
   test('separates an indeterminate starter dispatch from correlation repair', async () => {

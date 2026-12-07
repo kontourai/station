@@ -453,8 +453,12 @@ describe('buildTaskBrief', () => {
           record('decision', longKey('older'), `older ${'x'.repeat(994)}`, {
             author: person,
           }),
-          record('decision', longKey('newest'), `newest ${'y'.repeat(993)}`, {
+          record('question', longKey('newest'), 'q'.repeat(1000), {
             author: person,
+            action: 'answer',
+            state: 'answered',
+            keepInBrief: true,
+            answer: `newest ${'y'.repeat(993)}`,
           }),
         ],
         sessions: Array.from({ length: 8 }, (_, i) =>
@@ -879,10 +883,10 @@ describe('buildTaskBrief', () => {
     );
   });
 
-  test('the header is true for both callers: dispatch and get_task_brief', () => {
+  test('the brief tells the recipient how to get current Task state', () => {
     const brief = buildTaskBrief(input());
     expect(brief.text).toContain(
-      'built from the Task as it stood when this brief was made (at dispatch, or by a `get_task_brief` call)',
+      'It does not update itself; call `get_task_brief` for the current state.',
     );
   });
 });

@@ -8,6 +8,7 @@ import type {
   ProviderDurabilityProfile,
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type { SessionLifecycleState } from '@kontourai/station-contracts/session-lifecycle';
 
 /**
  * The UI consumes the canonical provider-neutral runtime event contract.
@@ -61,6 +62,7 @@ export type OrchestrationSnapshotPayload = {
     lastEventAt?: string;
     displayTitle?: string;
     lastEventMethod?: CanonicalRuntimeEvent['method'];
+    lifecycleState?: SessionLifecycleState;
     lastRuntimeErrorMessage?: string;
     /** #3157: the terminal runtime error is a provider usage limit. */
     lastRuntimeErrorUsageLimit?: true;
