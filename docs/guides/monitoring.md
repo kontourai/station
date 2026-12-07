@@ -102,7 +102,11 @@ at UTC midnight. Failed credential refresh beyond 60 seconds returns
 or a deployment. The [Worker receiver](../../deploy/telemetry-worker/README.md)
 serves the same Lite contract and public routes from one Cloudflare Durable
 Object, with Workers rate limits instead of a tunnel, and adds a private owner
-dashboard. It is not deployed either. See the [Lite contract, privacy/utility table and dashboard](../../packages/telemetry-broker/README.md#lite-observations)
+dashboard at [private Insights](https://telemetry.kontourai.io/insights) and
+[public estimates](https://telemetry.kontourai.io/public/). Reachable dashboards
+and received reports do not establish complete collection coverage or qualify
+every installed build; use the release acceptance checks in the Worker guide.
+See the [Lite contract, privacy/utility table and dashboard](../../packages/telemetry-broker/README.md#lite-observations)
 before interpreting received pings as activity estimates.
 
 The repository includes an optional Docker profile for Collector → Prometheus
