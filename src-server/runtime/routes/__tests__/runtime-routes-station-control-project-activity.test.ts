@@ -2717,7 +2717,8 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         createdAt: at(),
         finishReason: 'stop',
       } as never);
-      work('a-peer-stopped', 5_000);
+      // Past the lookback, so the Stop's own lookup is cut at 200 as well.
+      work('a-peer-stopped', 300);
       store.appendEvent({
         eventId: 'a-peer-stopped:abort',
         threadId: 'a-peer',
@@ -2755,7 +2756,8 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         (result) => (result.value as { visited: number }).visited,
       );
       expect(visited).toEqual([200, 200, 1]);
-    });
+      // 5,300 appends through the real writer: well past the 30 s default.
+    }, 180_000);
 
     test('a Session attached from outside Station names a slug and no Project id: it is no row, and the cursor moves past it', async () => {
       const world = await setup({ closeRooms: true });
