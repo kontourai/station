@@ -1,0 +1,9 @@
+{
+  "revision": "c592d031186d2f31e4e72263450c0f80cd9d81ff",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked Header loading and the existing narrow container rule. Windows caption presence scopes the toolbar variants. The compact search button and Station switcher retain accessible names. Existing touch and composer rules keep their selectors and shared query count.","inputs":["src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced the Windows caption reserve through the toolbar and the rendered right dock. DockShell folds narrow or coarse-pointer placements before publishing data-region, so the Windows frame uses that rendered placement. The shared controls stylesheet owns the narrow toolbar presentation.","inputs":["src-ui/src/platform/native/WindowsCaption.css"]}
+  ]
+}
