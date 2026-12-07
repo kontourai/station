@@ -404,13 +404,6 @@ export interface AutomationActionIntent {
    */
   stepAnswers?: readonly AutomationStepAnswer[];
   /**
-   * What the run's engine was actually started and sent with at the run's
-   * first turn (#5869), written once. Every later start, respawn and send
-   * of the run's Session is compared with it before anything reaches the
-   * provider.
-   */
-  posture?: AutomationRunPosture;
-  /**
    * Set once on an `indeterminate` run whose Session is quiescent: it no
    * longer holds an execution slot. The run stays `indeterminate` and is
    * never replayed.
@@ -443,18 +436,6 @@ export type AutomationStepWait = Readonly<{
   openedAt: string;
   /** Recorded by the answer route; the next tick applies it. */
   answer?: Omit<AutomationStepAnswer, 'stepIndex' | 'waitId'>;
-}>;
-
-/**
- * The effective values a stepped run's engine ran under at its first turn
- * (#5869): the approval mode handed to the provider (absent while the
- * engine's own settings decide) and the confinement. These are the resolved
- * values the adapter received, not what the rule declared or which decision
- * was recorded.
- */
-export type AutomationRunPosture = Readonly<{
-  approvalMode?: 'ask' | 'auto' | 'never';
-  confinement: 'workspace' | 'host';
 }>;
 
 /**

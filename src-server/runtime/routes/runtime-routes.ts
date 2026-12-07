@@ -752,6 +752,7 @@ import {
   type StationOriginPolicy,
   stationOriginPolicy,
 } from '../../security/station-browser-origins.js';
+import { composeSteppedEngineCheck } from './stepped-engine-composition.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import { principalForDeviceBinding } from '../../services/access/device-binding-principal.js';
 import {
@@ -8067,6 +8068,10 @@ export function configureRuntimeRoutes(
                 enabled: () => true,
                 disabled: () => false,
               }),
+            steppedEngine: composeSteppedEngineCheck(
+              context.orchestrationService,
+              context.projectService,
+            ),
             projectSlugForId: (projectId: string) =>
               context.projectService
                 .listProjects()
@@ -14501,6 +14506,10 @@ export function configureRuntimeRoutes(
               },
               actionsUnavailable: () => automationActions?.unavailable(),
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              steppedEngine: composeSteppedEngineCheck(
+                context.orchestrationService,
+                context.projectService,
+              ),
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
                 (await automationActions?.answerStep(input)) ?? {

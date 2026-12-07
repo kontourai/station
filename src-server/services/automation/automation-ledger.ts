@@ -573,7 +573,6 @@ export interface AutomationLedger {
         | 'revocation'
         | 'personTakeoverAt'
         | 'firstTurnId'
-        | 'posture'
       >
     >,
     now: number,
@@ -611,7 +610,7 @@ export interface AutomationLedger {
   resumeStep(intentId: string, now: number): ResumeStepOutcome;
   /**
    * #5869: ends a waiting run (a `stop` choice, the wait ceiling, a
-   * revocation, a takeover, a changed posture). Applies only while
+   * revocation, a takeover, an engine that may no longer run it). Applies only while
    * `waiting`; returns whether it did. An answer recorded on the wait is
    * moved to `stepAnswers` in this same transaction (wait id, choice, who,
    * when), so the settled row keeps what the person chose.
@@ -1465,12 +1464,10 @@ class SqliteAutomationLedger implements AutomationLedger {
       const next = {
         ...current,
         ...update,
-        // Written once: the first turn the action ran never changes, and
-        // neither does the posture captured with it.
+        // Written once: the first turn the action ran never changes.
         ...(current.firstTurnId !== undefined
           ? { firstTurnId: current.firstTurnId }
           : {}),
-        ...(current.posture !== undefined ? { posture: current.posture } : {}),
         updatedAt: now,
       };
       if (!Number.isSafeInteger(now) || now < current.updatedAt)

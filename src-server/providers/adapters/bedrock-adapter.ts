@@ -33,6 +33,10 @@ import type {
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
 import { bedrockReportedUsage } from './ai-sdk-reported-usage.js';
+import {
+  refuseTextOnlyViolation,
+  steppedRefusalCode,
+} from '../stepped-automation.js';
 
 export interface BedrockAdapterCallbacks {
   startSession?(
@@ -63,6 +67,11 @@ type TurnOrigin = Readonly<Pick<ProviderSendTurnInput, 'invocationId'>>;
 export class BedrockAdapter implements ProviderAdapterShape {
   readonly provider: EngineId = 'bedrock';
   readonly metadata = {
+    // #5869: a turn is one model call made with a model, the messages and
+    // an abort signal (`sendTurn` below). No tool, tool server or skill is
+    // read from a start or a turn. The one other way a turn can be answered
+    // here, a `sendTurn` callback, is refused on a stepped run.
+    steppedAutomation: { ground: 'text-only' as const },
     displayName: 'Amazon Bedrock',
     description:
       'Built-in Station agent runtime backed by Amazon Bedrock. AWS credentials and Bedrock model access are required.',
@@ -346,6 +355,10 @@ export class BedrockAdapter implements ProviderAdapterShape {
     });
 
     try {
+      refuseTextOnlyViolation(
+        this.callbacks.sendTurn !== undefined,
+        'this turn would be answered by a callback instead of the model',
+      );
       const callbackResult = await this.callbacks.sendTurn?.(resolvedInput);
       if (controller.signal.aborted) throw controller.signal.reason;
       if (callbackResult) {
@@ -517,6 +530,7 @@ export class BedrockAdapter implements ProviderAdapterShape {
           turnId,
           message: errorMessage(error),
           resumeCursor: session.resumeCursor,
+          ...steppedRefusalCode(error),
         });
       }
       throw error;
@@ -751,6 +765,8 @@ export class BedrockAdapter implements ProviderAdapterShape {
     turnId: string;
     message: string;
     resumeCursor?: unknown;
+    /** #5869: set when a stepped run's guard refused the turn. */
+    code?: string;
   }): void {
     if (!this.isCurrentTurn(options.input.threadId, options.turnId)) return;
     const completedAt = new Date().toISOString();
@@ -765,6 +781,7 @@ export class BedrockAdapter implements ProviderAdapterShape {
       ...providerFailure('provider_error'),
       severity: 'error',
       message: options.message,
+      ...(options.code ? { code: options.code } : {}),
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(options.input.threadId, {
       status: 'ready',

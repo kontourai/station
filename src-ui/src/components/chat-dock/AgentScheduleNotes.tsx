@@ -15,7 +15,7 @@ import {
 } from '../../hooks/usePresenceList';
 import { clockTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { AutomationStepList } from '../AutomationStepList';
+import { AutomationStepList, WhenAutomationSteps } from '../AutomationStepList';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -590,12 +590,12 @@ function AutomationProposalCard({
                 </>
               ) : null}
               {rule.action.steps ? (
-                <>
+                <WhenAutomationSteps>
                   <dt>Steps</dt>
                   <dd className="agent-schedule-card__verbatim">
                     <AutomationStepList steps={rule.action.steps} />
                   </dd>
-                </>
+                </WhenAutomationSteps>
               ) : null}
             </>
           ) : null}

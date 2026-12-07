@@ -34,6 +34,7 @@ import { OllamaLLMProvider } from '../llm/ollama-provider.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
 import { ollamaReportedUsage } from './ai-sdk-reported-usage.js';
+import { steppedRefusalCode } from '../stepped-automation.js';
 
 const DEFAULT_BASE_URL = DEFAULT_OLLAMA_BASE_URL;
 
@@ -88,6 +89,10 @@ export class OllamaAdapter implements ProviderAdapterShape {
       displayName: 'Ollama',
       description: 'Direct chat with locally running Ollama models.',
       capabilities: ['agent-runtime', 'session-lifecycle'],
+      // #5869: a turn is one model call made with a model, the messages and
+      // an abort signal (`sendTurn` below). No tool, tool server or skill is
+      // read from a start or a turn, so the model is never offered one.
+      steppedAutomation: { ground: 'text-only' },
       durability: STATION_ENGINE_DURABILITY,
       continuity: {
         resume: 'same-session',
@@ -476,6 +481,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
           // station#4738: provider text is untrusted and is recorded and
           // shown, so known credential shapes are redacted before publishing.
           redactSecrets(errorMessage(err)),
+          steppedRefusalCode(err),
         );
       }
       this.clearCurrentTurn(input.threadId, turnId);
@@ -694,6 +700,8 @@ export class OllamaAdapter implements ProviderAdapterShape {
     turnId: string,
     origin: TurnOrigin,
     message: string,
+    /** #5869: set when a stepped run's guard refused the turn. */
+    refusal: { code?: string } = {},
   ): void {
     if (!this.isCurrentTurn(threadId, turnId)) return;
     const completedAt = new Date().toISOString();
@@ -708,6 +716,7 @@ export class OllamaAdapter implements ProviderAdapterShape {
       ...providerFailure('provider_error'),
       severity: 'error',
       message,
+      ...refusal,
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(threadId, { status: 'ready', updatedAt: completedAt });
     this.publish({

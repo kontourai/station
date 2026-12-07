@@ -57,6 +57,7 @@ import type {
   StationControlDispatchScope,
   StationControlResolvedDispatchTarget,
 } from '../mcp/station-control-dispatch-scope.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 
 /** The orchestration reads the composition needs, and nothing else. */
 export interface AgentScheduleOrchestrationReads {
@@ -145,6 +146,8 @@ export interface AutomationProposalCompositionDeps {
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
   /** #5869: whether the `automation-steps` preview is on; absent means off. */
   stepsEnabled?(): boolean;
+  /** #5869: whether a rule's Agent runs on an engine that may run steps. */
+  steppedEngine?: SteppedEngineCheck;
 }
 
 /** The conversation a recorded wake-up belongs to; the guard's read. */
@@ -543,6 +546,9 @@ export function composeAgentSchedule(
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
+    ...(proposals?.steppedEngine
+      ? { steppedEngine: proposals.steppedEngine }
+      : {}),
     person,
     operator: async (request) => proposals?.operator(request),
     logger: deps.logger,

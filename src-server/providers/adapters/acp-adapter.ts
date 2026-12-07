@@ -949,13 +949,6 @@ export interface AcpSessionRecord {
    * `openCodeEditNeedsPerson` addresses to a person.
    */
   openCodeEditGrant?: boolean;
-  /**
-   * #5869: the agent was sent an allow-always option, so it now keeps that
-   * permission itself. That happens for a session answer, and also for a
-   * one-call allow when the agent offers no allow-once option. Station
-   * cannot take it back.
-   */
-  engineRemembersAllow?: true;
   /** #3290: launches a replacement process for this session on a floor. */
   relaunch?: (floor: OpenCodeApprovalFloor | undefined) => Promise<ACPProcess>;
   /**
@@ -3888,17 +3881,6 @@ export class AcpAdapter implements ProviderAdapterShape {
     return this.sessions.has(threadId);
   }
 
-  holdsStandingSessionGrants(threadId: string): boolean {
-    const record = this.sessions.get(threadId);
-    return (
-      record !== undefined &&
-      (record.allApproved === true ||
-        record.openCodeEditGrant === true ||
-        record.engineRemembersAllow === true ||
-        record.approvedTools.size > 0)
-    );
-  }
-
   async stopAll(): Promise<void> {
     this.shuttingDown = true;
     const threadIds = new Set([
@@ -4975,7 +4957,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         ),
     };
 
-    const answerPermission = async (
+    client.requestPermission = async (
       params: RequestPermissionRequest,
     ): Promise<RequestPermissionResponse> => {
       const kas =
@@ -5301,21 +5283,6 @@ export class AcpAdapter implements ProviderAdapterShape {
           answerOptions,
         ),
       };
-    };
-    // #5869: every answer leaves through here, whoever gave it (a person,
-    // a grant, authored policy, the approval mode), so the one place that
-    // sees which option the agent was actually sent also records when that
-    // option is one the agent remembers.
-    client.requestPermission = async (params) => {
-      const response = await answerPermission(params);
-      const outcome = response.outcome;
-      if (outcome.outcome === 'selected') {
-        const sent = params.options.find(
-          (option) => option.optionId === outcome.optionId,
-        );
-        if (sent?.kind === 'allow_always') record.engineRemembersAllow = true;
-      }
-      return response;
     };
 
     return client;

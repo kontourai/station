@@ -35,7 +35,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AutomationStepList } from '../components/AutomationStepList';
+import {
+  AutomationStepList,
+  WhenAutomationSteps,
+} from '../components/AutomationStepList';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
@@ -817,21 +820,23 @@ function TaskWorkspaceContent({
         {/* #5869: a Needs you row opens here, so a stepped automation's
             open question is answerable first. */}
         {graph.task.automation?.steps?.question ? (
-          <section
-            className="task-workspace__section"
-            aria-labelledby="task-automation-question"
-          >
-            <h3
-              id="task-automation-question"
-              className="task-workspace__section-title"
+          <WhenAutomationSteps>
+            <section
+              className="task-workspace__section"
+              aria-labelledby="task-automation-question"
             >
-              Needs your answer
-            </h3>
-            <AutomationStepChoices
-              steps={graph.task.automation.steps}
-              showQuestion
-            />
-          </section>
+              <h3
+                id="task-automation-question"
+                className="task-workspace__section-title"
+              >
+                Needs your answer
+              </h3>
+              <AutomationStepChoices
+                steps={graph.task.automation.steps}
+                showQuestion
+              />
+            </section>
+          </WhenAutomationSteps>
         ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
         {tab === 'Overview' && (
@@ -1537,18 +1542,20 @@ function AutomationMandateSection({
         ) : null}
         <TaskDetail label="Instructions" value={action.instructions} />
         {automation.steps && action.kind === 'dispatch-task' && action.steps ? (
-          <div className="task-workspace__detail task-workspace__detail--wide">
-            <dt>
-              Step {automation.steps.stepIndex + 1} of{' '}
-              {automation.steps.stepCount}
-            </dt>
-            <dd>
-              <AutomationStepList
-                steps={action.steps}
-                answers={automation.steps.answers}
-              />
-            </dd>
-          </div>
+          <WhenAutomationSteps>
+            <div className="task-workspace__detail task-workspace__detail--wide">
+              <dt>
+                Step {automation.steps.stepIndex + 1} of{' '}
+                {automation.steps.stepCount}
+              </dt>
+              <dd>
+                <AutomationStepList
+                  steps={action.steps}
+                  answers={automation.steps.answers}
+                />
+              </dd>
+            </div>
+          </WhenAutomationSteps>
         ) : null}
         <TaskDetail
           label="Amendments"

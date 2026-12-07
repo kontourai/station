@@ -52,6 +52,7 @@ import {
 } from '../../services/automation/automation-store.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 
 const AUTOMATION_DELIVERIES_DEFAULT_LIMIT = 50;
 const AUTOMATION_DELIVERIES_MAX_LIMIT = 200;
@@ -85,6 +86,11 @@ export interface AutomationRouteDependencies {
   retryEpisode?(ruleId: string, episodeId: string): RetryEpisodeOutcome;
   /** #5869: the `automation-steps` preview; absent means off. */
   stepsPreview?: FeaturePreviewSelector;
+  /**
+   * #5869: whether a rule's Agent runs on an engine that may run a rule in
+   * steps. Absent, no stepped rule is written.
+   */
+  steppedEngine?: SteppedEngineCheck;
   /** #5869: record and apply a person's choice at a run's open question. */
   answerStep?(input: {
     intentId: string;
@@ -474,6 +480,33 @@ export function createAutomationRoutes(
       ? parse(STEPPED_DISPATCH_RULE, value)
       : parse(DISPATCH_RULE, value);
 
+  /**
+   * #5869: a rule in steps is written only for an Agent whose engine may
+   * run one, known now and on this Station. The refusal says which engines
+   * can, from the adapters' own declarations.
+   */
+  const assertSteppedEngine = async (
+    rule: z.infer<typeof STEPPED_DISPATCH_RULE>,
+  ) => {
+    if (!rule.action.steps?.length) return;
+    const answer = await deps.steppedEngine?.({
+      agentId: rule.action.agentId,
+      projectId: rule.action.projectId,
+    });
+    if (answer?.supported === true) return;
+    if (answer?.supported === false)
+      throw new RouteRefusal(
+        400,
+        answer.message,
+        'automation_step_engine_unsupported',
+      );
+    throw new RouteRefusal(
+      409,
+      'Station cannot tell right now which engine this rule’s Agent runs on, so it cannot run in steps. Try again.',
+      'automation_step_engine_unsupported',
+    );
+  };
+
   app.get('/deliveries', (c) =>
     guard(c, 'read', async () => {
       const limit = parseLimit(c.req.query('limit'));
@@ -600,6 +633,7 @@ export function createAutomationRoutes(
       ).sourceId;
       const { sourceId: _sourceId, ...rest } = raw as Record<string, unknown>;
       const rule = parseRule(rest);
+      await assertSteppedEngine(rule);
       const created = await store().createRule(
         { ...rule, sourceId },
         current(operator, true),
@@ -620,6 +654,7 @@ export function createAutomationRoutes(
         unknown
       >;
       const rule = parseRule(rest);
+      await assertSteppedEngine(rule);
       const updated = await store().updateRule(
         {
           id: c.req.param('target'),

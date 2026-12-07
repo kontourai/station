@@ -5,7 +5,6 @@ import type {
   AutomationConfiguration,
   AutomationRevocationCause,
   AutomationRule,
-  AutomationRunPosture,
   AutomationSource,
   AutomationStep,
   AutomationStepAnswer,
@@ -312,6 +311,28 @@ export function automationSteps(
     : undefined;
 }
 
+/**
+ * #5869: whether the steps this run acts on are exactly the steps its rule
+ * states. The prompts, the question and what each choice means are read
+ * from the mandate captured at start (`automationSteps`), while the rule
+ * check compares `intent.action`. Editing a rule's steps revokes its runs,
+ * so the two lists are equal for every intent Station wrote: same ids,
+ * instructions, questions, choices and order. An intent where they differ
+ * is damaged. Its run fails `step_mandate_damaged` and nothing is asked or
+ * sent. The automation runtime asks this wherever it reads a decoded
+ * stepped intent; other mandate fields may differ through amendments.
+ */
+export function automationStepsIntact(
+  intent: Pick<AutomationActionIntent, 'action' | 'mandate'>,
+): boolean {
+  const stated =
+    intent.action.kind === 'dispatch-task' ? intent.action.steps : undefined;
+  const mandate = intent.mandate?.action;
+  if (!mandate) return true;
+  const captured = mandate.kind === 'dispatch-task' ? mandate.steps : undefined;
+  return canonical(captured ?? null) === canonical(stated ?? null);
+}
+
 /** A step's own text, with the fixed line that says where it ends. */
 function stepBlock(steps: readonly AutomationStep[], index: number): string {
   const step = steps[index]!;
@@ -532,7 +553,6 @@ export function decodeAutomationActionIntent(
     if (value[key] !== undefined && !text(value[key], 512))
       throw new Error('Invalid Automation execution binding');
   const progress = decodeStepProgress(value, mandate, isoText);
-  const posture = decodeRunPosture(value.posture);
   if (value.slotReleasedAt !== undefined && !isoText(value.slotReleasedAt))
     throw new Error('Invalid Automation slot release');
   const slotReleasedAt =
@@ -597,35 +617,8 @@ export function decodeAutomationActionIntent(
     ...(typeof value.firstTurnId === 'string'
       ? { firstTurnId: value.firstTurnId }
       : {}),
-    ...(posture ? { posture } : {}),
     ...(slotReleasedAt ? { slotReleasedAt } : {}),
     ...progress,
-  };
-}
-
-/** #5869: the posture captured at a stepped run's first turn, closed. */
-function decodeRunPosture(input: unknown): AutomationRunPosture | undefined {
-  if (input === undefined) return undefined;
-  const invalid = () => new Error('Invalid Automation run posture');
-  if (!input || typeof input !== 'object' || Array.isArray(input))
-    throw invalid();
-  const raw = input as Record<string, unknown>;
-  if (
-    Object.keys(raw).some(
-      (key) => !['approvalMode', 'confinement'].includes(key),
-    ) ||
-    (raw.confinement !== 'workspace' && raw.confinement !== 'host') ||
-    (raw.approvalMode !== undefined &&
-      raw.approvalMode !== 'ask' &&
-      raw.approvalMode !== 'auto' &&
-      raw.approvalMode !== 'never')
-  )
-    throw invalid();
-  return {
-    ...(raw.approvalMode !== undefined
-      ? { approvalMode: raw.approvalMode }
-      : {}),
-    confinement: raw.confinement,
   };
 }
 

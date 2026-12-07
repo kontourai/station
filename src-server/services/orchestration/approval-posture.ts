@@ -99,30 +99,6 @@ function observedConfined(
   return record?.posture === 'confined' && record.level !== 'host';
 }
 
-/**
- * #5869: what a provider is about to run under, as `resolve` settled it for
- * one start or turn. These are the values handed to the adapter, not the
- * ones a rule or a person declared.
- */
-export interface EffectiveApprovalPosture {
-  threadId: string;
-  phase: 'start' | 'turn';
-  /**
-   * The approval mode the engine runs under after this start or turn: the
-   * mode passed with it, or, at a turn that passes none, the one this
-   * process last passed that engine. Absent while the engine's own settings
-   * decide.
-   */
-  approvalMode?: ApprovalMode;
-  /** The confinement passed with this start or turn. */
-  confinement: StationConfinement;
-  /**
-   * False when this process cannot say what the engine runs under: a turn
-   * that passes no mode to an engine this process has resolved no start for.
-   */
-  established: boolean;
-}
-
 export interface ApprovalPostureStore {
   latestApprovalModeDecision(threadIds: readonly string[]):
     | {
@@ -259,14 +235,6 @@ export class ApprovalPosture {
     { mode: ApprovalMode; startConfinement?: StationConfinement }
   >();
 
-  /**
-   * #5869: the mode each engine runs under as this process last settled it
-   * (`undefined`: its own settings), set at every resolved start and at every
-   * turn that passes a mode. A thread with no entry has had no start resolved
-   * by this process, so what its engine runs under is not known here.
-   */
-  private readonly effectiveModes = new Map<string, ApprovalMode | undefined>();
-
   constructor(
     private readonly deps: {
       store?: ApprovalPostureStore;
@@ -291,12 +259,6 @@ export class ApprovalPosture {
       observedConfinement?: (
         threadId: string,
       ) => ExecutionConfinementRecord | undefined;
-      /**
-       * #5869: told what each start or turn is about to run under, after it
-       * is settled and before anything is recorded or reaches the adapter.
-       * Throws to refuse that start or turn.
-       */
-      admitEffective?: (effective: EffectiveApprovalPosture) => void;
     },
   ) {}
 
@@ -562,11 +524,8 @@ export class ApprovalPosture {
     /** #3290: an ACP thread's connection answer (`acpApprovalControl`). */
     acpControl?: AcpApprovalControl;
   }): Promise<Record<string, unknown> | undefined> {
-    if (!approvalKnobSupported(input.provider, input.acpControl)) {
-      // No knob: the engine's own settings decide, at every start and turn.
-      this.settle(input, undefined);
+    if (!approvalKnobSupported(input.provider, input.acpControl))
       return input.modelOptions;
-    }
     const decision = this.decision(input.threadId);
     // #4518, the turn-start gate: a thread whose recorded pick is above the
     // managed ceiling starts no turn, and no (re)start, until someone lowers
@@ -610,18 +569,7 @@ export class ApprovalPosture {
       (input.phase === 'start' || !this.stationApplied.has(input.threadId))
     )
       mode = 'ask';
-    if (!mode) {
-      this.settle(input, undefined);
-      return Object.keys(rest).length > 0 ? rest : undefined;
-    }
-    const applied = applicableMode(
-      mode,
-      input.provider,
-      input.confinement,
-      input.phase,
-      () => observedConfined(this.deps.observedConfinement?.(input.threadId)),
-    );
-    this.settle(input, applied);
+    if (!mode) return Object.keys(rest).length > 0 ? rest : undefined;
     const startConfinement =
       input.phase === 'start'
         ? input.confinement
@@ -630,38 +578,16 @@ export class ApprovalPosture {
       mode,
       ...(startConfinement ? { startConfinement } : {}),
     });
-    return { ...rest, approvalMode: applied };
-  }
-
-  /**
-   * #5869: the one point every start and turn passes with the values its
-   * engine is about to run under. `passed` is the mode handed to the adapter
-   * with this start or turn, or `undefined` when none is. A turn that passes
-   * none leaves the engine on what this process last settled for it. The
-   * observer (`admitEffective`) may throw to refuse; nothing is recorded
-   * then.
-   */
-  private settle(
-    input: {
-      threadId: string;
-      phase: 'start' | 'turn';
-      confinement: StationConfinement;
-    },
-    passed: ApprovalMode | undefined,
-  ): void {
-    const keeps = input.phase === 'turn' && passed === undefined;
-    const known = this.effectiveModes.has(input.threadId);
-    const approvalMode = keeps
-      ? this.effectiveModes.get(input.threadId)
-      : passed;
-    this.deps.admitEffective?.({
-      threadId: input.threadId,
-      phase: input.phase,
-      ...(approvalMode ? { approvalMode } : {}),
-      confinement: input.confinement,
-      established: !keeps || known,
-    });
-    if (!keeps) this.effectiveModes.set(input.threadId, passed);
+    return {
+      ...rest,
+      approvalMode: applicableMode(
+        mode,
+        input.provider,
+        input.confinement,
+        input.phase,
+        () => observedConfined(this.deps.observedConfinement?.(input.threadId)),
+      ),
+    };
   }
 
   /**
@@ -840,10 +766,6 @@ export class ApprovalPosture {
   ): void {
     if (prior) this.stationApplied.set(threadId, prior);
     else this.stationApplied.delete(threadId);
-    // The engine refused the mode `resolve` settled, so it still runs what
-    // it ran before.
-    if (this.effectiveModes.has(threadId))
-      this.effectiveModes.set(threadId, prior?.mode);
   }
 
   /**
@@ -864,7 +786,6 @@ export class ApprovalPosture {
   }
 
   forgetThread(threadId: string): void {
-    this.effectiveModes.delete(threadId);
     this.stationApplied.delete(threadId);
   }
 }

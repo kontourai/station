@@ -10,6 +10,7 @@ import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origi
 import { PROVIDER_SESSION_START_FAILED_CODE } from '@kontourai/station-contracts/provider';
 import { deriveThreadView } from '@kontourai/station-contracts/task-review';
 import { SessionStartRefusedError } from '../providers/adapter-shape.js';
+import { STEP_ENGINE_UNSUPPORTED_CODE } from '../providers/stepped-automation.js';
 import {
   automationAmendmentMessage,
   automationIntentMessage,
@@ -18,6 +19,7 @@ import {
   automationStepChoice,
   automationStepMessage,
   automationSteps,
+  automationStepsIntact,
   classifyAutomationPolicy,
 } from '../services/automation/automation-intent.js';
 import type {
@@ -26,6 +28,7 @@ import type {
 } from '../services/automation/automation-ledger.js';
 import { boundedText } from '../services/automation/automation-operator.js';
 import type { AutomationStore } from '../services/automation/automation-store.js';
+import type { SteppedEngineCheck } from '../services/automation/stepped-engine.js';
 import {
   AgentCatalogRefreshingError,
   UnsupportedModelOptionsError,
@@ -35,7 +38,6 @@ import type {
   FeaturePreviewSelector,
 } from '../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
-import type { EffectiveApprovalPosture } from '../services/orchestration/approval-posture.js';
 import { canonicalTerminalOutcome } from '../services/orchestration/canonical-terminal-outcome.js';
 import { isConversationSameSessionRequired } from '../services/orchestration/conversation-same-session.js';
 import type { EventBus } from '../services/orchestration/event-bus.js';
@@ -79,6 +81,12 @@ interface AutomationActionsOptions {
     projectSlug: string;
     modelOptions: { approvalMode: 'ask' | 'auto' };
   }): Promise<unknown>;
+  /**
+   * #5869: whether the engine a rule's Agent runs on here may run the rule
+   * in steps, from the adapters' own declarations. Asked before a stepped
+   * run starts; the rule routes and the proposal routes ask the same.
+   */
+  steppedEngine: SteppedEngineCheck;
   ledger: () => AutomationLedger;
   existingLedger: () => AutomationLedger | undefined;
   taskGraph: Pick<
@@ -98,10 +106,8 @@ interface AutomationActionsOptions {
     | 'recordPersonTakeover'
     | 'hasActiveTurn'
     | 'currentConversationSessionId'
-    | 'registerPostureAdmission'
-    | 'registerStartApprovalCarrier'
-    | 'registerSessionGrantPolicy'
-    | 'sessionHoldsStandingGrants'
+    | 'sessionSteppedAutomationGround'
+    | 'conversationArchiveBlocked'
   >;
   eventStore: Pick<
     EventStore,
@@ -208,7 +214,7 @@ export function bindAutomationStepsPreview(
     id: 'automation-steps',
     label: 'Automation steps',
     description:
-      'Let a GitHub automation rule run in steps and wait for your answer between them. Each step can spend provider credits.',
+      'Let a GitHub automation rule run in steps and wait for your answer between them. Works on engines that answer in text only and cannot act. Each step can spend provider credits.',
   });
 }
 
@@ -224,12 +230,13 @@ const STEP_WAIT_HELD_MESSAGE = `Stopped: this automation’s next step could not
 const STEP_SESSION_ENDED_REASON = 'step_session_ended';
 const STEP_SESSION_ENDED_MESSAGE =
   'Stopped: this automation’s Session ended or was replaced, so its next step was not sent.';
-const STEP_POSTURE_REASON = 'step_posture_changed';
-const STEP_POSTURE_MESSAGE =
-  'Stopped: this chat’s approval setting is no longer the one this automation started under.';
-const STEP_GRANTS_REASON = 'step_grants_changed';
-const STEP_GRANTS_MESSAGE =
-  'Stopped: this chat holds a permission given for the whole session, which this automation’s next step may not start with.';
+const STEP_ENGINE_REASON = STEP_ENGINE_UNSUPPORTED_CODE;
+const STEP_ENGINE_MESSAGE =
+  'Stopped: the engine this automation runs on may not run a rule in steps, so its next turn was not sent.';
+const STEP_MANDATE_REASON = 'step_mandate_damaged';
+const STEP_MANDATE_MESSAGE =
+  'Stopped: the steps stored with this run are not the steps its rule states.';
+const STEP_APPROVAL_STATED_REASON = 'step_approval_mode_stated';
 const STEP_BUDGET_REASON = 'step_budget_exhausted';
 const STEP_BUDGET_MESSAGE =
   'Stopped: this automation’s budget was used up before its next step.';
@@ -241,8 +248,8 @@ const STEP_END_MESSAGES: Readonly<Record<string, string | undefined>> = {
   [STEP_STOP_REASON]: STEP_STOP_MESSAGE,
   [STEP_TAKEOVER_REASON]: STEP_TAKEOVER_MESSAGE,
   [STEP_SESSION_ENDED_REASON]: STEP_SESSION_ENDED_MESSAGE,
-  [STEP_POSTURE_REASON]: STEP_POSTURE_MESSAGE,
-  [STEP_GRANTS_REASON]: STEP_GRANTS_MESSAGE,
+  [STEP_ENGINE_REASON]: STEP_ENGINE_MESSAGE,
+  [STEP_MANDATE_REASON]: STEP_MANDATE_MESSAGE,
   [STEP_BUDGET_REASON]: STEP_BUDGET_MESSAGE,
   policy_changed: STEP_AUTHORITY_MESSAGE,
   stale_event: STEP_AUTHORITY_MESSAGE,
@@ -281,8 +288,6 @@ class AutomationActionsRuntime implements AutomationActions {
    * looks even when nothing else gives it work.
    */
   private questionsOwed = true;
-  /** #5869: this runtime's registrations with the orchestration service. */
-  private readonly unregister: (() => void)[] = [];
   private busy = false;
   private closed = false;
   private journalObserved = false;
@@ -300,6 +305,7 @@ class AutomationActionsRuntime implements AutomationActions {
       registerTurnAdmission: (admission) =>
         options.orchestration.registerTurnAdmission((input) => {
           const id = this.sessionIntentId(input.threadId);
+          let stepped = false;
           // #4511: a person's own turn (the server classifies it from the
           // authenticated client origin, never from the request body) is
           // admitted under that person's authority, even after a revocation.
@@ -352,11 +358,10 @@ class AutomationActionsRuntime implements AutomationActions {
               // #5869: asked when the turn is accepted and again as it is
               // handed to the provider. A stepped run's turn goes only to
               // the run's own Session while it is the conversation's
-              // current one, and a later step starts with no permission
-              // kept from an earlier one. What the engine runs under is
-              // compared separately (`admitPosture`).
+              // current one, on an engine that may run a rule in steps.
               const refusal = this.stepTurnRefusal(intent);
               if (refusal) return { allowed: false, reason: refusal };
+              stepped = automationSteps(intent) !== undefined;
             } catch {
               return {
                 allowed: false,
@@ -364,7 +369,12 @@ class AutomationActionsRuntime implements AutomationActions {
               };
             }
           }
-          return admission(input);
+          const admitted = admission(input);
+          // #5869: the service then sends this turn under the ground the
+          // receiving adapter declares, and to no adapter that declares none.
+          return admitted.allowed && stepped
+            ? { ...admitted, steppedAutomation: true as const }
+            : admitted;
         }),
       interruptTurn: (sessionId, cause) =>
         cause === 'person-wait-ceiling'
@@ -377,17 +387,6 @@ class AutomationActionsRuntime implements AutomationActions {
       personWait: { ceilingMs: AUTOMATION_PERSON_WAIT_CEILING_MS },
     });
     if (!options.hosted) {
-      this.unregister.push(
-        options.orchestration.registerPostureAdmission((effective) =>
-          this.admitPosture(effective),
-        ),
-        options.orchestration.registerStartApprovalCarrier((threadId) =>
-          this.startApprovalMode(threadId),
-        ),
-        options.orchestration.registerSessionGrantPolicy((threadId) =>
-          this.sessionGrantPolicy(threadId),
-        ),
-      );
       try {
         const existing = options.existingLedger();
         if (existing) {
@@ -872,7 +871,8 @@ class AutomationActionsRuntime implements AutomationActions {
         // is placed only while that is the conversation's current one.
         (!automationSteps(intent) ||
           (input.payload.expectedInboxSessionId === intent.sessionId &&
-            this.sessionCurrent(intent)))
+            this.sessionCurrent(intent) &&
+            automationStepsIntact(intent)))
       )
         return undefined;
     } catch {
@@ -929,6 +929,13 @@ class AutomationActionsRuntime implements AutomationActions {
       // the turn reached no other Session. A run already failed for another
       // reason keeps that reason.
       if (
+        stepped &&
+        !this.options.orchestration.sessionSteppedAutomationGround(
+          input.threadId,
+        )
+      )
+        this.failStep(placed, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
+      else if (
         stepped &&
         (isConversationSameSessionRequired(error) ||
           !this.sessionCurrent(placed))
@@ -998,6 +1005,11 @@ class AutomationActionsRuntime implements AutomationActions {
         }
         if (intent.state === 'waiting') {
           await this.advanceWaiting(intent);
+          continue;
+        }
+        if (intent.state === 'indeterminate') {
+          // No Session was reserved: nothing of it can be running.
+          this.releaseQuietSlot(intent.intentId);
           continue;
         }
         if (intent.state !== 'pending' || !this.enabled()) continue;
@@ -1267,6 +1279,31 @@ class AutomationActionsRuntime implements AutomationActions {
     | { kind: 'deferred' }
   > {
     const stated = intent.action.approvalMode;
+    if (automationSteps(intent)) {
+      // #5869: a rule in steps starts only on an engine whose adapter
+      // declares a ground for it, resolved now, on this Station.
+      if (stated !== undefined)
+        return {
+          kind: 'refused',
+          reason: STEP_APPROVAL_STATED_REASON,
+          message:
+            'A rule that runs in steps states no approval mode: its engine never asks for approval.',
+        };
+      const engine = await this.options.steppedEngine({
+        agentId: intent.action.agentId,
+        projectId: intent.action.projectId,
+      });
+      if (engine.supported === 'later') return { kind: 'deferred' };
+      if (!engine.supported)
+        return {
+          kind: 'refused',
+          reason: STEP_ENGINE_REASON,
+          message: engine.message,
+        };
+      // These engines take no approval mode. The run starts as an unstepped
+      // rule that leaves approval to its Agent does: with no model options.
+      return { kind: 'options' };
+    }
     if (stated === 'connection-default') return { kind: 'options' };
     const modelOptions = { approvalMode: stated ?? ('ask' as const) };
     try {
@@ -1330,7 +1367,9 @@ class AutomationActionsRuntime implements AutomationActions {
           Date.now(),
         );
         this.options.logger.warn(
-          'Automation rule asks for an approval setting its Agent cannot take; no Task started',
+          start.reason === STEP_ENGINE_REASON
+            ? 'Automation rule runs in steps and its Agent’s engine may not run them; no Task started'
+            : 'Automation rule asks for an approval setting its Agent cannot take; no Task started',
           { ruleId: intent.ruleId, reason: start.message },
         );
         return;
@@ -1712,6 +1751,18 @@ class AutomationActionsRuntime implements AutomationActions {
     // Settled, or waiting, since the caller listed it: nothing to reconcile,
     // and its recorded reason is not overwritten.
     if (!['queued', 'running', 'indeterminate'].includes(intent.state)) return;
+    if (
+      (intent.state === 'queued' || intent.state === 'running') &&
+      !automationStepsIntact(intent)
+    ) {
+      this.active.get(intent.intentId)?.abort();
+      if (intent.sessionId)
+        await this.options.orchestration
+          .interruptTurn(intent.sessionId)
+          .catch(() => undefined);
+      this.failStep(intent, STEP_MANDATE_REASON, STEP_MANDATE_MESSAGE);
+      return;
+    }
     const sessionId = intent.sessionId;
     if (!sessionId) return;
     const stepIndex = intent.stepIndex ?? 0;
@@ -1858,6 +1909,16 @@ class AutomationActionsRuntime implements AutomationActions {
         : undefined;
     if (terminal && !noticePending) {
       const turnId = terminal.turnId;
+      // #5869: the engine's guard for stepped runs refused this turn before
+      // any request was made (a tool list reached a text-only model call).
+      if (
+        terminal.method === 'runtime.error' &&
+        terminal.code === STEP_ENGINE_UNSUPPORTED_CODE &&
+        automationSteps(intent)
+      ) {
+        this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
+        return;
+      }
       // #5869: a step that ended normally and asks a person does not end
       // the action: the run waits. The wait is recorded first; the question
       // is written after it, and again on any later tick that finds it
@@ -2026,129 +2087,6 @@ class AutomationActionsRuntime implements AutomationActions {
     };
   }
 
-  /**
-   * #5869: the retained stepped run that owns `threadId` while it may still
-   * act there: not taken over by a person and not settled. Undefined for
-   * any other Session. Throws when the ledger or the Task binding cannot be
-   * read.
-   */
-  private steppedRunOf(threadId: string): NativeAutomationIntent | undefined {
-    const id = this.sessionIntentId(threadId);
-    if (!id) return undefined;
-    const intent = this.options.ledger().readIntent(id);
-    return nativeIntent(intent) &&
-      automationSteps(intent) !== undefined &&
-      !intent.personTakeoverAt &&
-      !['completed', 'failed', 'stopped', 'refused'].includes(intent.state)
-      ? intent
-      : undefined;
-  }
-
-  /**
-   * #5869: every start and turn of a stepped run's Session passes here with
-   * the values its engine is about to run under, as the approval resolution
-   * settled them, before the provider is started or sent anything.
-   *
-   * The run's first turn records them, once. Every later start, respawn and
-   * turn is compared with that record: the mode handed to the engine (or
-   * the absence of one) and the confinement. Any difference fails the run
-   * `step_posture_changed` and refuses that start or turn, and so does a
-   * turn whose engine this process has resolved no start for, because what
-   * it runs under cannot be established. Nothing is repaired: the run ends.
-   *
-   * Only the run's own work is judged (`queued` or `running`). While the run
-   * waits, a start is somebody else's, and the next step's turn is compared
-   * when it comes.
-   */
-  private admitPosture(
-    effective: EffectiveApprovalPosture,
-  ): { allowed: true } | { allowed: false; reason: string } {
-    let intent: NativeAutomationIntent | undefined;
-    try {
-      intent = this.steppedRunOf(effective.threadId);
-    } catch {
-      // Whose Session this is cannot be read. A turn is refused, as turn
-      // admission refuses it; an engine start alone sends nothing, and a
-      // Task's first start comes before its intent names the Session.
-      return effective.phase === 'turn'
-        ? { allowed: false, reason: 'Automation authority is unavailable.' }
-        : { allowed: true };
-    }
-    if (!intent || (intent.state !== 'queued' && intent.state !== 'running'))
-      return { allowed: true };
-    const refused = {
-      allowed: false as const,
-      reason: `${STEP_POSTURE_MESSAGE} Nothing was sent.`,
-    };
-    const recorded = intent.posture;
-    if (!recorded) {
-      // A run with a first turn and no record is from before the record
-      // existed: what it started under is not known.
-      if (intent.firstTurnId || !effective.established) {
-        this.failStep(intent, STEP_POSTURE_REASON, STEP_POSTURE_MESSAGE);
-        return refused;
-      }
-      // The engine's start is settled before the first turn; the turn's own
-      // values are what the run records.
-      if (effective.phase !== 'turn') return { allowed: true };
-      try {
-        this.options.ledger().updateIntent(
-          intent.intentId,
-          {
-            posture: {
-              ...(effective.approvalMode &&
-              effective.approvalMode !== 'connection-default'
-                ? { approvalMode: effective.approvalMode }
-                : {}),
-              confinement: effective.confinement,
-            },
-          },
-          Date.now(),
-        );
-      } catch {
-        return {
-          allowed: false,
-          reason: 'Automation authority is unavailable.',
-        };
-      }
-      return { allowed: true };
-    }
-    if (
-      effective.established &&
-      effective.approvalMode === recorded.approvalMode &&
-      effective.confinement === recorded.confinement
-    )
-      return { allowed: true };
-    this.failStep(intent, STEP_POSTURE_REASON, STEP_POSTURE_MESSAGE);
-    return refused;
-  }
-
-  /**
-   * #5869: the approval mode a stepped run's own start carried (what its
-   * rule states; none when the rule leaves approval to the Agent), for a
-   * respawn or recovery of that Session's engine, which is rebuilt without
-   * it. It is the same start input again, read from the retained action,
-   * never from what was recorded at the first turn; `admitPosture` then
-   * compares what that start resolves to. Only while the run's own work
-   * needs the engine.
-   */
-  private startApprovalMode(threadId: string): 'ask' | 'auto' | undefined {
-    const intent = this.steppedRunOf(threadId);
-    if (!intent || (intent.state !== 'queued' && intent.state !== 'running'))
-      return undefined;
-    const stated = intent.action.approvalMode ?? 'ask';
-    return stated === 'connection-default' ? undefined : stated;
-  }
-
-  /**
-   * #5869: an approval answered "for this session" on a stepped run's
-   * Session applies to that one request. The run's later steps therefore
-   * start with no permission a person gave during an earlier step.
-   */
-  private sessionGrantPolicy(threadId: string): 'request-only' | undefined {
-    return this.steppedRunOf(threadId) ? 'request-only' : undefined;
-  }
-
   /** Whether the run's Session is still its conversation's current one. */
   private sessionCurrent(intent: AutomationActionIntent): boolean {
     return (
@@ -2161,14 +2099,27 @@ class AutomationActionsRuntime implements AutomationActions {
   }
 
   /**
-   * #5869: the checks a stepped run's turn passes at provider handoff, after
-   * placement: its Session is still the conversation's current one, and a
-   * later step's turn starts with no permission that outlives a request.
-   * Returns why the turn is refused, having failed the run with that
-   * reason; undefined when it may be sent.
+   * #5869: the checks every turn of a stepped run passes, when it is
+   * accepted and again as it is handed to the provider: its Session is still
+   * the conversation's current one, and the engine that Session runs on
+   * still declares a ground for stepped rules. Returns why the turn is
+   * refused, having failed the run with that reason; undefined when it may
+   * be sent.
    */
   private stepTurnRefusal(intent: AutomationActionIntent): string | undefined {
     if (!automationSteps(intent) || !intent.sessionId) return undefined;
+    if (!automationStepsIntact(intent)) {
+      this.failStep(intent, STEP_MANDATE_REASON, STEP_MANDATE_MESSAGE);
+      return `${STEP_MANDATE_MESSAGE} Nothing was sent.`;
+    }
+    if (
+      !this.options.orchestration.sessionSteppedAutomationGround(
+        intent.sessionId,
+      )
+    ) {
+      this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
+      return `${STEP_ENGINE_MESSAGE} Nothing was sent.`;
+    }
     if (!this.sessionCurrent(intent)) {
       this.failStep(
         intent,
@@ -2177,30 +2128,30 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       return `${STEP_SESSION_ENDED_MESSAGE} Nothing was sent.`;
     }
-    // `queued` is a step whose own turn has not started yet.
-    if (
-      (intent.stepIndex ?? 0) > 0 &&
-      intent.state === 'queued' &&
-      this.options.orchestration.sessionHoldsStandingGrants(intent.sessionId)
-    ) {
-      this.failStep(intent, STEP_GRANTS_REASON, STEP_GRANTS_MESSAGE);
-      return `${STEP_GRANTS_MESSAGE} Nothing was sent.`;
-    }
     return undefined;
   }
 
   /**
-   * #5869: whether nothing of the run is running or queued in its Session,
-   * from durable facts: every turn the Session's event log started has
-   * ended, and neither the step's inbox entry nor an amendment notice is
-   * still to be sent. The in-memory turn state is read as well and can only
-   * say "not quiet".
+   * #5869: whether nothing of the run is running or queued, judged from the
+   * Session the run reserved, which is saved before any provider start.
+   *
+   * - No reserved Session: nothing was ever started.
+   * - A reserved Session with a start or a send in flight, an engine still
+   *   working, or a turn its event log started and has not ended: not quiet.
+   * - Otherwise quiet, provided no inbox entry of the run is still to be
+   *   sent. A run whose first start lost its result has no conversation yet,
+   *   so no entry of it was ever submitted.
+   *
+   * The in-memory reads can only say "not quiet".
    */
   private sessionQuiescent(intent: AutomationActionIntent): boolean {
     const { sessionId, conversationId } = intent;
-    const inbox = this.options.inbox();
-    if (!sessionId || !conversationId || !inbox) return false;
-    if (this.options.orchestration.hasActiveTurn(sessionId)) return false;
+    if (!sessionId) return true;
+    if (
+      this.options.orchestration.hasActiveTurn(sessionId) ||
+      this.options.orchestration.conversationArchiveBlocked(sessionId)
+    )
+      return false;
     const open = new Set<string>();
     for (const { payload } of this.options.eventStore.listEvents(sessionId)) {
       if (!payload.turnId) continue;
@@ -2209,6 +2160,9 @@ class AutomationActionsRuntime implements AutomationActions {
         open.delete(payload.turnId);
     }
     if (open.size > 0) return false;
+    if (!conversationId) return true;
+    const inbox = this.options.inbox();
+    if (!inbox) return false;
     const amendments = intent.amendments?.length ?? 0;
     return [
       stepTurnKey(intent.intentId, intent.stepIndex ?? 0),
@@ -2485,6 +2439,17 @@ class AutomationActionsRuntime implements AutomationActions {
     const wait = intent.wait;
     if (!nativeIntent(intent) || intent.state !== 'waiting' || !wait) return;
     this.holdWaiting(intent);
+    // #5869: the question and the choices are read from the stored mandate.
+    // If its steps are not exactly the rule's, nothing is asked or sent.
+    if (!automationStepsIntact(intent)) {
+      await this.endWaiting(intent, {
+        state: 'failed',
+        reason: STEP_MANDATE_REASON,
+        message: STEP_MANDATE_MESSAGE,
+        blocked: true,
+      });
+      return;
+    }
     if (intent.personTakeoverAt) {
       await this.endWaiting(intent, {
         state: 'stopped',
@@ -2556,16 +2521,17 @@ class AutomationActionsRuntime implements AutomationActions {
       });
       return;
     }
-    // A later step starts with no permission that outlives a request. One
-    // the Session holds now was given while an earlier step ran or while
-    // the run waited; nothing is taken back, the run ends.
+    // The engine must still qualify. It is asked again when the step's
+    // turn is accepted and as it is handed to the provider.
     if (
-      this.options.orchestration.sessionHoldsStandingGrants(intent.sessionId)
+      !this.options.orchestration.sessionSteppedAutomationGround(
+        intent.sessionId,
+      )
     ) {
       await this.endWaiting(intent, {
         state: 'failed',
-        reason: STEP_GRANTS_REASON,
-        message: STEP_GRANTS_MESSAGE,
+        reason: STEP_ENGINE_REASON,
+        message: STEP_ENGINE_MESSAGE,
         blocked: true,
       });
       return;
@@ -2600,7 +2566,9 @@ class AutomationActionsRuntime implements AutomationActions {
     let current: boolean;
     try {
       current =
-        !waiting.personTakeoverAt && this.authority(waiting).kind === 'current';
+        !waiting.personTakeoverAt &&
+        automationStepsIntact(waiting) &&
+        this.authority(waiting).kind === 'current';
     } catch {
       return { kind: 'unavailable' };
     }
@@ -2696,7 +2664,6 @@ class AutomationActionsRuntime implements AutomationActions {
 
   close(): void {
     this.closed = true;
-    for (const unregister of this.unregister.splice(0)) unregister();
     for (const controller of this.active.values()) controller.abort();
     this.active.clear();
     this.sessionIntents.clear();

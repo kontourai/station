@@ -2,8 +2,25 @@ import type {
   AutomationStep,
   AutomationTaskStepsProjection,
 } from '@kontourai/station-contracts/automation';
+import type { ReactNode } from 'react';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { formatDateTime } from '../utils/relativeTime';
 import './AutomationStepList.css';
+
+/** Whether the `automation-steps` Feature Preview is on. */
+export function useAutomationStepsEnabled(): boolean {
+  return useSurfaceVisibilityFlags().has('automation-steps');
+}
+
+/**
+ * #5869: renders its children only while the `automation-steps` preview is
+ * on. Everything about steps on screen sits inside one: a stored rule's
+ * steps, a waiting run's question and its choice buttons. With the preview
+ * off the server refuses every answer, so nothing offers one.
+ */
+export function WhenAutomationSteps({ children }: { children: ReactNode }) {
+  return useAutomationStepsEnabled() ? <>{children}</> : null;
+}
 
 /**
  * #5869: a rule's steps, read-only: each step's instructions, then the
@@ -19,6 +36,7 @@ export function AutomationStepList({
   steps: readonly AutomationStep[];
   answers?: AutomationTaskStepsProjection['answers'];
 }) {
+  if (!useAutomationStepsEnabled()) return null;
   return (
     <ol className="automation-step-list" data-testid="automation-step-list">
       {steps.map((step, index) => {

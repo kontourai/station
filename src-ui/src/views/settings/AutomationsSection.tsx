@@ -13,7 +13,10 @@ import {
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
-import { AutomationStepList } from '../../components/AutomationStepList';
+import {
+  AutomationStepList,
+  WhenAutomationSteps,
+} from '../../components/AutomationStepList';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
@@ -267,10 +270,12 @@ export function AutomationsSection() {
                     {rule.mode}
                   </StatusChip>
                   {ruleSteps(rule) ? (
-                    <details className="automations__note">
-                      <summary>Steps</summary>
-                      <AutomationStepList steps={ruleSteps(rule) ?? []} />
-                    </details>
+                    <WhenAutomationSteps>
+                      <details className="automations__note">
+                        <summary>Steps</summary>
+                        <AutomationStepList steps={ruleSteps(rule) ?? []} />
+                      </details>
+                    </WhenAutomationSteps>
                   ) : null}
                 </li>
               )}

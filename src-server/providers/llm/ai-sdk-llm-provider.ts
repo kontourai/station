@@ -21,6 +21,11 @@ import type {
   LLMStreamOpts,
   ModelCatalogRequest,
 } from './model-provider-types.js';
+import {
+  offersTools,
+  refuseTextOnlyViolation,
+  SteppedEngineRefusedError,
+} from '../stepped-automation.js';
 
 const logger = createLogger({ name: 'ai-sdk-llm-provider' });
 
@@ -282,6 +287,14 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
       if (opts.maxTokens !== undefined) {
         streamTextOptions.maxOutputTokens = opts.maxTokens;
       }
+      // #5869: this is the model call of the text-only engines. On a
+      // stepped automation's turn, a tool list that reached this call, or
+      // one about to be sent with it, refuses the call before any request
+      // is made, and the run fails `step_engine_unsupported`.
+      refuseTextOnlyViolation(
+        offersTools(opts.tools) || offersTools(streamTextOptions.tools),
+        'a tool list reached the model call of an engine that may only answer in text',
+      );
       const result = streamText(streamTextOptions);
 
       // archive#3586: consume `result.fullStream`, not `result.textStream`.
@@ -417,6 +430,9 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
         ...(usage ? { usage } : {}),
       };
     } catch (e) {
+      // A stepped run's guard refused the call: the adapter needs the error
+      // itself, with its code, not a stream failure's text.
+      if (e instanceof SteppedEngineRefusedError) throw e;
       yield providerStreamErrorChunk(e);
     }
   }

@@ -491,8 +491,15 @@ function validateAction(
       problems.push(`${where}.budget.${key}: out of range`);
     }
   }
-  if (value.steps !== undefined)
+  if (value.steps !== undefined) {
     validateSteps(value.steps, budget.maxTurns, `${where}.steps`, problems);
+    // #5869: steps run only on engines that answer in text. Those never ask
+    // for approval and take no approval mode, so a stepped rule states none.
+    if (value.approvalMode !== undefined)
+      problems.push(
+        `${where}: a rule that runs in steps states no approvalMode; steps run only on engines that answer in text, which never ask for approval`,
+      );
+  }
 }
 
 /**

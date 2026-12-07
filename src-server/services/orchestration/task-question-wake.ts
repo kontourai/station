@@ -165,7 +165,11 @@ export type TaskQuestionWakeSkip =
   | 'own'
   /** No lead, the Task is done or canceled, or the lead has stopped. */
   | 'no-live-lead'
-  /** An automation's own step question (a reserved key): never told. */
+  /**
+   * A question an automation run wrote and marked as its own
+   * (`TaskMemoryRecord.automation`): never told. The mark decides this, not
+   * the key; an ordinary question under any key is told as usual.
+   */
   | 'automation-question';
 
 export type TaskQuestionWakeOutcome =

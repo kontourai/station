@@ -228,7 +228,6 @@ import {
   settleOpenClaudeChildren,
 } from './claude-adapter-child-work.js';
 import {
-  CLAUDE_SANDBOX_NETWORK_TOOL,
   type ClaudeActiveTask,
   type ClaudeMessageState,
   claudeAskFlags,
@@ -976,15 +975,6 @@ type ClaudeSessionRecord = {
    * starts with none.
    */
   serverGrants: Set<string>;
-  /**
-   * #5869: the engine itself now holds a permission that outlives the
-   * request it came from, which Station cannot take back: a sandbox network
-   * ask was allowed (the engine keeps that host allowed for the rest of the
-   * session), or a session answer forwarded the engine its own permission
-   * updates (a folder, a command rule, a mode). Lives and dies with the
-   * record, like the grants above.
-   */
-  engineRemembersAllow?: true;
   /**
    * Whether this session was delivered the built-in in-process
    * `station-browser` server (`resolveStationBrowser`), which replaces any
@@ -4120,11 +4110,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     } else if (context?.inputContent !== undefined)
       throw new Error('This request does not accept question answers.');
     record.pendingRequests.delete(requestId);
-    if (
-      pending.toolName === CLAUDE_SANDBOX_NETWORK_TOOL &&
-      (decision === 'accept' || decision === 'acceptForSession')
-    )
-      record.engineRemembersAllow = true;
     const grant = pending.sessionGrant;
     const scope = context?.sessionGrantScope;
     if (
@@ -4208,8 +4193,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // engine's mode. Both records follow it, so a turn whose posture differs
     // (Auto was not recorded, or Ask was picked since) sends that posture.
     if (result.behavior === 'allow') {
-      if ((result.updatedPermissions?.length ?? 0) > 0)
-        record.engineRemembersAllow = true;
       for (const update of result.updatedPermissions ?? []) {
         if (update.type !== 'setMode') continue;
         record.requestedPermissionMode = update.mode;
@@ -4400,18 +4383,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   async hasSession(threadId: string): Promise<boolean> {
     return this.sessions.has(threadId);
-  }
-
-  holdsStandingSessionGrants(threadId: string): boolean {
-    const record = this.sessions.get(threadId);
-    return (
-      record !== undefined &&
-      (record.allGranted === true ||
-        record.engineRemembersAllow === true ||
-        record.approvedTools.size > 0 ||
-        record.approvedToolEscalations.size > 0 ||
-        record.serverGrants.size > 0)
-    );
   }
 
   /**
