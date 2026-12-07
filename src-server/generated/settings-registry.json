@@ -239,6 +239,15 @@
       "configKey": "experimentalInboxRowActionsEnabled"
     },
     {
+      "id": "experimental-linked-pull-requests",
+      "label": "Linked pull requests preview",
+      "help": "Show linked pull requests as state icons in Chats and find chats by pull request number or title.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-linked-pull-requests",
+      "configKey": "experimentalLinkedPullRequestsEnabled"
+    },
+    {
       "id": "shared-answers",
       "label": "Shared answers",
       "scope": "station",

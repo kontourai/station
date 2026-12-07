@@ -55,6 +55,12 @@
 .global-find__copy > span {
   grid-column: 1 / -1;
 }
+.global-find__detail {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--k-space-2, 6px);
+}
 .global-find__row mark {
   background: color-mix(in srgb, var(--k-focus) 23%, transparent);
   color: inherit;
