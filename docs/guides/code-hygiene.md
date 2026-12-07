@@ -213,10 +213,14 @@ state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 sizes; `lint:component-style` reads those components through renamed imports,
 namespace imports (of a module that owns a `Button`, or the kit for badges),
 one-hop aliases (`const Action = Button`, `const Action = UI . Button`), a
-member taken from a namespace (`const { Button } = UI`), a variable declared
-bare and assigned later (`var Action; Action = Button`) and a local component
-that spreads its props onto the shared `Button` (`function Button(props) {
-return <SharedButton {...props} /> }`). A named import is read by the symbol it
+member taken from a namespace (`const { Button } = UI`), a variable that is
+assigned later, whether it was declared bare or with another value
+(`var Action; Action = Button`, `let Action = Link; Action = Button`) and a
+local component that passes its props to the shared `Button`, by spread or by
+name (`function Button(props) { return <SharedButton {...props} /> }`,
+`<SharedButton variant={props.variant} />`). A write counts for a variable only
+when it resolves to that variable's own binding: an assignment to a `let` of the
+same name in a nested block or function is that block's variable. A named import is read by the symbol it
 imports and the module it comes from, never by the local name: `import { Field
 as Button }` is a Field. An alias resolves in the scope it is written in. The nearest enclosing block,
 function or file that declares the name wins, so an alias in one function never

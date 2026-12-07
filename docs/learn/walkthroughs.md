@@ -125,6 +125,8 @@ The silent clip follows those steps: open **Inspect request**, expand
 
 ![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
 
+The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
+
 ## Explore repository knowledge
 
 The Knowledge Library example can display the repository graph through Station's

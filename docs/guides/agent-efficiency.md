@@ -288,7 +288,9 @@ or causal cost savings. Those remain separate acceptance observations.
 [Controlled visual captures](../learn/media/agent-efficiency-captures.json) retain
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
-not establish a live account, installed app or causal savings result.
+not establish a live account, installed app or causal savings result. They predate
+the formatted source time and the shared dialog layout: the Learning source dialog
+in them shows the raw timestamp.
 
 ## Run an isolated GitHub repair
 
