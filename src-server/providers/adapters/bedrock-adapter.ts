@@ -32,11 +32,11 @@ import type {
 } from '../llm/model-provider-types.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
-import { bedrockReportedUsage } from './ai-sdk-reported-usage.js';
 import {
   refuseTextOnlyViolation,
   steppedRefusalCode,
 } from '../stepped-automation.js';
+import { bedrockReportedUsage } from './ai-sdk-reported-usage.js';
 
 export interface BedrockAdapterCallbacks {
   startSession?(

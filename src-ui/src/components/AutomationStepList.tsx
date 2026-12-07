@@ -19,7 +19,7 @@ export function useAutomationStepsEnabled(): boolean {
  * off the server refuses every answer, so nothing offers one.
  */
 export function WhenAutomationSteps({ children }: { children: ReactNode }) {
-  return useAutomationStepsEnabled() ? <>{children}</> : null;
+  return useAutomationStepsEnabled() ? children : null;
 }
 
 /**

@@ -48,6 +48,7 @@ import {
   type AutomationStore,
   AutomationValidationError,
 } from '../../services/automation/automation-store.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import {
   type StationControlPolicyCaller,
   stationControlRefusal,
@@ -55,7 +56,6 @@ import {
 } from '../../tools/station-control-policy.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { AgentSchedulePerson } from './agent-schedule.js';
-import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 
 const MAX_BODY_BYTES = 32 * 1024;
 const NO_STORE = { 'Cache-Control': 'no-store' };

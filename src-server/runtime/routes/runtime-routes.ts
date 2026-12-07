@@ -752,7 +752,6 @@ import {
   type StationOriginPolicy,
   stationOriginPolicy,
 } from '../../security/station-browser-origins.js';
-import { composeSteppedEngineCheck } from './stepped-engine-composition.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import { principalForDeviceBinding } from '../../services/access/device-binding-principal.js';
 import {
@@ -1267,6 +1266,7 @@ import {
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
 } from './runtime-route-support.js';
+import { composeSteppedEngineCheck } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
   createTaskMemberAdmission,

@@ -32,7 +32,6 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../__test-utils__/orchestration-gate-test-harness.js';
-import type { SteppedEngineAnswer } from '../../services/automation/stepped-engine.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { acquireAgentIdentityMutationLockAtHome } from '../../domain/agent-registry.js';
 import {
@@ -68,6 +67,7 @@ import {
   proposingTurnId,
 } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
+import type { SteppedEngineAnswer } from '../../services/automation/stepped-engine.js';
 import {
   LOCAL_OPERATOR_PRINCIPAL_ID,
   principalForRecordedSessionOwner,

@@ -14,6 +14,11 @@ import { resolveModelRequestOptions } from '../../runtime/frameworks/framework-m
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { createLogger } from '../../utils/logger.js';
 import { providerHttpErrorStatus } from '../registries/catalog-http.js';
+import {
+  offersTools,
+  refuseTextOnlyViolation,
+  SteppedEngineRefusedError,
+} from '../stepped-automation.js';
 import type {
   ILLMProvider,
   LLMModel,
@@ -21,11 +26,6 @@ import type {
   LLMStreamOpts,
   ModelCatalogRequest,
 } from './model-provider-types.js';
-import {
-  offersTools,
-  refuseTextOnlyViolation,
-  SteppedEngineRefusedError,
-} from '../stepped-automation.js';
 
 const logger = createLogger({ name: 'ai-sdk-llm-provider' });
 

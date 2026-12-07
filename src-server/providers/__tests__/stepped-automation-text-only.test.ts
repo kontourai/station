@@ -6,6 +6,7 @@
  */
 import { resolveCredentialProfileApplicationCapability } from '@kontourai/station-contracts/connection-recovery';
 import { describe, expect, test, vi } from 'vitest';
+import type { ProviderAdapterShape } from '../adapter-shape.js';
 import { BedrockAdapter } from '../adapters/bedrock-adapter.js';
 import { OllamaAdapter } from '../adapters/ollama-adapter.js';
 import {
@@ -131,10 +132,11 @@ describe('the text-only ground', () => {
       // `CredentialProfileRecovery.restartRecoverySession` calls
       // `adapter.sendTurn` itself, with no stepped-turn ground around it. It
       // runs only for an adapter that declares `restart_resume` recovery.
+      const metadata: ProviderAdapterShape['metadata'] = create(
+        recordingModel(answer).llm,
+      ).metadata;
       expect(
-        resolveCredentialProfileApplicationCapability(
-          create(recordingModel(answer).llm).metadata.recovery,
-        ),
+        resolveCredentialProfileApplicationCapability(metadata.recovery),
       ).toBe('unsupported');
     },
   );

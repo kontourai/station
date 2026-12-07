@@ -50,9 +50,9 @@ import {
   AutomationValidationError,
   projectAutomationSource,
 } from '../../services/automation/automation-store.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
-import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 
 const AUTOMATION_DELIVERIES_DEFAULT_LIMIT = 50;
 const AUTOMATION_DELIVERIES_MAX_LIMIT = 200;

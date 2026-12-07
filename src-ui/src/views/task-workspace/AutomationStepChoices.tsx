@@ -1,9 +1,9 @@
 import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import { useAnswerAutomationStep } from '@kontourai/station-sdk';
+import { useAutomationStepsEnabled } from '../../components/AutomationStepList';
 import { Button } from '../../components/Button';
 import { errorText } from '../../utils/errorText';
 import { formatDateTime } from '../../utils/relativeTime';
-import { useAutomationStepsEnabled } from '../../components/AutomationStepList';
 
 /**
  * Why an answer was refused, in this surface's own words. The shared

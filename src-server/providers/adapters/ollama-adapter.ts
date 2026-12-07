@@ -33,8 +33,8 @@ import type {
 import { OllamaLLMProvider } from '../llm/ollama-provider.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
-import { ollamaReportedUsage } from './ai-sdk-reported-usage.js';
 import { steppedRefusalCode } from '../stepped-automation.js';
+import { ollamaReportedUsage } from './ai-sdk-reported-usage.js';
 
 const DEFAULT_BASE_URL = DEFAULT_OLLAMA_BASE_URL;
 

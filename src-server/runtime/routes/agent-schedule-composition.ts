@@ -42,6 +42,7 @@ import {
   type AutomationProposalStore,
   agentDefinitionDigest,
 } from '../../services/automation/automation-proposals.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   type AgentScheduleStore,
@@ -57,7 +58,6 @@ import type {
   StationControlDispatchScope,
   StationControlResolvedDispatchTarget,
 } from '../mcp/station-control-dispatch-scope.js';
-import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 
 /** The orchestration reads the composition needs, and nothing else. */
 export interface AgentScheduleOrchestrationReads {
