@@ -374,7 +374,7 @@ const REMEDY_PRESENTATION: Record<
   install: {
     readiness: 'Not installed',
     actionLabel: 'Install',
-    fallbackDetail: "Its program isn't on this computer.",
+    fallbackDetail: 'Install its program on the Station computer.',
   },
   'sign-in': {
     readiness: 'Sign in required',
