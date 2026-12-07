@@ -54,6 +54,12 @@ function Page({ jobs }: { jobs: SchedulerJob[] }) {
   );
 }
 
+/** The scroll waits for the page to settle: a few animation frames. */
+const settleFrames = () =>
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+
 describe('the Created chip', () => {
   const scrollIntoView = vi.fn();
   beforeEach(() => {
@@ -83,6 +89,7 @@ describe('the Created chip', () => {
       'the chip is not beside the row’s own tags',
     ).toBe(false);
     expect(screen.queryAllByRole('status')).toHaveLength(1);
+    settleFrames();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView.mock.contexts[0]).toBe(
       document.getElementById('automation-row-built-in-weekly'),
@@ -122,6 +129,7 @@ describe('the Created chip', () => {
         .getElementById('automation-row-built-in-digest')
         ?.contains(chips[0] as Node),
     ).toBe(false);
+    settleFrames();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView.mock.contexts[0]).toBe(made);
   });
@@ -140,6 +148,7 @@ describe('the Created chip', () => {
     act(() => noteJustCreated({ provider: 'built-in', name: 'weekly' }));
     render(<Page jobs={[job('weekly')]} />);
     expect(screen.queryByText('Created')).toBeNull();
+    settleFrames();
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 

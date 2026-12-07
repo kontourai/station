@@ -2,7 +2,6 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { useEffect } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { WarningGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
@@ -32,6 +31,7 @@ import {
 } from './automationRow';
 import './automations-list.css';
 import { useRunNow } from './useRunNow';
+import { useScrollIntoViewWhenSettled } from './useScrollIntoViewWhenSettled';
 
 const OUTCOME_LABELS: Record<SchedulerRunOutcome, string> = {
   worked: 'Worked',
@@ -176,13 +176,11 @@ export function ScheduleAutomationList({
   const isCreated = (job: SchedulerJob) =>
     justCreated?.provider === job.provider && justCreated.name === job.name;
   const createdRow = jobs.find(isCreated);
-  // The new row comes into view, wherever the list had been scrolled to.
-  useEffect(() => {
-    if (!createdRow) return;
-    document
-      .getElementById(automationRowId(createdRow))
-      ?.scrollIntoView?.({ block: 'nearest' });
-  }, [createdRow]);
+  // The new row comes into view, wherever the list had been scrolled to, once
+  // the dialog that made it has closed and given focus back.
+  useScrollIntoViewWhenSettled(
+    createdRow ? automationRowId(createdRow) : undefined,
+  );
   return (
     <ul className="automations-list" aria-label="All automations">
       {jobs.map((job) => (
