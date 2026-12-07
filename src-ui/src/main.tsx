@@ -15,9 +15,15 @@ import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
 import { installFoldGeometry } from './platform/fold/foldSources';
+import { hasTauriRuntime } from './platform/native';
+import { DesktopWindowShortcuts } from './platform/native/DesktopWindowShortcuts';
 import { NativeRelayEntryBoundary } from './platform/native/NativeRelayEntryBoundary';
 import { NativeRelayLinkIntake } from './platform/native/NativeRelayLinkIntake';
 import { NativeRendererMountCommit } from './platform/native/rendererLiveness';
+import {
+  WindowsCaption,
+  WindowsDesktopCaption,
+} from './platform/native/WindowsCaption';
 import { SharedAnswerBoundary } from './views/share/SharedAnswerBoundary';
 
 // Expose shared modules globally for dynamically loaded plugin bundles. This
@@ -307,6 +313,18 @@ bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 applyCachedCustomAppearance();
 
 function renderApp(): void {
+  if (
+    hasTauriRuntime() &&
+    window.location.search === '?station-browser-preview-chrome'
+  ) {
+    ReactDOM.createRoot(document.getElementById('root')!).render(
+      <header className="windows-preview-titlebar" data-tauri-drag-region>
+        Station Browser Preview
+        <WindowsCaption />
+      </header>,
+    );
+    return;
+  }
   // A notification link loaded cold names its Station: hold its conversation
   // back from the URL until the opener knows which Station that is. A
   // navigation before then supersedes it.
@@ -463,6 +481,8 @@ function renderApp(): void {
               </NativeRelayEntryBoundary>
             </ApiBaseProvider>
           </NativeRelayLinkIntake>
+          <DesktopWindowShortcuts />
+          <WindowsDesktopCaption />
         </PlatformBootstrap>
       </React.StrictMode>
     ),

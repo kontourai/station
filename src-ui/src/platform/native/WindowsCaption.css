@@ -1,0 +1,98 @@
+:root:has(.windows-caption) {
+  --windows-caption-button-width: 46px;
+  --windows-caption-close-hover: #c42b1c;
+  --titlebar-inset-right: calc(3 * var(--windows-caption-button-width));
+}
+
+.windows-caption {
+  position: fixed;
+  inset: 0 0 auto auto;
+  z-index: var(--layer-system);
+  display: flex;
+  width: var(--titlebar-inset-right);
+  height: var(--app-toolbar-total-height, 38px);
+  color: var(--k-text);
+}
+
+.windows-caption > button {
+  display: grid;
+  place-items: center;
+  flex: 1 0 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.windows-caption > button:is(:hover, [data-native-pointer="hover"]) {
+  background: var(--k-panel-raised);
+}
+
+.windows-caption > button:is(:active, [data-native-pointer="pressed"]) {
+  background: var(--k-line);
+}
+
+.windows-caption > .windows-caption__close:hover {
+  background: var(--windows-caption-close-hover);
+  color: white;
+}
+
+.windows-caption > .windows-caption__close:active {
+  background: color-mix(
+    in srgb,
+    var(--windows-caption-close-hover) 78%,
+    var(--k-panel)
+  );
+  color: white;
+}
+
+.windows-caption-drag-strip {
+  display: none;
+}
+
+:root:has(.windows-caption) .windows-caption-drag-strip {
+  display: block;
+  height: var(--app-toolbar-total-height, 38px);
+  flex: none;
+  padding-right: var(--titlebar-inset-right);
+  background: var(--k-panel);
+}
+
+/* The right region shares the toolbar row when it is open on Windows. */
+@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  [data-platform="native-windows"]
+    .app__main:has(> [data-region="right"]:not(.is-collapsed)):not(
+      :has(> .chat-dock.is-maximized)
+    )
+    > .app-toolbar {
+    grid-column: 1 / 3;
+    --titlebar-inset-right: 0px;
+  }
+
+  [data-platform="native-windows"]
+    .app__main:not(:has(> .chat-dock.is-maximized))
+    > [data-region="right"]:not(.is-collapsed) {
+    grid-row: 1 / 3;
+  }
+
+  [data-platform="native-windows"]
+    .app__main:not(:has(> .chat-dock.is-maximized))
+    > [data-region="right"]:not(.is-collapsed)
+    .chat-dock__header {
+    min-height: var(--app-toolbar-total-height);
+    padding-right: calc(12px + var(--titlebar-inset-right, 0px));
+  }
+}
+
+.windows-preview-titlebar {
+  display: flex;
+  align-items: center;
+  height: 100vh;
+  padding: 0 var(--titlebar-inset-right) 0 var(--k-space-3);
+  background: var(--k-panel);
+  color: var(--k-text);
+}
+
+.windows-preview-titlebar > .windows-caption {
+  height: 100vh;
+}

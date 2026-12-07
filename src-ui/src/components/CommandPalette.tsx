@@ -248,7 +248,7 @@ export function CommandPalette() {
     isDockOpen,
   } = useNavigation();
   const { getAllShortcuts } = useShortcutRegistry();
-  const { isMobile, isDesktop } = usePlatformProfile();
+  const { isMobile, isDesktop, isTauri } = usePlatformProfile();
   const { locale } = useLocale();
 
   useEffect(() => {
@@ -660,6 +660,19 @@ export function CommandPalette() {
       });
     }
 
+    if (isTauri && isDesktop) {
+      list.push({
+        id: 'action:quit-station',
+        label: 'Quit Station',
+        group: 'Actions',
+        run: () => {
+          void import('../platform/native/desktopWindow')
+            .then(({ quitStation }) => quitStation())
+            .catch(console.error);
+        },
+      });
+    }
+
     // Actions
     // SHELL-19: "New chat" appeared twice — once from the ⌘T shortcut, which
     // starts one, and once here as an Action whose `run` was byte-identical to
@@ -1020,6 +1033,8 @@ export function CommandPalette() {
     pluginPaletteCommands,
     runPluginCommand,
     showSurfacePage,
+    isTauri,
+    isDesktop,
   ]);
 
   const ranked = useMemo(

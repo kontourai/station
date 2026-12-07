@@ -778,6 +778,12 @@ function App({
                     : ''
                 }`}
               >
+                {isPanePopOut && (
+                  <div
+                    className="windows-caption-drag-strip"
+                    data-tauri-drag-region
+                  />
+                )}
                 {!isPanePopOut && (
                   <Header
                     currentView={displayCurrentView}

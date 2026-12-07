@@ -166,8 +166,17 @@ vi.mock('../components/plugin-command-effect-transport', () => ({
   }),
 }));
 
+let inDesktopApp = false;
+const invokeDesktopCommand = vi.hoisted(() =>
+  vi.fn().mockResolvedValue(undefined),
+);
+vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeDesktopCommand }));
 vi.mock('../platform/PlatformProfileContext', () => ({
-  usePlatformProfile: () => ({ isMobile: false }),
+  usePlatformProfile: () => ({
+    isMobile: false,
+    isTauri: inDesktopApp,
+    isDesktop: inDesktopApp,
+  }),
 }));
 
 vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
@@ -229,6 +238,8 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 import { CommandPalette } from '../components/CommandPalette';
 
 afterEach(() => {
+  inDesktopApp = false;
+  invokeDesktopCommand.mockClear();
   enableGlobalFind = false;
   indexRebuilds.count = 0;
   navigateMock.mockReset();
@@ -341,6 +352,24 @@ async function renderCommandPalette() {
     });
   });
 }
+
+test('runs the desktop quit command from the command palette', async () => {
+  inDesktopApp = true;
+  await renderCommandPalette();
+  open();
+  const input = screen.getByRole('combobox', {
+    name: 'Search commands, projects and chats',
+  });
+  await act(async () =>
+    fireEvent.change(input, { target: { value: 'Quit Station' } }),
+  );
+  await act(async () =>
+    fireEvent.click(screen.getByRole('option', { name: /^Quit Station/ })),
+  );
+  await vi.waitFor(() =>
+    expect(invokeDesktopCommand).toHaveBeenCalledWith('station_desktop_quit'),
+  );
+});
 
 // --- fuzzy scorer ----------------------------------------------------------
 

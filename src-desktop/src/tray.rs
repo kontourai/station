@@ -301,7 +301,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 // The durable per-user service intentionally outlives Desktop.
                 // A desktop-owned sidecar does not: its teardown is idempotent
                 // and deliberately has no service-control path.
-                crate::desktop_companion::request_quit(app)
+                crate::desktop_companion::request_quit_or_dialog(app)
             }
             _ => {}
         })

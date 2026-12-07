@@ -10,6 +10,8 @@ mod channel_ports_generated;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(target_os = "windows")]
+mod windows_frame;
+#[cfg(target_os = "windows")]
 mod desktop_discovery;
 #[cfg(not(mobile))]
 mod desktop_installation;
@@ -6511,7 +6513,7 @@ fn profile_lock_birth_with_current_process_cache(
 }
 
 #[cfg(not(mobile))]
-fn native_profile_lock_birth(app: &AppHandle, pid: u32) -> Result<Option<String>, String> {
+fn native_profile_lock_birth<R: Runtime>(app: &AppHandle<R>, pid: u32) -> Result<Option<String>, String> {
     static CURRENT_BIRTH: std::sync::OnceLock<(u32, String)> = std::sync::OnceLock::new();
     profile_lock_birth_with_current_process_cache(pid, &CURRENT_BIRTH, || {
         let resource_dir = desktop_runtime_resource_dir(app)
@@ -9656,12 +9658,11 @@ fn discover_local_browser_preview_target(
 /// handle, geometry, cookie store, or renderer-health fact is persisted.
 #[cfg(not(mobile))]
 #[tauri::command]
-fn open_local_browser_preview_window(
+async fn open_local_browser_preview_window(
     app: AppHandle,
     request: NativeBrowserPreviewWindowRequest,
-    grants: State<'_, NativeBrowserPreviewGrants>,
 ) -> NativeBrowserPreviewWindowResponse {
-    let grant_store = grants.inner().clone();
+    let grant_store = app.state::<NativeBrowserPreviewGrants>().inner().clone();
     let grant =
         match consume_browser_preview_grant(&request.grant_id, SystemTime::now(), &grant_store) {
             Ok(grant) => grant,
@@ -9670,6 +9671,9 @@ fn open_local_browser_preview_window(
     let session_id = request.grant_id;
     let label = format!("browser-preview-{session_id}");
     let origin = grant.target_origin.clone();
+    #[cfg(target_os = "windows")]
+    let response = windows_frame::build_browser_preview_window(&app, &label, grant.target.clone(), origin);
+    #[cfg(not(target_os = "windows"))]
     let response =
         WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(grant.target.clone()))
             .title("Station Browser Preview")
@@ -9712,7 +9716,7 @@ fn open_local_browser_preview_window(
 /// all transient; this command deliberately writes no native state.
 #[cfg(not(mobile))]
 #[tauri::command]
-fn open_workspace_pane_pop_out(
+async fn open_workspace_pane_pop_out(
     app: AppHandle,
     request: NativeWorkspacePanePopOutRequest,
 ) -> Result<(), String> {
@@ -9722,6 +9726,7 @@ fn open_workspace_pane_pop_out(
     let label = format!("workspace-pane-pop-out-{}", uuid::Uuid::new_v4());
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .title("Station workspace pane")
+        .decorations(!cfg!(target_os = "windows"))
         .initialization_script(format!(
             "window.history.replaceState(null, '', {route_json});"
         ))
@@ -10233,13 +10238,13 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     not(mobile),
     not(all(target_os = "linux", feature = "appimage-runtime"))
 ))]
-fn desktop_runtime_resource_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+fn desktop_runtime_resource_dir<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<PathBuf> {
     // Windows verbatim paths are not accepted by Node's module resolver.
     Ok(dunce::simplified(&app.path().resource_dir()?).to_path_buf())
 }
 
 #[cfg(all(target_os = "linux", feature = "appimage-runtime"))]
-fn desktop_runtime_resource_dir(_app: &AppHandle) -> tauri::Result<PathBuf> {
+fn desktop_runtime_resource_dir<R: Runtime>(_app: &AppHandle<R>) -> tauri::Result<PathBuf> {
     Ok(appimage_runtime_resource_dir(
         &tauri::utils::platform::current_exe()?,
     )?)
@@ -15110,6 +15115,16 @@ pub fn run() {
     let (log_level, invalid_log_level) =
         resolve_desktop_log_level(std::env::var("STATION_DESKTOP_LOG_LEVEL").ok());
     let context = tauri::generate_context!();
+    #[cfg(target_os = "windows")]
+    let context = {
+        let mut context = context;
+        // Channel overlays can replace app.windows after the platform config is applied.
+        for window in &mut context.config_mut().app.windows {
+            window.decorations = false;
+            window.shadow = true;
+        }
+        context
+    };
 
     #[cfg(not(mobile))]
     if let Err(error) =
@@ -15188,6 +15203,12 @@ If a stable instance is running, this launch will focus its window and exit.",
         ));
     }
     let builder = tauri::Builder::default();
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::new("station-windows-frame")
+            .on_window_ready(|window| windows_frame::configure_window(&window))
+            .build(),
+    );
     #[cfg(not(mobile))]
     let plugin_requests = plugin_bundle_protocol::RequestGate::new();
     #[cfg(not(mobile))]
@@ -15378,12 +15399,6 @@ If a stable instance is running, this launch will focus its window and exit.",
     let builder = builder
         .manage(NativeStartupBootstrap::default())
         .manage(desktop_companion::DesktopCompanion::default())
-        .menu(desktop_companion::desktop_menu)
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == desktop_companion::QUIT_MENU_ID {
-                desktop_companion::request_quit(app);
-            }
-        })
         .manage(desktop_companion::BackgroundTray(AtomicBool::new(
             desktop_companion::background_arguments(&std::env::args().collect::<Vec<_>>()),
         )))
@@ -15395,7 +15410,14 @@ If a stable instance is running, this launch will focus its window and exit.",
         .manage(ssh_launcher::SshLaunches::default());
 
     #[cfg(not(mobile))]
-    let builder = builder.invoke_handler(tauri::generate_handler![
+    let builder = desktop_companion::with_desktop_menu(builder);
+
+    #[cfg(not(mobile))]
+    let desktop_invoke_handler = tauri::generate_handler![
+        desktop_companion::station_desktop_quit,
+        desktop_companion::station_desktop_open_devtools,
+        #[cfg(target_os = "windows")]
+        windows_frame::station_windows_maximize_hit_target,
         native_capability_report,
         ios_network_path::station_native_network_path,
         native_relay_redemption::station_native_device_binding_candidate,
@@ -15500,7 +15522,21 @@ If a stable instance is running, this launch will focus its window and exit.",
         desktop_update::desktop_update_install,
         desktop_update::desktop_update_set_policy,
         html_reply_protocol::station_html_reply_stage
-    ]);
+    ];
+    #[cfg(not(mobile))]
+    let builder = builder.invoke_handler(move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+        let webview = invoke.message.webview();
+        if webview.label().starts_with("browser-preview-") {
+            let chrome = webview.label().starts_with("browser-preview-chrome-");
+            let caption_command = matches!(invoke.message.command(),
+                "station_windows_maximize_hit_target" | "station_desktop_quit" | "station_desktop_open_devtools");
+            if !chrome || !caption_command {
+                invoke.resolver.reject("Station commands are unavailable in Browser Preview");
+                return true;
+            }
+        }
+        desktop_invoke_handler(invoke)
+    });
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         native_capability_report,
