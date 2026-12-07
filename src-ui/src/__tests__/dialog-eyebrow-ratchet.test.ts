@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
 /**
@@ -31,49 +32,38 @@ const STILL_PASSING = new Set([
 ]);
 
 /**
- * The attribute text of every dialog opening tag in a source file, found by
- * walking the tag to its closing `>` past braces and quotes, so an arrow
- * function in a prop does not end the tag early.
+ * Whether a dialog tag's own JSX attributes set an eyebrow. The source is read
+ * as a syntax tree, so the opening tag's real attributes are what is checked:
+ * legal whitespace around `=` still counts, and the word inside a string, a
+ * comment, a nested component's props or another prop's value does not.
  */
-function dialogOpeningTags(text: string): string[] {
-  const tags: string[] = [];
-  const start = /<([A-Z][A-Za-z0-9]*)(?=[\s/>])/g;
-  for (let match = start.exec(text); match; match = start.exec(text)) {
-    if (!DIALOG_TAGS.has(match[1] ?? '')) continue;
-    let depth = 0;
-    let quote = '';
-    let index = start.lastIndex;
-    for (; index < text.length; index += 1) {
-      const char = text[index];
-      if (quote) {
-        if (char === quote) quote = '';
-      } else if (char === '"' || char === "'" || (char === '`' && depth > 0)) {
-        quote = char;
-      } else if (char === '{') depth += 1;
-      else if (char === '}') depth -= 1;
-      else if (char === '>' && depth === 0 && text[index - 1] !== '=') break;
-    }
-    tags.push(text.slice(start.lastIndex, index));
-  }
-  return tags;
-}
-
-/** Whether a dialog tag's own attributes (not a nested prop value) set one. */
 function passesDialogEyebrow(text: string): boolean {
-  return dialogOpeningTags(text).some((attributes) => {
-    let depth = 0;
-    let quote = '';
-    let top = '';
-    for (const char of attributes) {
-      if (quote) {
-        if (char === quote) quote = '';
-      } else if (char === '"' || char === "'") quote = char;
-      else if (char === '{') depth += 1;
-      else if (char === '}') depth -= 1;
-      else if (depth === 0) top += char;
+  const source = ts.createSourceFile(
+    'dialog.tsx',
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  let found = false;
+  const visit = (node: ts.Node) => {
+    if (found) return;
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      DIALOG_TAGS.has(node.tagName.getText(source)) &&
+      node.attributes.properties.some(
+        (attribute) =>
+          ts.isJsxAttribute(attribute) &&
+          attribute.name.getText(source) === 'eyebrow',
+      )
+    ) {
+      found = true;
+      return;
     }
-    return /(^|\s)eyebrow=/.test(top);
-  });
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
 }
 
 function sourceFiles(directory: string): string[] {
@@ -143,6 +133,36 @@ describe('the dialog eyebrow matcher', () => {
     ).toBe(false);
   });
 
+  test('catches an eyebrow with whitespace or a line break before the equals sign', () => {
+    expect(
+      passesDialogEyebrow(
+        '<Dialog eyebrow ="Active work" title="Files">x</Dialog>',
+      ),
+    ).toBe(true);
+    expect(
+      passesDialogEyebrow(
+        '<Dialog\n  eyebrow\n  = "Active work"\n  title="Files"\n>x</Dialog>',
+      ),
+    ).toBe(true);
+  });
+
+  test('ignores the word inside a string, a comment or a JSX comment', () => {
+    expect(
+      passesDialogEyebrow(`const html = '<Dialog eyebrow="x" title="y">';`),
+    ).toBe(false);
+    expect(
+      passesDialogEyebrow('// <Dialog eyebrow="x" title="y">\nconst a = 1;'),
+    ).toBe(false);
+    expect(
+      passesDialogEyebrow(
+        'const a = <div>{/* <Dialog eyebrow="x" title="y" /> */}<Dialog title="y">z</Dialog></div>;',
+      ),
+    ).toBe(false);
+    expect(
+      passesDialogEyebrow('const a = <Dialog title="y">eyebrow="x"</Dialog>;'),
+    ).toBe(false);
+  });
+
   test('a dialog with no eyebrow passes', () => {
     expect(passesDialogEyebrow('<Dialog title="Run output">z</Dialog>')).toBe(
       false,
@@ -156,7 +176,9 @@ describe('dialog eyebrows', () => {
     text: readFileSync(path, 'utf8'),
   }));
   const passing = (path: string, text: string) =>
-    path.endsWith('.tsx') && passesDialogEyebrow(text);
+    path.endsWith('.tsx') &&
+    text.includes('eyebrow') &&
+    passesDialogEyebrow(text);
 
   test('no file outside the shrinking list passes an eyebrow attribute to a dialog', () => {
     const offenders = files
