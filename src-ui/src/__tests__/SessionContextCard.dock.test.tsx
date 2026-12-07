@@ -1024,6 +1024,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     fixture.authority = AUTHORITY;
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
+    await vi.dynamicImportSettled();
     expect(menuRows(true)).toEqual([
       'Open chat… (Ctrl+O)',
       'Refresh chats',
