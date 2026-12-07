@@ -40,6 +40,11 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
+**Text size**, **Interface font** and **Code font** are on the **Appearance**
+page, next to Density. They are saved on this device only, so a font you have
+installed here is not assumed on another device. See
+[Text size and fonts](appearance.md#text-size-and-fonts).
+
 **Default send mode** in Your account preferences sets how follow-ups are
 sent during a running turn on this Station. Queue is the default. Steer
 applies when the current turn and draft support it. You can change the mode
@@ -474,10 +479,10 @@ for requirements, limits and error recovery.
 the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
-Enabling it also reveals six independent previews: **Flow delivery preview**,
+Enabling it also reveals independent previews: **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
-**Station routes preview**, **Station updates preview**, and **Inbox row
-actions preview**. Each starts off
+**Station routes preview**, **Station updates preview**, **Inbox row
+actions preview**, and **Linked pull requests preview**. Each starts off
 and is saved on this device. The tools require both Developer tools and their
 own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
@@ -487,6 +492,16 @@ the Station-wide Feature previews above.
 `Shift+F10`) row menus, durable chat/session/task ID copy, a desktop Details
 metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
 shelf at the top of Chats (saved per authority on this browser).
+
+**Linked pull requests preview** shows a chat's linked pull request in Chats
+as a state icon and its number (open, draft, merged or closed, with a dot for
+failing, passing or pending checks, and `+N` when the chat links more than
+one). Hover the icon for the title, repository and state. In the Chats search
+box and in Search (**Chats** results), you can find a chat by a linked pull
+request's number (`5593` or `#5593`), `owner/repo#5593`, its GitHub or GitLab
+URL, or words from its title. Search covers the chats Station has already
+loaded into Chats and the Search chat list. A pull request whose status Station
+could not read is found by number but not by title.
 
 **Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.

@@ -29,7 +29,7 @@
 }
 
 .agent-editor__state-icon {
-  font-size: 2.5rem;
+  font-size: var(--st-display);
   opacity: 0.5;
 }
 
@@ -44,7 +44,7 @@
 
 .editor__section-title {
   font-family: var(--font-sans);
-  font-size: var(--text-xl);
+  font-size: var(--st-heading);
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.01em;
@@ -174,7 +174,7 @@
 
 .editor__expandable-header::after {
   content: "›";
-  font-size: var(--text-xl);
+  font-size: var(--st-heading);
   color: var(--text-muted);
   transition: transform var(--motion-base) var(--ease-emphasized);
 }
@@ -208,7 +208,7 @@
 .editor input[type="url"],
 .editor select {
   font-family: var(--font-sans);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   padding: 12px 16px;
   border: 1px solid var(--border-primary);
   border-radius: 8px;
@@ -232,7 +232,7 @@
 
 .editor textarea {
   font-family: var(--font-mono);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: 1.5;
   padding: 16px;
   border: 1px solid var(--border-primary);
@@ -265,7 +265,7 @@
   background: color-mix(in srgb, var(--accent-yellow) 8%, var(--bg-secondary));
   border-bottom: 1px solid
     color-mix(in srgb, var(--accent-yellow) 25%, transparent);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
 }
 
@@ -300,7 +300,7 @@
 .prompt-editor__input {
   width: 100%;
   font-family: var(--font-sans);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   padding: 10px 14px;
   border: 1px solid var(--border-primary);
   border-radius: 8px;
@@ -319,7 +319,7 @@
   width: 100%;
   min-height: 300px;
   font-family: var(--font-mono);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: 1.6;
   padding: 16px;
   border: 1px solid var(--border-primary);
@@ -344,7 +344,7 @@
   width: 100%;
   min-height: 80px;
   font-family: var(--font-sans);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: 1.5;
   padding: 10px 14px;
   border: 1px solid var(--border-primary);
@@ -402,12 +402,12 @@
   background: color-mix(in srgb, var(--warning-text) 10%, transparent);
   border-bottom: 1px solid
     color-mix(in srgb, var(--warning-text) 25%, transparent);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--warning-text);
 }
 .editor__lock-btn {
   padding: 4px 12px;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 500;
   background: transparent;
   color: var(--warning-text);
@@ -433,7 +433,7 @@
 
 /* ═══ Agent Editor — Tools Grouped ═══ */
 .editor__tools-empty {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-muted);
   padding: 12px 0;
 }
@@ -459,7 +459,7 @@
   padding: 8px 12px;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-primary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
@@ -504,7 +504,7 @@
   min-width: 0;
 }
 .editor__tool-name {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 500;
   color: var(--text-primary);
   display: flex;
@@ -532,7 +532,7 @@
 
 .integration__mode-tab {
   padding: 5px 14px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-weight: 500;
   font-family: inherit;
   border: none;
@@ -569,7 +569,7 @@
   min-height: 280px;
   padding: 12px 14px;
   font-family: var(--font-mono);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: 1.5;
   color: var(--text-primary);
   background: var(--bg-primary);
@@ -590,7 +590,7 @@
 }
 
 .integration__raw-error {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--error-text, #ef4444);
   padding: 6px 10px;
   background: color-mix(in srgb, var(--error-text) 8%, transparent);
@@ -812,13 +812,13 @@
   border-bottom: 1px solid var(--error-border);
   background: var(--error-bg);
   color: var(--error-text);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .agent-editor__validation-summary {
   margin: 0.4rem 0 0;
   padding-left: 1.1rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 
 .agent-editor__validation-summary li {
@@ -835,7 +835,7 @@
   border-radius: 6px;
   background: color-mix(in srgb, var(--warning-text) 8%, transparent);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.4;
 }
 
@@ -845,14 +845,14 @@
 
 .agent-editor__template-title {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
+  font-size: var(--st-heading);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .agent-editor__template-desc {
   margin: 0 0 1.5rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-muted);
 }
 
@@ -894,7 +894,7 @@
   border-radius: 6px;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: var(--text-xl);
+  font-size: var(--st-heading);
 }
 .editor-btn--icon:hover {
   color: var(--error-text);
@@ -907,7 +907,7 @@
   padding: 6px 12px;
   border-radius: 6px;
   cursor: pointer;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   width: 100%;
   margin-top: 4px;
 }
@@ -984,7 +984,7 @@
   .editor-enrich-btn {
     min-height: 44px;
     padding: 10px 12px;
-    font-size: var(--text-md);
+    font-size: var(--st-body);
   }
   .editor-input,
   .editor-select {
@@ -1066,7 +1066,7 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--st-meta);
 }
 .agent-editor__denials-disclosure > summary {
   cursor: pointer;
@@ -1117,14 +1117,14 @@
 
 .agent-engine-choice strong,
 .agent-engine-choice .engine-chip {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .agent-engine-choice small {
   color: var(--text-muted);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   line-height: var(--leading-normal);
 }
 

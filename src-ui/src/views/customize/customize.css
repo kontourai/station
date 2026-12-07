@@ -340,7 +340,7 @@
   border-radius: var(--k-radius-md);
   background: none;
   color: var(--k-text-muted);
-  font-size: 1.125rem;
+  font-size: var(--st-heading);
   cursor: pointer;
 }
 

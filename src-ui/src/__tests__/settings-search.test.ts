@@ -116,6 +116,7 @@ describe('settings catalog search', () => {
       'experimental-station-updates',
       'experimental-sheet-gestures',
       'experimental-inbox-row-actions',
+      'experimental-linked-pull-requests',
       'surface-trust',
       'station-routes',
       // Hidden for the first release: shown only with Developer tools on.

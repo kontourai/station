@@ -137,7 +137,7 @@ export function ChatEmptyState({
             padding: '2px 6px',
             background: 'var(--bg-tertiary)',
             borderRadius: '3px',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
           }}
         >
           /

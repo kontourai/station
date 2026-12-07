@@ -122,7 +122,7 @@
 .page-section__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1rem;
+  font-size: var(--st-heading);
   font-weight: 650;
 }
 
@@ -130,7 +130,7 @@
   max-width: 68ch;
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   line-height: 1.5;
 }
 
@@ -226,7 +226,7 @@
 
 .page-row__status {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 
 /* A row's facts line: short facts that share a line and stack on a phone. */
@@ -378,7 +378,7 @@
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-family: inherit;
   outline: none;
   transition: border-color var(--motion-fast) var(--ease-standard);
@@ -393,7 +393,7 @@
 }
 
 .page__message {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
@@ -518,19 +518,19 @@
 }
 
 .page__empty-icon {
-  font-size: 2.5rem;
+  font-size: var(--st-display);
   margin-bottom: 0.75rem;
   opacity: 0.7;
 }
 
 .page__empty-title {
-  font-size: 0.9rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
   margin: 0 0 0.25rem;
 }
 
 .page__empty-desc {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin: 0 0 1rem;
 }
@@ -545,7 +545,7 @@
   border-radius: 6px;
   background: var(--bg-hover);
   color: var(--text-primary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 500;
   cursor: pointer;
 }
@@ -596,7 +596,7 @@
 .agent-editor__section-title {
   margin: 0 0 var(--space-2);
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
 }
 
@@ -604,7 +604,7 @@
 .agent-editor__section-desc {
   margin: 0 0 var(--space-8);
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: var(--leading-normal);
 }
 
@@ -631,7 +631,7 @@
 }
 
 .page__card-desc {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-muted);
 }
 
@@ -714,7 +714,7 @@
   color: var(--text-muted);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 500;
   text-decoration: none;
   /* Only the hover border eases. Fill and text colour switch in one frame:
@@ -930,7 +930,7 @@
     padding: 0.5rem 0.625rem;
     border-color: transparent;
     border-radius: 6px;
-    font-size: 0.8125rem;
+    font-size: var(--st-body);
     white-space: normal;
   }
 

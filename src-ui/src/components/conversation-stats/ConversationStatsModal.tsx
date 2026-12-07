@@ -278,7 +278,7 @@ export function ConversationStatsModal({
         border: '1px solid var(--border-primary)',
         borderRadius: '12px',
         padding: '24px',
-        fontSize: '13px',
+        fontSize: 'var(--st-body)',
         color: 'var(--text-primary)',
         minWidth: 'min(320px, 90vw)',
         maxHeight: '90dvh',
@@ -296,7 +296,7 @@ export function ConversationStatsModal({
       >
         <h3
           id="conversation-statistics-title"
-          style={{ margin: 0, fontSize: '16px' }}
+          style={{ margin: 0, fontSize: 'var(--st-heading)' }}
         >
           Conversation Statistics
         </h3>
@@ -587,7 +587,7 @@ export function ConversationStatsModal({
                         padding: '8px',
                         background: 'var(--bg-primary)',
                         borderRadius: '6px',
-                        fontSize: '12px',
+                        fontSize: 'var(--st-meta)',
                       }}
                     >
                       <div

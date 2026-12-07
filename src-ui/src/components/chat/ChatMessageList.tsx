@@ -35,6 +35,7 @@ import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { scaledPx } from '../../lib/font-preferences';
 import type { ChatMessage, ChatSession } from '../../types';
 import type { SavedAnswerQuote } from '../../utils/answer-quotes';
 import { visibleChildWorkNoticeKey } from '../../utils/child-work-display';
@@ -3163,7 +3164,7 @@ function ChatMessageListComponent({
                 aria-label="Conversation transcript"
                 data-chat-session-id={activeSession.id}
                 aria-live="polite"
-                style={{ fontSize: `${fontSize}px` }}
+                style={{ fontSize: scaledPx(fontSize) }}
                 onScroll={externalScrollContainerRef ? undefined : handleScroll}
                 onWheel={externalScrollContainerRef ? undefined : onReaderInput}
                 onTouchStart={

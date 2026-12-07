@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
+import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Skeleton } from '../state';
 import { BackgroundTaskNoticeCard } from './BackgroundTaskNoticeCard';
@@ -134,7 +135,7 @@ export function EphemeralMessage({
         marginTop: '8px',
         marginBottom: '0',
         position: 'relative',
-        fontSize: `${fontSize}px`,
+        fontSize: scaledPx(fontSize),
         textAlign: 'left',
         alignSelf: 'flex-start',
         width: '100%',
@@ -153,7 +154,7 @@ export function EphemeralMessage({
           background: 'none',
           border: 'none',
           cursor: 'pointer',
-          fontSize: '18px',
+          fontSize: 'var(--st-heading)',
           color: 'var(--text-muted)',
           padding: '4px',
           lineHeight: 1,
@@ -194,7 +195,7 @@ export function EphemeralMessage({
             background: 'var(--color-primary)',
             color: 'white',
             cursor: 'pointer',
-            fontSize: '13px',
+            fontSize: 'var(--st-body)',
             fontWeight: 500,
           }}
         >
@@ -231,7 +232,7 @@ function ConfirmedAction({
           background: 'var(--color-primary)',
           color: 'white',
           cursor: 'pointer',
-          fontSize: '13px',
+          fontSize: 'var(--st-body)',
           fontWeight: 500,
         }}
       >

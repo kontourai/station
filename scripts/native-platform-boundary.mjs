@@ -109,6 +109,7 @@ export const TAURI_ADAPTER_FILES = new Set([
   'src-ui/src/platform/native/tauriInvoke.ts',
   // Narrow lazy app-identity read for channel-aware shell labels.
   'src-ui/src/platform/native/productName.ts',
+  'src-ui/src/platform/native/desktopWindow.ts',
   // Converts installed bundle paths to the narrow host-authenticated protocol.
   'src-ui/src/platform/native/pluginBundleUrl.ts',
   // Stages a visual-reply document on the shell's station-html-reply: scheme

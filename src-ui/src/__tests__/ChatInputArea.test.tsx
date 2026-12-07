@@ -525,14 +525,16 @@ describe('ChatInputArea', () => {
     expect(onQueueFollowUp).not.toHaveBeenCalled();
   });
 
-  test('exposes the configured composer size for the responsive mobile floor', () => {
+  test('exposes the configured composer size, scaled by the Text size, for the responsive mobile floor', () => {
     renderChatInputArea({ fontSize: 20 });
 
+    // A calc() over the root's --st-font-scale: its resolved pixels, at 100% and
+    // at other scales, are measured in Chromium (text-size-fonts.browser.test).
     expect(
       screen
         .getByRole('textbox')
         .style.getPropertyValue('--composer-font-size'),
-    ).toBe('20px');
+    ).toBe('calc(20px * var(--st-font-scale, 1))');
     expect(screen.getByRole('textbox').style.fontSize).toBe('');
   });
 

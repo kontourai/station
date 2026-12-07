@@ -389,14 +389,17 @@ export function shouldIgnoreShortcut(
   if (event.defaultPrevented) return true;
   const target = event.target;
   const targetElement = target instanceof Element ? target : null;
+  const ownerDocument = targetElement?.ownerDocument ?? document;
+  const desktopQuit = shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
+  if (desktopQuit && event.isComposing) return true;
+  if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
   if (
+    !desktopQuit &&
     targetElement?.closest('[data-live-surface-keyboard]') &&
     shortcut.id !== 'browser.screenshot'
   )
     return true;
-  const ownerDocument = targetElement?.ownerDocument ?? document;
-  if (isModalDialogOpen(ownerDocument)) return true;
-  if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
+  if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
   const hasCommandModifier = shortcut.modifiers.some((m) => m !== 'shift');
   const isSpace = normalizeShortcutKey(shortcut.key) === 'space';
   if (
@@ -533,8 +536,14 @@ export function KeyboardShortcutsProvider({
     for (const entry of [
       ...Object.values(KERNEL_RESERVED_SHORTCUTS),
       ...EDITING_RESERVED_CHORDS,
-    ])
+    ]) {
+      if (
+        entry.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id &&
+        !shortcutsRef.current.has(entry.id)
+      )
+        continue;
       chords.set(effectiveChordSignature(entry.binding), entry.id);
+    }
     for (const id of RESERVED_SHORTCUT_IDS) {
       const registered = shortcutsRef.current.get(id);
       if (!registered) continue;
@@ -626,6 +635,13 @@ export function KeyboardShortcutsProvider({
         }
         if (shortcut.when && !evaluateShortcutWhen(shortcut.when)) continue;
         if (shouldIgnoreShortcut(shortcut, e)) continue;
+        if (
+          shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id &&
+          e.repeat
+        ) {
+          e.preventDefault();
+          break;
+        }
         if (shortcut.handler() === false) continue;
         e.preventDefault();
         break;

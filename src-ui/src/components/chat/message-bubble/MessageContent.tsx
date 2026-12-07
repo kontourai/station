@@ -277,28 +277,12 @@ function MessageContentComponent({
                 subagents,
               ];
             }
-            // Until (or unless) the batch chunk loads, a folded run falls
-            // back to its parts in original order — narration included — so
-            // a load failure never drops the prose the fold moved.
-            const inlineRows = [
-              ...run.calls.map(({ part, index }) => ({
-                index,
-                node: renderToolCall(part, index),
-              })),
-              ...(run.interludes ?? []).map(({ part, index }) => ({
-                index,
-                node: renderInterlude(part, index),
-              })),
-            ]
-              .sort((a, b) => a.index - b.index)
-              .map((row) => row.node);
             return [
               <ToolCallBatchBoundary
                 key={block.key}
                 run={run}
                 renderCall={renderToolCall}
                 renderInterlude={renderInterlude}
-                pending={inlineRows}
               />,
               subagents,
             ];
