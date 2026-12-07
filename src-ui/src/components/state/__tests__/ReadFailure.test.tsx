@@ -27,15 +27,19 @@ describe('ReadFailure', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  test('a refresh that failed over held rows says "Couldn\'t refresh"', () => {
+  test('always says "Couldn\'t load {thing}", even for a failure that carries held rows: held rows are the held note\'s', () => {
+    // A hook result that still marks the read as held reads the same: the
+    // failure row has one title, and rows held from an earlier answer say so
+    // with `HeldReadNote`, never with this row.
     render(
       <ReadFailure
         thing="run history"
-        failure={{ ...failure, held: true }}
+        failure={{ ...failure, held: true } as typeof failure}
         onRetry={vi.fn()}
       />,
     );
-    expect(screen.getByText("Couldn't refresh run history")).toBeTruthy();
+    expect(screen.getByText("Couldn't load run history")).toBeTruthy();
+    expect(screen.queryByText(/couldn.t refresh/i)).toBeNull();
   });
 
   test('offers no Retry when retrying cannot help', () => {

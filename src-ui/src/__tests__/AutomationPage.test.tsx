@@ -1747,6 +1747,48 @@ describe('Run now', () => {
     });
   });
 
+  test('a Check replays what the press sent: a same-name automation made since never receives it', async () => {
+    state.jobs = [
+      job({
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-id-1' },
+      }),
+    ];
+    run.mutate
+      .mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      )
+      .mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(
+          new StationHttpError(409, 'That automation was replaced.', {
+            code: 'request_key_job_mismatch',
+            persisted: false,
+          }),
+        ),
+      );
+    const { rerender } = render(<AutomationPage name="digest" />);
+    press();
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    // The original is deleted and another automation takes its name.
+    state.jobs = [
+      job({
+        createdAt: '2026-11-20T00:00:00.000Z',
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-id-2' },
+      }),
+    ];
+    rerender(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(run.mutate).toHaveBeenCalledTimes(2));
+    const [first, second] = run.mutate.mock.calls.map((call) => call[0]);
+    expect(second).toEqual({
+      target: 'digest',
+      requestKey: first.requestKey,
+      jobId: 'job-id-1',
+    });
+    expect(second.jobId).not.toBe('job-id-2');
+    expect(await screen.findByText('Not run')).toBeTruthy();
+    expect(run.mutate).toHaveBeenCalledTimes(2);
+  });
+
   test('a press refused because the name now belongs to another job reads Not run, with no Retry and no second send', async () => {
     state.jobs = [
       job({

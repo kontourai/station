@@ -13,6 +13,10 @@ import type { RetainedReadFailure } from './useRetainedReadFailure';
  *
  * Pair it with `useRetainedReadFailure`. `variant="prominent"` is for a pane
  * that has nothing else to show; lists and sidebars use the default row.
+ *
+ * It is only for a read with nothing held. Rows held from an earlier answer
+ * keep their place and say so with `HeldReadNote` ("From 4:52 PM · Refresh"),
+ * never with this row.
  */
 export function ReadFailure({
   failure,
@@ -22,10 +26,7 @@ export function ReadFailure({
   mark,
   className,
 }: {
-  failure: Pick<
-    RetainedReadFailure,
-    'retrying' | 'retryable' | 'detail' | 'held'
-  >;
+  failure: Pick<RetainedReadFailure, 'retrying' | 'retryable' | 'detail'>;
   /** What failed to load, as the reader names it: "projects", "run history". */
   thing: string;
   onRetry: () => void;
@@ -39,8 +40,7 @@ export function ReadFailure({
       variant={variant}
       mark={mark}
       className={className}
-      // A refresh that failed over rows already held is "Couldn't refresh".
-      title={`Couldn't ${failure.held ? 'refresh' : 'load'} ${thing}`}
+      title={`Couldn't load ${thing}`}
       description={failure.detail}
       onRetry={failure.retryable ? onRetry : undefined}
       retrying={failure.retrying}

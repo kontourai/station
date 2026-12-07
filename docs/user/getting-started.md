@@ -947,7 +947,9 @@ a chip in the dock header. The app header keeps connection health, the drawer, a
 for creating a project, including a short first-project prompt when empty.
 
 On a phone, pull down from the top of Chats, Home’s **Recent work**, or the
-Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. A floating status pill shows what’s refreshing.
+Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. A floating status pill shows what’s refreshing. When a refresh fails, the rows
+stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
+while the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
@@ -1158,7 +1160,8 @@ server; a separately installed server keeps its own update and restart steps.
 Update policies remain in Settings.
 
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
-the reading time, as does leaving the app. Extra messages wait behind **View all**.
+the reading time, as does leaving the app. A desktop shows two at a time and a phone
+one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
 **Notifications** includes recent local messages and a clear action, separately
 from the server-backed attention inbox. Only messages explicitly approved for safe
 recall survive a reload, on this device and for the selected Station. Actions and
@@ -1624,9 +1627,10 @@ Each conversation is filed under a Project by the folder it ran in:
    repository takes that same subfolder in every worktree.
 3. Otherwise, **No project**. These conversations have no Project assignment.
 
-Rows can show **Directory · …/parent/folder** when a working folder is recorded
-without a Project label. The label provides folder context and leaves Project
-membership unchanged. A reopened delegated chat can show **CLI (reported)**
+Rows can show a folder mark and the folder's own name, or **Chat workspace** for
+a folder Station made for the chat, when a working folder is recorded without a
+Project label. The label provides folder context and leaves Project membership
+unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
 A conversation keeps its Project after its worktree is removed. If its Project

@@ -31,7 +31,7 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { Empty, ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
 
 const SETTLED_PAGE_SIZE = 5;
@@ -74,6 +74,8 @@ interface HomeRecentWorkSectionProps {
   workLoading: boolean;
   workDegraded: boolean;
   workError: boolean;
+  /** Rows held from an earlier answer: when it came, and whether a refresh failed over it. */
+  workHeld?: { since: number; failed: boolean };
   agents: readonly SessionIconAgent[];
   remoteReadError?: { description?: string; retry?: () => void };
   remoteUnavailable: { environmentName: string }[];
@@ -201,6 +203,14 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
             environments={props.remoteAuthenticationRequired}
           />
           <ReadStatusNote items={props.workItems} />
+          {props.workHeld && (
+            <HeldReadNote
+              since={props.workHeld.since}
+              failed={props.workHeld.failed}
+              retrying={props.updating}
+              onRefresh={props.onRetry}
+            />
+          )}
           <HomeWorkContent {...props} controller={controller} />
         </ListRefreshPull>
       </div>
@@ -255,6 +265,7 @@ function HomeWorkContent({
   agents,
   onOpen,
   onRetry,
+  updating,
   controller,
 }: HomeRecentWorkSectionProps & { controller: HomeWorkController }) {
   // Decided once for every row: hover chrome on a fine pointer, the 44px
@@ -271,10 +282,10 @@ function HomeWorkContent({
     );
   }
   if (workDegraded && workItems.length === 0) {
-    return <RecentWorkDegraded onRetry={onRetry} />;
+    return <RecentWorkDegraded onRetry={onRetry} retrying={updating} />;
   }
   if (workError && workItems.length === 0) {
-    return <RecentWorkError onRetry={onRetry} />;
+    return <RecentWorkError onRetry={onRetry} retrying={updating} />;
   }
   if (workItems.length === 0) {
     const remoteIncomplete =
@@ -309,32 +320,38 @@ function HomeWorkContent({
   );
 }
 
-function RecentWorkDegraded({ onRetry }: { onRetry: () => void }) {
+// Both read in the family's voice: a title and the ghost Retry, which carries
+// its own spinner and the 44px phone target. The title says it all.
+function RecentWorkDegraded({
+  onRetry,
+  retrying,
+}: {
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
   return (
     <ErrorState
       variant="compact"
       title="Recent work is taking longer than expected"
-      description="This view hasn't loaded yet."
-      action={
-        <button type="button" onClick={onRetry}>
-          Retry
-        </button>
-      }
+      onRetry={onRetry}
+      retrying={retrying}
     />
   );
 }
 
-function RecentWorkError({ onRetry }: { onRetry: () => void }) {
+function RecentWorkError({
+  onRetry,
+  retrying,
+}: {
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
   return (
     <ErrorState
       variant="compact"
-      title="Recent work unavailable"
-      description="Couldn't load recent work."
-      action={
-        <button type="button" onClick={onRetry}>
-          Retry
-        </button>
-      }
+      title="Couldn't load recent work"
+      onRetry={onRetry}
+      retrying={retrying}
     />
   );
 }

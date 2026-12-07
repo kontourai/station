@@ -12,6 +12,7 @@ import { JobDetail } from '../../components/scheduler/JobDetail';
 import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
 import {
   Empty,
+  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
@@ -184,8 +185,10 @@ export function AutomationRunsSection({
     query.isFetchedAfterMount &&
     !findRunTarget(allRows, runTarget);
 
-  // A failed read says so with a Retry, in the card's own place: alone when
-  // there is nothing cached to show, above the cached runs otherwise.
+  // A read that failed with nothing cached to show is the family's failure row
+  // and Retry, alone in the card. Runs held from an earlier answer keep their
+  // place, with the one held note above them ("From 4:52 PM · Refresh", or
+  // "Offline · from 4:52 PM" with no action).
   const failureNotice = failure ? (
     <ReadFailure
       className="automation-page__notice"
@@ -194,6 +197,15 @@ export function AutomationRunsSection({
       onRetry={() => void query.refetch()}
     />
   ) : null;
+  const heldNote = (
+    <HeldReadNote
+      className="automation-page__notice"
+      since={query.dataUpdatedAt}
+      failed={Boolean(failure)}
+      retrying={failure?.retrying ?? false}
+      onRefresh={failure?.retryable ? () => void query.refetch() : undefined}
+    />
+  );
 
   let body: React.ReactNode;
   if (failure && rows.length === 0) body = failureNotice;
@@ -204,7 +216,7 @@ export function AutomationRunsSection({
   else
     body = (
       <>
-        {failureNotice}
+        {heldNote}
         <div className="automation-page__strip">
           <OutcomeCells
             outcomes={outcomes}

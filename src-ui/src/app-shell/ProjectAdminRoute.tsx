@@ -1,6 +1,12 @@
+import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import { lazy, useEffect, useMemo } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
-import { dropReturnIntent, expectReturnTo } from '../hooks/sectionFocusIntent';
+import {
+  dropReturnIntent,
+  expectReturnTo,
+  forgetOpener,
+  peekOpener,
+} from '../hooks/sectionFocusIntent';
 import type { NavigationView } from '../types';
 
 const NewProjectModal = lazy(() =>
@@ -35,6 +41,28 @@ export function ProjectAdminRoute({
   // One instance serves the settings route and the form, and ends only when the
   // person leaves both: that ends a return intent the settings page never saw.
   useEffect(() => dropReturnIntent, []);
+  // The control that opened this route, named when it was pressed: a card on
+  // Home leaves the document with Home, so the dialog (which captures its
+  // opener only once it mounts, after that) finds nothing to return to and
+  // lands on a landmark. A launcher that names itself gets focus back when
+  // this route ends, on the same control as Home draws it again. The
+  // sidebar's own opener persists, and the dialog restores it.
+  useEffect(
+    () => () => {
+      // After this route's page has been replaced by the one it returned to.
+      requestAnimationFrame(() => {
+        const key = peekOpener();
+        if (!key) return;
+        const opener = document.querySelector<HTMLElement>(
+          `[data-return-key="${CSS.escape(key)}"]`,
+        );
+        if (!opener) return;
+        forgetOpener();
+        applyReturnFocus([opener]);
+      });
+    },
+    [],
+  );
   if (route.type === 'project-edit')
     return <ProjectSettingsView slug={route.slug} />;
   return (

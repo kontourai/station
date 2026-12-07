@@ -676,7 +676,7 @@ appears only with no filter chosen.
 
 After installation, its card reads **Added**; open **Apps › Library** to confirm
 that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add**, then
+contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
 select the installed layout and open it from the project's layout cards.
 
 Removing a plugin from Discover or Library asks first, with the same question

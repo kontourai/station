@@ -348,6 +348,14 @@ test('a file whose phase differs from the import’s says its own, with no actio
   expect(item.querySelector('button')).toBeNull();
 });
 
+test('the import’s files are a list of rows, not a bulleted list', () => {
+  saved();
+  render(<ProjectDocumentImport {...props} />);
+  const list = document.querySelector('li')!.closest('ul')!;
+  expect(list.classList.contains('project-sources__import-files')).toBe(true);
+  expect(list.textContent).toContain('research.md');
+});
+
 test('the source registration is not called unavailable while the sources are still being read (PR-04)', () => {
   saved();
   const view = render(

@@ -46,3 +46,24 @@ export function dropReturnIntentUnlessAt(location: Where): void {
 export function dropReturnIntent(): void {
   intendedReturn = null;
 }
+
+/**
+ * A launcher on a page that leaves with the route it opens (a card on Home)
+ * names itself when it is pressed, because by the time the route's own
+ * component renders (behind a suspended dialog) the card is already gone.
+ * The route reads the name, and focus goes to the control carrying the same
+ * `data-return-key` once the page is drawn again.
+ */
+let openerKey: string | null = null;
+
+export function rememberOpener(key: string): void {
+  openerKey = key;
+}
+
+export function peekOpener(): string | null {
+  return openerKey;
+}
+
+export function forgetOpener(): void {
+  openerKey = null;
+}

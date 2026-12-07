@@ -2,7 +2,9 @@
  * @vitest-environment jsdom
  */
 
+import { onlineManager } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,7 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useState } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const {
   navigate,
@@ -413,6 +415,61 @@ describe('ProjectTasksSection', () => {
     window.removeEventListener('station:shape-task', listener);
   });
 
+  describe('rows held from an earlier answer (the shared held note)', () => {
+    const heldFor = (error: unknown) =>
+      useTasksQuery.mockImplementation(() => ({
+        data: tasks,
+        error,
+        dataUpdatedAt: Date.now() - 5 * 60_000,
+        isFetching: false,
+        refetch: refetchTasks,
+        isSuccess: !error,
+      }));
+    afterEach(() => onlineManager.setOnline(true));
+
+    test('a failed refresh keeps the rows and says From {time} with Refresh, not "last known results"', () => {
+      heldFor(new Error('tasks read failed'));
+      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
+      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
+        /^From .+·Refresh$/,
+      );
+      expect(screen.queryByText(/last known/i)).toBeNull();
+      expect(screen.queryByText("Couldn't load tasks")).toBeNull();
+      // One failure statement in the section, and none in its header.
+      expect(screen.getAllByText(/couldn.t refresh|^From /i)).toHaveLength(1);
+      const header = screen
+        .getByRole('heading', { level: 2, name: 'Tasks' })
+        .closest('.page-section__header') as HTMLElement;
+      expect(header.textContent).not.toMatch(/couldn.t refresh|from /i);
+    });
+
+    test('offline it reads Offline · from {time}, with no Refresh and no Retry', async () => {
+      heldFor(new Error('tasks read failed'));
+      await act(async () => onlineManager.setOnline(false));
+      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
+      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+      expect(screen.queryByText(/waiting for connection/i)).toBeNull();
+      const header = screen
+        .getByRole('heading', { level: 2, name: 'Tasks' })
+        .closest('.page-section__header') as HTMLElement;
+      expect(header.textContent).not.toMatch(/offline|waiting/i);
+    });
+
+    test('a healthy read carries no note', () => {
+      heldFor(undefined);
+      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
+      expect(screen.queryByText(/^From /)).toBeNull();
+    });
+  });
+
   test('an empty board shows the shared empty title beside the list', () => {
     tasks = [];
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
@@ -459,7 +516,19 @@ describe('ProjectTasksSection', () => {
       expect(refetchSessions).toHaveBeenCalledOnce();
       expect(refetchProviderItems).toHaveBeenCalledOnce();
     });
-    expect(await screen.findByText('Couldn’t refresh')).toBeTruthy();
+    // The header's status never says a failure: the list's held note does,
+    // from the read's own error (the refetch here is a double).
+    // Wait until the refresh has finished (and failed), not merely started: a
+    // pill that read "Couldn’t refresh" would appear here.
+    await waitFor(() =>
+      expect(
+        document.querySelector('.list-refresh__pill')?.textContent ?? '',
+      ).not.toBe('Refreshing tasks…'),
+    );
+    expect(document.querySelector('.list-refresh__pill')).toBeNull();
+    expect(
+      screen.queryByText(/couldn.t refresh|waiting for connection/i),
+    ).toBeNull();
     expect(screen.getByRole('link', { name: /^Existing task/ })).toBe(row);
     expect(dispatchTask).not.toHaveBeenCalled();
   });

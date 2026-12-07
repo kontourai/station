@@ -79,7 +79,15 @@ function withinReplayWindow(
  * resend would start a second run. With no window advertised nothing is ever
  * sent again.
  */
-export function useRunNow(job: SchedulerJob) {
+export function useRunNow(
+  job: SchedulerJob,
+  hooks: {
+    /** The press was answered: a run started. */
+    onStarted?: () => void;
+    /** The press failed for any reason (a run that ended in failure included). */
+    onError?: (error: Error) => void;
+  } = {},
+) {
   const runJob = useRunJob();
   const runs = useRunsQuery();
   const providers = useSchedulerProviders();
@@ -95,23 +103,24 @@ export function useRunNow(job: SchedulerJob) {
     said?: string;
   } | null>(null);
   const write = useConfirmedWrite<
-    { requestKey: string; issuedAt: number },
+    { requestKey: string; issuedAt: number; target: string; jobId?: string },
     void
   >({
-    write: ({ requestKey }) => {
+    // Only the press's own input is read here, never the latest render: a Check
+    // sends what the press sent, so an automation that has since taken the
+    // name cannot receive it (the Station refuses a key sent for another id).
+    write: ({ requestKey, target, jobId }) => {
       setRanFailed(null);
       return new Promise<void>((resolve, reject) =>
         runJob.mutate(
+          { target, requestKey, jobId },
           {
-            target: job.name,
-            requestKey,
-            // The id of the job this press was made for, so a Check cannot
-            // run a different job that has since taken its name.
-            jobId: job.unattendedPrincipal?.jobId,
-          },
-          {
-            onSuccess: () => resolve(),
+            onSuccess: () => {
+              hooks.onStarted?.();
+              resolve();
+            },
             onError: (error: Error) => {
+              hooks.onError?.(error);
               const failure = runNowFailure(error);
               if (failure.kind === 'ran-failed') {
                 setRanFailed({ runId: failure.runId, said: failure.said });
@@ -152,6 +161,9 @@ export function useRunNow(job: SchedulerJob) {
       void write.run({
         requestKey: randomCorrelationId(),
         issuedAt: Date.now(),
+        // The job this press is for: its name and, when it has one, its id.
+        target: job.name,
+        jobId: job.unattendedPrincipal?.jobId,
       }),
     check: () => void write.check(),
     retry: () => void write.retry(),

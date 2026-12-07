@@ -80,9 +80,9 @@ run, Station's own engine as "Station ready" among them once a provider passed i
 The banner is "N things need you", naming each problem and saying the sidebar
 dot clears when it is fixed (one problem) or when these are fixed (several); or "Ready to go. Nothing needs you." with
 **Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
-can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**
-(once a provider is added it says Station's own engine runs once a provider passes its check, and the
-link is **Open Providers**).
+can start a chat either, "Nothing can start a chat yet." with one link, **Open Engines**
+(once a provider is added it says Station's own engine runs once a provider passes its check; the
+Providers card keeps its own **Add a provider** link, so the banner does not repeat it).
 Station's own engine counts as a place to chat only when it can run, by the same rule the card and the
 Engines list use, so a provider that was added but never checked does not turn the banner to "Ready to go".
 That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
@@ -2768,7 +2768,9 @@ is from an isolated Station with a local fake authorization server; the
 [tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png) shows
 mounted browser components with synthetic API responses. Neither shows a live
 remote-server sign-in or tool call. Both were taken before the visual refresh,
-so buttons, status words and corners look different now.
+so buttons, status words and corners look different now. The sign-in capture
+also predates the tool server's single action row: its Reconnect and Save show,
+and Disable and Delete sit in a **More tool server actions** menu.
 
 ## Developer services and computers
 
@@ -2894,7 +2896,7 @@ The Customize, Guidance and Tool-server URLs have a single canonical route per c
 | Skills | `/guidance?tab=skills` | `/skills`, and the retired `/playbooks`, `/prompts`, `/manage/prompts` |
 | Tool servers | `/customize/tools` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations` |
 | Apps | `/apps/discover`, `/apps/library` | `/registry`, `/registry/plugins` and any other `/registry/<segment>…` that is not a catalogue page (Discover), `/plugins`, `/manage/plugins` (Library), each in one step |
-| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add Layout), Browse kits (no entry) | `/registry/agents` (Agents) |
+| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add layout), Browse kits (no entry) | `/registry/agents` (Agents) |
 
 The connection section registry and `getPathForView` emit canonical routes.
 Navigation ingestion also normalizes the listed aliases, including old deep

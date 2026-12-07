@@ -2046,6 +2046,17 @@
   padding-top: var(--k-space-2);
   border-top: var(--k-border-thin) solid var(--k-line);
 }
+/* With no other Station to list, the footer follows the header's own rule:
+   one rule, not two with an empty band between them. Only when the menu list
+   comes straight after the header: a Retry or notice row above it keeps the
+   footer's rule. */
+.station-switcher__header
+  + [role="menu"]
+  > .station-switcher__footer:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 
 /* Compact actions keep their names reachable by hover, focus and touch hold. */
 .composer-icon-action {

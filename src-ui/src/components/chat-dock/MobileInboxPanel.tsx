@@ -265,6 +265,7 @@ function MobileInboxPanelImpl({
         open &&
         refresh && (
           <ListRefreshStatus
+            compact
             activity="Refreshing chats…"
             phase={refresh.phase}
             updating={updating && (hasVisibleItems || !pending)}

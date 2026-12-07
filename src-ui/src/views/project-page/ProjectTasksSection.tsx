@@ -40,6 +40,8 @@ import {
   describeReadFailure,
   Empty,
   ErrorState,
+  HeldReadNote,
+  readFailureRetryable,
   SkeletonBlock,
   SkeletonList,
 } from '../../components/state';
@@ -182,6 +184,7 @@ export function ProjectTasksSection({
     refetch: refetchTasks,
     isLoading: tasksLoading,
     isFetching: tasksFetching,
+    dataUpdatedAt: tasksUpdatedAt = 0,
   } = useTasksQuery(slug);
   const tasksAccessRefused = isStationReadAccessRefusal(tasksError);
   const tasks = tasksAccessRefused ? [] : (tasksData ?? []);
@@ -803,17 +806,18 @@ export function ProjectTasksSection({
             surfaceRef={tasksListRef}
             refresh={presentation === 'list' ? taskListRefresh : undefined}
           >
-            {presentation === 'list' && tasksError && !taskReadFailed && (
-              <ErrorState
-                variant="compact"
-                title="Showing last known results"
-                action={
-                  <Button
-                    size="sm"
-                    onClick={() => void taskListRefresh.run(true)}
-                  >
-                    Retry
-                  </Button>
+            {/* Rows held from an earlier answer say how old they are: the
+                shared note ("From {time} · Refresh"), or "Offline · from
+                {time}" with no action while there is no network. */}
+            {presentation === 'list' && !taskReadFailed && (
+              <HeldReadNote
+                since={tasksUpdatedAt}
+                failed={Boolean(tasksError)}
+                retrying={tasksFetching}
+                onRefresh={
+                  readFailureRetryable(tasksError)
+                    ? () => void taskListRefresh.run(true)
+                    : undefined
                 }
               />
             )}

@@ -14,6 +14,7 @@ import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-sto
 import { duplicateAutomationPrefill } from './automationRow';
 import { DeleteAutomationDialog } from './DeleteAutomationDialog';
 import type { useAutomationActions } from './useAutomationActions';
+import type { useRunNow } from './useRunNow';
 
 type Actions = ReturnType<typeof useAutomationActions>;
 
@@ -104,11 +105,11 @@ export function AutomationActionBar({
  * failure is not a request to try again (that would start a second paid run):
  * it reads "Ran · didn't work" with the run to open.
  */
-function RunNowOutcome({
+export function RunNowOutcome({
   runNow,
   onSeeRun,
 }: {
-  runNow: Actions['runNow'];
+  runNow: ReturnType<typeof useRunNow>;
   onSeeRun: (runId: string) => void;
 }) {
   const { ranFailed } = runNow;
