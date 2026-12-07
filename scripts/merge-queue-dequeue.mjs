@@ -171,7 +171,10 @@ function renderFailureReport({ removedAt, group, checks, server, repository }) {
     );
   lines.push(
     '',
-    'Fix the failure and push; the merge queue verifies the next candidate.',
+    checks.length > 0 &&
+      checks.every((check) => check.runnerAcquisitionCancelled)
+      ? 'Requeue the pull request to retry verification.'
+      : 'Fix the failure and push; the merge queue verifies the next candidate.',
   );
   return lines.join('\n');
 }
@@ -214,6 +217,13 @@ function checkSection(check, { server, repository, budget }) {
         `- [${inlineLiteral(artifact.name)}](${server}/${repository}/actions/runs/${artifact.runId}/artifacts/${artifact.id}) (${artifact.size_in_bytes} bytes)`,
       );
   }
+  if (check.runnerAcquisitionCancelled)
+    head.push(
+      'GitHub cancelled this job before it acquired a runner. No steps ran.',
+      '',
+    );
+  if (!annotations.length && check.runnerAcquisitionCancelled)
+    return [...head, ...tail];
   if (!annotations.length)
     return [
       ...head,
@@ -346,6 +356,34 @@ function conflictingFiles(cwd, headSha) {
   return { mainSha, files };
 }
 
+async function runnerAcquisitionCancellation(check, groupSha, actions) {
+  if (check.conclusion !== 'cancelled' || check.app?.slug !== 'github-actions')
+    return false;
+  const jobLink = /\/actions\/runs\/([0-9]+)\/job\/([0-9]+)$/.exec(
+    check.details_url ?? '',
+  );
+  if (!jobLink || Number(jobLink[2]) !== check.id) return false;
+  try {
+    const job = await github(`actions/jobs/${check.id}`, actions);
+    return (
+      job.id === check.id &&
+      job.run_id === Number(jobLink[1]) &&
+      job.head_sha === groupSha &&
+      job.name === check.name &&
+      job.conclusion === 'cancelled' &&
+      job.runner_id === 0 &&
+      job.runner_name === '' &&
+      Array.isArray(job.steps) &&
+      job.steps.length === 0
+    );
+  } catch (error) {
+    console.warn(
+      `Unable to inspect cancelled Actions job ${check.id}: ${error.message}`,
+    );
+    return false;
+  }
+}
+
 async function failureChecks(groupSha, env) {
   const actions = { env: { ...env, GH_TOKEN: env.ACTIONS_TOKEN } };
   // Paginated: a merge group can carry more than one page of check runs, and
@@ -357,7 +395,25 @@ async function failureChecks(groupSha, env) {
   );
   const checks = [];
   const artifactsByRun = new Map();
-  for (const check of failingCheckRuns(checkRuns).slice(0, LIMITS.checks)) {
+  const failures = failingCheckRuns(checkRuns);
+  const cancellations = await Promise.all(
+    checkRuns
+      .filter((check) => check.conclusion === 'cancelled')
+      .slice(0, LIMITS.checks)
+      .map(async (check) => ({
+        ...check,
+        runnerAcquisitionCancelled: await runnerAcquisitionCancellation(
+          check,
+          groupSha,
+          actions,
+        ),
+      })),
+  );
+  const reportable = [
+    ...cancellations.filter((check) => check.runnerAcquisitionCancelled),
+    ...failures,
+  ];
+  for (const check of reportable.slice(0, LIMITS.checks)) {
     const annotations = usefulAnnotations(
       await github(`check-runs/${check.id}/annotations?per_page=50`, actions),
     );
@@ -380,7 +436,7 @@ async function failureChecks(groupSha, env) {
     });
   }
   return checks.concat(
-    failingCheckRuns(checkRuns ?? [])
+    reportable
       .slice(LIMITS.checks)
       .map((check) => ({ ...check, annotations: [], artifacts: [] })),
   );

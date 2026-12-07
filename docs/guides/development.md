@@ -1106,14 +1106,26 @@ gh api repos/kontourai/station/rules/branches/main
   the ready run's checks appear on the PR before arming auto-merge: until they
   do, the newest check on that head is the draft's `skipped`, which GitHub
   counts as passing, so arming at once can enqueue without the PR-level run.
-  The merge queue is the gate either way; the post-ready run is early
-  feedback. The
-  merge queue runs the Windows floor, and the iOS build when native inputs
-  changed, for every candidate either way; the Gallery capture runs on ready
-  PRs only. Pre-landing iOS builds
-  cover native inputs only; a change confined to the rest of `src-ui/` or
-  the bundled packages gets its iOS build from the main push, and a red one
-  opens a `Main pipeline red: PR: iOS build` tracker.
+  The merge queue runs the Windows floor and verifies iOS when native inputs
+  change. Gallery capture runs on ready PRs. A PR confined to bundled UI or
+  shared inputs gets its iOS build from the main push. A failure opens a
+  `Main pipeline red: PR: iOS build` tracker.
+- **Reuse an iOS build only when the candidate's inputs match.** If the
+  candidate changes native inputs, the [iOS workflow](../../.github/workflows/build-ios.yml)
+  checks for a successful macOS build of each queued PR's current head or a
+  verified queue commit. An Ubuntu job runs policy checked out from `main`.
+  It checks queue membership against Git ancestry and reads GitHub's workflow
+  run and job metadata using the read-only workflow token. The macOS checkout
+  step records the source and workflow SHAs in its step name. The verifier
+  compares the built tree directly with the candidate using the
+  [shared iOS classifier](../../scripts/classify-ci-change.mjs), including
+  bundled UI, build tooling, toolchain files and lockfiles. It also checks the
+  workflow bytes, which include the Xcode pin. Candidate files and artifacts
+  supply no build receipts. If any PR lacks proof, a diff changes a build
+  input, or a lookup fails, `build-ios-verification` runs on macOS. On reuse,
+  that same check runs on Ubuntu and records each prior run, its built tree
+  and the candidate SHA. A dequeue report names a cancelled job when GitHub
+  records zero steps and no assigned runner.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its

@@ -462,8 +462,8 @@ export function classifyIosChangedPaths(paths) {
  * Post-landing, over one main push's `before..after`: build only what the
  * merge queue deliberately did not. The queue fast-forwards main to the
  * candidate it tested, and that candidate's range is this push's range, so
- * when any native input changed the merge group already built this exact
- * tree. Only a range with a broad input and no native one is left unbuilt.
+ * when any native input changed the merge group already verified those
+ * iOS build inputs. Only a range with a broad input and no native one is left unbuilt.
  */
 export function classifyIosPostMergeChangedPaths(paths) {
   const normalized = [...new Set(paths.filter(Boolean))];
@@ -512,6 +512,24 @@ export function classifyIosGitRange(options) {
 
 export function classifyIosPostMergeGitRange(options) {
   return classifyScopedGitRange(classifyIosPostMergeChangedPaths, options);
+}
+
+/** Reuse must preserve both the native and post-merge iOS build inputs. */
+export function classifyIosBuildGitRange(options) {
+  return classifyScopedGitRange(
+    (paths) => ({
+      relevant: paths.some(
+        (path) =>
+          isIosBroadInput(path) ||
+          isDependencyInput(path) ||
+          path === '.gitattributes' ||
+          path === 'tsconfig.json',
+      ),
+      classification: 'classified',
+      changedFiles: paths.length,
+    }),
+    { ...options, mode: 'direct' },
+  );
 }
 
 export function classifyDesktopRustGitRange(options) {
@@ -587,8 +605,10 @@ function main(args) {
       after: argumentValue(args, '--after') ?? '',
       mode: argumentValue(args, '--mode') ?? '',
     });
-    if (result.error)
+    if (result.error) {
       console.error(`${relevance.label} CI classification: ${result.error}`);
+      if (args.includes('--strict')) process.exitCode = 1;
+    }
     console.log(`relevant=${result.relevant}`);
     return;
   }

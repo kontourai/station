@@ -39,6 +39,7 @@ async function fakeGitHub(state: {
   comments?: Comment[];
   /** Failing checks with long annotations, to exceed the body limit. */
   noisyChecks?: number;
+  runnerCancellation?: { allocated: boolean };
 }) {
   const calls: Call[] = [];
   const server = createServer(async (req, res) => {
@@ -105,6 +106,45 @@ async function fakeGitHub(state: {
           message: 'M'.repeat(2_000),
         })),
       );
+    if (
+      path.startsWith(`/commits/${GROUP_SHA}/check-runs`) &&
+      state.runnerCancellation
+    )
+      return send({
+        check_runs: [
+          {
+            id: 13,
+            name: 'build-ios-verification',
+            conclusion: 'cancelled',
+            app: { slug: 'github-actions' },
+            html_url: 'https://github.com/owner/repo/actions/runs/501/job/13',
+            details_url:
+              'https://github.com/owner/repo/actions/runs/501/job/13',
+          },
+        ],
+      });
+    if (path === '/actions/jobs/13' && state.runnerCancellation) {
+      const { allocated } = state.runnerCancellation;
+      return send({
+        id: 13,
+        run_id: 501,
+        head_sha: GROUP_SHA,
+        name: 'build-ios-verification',
+        conclusion: 'cancelled',
+        runner_id: allocated ? 123 : 0,
+        runner_name: allocated ? 'hosted runner' : '',
+        steps: allocated ? [{ name: 'Set up job', conclusion: 'success' }] : [],
+      });
+    }
+    if (path.startsWith('/check-runs/13/annotations'))
+      return send([
+        {
+          annotation_level: 'failure',
+          path: '.github',
+          message:
+            'The job was not acquired by Runner of type hosted even after multiple attempts',
+        },
+      ]);
     if (path.startsWith(`/commits/${GROUP_SHA}/check-runs`))
       return send({
         check_runs: [
@@ -258,6 +298,34 @@ function fakeGh(root: string) {
 }
 
 const recent = () => new Date(Date.now() - 60_000).toISOString();
+
+it.each([false, true])(
+  'reports runner acquisition when a cancelled job had no runner (allocated: %s)',
+  async (allocated) => {
+    const cwd = makeTempDir('station-dequeue-runner-');
+    const api = await fakeGitHub({
+      removals: [{ createdAt: recent(), reason: 'failed_checks' }],
+      runnerCancellation: { allocated },
+    });
+    try {
+      await run(api, { cwd });
+      const report = writes(api.calls)[0]?.body?.body;
+      expect(report).toBeDefined();
+      if (allocated) {
+        expect(report).toContain('No completed failing check run was recorded');
+        expect(report).not.toContain('build-ios-verification');
+      } else {
+        expect(report).toContain('build-ios-verification');
+        expect(report).toContain(
+          'cancelled this job before it acquired a runner',
+        );
+        expect(report).toContain('The job was not acquired by Runner');
+      }
+    } finally {
+      await api.close();
+    }
+  },
+);
 
 describe.runIf(process.platform !== 'win32')(
   'merge-queue dequeue report',

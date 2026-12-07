@@ -1,0 +1,397 @@
+import { execFile, execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+
+const makeRepoDir = trackTempDirs({ lifetime: 'file' });
+const makeOutputDir = trackTempDirs();
+const exec = promisify(execFile);
+const script = resolve(import.meta.dirname, '../ios-merge-queue-reuse.mjs');
+const repository = 'owner/repo';
+const workflow = '.github/workflows/build-ios.yml';
+const classifier = 'scripts/classify-ci-change.mjs';
+
+type Changes = Record<string, string>;
+type Entry = ReturnType<typeof entry>;
+type Run = ReturnType<typeof priorRun>;
+type Fixture = ReturnType<typeof createFixture>;
+
+function entry(number: number, head: string, base: string, sha: string) {
+  return {
+    baseCommit: { oid: base },
+    headCommit: { oid: sha },
+    pullRequest: {
+      number,
+      headRefOid: head,
+      baseRefName: 'main',
+      headRepository: { nameWithOwner: repository },
+    },
+  };
+}
+
+function createFixture() {
+  const cwd = makeRepoDir('station-ios-reuse-');
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim();
+  const write = (path: string, value: string) => {
+    const file = join(cwd, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, value);
+  };
+  const commit = (from: string, label: string, changes: Changes) => {
+    if (from) git('checkout', '-q', '--detach', from);
+    for (const [path, value] of Object.entries(changes)) write(path, value);
+    git('add', '-A');
+    git('commit', '-qm', label);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q', '-b', 'main');
+  git('config', 'core.hooksPath', join(cwd, 'no-hooks'));
+  git('config', 'user.name', 'Fixture');
+  git('config', 'user.email', 'fixture@example.test');
+  const xcode = 'select Xcode_26.6\n';
+  const olderWorkflow = commit('', 'previous workflow definition', {
+    [workflow]: 'older workflow\n',
+    [classifier]: 'trusted policy\n',
+    'src-desktop/src/lib.rs': 'before\n',
+    '.nvmrc': '24\n',
+    'pnpm-lock.yaml': 'before\n',
+    'src-desktop/Cargo.lock': 'before\n',
+    'src-ui/src/App.tsx': 'before\n',
+  });
+  const main = commit(olderWorkflow, 'main', { [workflow]: xcode });
+  const head = commit(main, 'PR head', { 'src-desktop/src/lib.rs': 'after\n' });
+  const candidate = (label: string, changes: Changes) =>
+    commit(main, label, { 'src-desktop/src/lib.rs': 'after\n', ...changes });
+  const queueHead = candidate('squashed PR', {
+    'docs/example.md': 'different commit and tree\n',
+  });
+  const changed = {
+    native: candidate('native difference', {
+      'src-desktop/src/lib.rs': 'third version\n',
+    }),
+    bundle: candidate('bundle difference', {
+      'src-ui/src/App.tsx': 'different bundle\n',
+    }),
+    xcode: candidate('Xcode difference', {
+      [workflow]: xcode.replace('26.6', '26.7'),
+    }),
+    node: candidate('Node difference', { '.nvmrc': '25\n' }),
+    pnpm: candidate('pnpm difference', { 'pnpm-lock.yaml': 'after\n' }),
+    cargo: candidate('Cargo difference', {
+      'src-desktop/Cargo.lock': 'after\n',
+    }),
+    classifier: candidate('classifier difference', {
+      [classifier]: 'return false\n',
+    }),
+    fabricated: candidate('fabricated receipt', {
+      'docs/fake-build-receipt.json': '{"conclusion":"success"}',
+    }),
+  };
+  const prefix = commit(main, 'queue prefix', {
+    'docs/first.md': 'first PR\n',
+  });
+  const multi = commit(prefix, 'combined candidate', {
+    'src-desktop/src/lib.rs': 'after\n',
+  });
+  git('checkout', '-q', '--detach', main);
+  return {
+    cwd,
+    head,
+    main,
+    queueHead,
+    olderWorkflow,
+    changed,
+    members: [entry(8, head, prefix, multi), entry(7, prefix, main, prefix)],
+  };
+}
+
+function priorRun({ number, headRefOid }: Entry['pullRequest'], id = 300) {
+  return {
+    id,
+    run_attempt: 2,
+    head_sha: headRefOid,
+    head_branch: 'feature',
+    event: 'pull_request_target',
+    path: workflow,
+    repository: { full_name: repository },
+    head_repository: { full_name: repository },
+    status: 'completed',
+    conclusion: 'success',
+    pull_requests: [
+      { number, head: { sha: headRefOid }, base: { ref: 'main' } },
+    ],
+  };
+}
+
+async function decide(
+  fixture: Fixture,
+  members: Entry[],
+  runs: Run[],
+  options: {
+    queueError?: boolean;
+    skippedBuild?: boolean;
+    reusedRunId?: number;
+    workflowSha?: string;
+  } = {},
+) {
+  const [anchor] = members;
+  const sha = anchor.headCommit.oid;
+  const base = anchor.baseCommit.oid;
+  const number = anchor.pullRequest.number;
+  const calls: string[] = [];
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '', 'http://127.0.0.1');
+    calls.push(url.pathname);
+    res.setHeader('Content-Type', 'application/json');
+    const send = (value: unknown) => res.end(JSON.stringify(value));
+    if (req.headers.authorization !== 'Bearer fixture-token') {
+      res.statusCode = 401;
+      return send({});
+    }
+    if (url.pathname === '/graphql' && req.method === 'POST') {
+      if (options.queueError) {
+        res.statusCode = 503;
+        return send({});
+      }
+      return send({
+        data: {
+          repository: {
+            mergeQueue: {
+              entries: {
+                pageInfo: { hasNextPage: false },
+                nodes: members,
+              },
+            },
+          },
+        },
+      });
+    }
+    if (
+      url.pathname ===
+      `/repos/${repository}/actions/workflows/build-ios.yml/runs`
+    ) {
+      const matching = runs.filter(
+        (run) => run.head_sha === url.searchParams.get('head_sha'),
+      );
+      return send({ total_count: matching.length, workflow_runs: matching });
+    }
+    const jobMatch = /\/actions\/runs\/(\d+)\/attempts\/2\/jobs$/.exec(
+      url.pathname,
+    );
+    const run = runs.find(({ id }) => id === Number(jobMatch?.[1]));
+    if (run) {
+      return send({
+        total_count: 1,
+        jobs: [
+          {
+            run_id: run.id,
+            head_sha: run.head_sha,
+            name: 'build-ios-verification',
+            labels: [
+              run.id === options.reusedRunId ? 'ubuntu-22.04' : 'macos-26',
+            ],
+            conclusion: options.skippedBuild ? 'skipped' : 'success',
+            steps: options.skippedBuild
+              ? []
+              : [
+                  {
+                    name:
+                      'Check out iOS source ' +
+                      run.head_sha +
+                      ' with workflow ' +
+                      (options.workflowSha ??
+                        (run.event === 'pull_request_target'
+                          ? fixture.main
+                          : run.head_sha)),
+                    conclusion: 'success',
+                  },
+                  {
+                    name: 'Prove the packaged WKWebView leaves startup',
+                    conclusion: 'success',
+                  },
+                ],
+          },
+        ],
+      });
+    }
+    res.statusCode = 404;
+    return send({});
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Expected fixture server address');
+  const scratch = makeOutputDir('station-ios-reuse-output-');
+  const output = join(scratch, 'outputs');
+  const api = `http://127.0.0.1:${address.port}`;
+  try {
+    const { stdout } = await exec(process.execPath, [script], {
+      cwd: fixture.cwd,
+      env: {
+        ...process.env,
+        GH_TOKEN: 'fixture-token',
+        GITHUB_API_URL: api,
+        GITHUB_GRAPHQL_URL: `${api}/graphql`,
+        GITHUB_EVENT_NAME: 'merge_group',
+        GITHUB_REPOSITORY: repository,
+        GITHUB_REF: `refs/heads/gh-readonly-queue/main/pr-${number}-${base}`,
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_SHA: sha,
+        MERGE_GROUP_BASE: base,
+        GITHUB_OUTPUT: output,
+      },
+    });
+    const [decision, ...evidence] = readFileSync(output, 'utf8')
+      .trimEnd()
+      .split('\n');
+    return { stdout, decision, summary: evidence.join('\n'), calls };
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+}
+
+describe('merge-queue iOS build reuse', () => {
+  let fixture: Fixture;
+  beforeAll(() => {
+    fixture = createFixture();
+  }, 60_000);
+
+  function member(sha = fixture.queueHead) {
+    return entry(7, fixture.head, fixture.main, sha);
+  }
+
+  it('reuses a verified PR head across a different squash commit and records both SHAs', async () => {
+    const result = await decide(
+      fixture,
+      [member()],
+      [priorRun(member().pullRequest)],
+    );
+    expect(result.decision).toBe('decision=reuse');
+    expect(result.summary).toContain('/actions/runs/300');
+    expect(result.summary).toContain(fixture.head);
+    expect(result.summary).toContain(fixture.queueHead);
+  });
+
+  it.each(['native', 'bundle', 'node', 'pnpm', 'cargo', 'classifier'] as const)(
+    'builds when the checked-out tree differs in %s inputs',
+    async (kind) => {
+      const result = await decide(
+        fixture,
+        [member(fixture.changed[kind])],
+        [priorRun(member().pullRequest)],
+      );
+      expect(result.decision).toBe('decision=build');
+      expect(result.stdout).toContain(
+        'verified tree is not equivalent for iOS',
+      );
+      expect(result.summary).toBe('');
+    },
+  );
+
+  it('builds when the candidate changes the workflow and Xcode selection', async () => {
+    const result = await decide(
+      fixture,
+      [member(fixture.changed.xcode)],
+      [priorRun(member().pullRequest)],
+    );
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('candidate workflow differs');
+  });
+
+  it('builds when the previous successful job reports a different workflow revision', async () => {
+    const result = await decide(
+      fixture,
+      [member()],
+      [priorRun(member().pullRequest)],
+      {
+        workflowSha: fixture.olderWorkflow,
+      },
+    );
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('verified workflow differs');
+  });
+
+  it('builds when GitHub cannot provide queue membership', async () => {
+    const result = await decide(
+      fixture,
+      [member()],
+      [priorRun(member().pullRequest)],
+      { queueError: true },
+    );
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('queue lookup returned HTTP 503');
+  });
+
+  it('requires a successful physical job in the latest eligible run attempt', async () => {
+    const result = await decide(
+      fixture,
+      [member()],
+      [priorRun(member().pullRequest)],
+      { skippedBuild: true },
+    );
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('no successful iOS build');
+    expect(result.calls).toContain(
+      `/repos/${repository}/actions/runs/300/attempts/2/jobs`,
+    );
+  });
+
+  it('skips a newer Linux reuse verdict and cites the latest physical build', async () => {
+    const pr = member().pullRequest;
+    const result = await decide(
+      fixture,
+      [member()],
+      [priorRun(pr, 300), priorRun(pr, 301)],
+      { reusedRunId: 301 },
+    );
+    expect(result.decision).toBe('decision=reuse');
+    expect(result.summary).toContain('/actions/runs/300');
+    expect(result.summary).not.toContain('/actions/runs/301');
+  });
+
+  it('ignores a candidate receipt file and successful jobs from untrusted events', async () => {
+    const run = priorRun(member().pullRequest);
+    run.event = 'pull_request';
+    const result = await decide(
+      fixture,
+      [member(fixture.changed.fabricated)],
+      [run],
+    );
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('no successful iOS build');
+    expect(result.calls).not.toContain(
+      `/repos/${repository}/actions/runs/300/attempts/2/jobs`,
+    );
+  });
+
+  it('builds when an earlier PR in the candidate ancestry has no qualifying run', async () => {
+    const result = await decide(fixture, fixture.members, [
+      priorRun(fixture.members[0].pullRequest),
+    ]);
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('no successful iOS build for PR #7');
+  });
+
+  it('reuses an exact candidate that previously completed a physical merge-group build', async () => {
+    const [anchor] = fixture.members;
+    const run = {
+      ...priorRun(anchor.pullRequest),
+      event: 'merge_group',
+      head_branch: `gh-readonly-queue/main/pr-8-${anchor.baseCommit.oid}`,
+      head_sha: anchor.headCommit.oid,
+      pull_requests: [],
+    };
+    const result = await decide(fixture, fixture.members, [run]);
+    expect(result.decision).toBe('decision=reuse');
+    expect(result.summary).toContain('PR #7');
+    expect(result.summary).toContain('PR #8');
+  });
+});

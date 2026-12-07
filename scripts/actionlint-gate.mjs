@@ -698,6 +698,8 @@ const EXACT_TARGET_SKIP_GUARDS = Object.freeze({
   'full-regression': `\${{ always() && !cancelled() && github.event_name != 'pull_request_target' && github.event_name == 'workflow_dispatch' }}`,
   'manual-completion-diagnostics': `\${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && (needs['full-regression'].result == 'success' || needs['full-regression'].result == 'failure') }}`,
 });
+const IOS_BUILD_WORKFLOW = '.github/workflows/build-ios.yml';
+export const IOS_VERIFICATION_RUNNER = `\${{ github.event_name == 'merge_group' && needs.ios-reuse.result == 'success' && needs.ios-reuse.outputs.decision == 'reuse' && needs.ios-reuse.outputs.evidence != '' && 'ubuntu-22.04' || 'macos-26' }}`;
 const BASE_CONTROLLED_PR_WORKFLOWS = new Set([
   AGENT_CONTEXT_BUDGET_WORKFLOW,
   '.github/workflows/build-ios.yml',
@@ -1422,8 +1424,20 @@ function persistentStepPolicyFindings(file, jobId, steps) {
   return findings;
 }
 
+function classifyWorkflowJobRunner(file, jobId, document, job) {
+  if (
+    file === IOS_BUILD_WORKFLOW &&
+    jobId === 'build-ios-verification' &&
+    job['runs-on'] === IOS_VERIFICATION_RUNNER &&
+    isExactIosReuseJob(file, 'ios-reuse', document.jobs['ios-reuse'])
+  ) {
+    return classifyRunner({ 'runs-on': ['ubuntu-22.04', 'macos-26'] });
+  }
+  return classifyRunner(job);
+}
+
 function persistentJobPolicyFindings(file, jobId, document, job) {
-  const runner = classifyRunner(job);
+  const runner = classifyWorkflowJobRunner(file, jobId, document, job);
   const hasCapacityStep = hasPhysicalHostCapacityStep(job);
   const terminalCapacityRecovery = isTerminalCapacityRecoveryJob(
     file,
@@ -1960,6 +1974,60 @@ function hasExactSourceCheckout(job, repository, ref) {
   );
 }
 
+function isExactIosReuseJob(file, jobId, job) {
+  const [checkout, proof] = job?.steps ?? [];
+  return (
+    file === IOS_BUILD_WORKFLOW &&
+    jobId === 'ios-reuse' &&
+    hasExactKeys(job, [
+      'needs',
+      'if',
+      'runs-on',
+      'timeout-minutes',
+      'permissions',
+      'outputs',
+      'steps',
+    ]) &&
+    job.needs === 'classify' &&
+    job.if ===
+      "github.event_name == 'merge_group' && needs.classify.outputs.classified == 'true' && needs.classify.outputs.relevant == 'true'" &&
+    job['runs-on'] === 'ubuntu-22.04' &&
+    job['timeout-minutes'] === 5 &&
+    hasExactKeys(job.permissions, ['actions', 'contents', 'pull-requests']) &&
+    Object.values(job.permissions).every(
+      (permission) => permission === 'read',
+    ) &&
+    hasExactKeys(job.outputs, ['decision', 'evidence']) &&
+    job.outputs.decision === `\${{ steps.proof.outputs.decision }}` &&
+    job.outputs.evidence === `\${{ steps.proof.outputs.evidence }}` &&
+    job.steps.length === 2 &&
+    hasExactSourceCheckout(
+      job,
+      `\${{ github.repository }}`,
+      'refs/heads/main',
+    ) &&
+    hasExactKeys(checkout, ['uses', 'with']) &&
+    hasExactKeys(checkout.with, [
+      'repository',
+      'ref',
+      'persist-credentials',
+      'fetch-depth',
+    ]) &&
+    hasExactKeys(proof, ['id', 'name', 'env', 'run']) &&
+    proof.id === 'proof' &&
+    proof.run ===
+      [
+        'if [[ -f scripts/ios-merge-queue-reuse.mjs ]]; then',
+        '  node scripts/ios-merge-queue-reuse.mjs',
+        'fi',
+        '',
+      ].join('\n') &&
+    hasExactKeys(proof.env, ['GH_TOKEN', 'MERGE_GROUP_BASE']) &&
+    proof.env.GH_TOKEN === `\${{ github.token }}` &&
+    proof.env.MERGE_GROUP_BASE === `\${{ github.event.merge_group.base_sha }}`
+  );
+}
+
 function hasExactKeys(value, expected) {
   return (
     value &&
@@ -2216,7 +2284,8 @@ function isPinnedVerifiedPnpmSetup(step) {
     step?.name === 'Setup pinned pnpm' &&
     (Object.keys(step).sort().join(',') === 'name,uses' ||
       (Object.keys(step).sort().join(',') === 'if,name,uses' &&
-        step.if === PNPM_SETUP_NATIVE_GUARD))
+        (step.if === PNPM_SETUP_NATIVE_GUARD ||
+          step.if === "runner.os == 'macOS'")))
   );
 }
 
@@ -3474,6 +3543,14 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === SECURITY_ANALYSIS_WORKFLOW)
     findings.push(...securityAnalysisTopologyFindings(file, jobs));
   for (const [jobId, job] of Object.entries(jobs)) {
+    if (isExactIosReuseJob(file, jobId, job)) continue;
+    if (file === IOS_BUILD_WORKFLOW && jobId === 'ios-reuse')
+      findings.push({
+        file,
+        jobId,
+        message:
+          'iOS build reuse must run only trusted main policy with read-only GitHub access on a merge group',
+      });
     if (
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions)
@@ -3486,7 +3563,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       });
     const exactDocsGateCall = isExactDocsGateCall(file, jobId, job);
     const exactDeliveryCall = isReviewedDeliveryCall(file, jobId, job);
-    const runner = classifyRunner(job);
+    const runner = classifyWorkflowJobRunner(file, jobId, document, job);
     // The exact calls have no runner of their own. This rule does not follow
     // them into the reviewed remote docs-gate.yml, which runs on ubuntu-latest.
     if (!runner.hosted && !exactDocsGateCall && !exactDeliveryCall)

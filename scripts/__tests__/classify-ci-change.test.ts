@@ -130,7 +130,7 @@ function runIosRelevanceShell(
       { cause: result.error },
     );
   }
-  return readFileSync(githubOutput, 'utf8').trim();
+  return readFileSync(githubOutput, 'utf8').split('\n')[0];
 }
 
 // Removed in an after-hook whether the test passed or not (#2421).

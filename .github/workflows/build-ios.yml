@@ -41,7 +41,7 @@ name: "PR: iOS build"
 # its `before..after` range touches a post-merge (broad) input and NO native
 # one (`--scope ios-post-merge`). That range is the landed candidate's own
 # range, because main is fast-forwarded to it, so "native input present"
-# means "the merge group already built this exact tree". The push has no
+# means "the merge group verified these iOS build inputs". The push has no
 # `paths` filter on purpose: GitHub's path filters see at most 300 changed
 # files and then skip the run, which would silently drop a large landing's
 # post-merge build. The minute-long Linux classifier decides instead.
@@ -91,6 +91,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       relevant: ${{ steps.relevance.outputs.relevant }}
+      classified: ${{ steps.relevance.outputs.classified }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,25 +135,55 @@ jobs:
             fail_closed "base-controlled classifier unavailable"
           output="$RUNNER_TEMP/ios-change-classification"
           node "$classifier" --scope "$scope" --mode "$mode" \
-            --before "$BASE_SHA" --after "$HEAD_SHA" > "$output" || \
+            --before "$BASE_SHA" --after "$HEAD_SHA" --strict > "$output" || \
             fail_closed "classifier execution failed"
           classification=$(cat "$output")
           case "$classification" in
             relevant=true|relevant=false)
-              printf '%s\n' "$classification" >> "$GITHUB_OUTPUT"
+              printf '%s\n' "$classification" "classified=true" >> "$GITHUB_OUTPUT"
               ;;
             *)
               fail_closed "classifier returned malformed output"
               ;;
           esac
 
-  build-ios-verification:
+  ios-reuse:
     needs: classify
+    if: github.event_name == 'merge_group' && needs.classify.outputs.classified == 'true' && needs.classify.outputs.relevant == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      decision: ${{ steps.proof.outputs.decision }}
+      evidence: ${{ steps.proof.outputs.evidence }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: refs/heads/main
+          persist-credentials: false
+          fetch-depth: 0
+      - id: proof
+        name: Compare the candidate with verified iOS build inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [[ -f scripts/ios-merge-queue-reuse.mjs ]]; then
+            node scripts/ios-merge-queue-reuse.mjs
+          fi
+
+  build-ios-verification:
+    needs: [classify, ios-reuse]
     # On PR events only, a draft and the automation app's same-repository
     # release PR skip the build (scripts/__tests__/ci-workflow-contract.test.ts
     # pins this guard, identical in the Windows and Gallery heavy jobs).
     # `ready_for_review` and later pushes to a non-draft PR build; the merge
-    # group always does. The release PR is matched by its branch AND by its
+    # group verifies native changes, with reuse when proven.
+    # The release PR is matched by its branch AND by its
     # head living in this repository (a fork can name a branch anything) AND
     # by its author being the app's bot account (a `[bot]` login no person can
     # register), so a human PR from that branch name still builds.
@@ -169,20 +200,32 @@ jobs:
     concurrency:
       group: ${{ github.event_name == 'push' && 'build-ios-main-post-merge' || format('build-ios-verification-{0}', github.run_id) }}
       cancel-in-progress: false
-    runs-on: macos-26
+    runs-on: ${{ github.event_name == 'merge_group' && needs.ios-reuse.result == 'success' && needs.ios-reuse.outputs.decision == 'reuse' && needs.ios-reuse.outputs.evidence != '' && 'ubuntu-22.04' || 'macos-26' }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Report reused iOS verification
+        if: runner.os == 'Linux'
+        env:
+          EVIDENCE: ${{ needs.ios-reuse.outputs.evidence }}
+        run: |
+          test -n "$EVIDENCE"
+          printf '%s\n' "$EVIDENCE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out iOS source ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }} with workflow ${{ github.workflow_sha }}
+        if: runner.os == 'macOS'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
       - name: Setup pinned pnpm
+        if: runner.os == 'macOS'
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: runner.os == 'macOS'
         with: { node-version-file: .nvmrc, package-manager-cache: false }
       - id: rust
+        if: runner.os == 'macOS'
         uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
         with: { targets: aarch64-apple-ios-sim }
       # Restore-only. The cold `tauri ios build` recompiled every dependency
@@ -194,6 +237,7 @@ jobs:
       # stale restore-keys match only costs compile time: cargo's fingerprints
       # still decide what is rebuilt. Keep the key in lockstep with the warmer.
       - name: Restore iOS Rust build cache (read-only)
+        if: runner.os == 'macOS'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -205,12 +249,15 @@ jobs:
           restore-keys: |
             ios-rust-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-aarch64-apple-ios-sim-
       - name: Select the reviewed Xcode and iOS simulator image
+        if: runner.os == 'macOS'
         run: |
           sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
           xcrun simctl list runtimes | grep -F 'iOS 26.5'
-      - run: brew install xcodegen libimobiledevice cocoapods
-      - run: npm run dependencies:ci && npm run build:native-client
+      - if: runner.os == 'macOS'
+        run: brew install xcodegen libimobiledevice cocoapods
+      - if: runner.os == 'macOS'
+        run: npm run dependencies:ci && npm run build:native-client
       # First boot of a fresh hosted simulator took ~3.5 of the smoke's ~9
       # minutes (run 35781390232: receipt start 20:47:48, first XCUITest
       # attempt 20:51:45). `simctl boot` returns before the device is usable,
@@ -222,14 +269,17 @@ jobs:
       # Start after dependency verification so simulator startup cannot contend
       # with its real-PTY handshake. Boot still overlaps the Rust build below.
       - name: Start booting the smoke simulator while the app builds
+        if: runner.os == 'macOS'
         continue-on-error: true
         run: node scripts/ios-simulator-runtime-smoke.mjs --preboot
       # See station#2306: the app ROOT comes from cwd, not from --config.
       - working-directory: src-desktop
+        if: runner.os == 'macOS'
         run: npx tauri ios init --ci --skip-targets-install --config tauri.conf.json
-      - run: node scripts/write-ios-build-manifest.mjs
+      - if: runner.os == 'macOS'
+        run: node scripts/write-ios-build-manifest.mjs
       - name: Prepare unsigned Stable push extensions
-        if: github.event_name == 'workflow_dispatch' && inputs.push_extensions
+        if: github.event_name == 'workflow_dispatch' && inputs.push_extensions && runner.os == 'macOS'
         run: |
           push_info_plist="$RUNNER_TEMP/station-ios-push-Info.plist"
           cp src-desktop/gen/apple/station_iOS/Info.plist "$push_info_plist"
@@ -237,10 +287,10 @@ jobs:
           xcodegen generate --spec src-desktop/gen/apple/project.yml --project src-desktop/gen/apple
           cp "$push_info_plist" src-desktop/gen/apple/station_iOS/Info.plist
       - working-directory: src-desktop
-        if: github.event_name != 'workflow_dispatch' || !inputs.push_extensions
+        if: runner.os == 'macOS' && (github.event_name != 'workflow_dispatch' || !inputs.push_extensions)
         run: rm -rf gen/apple/build && STATION_CLIENT_BUILD_REUSE=1 npx tauri ios build --target aarch64-sim --no-sign --ci --config tauri.conf.json
       - name: Compile unsigned Stable push package
-        if: github.event_name == 'workflow_dispatch' && inputs.push_extensions
+        if: github.event_name == 'workflow_dispatch' && inputs.push_extensions && runner.os == 'macOS'
         working-directory: src-desktop
         env:
           PUSH_EXTENSIONS: ${{ github.event_name == 'workflow_dispatch' && inputs.push_extensions }}
@@ -249,6 +299,7 @@ jobs:
           rm -rf gen/apple/build
           STATION_CLIENT_BUILD_REUSE=1 npx tauri ios build --target aarch64-sim --no-sign --ci --config tauri.conf.json -- --config "$RUNNER_TEMP/station-ios-mobile-env.toml"
       - id: simulator_artifact
+        if: runner.os == 'macOS'
         name: Verify and package simulator artifact
         run: |
           simulator_app=$(find src-desktop/gen/apple -type d -name '*.app' -print -quit)
@@ -274,13 +325,14 @@ jobs:
           mkdir release-assets
           tar -C "$(dirname "$simulator_app")" -czf "release-assets/station-ios-simulator-debug.app.tar.gz" "$(basename "$simulator_app")"
       - name: Prove the packaged WKWebView leaves startup
+        if: runner.os == 'macOS'
         run: >-
           npm run test:ios-runtime-smoke --
           --app "${{ steps.simulator_artifact.outputs.app }}"
           --artifacts "$GITHUB_WORKSPACE/.kontourai/ios-simulator-runtime-smoke"
           --source-sha "${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.sha }}"
       - name: Upload iOS runtime evidence
-        if: always()
+        if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: station-ios-simulator-runtime
@@ -288,7 +340,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && runner.os == 'macOS'
         with:
           name: station-ios-simulator-debug
           path: release-assets
