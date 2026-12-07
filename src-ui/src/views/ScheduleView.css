@@ -47,12 +47,10 @@
 }
 
 /* ── Failure State ── */
-/* Keeps the centered, bounded column the scheduler banner has always used;
-   the banner itself is the shared ErrorState primitive. */
+/* The first failure is the family's compact row in the list's place, under
+   "All automations": it sits where the rows would, not centred on the page. */
 .schedule__failure {
-  padding: 3rem;
-  max-width: 600px;
-  margin: 0 auto;
+  min-width: 0;
 }
 
 /* ── Job Form Modal ──
@@ -109,7 +107,10 @@
 }
 /* A field the Station refused, or that names its own error, is outlined in the
    danger tone: the chip beside Create says what to do, the field says where. */
-.schedule__field input[aria-invalid="true"] {
+.schedule__field input[aria-invalid="true"],
+.schedule__field input[aria-invalid="true"]:focus {
+  /* Focus adds the accent ring (below) but keeps the danger edge: after a
+     refusal, focus lands here, and the field must still say where. */
   border-color: var(--st-danger);
 }
 .schedule__field input,

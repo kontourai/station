@@ -273,26 +273,12 @@ export function ScheduleView() {
   // With nothing held, that is "Couldn't load automations" and one Retry.
   // Rows from an earlier answer are never dropped for a failed refresh: they
   // stay, under the shared held note (below).
-  if (((jobsError && statusError) || retryFailure) && !jobsHeld) {
-    const notice =
-      retryFailure ?? selectSchedulerFailure(jobsFailure, statusFailure);
-    return (
-      <div ref={failureRef} className="schedule__failure">
-        <ErrorState
-          title="Couldn't load automations"
-          description={notice.description}
-          retrying={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
-          onRetry={async () => {
-            returnRetryFocus.current =
-              failureRef.current?.contains(document.activeElement) ?? false;
-            setRetryFailure(notice);
-            await refreshReads();
-            setRetryFailure(null);
-          }}
-        />
-      </div>
-    );
-  }
+  // It is the family's compact row in the list's place, under the list's own
+  // title, with the page's action still in the frame.
+  const firstFailure =
+    ((jobsError && statusError) || retryFailure) && !jobsHeld
+      ? (retryFailure ?? selectSchedulerFailure(jobsFailure, statusFailure))
+      : null;
 
   const providers = Object.values(status?.providers ?? {});
   const rowIssues = status?.providers['built-in']?.rowIssues ?? [];
@@ -351,7 +337,25 @@ export function ScheduleView() {
         </Button>
       </PageFrameActions>
 
-      {isLoading || loadingStatus ? (
+      {firstFailure ? (
+        <PageSection title="All automations" className="automations-section">
+          <div ref={failureRef} className="schedule__failure">
+            <ErrorState
+              variant="compact"
+              title="Couldn't load automations"
+              description={firstFailure.description}
+              retrying={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
+              onRetry={async () => {
+                returnRetryFocus.current =
+                  failureRef.current?.contains(document.activeElement) ?? false;
+                setRetryFailure(firstFailure);
+                await refreshReads();
+                setRetryFailure(null);
+              }}
+            />
+          </div>
+        </PageSection>
+      ) : isLoading || loadingStatus ? (
         <SkeletonBlock count={4} label="Loading automations" />
       ) : (
         <>

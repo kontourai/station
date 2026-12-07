@@ -956,6 +956,13 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.queryByText(/^From /)).toBeNull();
+    // It is the family's compact row in the list's place: under the list's
+    // own title, inside its section, never the page-filling card.
+    const alert = screen.getByRole('alert');
+    expect(alert.querySelector('.empty--compact')).not.toBeNull();
+    expect(alert.querySelector('.empty--prominent')).toBeNull();
+    const section = alert.closest('section');
+    expect(section?.textContent).toContain('All automations');
     schedulerHooks.jobs = { ...schedulerHooks.jobs, isFetching: true };
     rerender(<ScheduleView />);
     const retry = screen.getByRole('button', { name: 'Retry' });
