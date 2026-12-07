@@ -1,0 +1,67 @@
+{
+  "revision": "8fba2109246546f005366a1b1a0c693c7876ab59",
+
+  "notes": [
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"The schema change adds explicit engine registration intent to agent materialization. Reviewed the playbook migration decision and its separate schema entries.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the engine connection contract extension. The optional registration origin leaves the architecture ownership and dependency paths intact.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced registry ownership, native discovery, explicit Add and inspection projections through existing Agents and Connections service boundaries.","inputs":["docs/architecture/module-map.md","src-server/routes/agents/agents.ts","src-server/services/agents/agent-service.ts","src-server/services/connections/connection-inspector.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked that the runtime registers only installed, signed-in native engines from file-based detection and keeps prior native declines.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed the explicit Add route change. It retains the existing configuration mutation capture and does not change the context evidence boundaries.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed explicit engine materialization through the same configuration mutation boundary. Existing operation and replay ownership still applies.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed file-only native adoption, explicit Add, and immediate saves for engine routing and default models. Updated the current setup instructions.","inputs":["docs/design/connections-onboarding.md","src-server/providers/auth/claude-auth.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/engines/EngineRunsThrough.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the Customize overview changes. Elsewhere reuses the existing groups and cards within the established frame.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the Engines groups against the shared readiness presentation and added the resting Not set up group.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts","src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared Agent and engine ownership with native startup, registration, and discovery. Added connections still own their Agents and unadded detections stay suggestions.","inputs":["docs/guides/agent-configuration.md","src-server/providers/auth/claude-auth.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/bootstrap/native-engine-adoption.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the rest states, shared switch saves, engine actions, per-control settings, and signed-in-only native adoption against the live callers and focused tests.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts","src-server/providers/auth/claude-auth.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/bootstrap/native-engine-adoption.ts","src-server/services/connections/connection-service-helpers.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/EngineAddFlow.tsx","src-ui/src/views/connections-hub/connection-health.ts","src-ui/src/views/connections-hub/connection-section-signals.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked that the new registration origin and built-in Station projection use existing connection routes. The coverage matrix describes its existing test surfaces.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the changed Connections guide links and engine sections. Host ownership, pairing, and machine relationships retain their documented behavior.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the registration-intent API and query changes against responsive UI claims. The documented host-owned request and layout boundaries still apply.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/query-domains/agentAdmin.ts","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Compared the onboarding changes with self-configuration. Native discovery remains a host read and explicit engine registration remains person-owned.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/auth/claude-auth.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/bootstrap/native-engine-adoption.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the proof routing change for the engine Models section. The shared SDK hook still owns catalogue refresh and the repository proof checks its new location.","inputs":["docs/guides/testing.md","scripts/proof-repo-guardrails.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Agents API and query changes against theming claims. They affect engine Add intent rather than tokens, themes, or layout.","inputs":["docs/guides/theming.md","packages/sdk/src/query-domains/agentAdmin.ts","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the historical connection walkthrough against the engine-page changes. The media retains its dated evidence limits and the guide owns current controls.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed explicit Add through the existing typed schema, service, configuration mutation capture, and error mapping.","inputs":["docs/patterns/backend.md","packages/sdk/src/query-domains/agentAdmin.ts","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the SDK mutation path and removal of the engine editor dirty-state entry. Each engine control now saves directly through its established owner.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/agentAdmin.ts","scripts/unsaved-guard-gate.mjs","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the new engine setup presentation and storage owner against the one-turn smoke route. Catalogue refresh and recorded readiness remain distinct.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/agents.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/services/agents/agent-service.ts","src-server/services/connections/connection-service.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the optional addedBy field, explicitAdd materialization input, and discovery projection against route validation and generated OpenAPI.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","packages/sdk/src/query-domains/agentAdmin.ts","src-server/routes/agents/agents.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/routes/system/system-status-routes.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional connection origin, discoverable sign-in status, and moved recovery details against their existing public contracts.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts","src-server/routes/system/system-status-routes.ts","src-ui/src/components/acp-connections/EngineCapabilitySummary.tsx"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Compared the OpenAPI additions with their routes. Existing endpoint identities and methods still apply.","inputs":["docs/reference/endpoints.md","src-server/openapi/spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed explicit Add and the optional connection origin in the public SDK. Existing materializeEngineAgent callers omit the optional intent.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","packages/sdk/src/client/agents.ts","packages/sdk/src/query-domains/agentAdmin.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the optional registration origin against shared contract boundaries. Owned server records still project through the same shared contract surface.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed persisted Agent identity and native startup behavior. Signed-in native detection can register an engine, and explicit removal persists a decline.","inputs":["docs/reference/station-docs.md","src-server/domain/agent-registry.ts","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the persisted engine registration origin against the Agent and engine definitions. It adds provenance without introducing a new identity.","inputs":["docs/user/concepts.md","src-server/domain/agent-registry.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the native startup changes against the example prerequisites. The example still needs a usable model connection and a chosen default model.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/auth/claude-auth.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/bootstrap/native-engine-adoption.ts","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed this dated fixture-backed image against the current engine-page changes. Its existing historical scope remains a record of the captured Models view.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed this dated fixture-backed walkthrough against the current engine-page changes. Its historical evidence still covers the recorded navigation. Current Engine controls are documented in the guide.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}
