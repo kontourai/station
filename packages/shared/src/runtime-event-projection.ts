@@ -335,6 +335,36 @@ function completedTurnRecoveryFilter() {
   };
 }
 
+/**
+ * The part a streamed delta belongs to when another item's text or reasoning
+ * was written in between: engines such as OpenCode stream several assistant
+ * messages at once (one message's reply text beside the next step's
+ * reasoning), so a delta then names an item that is not the tail.
+ *
+ * Returns the index of the earlier `type` part whose id is `itemId`, only when
+ * the run of text/reasoning parts after it was written by OTHER items (an
+ * absent id, or the same id on the other type, proves nothing about
+ * concurrency and keeps the delta in reading order). A tool or any other part
+ * ends the search, so an item resumed across a tool call stays after it.
+ * Returns -1 when the delta should follow the normal tail rule.
+ */
+export function findInterleavedItemPart<P extends { type: string }>(
+  parts: readonly P[],
+  type: 'text' | 'reasoning',
+  itemId: string | undefined,
+  itemIdOf: (part: P) => string | undefined,
+): number {
+  if (!itemId) return -1;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index]!;
+    if (part.type !== 'text' && part.type !== 'reasoning') return -1;
+    const id = itemIdOf(part);
+    if (id === undefined) return -1;
+    if (id === itemId) return part.type === type ? index : -1;
+  }
+  return -1;
+}
+
 export function projectRuntimeEventsToMessages(
   events: CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions = {},
@@ -502,6 +532,11 @@ function createRuntimeMessageProjection(
   let parts: MessagePart[] = [];
   let textBuf = '';
   let reasoningBuf = '';
+  // The item that wrote each open buffer / flushed part, so a delta of an item
+  // streaming beside another can rejoin its own part.
+  let textBufItemId: string | undefined;
+  let reasoningBufItemId: string | undefined;
+  const partItemIds = new WeakMap<object, string>();
   let toolsByCallId = new Map<string, MessagePart>();
   // A result id is globally owner-issued. It distinguishes two terminal
   // results which legitimately reuse a provider's toolCallId.
@@ -716,21 +751,43 @@ function createRuntimeMessageProjection(
   let pendingSpilledText: MessagePart['spilledText'];
   const flushText = () => {
     if (textBuf) {
-      if (!standingUnresolved || parts.length === 0)
-        parts.push({
+      if (!standingUnresolved || parts.length === 0) {
+        const part: MessagePart = {
           type: 'text',
           text: textBuf,
           ...(pendingSpilledText ? { spilledText: pendingSpilledText } : {}),
-        });
+        };
+        if (textBufItemId) partItemIds.set(part, textBufItemId);
+        parts.push(part);
+      }
       textBuf = '';
+      textBufItemId = undefined;
     }
     pendingSpilledText = undefined;
   };
+  const interleavedPartIndex = (
+    type: 'text' | 'reasoning',
+    itemId: string | undefined,
+    otherBuf: string,
+    otherBufItemId: string | undefined,
+  ): number => {
+    // The other kind's open buffer sits after every flushed part: it must be
+    // another item's too, or the delta follows it in reading order.
+    if (!itemId || (otherBuf && (!otherBufItemId || otherBufItemId === itemId)))
+      return -1;
+    return findInterleavedItemPart(parts, type, itemId, (part) =>
+      partItemIds.get(part),
+    );
+  };
   const flushReasoning = () => {
     if (reasoningBuf) {
-      if (!standingUnresolved || parts.length === 0)
-        parts.push({ type: 'reasoning', text: reasoningBuf });
+      if (!standingUnresolved || parts.length === 0) {
+        const part: MessagePart = { type: 'reasoning', text: reasoningBuf };
+        if (reasoningBufItemId) partItemIds.set(part, reasoningBufItemId);
+        parts.push(part);
+      }
       reasoningBuf = '';
+      reasoningBufItemId = undefined;
     }
   };
 
@@ -818,6 +875,8 @@ function createRuntimeMessageProjection(
     parts = [];
     textBuf = '';
     reasoningBuf = '';
+    textBufItemId = undefined;
+    reasoningBufItemId = undefined;
     toolsByCallId = new Map();
     terminalToolsByEventId = new Map();
     approvalTargets = new Map();
@@ -1153,7 +1212,22 @@ function createRuntimeMessageProjection(
       case 'content.text-delta': {
         turnSessionId ??= ev.threadId;
         turnOpen = true;
+        if (!standingUnresolved && !textBuf && ev.delta) {
+          // An item streaming beside another (not after it) rejoins its part.
+          const at = interleavedPartIndex(
+            'text',
+            ev.itemId,
+            reasoningBuf,
+            reasoningBufItemId,
+          );
+          if (at >= 0) {
+            const joined = parts[at]!;
+            joined.text = (joined.text ?? '') + ev.delta;
+            break;
+          }
+        }
         flushReasoning();
+        if (!textBuf) textBufItemId = ev.itemId;
         textBuf = standingUnresolved
           ? textBuf || (ev.delta ? 'x' : '')
           : textBuf + (ev.delta ?? '');
@@ -1162,7 +1236,21 @@ function createRuntimeMessageProjection(
       case 'content.reasoning-delta': {
         turnSessionId ??= ev.threadId;
         turnOpen = true;
+        if (!standingUnresolved && !reasoningBuf && ev.delta) {
+          const at = interleavedPartIndex(
+            'reasoning',
+            ev.itemId,
+            textBuf,
+            textBufItemId,
+          );
+          if (at >= 0) {
+            const joined = parts[at]!;
+            joined.text = (joined.text ?? '') + ev.delta;
+            break;
+          }
+        }
         flushText();
+        if (!reasoningBuf) reasoningBufItemId = ev.itemId;
         reasoningBuf = standingUnresolved
           ? reasoningBuf || (ev.delta ? 'x' : '')
           : reasoningBuf + (ev.delta ?? '');
