@@ -88,7 +88,7 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   // The registry the runtime uses, with the two previews bound as there.
   const registry = new FeaturePreviewRegistry(
     directory,
-    createLogger({ name: 'merged-settles-chat', level: 'silent' }),
+    createLogger({ name: 'merged-settles-chat', level: 'error' }),
   );
   registry.bind({
     id: 'conversation-resolution',
@@ -452,7 +452,9 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     h.world.forge.set('a', 'MERGED');
     // After the poller stored the merge and before it passes it on, the
     // same pull request is linked to a second, idle chat of the operator's.
-    h.duringNextDelivery(() => h.world.links.set('second', ['a']));
+    h.duringNextDelivery(() => {
+      h.world.links.set('second', ['a']);
+    });
     await h.tick();
     expect(h.evaluate).toHaveBeenCalledWith([
       { prKey: key('a'), conversationIds: ['first'] },
@@ -541,7 +543,9 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     const h = await setup();
     await h.linkAndRead('chat', 'a');
     h.world.forge.set('a', 'MERGED');
-    h.duringNextDelivery(() => h.world.links.set('chat', []));
+    h.duringNextDelivery(() => {
+      h.world.links.set('chat', []);
+    });
     await h.tick();
     expect(h.evaluate).toHaveBeenCalledTimes(1);
     expect(h.settled()).toEqual({});
