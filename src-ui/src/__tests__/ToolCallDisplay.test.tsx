@@ -23,6 +23,51 @@ import { unansweredApprovalRequests } from '../hooks/orchestration/pendingReques
 // after a reload. (Previously cited ToolLifecycleHandler.test.ts, which
 // tested a handler with no production caller — see archive#3117.)
 
+describe('tool server attribution', () => {
+  test.each([
+    [
+      'station-control/search_sessions',
+      undefined,
+      'station-control',
+      'search_sessions',
+    ],
+    [
+      'mcp__station_docs__search_docs',
+      undefined,
+      'station_docs',
+      'search_docs',
+    ],
+    [
+      'station-docs_search_docs',
+      'station-docs',
+      'station-docs',
+      'station-docs_search_docs',
+    ],
+  ])(
+    'shows the server and tool for %s',
+    (toolName, server, expectedServer, expectedTool) => {
+      render(
+        <ToolCallDisplay
+          toolCall={{
+            toolCallId: 'mcp-call',
+            toolName,
+            server,
+            result: { content: [{ type: 'text', text: 'Tool result' }] },
+          }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { expanded: false }));
+      expect(screen.getByText('Server:').parentElement?.textContent).toBe(
+        `Server: ${expectedServer}`,
+      );
+      expect(screen.getByText('Tool:').parentElement?.textContent).toBe(
+        `Tool: ${expectedTool}`,
+      );
+    },
+  );
+});
+
 describe('ToolCallDisplay — policy-denied state (station#3091, #3117)', () => {
   test('renders a distinct, labelled "Blocked by Station" badge naming the reason', () => {
     const reason =
