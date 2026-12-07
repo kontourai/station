@@ -156,6 +156,13 @@ function FilesPanel({
   canOpenFiles: boolean;
   onOpenFile: (path: string) => void;
 }) {
+  // A folder with no Git repository is a fact about the project, not a failure
+  // to read: one line, and nothing to retry.
+  if (gitStatus && !gitStatus.isRepo) {
+    return (
+      <Empty variant="compact" label="No Git repository in this project" />
+    );
+  }
   if (!gitStatus?.isRepo) {
     return (
       <Empty

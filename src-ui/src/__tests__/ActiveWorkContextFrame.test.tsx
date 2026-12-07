@@ -131,6 +131,26 @@ describe('ActiveWorkContextFrame', () => {
       screen.getByText('Changed-file status unavailable').closest('.empty'),
     ).toBeTruthy();
 
+    // A folder that is not a Git repository is a fact, not a failed read.
+    rerender(
+      <ActiveWorkContextFrame
+        panel="files"
+        isMobile={false}
+        session={session}
+        gitStatus={{ ...gitStatus, isRepo: false, changes: [] }}
+        canOpenFiles
+        onClose={vi.fn()}
+        onOpenFile={onOpenFile}
+        onOpenProjectContext={vi.fn()}
+      />,
+    );
+    const noRepo = screen
+      .getByText('No Git repository in this project')
+      .closest('.empty');
+    expect(noRepo).toBeTruthy();
+    expect(noRepo?.querySelector('.empty__description')).toBeNull();
+    expect(screen.queryByText('Changed-file status unavailable')).toBeNull();
+
     rerender(
       <ActiveWorkContextFrame
         panel="files"
