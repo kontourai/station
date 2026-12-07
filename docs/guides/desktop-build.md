@@ -583,8 +583,8 @@ Windows and Linux have no application menu bar. Linux keeps its native window
 frame and macOS keeps its overlay title bar and application menu.
 
 On Windows and Linux, **Ctrl+Q** and the command palette's **Quit Station**
-use the same companion shutdown path as tray Quit. In development and Nightly
-builds, **Ctrl+Shift+I** opens DevTools.
+use the same companion shutdown path as tray Quit. Development and Nightly
+builds can open DevTools with **F12** on Windows or **Ctrl+Shift+I** on Linux.
 
 ## Packaged Browser Preview fixture (macOS)
 

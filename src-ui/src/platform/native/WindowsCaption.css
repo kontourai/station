@@ -5,10 +5,40 @@
 }
 
 :root:has(.windows-caption) .app-toolbar {
+  container: windows-toolbar / inline-size;
   padding-right: calc(
     max(var(--app-toolbar-gutter, 14px), var(--safe-right)) +
     var(--titlebar-inset-right, 0px)
   );
+}
+
+@container windows-toolbar (max-width: 480px) {
+  .app-toolbar
+    .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
+    flex: none;
+    justify-content: center;
+    margin-inline-end: 0;
+    padding-inline: var(--k-space-2);
+  }
+
+  .app-toolbar__palette-entry-label,
+  .app-toolbar__palette-entry-chord {
+    display: none;
+  }
+
+  .app-toolbar .app-toolbar__actions {
+    flex-shrink: 1;
+    min-width: 0;
+    gap: var(--k-space-2);
+  }
+
+  .app-toolbar__conn-state {
+    display: none;
+  }
+
+  .app-toolbar .app-toolbar__conn {
+    min-width: 0;
+  }
 }
 
 .windows-caption {
@@ -67,6 +97,20 @@
 
 /* The right region shares the toolbar row when it is open on Windows. */
 @media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  :root:has(.windows-caption) .app-toolbar {
+    gap: var(--k-space-2);
+  }
+
+  :root:has(.windows-caption)
+    .app__main:has(> [data-region="right"]:not(.is-collapsed)):not(
+      :has(> .chat-dock.is-maximized)
+    ) {
+    --region-right-track: min(
+      var(--region-right-size, 400px),
+      max(280px, 100% - 300px)
+    );
+  }
+
   [data-platform="native-windows"]
     .app__main:has(> [data-region="right"]:not(.is-collapsed)):not(
       :has(> .chat-dock.is-maximized)

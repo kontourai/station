@@ -198,6 +198,7 @@ test('reserves the Windows caption area in the header that sits at the top right
   for (const [width, ratio, theme] of [
     [1440, 1, 'light'],
     [1440, 1.5, 'dark'],
+    [800, 1.5, 'dark'],
     [390, 1, 'light'],
     [390, 1.5, 'dark'],
   ] as const) {
@@ -216,6 +217,18 @@ test('reserves the Windows caption area in the header that sits at the top right
       expect((closeBox?.x ?? 0) + 46).toBe(width);
       const captionStart = (closeBox?.x ?? 0) - 92;
       const toolbar = page.locator('.app-toolbar');
+      if (width === 800) {
+        await page.locator('.app__main').evaluate((element) => {
+          element.style.marginInlineStart = '216px';
+        });
+        const search = toolbar.getByRole('button', {
+          name: 'Search or jump to…',
+        });
+        expect(await search.isVisible()).toBe(true);
+        expect(
+          await search.locator('.app-toolbar__palette-entry-label').isVisible(),
+        ).toBe(false);
+      }
       const lastToolbarAction = toolbar.getByRole('button').last();
       const toolbarRight = await lastToolbarAction.evaluate(
         (element) => element.getBoundingClientRect().right,
@@ -245,6 +258,16 @@ test('reserves the Windows caption area in the header that sits at the top right
             (element) => element.getBoundingClientRect().right,
           ),
         ).toBeLessThan(captionStart);
+        if (width === 800) {
+          const toolbarBounds = await toolbar.boundingBox();
+          const actionRight = await lastToolbarAction.evaluate(
+            (element) => element.getBoundingClientRect().right,
+          );
+          expect(actionRight).toBeLessThan(dockBounds?.x ?? 0);
+          expect((toolbarBounds?.x ?? 0) + (toolbarBounds?.width ?? 0)).toBe(
+            dockBounds?.x,
+          );
+        }
       }
 
       const evidence = process.env.STATION_UI_EVIDENCE_DIR;
