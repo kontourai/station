@@ -55,6 +55,7 @@ type SetupAction =
   | { type: 'custom' }
   | { type: 'advanced'; open: boolean }
   | { type: 'draft'; field: keyof ACPConnectionDraft; value: string }
+  | { type: 'clear-args' }
   | {
       type: 'submit';
       entry: ACPConnectionRegistryEntry | null;
@@ -108,6 +109,8 @@ function reduceACPConnectionSetup(
         ...state,
         draft: { ...state.draft, [action.field]: action.value },
       };
+    case 'clear-args':
+      return { ...state, draft: { ...state.draft, args: null } };
     case 'submit':
       return {
         ...state,

@@ -294,7 +294,9 @@ export function ACPConnectionCustomStage({
   advancedOpen,
   nameInputRef,
   idLocked = false,
+  hasSavedArgs,
   onDraftChange,
+  onClearArgs,
   onAdvancedChange,
 }: {
   draft: ACPConnectionDraft;
@@ -302,7 +304,9 @@ export function ACPConnectionCustomStage({
   nameInputRef: RefObject<HTMLInputElement | null>;
   /** A saved connection's id cannot change (it names its engine). */
   idLocked?: boolean;
+  hasSavedArgs: boolean;
   onDraftChange: (field: keyof ACPConnectionDraft, value: string) => void;
+  onClearArgs: () => void;
   onAdvancedChange: (open: boolean) => void;
 }) {
   const advancedId = useId();
@@ -353,13 +357,14 @@ export function ACPConnectionCustomStage({
             {input(
               'Arguments',
               'args',
-              draft.args === undefined ? 'Set' : '--acp',
+              draft.args === null
+                ? 'Clears on save'
+                : hasSavedArgs
+                  ? 'Set'
+                  : '--acp',
             )}
-            {draft.args === undefined && (
-              <Button
-                variant="secondary"
-                onClick={() => onDraftChange('args', '')}
-              >
+            {hasSavedArgs && draft.args !== null && (
+              <Button variant="secondary" onClick={onClearArgs}>
                 Clear saved arguments
               </Button>
             )}

@@ -99,6 +99,9 @@ const FIRST_PASS_PATHS: Record<
       responseBodySchema: appConfigResponseSchema,
       summary: 'Update application configuration',
       tags: ['config'],
+      responses: {
+        403: 'The setting is locked by managed policy or the caller lacks engine sign-in authority.',
+      },
     },
   },
   '/agents': {

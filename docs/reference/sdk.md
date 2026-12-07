@@ -657,6 +657,10 @@ while the engine was still running. `deadlineMissStreak` counts consecutive
 misses. `lastProbeDurationMs` measures the latest check before process cleanup
 and is absent until a check has run.
 
+`updateACPConnection(id, updates)` keeps saved launch arguments if `args` is
+absent or empty. A nonempty array replaces them, and
+`argsClearRequested: true` clears them.
+
 An ACP connection can report `stationApprovalRequests: true` when the host
 supports applying chat approval modes to the engine's ACP permission requests.
 This covers Antigravity and other ACP engines using the standard permission

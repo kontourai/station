@@ -65,6 +65,7 @@ import {
   isOperatorInPersonNotAgent,
   mayGrantFullAccess,
 } from '../../security/coding-authority.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import {
   clampToManagedCeiling,
   managedCeilingRefuses,
@@ -86,6 +87,7 @@ import {
   LogLevelEditService,
 } from '../../services/config/log-level-edit-service.js';
 import {
+  loginTargetSettings,
   projectConnectionEnv,
   restoreConnectionEnv,
 } from '../../services/connections/connection-env.js';
@@ -592,9 +594,21 @@ export function createConfigRoutes(
       // storing it would write a policy value into the user's file); any
       // other value is refused before every other rule, so a locked key gets
       // the same answer whichever setting it is.
-      const managedCheck = withoutLockedNoOps(
-        getBody(c) as Record<string, unknown>,
-      );
+      const submitted = { ...(getBody(c) as Record<string, unknown>) };
+      const managed = installedManagedAppSettings();
+      const lockedConnections = managed?.entries.get('agentConnections');
+      if (
+        lockedConnections?.locked &&
+        Object.hasOwn(submitted, 'agentConnections') &&
+        isDeepStrictEqual(
+          submitted.agentConnections,
+          projectPublicAppConfig({ agentConnections: lockedConnections.value })
+            .agentConnections,
+        )
+      ) {
+        delete submitted.agentConnections;
+      }
+      const managedCheck = withoutLockedNoOps(submitted, managed);
       if (managedCheck.refused) {
         logRefusal('managed_setting_locked');
         return managedSettingRefusal(c, managedCheck.refused);
@@ -1172,7 +1186,6 @@ export function createConfigRoutes(
       // tier write that is not itself a Home choice (see below).
       let recoveryPending: TelemetryConsentRecoveryPendingError | undefined;
       const update = async (beginMutation: () => void) => {
-        beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
           const engineSettings = accepted.agentConnections;
           // Resolve configured names against the settings this write replaces.
@@ -1190,6 +1203,27 @@ export function createConfigRoutes(
                   ),
                 }
               : accepted;
+          if (
+            Object.hasOwn(updates, 'agentConnections') &&
+            !maySignInEngines(c)
+          ) {
+            const before = current.agentConnections ?? {};
+            const after = (updates.agentConnections ?? {}) as NonNullable<
+              AppConfig['agentConnections']
+            >;
+            const ids = new Set([
+              ...Object.keys(before),
+              ...Object.keys(after),
+            ]);
+            for (const id of ids) {
+              if (
+                loginTargetSettings(before[id]?.config) !==
+                loginTargetSettings(after[id]?.config)
+              ) {
+                throw new Error('ENGINE_LOGIN_AUTHORITY_REQUIRED');
+              }
+            }
+          }
           if (Object.hasOwn(accepted, 'projectParallelWriterPolicies')) {
             const policies = accepted.projectParallelWriterPolicies;
             if (
@@ -1381,6 +1415,7 @@ export function createConfigRoutes(
               (mergeAppConfigUpdate(current, accepted)
                 .telemetryTier as PendingConsentTiers) ?? null,
             );
+          if (Object.keys(updates).length > 0) beginMutation();
           return updates;
         });
         // The preference is durable. A choice that carries receipts completes
@@ -1468,7 +1503,11 @@ export function createConfigRoutes(
       if (rebindsBuiltinEngine) {
         await rebindBuiltinAgents?.();
       }
-      if (!telemetryChoiceOnly && !allowanceChoiceOnly)
+      if (
+        Object.keys(accepted).length > 0 &&
+        !telemetryChoiceOnly &&
+        !allowanceChoiceOnly
+      )
         eventBus?.emit(SERVER_EVENTS.SYSTEM_STATUS_CHANGED, {
           source: 'config',
         });
@@ -1541,6 +1580,21 @@ export function createConfigRoutes(
       if (error instanceof Error && error.message === MANAGED_TELEMETRY_OFF) {
         logRefusal('managed_telemetry_off');
         return c.json(managedCapabilityRefusalBody('usage sharing'), 403);
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'ENGINE_LOGIN_AUTHORITY_REQUIRED'
+      ) {
+        logRefusal('engine_login_authority_required');
+        return c.json(
+          {
+            success: false,
+            error:
+              'Changing where an engine keeps its sign-in needs permission to sign engines in.',
+            persisted: false,
+          },
+          403,
+        );
       }
       if (error instanceof ManagedSettingLockedError) {
         logRefusal('managed_setting_locked');

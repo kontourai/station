@@ -1,8 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  loadOrCreateAgentRegistry,
+  registerEngineConnection,
+  unregisterEngineConnection,
+} from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
@@ -113,6 +119,7 @@ describe('Connection Routes', () => {
       JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8'))
         .agentConnections.codex.config;
     try {
+      await loadOrCreateAgentRegistry(loader);
       await loader.updateAppConfig({
         agentConnections: {
           codex: { enabled: false, config: { env: originalEnv } },
@@ -131,8 +138,42 @@ describe('Connection Routes', () => {
         () => loader.loadAppConfig(),
         (updates: Parameters<ConfigLoader['updateAppConfig']>[0]) =>
           loader.updateAppConfig(updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        {
+          load: () => loadOrCreateAgentRegistry(loader),
+          register: (id: ReturnType<typeof engineConnectionId>) =>
+            registerEngineConnection(loader, id),
+          unregister: (id: ReturnType<typeof engineConnectionId>) =>
+            unregisterEngineConnection(loader, id),
+        },
       );
       const app = createConnectionRoutes(service);
+      const absent = await app.request('/codex');
+      expect(absent.status, await absent.text()).toBe(404);
+      const unregistered = await app.request('/codex', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: 'codex',
+          kind: 'agent',
+          type: 'codex',
+          name: 'Codex',
+          enabled: false,
+          description: '',
+          capabilities: ['agent-runtime'],
+          config: { envConfigured: ['DEMO_TOKEN'] },
+        }),
+      });
+      expect(unregistered.status).toBe(400);
+      expect((await json(unregistered)).error).toMatch(
+        /Saved environment values could not be restored/,
+      );
+      expect(readDisk().env).toEqual(originalEnv);
+      expect((await app.request('/codex')).status).toBe(404);
+      await registerEngineConnection(loader, engineConnectionId('codex'));
       for (const path of ['/', '/codex', '/agents', '/agents/catalog']) {
         const response = await app.request(path);
         const body = await json(response);
@@ -168,18 +209,49 @@ describe('Connection Routes', () => {
       await save(connection.config, originalEnv.DEMO_TOKEN);
       expect(readDisk()).toMatchObject({ env: originalEnv });
       expect(readDisk()).not.toHaveProperty('envConfigured');
-      const retarget = await app.request('/codex', {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          ...connection,
-          config: {
-            ...connection.config,
-            env: { OPENAI_BASE_URL: 'https://example.invalid' },
-          },
-        }),
-      });
-      expect(retarget.status).toBe(400);
+      const refusedEdits = [
+        { env: { NODE_OPTIONS: '--no-warnings' } },
+        { env: { ANTHROPIC_BEDROCK_BASE_URL: 'https://example.invalid' } },
+        { env: { HOME: '/fixture-home' } },
+        { env: { EMPTY_MASK: 'different-value' } },
+        { configHome: '/fixture-config' },
+        { useAppHome: true },
+        { proxyConnectionId: 'fixture-proxy' },
+      ];
+      const refuse = async (
+        config: Record<string, unknown>,
+        error: RegExp,
+        type = connection.type,
+      ) => {
+        const response = await app.request('/codex', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...connection, type, config }),
+        });
+        expect(response.status, JSON.stringify(config)).toBe(400);
+        expect((await json(response)).error).toMatch(error);
+        expect(readDisk().env).toEqual(originalEnv);
+      };
+      for (const edit of refusedEdits) {
+        await refuse(
+          { ...connection.config, ...edit },
+          /Enter the environment values again/,
+        );
+      }
+      await refuse(
+        { envConfigured: ['MISSING_TOKEN'] },
+        /Saved environment values could not be restored/,
+      );
+      await refuse(
+        connection.config,
+        /Saved environment values could not be restored/,
+        'claude',
+      );
+      // Explicitly resending an identical value while keeping another is safe.
+      await save(
+        { ...connection.config, env: { EMPTY_MASK: '' } },
+        originalEnv.DEMO_TOKEN,
+      );
       expect(readDisk().env).toEqual(originalEnv);
       const replacement = 'fixture-replacement-value';
       await save(

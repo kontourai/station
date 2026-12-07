@@ -1425,7 +1425,12 @@ export function createACPRoutes(
             const id = param(c, 'id');
             // The settings it keeps beside its record travel in `config`;
             // everything else is the record's own.
-            const { config: settingsConfig, ...body } = getBody(c);
+            const {
+              config: settingsConfig,
+              args: requestedArgs,
+              argsClearRequested,
+              ...body
+            } = getBody(c);
             const config = await ctx.configLoader.loadACPConfig();
             const idx = config.connections.findIndex((conn) => conn.id === id);
             if (idx === -1)
@@ -1440,9 +1445,13 @@ export function createACPRoutes(
             const previous = stored.args
               ? { ...stored, args: normalizeACPArgs(stored.args) }
               : stored;
-            const updates = Array.isArray(body.args)
-              ? { ...body, args: normalizeACPArgs(body.args) }
-              : body;
+            const args = normalizeACPArgs(requestedArgs ?? []);
+            const updates = {
+              ...body,
+              ...(args.length > 0 || argsClearRequested === true
+                ? { args }
+                : {}),
+            };
             const launchTargetChanged = changesAny(updates, previous, [
               'command',
               'cwd',

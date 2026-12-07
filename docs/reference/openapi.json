@@ -58,6 +58,9 @@
           "400": {
             "description": "Validation or request error"
           },
+          "403": {
+            "description": "The setting is locked by managed policy or the caller lacks engine sign-in authority."
+          },
           "500": {
             "description": "Server error"
           }

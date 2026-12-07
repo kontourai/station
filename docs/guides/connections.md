@@ -1598,9 +1598,12 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   [`claudeArtifactsEnabled`](../reference/config.md#optional-fields) setting,
   which overrides a value set here.
   Connection and Settings reads report the saved names in `envConfigured`.
-  A save retains the names still listed there, replaces a value supplied in
-  `env`, and removes a variable omitted from both. When moving to a different
-  proxy or config home, supply the values you want the new target to use.
+  A save retains the names still listed there and removes a variable omitted
+  from both fields. While using any saved value, you can keep unchanged entries
+  or remove entries. To add or change any entry, change engine type, or change
+  the proxy, configuration home, effective app-home selection, or a sign-in
+  home selector in the environment, re-enter every value you want to keep. Changing the sign-in namespace also
+  requires engine sign-in permission.
 - `configHome` — an explicit engine config home (`~` allowed), applied as
   `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex). It wins over the
   station-managed app-home opt-in (`useAppHome`); a selected credential

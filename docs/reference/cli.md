@@ -2655,6 +2655,10 @@ station acp connections delete <id> [--api-base=<url>]
 station acp connections reconnect <id> [--api-base=<url>]
 ```
 
+For `connections update`, omit `args` or send an empty array to retain saved
+launch arguments. Send a nonempty array to replace them or include
+`"argsClearRequested": true` in the JSON to clear them.
+
 `commands`/`command-options` read the ACP provider's slash-command list via
 `GET /api/orchestration/providers/acp/commands` — a provider-keyed route
 (one ACP adapter aggregates every ACP connection), not a per-agent-slug

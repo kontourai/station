@@ -772,7 +772,17 @@ describe('configGet', () => {
     const configPath = join(tempHome, 'config', 'app.json');
     const stored = JSON.stringify({
       agentConnections: {
-        codex: { config: { env: { ENGINE_TOKEN: 'saved-fixture-value' } } },
+        codex: {
+          config: {
+            env: {
+              ENGINE_TOKEN: 'saved-fixture-value',
+              TMPDIR: 'ignored-tmp-override',
+              STATION_INTERNAL_API_TOKEN: 'ignored-internal-variable',
+              INVALID_VALUE: 'ignored\u0000value',
+              'invalid-name': 'ignored-invalid-name',
+            },
+          },
+        },
       },
     });
     writeFileSync(configPath, stored);

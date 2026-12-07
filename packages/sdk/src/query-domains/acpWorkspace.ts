@@ -384,9 +384,14 @@ export async function createACPConnection(data: {
   return result.data;
 }
 
+type ACPConnectionUpdates = Record<string, unknown> & {
+  /** Explicitly clears saved launch arguments. Omitted or empty args keep them. */
+  argsClearRequested?: boolean;
+};
+
 export async function updateACPConnection(
   id: string,
-  updates: Record<string, unknown>,
+  updates: ACPConnectionUpdates,
 ) {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(
@@ -905,14 +910,14 @@ export function useInstallACPConnectionRegistryEntryMutation(
 export function useUpdateACPConnectionMutation(
   options?: MutationOptions<
     ACPConnectionInfo | undefined,
-    { id: string; updates: Record<string, unknown> }
+    { id: string; updates: ACPConnectionUpdates }
   >,
 ) {
   const queryClient = useQueryClient();
   return useMutation<
     ACPConnectionInfo | undefined,
     Error,
-    { id: string; updates: Record<string, unknown> }
+    { id: string; updates: ACPConnectionUpdates }
   >({
     mutationFn: async ({ id, updates }) => updateACPConnection(id, updates),
     onSuccess: (data, variables) => {

@@ -480,10 +480,28 @@ describe('ACP Routes', () => {
       let saved = (await configLoader.loadACPConfig()).connections[0];
       expect(saved).toMatchObject({ name: 'Renamed', args });
       expect(saved).not.toHaveProperty('argsConfigured');
-      expect(
-        (await write('/connections/fixture', 'PUT', { command: 'other-cli' }))
-          .status,
-      ).toBe(400);
+      const legacySave = await write('/connections/fixture', 'PUT', {
+        name: 'Legacy client rename',
+        args: [],
+      });
+      expect(legacySave.status).toBe(200);
+      assertProjection((await json(legacySave)).data);
+      expect((await configLoader.loadACPConfig()).connections[0]).toMatchObject(
+        {
+          name: 'Legacy client rename',
+          args,
+        },
+      );
+      for (const update of [
+        { command: 'other-cli' },
+        { command: 'other-cli', args: [] },
+      ]) {
+        const response = await write('/connections/fixture', 'PUT', update);
+        expect(response.status).toBe(400);
+        expect((await json(response)).error).toMatch(
+          /Enter or clear the saved arguments/,
+        );
+      }
       const replace = await write('/connections/fixture', 'PUT', {
         command: 'other-cli',
         args: ['--replacement'],
@@ -495,12 +513,14 @@ describe('ACP Routes', () => {
         command: 'other-cli',
         args: ['--replacement'],
       });
-      const clear = await write('/connections/fixture', 'PUT', { args: [] });
+      const clear = await write('/connections/fixture', 'PUT', {
+        argsClearRequested: true,
+      });
       expect(clear.status).toBe(200);
       expect((await json(clear)).data).not.toHaveProperty('argsConfigured');
-      expect((await configLoader.loadACPConfig()).connections[0].args).toEqual(
-        [],
-      );
+      saved = (await configLoader.loadACPConfig()).connections[0];
+      expect(saved.args).toEqual([]);
+      expect(saved).not.toHaveProperty('argsClearRequested');
 
       const pending = {
         id: 'pending',

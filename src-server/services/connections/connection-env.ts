@@ -1,16 +1,20 @@
 import {
   appHomeActive,
+  CONNECTION_ENV_MAX_ENTRIES,
   CONNECTION_ENV_NAME_PATTERN,
-  projectConnectionEnv as projectEnvWithNames,
+  CONNECTION_ENV_REFUSED_KEYS,
+  CONNECTION_ENV_VALUE_MAX_LENGTH,
   sanitizeConnectionConfigHome,
+  sanitizeConnectionEnvMap,
 } from '@kontourai/station-contracts/connection';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
-import { BOOT_INTERNAL_SECRET_ENV_KEYS } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
 
 export {
   appHomeActive,
+  projectConnectionEnv,
   sanitizeConnectionConfigHome,
+  sanitizeConnectionEnvMap,
 } from '@kontourai/station-contracts/connection';
 
 /**
@@ -26,64 +30,6 @@ export {
  * here again.
  */
 
-/**
- * Station always owns the engine spawn tmp dir (archive#1908: every engine
- * child must use the reaped engine-spawn directory). A configured TMPDIR
- * would be inert at both spawn seams regardless — the claude SDK env and
- * the codex `spawnCodexProcess` env both merge it last — so it is refused
- * up front rather than silently ignored. POSIX scoping: this invariant is
- * carried by `TMPDIR`; on Windows the spawn envs read `TEMP`/`TMP` via
- * `os.tmpdir()`, which stay ambient (never Station-owned) with or without
- * this refusal.
- */
-const CONNECTION_ENV_REFUSED_KEYS = new Set<string>([
-  ...BOOT_INTERNAL_SECRET_ENV_KEYS,
-  'TMPDIR',
-]);
-
-const CONNECTION_ENV_MAX_ENTRIES = 64;
-const CONNECTION_ENV_VALUE_MAX_LENGTH = 32 * 1024;
-
-/**
- * Sanitizes `AgentConnectionSettings.config.env` into a plain string map.
- * Follows the module family's drop-never-throw convention (see
- * `sanitizeProvideSkills` / `useAppHome`): anything malformed is dropped,
- * never inferred, never fatal. Empty-string values are KEPT — masking an
- * inherited variable (e.g. `ANTHROPIC_API_KEY: ""` beside an
- * `ANTHROPIC_AUTH_TOKEN` proxy login) is a legitimate configuration.
- */
-export function sanitizeConnectionEnvMap(
-  value: unknown,
-): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-  const sanitized: Record<string, string> = {};
-  for (const [rawKey, rawVal] of Object.entries(
-    value as Record<string, unknown>,
-  )) {
-    if (
-      !CONNECTION_ENV_NAME_PATTERN.test(rawKey) ||
-      CONNECTION_ENV_REFUSED_KEYS.has(rawKey)
-    ) {
-      continue;
-    }
-    if (typeof rawVal !== 'string') continue;
-    if (rawVal.length > CONNECTION_ENV_VALUE_MAX_LENGTH) continue;
-    if (rawVal.includes('\u0000')) continue;
-    if (Object.keys(sanitized).length >= CONNECTION_ENV_MAX_ENTRIES) break;
-    sanitized[rawKey] = rawVal;
-  }
-  return sanitized;
-}
-
-export function projectConnectionEnv(config: Record<string, unknown>) {
-  return projectEnvWithNames(
-    config,
-    Object.keys(sanitizeConnectionEnvMap(config.env)),
-  );
-}
-
 /** Keep saved values bound to the connection's launch target. */
 export function restoreConnectionEnv(
   incoming: Record<string, unknown>,
@@ -93,39 +39,36 @@ export function restoreConnectionEnv(
   const saved = sanitizeConnectionEnvMap(existing?.env);
   const names = new Set(Array.isArray(envConfigured) ? envConfigured : []);
   const replacements = sanitizeConnectionEnvMap(env);
-  const retained = Object.entries(saved).filter(
-    ([name]) => names.has(name) && !Object.hasOwn(replacements, name),
-  );
-  const next = sanitizeConnectionEnvMap({
-    ...replacements,
-    ...Object.fromEntries(retained),
-  });
+  const retained: [string, string][] = [];
+  for (const name of names) {
+    if (typeof name === 'string' && Object.hasOwn(replacements, name)) continue;
+    if (typeof name !== 'string' || !Object.hasOwn(saved, name)) {
+      throw new Error(
+        'Saved environment values could not be restored. Enter them again or remove their configured names.',
+      );
+    }
+    retained.push([name, saved[name]]);
+  }
+  const explicitEntries =
+    env && typeof env === 'object' && !Array.isArray(env)
+      ? Object.entries(env)
+      : [];
+  const next = { ...replacements, ...Object.fromEntries(retained) };
   const restored = Object.keys(next).length ? { ...config, env: next } : config;
   if (
     existing &&
     retained.length &&
     (loginTargetSettings(restored) !== loginTargetSettings(existing) ||
       proxyConnectionId(restored) !== proxyConnectionId(existing) ||
-      routeEnvironmentChanged(saved, next))
+      explicitEntries.some(
+        ([name, value]) => !Object.hasOwn(saved, name) || saved[name] !== value,
+      ))
   ) {
     throw new Error(
-      'Enter the environment values again when changing the launch target.',
+      'Enter the environment values again when adding or changing environment entries or changing the launch target.',
     );
   }
   return restored;
-}
-
-// These variables can route the engine or its requests to a different program or host.
-const ROUTE_ENV =
-  /^(?:PATH|ANTHROPIC_BASE_URL|OPENAI_BASE_URL|OPENAI_API_BASE|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i;
-
-function routeEnvironmentChanged(
-  previous: Record<string, string>,
-  next: Record<string, string>,
-): boolean {
-  return [...Object.keys(previous), ...Object.keys(next)].some(
-    (name) => ROUTE_ENV.test(name) && previous[name] !== next[name],
-  );
 }
 
 function proxyConnectionId(config: Record<string, unknown>): string {

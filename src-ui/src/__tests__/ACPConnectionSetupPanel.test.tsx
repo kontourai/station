@@ -1315,6 +1315,33 @@ describe('ACPConnectionSetupPanel', () => {
     await waitFor(() =>
       expect(onUpdate).toHaveBeenCalledWith(
         failedFirstAddResponse.id,
+        expect.objectContaining({ args: null }),
+      ),
+    );
+  });
+
+  test('typing and erasing ACP arguments does not request clearing saved arguments', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(failedFirstAddResponse);
+    render(
+      <ACPConnectionSetupPanel
+        connections={[]}
+        editConnection={{ ...failedFirstAddResponse, argsConfigured: true }}
+        onAdd={vi.fn()}
+        onUpdate={onUpdate}
+        onDone={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+    const input = screen.getByLabelText('Arguments');
+    fireEvent.change(input, { target: { value: '--temporary' } });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(
+      screen.getByRole('button', { name: 'Clear saved arguments' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
+    await waitFor(() =>
+      expect(onUpdate).toHaveBeenCalledWith(
+        failedFirstAddResponse.id,
         expect.objectContaining({ args: '' }),
       ),
     );

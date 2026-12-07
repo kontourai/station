@@ -5,25 +5,45 @@ export type ConnectionKind = 'model' | 'agent';
 
 export const CONNECTION_ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** Boot secrets stay in Station, and Station owns the engine spawn directory. */
+export const CONNECTION_ENV_REFUSED_KEYS: ReadonlySet<string> = new Set([
+  'STATION_INTERNAL_API_TOKEN',
+  'STATION_UI_BOOTSTRAP_TOKEN',
+  'TMPDIR',
+]);
+export const CONNECTION_ENV_MAX_ENTRIES = 64;
+export const CONNECTION_ENV_VALUE_MAX_LENGTH = 32 * 1024;
+
+/** Keep valid string values, including empty strings that mask inherited values. */
+export function sanitizeConnectionEnvMap(
+  value: unknown,
+): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const sanitized: Record<string, string> = {};
+  for (const [name, entry] of Object.entries(value)) {
+    if (
+      !CONNECTION_ENV_NAME_PATTERN.test(name) ||
+      CONNECTION_ENV_REFUSED_KEYS.has(name) ||
+      typeof entry !== 'string' ||
+      entry.length > CONNECTION_ENV_VALUE_MAX_LENGTH ||
+      entry.includes('\u0000')
+    ) {
+      continue;
+    }
+    if (Object.keys(sanitized).length >= CONNECTION_ENV_MAX_ENTRIES) break;
+    sanitized[name] = entry;
+  }
+  return sanitized;
+}
+
 export function projectConnectionEnv(
   config: Record<string, unknown>,
-  configuredNames = connectionEnvNames(config.env),
 ): Record<string, unknown> & { envConfigured?: string[] } {
-  const { env: _env, envConfigured: _configured, ...publicConfig } = config;
+  const { env, envConfigured: _configured, ...publicConfig } = config;
+  const configuredNames = Object.keys(sanitizeConnectionEnvMap(env));
   return configuredNames.length
     ? { ...publicConfig, envConfigured: configuredNames }
     : publicConfig;
-}
-
-function connectionEnvNames(env: unknown): string[] {
-  return isRecord(env)
-    ? Object.entries(env)
-        .filter(
-          ([name, value]) =>
-            CONNECTION_ENV_NAME_PATTERN.test(name) && typeof value === 'string',
-        )
-        .map(([name]) => name)
-    : [];
 }
 
 export function projectAgentConnectionEnvironments(settings: unknown): unknown {
