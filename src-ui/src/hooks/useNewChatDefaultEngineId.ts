@@ -1,9 +1,10 @@
-import { useAgents } from '../contexts/AgentsContext';
+import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import { useConfig } from '../contexts/ConfigContext';
-import type { AgentSummary } from '../types';
 
 export function chatEngineConnectionId(
-  agent: Pick<AgentSummary, 'engineId' | 'execution'> | undefined,
+  agent:
+    | (Pick<AgentData, 'execution'> & { engineId?: AgentData['engineId'] })
+    | undefined,
 ): string | undefined {
   return (
     agent?.execution?.agentConnectionId ??
