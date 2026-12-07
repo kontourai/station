@@ -5,8 +5,13 @@ import {
   useEffect,
   useState,
 } from 'react';
+import { BrainGlyph, PlugGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import type { ToolCallBatchProps } from './ToolCallBatch';
+import {
+  isToolCallActive,
+  isToolCallAwaitingApproval,
+} from './tool-call-labels';
 import type { ToolCallLike, ToolCallRun } from './tool-call-runs';
 
 type AnyToolCallBatch = ComponentType<ToolCallBatchProps<ToolCallLike>>;
@@ -55,23 +60,112 @@ export function preloadToolCallBatch(): Promise<unknown> {
   return loadToolCallBatch();
 }
 
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** The run's parts in reading order, each drawn by its caller's renderer. */
+function runRows<P extends ToolCallLike>(
+  run: ToolCallRun<P>,
+  renderCall: (part: P, index: number, expanded?: boolean) => ReactNode,
+  renderInterlude: ((part: P, index: number) => ReactNode) | undefined,
+): ReactNode[] {
+  return [
+    ...run.calls.map(({ part, index }) => ({
+      index,
+      node: renderCall(part, index),
+    })),
+    ...(run.interludes ?? []).map(({ part, index }) => ({
+      index,
+      node: renderInterlude?.(part, index) ?? null,
+    })),
+  ]
+    .sort((a, b) => a.index - b.index)
+    .map((row) => row.node);
+}
+
+/**
+ * The run as ONE line while the batch chunk is loading or could not load.
+ *
+ * It used to be every call and reasoning step as its own row, so a turn whose
+ * chunk never arrived (a stale or failed import) read as a long uncondensed
+ * list instead of the one-line summary the batch draws. Same anatomy and
+ * classes as the batch's summary row; the counts need nothing from the chunk.
+ * A call waiting on a grant stays drawn below it so its Allow/Deny is never
+ * hidden, and opening the line shows the rows (and retries a failed load).
+ */
+function CondensedRun<P extends ToolCallLike>({
+  run,
+  renderCall,
+  renderInterlude,
+  open,
+  onToggle,
+}: {
+  run: ToolCallRun<P>;
+  renderCall: (part: P, index: number, expanded?: boolean) => ReactNode;
+  renderInterlude?: (part: P, index: number) => ReactNode;
+  /** Held by the boundary: a retry remounts this row. */
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const reasoning = (run.interludes ?? []).filter(
+    ({ part }) => part.type === 'reasoning',
+  ).length;
+  const active = run.calls.some(({ part }) => isToolCallActive(part));
+  const label = [
+    plural(run.calls.length, 'tool call', 'tool calls'),
+    ...(reasoning > 0
+      ? [plural(reasoning, 'reasoning step', 'reasoning steps')]
+      : []),
+  ].join(' · ');
+  const Glyph = reasoning > 0 ? BrainGlyph : PlugGlyph;
+  return (
+    <div className="tool-call-batch" data-condensed-run="true">
+      <button
+        type="button"
+        className="tool-call-batch__summary"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="tool-call__glyph" aria-hidden="true">
+          <Glyph />
+        </span>
+        <span className="tool-call-batch__label">
+          {active ? `Working · ${label}` : label}
+        </span>
+        <span className="tool-call-batch__chevron" aria-hidden="true">
+          ›
+        </span>
+      </button>
+      {open
+        ? runRows(run, renderCall, renderInterlude)
+        : run.calls
+            .filter(({ part }) => isToolCallAwaitingApproval(part))
+            .map(({ part, index }) => (
+              <div
+                key={part.toolCallId ?? `awaiting:${index}`}
+                className="tool-call-batch__pending-grant"
+              >
+                {renderCall(part, index, true)}
+              </div>
+            ))}
+    </div>
+  );
+}
+
 /**
  * Shared retry-capable mount for the generic ToolCallBatch chunk. Keeping the
  * one generic cast here preserves both message renderers' exact part types and
  * prevents either eager caller from rebuilding its own lazy/import boundary.
+ * Until the chunk loads, and if it cannot, the run is {@link CondensedRun}.
  */
 export function ToolCallBatchBoundary<P extends ToolCallLike>({
   run,
   renderCall,
   renderInterlude,
-  pending,
 }: {
   run: ToolCallRun<P>;
   renderCall: (part: P, index: number, expanded?: boolean) => ReactNode;
   renderInterlude?: (part: P, index: number) => ReactNode;
-  /** Inline rows shown until the batch chunk first loads — without this the
-   * 2nd consecutive call flashes an empty gap (`pending={null}`). */
-  pending: ReactNode;
 }) {
   // Read once per mount: a boundary that mounted before the chunk loaded
   // keeps its lazy path, so it is not unmounted and remounted (losing an open
@@ -80,21 +174,33 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
     () =>
       loadedToolCallBatch as ComponentType<ToolCallBatchProps<P>> | undefined,
   );
+  const [open, setOpen] = useState(false);
   if (loaded)
     return createElement(loaded, { run, renderCall, renderInterlude });
   const load = loadToolCallBatch as unknown as () => Promise<{
     default: ComponentType<ToolCallBatchProps<P>>;
   }>;
+  const condensed = (onRetry?: () => void) => (
+    <CondensedRun
+      run={run}
+      renderCall={renderCall}
+      renderInterlude={renderInterlude}
+      open={open}
+      onToggle={() => {
+        setOpen((current) => !current);
+        onRetry?.();
+      }}
+    />
+  );
 
   return (
     <LazyBoundary
       load={load}
       componentProps={{ run, renderCall, renderInterlude }}
-      pending={pending}
-      // A chunk that cannot load leaves the run as its standalone rows —
-      // every call, and any Allow/Deny, stays on screen — rather than
-      // replacing the calls with an error.
-      unavailable={() => pending}
+      pending={condensed()}
+      // A chunk that cannot load keeps the run on one line; opening it shows
+      // every call and retries the import.
+      unavailable={(retry) => condensed(retry)}
     />
   );
 }
