@@ -512,6 +512,29 @@ describe('a reason is readable in full on every surface', () => {
 });
 
 describe('the chip line exists only when a chip does', () => {
+  it('a finished row another agent messaged names the sender until it is read', () => {
+    const base = rowFor();
+    const fromAgent = (unread: boolean): Row => ({
+      ...base,
+      item: {
+        ...base.item,
+        lifecycleLabel: 'Completed',
+        receivedAgentMessage: 'From Codex',
+        unread,
+      },
+    });
+    const { unmount } = renderRow(fromAgent(true));
+    expect(
+      [...document.querySelectorAll('.inbox-row__chip')].map((chip) => [
+        chip.getAttribute('data-chip'),
+        chip.textContent?.trim(),
+      ]),
+    ).toEqual([['agent-message', 'From Codex']]);
+    unmount();
+    renderRow(fromAgent(false));
+    expect(screen.queryByTestId('inbox-row-chips')).toBeNull();
+  });
+
   it('renders no chip line for a row with no chip facts', () => {
     renderRow(rowFor());
     expect(screen.queryByTestId('inbox-row-chips')).toBeNull();
