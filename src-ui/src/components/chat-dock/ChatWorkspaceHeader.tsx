@@ -59,6 +59,7 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'open-chats': InboxGlyph,
   'panel-files': DiffGlyph,
   'browse-turns': TimeGlyph,
+  'event-replay': TimeGlyph,
   'turn-into-task': BoardGlyph,
   'panel-context': TargetGlyph,
   'chat-settings': SettingsGlyph,
@@ -145,6 +146,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const show: OverflowAction[] = [];
   const layout: OverflowAction[] = [];
   const settings: OverflowAction[] = [];
+  const developer: OverflowAction[] = [];
   for (const action of actions) {
     if (
       [
@@ -164,7 +166,11 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       continue;
     const Glyph = glyphs[action.key] ?? InfoGlyph;
     const row = { ...action, glyph: <Glyph /> };
-    if (['panel-context', 'tool-details', 'reasoning'].includes(action.key)) {
+    if (action.key === 'event-replay') {
+      developer.push(row);
+    } else if (
+      ['panel-context', 'tool-details', 'reasoning'].includes(action.key)
+    ) {
       show.push({ ...row, toggle: true });
     } else if (['chat-settings', 'close-chat'].includes(action.key)) {
       settings.push(row);
@@ -208,6 +214,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     ['Show', show],
     ['Layout', layout],
     [undefined, settings],
+    ['Developer', developer],
   ] as const) {
     if (group.length === 0) continue;
     rows.push(

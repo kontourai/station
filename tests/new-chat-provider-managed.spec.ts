@@ -688,6 +688,30 @@ test('new chat preserves context, search, keyboard, pointer, and close interacti
   await expect(page.locator('.new-chat-modal')).toHaveCount(0);
 });
 
+test('a project dock seeds New chat on direct load and after Back', async ({
+  page,
+}) => {
+  await seedRoutes(page);
+  await page.goto('/projects/my-project?dock=open');
+  await openNewChatForViewport(page);
+  const projectChip = startComposer(page).getByRole('button', {
+    name: /^Project: /,
+  });
+  await expect(projectChip).toHaveAccessibleName('Project: My Project');
+  await chooseProject(page, /^No project/);
+  await expect(projectChip).toHaveAccessibleName('Project: No project');
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .press('Escape');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  await page.goto('/?dock=open');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/projects\/my-project/);
+  await openNewChatForViewport(page);
+  await expect(projectChip).toHaveAccessibleName('Project: My Project');
+});
+
 test('new chat selected and hovered rows meet contrast in light and dark themes', async ({
   page,
 }) => {

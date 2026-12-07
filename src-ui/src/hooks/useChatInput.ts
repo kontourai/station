@@ -480,10 +480,11 @@ export function useChatInput({
     !continuationOverrideUnsupported &&
     engineModelSelection.state !== 'unsupported' &&
     (!requiresObservedModelCatalog || hasObservedModelCatalog) &&
-    ((hasSelectableStationModel && stationModels) ||
-      availableModels.length === 0 ||
-      support.model_selection ||
-      runtimeHasSessionOptions);
+    (stationModels
+      ? hasSelectableStationModel
+      : availableModels.length === 0 ||
+        support.model_selection ||
+        runtimeHasSessionOptions);
 
   const flushDraft = useCallback(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);

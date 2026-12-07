@@ -55,6 +55,8 @@ vi.mock('../contexts/ActiveChatsContext', async () => {
     useActiveChatActions: () => ({
       updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
       clearInput: activeChatsStore.clearInput.bind(activeChatsStore),
+      addEphemeralMessage:
+        activeChatsStore.addEphemeralMessage.bind(activeChatsStore),
     }),
     useActiveChatSelector: (
       sessionId: string,
@@ -259,6 +261,9 @@ describe('useChatInput engine capability model gate', () => {
     const { result } = renderChatInput({
       runtimeConnection: null,
       bindingStatus,
+      availableModels: [
+        { id: 'llama3.2', name: 'Llama 3.2', providerId: 'ollama-local' },
+      ],
     });
     expect(result.current.modelSelectionReason).toBeUndefined();
     expect(result.current.canModelSelect).toBe(true);

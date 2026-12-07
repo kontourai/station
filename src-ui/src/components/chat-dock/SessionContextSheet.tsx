@@ -1,4 +1,6 @@
 import type { RefObject } from 'react';
+import type { StationConnection } from '../../connections/station-connection';
+import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -18,10 +20,12 @@ export function SessionContextSheet({
   anchorRef,
   returnFocusTarget,
   onClose,
+  runningWork,
   ...props
 }: SessionContextCardProps & {
   anchorRef: RefObject<HTMLElement | null>;
   returnFocusTarget?: HTMLElement | null;
+  runningWork?: { sessionId: string; station?: StationConnection };
   onClose: () => void;
 }) {
   return (
@@ -43,6 +47,18 @@ export function SessionContextSheet({
       <div className="session-context-card session-context-card--sheet">
         <SessionContextRows
           {...props}
+          details={
+            props.details && {
+              ...props.details,
+              runningWork: runningWork && (
+                <AgentsWorkspacePane
+                  station={runningWork.station}
+                  runningFor={runningWork.sessionId}
+                  onNavigate={onClose}
+                />
+              ),
+            }
+          }
           inventoryTrigger={returnFocusTarget}
           wrap={(action) => {
             onClose();

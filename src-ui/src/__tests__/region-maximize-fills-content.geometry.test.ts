@@ -35,7 +35,7 @@ function frame({
   bottom: string;
   side: 'left' | 'right';
 }): string {
-  return `<div class="app app--with-sidebar" style="height:900px">
+  return `<div class="app app--with-sidebar" data-chat-workspace style="height:900px">
     <div class="app__main" style="height:900px">
       <header class="app-toolbar" style="height:48px">Toolbar</header>
       <main class="main-content"><div class="content-view">Page</div></main>

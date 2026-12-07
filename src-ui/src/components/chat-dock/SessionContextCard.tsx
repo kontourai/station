@@ -76,6 +76,7 @@ export interface SessionContextCardProps {
     approvals?: string;
     startedAt?: string;
     usage?: ReactNode;
+    runningWork?: ReactNode;
   };
 }
 
@@ -361,6 +362,7 @@ export function SessionContextRows({
             ) : null}
           </Row>
         ) : null}
+        {details?.runningWork && <li>{details.runningWork}</li>}
         {origin ? (
           <Row label="From">
             <span className="session-context-card__primary">{origin}</span>

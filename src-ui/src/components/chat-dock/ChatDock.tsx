@@ -1,3 +1,4 @@
+import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
 import {
@@ -4102,6 +4103,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         (action.group === 'copy' || action.group === 'about')
       ) && !(sessionContextCardShown && action.key === 'background-tasks'),
   );
+  const previewStatus =
+    activeSession?.status === 'sending' || activeSession?.turnInFlight
+      ? { word: 'Running', text: 'Running', tone: 'active' as const }
+      : sessionContextStatus;
   const previewActions: DockMoreAction[] = [
     ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
     ...(!isMobile
@@ -4135,6 +4140,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ]
       : []),
   ];
+  if (
+    chatWorkspace &&
+    previewFlags.has(DEVELOPER_TOOLS_FLAG) &&
+    hostConversation &&
+    activeSession &&
+    !activeSession.replay &&
+    !showNewChatModal &&
+    !showOpeningIdentity
+  ) {
+    previewActions.push({
+      key: 'event-replay',
+      label: 'Event replay',
+      onSelect: handleReplayConversation,
+    });
+  }
   if (
     hostConversation &&
     conversationCanMutate &&
@@ -4846,7 +4866,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     details={
                       sessionContextAvailable && !showOpeningIdentity
                         ? {
-                            status: sessionContextStatus,
+                            status: previewStatus,
                             open: isSessionContextSheetOpen,
                             trigger: sessionContextChipRef,
                             onOpen: openChatDetails,
@@ -5982,6 +6002,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   load={loadSessionContextSheet}
                   componentProps={{
                     ...sessionContextCardProps,
+                    status: chatWorkspace
+                      ? previewStatus
+                      : sessionContextCardProps.status,
+                    runningWork:
+                      chatWorkspace &&
+                      activeSessionId &&
+                      backgroundTasksRunningCount > 0
+                        ? {
+                            sessionId: activeSessionId,
+                            station: conversationConnection ?? undefined,
+                          }
+                        : undefined,
                     details:
                       chatWorkspace && activeSession
                         ? {
@@ -6162,7 +6194,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 showToolDetails,
                 autoHideEnabled,
                 onReplayConversation:
-                  activeSession?.replay || !hostConversation
+                  chatWorkspace || activeSession?.replay || !hostConversation
                     ? undefined
                     : handleReplayConversation,
                 replayCaptureSource:

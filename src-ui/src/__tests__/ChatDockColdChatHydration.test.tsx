@@ -135,6 +135,11 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
   useOpenConversation: () => openConversationAction,
 }));
 
+vi.mock('../hooks/useOutboundQueueSnapshot', () => {
+  const snapshot = { status: 'ready', turns: [] };
+  return { useOutboundQueueSnapshot: () => snapshot };
+});
+
 vi.mock('../hooks/useActiveProject', () => ({
   useActiveProject: () => ({ projectSlug: undefined }),
 }));

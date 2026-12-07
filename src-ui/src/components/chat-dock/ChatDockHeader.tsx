@@ -2,7 +2,10 @@ import type React from 'react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
-import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import {
+  useShortcutDisplay,
+  useShortcutDisplayLookup,
+} from '../../hooks/useKeyboardShortcut';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
@@ -188,6 +191,7 @@ export function ChatDockHeader({
   const slots = useRegionChromeSlots();
   const newChatShortcut = useShortcutDisplay('dock.newChat');
   const openChatShortcut = useShortcutDisplay('dock.openConversation');
+  const shortcutDisplay = useShortcutDisplayLookup();
   const activeSessions = (chatControls?.sessions ?? []).filter((s) =>
     isSessionWorkActive(s),
   );
@@ -208,18 +212,26 @@ export function ChatDockHeader({
   const dockMoreActions: DockMoreAction[] = groupDockMoreActions(
     [
       ...(legacy
-        ? activeSessions.map((session) => ({
-            key: `working-${session.id}`,
-            group: 'switch' as const,
-            label: session.title,
-            glyph: (
-              <span className="chat-dock__working-glyph" aria-hidden="true" />
-            ),
-            onSelect: (trigger: HTMLElement) => {
-              trigger.focus();
-              legacy.onFocusChat(session.id);
-            },
-          }))
+        ? activeSessions.map((session) => {
+            const index = chatControls?.sessions.indexOf(session) ?? -1;
+            const shortcut =
+              index >= 0 && index < 9
+                ? shortcutDisplay(`dock.session${index + 1}`)
+                : '';
+            return {
+              shortcut: shortcut || undefined,
+              key: `working-${session.id}`,
+              group: 'switch' as const,
+              label: session.title,
+              glyph: (
+                <span className="chat-dock__working-glyph" aria-hidden="true" />
+              ),
+              onSelect: (trigger: HTMLElement) => {
+                trigger.focus();
+                legacy.onFocusChat(session.id);
+              },
+            };
+          })
         : []),
       ...(legacy && workspaceControls
         ? [
