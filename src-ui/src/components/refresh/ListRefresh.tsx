@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
-import { isOnline, useOnline } from '../../hooks/useOnline';
+import { isOnline } from '../../hooks/useOnline';
 import { triggerHaptic } from '../../platform/native/haptics';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { RefreshGlyph } from '../icons/Glyph';
@@ -113,22 +113,31 @@ export type ListRefresh = ReturnType<typeof useListRefresh>;
 
 /**
  * What a list's refresh is doing, in the section header beside its refresh
- * control. It sits in the flow, never over rows: a floating pill hid the first
- * row of the list it was reporting on. Render it inside the header, or at the
- * head of the list when the section has no header of its own.
+ * control: "Refreshing …" while it runs and "Updated" once it lands. It sits in
+ * the flow, never over rows: a floating pill hid the first row of the list it
+ * was reporting on. Render it inside the header, or at the head of the list
+ * when the section has no header of its own.
+ *
+ * It never says a failure. A refresh that failed or an offline list is said
+ * once, in the list: the held-rows note (`HeldReadNote`), or `ReadFailure`
+ * when nothing is held.
+ *
+ * `compact` is for a toolbar with no room for words (the dock's): the glyph
+ * alone, with the words kept for screen readers and the tooltip.
  */
 export function ListRefreshStatus({
   phase = 'idle',
   updating = false,
   activity,
+  compact = false,
 }: {
   phase?: RefreshPhase;
   updating?: boolean;
   activity: string;
+  compact?: boolean;
 }) {
   const [showBackground, setShowBackground] = useState(false);
   useEffect(trackPageVisibilityForStatusMotion, []);
-  const online = useOnline();
   useEffect(() => {
     if (!updating) {
       setShowBackground(false);
@@ -142,26 +151,22 @@ export function ListRefreshStatus({
   }, [updating]);
 
   const state =
-    !online && (phase === 'refreshing' || phase === 'failed')
-      ? 'offline'
+    phase === 'refreshing' || phase === 'done'
+      ? phase
       : phase === 'idle' && updating && showBackground
         ? 'updating'
-        : phase;
+        : 'idle';
   const label = {
     idle: '',
     updating: activity,
     refreshing: activity,
     done: 'Updated',
-    failed: 'Couldn’t refresh',
-    offline: 'Waiting for connection',
   }[state];
   const glyphs: Record<typeof state, LiveStatusGlyphKind> = {
     idle: 'idle',
     updating: 'working',
     refreshing: 'working',
     done: 'done',
-    failed: 'attention',
-    offline: 'attention',
   };
 
   return (
@@ -170,10 +175,12 @@ export function ListRefreshStatus({
         <div
           className="list-refresh__pill"
           data-state={state}
+          data-compact={compact || undefined}
+          title={compact ? label : undefined}
           aria-hidden={state === 'updating' || undefined}
         >
           <LiveStatusGlyph kind={glyphs[state]} />
-          <span>{label}</span>
+          <span className={compact ? 'sr-only' : undefined}>{label}</span>
         </div>
       )}
     </div>

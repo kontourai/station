@@ -13,6 +13,14 @@
   display: none;
 }
 
+/* The header's "Chats" title is the page's name: it never gives ground to the
+   tools beside it, and never truncates. */
+.chat-dock__mobile-header:has(.chat-dock__mobile-inbox-tools)
+  .chat-dock__mobile-identity {
+  flex-shrink: 0;
+  min-inline-size: max-content;
+}
+
 .mobile-inbox__toolbar {
   display: flex;
   align-items: center;

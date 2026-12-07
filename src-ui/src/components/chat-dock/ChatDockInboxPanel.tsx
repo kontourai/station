@@ -195,6 +195,7 @@ function ChatDockInboxPanelImpl({
         {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
         {sync && (
           <ListRefreshStatus
+            compact
             activity="Refreshing chats…"
             phase={sync.refresh?.phase}
             updating={sync.updating && (hasAnyItems || !sync.pending)}

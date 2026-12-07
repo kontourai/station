@@ -29,14 +29,11 @@
   color: var(--st-success);
 }
 
-.list-refresh__pill[data-state="failed"],
-.list-refresh__pill[data-state="offline"] {
-  color: var(--st-warning-ink);
-}
-
-.list-refresh__pill[data-state="failed"] .live-status-glyph,
-.list-refresh__pill[data-state="offline"] .live-status-glyph {
-  color: var(--st-warning);
+/* A toolbar with no room for words: the glyph alone, at the small icon size.
+   The words stay in the DOM for screen readers and in the tooltip. */
+.list-refresh__pill[data-compact] .live-status-glyph {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
 }
 
 @keyframes list-refresh-pill-in {

@@ -312,7 +312,10 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     await page.getByRole('menuitem', { name: 'Refresh chats' }).click();
     await expectBrowser(pill).toHaveText('Refreshing chats…');
     await page.evaluate(() => Reflect.get(window, 'finishInboxRefresh')(false));
-    await expectBrowser(pill).toHaveText('Couldn’t refresh');
+    // The header never says a failure: the list does (its held note or
+    // failure row), so the status simply leaves.
+    await expectBrowser(pill).toHaveCount(0);
+    await expectBrowser(status).not.toContainText('Couldn’t refresh');
     await expectBrowser(row).toBeVisible();
     expect(await page.evaluate(() => Reflect.get(window, 'opens'))).toBe(0);
     expect(errors).toEqual([]);

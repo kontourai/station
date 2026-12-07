@@ -19,6 +19,7 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
+import { HeldReadNote } from '../state';
 import { renderHomeWorkRow } from './HomeWorkRow';
 
 type HomeViewModel = ReturnType<typeof useHomeViewModel>;
@@ -227,6 +228,16 @@ export function HomeContinueCard({
       </div>
       <div ref={listRef}>
         <ListRefreshPull surfaceRef={listRef} refresh={refresh}>
+          {/* Recent work is not drawn, so Continue carries the held note: the
+              header's status says no failure of its own. */}
+          {refresh && model.workHeld && (
+            <HeldReadNote
+              since={model.workHeld.since}
+              failed={model.workHeld.failed}
+              retrying={model.workUpdating}
+              onRefresh={model.retryWork}
+            />
+          )}
           <ul className="home-view__task-list home-view__continue-list">
             {renderHomeWorkRow({
               task: { ...primary, stableId: `continue:${primary.id}` },

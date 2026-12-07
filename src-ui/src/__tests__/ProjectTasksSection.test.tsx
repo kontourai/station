@@ -436,6 +436,12 @@ describe('ProjectTasksSection', () => {
       );
       expect(screen.queryByText(/last known/i)).toBeNull();
       expect(screen.queryByText("Couldn't load tasks")).toBeNull();
+      // One failure statement in the section, and none in its header.
+      expect(screen.getAllByText(/couldn.t refresh|^From /i)).toHaveLength(1);
+      const header = screen
+        .getByRole('heading', { level: 2, name: 'Tasks' })
+        .closest('.page-section__header') as HTMLElement;
+      expect(header.textContent).not.toMatch(/couldn.t refresh|from /i);
     });
 
     test('offline it reads Offline · from {time}, with no Refresh and no Retry', async () => {
@@ -448,6 +454,12 @@ describe('ProjectTasksSection', () => {
       );
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+      expect(screen.queryByText(/waiting for connection/i)).toBeNull();
+      const header = screen
+        .getByRole('heading', { level: 2, name: 'Tasks' })
+        .closest('.page-section__header') as HTMLElement;
+      expect(header.textContent).not.toMatch(/offline|waiting/i);
     });
 
     test('a healthy read carries no note', () => {
@@ -504,7 +516,12 @@ describe('ProjectTasksSection', () => {
       expect(refetchSessions).toHaveBeenCalledOnce();
       expect(refetchProviderItems).toHaveBeenCalledOnce();
     });
-    expect(await screen.findByText('Couldn’t refresh')).toBeTruthy();
+    // The header's status never says a failure: the list's held note does,
+    // from the read's own error (the refetch here is a double).
+    await waitFor(() =>
+      expect(document.querySelector('.list-refresh__pill')).toBeNull(),
+    );
+    expect(screen.queryByText('Couldn’t refresh')).toBeNull();
     expect(screen.getByRole('link', { name: /^Existing task/ })).toBe(row);
     expect(dispatchTask).not.toHaveBeenCalled();
   });
