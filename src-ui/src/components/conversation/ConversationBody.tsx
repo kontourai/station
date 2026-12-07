@@ -570,8 +570,9 @@ export function staleSendFailureIds(
  * dock hides the transcript that holds it. It is a queued send, not a failure,
  * so `latestSendFailureLine` never repeats it; its action (Discard) is what the
  * composer must keep reachable. Like a failure it is stale once a LATER message
- * was accepted; `queued` (the chat still waits on its retry) ends it too, since
- * the notice itself is left in the transcript after the retry settles.
+ * was accepted; `queued` (the chat still waits on its retry) ends it too. The
+ * outbox projection removes the notice itself once Station accepts the
+ * message, so it no longer outlives the retry in the transcript.
  */
 export function latestQueuedRetryNotice<
   Message extends {
