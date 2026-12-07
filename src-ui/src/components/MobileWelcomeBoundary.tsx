@@ -112,7 +112,7 @@ export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
         </p>
         <p className="mobile-welcome__footnote">
           You can also{' '}
-          <Button variant="link" onClick={() => setSampleOpen(true)}>
+          <Button variant="ghost" tone="link" onClick={() => setSampleOpen(true)}>
             look around a sample
           </Button>{' '}
           before connecting.
