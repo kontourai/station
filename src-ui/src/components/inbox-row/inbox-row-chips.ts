@@ -4,7 +4,10 @@ import {
   workClaimSubjectLabel,
 } from '@kontourai/station-contracts/work-claims';
 import { clockTime } from '../../utils/relativeTime';
-import type { HomeWorkItem } from '../../views/home/home-view-model';
+import {
+  type HomeWorkItem,
+  isTerminalLifecycle,
+} from '../../views/home/home-view-model';
 
 /**
  * The inbox row's compact chip line (#3043). A chip exists only when its
@@ -54,17 +57,43 @@ function claimChip(claims: readonly WorkClaimView[]): InboxRowChip | undefined {
   return { kind: 'claim', label, title };
 }
 
+/**
+ * Who sent the latest input, named, while it still needs a look: the work it
+ * started is live, or it finished and the person has not read the result.
+ * Once it is handled and read, the row's own status says enough and the
+ * sender stays in the chat and its hover card; a chip on every finished row
+ * that another agent once messaged only cost a line.
+ */
+function agentMessageChip(
+  item: Pick<HomeWorkItem, 'receivedAgentMessage' | 'lifecycleLabel'>,
+  unread: boolean | undefined,
+): InboxRowChip | undefined {
+  if (!item.receivedAgentMessage) return undefined;
+  if (
+    item.lifecycleLabel &&
+    isTerminalLifecycle(item.lifecycleLabel) &&
+    !unread
+  )
+    return undefined;
+  return { kind: 'agent-message', label: item.receivedAgentMessage };
+}
+
 export function inboxRowChips(
-  item: Pick<HomeWorkItem, 'environmentLabel' | 'receivedAgentMessage'>,
+  item: Pick<
+    HomeWorkItem,
+    'environmentLabel' | 'receivedAgentMessage' | 'lifecycleLabel'
+  >,
   local: {
     isWoken?: boolean;
     stationLabel?: string;
     claims?: readonly WorkClaimView[];
+    /** Whether the row reads unread right now (`rowReadsUnread`). */
+    unread?: boolean;
   } = {},
 ): InboxRowChip[] {
   const chips: InboxRowChip[] = [];
-  if (item.receivedAgentMessage)
-    chips.push({ kind: 'agent-message', label: 'Agent message' });
+  const agentMessage = agentMessageChip(item, local.unread);
+  if (agentMessage) chips.push(agentMessage);
   const claim = local.claims ? claimChip(local.claims) : undefined;
   if (claim) chips.push(claim);
   const station = local.stationLabel ?? item.environmentLabel;
