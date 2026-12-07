@@ -388,6 +388,31 @@ Full `occurred_at` and `observed_at` are rounded down to the UTC minute to reduc
 
 ## Daily aggregates and observation limits
 
+### Viewing hosted analytics
+
+[Private Insights](https://telemetry.kontourai.io/insights) requires the owner's
+Cloudflare Access sign-in and shows exact received daily reports. Its source
+links include [desktop asset download counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
+and [npm CLI downloads](https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli).
+Downloads include automation, reinstalls and upgrades. They do not establish a
+successful installation. Rolling GitHub asset replacements reset asset counters.
+
+[Public estimates](https://telemetry.kontourai.io/public/) add privacy noise to
+closed weeks. Even a displayed platform can be a noise false positive. Use
+private reports for collection diagnosis; neither view counts unique people.
+The hosted Lite receiver gets no installation ID, so version adoption cannot
+be joined across days into individual retention or completed upgrades.
+The [opt-in installation analytics proposal](../design/opt-in-installation-analytics.md)
+records a possible separate mode; it does not change current collection.
+
+The [Worker guide](../../deploy/telemetry-worker/README.md#view-the-dashboards)
+owns dashboard operation. Station owns the receiver and app metrics;
+`kontourai/station-site` owns the landing page and website traffic configuration;
+`kontourai/kontourai-dns` owns the hostnames. Cloudflare account traffic graphs
+and browser beacons are separate from app telemetry.
+
+### Sender timing and coverage
+
 The daily sender reserves at most one attempt per UTC calendar day per publisher
 in `STATION_HOME/config/telemetry-daily.json`, before network I/O. It checks on
 the service flush interval. Reopening the service or concurrent flushes reuse

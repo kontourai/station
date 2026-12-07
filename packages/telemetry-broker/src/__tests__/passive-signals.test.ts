@@ -1,9 +1,18 @@
 import { createServer } from 'node:http';
 import { afterEach, expect, test, vi } from 'vitest';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
-test('passive report follows release and asset pagination and refuses partial counts', async () => {
+test.each([
+  { source: 'GH_TOKEN', gh: 'fixture-gh-token', github: 'fixture-github-token', token: 'fixture-gh-token' },
+  { source: 'GITHUB_TOKEN', gh: '', github: 'fixture-github-token', token: 'fixture-github-token' },
+  { source: 'unauthenticated', gh: '', github: '', token: null },
+])('passive report scopes $source credentials, follows pagination and refuses partial counts', async ({ gh, github, token }) => {
+  vi.stubEnv('GH_TOKEN', gh);
+  vi.stubEnv('GITHUB_TOKEN', github);
   let fail = false;
   const paths: string[] = [];
   const server = createServer((req, res) => {
@@ -45,6 +54,9 @@ test('passive report follows release and asset pagination and refuses partial co
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = new URL(String(input));
     expect(['api.github.com', 'api.npmjs.org']).toContain(url.hostname);
+    expect(new Headers(init?.headers).get('authorization')).toBe(
+      url.hostname === 'api.github.com' && token ? `Bearer ${token}` : null,
+    );
     return originalFetch(
       `http://127.0.0.1:${address.port}${url.pathname}${url.search}`,
       init,

@@ -12,6 +12,12 @@ export const INSIGHTS_HTML = `<!doctype html>
 <p class="sub">Received daily usage reports (UTC). These count pings, not verified people or unique installations.</p></div>
 <div><span class="muted" id="updated"></span> <a href="/cdn-cgi/access/logout">Sign out</a></div></header>
 <p class="muted" id="status" role="status"></p>
+<details><summary>What these numbers mean and where to find downloads</summary>
+<p>Each report describes one active Station's previous UTC day. Charts group reports by their receiver arrival day (UTC), not their activity day. Reports arrive later, and failed daily sends are not retried that day. Missing reports are not proof of no activity.</p>
+<p>New-install reports mean the local telemetry history was created that day. Version adoption counts received reports, not unique people or completed upgrades. This receiver gets no installation ID and cannot measure individual retention.</p>
+<nav aria-label="Analytics sources"><a href="/public/">Public usage estimates</a> · <a href="/insights/data">Exact report JSON</a> · <a href="https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop" rel="noreferrer">Desktop download counts (JSON)</a> · <a href="https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli" rel="noreferrer">CLI downloads, last month (JSON)</a></nav>
+<p>GitHub counts downloads per asset, including updater packages, bots and CI. Replaced rolling assets lose their old counters. npm counts downloads of the CLI package. Neither source measures successful installations or people.</p>
+</details>
 <div id="tiles" class="tiles"></div>
 <div id="charts" class="grid"></div>
 </main></body></html>`;

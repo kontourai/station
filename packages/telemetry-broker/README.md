@@ -900,7 +900,10 @@ for `@kontourai/station-cli` (last available day, seven days, thirty days), and
 for `kontourai/station`. Both release and asset lists are paginated; each list
 is capped at 100 pages, responses at 8 MiB and requests at 15 seconds. A refused
 request, malformed count or incomplete page traversal fails without printing
-a partial summary. No token, write, scheduler or automatic startup hook is used.
+a partial summary. Set `GH_TOKEN` (or `GITHUB_TOKEN`) to a scoped read-only
+GitHub token for large release histories; unauthenticated traversal can exhaust
+GitHub's hourly quota. The token is sent only to `api.github.com`, never npm,
+and redirects are refused. No write, scheduler or automatic startup hook is used.
 It does not download release binaries or call a broker or push gateway.
 
 The output keeps npm windows separate (they overlap) and reports GitHub
