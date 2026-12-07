@@ -1642,7 +1642,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (inboxDraftReturnFocus.current)
       applyReturnFocus(
         inboxDraftReturnFocus.current,
-        conversationSurfaceRef.current?.querySelector('.new-chat-modal'),
+        conversationSurfaceRef.current?.querySelector<HTMLElement>(
+          '.new-chat-modal',
+        ),
       );
     const before = dockBeforeDraft.current;
     if (before) {
