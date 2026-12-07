@@ -1,0 +1,19 @@
+{
+  "revision": "54e9152ac4dbcef43ddb874d0d6795297cbbef1a",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the engine identity classifier and its connection route, SDK, UI, and fixture callers. The declaration adds optional types for two keys the classifier already reads. The catalog, wire fields, and secret handling described in this document match the implementation.","inputs":["packages/contracts/src/tool.ts"]}
+  ]
+}

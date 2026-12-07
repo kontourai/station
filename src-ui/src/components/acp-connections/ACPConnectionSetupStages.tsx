@@ -294,7 +294,9 @@ export function ACPConnectionCustomStage({
   advancedOpen,
   nameInputRef,
   idLocked = false,
+  hasSavedArgs,
   onDraftChange,
+  onClearArgs,
   onAdvancedChange,
 }: {
   draft: ACPConnectionDraft;
@@ -302,7 +304,9 @@ export function ACPConnectionCustomStage({
   nameInputRef: RefObject<HTMLInputElement | null>;
   /** A saved connection's id cannot change (it names its engine). */
   idLocked?: boolean;
+  hasSavedArgs: boolean;
   onDraftChange: (field: keyof ACPConnectionDraft, value: string) => void;
+  onClearArgs: () => void;
   onAdvancedChange: (open: boolean) => void;
 }) {
   const advancedId = useId();
@@ -315,7 +319,7 @@ export function ACPConnectionCustomStage({
       {label}
       <input
         disabled={field === 'id' && idLocked}
-        value={draft[field]}
+        value={draft[field] ?? ''}
         onChange={(event) => onDraftChange(field, event.target.value)}
         placeholder={placeholder}
       />
@@ -350,7 +354,20 @@ export function ACPConnectionCustomStage({
         {advancedOpen && (
           <div id={advancedId} className="acp-add-dialog__advanced">
             {input('ID', 'id', 'gemini')}
-            {input('Arguments', 'args', '--acp')}
+            {input(
+              'Arguments',
+              'args',
+              draft.args === null
+                ? 'Clears on save'
+                : hasSavedArgs
+                  ? 'Set'
+                  : '--acp',
+            )}
+            {hasSavedArgs && draft.args !== null && (
+              <Button variant="secondary" onClick={onClearArgs}>
+                Clear saved arguments
+              </Button>
+            )}
             {input(
               'Working directory',
               'cwd',
