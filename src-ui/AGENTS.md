@@ -33,10 +33,6 @@ structural rules: keep real consumer/action and two-Station isolation tests.
 The syntax/file baseline may only shrink with `--update`; never add an exception
 for a new surface or move inherited debt to another filename.
 
-An ephemeral notice must name what ends it (`endsWhen`). Pick it from the table in
-[ephemeral notices](../docs/design/chat-composer.md#ephemeral-notices); never
-`dismissed` for a notice about a condition that can change.
-
 For performance and test cleanup, use the [journey profiling and mutation route](../docs/guides/testing.md#fixture-fidelity-and-test-effectiveness). Measure mounted behavior before memoizing or caching. Use canonical identity keys, bounded collections and batched I/O. Preserve snapshot authority and freshness. DOM/source-string assertions cannot prove CSS layout, hit testing or writability.
 
 Reuse `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph` for compact pickers. Keep picker behavior in its owner. `ResponsiveDialogSurface` supplies behavior and geometry. Consumers own overlay, background and foreground styles. Preserve visible keyboard focus and 44px mobile targets. Check every affected caller at narrow widths and in both themes.

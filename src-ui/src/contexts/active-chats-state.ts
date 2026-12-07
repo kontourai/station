@@ -296,6 +296,9 @@ export interface BackgroundTaskNotice {
  * - `dismissed`: a failure the person must be able to read and act on, or a
  *   fact that stays true. Only dismissal (or opening another conversation)
  *   ends it; a send failure still loses its Retry after a later send.
+ *
+ * Never pick `dismissed` for a notice about a condition that can change. The
+ * table in docs/design/chat-composer.md (Ephemeral notices) lists each kind.
  */
 export type EphemeralEnd =
   | 'next-send'
