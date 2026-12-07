@@ -240,7 +240,9 @@
 
     "src-ui/src/platform/native/WindowsCaption.tsx",
 
-    "src-ui/src/platform/native/DesktopWindowShortcuts.tsx"
+    "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
+
+    "src-ui/src/platform/native/WindowsCaption.css"
   ],
 
   "checks": [
