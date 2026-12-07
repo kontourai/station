@@ -185,6 +185,9 @@ test.describe('Command palette', () => {
       page.getByRole('option', { name: /Monitoring/ }),
     ).toBeVisible();
     await expect(page.getByRole('option', { name: /^Agents/ })).toHaveCount(0);
+    await expect(dialog.getByRole('option').last()).toHaveText(
+      'Ask Station about “monitoring”',
+    );
 
     // Enter runs the highlighted command → navigates.
     await input.press('Enter');
@@ -219,9 +222,7 @@ test.describe('Command palette', () => {
     );
   });
 
-  test('Esc closes the palette and filters agents from the registry', async ({
-    page,
-  }) => {
+  test('Esc closes the palette after finding an agent', async ({ page }) => {
     await page.goto('/');
 
     await openPalette(page);
@@ -249,9 +250,9 @@ test.describe('Command palette', () => {
 
     // Record the longer of two literal prefix matches. A small history boost
     // may reorder this tier, but it cannot escape it into a fuzzy result.
-    await input.fill('activity');
-    await page.getByRole('option', { name: /^Activity/ }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await input.fill('automations');
+    await page.getByRole('option', { name: /^Automations/ }).click();
+    await expect(page).toHaveURL(/\/automations$/);
 
     await page.reload();
     await openPalette(page);
@@ -265,16 +266,17 @@ test.describe('Command palette', () => {
         options
           .map((option) => option.textContent ?? '')
           .filter(
-            (text) => text.startsWith('Agents') || text.startsWith('Activity'),
+            (text) =>
+              text.startsWith('Agents') || text.startsWith('Automations'),
           ),
       );
     const at = (texts: string[], prefix: string) =>
       texts.findIndex((text) => text.startsWith(prefix));
     // Both rows are there, so the ordering below compares two real positions
     // and not a missing row's -1.
-    expect(at(preferredOrder, 'Activity')).toBeGreaterThanOrEqual(0);
+    expect(at(preferredOrder, 'Automations')).toBeGreaterThanOrEqual(0);
     expect(at(preferredOrder, 'Agents')).toBeGreaterThanOrEqual(0);
-    expect(at(preferredOrder, 'Activity')).toBeLessThan(
+    expect(at(preferredOrder, 'Automations')).toBeLessThan(
       at(preferredOrder, 'Agents'),
     );
 
@@ -291,12 +293,15 @@ test.describe('Command palette', () => {
         options
           .map((option) => option.textContent ?? '')
           .filter(
-            (text) => text.startsWith('Agents') || text.startsWith('Activity'),
+            (text) =>
+              text.startsWith('Agents') || text.startsWith('Automations'),
           ),
       );
     expect(at(resetOrder, 'Agents')).toBeGreaterThanOrEqual(0);
-    expect(at(resetOrder, 'Activity')).toBeGreaterThanOrEqual(0);
-    expect(at(resetOrder, 'Agents')).toBeLessThan(at(resetOrder, 'Activity'));
+    expect(at(resetOrder, 'Automations')).toBeGreaterThanOrEqual(0);
+    expect(at(resetOrder, 'Agents')).toBeLessThan(
+      at(resetOrder, 'Automations'),
+    );
   });
 });
 

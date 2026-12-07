@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   isSessionReadAuthority,
@@ -156,7 +157,7 @@ export class SessionAuthorization {
   /** C7 `trackSession` and C12's start hook bind a validated context. */
   bindTenantContext(threadId: string, context: TenantExecutionContext): void {
     this.readGeneration = {};
-    this.tenantContexts.set(threadId, context);
+    this.tenantContexts.set(threadId, Object.freeze({ ...context }));
   }
 
   /** The slice-2 teardown seam's unconditional core delete. */
@@ -504,12 +505,20 @@ export class SessionAuthorization {
    * owner cache, rather than performing a `readSessions().find()` per event.
    */
   hydratePersistedTenantContexts(sessions: readonly ProviderSession[]): void {
-    this.readGeneration = {};
     for (const session of sessions) {
+      // Listing sessions rehydrates these bindings while transcript reads run.
+      if (
+        isDeepStrictEqual(
+          this.tenantContexts.get(session.threadId),
+          session.tenantExecutionContext,
+        )
+      )
+        continue;
+      this.readGeneration = {};
       if (session.tenantExecutionContext) {
         this.tenantContexts.set(
           session.threadId,
-          session.tenantExecutionContext,
+          Object.freeze({ ...session.tenantExecutionContext }),
         );
       } else {
         this.tenantContexts.delete(session.threadId);

@@ -9,10 +9,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import WorkspaceSearchPalette from '../components/search/WorkspaceSearchPalette';
+import WorkspaceSearchPalette, {
+  type GlobalFindShell,
+} from '../components/search/WorkspaceSearchPalette';
 import { navigationStore } from '../contexts/navigation-store';
 
 let active: { apiBase: string; authorityKey: string; isCurrent: () => boolean };
@@ -115,13 +118,16 @@ function page(text = 'Canonical historical A text', nextContinuation?: string) {
 function Harness({
   onClose = vi.fn(),
   projectId,
+  find,
 }: {
   onClose?: () => void;
   projectId?: string;
+  find?: GlobalFindShell;
 }) {
   const [query, setQuery] = useState('cobalt');
   return (
     <WorkspaceSearchPalette
+      find={find}
       projectId={projectId}
       query={query}
       onQueryChange={setQuery}
@@ -130,14 +136,18 @@ function Harness({
     />
   );
 }
-function mount(onClose?: () => void, projectId?: string) {
+function mount(
+  onClose?: () => void,
+  projectId?: string,
+  find?: GlobalFindShell,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <Harness onClose={onClose} projectId={projectId} />
+      <Harness onClose={onClose} projectId={projectId} find={find} />
     </QueryClientProvider>,
   );
 }
@@ -374,4 +384,389 @@ test('Project search sends its scope to the authoritative search route', async (
   await waitFor(() =>
     expect(screen.getByRole('option', { name: /Agent response/ })).toBeTruthy(),
   );
+});
+
+const findShell: GlobalFindShell = {
+  openChats: [],
+  showSession: vi.fn(),
+  commands: [
+    {
+      id: 'action:cobalt',
+      label: 'Cobalt action',
+      group: 'Commands',
+      run: vi.fn(),
+    },
+  ],
+  frecency: [],
+  runCommand: vi.fn(),
+  projects: [
+    { slug: 'alpha', name: 'Alpha Project' },
+    { slug: 'beta', name: 'Beta Project' },
+  ],
+  connectedSearch: vi.fn(),
+  notice: null,
+  settingsState: 'idle',
+};
+test('late work results keep the selected shell row and exact message Back restores the selected option', async () => {
+  let finishSearch!: (response: Response) => void;
+  const hit = { ...result(), title: 'Cobalt' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [], hasMore: false });
+      if (path === '/api/search')
+        return new Promise<Response>((resolve) => {
+          finishSearch = resolve;
+        });
+      if (path === '/api/search/resolve-open')
+        return reply({
+          state: 'resolved',
+          target: {
+            kind: 'session-message',
+            sessionId: 'historical-a',
+            matchedEventId: 'exact-event',
+            navigationMessageId: 'legacy-anchor',
+          },
+        });
+      expect(path).toBe('/api/search/read-message');
+      return reply(page());
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  const input = screen.getByRole('combobox', { name: 'Search' });
+  const command = screen.getByRole('option', { name: /Cobalt action/i });
+  expect(input.getAttribute('aria-activedescendant')).toBe(command.id);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  await waitFor(() => expect(finishSearch).toBeTypeOf('function'));
+  await act(async () => finishSearch(reply({ ...search(), results: [hit] })));
+  const message = await screen.findByRole('option', {
+    name: /read matched message/i,
+  });
+  expect(
+    [...message.querySelectorAll('mark')].map((mark) => mark.textContent),
+  ).toContain('cobalt');
+  expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]).toBe(
+    command,
+  );
+  expect(input.getAttribute('aria-activedescendant')).toBe(command.id);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(message.id);
+  const list = screen.getByRole('listbox');
+  list.scrollTop = 64;
+  fireEvent.scroll(list);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(
+    await screen.findByRole('region', { name: 'Exact matched message' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to search' }));
+  const restored = screen.getByRole('combobox', {
+    name: 'Search',
+  }) as HTMLInputElement;
+  expect(restored.value).toBe('cobalt');
+  expect(restored.getAttribute('aria-activedescendant')).toBe(
+    screen.getByRole('option', { name: /read matched message/i }).id,
+  );
+  expect(screen.getByRole('listbox').scrollTop).toBe(64);
+});
+test('Project search filters chats by Project, widens in place and preserves the query', async () => {
+  const chats = ['alpha', 'beta'].map((slug) => ({
+    id: slug,
+    source: 'store',
+    title: `${slug} cobalt`,
+    agentSlug: 'agent',
+    projectSlug: slug,
+    createdAt: '2026-01-01',
+    updatedAt: '2026-02-01',
+    messageCount: 1,
+    mutable: true,
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: chats, hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply(search());
+    }),
+  );
+  mount(undefined, 'alpha', {
+    ...findShell,
+    openChats: [
+      {
+        sessionId: 'tab-a',
+        conversationId: 'alpha',
+        label: 'alpha cobalt',
+        projectSlug: 'alpha',
+      },
+    ],
+    commands: [
+      ...findShell.commands,
+      { id: 'chat:tab-a', label: 'alpha cobalt', group: 'Chats', run: vi.fn() },
+    ],
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
+  expect(
+    await screen.findByRole('option', { name: /alpha cobalt/i }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('option', { name: /beta cobalt/i })).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project scope' }), {
+    target: { value: '' },
+  });
+  expect(
+    await screen.findByRole('option', { name: /beta cobalt/i }),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('combobox', { name: 'Search' }) as HTMLInputElement)
+      .value,
+  ).toBe('cobalt');
+});
+
+test('an exact Task ID outranks a shell prefix until the user moves the selection', async () => {
+  const task = {
+    ...result('task'),
+    openIntent: { kind: 'task', taskId: 'cobalt', projectId: 'alpha' },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [], hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply({ ...search('task'), results: [task] });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  const input = screen.getByRole('combobox', { name: 'Search' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(
+    screen.getByRole('option', { name: /Cobalt action/i }).id,
+  );
+  const row = await screen.findByRole('option', { name: /Open Task/i });
+  expect(input.getAttribute('aria-activedescendant')).toBe(row.id);
+  expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]).toBe(
+    row,
+  );
+});
+test('a Station-wide work search outage reports unavailable with a retry while commands remain usable', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [], hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply({
+        version: UNIFIED_SEARCH_V1,
+        state: 'unavailable',
+        sources: [],
+        results: [],
+      });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  expect(
+    await screen.findByRole('button', { name: 'Retry search' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('No matches')).toBeNull();
+  fireEvent.click(screen.getByRole('option', { name: /Cobalt action/i }));
+  expect(findShell.runCommand).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'action:cobalt' }),
+  );
+});
+
+test('read-only chat selection opens the authorized current session for that conversation', async () => {
+  const chat = {
+    id: 'durable-conversation',
+    agentSlug: 'retired-agent',
+    title: 'Cobalt release',
+    source: 'runtime',
+    controlMode: 'read-only-attached',
+    updatedAt: '2026-09-01',
+    messageCount: 2,
+    mutable: false,
+  };
+  const showSession = vi.fn();
+  const onClose = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [chat], hasMore: false });
+      if (path === '/api/search') return reply(search());
+      expect(path).toBe('/api/conversations/durable-conversation/open');
+      return reply({
+        status: 'resolved',
+        conversation: chat,
+        currentSessionId: 'different-execution',
+        canContinue: false,
+        recoveryActions: [],
+        transcript: { owner: 'runtime', available: true, messageCount: 2 },
+        answerability: { answerable: true },
+      });
+    }),
+  );
+  mount(onClose, undefined, { ...findShell, showSession });
+  fireEvent.click(
+    await screen.findByRole('option', {
+      name: /cobalt release.*read session/i,
+    }),
+  );
+  await waitFor(() =>
+    expect(showSession).toHaveBeenCalledWith('different-execution'),
+  );
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('a literal command, chat title and matched work precede a Settings keyword hit', async () => {
+  const chat = {
+    id: 'release-chat',
+    title: 'Cobalt release checklist',
+    agentSlug: 'reviewer',
+    updatedAt: '2026-09-01',
+    messageCount: 1,
+    mutable: true,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [chat], hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply({
+        ...search(),
+        state: 'complete',
+        sources: search().sources.map((source) => ({
+          ...source,
+          state: 'available',
+          reason: undefined,
+        })),
+        results: [result('task'), result('message')],
+      });
+    }),
+  );
+  mount(undefined, undefined, {
+    ...findShell,
+    ask: {
+      id: 'ask:station',
+      label: 'Ask Station about “cobalt”',
+      group: 'Ask',
+      run: vi.fn(),
+    },
+    commands: [
+      { id: 'action:cobalt', group: 'Commands', label: 'Cobalt', run: vi.fn() },
+      {
+        id: 'setting:palette',
+        group: 'Settings',
+        label: 'Default colors',
+        keywords: ['cobalt'],
+        run: vi.fn(),
+      },
+    ],
+  });
+  const results = within(screen.getByRole('listbox'));
+  const command = results.getByRole('option', { name: /Run command/ });
+  const settings = results.getByRole('option', { name: /Default colors/ });
+  const message = await results.findByRole('option', {
+    name: /Read matched message/,
+  });
+  const task = results.getByRole('option', { name: /Open Task/ });
+  const title = await results.findByRole('option', { name: /Open chat/ });
+  expect(results.getAllByRole('option')).toEqual([
+    command,
+    title,
+    task,
+    message,
+    settings,
+    results.getByRole('option', { name: 'Ask Station about “cobalt”' }),
+  ]);
+});
+
+test('a disabled global find option cannot run by click or Enter', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      expect(new URL(String(input)).pathname).toBe('/api/conversations');
+      return reply({ items: [], hasMore: false });
+    }),
+  );
+  const runCommand = vi.fn();
+  mount(undefined, undefined, {
+    ...findShell,
+    runCommand,
+    commands: [{ ...findShell.commands[0], disabled: true }],
+  });
+  const field = screen.getByRole('combobox', { name: 'Search' });
+  fireEvent.change(field, { target: { value: '>cobalt' } });
+  const disabled = screen.getByRole('option', { name: /Unavailable/ });
+  expect(field.getAttribute('aria-activedescendant')).toBe(disabled.id);
+  fireEvent.click(disabled);
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(runCommand).not.toHaveBeenCalled();
+});
+
+test('older chats remain visible while the next inventory page loads in All and after clearing the Chats filter', async () => {
+  const chat = (index: number) => ({
+    id: String(index),
+    source: 'store',
+    title: `Cobalt chat ${index}`,
+    agentSlug: 'agent',
+    updatedAt: '2026-12-01',
+    createdAt: '2026-12-01',
+    messageCount: 1,
+    mutable: true,
+  });
+  let finishPage!: (response: Response) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/search') return reply(search());
+      if (url.pathname === '/api/tasks') return reply([]);
+      expect(url.pathname).toBe('/api/conversations');
+      if (url.searchParams.has('cursor'))
+        return new Promise<Response>((resolve) => {
+          finishPage = resolve;
+        });
+      return reply({
+        items: Array.from({ length: 6 }, (_, i) => chat(i)),
+        hasMore: true,
+        nextCursor: 'next',
+      });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  const input = screen.getByRole('combobox', {
+    name: 'Search',
+  }) as HTMLInputElement;
+  expect(input.value).toBe('cobalt');
+  expect(
+    screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  const older = await screen.findByRole('option', { name: /Cobalt chat 5/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Load more chats' }));
+  await waitFor(() => expect(finishPage).toBeTypeOf('function'));
+  expect(screen.getByRole('option', { name: /Cobalt chat 5/ })).toBe(older);
+  await act(async () =>
+    finishPage(reply({ items: [chat(6)], hasMore: false })),
+  );
+  expect(
+    await screen.findByRole('option', { name: /Cobalt chat 6/ }),
+  ).toBeTruthy();
+  fireEvent.change(input, { target: { value: '' } });
+  expect(
+    screen.getAllByRole('option', { name: /Cobalt chat.*Chats/ }),
+  ).toHaveLength(4);
+  fireEvent.click(screen.getByRole('button', { name: 'Show all chats' }));
+  expect(
+    screen.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(
+    screen.getAllByRole('option', { name: /Cobalt chat.*Chats/ }),
+  ).toHaveLength(7);
+  expect(screen.getByRole('option', { name: /Cobalt chat 6/ })).toBeTruthy();
 });

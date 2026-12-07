@@ -41,7 +41,7 @@ import {
   openChatsStore,
 } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
-import { useShowSurfacePage } from '../contexts/useShowSurface';
+import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
@@ -88,7 +88,6 @@ import {
   CHATS_GROUP,
   emptyQueryGroups,
   GO_TO_GROUP,
-  groupRanked,
   isFrecencyEligible,
   leadWithEmptyQueryActions,
   type PaletteCommand,
@@ -120,7 +119,9 @@ export function WorkspaceSearchBoundary({
   query: string;
   onQueryChange: (query: string) => void;
   onClose: () => void;
-  onCommands: () => void;
+  onCommands?: () => void;
+  find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
+  projectId?: string;
 }) {
   const frame = (children: ReactNode) => (
     <Dialog
@@ -221,7 +222,10 @@ const SearchIcon = (
 
 export function CommandPalette() {
   const showSurfacePage = useShowSurfacePage();
+  const showSurface = useShowSurface();
   const [open, setOpen] = useState(false);
+  const [initialProject, setInitialProject] = useState<string>();
+  const [connectedSearch, setConnectedSearch] = useState(false);
   const [workspaceSearch, setWorkspaceSearch] = useState(false);
   const [messageSearch, setMessageSearch] = useState<LegacySearchData>();
   // What was typed, and the text the palette searches for. A leading `>` asks
@@ -597,15 +601,25 @@ export function CommandPalette() {
   // A pointer or touch opener passes itself as `detail.trigger`: a tapped
   // button is not focused on every touch platform, so `activeElement` alone
   // would miss it (#4694).
-  const openPalette = useCallback((event?: Event) => {
-    const trigger =
-      event instanceof CustomEvent &&
-      event.detail?.trigger instanceof HTMLElement
-        ? event.detail.trigger
-        : null;
-    returnFocusRef.current = captureReturnFocus(trigger);
-    setOpen(true);
-  }, []);
+  const openPalette = useCallback(
+    (event?: Event) => {
+      const trigger =
+        event instanceof CustomEvent &&
+        event.detail?.trigger instanceof HTMLElement
+          ? event.detail.trigger
+          : null;
+      const projectId =
+        event instanceof CustomEvent ? event.detail?.projectId : undefined;
+      if (projectId && !surfaceVisibilityFlags.has('global-find')) return;
+      if (projectId) event?.preventDefault();
+      setInitialProject(projectId);
+      setConnectedSearch(false);
+      setWorkspaceSearch(false);
+      returnFocusRef.current = captureReturnFocus(trigger);
+      setOpen(true);
+    },
+    [surfaceVisibilityFlags],
+  );
 
   useKeyboardShortcut(
     KERNEL_RESERVED_SHORTCUTS.commandPalette.id,
@@ -618,13 +632,17 @@ export function CommandPalette() {
   // Allow non-keyboard surfaces (e.g. the status bar) to open the palette.
   useEffect(() => {
     window.addEventListener('open-command-palette', openPalette);
-    return () =>
+    window.addEventListener('open-project-search', openPalette);
+    return () => {
+      window.removeEventListener('open-project-search', openPalette);
       window.removeEventListener('open-command-palette', openPalette);
+    };
   }, [openPalette]);
 
   const close = useCallback(() => {
     setOpen(false);
     setWorkspaceSearch(false);
+    setConnectedSearch(false);
     setQuery('');
     setActiveIndex(0);
     setPaneNotice(null);
@@ -1133,15 +1151,10 @@ export function CommandPalette() {
         : ranked,
     [actionsOnly, query, ranked],
   );
-  // `navigation-22`: an empty palette is Go to, the common Actions and the
-  // open Chats; a typed query ranks the whole index in its own groups and ends
-  // with "Ask Station about …", which opens a new chat with the text.
   const askText = query.trim();
-  const groups = useMemo<PaletteGroup[]>(() => {
-    if (isEmptyQuery) return emptyQueryGroups(commands);
-    const grouped = groupRanked(listed);
-    if (actionsOnly || askText.length === 0) return grouped;
-    const ask: PaletteCommand = {
+  const ask = useMemo<PaletteCommand | undefined>(() => {
+    if (actionsOnly || !askText) return undefined;
+    return {
       id: ASK_COMMAND_ID,
       label: `Ask Station about “${askText}”`,
       group: ASK_GROUP,
@@ -1152,8 +1165,16 @@ export function CommandPalette() {
         );
       },
     };
-    return [...grouped, { label: ASK_GROUP, commands: [{ ...ask, score: 0 }] }];
-  }, [isEmptyQuery, commands, listed, actionsOnly, askText, setDockState]);
+  }, [actionsOnly, askText, setDockState]);
+  const groups = useMemo<PaletteGroup[]>(() => {
+    if (isEmptyQuery) return emptyQueryGroups(commands);
+    return [
+      {
+        label: actionsOnly ? ACTIONS_GROUP : '',
+        commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
+      },
+    ];
+  }, [isEmptyQuery, commands, listed, actionsOnly, ask]);
   // The rows in the order they are drawn. Arrow keys, Enter and the
   // announced option all index this list, so the highlighted row is the one
   // that runs even when grouping reorders the ranked results.
@@ -1227,6 +1248,42 @@ export function CommandPalette() {
   );
 
   if (!open) return null;
+  if (surfaceVisibilityFlags.has('global-find') && !connectedSearch)
+    return (
+      <WorkspaceSearchBoundary
+        key={JSON.stringify([
+          pluginCommandEffectRequestScope?.authorityKey,
+          initialProject,
+        ])}
+        query={rawQuery}
+        onQueryChange={setQuery}
+        onClose={close}
+        projectId={initialProject}
+        find={{
+          commands,
+          openChats,
+          showSession: (id) => showSurface('chat', { session: id }),
+          frecency,
+          runCommand,
+          ask,
+          keyboardLegend: showKeyboardHints ? <PaletteKeyLegend /> : undefined,
+          projects,
+          selectedProject,
+          connectedSearch: () => setConnectedSearch(true),
+          notice: paneNotice
+            ? [
+                paneNotice.label,
+                paneNotice.stateLabel,
+                paneNotice.reasonLabel,
+                paneNotice.actionLabel,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : pluginCommandNotice || frecencyNotice,
+          settingsState: settingsCatalogLoadState,
+        }}
+      />
+    );
   if (workspaceSearch)
     return (
       <WorkspaceSearchBoundary
@@ -1261,12 +1318,23 @@ export function CommandPalette() {
         className={`command-palette${isMobileLayout ? ' command-palette--sheet' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label={
+          connectedSearch ? 'Search connected Stations' : 'Command palette'
+        }
         onKeyDown={onKeyDown}
       >
         <div className="command-palette__input-row">
-          <Button variant="secondary" onClick={() => setWorkspaceSearch(true)}>
-            Search Tasks and messages
+          <Button
+            variant="secondary"
+            onClick={() =>
+              connectedSearch
+                ? setConnectedSearch(false)
+                : setWorkspaceSearch(true)
+            }
+          >
+            {connectedSearch
+              ? 'Back to Station search'
+              : 'Search Tasks and messages'}
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}
@@ -1287,7 +1355,11 @@ export function CommandPalette() {
                 ordered.length > 0 ? 'command-palette-listbox' : undefined
               }
               aria-autocomplete="list"
-              aria-label="Search commands, projects and chats"
+              aria-label={
+                connectedSearch
+                  ? 'Search connected Stations'
+                  : 'Search commands, projects and chats'
+              }
               // Focus stays in the input while the arrows move `activeIndex`,
               // so without this a screen reader announces nothing at all as the
               // user arrows through results. The option ids already existed and
@@ -1306,7 +1378,11 @@ export function CommandPalette() {
                   : undefined
               }
               // #4407: the long form was cut off at the palette's width.
-              placeholder="Search commands, projects and chats…"
+              placeholder={
+                connectedSearch
+                  ? 'Search connected Stations…'
+                  : 'Search commands, projects and chats…'
+              }
               value={rawQuery}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -1401,9 +1477,11 @@ export function CommandPalette() {
           >
             {groups.map((group) => (
               <li key={group.label} role="presentation">
-                <div className="command-palette__group-label">
-                  {group.label}
-                </div>
+                {group.label && (
+                  <div className="command-palette__group-label">
+                    {group.label}
+                  </div>
+                )}
                 <ul
                   role="presentation"
                   className={`command-palette__group-rows${
@@ -1467,6 +1545,12 @@ export function CommandPalette() {
                         ) : cmd.kind ? (
                           <span className="command-palette__option-group">
                             {cmd.kind}
+                          </span>
+                        ) : !isEmptyQuery &&
+                          !actionsOnly &&
+                          cmd.id !== ASK_COMMAND_ID ? (
+                          <span className="command-palette__option-group">
+                            {cmd.group}
                           </span>
                         ) : null}
                       </li>

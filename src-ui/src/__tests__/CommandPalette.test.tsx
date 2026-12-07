@@ -12,7 +12,7 @@ import {
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
@@ -33,6 +33,7 @@ import { REGION_SURFACE_REGISTRY } from '../regions/region-model';
 
 // --- SDK + navigation mocks ------------------------------------------------
 
+let enableGlobalFind = false;
 let agentsMock: any[] = [];
 let appsMock: any[] = [];
 let stationNameMock: string | undefined;
@@ -107,7 +108,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // archive#3313: surface visibility flags read the previews query; keep it
   // inert (no previews enabled) rather than letting the real hook fetch.
   useFeaturePreviewsQuery: () => ({
-    data: [],
+    data: enableGlobalFind ? [{ id: 'global-find', enabled: true }] : [],
     isLoading: false,
     error: null,
   }),
@@ -257,6 +258,7 @@ import { CommandPalette } from '../components/CommandPalette';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 
 afterEach(() => {
+  enableGlobalFind = false;
   indexRebuilds.count = 0;
   navigateMock.mockReset();
   showSurfaceMock.mockReset();
@@ -2240,7 +2242,9 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'report' },
     });
-    expect(rowsOf('Actions')).toContain('Report a problem');
+    expect(
+      screen.getByRole('option', { name: /^Report a problem/ }),
+    ).toBeTruthy();
   });
 
   test('Add a provider opens the provider form', async () => {
@@ -2308,8 +2312,9 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: 'why is my engine offline' },
       });
-      const headings = groupHeadings();
-      expect(headings.at(-1)).toBe('Ask');
+      expect(optionLabels().at(-1)).toBe(
+        'Ask Station about “why is my engine offline”',
+      );
       const ask = screen.getByRole('option', {
         name: 'Ask Station about “why is my engine offline”',
       });
@@ -2336,28 +2341,35 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   });
 
   // Change 6: ⌘Enter opens beside, where a row can.
-  test('⌘Enter opens an app beside the page, and plain Enter opens it as the page', async () => {
-    appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
-    await renderCommandPalette();
-    open();
-    const input = screen.getByRole('combobox');
-    fireEvent.change(input, { target: { value: 'daily brief' } });
+  test.each([false, true])(
+    '⌘Enter opens an app beside the page, and plain Enter opens it as the page (Global find: %s)',
+    async (preview) => {
+      enableGlobalFind = preview;
+      appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
+      await renderCommandPalette();
+      open();
+      const input = await screen.findByRole('combobox', {
+        name: preview ? 'Search' : /Search commands/,
+      });
+      fireEvent.change(input, { target: { value: 'daily brief' } });
 
-    fireEvent.keyDown(screen.getByRole('dialog'), {
-      key: 'Enter',
-      metaKey: true,
-    });
-    expect(openInRegionMock).toHaveBeenCalledWith(`board:${appId}`, 'right');
-    expect(navigateMock).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, {
+        key: 'Enter',
+        metaKey: true,
+      });
+      expect(openInRegionMock).toHaveBeenCalledWith(`board:${appId}`, 'right');
+      expect(navigateMock).not.toHaveBeenCalled();
 
-    open();
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'daily brief' },
-    });
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
-    expect(navigateMock).toHaveBeenCalledWith('/boards/daily-brief');
-    expect(openInRegionMock).toHaveBeenCalledTimes(1);
-  });
+      open();
+      const reopened = await screen.findByRole('combobox', {
+        name: preview ? 'Search' : /Search commands/,
+      });
+      fireEvent.change(reopened, { target: { value: 'daily brief' } });
+      fireEvent.keyDown(reopened, { key: 'Enter' });
+      expect(navigateMock).toHaveBeenCalledWith('/boards/daily-brief');
+      expect(openInRegionMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test('⌘Enter on a row with no beside opens it as Enter does', async () => {
     await renderCommandPalette();
@@ -2427,4 +2439,74 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(footer.textContent).toMatch(/(⌘|Ctrl\+)Enter Open beside/);
     expect(footer.textContent).toContain('Type > for actions only');
   });
+});
+
+test('Mod+K opens global find with > for Actions and Commands for registered shortcuts', async () => {
+  enableGlobalFind = true;
+  projectsMock = [{ slug: 'registered', name: 'Run registered Project' }];
+  await renderCommandPalette();
+  open();
+  const field = await screen.findByRole('combobox', { name: 'Search' });
+  const lead = rowsOf('Actions');
+  expect(groupHeadings().slice(0, 2)).toEqual(['Go to', 'Actions']);
+  expect(lead).toEqual([
+    'New chat',
+    'New project',
+    'Connect a device',
+    'Add a provider',
+  ]);
+  fireEvent.change(field, { target: { value: '>' } });
+  expect(groupHeadings()).toEqual(['Actions']);
+  expect(optionLabels().slice(0, 4)).toEqual(lead);
+  expect(
+    screen.queryByRole('option', { name: /Run registered command/i }),
+  ).toBeNull();
+  fireEvent.change(field, { target: { value: 'registered' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Commands' }));
+  const command = await screen.findByRole('option', {
+    name: /Run registered command/i,
+  });
+  expect(
+    screen
+      .getByRole('button', { name: 'Commands' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(
+    within(screen.getByRole('listbox', { name: 'Search results' })).queryByRole(
+      'option',
+      { name: /Run registered Project/ },
+    ),
+  ).toBeNull();
+  expect(field.getAttribute('aria-activedescendant')).toBe(command.id);
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(registeredCommand).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('connected search keeps the query and a Project entry switches the open search scope', async () => {
+  enableGlobalFind = true;
+  await renderCommandPalette();
+  open();
+  const field = await screen.findByRole('combobox', { name: 'Search' });
+  fireEvent.change(field, { target: { value: 'cobalt' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Search connected Stations' }),
+  );
+  const connected = await screen.findByRole('combobox', {
+    name: 'Search connected Stations',
+  });
+  expect(document.activeElement).toBe(connected);
+  expect((connected as HTMLInputElement).value).toBe('cobalt');
+  for (const projectId of ['alpha', 'beta']) {
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('open-project-search', { detail: { projectId } }),
+      );
+    });
+    const scope = await screen.findByRole('combobox', {
+      name: 'Project scope',
+    });
+    expect((scope as HTMLSelectElement).value).toBe(projectId);
+  }
 });

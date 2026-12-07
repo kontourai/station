@@ -1,7 +1,6 @@
 import {
   useConnectionsQuery,
   useGlobalKnowledgeStatusQuery,
-  useProjectsQuery,
   useSaveModelConnectionMutation,
   useTestVectorDbConnectionMutation,
 } from '@kontourai/station-sdk';
@@ -22,6 +21,7 @@ import { PageSection } from '../components/PageSection';
 import { StatusChip } from '../components/StatusChip';
 import { Empty, ErrorState, Skeleton } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { modelProviderDisplayLabel } from '../utils/modelProviderDisplay';
@@ -59,7 +59,7 @@ export function KnowledgeConnectionView() {
 
   const connectionsQuery = useConnectionsQuery();
   const statusQuery = useGlobalKnowledgeStatusQuery();
-  const projectsQuery = useProjectsQuery();
+  const projectsQuery = useScopedProjectsQuery();
   const connections = connectionsQuery.data ?? [];
   const status = statusQuery.data;
   // A shared member's catalogue can hold views that carry no name to show.

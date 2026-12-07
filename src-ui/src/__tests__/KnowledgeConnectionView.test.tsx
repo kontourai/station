@@ -28,12 +28,15 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: vi.fn(),
     ...knowledgeStatusQueryState,
   }),
-  useProjectsQuery: () => ({ data: projectsData }),
   useSaveModelConnectionMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useTestVectorDbConnectionMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
   }),
+}));
+
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectsQuery: () => ({ data: projectsData }),
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({

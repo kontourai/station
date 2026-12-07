@@ -211,20 +211,6 @@ export interface PaletteGroup {
   commands: ScoredCommand[];
 }
 
-/** Group an already-ranked list, preserving first-seen group order. */
-export function groupRanked(ranked: ScoredCommand[]): PaletteGroup[] {
-  const order: string[] = [];
-  const byGroup = new Map<string, ScoredCommand[]>();
-  for (const cmd of ranked) {
-    if (!byGroup.has(cmd.group)) {
-      byGroup.set(cmd.group, []);
-      order.push(cmd.group);
-    }
-    byGroup.get(cmd.group)?.push(cmd);
-  }
-  return order.map((label) => ({ label, commands: byGroup.get(label) ?? [] }));
-}
-
 /** The groups the palette is drawn in, in the order it draws them. */
 export const GO_TO_GROUP = 'Go to';
 export const ACTIONS_GROUP = 'Actions';

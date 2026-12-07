@@ -1,0 +1,243 @@
+{
+  "revision": "8b93a8334bedeb1c6b14c13a52005bec9d121c36",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The Task brief definition now includes a person's selected answers and the preview-gated handoff refresh. Compared the definition with brief budgeting and first-turn composition. The Project brief and Task memory entries keep their own meanings.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Traced dispatch, first-turn handoff and brief reads, Houston designation and original wake lookup, and the review panel's folder and requirements observations. The guide identifies the bounded preview and the historical controlled captures.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md","src-server/runtime/context-efficiency-runtime.ts","src-server/services/orchestration/task-question-wake.ts","src-server/services/projects/task-brief.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced GET capability negotiation, optional personal answer precondition and stale-question 409 to the UI draft recovery and SQLite transaction. Compared the records preview refusal, review writer list and requirements freshness against the contracts.","inputs":["docs/reference/api.md","src-server/routes/orchestration/project-task-rooms.ts","src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/evidence/review-evidence-module.ts","src-server/services/evidence/review-receipt-store.ts","src-server/services/evidence/task-code-review-module.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the Task manual against the personal answer action and preview-gated handoff reader. Task-scoped tools still read current state. Regenerated the shipped topic bundle from the manual.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Task answer handoff row and its effects with registry binding, the personal form, and persistence on an answered record version.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The Task brief definition now includes a person's selected answers and the preview-gated handoff refresh. Compared the definition with brief budgeting and first-turn composition. The Project brief and Task memory entries keep their own meanings.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"The Task brief definition now includes a person's selected answers and the preview-gated handoff refresh. Compared the definition with brief budgeting and first-turn composition. The Project brief and Task memory entries keep their own meanings.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Traced GET capability negotiation, optional personal answer precondition and stale-question 409 to the UI draft recovery and SQLite transaction. Compared the records preview refusal, review writer list and requirements freshness against the contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced GET capability negotiation, optional personal answer precondition and stale-question 409 to the UI draft recovery and SQLite transaction. Compared the records preview refusal, review writer list and requirements freshness against the contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared the Task answer handoff row and its effects with registry binding, the personal form, and persistence on an answered record version.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the Task answer handoff row and its effects with registry binding, the personal form, and persistence on an answered record version.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional writer list and requirements freshness fields in the existing Task review read view. They add no execution authority and are separate from receipt or approval outcomes.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The personal memory GET advertises the version precondition. The personal records POST accepts it for answers and separately checks the preview for retention. Existing room history and agent requests use separate endpoints.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The personal memory GET advertises the version precondition. The personal records POST accepts it for answers and separately checks the preview for retention. Existing room history and agent requests use separate endpoints.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/station-topology.md","note":"The personal memory GET advertises the version precondition. The personal records POST accepts it for answers and separately checks the preview for retention. Existing room history and agent requests use separate endpoints.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The personal memory GET advertises the version precondition. The personal records POST accepts it for answers and separately checks the preview for retention. Existing room history and agent requests use separate endpoints.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The personal memory GET advertises the version precondition. The personal records POST accepts it for answers and separately checks the preview for retention. Existing room history and agent requests use separate endpoints.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked binding of the authorized, current Task brief to engine handoff when the preview is enabled, and the distinct explicit Task-state seed verifier.","inputs":["src-server/runtime/context-efficiency-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked route composition for the personal answer preview, current authorized Task memory and plan reads, and filtered readable writer chats. Existing mounted auth, media, relay and external connector surfaces cited by the records keep their route owners.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Task submission forwards its captured requirements digest to persistence. Independent reviewer execution, invocation and receipt interpretation retain their existing owners.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Task submission forwards its captured requirements digest to persistence. Independent reviewer execution, invocation and receipt interpretation retain their existing owners.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The Task submission forwards its captured requirements digest to persistence. Independent reviewer execution, invocation and receipt interpretation retain their existing owners.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked persistence and validation of the optional digest on the original Task submission, including old records and same-key admission. The immutable review receipt remains separate.","inputs":["src-server/services/evidence/review-receipt-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked persistence and validation of the optional digest on the original Task submission, including old records and same-key admission. The immutable review receipt remains separate.","inputs":["src-server/services/evidence/review-receipt-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the original-requirements and current-requirements comparisons, Git revision status, bounded writer list, and partial or unavailable data in the person-authorized review projection.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the original-requirements and current-requirements comparisons, Git revision status, bounded writer list, and partial or unavailable data in the person-authorized review projection.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed first-turn composition and the immutable room binding, including a bound predecessor without dispatch-brief metadata and the explicit Task-state boundary. Ordinary unbound starts, terminal and permission paths use their established owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The lead wake now tells the recipient how to read the complete answer with get_task_brief and include=all_records. The wake recipient and deduplication identity are unchanged.","inputs":["src-server/services/orchestration/task-question-wake.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked selected answers alongside standing decisions, quoted data rendering and omitted record accounting within the shared Task brief bound.","inputs":["src-server/services/projects/task-brief.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Compared the generated bundle's Task topic against the shipped source manual for selected answers and the preview-gated handoff.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Task Overview chat routing and Local workspace for shared, isolated and unreadable Task bindings. Task path and branch follow its binding independently of the Project Git top-level.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed displayed writer chat navigation and separate commit, requirements and reviewer outcomes under the existing Task review preview.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed displayed writer chat navigation and separate commit, requirements and reviewer outcomes under the existing Task review preview.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"The dated supervision image depicts pause/stop and an uncertain wake. Current code offers project chat creation, original-conversation links and a read-only lookup. Current-generation wakes are inline, older generations stay in history, and the prior observation is labeled. The new controlled Chromium captures establish these states separately from the dated image.","inputs":["src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the Starter Work guide's project launch and inspection steps with the changed Project Tasks Details field. Only the displayed working directory now follows the Task checkout binding and can show Unavailable; Starter readiness, launch and replay are unchanged.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The expanded Details test checks shared, isolated and unavailable working directories. The Starter Work guide's existing launch and inspection journey still uses the same actions and readiness rules.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The Task room and workspace-surface guides retain their navigation and sharing flows. The added Task workspace cases exercise the scoped path and branch independently of the Project Git top-level and cover unavailable bindings.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The Task room and workspace-surface guides retain their navigation and sharing flows. The added Task workspace cases exercise the scoped path and branch independently of the Project Git top-level and cover unavailable bindings.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

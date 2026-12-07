@@ -1622,6 +1622,8 @@ export interface TaskCodeReviewRequest {
 }
 
 export interface TaskCodeReviewWorkspace {
+  /** Up to five active writer conversations visible to the person inspecting this checkout. */
+  writers?: { conversationId: string; title: string }[];
   state: 'available' | 'unavailable';
   kind: 'task-worktree' | 'project-checkout' | 'unknown';
   path?: string;
@@ -1641,6 +1643,7 @@ export interface TaskCodeReviewEntry {
   baseSha?: string;
   headSha?: string;
   freshness: 'same-revision' | 'different-revision' | 'unavailable';
+  requirementsFreshness?: 'unchanged' | 'changed' | 'unavailable';
   findings: ReviewFinding[];
   omittedFindings: number;
   reviewers: { name: string; status: string }[];
