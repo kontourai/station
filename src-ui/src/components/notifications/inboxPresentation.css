@@ -27,6 +27,31 @@
   color: var(--k-active);
 }
 
+/* An engine-led tile: the engine's own mark, with the row kind's glyph as a
+   toned corner badge ringed in the panel colour so it reads on any mark. */
+.inbox-mark--engine {
+  position: relative;
+}
+
+.inbox-mark__badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--k-panel);
+  border-radius: 50%;
+}
+
+.inbox-mark__badge svg {
+  width: 8px;
+  height: 8px;
+}
+
 /* The context line under a row's title: Station · Project · Chat · Agent ·
    Engine, each led by its glyph. Wraps rather than truncating the set; a
    single long value is cut with its full text on `title`. */
