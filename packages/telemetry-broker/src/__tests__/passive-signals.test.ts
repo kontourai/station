@@ -36,6 +36,7 @@ test.each([
       res.end(
         JSON.stringify([
           { id: url.searchParams.get('page') === '1' ? 1 : 2, tag_name: 'v1' },
+          { id: 99, tag_name: 'unpublished', draft: true },
         ]),
       );
       return;
@@ -71,6 +72,7 @@ test.each([
     ]);
     expect(report.totalAssetDownloads).toBe(12);
     expect(report.releases).toHaveLength(2);
+    expect(paths.some((path) => path.includes('/releases/99/assets'))).toBe(false);
     expect(paths).toContain(
       '/repos/kontourai/station/releases/2/assets?per_page=100&page=2',
     );

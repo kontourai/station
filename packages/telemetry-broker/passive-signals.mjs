@@ -72,6 +72,7 @@ export async function collectPassiveSignals() {
   }
   const releases = [];
   for (const release of await pages('/releases')) {
+    if (release.draft === true) continue;
     if (
       !Number.isSafeInteger(release.id) ||
       release.id <= 0 ||

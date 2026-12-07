@@ -904,6 +904,8 @@ a partial summary. Set `GH_TOKEN` (or `GITHUB_TOKEN`) to a scoped read-only
 GitHub token for large release histories; unauthenticated traversal can exhaust
 GitHub's hourly quota. The token is sent only to `api.github.com`, never npm,
 and redirects are refused. No write, scheduler or automatic startup hook is used.
+Draft releases visible to an authenticated token are excluded before reading
+their assets, so the report remains limited to published distribution metadata.
 It does not download release binaries or call a broker or push gateway.
 
 The output keeps npm windows separate (they overlap) and reports GitHub
