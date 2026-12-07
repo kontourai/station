@@ -315,6 +315,18 @@ describe('resolveSessionProjectMismatchLabel (station#4525 review MED-1)', () =>
 });
 
 describe('resolveNewChatModalDefaultProjectSlug (station#4525 review MED-3)', () => {
+  test('the project-scoped dock starts a draft in that project', () => {
+    expect(
+      resolveNewChatModalDefaultProjectSlug({
+        forkProjectSlug: undefined,
+        hasImmutableProjectScope: false,
+        immutableProjectSlug: undefined,
+        scopedProjectSlug: 'scope',
+        dockChromeProjectSlug: 'remembered',
+        routeActiveProjectSlug: 'viewed',
+      }),
+    ).toBe('scope');
+  });
   test('a fork confirmation always wins outright, over every other default', () => {
     expect(
       resolveNewChatModalDefaultProjectSlug({

@@ -100,13 +100,14 @@ export function SessionPickerModal({
           <div
             style={{
               fontSize: '12px',
-              color: 'var(--text-muted)',
               display: 'flex',
               gap: '12px',
               marginTop: '4px',
             }}
           >
-            <span>{messageCount} messages</span>
+            <span>
+              {messageCount} {messageCount === 1 ? 'message' : 'messages'}
+            </span>
           </div>
         );
       }}

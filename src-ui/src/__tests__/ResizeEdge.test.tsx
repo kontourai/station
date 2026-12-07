@@ -262,7 +262,9 @@ describe('ResizeEdge', () => {
 
     fireEvent.pointerDown(edge, { pointerId: 1, clientX: 300 });
     move(350, 1);
-    fireEvent(edge, new Event('lostpointercapture'));
+    fireEvent(edge, new PointerEvent('lostpointercapture', { pointerId: 9 }));
+    expect(log).toEqual(['resize:350']);
+    fireEvent(edge, new PointerEvent('lostpointercapture', { pointerId: 1 }));
 
     expect(log).toEqual(['resize:350', 'commit:350']);
     expect(onDragStateChange).toHaveBeenLastCalledWith(false);

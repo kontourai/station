@@ -264,6 +264,35 @@ describe('useChatInput engine capability model gate', () => {
     expect(result.current.canModelSelect).toBe(true);
   });
 
+  test('a reopened Station chat can select a model without a saved provider', () => {
+    mockAgent = null;
+    activeChatsStore.initChat(SESSION_ID, {
+      agentSlug: 'station',
+      agentName: 'Station',
+      title: 'Reopened chat',
+    });
+    activeChatsStore.updateChat(SESSION_ID, {
+      conversationId: 'conv-1',
+      executionMode: EXECUTION_MODE.STATION,
+      model: 'scripted-echo',
+    });
+    const availableModels = ['scripted-echo', 'scripted-showcase'].map(
+      (id) => ({
+        id,
+        name: id,
+        providerId: 'ollama-local',
+        providerType: 'ollama',
+      }),
+    );
+    const { result } = renderChatInput({ availableModels });
+    expect(result.current.canModelSelect).toBe(true);
+    act(() => result.current.handleModelSelect(availableModels[1]));
+    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
+      requestedModel: 'scripted-showcase',
+      providerId: 'ollama-local',
+    });
+  });
+
   test.each([
     { provider: 'acp', connectionEngine: 'acp', available: false },
     { provider: 'opencode', connectionEngine: 'opencode', available: true },

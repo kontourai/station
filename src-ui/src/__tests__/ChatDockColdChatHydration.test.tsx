@@ -403,17 +403,12 @@ describe('a warm deep link while another conversation is shown', () => {
       screen
         .queryAllByText(text)
         .filter((element) => !element.closest('[hidden]'));
-    // The previous thread's reader is kept (hidden and inert), not shown,
-    // and the header names the open in progress, never the previous thread.
+    // The previous thread's reader is kept hidden while one label names the open.
     const reader = screen.getByTestId('reader');
     expect(reader.textContent).toBe('PREVIOUS THREAD');
     expect(reader.closest('[hidden]')).not.toBeNull();
     expect(shownOutsideHidden('PREVIOUS THREAD')).toEqual([]);
-    expect(
-      shownOutsideHidden('Opening conversation').some((element) =>
-        element.classList.contains('chat-dock__active-identity-title'),
-      ),
-    ).toBe(true);
+    expect(shownOutsideHidden('Opening conversation')).toHaveLength(1);
   });
 });
 

@@ -75,9 +75,8 @@ export function ResizeEdge({
 
   const onPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      if (event.button > 0) return;
+      if (event.button > 0 || cleanupRef.current) return;
       event.preventDefault();
-      cleanupRef.current?.();
       onDragStart?.();
       onDragStateChange?.(true);
 
@@ -124,7 +123,7 @@ export function ResizeEdge({
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
-        target.removeEventListener('lostpointercapture', cleanup);
+        target.removeEventListener('lostpointercapture', onUp);
         if (target.hasPointerCapture?.(pointerId)) {
           target.releasePointerCapture?.(pointerId);
         }
@@ -141,7 +140,7 @@ export function ResizeEdge({
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
-      target.addEventListener('lostpointercapture', cleanup, { once: true });
+      target.addEventListener('lostpointercapture', onUp);
     },
     [
       edge,

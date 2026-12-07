@@ -410,6 +410,11 @@ export function shouldIgnoreShortcut(
   )
     return true;
   if (shortcut.key.toLowerCase() === 'escape') {
+    if (
+      (shortcut.id === 'app.escapeUp' || shortcut.id === 'view.escape') &&
+      targetElement?.closest('#chat-dock')
+    )
+      return true;
     if (ownerDocument.querySelector('[data-escape-owner]')) return true;
     return Boolean(
       targetElement?.matches(

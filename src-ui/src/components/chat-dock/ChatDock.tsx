@@ -1130,18 +1130,23 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         callerCurrent?.() !== false;
       const ownsRequest = () =>
         readerIntent.current === intent && dataCurrent();
+      const selectionCurrent = () => {
+        const current = navigationStore.getSnapshot();
+        return (
+          readerIntent.current === intent &&
+          (request.accepted ||
+            (current.activeChat === navigation.activeChat &&
+              current.pathname === navigation.pathname))
+        );
+      };
       return {
         dataCurrent,
         ownsRequest,
-        current: () => {
-          const current = navigationStore.getSnapshot();
-          return (
-            ownsRequest() &&
-            (request.accepted ||
-              (current.activeChat === navigation.activeChat &&
-                current.pathname === navigation.pathname))
-          );
-        },
+        current: () => selectionCurrent() && dataCurrent(),
+        shouldRetry: () =>
+          selectionCurrent() &&
+          requestAuthority?.isCurrent() !== false &&
+          workObservation?.streamEpochGeneration() !== generation,
         accept: () => {
           request.accepted = true;
         },
@@ -3396,6 +3401,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     return {
       current: request.current,
       isCurrent: request.dataCurrent,
+      shouldRetry: request.shouldRetry,
       beforeFocus: () => {
         if (!request.current()) return false;
         request.accept();
@@ -4530,6 +4536,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     forkProjectSlug: forkSource?.projectSlug,
     hasImmutableProjectScope,
     immutableProjectSlug: projectSlug,
+    scopedProjectSlug,
     dockChromeProjectSlug,
     routeActiveProjectSlug,
   });
@@ -4723,7 +4730,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : importedSessionId
                           ? importedTitle
                           : showOpeningIdentity
-                            ? openingLabel
+                            ? 'Chat'
                             : activeSession?.title === 'New chat' &&
                                 activeOrchestrationSession?.displayTitle
                               ? activeOrchestrationSession.displayTitle
@@ -4867,15 +4874,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             ref={setImportedActionSlot}
                           />
                         </>
-                      ) : showOpeningIdentity ? (
-                        <div className="chat-dock__active-identity">
-                          <div className="chat-dock__active-identity-text">
-                            <span className="chat-dock__active-identity-title">
-                              {openingLabel}
-                            </span>
-                          </div>
-                        </div>
-                      ) : activeSession ? (
+                      ) : !showOpeningIdentity && activeSession ? (
                         <ChatDockActiveIdentity
                           // D3: a reopened chat's tab is titled "New chat" until its
                           // transcript lands; the server's own title for the
