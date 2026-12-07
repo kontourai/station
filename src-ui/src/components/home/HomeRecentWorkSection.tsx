@@ -265,6 +265,7 @@ function HomeWorkContent({
   agents,
   onOpen,
   onRetry,
+  updating,
   controller,
 }: HomeRecentWorkSectionProps & { controller: HomeWorkController }) {
   // Decided once for every row: hover chrome on a fine pointer, the 44px
@@ -281,10 +282,10 @@ function HomeWorkContent({
     );
   }
   if (workDegraded && workItems.length === 0) {
-    return <RecentWorkDegraded onRetry={onRetry} />;
+    return <RecentWorkDegraded onRetry={onRetry} retrying={updating} />;
   }
   if (workError && workItems.length === 0) {
-    return <RecentWorkError onRetry={onRetry} />;
+    return <RecentWorkError onRetry={onRetry} retrying={updating} />;
   }
   if (workItems.length === 0) {
     const remoteIncomplete =
@@ -319,32 +320,38 @@ function HomeWorkContent({
   );
 }
 
-function RecentWorkDegraded({ onRetry }: { onRetry: () => void }) {
+// Both read in the family's voice: a title and the ghost Retry, which carries
+// its own spinner and the 44px phone target. The title says it all.
+function RecentWorkDegraded({
+  onRetry,
+  retrying,
+}: {
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
   return (
     <ErrorState
       variant="compact"
       title="Recent work is taking longer than expected"
-      description="This view hasn't loaded yet."
-      action={
-        <button type="button" onClick={onRetry}>
-          Retry
-        </button>
-      }
+      onRetry={onRetry}
+      retrying={retrying}
     />
   );
 }
 
-function RecentWorkError({ onRetry }: { onRetry: () => void }) {
+function RecentWorkError({
+  onRetry,
+  retrying,
+}: {
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
   return (
     <ErrorState
       variant="compact"
-      title="Recent work unavailable"
-      description="Couldn't load recent work."
-      action={
-        <button type="button" onClick={onRetry}>
-          Retry
-        </button>
-      }
+      title="Couldn't load recent work"
+      onRetry={onRetry}
+      retrying={retrying}
     />
   );
 }
