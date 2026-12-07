@@ -98,7 +98,6 @@ export function ChatSwitcher({
       ref={popupRef}
       className="chat-switcher"
       id={id}
-      role="dialog"
       aria-label="Switch chat"
       tabIndex={-1}
       style={position}

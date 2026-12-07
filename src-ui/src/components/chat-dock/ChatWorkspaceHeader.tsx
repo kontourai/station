@@ -113,7 +113,6 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           key: 'chats',
           label: 'Chats',
           glyph: <InboxGlyph />,
-          haspopup: 'dialog',
           expanded: props.switcherOpen,
           onSelect: props.onSwitchChat,
         },
@@ -257,7 +256,6 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         type="button"
         className="chat-workspace-header__chats"
         aria-label={isMobile ? 'Back to Chats' : 'Chats'}
-        aria-haspopup={isMobile ? undefined : 'dialog'}
         aria-expanded={isMobile ? undefined : props.switcherOpen}
         onClick={isMobile ? props.onBack : props.onSwitchChat}
       >
@@ -276,7 +274,6 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             className="chat-workspace-header__title"
             aria-label={`Switch chat — ${props.title}`}
             aria-expanded={props.switcherOpen}
-            aria-haspopup="dialog"
             data-working-chat-origin=""
             onClick={props.onSwitchChat}
           >
