@@ -5732,7 +5732,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .session-item__side-chat {
   display: flex;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--k-space-1);
   min-width: 0;
   max-width: 100%;
 }

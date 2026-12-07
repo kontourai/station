@@ -135,7 +135,9 @@ const parentRowSnapshot = () => {
     meta: item.querySelector('.session-item__meta')?.textContent,
     forks: forks?.textContent,
     actions: Array.from(
-      item.querySelectorAll('.session-item__actions > button'),
+      item.querySelectorAll<HTMLButtonElement>(
+        '.session-item__actions > button',
+      ),
     ).map((button) => button.getAttribute('aria-label') ?? button.title),
   };
 };

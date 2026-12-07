@@ -104,6 +104,34 @@ function getShortId(conversationId: string): string {
   return conversationId.slice(-6);
 }
 
+/**
+ * The one Delete of a History row: the conversation's own, and each side chat
+ * listed on it. `label` names the conversation where the button is not on its
+ * own row.
+ */
+function DeleteAction({
+  onDelete,
+  label,
+}: {
+  onDelete: () => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="session-item__action-btn session-item__action-btn--delete"
+      onClick={(event) => {
+        event.stopPropagation();
+        onDelete();
+      }}
+      title="Delete"
+      aria-label={label}
+    >
+      ×
+    </button>
+  );
+}
+
 export function SessionConversationItem({
   conversation: conv,
   projectLabel,
@@ -322,18 +350,10 @@ export function SessionConversationItem({
                     sideChat.title
                   )}
                   {onDeleteSideChat && canDeleteSideChat?.(sideChat.id) && (
-                    <button
-                      type="button"
-                      className="session-item__action-btn session-item__action-btn--delete"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onDeleteSideChat(sideChat.id);
-                      }}
-                      title="Delete"
-                      aria-label={`Delete ${sideChat.title}`}
-                    >
-                      ×
-                    </button>
+                    <DeleteAction
+                      label={`Delete ${sideChat.title}`}
+                      onDelete={() => onDeleteSideChat(sideChat.id)}
+                    />
                   )}
                 </li>
               ))}
@@ -438,17 +458,7 @@ export function SessionConversationItem({
                 ↻
               </button>
             )}
-            <button
-              type="button"
-              className="session-item__action-btn session-item__action-btn--delete"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete();
-              }}
-              title="Delete"
-            >
-              ×
-            </button>
+            <DeleteAction onDelete={onDelete} />
           </>
         )}
       </div>
