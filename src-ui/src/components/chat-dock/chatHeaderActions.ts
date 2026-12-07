@@ -80,10 +80,7 @@ export function actionsForSurface(
   );
 }
 
-function backgroundTasksLabel(
-  runningCount: number,
-  limited?: boolean,
-): string {
+function backgroundTasksLabel(runningCount: number, limited?: boolean): string {
   return runningCount > 0
     ? `Background tasks (${runningCount} running${limited ? ' shown' : ''})`
     : 'Background tasks';
