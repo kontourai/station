@@ -3,7 +3,7 @@ import {
   TEXT_SIZE_STEPS,
 } from '@kontourai/station-contracts/device-settings';
 import { Input, Select } from '@kontourai/ui/react';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../components/Button';
 import { PageRow } from '../components/PageRow';
 import {
@@ -108,7 +108,6 @@ export function FontChoiceRow({
   onChange: (choice: string) => void;
 }) {
   const id = useId();
-  const input = useRef<HTMLInputElement | null>(null);
   const resolved = resolveFont(kind, value);
   const committed = resolved.kind === 'custom' ? resolved.family : '';
   // null follows the stored value; a string is what is being typed.
@@ -154,7 +153,9 @@ export function FontChoiceRow({
               if (next === CUSTOM) {
                 setCustomOpen(true);
                 // After the field is in the tree.
-                queueMicrotask(() => input.current?.focus());
+                queueMicrotask(() =>
+                  document.getElementById(`${id}-custom`)?.focus(),
+                );
                 return;
               }
               setCustomOpen(false);
@@ -180,7 +181,6 @@ export function FontChoiceRow({
       {showCustom && (
         <div className="appearance-font__custom">
           <Input
-            ref={input}
             id={`${id}-custom`}
             type="text"
             aria-label={`${title} family name`}

@@ -311,7 +311,7 @@ describe('Appearance page', () => {
     ).toBeNull();
   });
 
-  test('Interface font applies a preset, takes a custom name only when it passes the check, and resets', () => {
+  test('Interface font applies a preset, takes a custom name only when it passes the check, and resets', async () => {
     renderPage();
     const family = () => root.style.getPropertyValue('--st-font-ui');
     const select = () =>
@@ -339,6 +339,11 @@ describe('Appearance page', () => {
         name: 'Interface font family name',
       }) as HTMLInputElement;
     expect(family()).toMatch(/^Georgia/);
+    // Choosing Custom… puts the cursor in the new field.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(field());
     fireEvent.change(field(), { target: { value: 'Fira Code' } });
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe(
