@@ -1,0 +1,7 @@
+{
+  "revision": "829e39155bb2bd2f8f3763aab848189e242ff0a3",
+
+  "notes": [
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Reviewed proposal after removing the external comparison appendix required by the excluded-name content policy. Station consent, identity, deletion, delivery and upgrade contracts are unchanged; this remains an unimplemented proposal.","inputs":["docs/design/opt-in-installation-analytics.md"]}
+  ]
+}
