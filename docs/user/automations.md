@@ -358,8 +358,9 @@ does the same; the run id, the question's wait id and the choice ids are
   does not.
 - Finished steps are not run again after a restart.
 
-When a run in steps stops, the Task's chat and **Settings → Automations**
-say why:
+When a run in steps stops early, its Task shows in **Needs you**, and after
+a failure its chat is marked **Blocked**. The Task does not show the reason
+yet: Station keeps it with the run. It is one of these:
 
 | Reason | What it means | What to do |
 | --- | --- | --- |

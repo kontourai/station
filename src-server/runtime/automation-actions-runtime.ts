@@ -1398,7 +1398,15 @@ class AutomationActionsRuntime implements AutomationActions {
           start.reason === STEP_ENGINE_REASON
             ? 'Automation rule runs in steps and its Agent’s engine may not run them; no Task started'
             : 'Automation rule asks for an approval setting its Agent cannot take; no Task started',
-          { ruleId: intent.ruleId, reason: start.message },
+          {
+            ruleId: intent.ruleId,
+            // The engine refusal's sentence can quote a saved provider's
+            // name or a model resolver's error; the log gets its code.
+            reason:
+              start.reason === STEP_ENGINE_REASON
+                ? start.reason
+                : start.message,
+          },
         );
         return;
       }
