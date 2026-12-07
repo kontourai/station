@@ -252,8 +252,7 @@ export function ACPConnectionConfirmStage({
   if (entry.managedRuntime) {
     return (
       <p className="acp-add-dialog__confirm-lead">
-        Station installs Kiro on this computer. Then you can connect your Kiro
-        account.
+        Station installs Kiro on {host}. Then you can connect your Kiro account.
       </p>
     );
   }
