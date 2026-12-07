@@ -69,6 +69,7 @@ import {
 } from '../../../lib/projectChatEvents';
 import { registerDialogHistory } from '../../dialog-history';
 import { displayableProjectIcon } from '../../icons/ProjectIcon';
+import type { ComposerActionsMenuProps } from '../ComposerActionsMenu';
 
 const {
   createChatSession,
@@ -281,7 +282,7 @@ vi.mock('../ChatDockBody', async () => {
         codingLayoutLabel?: string;
         onOpenTerminal?: () => void;
         terminalDisabledReason?: string;
-        sideChat?: unknown;
+        sideChat?: { onSelect: () => void; disabledReason?: string };
       };
     }) => {
       const composer = useRef<HTMLTextAreaElement>(null);
@@ -306,7 +307,9 @@ vi.mock('../ChatDockBody', async () => {
           <textarea aria-label="Chat composer" ref={composer} />
           {/* The real composer "+" menu, with its side chat row, when the chat offers one. */}
           {secondaryActions?.sideChat && (
-            <ComposerActionsMenu {...(secondaryActions as never)} />
+            <ComposerActionsMenu
+              {...(secondaryActions as unknown as ComposerActionsMenuProps)}
+            />
           )}
           {/* The composer "+" menu's coding row, as the real composer wires it. */}
           {secondaryActions?.onOpenCodingLayout && (
