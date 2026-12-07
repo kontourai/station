@@ -96,9 +96,11 @@ Moves so far:
 
 ### Developer previews
 
-Advanced → Developer tools reveals five independent, default-off device opt-ins:
+Advanced → Developer tools reveals independent, default-off device opt-ins:
 `experimental-flow`, `experimental-readiness`, `experimental-trust`,
-`experimental-station-routes`, and `experimental-sheet-gestures`.
+`experimental-station-routes`, `experimental-station-updates`,
+`experimental-sheet-gestures`, `experimental-inbox-row-actions`, and
+`experimental-linked-pull-requests`.
 `surface-trust` is visible only with the Trust preview enabled, and the
 Devices page's `station-routes` section with either the Station routes device
 preview or the Station-wide Dynamic HTTPS routes preview. Search and the

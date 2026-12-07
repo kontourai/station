@@ -458,6 +458,7 @@ export interface DeviceSettings {
   experimentalStationUpdatesEnabled?: boolean;
   experimentalSheetGesturesEnabled?: boolean;
   experimentalInboxRowActionsEnabled?: boolean;
+  experimentalLinkedPullRequestsEnabled?: boolean;
   /**
    * archive#4525: the chat dock's own remembered project binding. Owned by
    * the persistent `DockShell`/`useDockShellChrome` (archive#4484), not by
@@ -1260,6 +1261,16 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'experimentalLinkedPullRequestsEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Linked pull requests preview',
+    help: 'Show linked pull requests as state icons in Chats and find chats by pull request number or title.',
+    description:
+      'Show linked pull request state on inbox rows and search chats by pull request.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'chatDockProjectSlug',
     scope: 'device',
     descriptor: { kind: 'string' },
@@ -1418,6 +1429,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'experimentalStationUpdatesEnabled',
   'experimentalSheetGesturesEnabled',
   'experimentalInboxRowActionsEnabled',
+  'experimentalLinkedPullRequestsEnabled',
   'confirmConversationDelete',
 ] as const satisfies readonly (keyof DeviceSettings)[];
 

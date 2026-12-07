@@ -1,3 +1,4 @@
+import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { UnifiedSearchResult } from '@kontourai/station-contracts/unified-search';
 import {
   useConversationInventoryQuery,
@@ -14,6 +15,7 @@ import {
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { OpenChatIdentity } from '../../contexts/open-chats-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import type { CommandFrecencyEntry } from '../command-frecency';
@@ -27,6 +29,11 @@ import {
   rankCommands,
 } from '../command-palette-utils';
 import { Dialog } from '../Dialog';
+import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
+import {
+  linkedPullRequestDescription,
+  matchLinkedPullRequests,
+} from '../pull-requests/linked-pull-request-search';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import '../CommandPalette.css';
 import './GlobalFind.css';
@@ -59,6 +66,8 @@ interface Row {
   workMatch?: boolean;
   secondary?: boolean;
   disabled?: boolean;
+  /** Linked pull requests preview: the chat's linked pull request mark. */
+  pullRequest?: { link: ConversationPullRequestLinkObservation; extra: number };
   activate: (beside?: boolean) => void;
 }
 
@@ -128,6 +137,7 @@ export function GlobalFind({
     enabled: !!scope?.isCurrent() && wantRecentTasks && !inspector,
   });
   const wantChats = kind === 'All' || kind === 'Chats';
+  const pullRequestSearch = useLinkedPullRequestsPreview();
   const inventory = useConversationInventoryQuery({
     readTarget: scope
       ? { targetApiBase: scope.apiBase, requestScope: scope }
@@ -213,24 +223,51 @@ export function GlobalFind({
     inventory.isSuccess &&
     inventory.isFetchedAfterMount
   ) {
+    // Linked pull requests preview: a chat also matches by the number,
+    // reference, URL or title of a pull request it links.
+    const pullRequestMatches = new Map<
+      string,
+      ConversationPullRequestLinkObservation[]
+    >();
     const chats = (inventory.data ?? [])
-      .filter(
-        (chat) =>
-          (!projectId || chat.projectSlug === projectId) &&
-          (!needle ||
-            (chat.title || chat.agentSlug)
-              .toLowerCase()
-              .includes(needle.toLowerCase())),
-      )
+      .filter((chat) => {
+        if (projectId && chat.projectSlug !== projectId) return false;
+        if (!needle) return true;
+        if (
+          (chat.title || chat.agentSlug)
+            .toLowerCase()
+            .includes(needle.toLowerCase())
+        )
+          return true;
+        if (!pullRequestSearch) return false;
+        const matched = matchLinkedPullRequests(needle, chat.pullRequests);
+        if (matched.length) pullRequestMatches.set(chat.id, matched);
+        return matched.length > 0;
+      })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const recentPreview = guided;
     moreRecentChats = recentPreview && (chats.length > 4 || inventory.hasMore);
     for (const chat of recentPreview ? chats.slice(0, 4) : chats) {
+      const matchedPullRequest = pullRequestMatches.get(chat.id)?.[0];
+      const shownPullRequest =
+        matchedPullRequest ??
+        (pullRequestSearch ? chat.pullRequests?.[0] : undefined);
       candidates.push({
         id: openChatCommand.get(chat.id) ?? `conversation:${chat.id}`,
         title: chat.title || chat.agentSlug,
-        group: CHATS_GROUP,
-        detail: chat.projectSlug && projectName(chat.projectSlug),
+        group: matchedPullRequest ? 'Linked pull request' : CHATS_GROUP,
+        ...(shownPullRequest
+          ? {
+              pullRequest: {
+                link: shownPullRequest,
+                extra: (chat.pullRequests?.length ?? 1) - 1,
+              },
+            }
+          : {}),
+        detail:
+          matchedPullRequest?.status.state === 'current'
+            ? matchedPullRequest.status.title
+            : chat.projectSlug && projectName(chat.projectSlug),
         action:
           chat.controlMode === 'read-only-attached'
             ? 'Read session'
@@ -615,6 +652,18 @@ export function GlobalFind({
                         <small className="global-find__context">
                           {' '}
                           {row.group}
+                        </small>
+                      )}
+                      {row.pullRequest && (
+                        <small className="global-find__context">
+                          {' '}
+                          <LinkedPullRequestMark
+                            link={row.pullRequest.link}
+                            extra={row.pullRequest.extra}
+                          />
+                          <span className="sr-only">
+                            {linkedPullRequestDescription(row.pullRequest.link)}
+                          </span>
                         </small>
                       )}
                       {row.detail && (

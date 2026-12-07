@@ -387,6 +387,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalInboxRowActionsEnabled'],
   },
   {
+    id: 'experimental-linked-pull-requests',
+    title: 'Linked pull requests preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    keywords: ['pull request', 'PR', 'search'],
+    configKeys: ['experimentalLinkedPullRequestsEnabled'],
+  },
+  {
     id: 'shared-answers',
     title: 'Shared answers',
     section: 'answer-shares',
