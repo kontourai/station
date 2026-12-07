@@ -1,13 +1,24 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
  * Side chats in History (the `side-chats` Feature Preview), with the real
  * History list and the real conversation row. Only the inventory the list is
  * built from is stood in for; the dock passes History the preview's choice.
  */
+
+const { deleteConversation } = vi.hoisted(() => ({
+  deleteConversation: vi.fn(),
+}));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => undefined,
@@ -17,7 +28,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // History reads the preview list only for third-party history, which needs
   // a host scope this test does not give it.
   useFeaturePreviewsQuery: () => ({ data: [] }),
-  useDeleteConversationMutation: () => ({ mutateAsync: vi.fn() }),
+  useDeleteConversationMutation: () => ({ mutateAsync: deleteConversation }),
   useRegenerateConversationTitleMutation: () => ({ mutateAsync: vi.fn() }),
   useRenameConversationMutation: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -45,11 +56,11 @@ const row = (
   createdAt: '2026-08-08T12:00:00.000Z',
   updatedAt: '2026-08-08T12:01:00.000Z',
   messageCount: 2,
-  mutable: false,
+  mutable: true,
   ...extra,
 });
 /** The inventory as the server lists a parent, its side chat and its fork. */
-const conversations = [
+const initialConversations = [
   row('parent', 'Parent chat', {
     forkProvenance: {
       forkedTo: [
@@ -67,6 +78,14 @@ const conversations = [
     forkProvenance: { forkedFrom: fork('fork'), forkedTo: [] },
   }),
 ];
+
+/** What the list reads: the delete test removes a conversation from it, as the
+ *  server's inventory does once the real delete has gone through. */
+let conversations = initialConversations;
+beforeEach(() => {
+  conversations = initialConversations;
+  deleteConversation.mockReset();
+});
 
 vi.mock('../hooks/useSessionManagementViewModel', () => ({
   useSessionManagementViewModel: () => ({
@@ -87,7 +106,7 @@ afterEach(cleanup);
 
 function renderHistory(sideChats: boolean) {
   const onOpenConversation = vi.fn();
-  render(
+  const history = () => (
     <ConversationHistory
       sessions={[]}
       activeSessionId={null}
@@ -99,10 +118,27 @@ function renderHistory(sideChats: boolean) {
       onSelect={vi.fn()}
       onOpenConversation={onOpenConversation}
       onClose={vi.fn()}
-    />,
+    />
   );
-  return { onOpenConversation };
+  const { rerender } = render(history());
+  return { onOpenConversation, rerender: () => rerender(history()) };
 }
+/** The parent's row apart from its Side chats list: its title and meta line,
+ *  its ordinary forks, and its own actions. */
+const parentRowSnapshot = () => {
+  const item = screen
+    .getByRole('button', { name: 'Open conversation Parent chat' })
+    .closest('.session-item') as HTMLElement;
+  const forks = within(item).queryByText('Forked to')?.parentElement;
+  return {
+    title: item.querySelector('.session-item__title-row')?.textContent,
+    meta: item.querySelector('.session-item__meta')?.textContent,
+    forks: forks?.textContent,
+    actions: Array.from(
+      item.querySelectorAll('.session-item__actions > button'),
+    ).map((button) => button.getAttribute('aria-label') ?? button.title),
+  };
+};
 const rowTitles = () =>
   screen
     .getAllByRole('button', { name: /^Open conversation / })
@@ -138,6 +174,90 @@ describe('History with the Side chats preview on', () => {
   });
 });
 
+describe('Deleting a side chat from History (preview on)', () => {
+  test('Delete on a nested side chat asks, deletes that chat once through the existing delete, and leaves the parent as it was', async () => {
+    deleteConversation.mockImplementation(async () => {
+      // The server's inventory after a real delete: the side chat is gone and
+      // its parent's recorded fork fact stays.
+      conversations = initialConversations.filter(({ id }) => id !== 'side');
+    });
+    const { rerender } = renderHistory(true);
+    const parentBefore = parentRowSnapshot();
+    const sideChats = screen.getByText('Side chats').parentElement!;
+
+    // Reachable by keyboard: a native button, in tab order, named for the chat.
+    const remove = within(sideChats).getByRole('button', {
+      name: 'Delete Side chat: Parent chat',
+    });
+    expect(remove.tabIndex).toBe(0);
+    fireEvent.click(remove);
+
+    // The same confirmation as any conversation's delete; nothing yet.
+    expect(
+      screen.getByText(
+        'Delete "Side chat: Parent chat"? This cannot be undone.',
+      ),
+    ).toBeTruthy();
+    expect(deleteConversation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(deleteConversation).toHaveBeenCalledTimes(1));
+    expect(deleteConversation).toHaveBeenCalledWith({
+      agentSlug: 'claude',
+      conversationId: 'side',
+    });
+
+    rerender();
+    expect(screen.queryByText('Side chats')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Side chat: Parent chat' }),
+    ).toBeNull();
+    expect(rowTitles()).toEqual([
+      'Open conversation Parent chat',
+      'Open conversation Fork of Parent chat',
+    ]);
+    // The parent keeps its own title, meta line, forks and actions; nothing
+    // was asked of it and nothing else was deleted.
+    expect(parentRowSnapshot()).toEqual(parentBefore);
+    expect(deleteConversation).toHaveBeenCalledTimes(1);
+  });
+
+  test('Cancel in the confirmation deletes nothing and keeps the entry', () => {
+    renderHistory(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Side chat: Parent chat' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(deleteConversation).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Side chat: Parent chat' }),
+    ).toBeTruthy();
+  });
+
+  test('a side chat the person may not change lists no Delete, as any row does not', () => {
+    conversations = initialConversations.map((conversation) =>
+      conversation.id === 'side'
+        ? { ...conversation, mutable: false }
+        : conversation,
+    );
+    renderHistory(true);
+    expect(
+      screen.getByRole('button', { name: 'Side chat: Parent chat' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Delete Side chat: Parent chat' }),
+    ).toBeNull();
+  });
+
+  test('Delete on the nested entry does not open the side chat', () => {
+    const { onOpenConversation } = renderHistory(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Side chat: Parent chat' }),
+    );
+    expect(onOpenConversation).not.toHaveBeenCalled();
+  });
+});
+
 describe('History with the Side chats preview off', () => {
   test('a marked fork is a row like any fork, and the parent lists it with its forks', () => {
     renderHistory(false);
@@ -153,5 +273,24 @@ describe('History with the Side chats preview off', () => {
     expect(
       screen.getAllByRole('button', { name: 'Forked from Parent chat' }),
     ).toHaveLength(2);
+  });
+
+  test('nothing in History offers a Delete beyond the ones every row has: a marked fork is deleted from its own row, as on main', async () => {
+    renderHistory(false);
+    expect(
+      screen.queryByRole('button', { name: /^Delete .*Side chat/ }),
+    ).toBeNull();
+    // Each of the three rows, and no extra Delete among the parent's forks.
+    expect(screen.getAllByTitle('Delete')).toHaveLength(3);
+    const sideRow = screen
+      .getByRole('button', { name: 'Open conversation Side chat: Parent chat' })
+      .closest('.session-item') as HTMLElement;
+    fireEvent.click(within(sideRow).getByTitle('Delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(deleteConversation).toHaveBeenCalledTimes(1));
+    expect(deleteConversation).toHaveBeenCalledWith({
+      agentSlug: 'claude',
+      conversationId: 'side',
+    });
   });
 });

@@ -270,6 +270,13 @@ export function ConversationHistory({
                 conversationsById.get(conversationId)?.title
               }
               sideChats={sideChatsEnabled}
+              onDeleteSideChat={(conversationId) => {
+                const sideChat = conversationsById.get(conversationId);
+                if (sideChat) menu.handleDelete(sideChat);
+              }}
+              canDeleteSideChat={(conversationId) =>
+                conversationsById.get(conversationId)?.mutable !== false
+              }
               onTitleChange={menu.setNewTitle}
             />
           ))

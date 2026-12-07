@@ -65,6 +65,14 @@ interface SessionConversationItemProps {
   onOpenForkConversation?: (conversationId: string) => void;
   resolveConversationTitle?: (conversationId: string) => string | undefined;
   /**
+   * Delete a side chat listed on this row: the History row's own delete, for
+   * the side chat's conversation. A side chat has no row of its own to carry
+   * it. Offered only for a side chat `canDeleteSideChat` accepts, as an
+   * ordinary row offers Delete only for a conversation that is mutable.
+   */
+  onDeleteSideChat?: (conversationId: string) => void;
+  canDeleteSideChat?: (conversationId: string) => boolean;
+  /**
    * The Side chats preview is on: this row lists its side chats apart from
    * its forks. Off, a side chat reads as any other fork.
    */
@@ -114,6 +122,8 @@ export function SessionConversationItem({
   onOpenForkSource,
   onOpenForkConversation,
   resolveConversationTitle,
+  onDeleteSideChat,
+  canDeleteSideChat,
   sideChats = false,
   onTitleChange,
 }: SessionConversationItemProps) {
@@ -310,6 +320,20 @@ export function SessionConversationItem({
                     </button>
                   ) : (
                     sideChat.title
+                  )}
+                  {onDeleteSideChat && canDeleteSideChat?.(sideChat.id) && (
+                    <button
+                      type="button"
+                      className="session-item__action-btn session-item__action-btn--delete"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onDeleteSideChat(sideChat.id);
+                      }}
+                      title="Delete"
+                      aria-label={`Delete ${sideChat.title}`}
+                    >
+                      ×
+                    </button>
                   )}
                 </li>
               ))}
