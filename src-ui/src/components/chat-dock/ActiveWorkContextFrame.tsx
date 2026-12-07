@@ -160,7 +160,7 @@ function FilesPanel({
   // to read: one line, and nothing to retry.
   if (gitStatus && !gitStatus.isRepo) {
     return (
-      <Empty variant="compact" label="No Git repository in this project" />
+      <Empty variant="compact" label="This project has no Git repository" />
     );
   }
   if (!gitStatus?.isRepo) {

@@ -1088,7 +1088,7 @@ describe('ProjectLayoutRenderer', () => {
     expect(screen.getByText(/instances 3/)).toBeTruthy();
     // No repository is a fact about the project: one line and one action, not
     // "Diff unavailable… Next: Select Git repository".
-    expect(screen.getByText('No Git repository in this project')).toBeTruthy();
+    expect(screen.getByText('This project has no Git repository')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add repository' })).toBeTruthy();
     expect(screen.queryByText('Diff unavailable')).toBeNull();
     expect(screen.queryByText(/Next: Select Git repository/)).toBeNull();

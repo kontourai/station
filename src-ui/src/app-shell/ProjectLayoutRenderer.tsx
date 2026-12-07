@@ -1041,7 +1041,7 @@ export function LayoutStackHost({
         return (
           <Empty
             variant="compact"
-            label="No Git repository in this project"
+            label="This project has no Git repository"
             action={
               <Button
                 variant="secondary"

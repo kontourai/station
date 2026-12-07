@@ -145,7 +145,7 @@ describe('ActiveWorkContextFrame', () => {
       />,
     );
     const noRepo = screen
-      .getByText('No Git repository in this project')
+      .getByText('This project has no Git repository')
       .closest('.empty');
     expect(noRepo).toBeTruthy();
     expect(noRepo?.querySelector('.empty__description')).toBeNull();
