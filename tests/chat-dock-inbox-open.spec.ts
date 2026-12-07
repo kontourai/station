@@ -522,6 +522,118 @@ test('an inbox row for a stored conversation with no open chat opens its transcr
   await expect(inbox).toBeVisible();
 });
 
+test.describe('desktop Inbox startup', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockChatShell(page);
+    await installMockOrchestrationSse(page);
+    await storeConversation(page);
+  });
+
+  async function holdDraftChunk(page: Page) {
+    const draftChunk =
+      /\/(?:assets\/DockStartComposer-[^/]+\.js|chat-dock\/DockStartComposer\.tsx)(?:\?.*)?$/;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(draftChunk, async (route) => {
+      await held;
+      await route.continue();
+    });
+    return {
+      release,
+      requested: page.waitForRequest(draftChunk),
+    };
+  }
+
+  test('keeps search typing in the Inbox while the empty draft loads', async ({
+    page,
+  }) => {
+    const { release, requested } = await holdDraftChunk(page);
+    try {
+      await page.goto('/?dock=open&maximize=true');
+      await requested;
+      const dock = page.locator('#chat-dock');
+      const inbox = dock.getByRole('complementary', {
+        name: 'Chats',
+        exact: true,
+      });
+      const search = inbox.getByRole('searchbox', { name: 'Search chats' });
+      const draft = dock.getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      await expect(draft).toBeHidden();
+      await search.focus();
+      await page.keyboard.type('Station');
+      await expect(search).toHaveValue('Station');
+      release();
+      await expect(draft).toBeEditable();
+      await page.keyboard.type(' session');
+      await expect(search).toHaveValue('Station session');
+      await expect(search).toBeFocused();
+      await expect(draft).toHaveValue('');
+      const newChat = inbox.getByRole('button', {
+        name: 'New chat',
+        exact: true,
+      });
+      await newChat.click();
+      await expect(draft).toBeFocused();
+      await draft.press('Escape');
+      await expect(newChat).toBeFocused();
+    } finally {
+      release();
+    }
+  });
+
+  for (const keepTyping of [false, true]) {
+    test(`handles explicit New chat during startup ${keepTyping ? 'after focus moves' : 'with focus on its button'}`, async ({
+      page,
+    }) => {
+      const { release, requested } = await holdDraftChunk(page);
+      try {
+        await page.goto('/?dock=open&maximize=true');
+        await requested;
+        const dock = page.locator('#chat-dock');
+        const inbox = dock.getByRole('complementary', {
+          name: 'Chats',
+          exact: true,
+        });
+        const newChat = inbox.getByRole('button', {
+          name: 'New chat',
+          exact: true,
+        });
+        const search = inbox.getByRole('searchbox', { name: 'Search chats' });
+        const draft = dock.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await newChat.press('Enter');
+        await expect(draft).toBeHidden();
+        if (keepTyping) {
+          await search.focus();
+          await page.keyboard.type('Station');
+          await expect(search).toHaveValue('Station');
+        }
+        release();
+        await expect(draft).toBeEditable();
+        if (keepTyping) {
+          await page.keyboard.type(' session');
+          await expect(search).toHaveValue('Station session');
+          await expect(draft).toHaveValue('');
+        } else {
+          await expect(draft).toBeFocused();
+          await page.keyboard.type('Composer ready');
+          await expect(draft).toHaveValue('Composer ready');
+        }
+      } finally {
+        release();
+      }
+    });
+  }
+});
+
 test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
   page,
 }, testInfo) => {
