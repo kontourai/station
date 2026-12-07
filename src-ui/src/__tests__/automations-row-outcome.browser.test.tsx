@@ -42,8 +42,11 @@ const fixture = `
     enabled: true, prompt: 'Summarize', agent: 'helper',
     schedule: { kind: 'cron', expr: '0 8 * * 1-5', timezone: 'UTC' },
     nextRun: '2026-11-23T08:00:00.000Z', lastRun: '2026-11-20T08:00:00.000Z',
-    consecutiveFailures: 1,
-    recentOutcomes: { outcomes: ['worked', 'worked', 'failed'], more: false },
+    // Unflagged: a flagged row says its last run once, in the flag, and shows
+    // no "Last run …" line. "Last run outcome unknown" is the longest such
+    // line, so it is the worst case for wrapping beside the chip.
+    consecutiveFailures: 0,
+    recentOutcomes: { outcomes: ['worked', 'worked', 'unknown'], more: false },
   };
   const states = {
     unconfirmed: { state: { kind: 'unconfirmed' }, ranFailed: undefined },

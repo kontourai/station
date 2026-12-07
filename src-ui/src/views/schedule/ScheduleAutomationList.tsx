@@ -232,7 +232,9 @@ function AutomationRow({
   const status = automationStatus(job, running, now);
   const finished = hasFinished(job, now);
   const flag = automationFlag(job);
-  const lastOutcome = lastOutcomeText(job);
+  // A flagged row ("Last run didn't work") already says its last run: one
+  // statement of one fact, not the flag, the red cell and "Last run failed".
+  const lastOutcome = flag ? null : lastOutcomeText(job);
   // Automations that share a name are told apart by when they were made.
   const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
   const runOutcome = Boolean(runNow.ranFailed) || runNow.state.kind !== 'idle';
