@@ -152,7 +152,7 @@
 
 .toast-card__eyebrow {
   color: var(--st-text-muted);
-  font-size: var(--st-label);
+  font-size: var(--st-meta);
   font-weight: var(--st-w-strong);
   letter-spacing: var(--st-label-tracking);
   text-transform: uppercase;

@@ -448,8 +448,10 @@ export function ResponsiveDialogSurface({
     const panel = panelRef.current;
     if (!panel) return;
     let focusWithin = panel.contains(document.activeElement);
-    const onFocusIn = () => {
+    let lastFocused: Element | null = null;
+    const onFocusIn = (event: FocusEvent) => {
       focusWithin = true;
+      lastFocused = event.target instanceof Element ? event.target : null;
     };
     const onFocusOut = (event: FocusEvent) => {
       if (
@@ -465,6 +467,12 @@ export function ResponsiveDialogSurface({
         !active ||
         active === document.body ||
         (panel.contains(active) && active.matches(':disabled'));
+      // Focus last sat in a surface or dialog of its own opened from this one
+      // (a model picker, a menu): it returns focus to its own opener when it
+      // closes, so this one leaves it be. `closest` still walks a removed
+      // subtree, so a nested dialog that just unmounted is recognised.
+      const nested = lastFocused?.closest('[data-surface], [role="dialog"]');
+      if (nested && nested !== panel) return;
       if (stranded && focusWithin) panel.focus();
     };
     panel.addEventListener('focusin', onFocusIn);

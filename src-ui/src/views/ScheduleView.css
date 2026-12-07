@@ -413,7 +413,10 @@ fieldset.schedule-mode-editor__tabs {
 .schedule__cron-label {
   font-weight: 500;
 }
+/* The next fire times are values to read, not a hint: body text, so they
+   keep their contrast on the dialog surface in both themes. */
 .schedule__cron-time {
+  color: var(--st-text);
   background: color-mix(in srgb, var(--k-text) 5%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
