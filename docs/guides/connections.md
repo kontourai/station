@@ -1597,6 +1597,10 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   inherited variable. Claude sessions take `CLAUDE_CODE_ARTIFACT` from the
   [`claudeArtifactsEnabled`](../reference/config.md#optional-fields) setting,
   which overrides a value set here.
+  Connection and Settings reads report the saved names in `envConfigured`.
+  A save retains the names still listed there, replaces a value supplied in
+  `env`, and removes a variable omitted from both. When moving to a different
+  proxy or config home, supply the values you want the new target to use.
 - `configHome` — an explicit engine config home (`~` allowed), applied as
   `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex). It wins over the
   station-managed app-home opt-in (`useAppHome`); a selected credential

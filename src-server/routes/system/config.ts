@@ -79,6 +79,10 @@ import {
 } from '../../security/pairing-route-scopes.js';
 import { requestFromPluginPane } from '../../security/plugin-pane-context.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import {
+  projectConnectionEnv,
+  restoreConnectionEnv,
+} from '../../services/connections/connection-env.js';
 import { mayRaiseTelemetryChoice } from '../../security/telemetry-choice-authority.js';
 import {
   LOG_LEVELS,
@@ -173,8 +177,11 @@ function projectPublicAppConfig(config: Record<string, any>) {
     agentConnections: Object.fromEntries(
       Object.entries(config.agentConnections).map(
         ([id, settings]: [string, any]) => {
+          const projected = settings.config
+            ? { ...settings, config: projectConnectionEnv(settings.config) }
+            : settings;
           const recovery = settings.credentialRecovery;
-          if (!recovery) return [id, settings];
+          if (!recovery) return [id, projected];
           const {
             pendingApplication: _pending,
             applicationReceipts: _receipts,
@@ -183,24 +190,34 @@ function projectPublicAppConfig(config: Record<string, any>) {
           if (safe.profiles !== undefined) {
             safe.profiles = projectPublicCredentialProfiles(safe.profiles);
           }
-          return [id, { ...settings, credentialRecovery: safe }];
+          return [id, { ...projected, credentialRecovery: safe }];
         },
       ),
     ),
   };
 }
 
-function persistPublicSafeProfiles(
-  agentConnections: Record<string, any>,
-): Record<string, any> {
+function persistAgentConnectionSettings(
+  agentConnections: NonNullable<AppConfig['agentConnections']>,
+  current: AppConfig['agentConnections'],
+): NonNullable<AppConfig['agentConnections']> {
   return Object.fromEntries(
     Object.entries(agentConnections).map(([id, settings]) => {
+      const restored = settings?.config
+        ? {
+            ...settings,
+            config: restoreConnectionEnv(
+              settings.config,
+              current?.[id]?.config,
+            ),
+          }
+        : settings;
       const recovery = settings?.credentialRecovery;
-      if (!recovery || recovery.profiles === undefined) return [id, settings];
+      if (!recovery || recovery.profiles === undefined) return [id, restored];
       return [
         id,
         {
-          ...settings,
+          ...restored,
           credentialRecovery: {
             ...recovery,
             profiles: persistableCredentialProfiles(recovery.profiles),
@@ -1086,19 +1103,6 @@ export function createConfigRoutes(
         }
       }
 
-      // `agentConnections` is a composite that replaces the stored value
-      // wholesale. Credential profiles written this way (including a settings
-      // import) are normalized like any registry write, so an invalid env
-      // overlay is persisted only as its value-free marker (#2966).
-      if (
-        accepted.agentConnections &&
-        typeof accepted.agentConnections === 'object' &&
-        !Array.isArray(accepted.agentConnections)
-      ) {
-        accepted.agentConnections = persistPublicSafeProfiles(
-          accepted.agentConnections as Record<string, any>,
-        );
-      }
       if (
         Object.hasOwn(accepted, 'builtinAgentEngineConnectionId') &&
         accepted.builtinAgentEngineConnectionId !== null
@@ -1170,6 +1174,22 @@ export function createConfigRoutes(
       const update = async (beginMutation: () => void) => {
         beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
+          const engineSettings = accepted.agentConnections;
+          // Resolve configured names against the settings this write replaces.
+          const updates =
+            engineSettings &&
+            typeof engineSettings === 'object' &&
+            !Array.isArray(engineSettings)
+              ? {
+                  ...accepted,
+                  agentConnections: persistAgentConnectionSettings(
+                    engineSettings as NonNullable<
+                      AppConfig['agentConnections']
+                    >,
+                    current.agentConnections,
+                  ),
+                }
+              : accepted;
           if (Object.hasOwn(accepted, 'projectParallelWriterPolicies')) {
             const policies = accepted.projectParallelWriterPolicies;
             if (
@@ -1361,7 +1381,7 @@ export function createConfigRoutes(
               (mergeAppConfigUpdate(current, accepted)
                 .telemetryTier as PendingConsentTiers) ?? null,
             );
-          return accepted;
+          return updates;
         });
         // The preference is durable. A choice that carries receipts completes
         // here, so the answer to the person is decided by this commit and

@@ -3567,6 +3567,20 @@ separate identities.
 secrets redacted. Current Agent App rows use `kind: "agent"`; `runtime` is retained
 as a write-schema compatibility spelling, not the current row kind.
 
+Engine connection responses return the saved environment variable names in
+`config.envConfigured`. `GET /config/app` and its update response use the same
+field under `agentConnections.<engine>.config`. A save may send those names
+back to retain their saved values. Entries supplied in `config.env` replace
+the corresponding values, including an empty string to mask an inherited
+variable. Omit a name from both fields to remove it. The settings files store
+only the actual values.
+
+Saved ACP connection responses use `argsConfigured` and
+`interactiveArgsConfigured` when arguments are set. Omit `args` on a patch to
+retain the saved arguments, send a new array to replace them, or send `[]` to
+clear them. A change to the command or working directory requires an explicit
+argument choice when arguments are set.
+
 ### Guided ACP engine setup
 
 On a personal Station, `GET /acp/setup`

@@ -70,7 +70,11 @@ export interface ACPConnectionInfo {
   command?: string;
   /** The host supports applying approval modes to this engine's ACP asks. */
   stationApprovalRequests?: true;
+  /** Older hosts may return the original arguments. */
   args?: string[];
+  /** The host has saved arguments that it omits from this response. */
+  argsConfigured?: true;
+  interactiveArgsConfigured?: true;
   cwd?: string;
   enabled: boolean;
   status: string;

@@ -1289,6 +1289,37 @@ describe('ACPConnectionSetupPanel', () => {
     expect(screen.getByDisplayValue('--prompt "a b"')).toBeTruthy();
   });
 
+  test('a saved engine shows its arguments as set and can explicitly clear them', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(failedFirstAddResponse);
+    render(
+      <ACPConnectionSetupPanel
+        connections={[]}
+        editConnection={{
+          ...failedFirstAddResponse,
+          args: undefined,
+          argsConfigured: true,
+        }}
+        onAdd={vi.fn()}
+        onUpdate={onUpdate}
+        onDone={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+    expect(screen.getByLabelText('Arguments').getAttribute('placeholder')).toBe(
+      'Set',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear saved arguments' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
+    await waitFor(() =>
+      expect(onUpdate).toHaveBeenCalledWith(
+        failedFirstAddResponse.id,
+        expect.objectContaining({ args: '' }),
+      ),
+    );
+  });
+
   // `node /tmp/x.mjs` typed into Command is a program and its argument; the
   // engine would be reported "not installed" under that whole name.
   test('a command with arguments in it says where arguments go', () => {

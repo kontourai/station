@@ -66,7 +66,9 @@ export function useACPConnectionSetupOwner(): Pick<
         updates: {
           name: draft.name,
           command: draft.command,
-          args: splitACPArgs(draft.args),
+          ...(draft.args === undefined
+            ? {}
+            : { args: splitACPArgs(draft.args) }),
           // Sent even when empty: the server reads an empty folder as none
           // and an empty icon as the default, so an edit can clear them.
           icon: draft.icon,

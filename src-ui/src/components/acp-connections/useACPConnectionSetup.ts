@@ -160,7 +160,9 @@ function draftFor(connection: ACPConnectionInfo): ACPConnectionDraft {
     id: connection.id,
     name: connection.name ?? '',
     command: connection.command ?? '',
-    args: joinACPArgs(connection.args ?? []),
+    args: connection.argsConfigured
+      ? undefined
+      : joinACPArgs(connection.args ?? []),
     icon: connection.icon ?? '',
     cwd: connection.cwd ?? '',
   };

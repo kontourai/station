@@ -315,7 +315,7 @@ export function ACPConnectionCustomStage({
       {label}
       <input
         disabled={field === 'id' && idLocked}
-        value={draft[field]}
+        value={draft[field] ?? ''}
         onChange={(event) => onDraftChange(field, event.target.value)}
         placeholder={placeholder}
       />
@@ -350,7 +350,19 @@ export function ACPConnectionCustomStage({
         {advancedOpen && (
           <div id={advancedId} className="acp-add-dialog__advanced">
             {input('ID', 'id', 'gemini')}
-            {input('Arguments', 'args', '--acp')}
+            {input(
+              'Arguments',
+              'args',
+              draft.args === undefined ? 'Set' : '--acp',
+            )}
+            {draft.args === undefined && (
+              <Button
+                variant="secondary"
+                onClick={() => onDraftChange('args', '')}
+              >
+                Clear saved arguments
+              </Button>
+            )}
             {input(
               'Working directory',
               'cwd',

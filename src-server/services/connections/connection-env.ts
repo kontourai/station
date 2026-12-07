@@ -78,6 +78,66 @@ export function sanitizeConnectionEnvMap(
   return sanitized;
 }
 
+export function projectConnectionEnv(
+  config: Record<string, unknown>,
+): Record<string, unknown> & { envConfigured?: string[] } {
+  const { env, envConfigured: _configured, ...publicConfig } = config;
+  const names = Object.keys(sanitizeConnectionEnvMap(env));
+  return names.length
+    ? { ...publicConfig, envConfigured: names }
+    : publicConfig;
+}
+
+/** Keep saved values bound to the connection's launch target. */
+export function restoreConnectionEnv(
+  incoming: Record<string, unknown>,
+  existing?: Record<string, unknown>,
+): Record<string, unknown> {
+  const { env, envConfigured, ...config } = incoming;
+  const saved = sanitizeConnectionEnvMap(existing?.env);
+  const names = new Set(Array.isArray(envConfigured) ? envConfigured : []);
+  const replacements = sanitizeConnectionEnvMap(env);
+  const retained = Object.entries(saved).filter(
+    ([name]) => names.has(name) && !Object.hasOwn(replacements, name),
+  );
+  const next = sanitizeConnectionEnvMap({
+    ...replacements,
+    ...Object.fromEntries(retained),
+  });
+  const restored = Object.keys(next).length ? { ...config, env: next } : config;
+  if (
+    existing &&
+    retained.length &&
+    (loginTargetSettings(restored) !== loginTargetSettings(existing) ||
+      proxyConnectionId(restored) !== proxyConnectionId(existing) ||
+      routeEnvironmentChanged(saved, next))
+  ) {
+    throw new Error(
+      'Enter the environment values again when changing the launch target.',
+    );
+  }
+  return restored;
+}
+
+// These variables can route the engine or its requests to a different program or host.
+const ROUTE_ENV =
+  /^(?:PATH|ANTHROPIC_BASE_URL|OPENAI_BASE_URL|OPENAI_API_BASE|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i;
+
+function routeEnvironmentChanged(
+  previous: Record<string, string>,
+  next: Record<string, string>,
+): boolean {
+  return [...Object.keys(previous), ...Object.keys(next)].some(
+    (name) => ROUTE_ENV.test(name) && previous[name] !== next[name],
+  );
+}
+
+function proxyConnectionId(config: Record<string, unknown>): string {
+  return typeof config.proxyConnectionId === 'string'
+    ? config.proxyConnectionId.trim()
+    : '';
+}
+
 /** The variables that name an engine's config home, wherever a connection saves them. */
 const NAMESPACE_SELECTOR_ENV =
   /^(?:CLAUDE_CONFIG_DIR|CLAUDE_SECURESTORAGE_CONFIG_DIR|CODEX_HOME)$/i;

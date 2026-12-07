@@ -1565,6 +1565,10 @@ Use this when you need provider readiness, editable provider config, or provider
 
 #### `useEngineConnectionsQuery()`
 
+The returned `config.envConfigured` lists saved environment variable names.
+Send the desired list on an update to keep those saved values and use `config.env`
+for replacements.
+
 Returns engine connection rows from `GET /api/connections/agents`, under
 `['connections', 'engines']`. The previously documented `useRuntimeConnectionsQuery` name is
 not a current export.

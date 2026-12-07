@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ZodTypeAny as ZodV3TypeAny } from 'zod/v3';
+import { type ZodTypeAny as ZodV3TypeAny, z as zV3 } from 'zod/v3';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import {
   agentCreateSchema,
@@ -58,6 +58,29 @@ const agentCatalogResponseSchema = z.object({
   success: z.literal(true),
   data: z.array(enrichedAgentSchema),
 });
+const appConfigResponseSchema = zV3
+  .object({
+    success: zV3.literal(true),
+    data: zV3
+      .object({
+        agentConnections: zV3
+          .record(
+            zV3
+              .object({
+                config: zV3
+                  .object({
+                    envConfigured: zV3.array(zV3.string()).optional(),
+                  })
+                  .passthrough()
+                  .optional(),
+              })
+              .passthrough(),
+          )
+          .optional(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
 
 const FIRST_PASS_PATHS: Record<
   string,
@@ -66,12 +89,14 @@ const FIRST_PASS_PATHS: Record<
   '/config/app': {
     get: {
       operationId: 'getAppConfig',
+      responseBodySchema: appConfigResponseSchema,
       summary: 'Get application configuration',
       tags: ['config'],
     },
     put: {
       operationId: 'updateAppConfig',
       requestBodySchema: appConfigUpdateSchema,
+      responseBodySchema: appConfigResponseSchema,
       summary: 'Update application configuration',
       tags: ['config'],
     },
@@ -566,6 +591,7 @@ function pathParameters(path: string): PathParameter[] {
 
 function collectSchemas() {
   const entries = {
+    AppConfigResponse: appConfigResponseSchema,
     AppConfigUpdate: appConfigUpdateSchema,
     AgentCreate: agentCreateSchema,
     AgentCatalogResponse: agentCatalogResponseSchema,
@@ -599,6 +625,7 @@ function collectSchemas() {
 
 function schemaRef(schema: unknown) {
   const lookup = new Map<unknown, string>([
+    [appConfigResponseSchema, 'AppConfigResponse'],
     [appConfigUpdateSchema, 'AppConfigUpdate'],
     [agentCreateSchema, 'AgentCreate'],
     [agentCatalogResponseSchema, 'AgentCatalogResponse'],

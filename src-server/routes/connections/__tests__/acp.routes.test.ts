@@ -430,6 +430,106 @@ describe('ACP Routes', () => {
     expect(body.data).toEqual([]);
   });
 
+  test('ACP connection reads and mutations publish the presence of saved launch arguments', async () => {
+    const { ctx, configLoader } = await createFilesystemRuntimeContext();
+    const app = asOperator(createACPRoutes(ctx));
+    const secret = 'fixture-acp-argument-value';
+    const args = ['--token', secret];
+    const write = (
+      path: string,
+      method: string,
+      body: Record<string, unknown>,
+    ) =>
+      app.request(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const assertProjection = (row: unknown) => {
+      expect(JSON.stringify(row)).not.toContain(secret);
+      expect(row).toMatchObject({ id: 'fixture', argsConfigured: true });
+      expect(row).not.toHaveProperty('args');
+    };
+    try {
+      const create = await write('/connections', 'POST', {
+        id: 'fixture',
+        name: 'Fixture',
+        command: 'fixture-cli',
+        args,
+      });
+      expect(create.status).toBe(200);
+      assertProjection((await json(create)).data);
+      const list = await app.request('/connections');
+      expect(list.status).toBe(200);
+      assertProjection(
+        (await json(list)).data.find(
+          (row: { id: string }) => row.id === 'fixture',
+        ),
+      );
+      const checked = await app.request('/connections/fixture/check', {
+        method: 'POST',
+      });
+      expect(checked.status).toBe(200);
+      assertProjection((await json(checked)).data);
+      const rename = await write('/connections/fixture', 'PUT', {
+        name: 'Renamed',
+        argsConfigured: true,
+      });
+      expect(rename.status).toBe(200);
+      assertProjection((await json(rename)).data);
+      let saved = (await configLoader.loadACPConfig()).connections[0];
+      expect(saved).toMatchObject({ name: 'Renamed', args });
+      expect(saved).not.toHaveProperty('argsConfigured');
+      expect(
+        (await write('/connections/fixture', 'PUT', { command: 'other-cli' }))
+          .status,
+      ).toBe(400);
+      const replace = await write('/connections/fixture', 'PUT', {
+        command: 'other-cli',
+        args: ['--replacement'],
+      });
+      expect(replace.status).toBe(200);
+      expect((await json(replace)).data).not.toHaveProperty('args');
+      saved = (await configLoader.loadACPConfig()).connections[0];
+      expect(saved).toMatchObject({
+        command: 'other-cli',
+        args: ['--replacement'],
+      });
+      const clear = await write('/connections/fixture', 'PUT', { args: [] });
+      expect(clear.status).toBe(200);
+      expect((await json(clear)).data).not.toHaveProperty('argsConfigured');
+      expect((await configLoader.loadACPConfig()).connections[0].args).toEqual(
+        [],
+      );
+
+      const pending = {
+        id: 'pending',
+        name: 'Pending',
+        command: 'fixture-cli',
+        enabled: true,
+        args: [secret],
+        interactive: { args: ['fixture-interactive-value'] },
+      };
+      const stored = await configLoader.loadACPConfig();
+      await configLoader.saveACPConfig({
+        connections: [...stored.connections, pending],
+      });
+      const unregistered = await app.request('/connections/unregistered');
+      expect(unregistered.status).toBe(200);
+      const row = (await json(unregistered)).data.find(
+        (item: { id: string }) => item.id === 'pending',
+      );
+      expect(row).toMatchObject({
+        argsConfigured: true,
+        interactiveArgsConfigured: true,
+      });
+      expect(JSON.stringify(row)).not.toContain(secret);
+      expect(JSON.stringify(row)).not.toContain('fixture-interactive-value');
+    } finally {
+      configLoader.dispose();
+    }
+  });
+
   // station#1548: the first-run Engines chapter offers registry entries that
   // have no ACP connection, detected ones to connect and undetected ones with
   // their install recipe. A connected ACP Engine reports engineId 'acp' in
@@ -1160,8 +1260,9 @@ describe('ACP Routes', () => {
       id: 'kiro',
       name: 'Kiro CLI',
       command: 'kiro-cli',
-      args: ['acp'],
+      argsConfigured: true,
     });
+    expect(body.data).not.toHaveProperty('args');
     expect(ctx.configLoader.saveACPConfig).toHaveBeenCalledWith({
       connections: [
         expect.objectContaining({
@@ -1489,7 +1590,6 @@ describe('ACP Routes', () => {
       id: 'muse',
       name: 'Muse',
       command: 'muse',
-      args: [],
       icon: '🔌',
       enabled: true,
       status: 'unavailable',

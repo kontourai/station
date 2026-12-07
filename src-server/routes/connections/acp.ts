@@ -727,7 +727,19 @@ function connectionStatusView(
   status: ReturnType<RuntimeContext['acpBridge']['getStatus']>,
 ) {
   return {
-    ...cfg,
+    id: cfg.id,
+    name: cfg.name,
+    command: cfg.command,
+    cwd: cfg.cwd,
+    icon: cfg.icon,
+    enabled: cfg.enabled,
+    source: cfg.source,
+    publicRegistry: cfg.publicRegistry,
+    provideToolServers: cfg.provideToolServers,
+    ...(cfg.args?.some(Boolean) ? { argsConfigured: true as const } : {}),
+    ...(cfg.interactive?.args.some(Boolean)
+      ? { interactiveArgsConfigured: true as const }
+      : {}),
     ...engineInstallerFor(cfg),
     ...(status.connections.find((s) => s.id === cfg.id) || {
       status: ACPStatus.UNAVAILABLE,
@@ -1431,11 +1443,29 @@ export function createACPRoutes(
             const updates = Array.isArray(body.args)
               ? { ...body, args: normalizeACPArgs(body.args) }
               : body;
+            const launchTargetChanged = changesAny(updates, previous, [
+              'command',
+              'cwd',
+            ]);
             // Changing what a connection runs, or where, is choosing a
             // command; renaming or toggling it is not.
             if (changesAny(updates, previous, ['command', 'args', 'cwd'])) {
               const commandRefused = refuseUngrantedCommandChoice(c);
               if (commandRefused) return commandRefused;
+            }
+            if (
+              launchTargetChanged &&
+              updates.args === undefined &&
+              previous.args?.length
+            ) {
+              return c.json(
+                {
+                  success: false,
+                  error:
+                    'Enter or clear the saved arguments when changing the command or working directory.',
+                },
+                400,
+              );
             }
             // Only the fields this request sent are normalized, and the record
             // is otherwise kept exactly as it is stored: a save that sends the
@@ -1445,6 +1475,7 @@ export function createACPRoutes(
             const next: ACPConnectionConfig = { ...stored, ...updates, id };
             if ('cwd' in updates && next.cwd === '') delete next.cwd;
             if ('icon' in updates && next.icon === '') next.icon = '🔌';
+            if (launchTargetChanged) delete next.interactive;
             if (changesAny(updates, previous, ['command', 'args'])) {
               delete next.publicRegistry;
             }

@@ -1,10 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
+import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../../services/connections/device-code-login.js';
 import { createConnectionRoutes } from '../connections.js';
+
+const makeTempDir = trackTempDirs();
 
 function createMockConnectionService() {
   const connections = [
@@ -92,6 +99,106 @@ function createMockConnectionService() {
 }
 
 describe('Connection Routes', () => {
+  test('engine inventory and saves publish only configured environment names', async () => {
+    const home = makeTempDir('station-connection-env-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const originalEnv = {
+      DEMO_TOKEN: 'fixture-original-value',
+      EMPTY_MASK: '',
+    };
+    const readDisk = () =>
+      JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8'))
+        .agentConnections.codex.config;
+    try {
+      await loader.updateAppConfig({
+        agentConnections: {
+          codex: { enabled: false, config: { env: originalEnv } },
+        },
+      });
+      const service = createConnectionServiceForTest(
+        {
+          listProviderConnections: () => [],
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(async () => true),
+        },
+        () => [new CodexAdapter()],
+        async () => [],
+        () => ({ connections: [] }),
+        () => loader.loadAppConfig(),
+        (updates: Parameters<ConfigLoader['updateAppConfig']>[0]) =>
+          loader.updateAppConfig(updates),
+      );
+      const app = createConnectionRoutes(service);
+      for (const path of ['/', '/codex', '/agents', '/agents/catalog']) {
+        const response = await app.request(path);
+        const body = await json(response);
+        expect(response.status, path).toBe(200);
+        expect(JSON.stringify(body), path).not.toContain(
+          originalEnv.DEMO_TOKEN,
+        );
+        const row = Array.isArray(body.data)
+          ? body.data.find((value: { id: string }) => value.id === 'codex')
+          : body.data;
+        expect(row, path).toMatchObject({
+          id: 'codex',
+          config: { envConfigured: ['DEMO_TOKEN', 'EMPTY_MASK'] },
+        });
+        expect(row.config, path).not.toHaveProperty('env');
+      }
+      let connection = (await json(await app.request('/codex'))).data;
+      const save = async (config: Record<string, unknown>, secret: string) => {
+        const response = await app.request('/codex', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ...connection,
+            name: 'Renamed engine',
+            config,
+          }),
+        });
+        const result = await json(response);
+        expect(response.status).toBe(200);
+        expect(JSON.stringify(result)).not.toContain(secret);
+        connection = result.data;
+      };
+      await save(connection.config, originalEnv.DEMO_TOKEN);
+      expect(readDisk()).toMatchObject({ env: originalEnv });
+      expect(readDisk()).not.toHaveProperty('envConfigured');
+      const retarget = await app.request('/codex', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...connection,
+          config: {
+            ...connection.config,
+            env: { OPENAI_BASE_URL: 'https://example.invalid' },
+          },
+        }),
+      });
+      expect(retarget.status).toBe(400);
+      expect(readDisk().env).toEqual(originalEnv);
+      const replacement = 'fixture-replacement-value';
+      await save(
+        {
+          ...connection.config,
+          envConfigured: ['DEMO_TOKEN'],
+          env: { DEMO_TOKEN: replacement },
+        },
+        replacement,
+      );
+      expect(readDisk().env).toEqual({ DEMO_TOKEN: replacement });
+      expect(readDisk()).not.toHaveProperty('envConfigured');
+      await save({ ...connection.config, envConfigured: [] }, replacement);
+      expect(readDisk()).not.toHaveProperty('env');
+      expect(readDisk()).not.toHaveProperty('envConfigured');
+    } finally {
+      loader.dispose();
+    }
+  });
   test('GET /:id resolves the public Agent Apps identity used by an unverifiable-engine CTA', async () => {
     const service = createMockConnectionService();
     const publicCodexConnection = {

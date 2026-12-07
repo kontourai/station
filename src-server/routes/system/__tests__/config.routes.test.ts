@@ -1430,6 +1430,47 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
+  test('the settings round trip keeps engine environment values off responses and logs', async () => {
+    const home = makeTempDir('station-config-engine-env-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const app = withOperatorPrincipal(createConfigRoutes(loader, mockLogger));
+    const value = 'fixture-engine-env-value';
+    mockLogger.info.mockClear();
+    try {
+      await loader.updateAppConfig({
+        agentConnections: {
+          codex: { config: { env: { ENGINE_TOKEN: value } } },
+        },
+      });
+      const read = await app.request('/app');
+      expect(read.status).toBe(200);
+      const { data } = await json(read);
+      expect(data.agentConnections.codex.config).toEqual({
+        envConfigured: ['ENGINE_TOKEN'],
+      });
+      const save = await app.request('/app', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentConnections: data.agentConnections }),
+      });
+      expect(save.status).toBe(200);
+      expect((await json(save)).data.agentConnections.codex.config).toEqual({
+        envConfigured: ['ENGINE_TOKEN'],
+      });
+      expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(value);
+      const stored = JSON.parse(
+        readFileSync(join(home, 'config', 'app.json'), 'utf8'),
+      );
+      expect(stored.agentConnections.codex.config).toEqual({
+        env: { ENGINE_TOKEN: value },
+      });
+    } finally {
+      loader.dispose();
+    }
+  });
   test('a kontour-only PUT preserves stored operator Off', async () => {
     const home = makeTempDir('station-tier-publisher-merge-');
     const loader = new ConfigLoader({

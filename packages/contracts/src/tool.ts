@@ -1015,6 +1015,10 @@ export interface ModelConnectionConfig extends ConnectionConfig {
 export interface AgentConnectionView extends ConnectionConfig {
   id: EngineConnectionId;
   kind: 'agent';
+  config: ConnectionConfig['config'] & {
+    /** Saved environment variable names, including empty-string masks. */
+    envConfigured?: string[];
+  };
   /**
    * User-facing placement for an engine connection.
    *
