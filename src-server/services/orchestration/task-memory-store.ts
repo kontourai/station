@@ -341,6 +341,7 @@ interface RecordRow {
   importance: TaskRecordImportance;
   text: string;
   answer: string | null;
+  keep_in_brief: number;
   reason: string | null;
   author_kind: 'session' | 'person';
   author_id: string;
@@ -427,6 +428,7 @@ function recordFromRow(row: RecordRow): TaskMemoryRecord {
     state: row.state,
     importance: row.importance,
     text: row.text,
+    ...(row.keep_in_brief ? { keepInBrief: true as const } : {}),
     ...(row.answer !== null ? { answer: row.answer } : {}),
     ...(row.reason !== null ? { reason: row.reason } : {}),
     author: authorOf(row.author_kind, row.author_id),
@@ -450,7 +452,9 @@ const AUTOMATION_MARK_OF_V = `FROM task_record_automation_marks m
      AND m.task_created_at = v.task_created_at AND m.record_key = v.record_key`;
 const RECORD_COLUMNS = `v.task_id, v.kind, v.record_key, v.version, v.action,
   v.state, v.importance, v.text, v.answer, v.reason, v.author_kind,
-  v.author_id, v.created_at,
+  v.author_id, v.created_at, EXISTS (SELECT 1 FROM task_brief_answers a
+    WHERE a.task_id = v.task_id AND a.task_created_at = v.task_created_at
+      AND a.ordinal = v.ordinal) AS keep_in_brief,
   (SELECT m.run_id ${AUTOMATION_MARK_OF_V}) AS automation_run_id,
   (SELECT m.wait_id ${AUTOMATION_MARK_OF_V}) AS automation_wait_id`;
 /** The newest version of each key: the record itself. */
@@ -670,6 +674,11 @@ export function createSqliteTaskMemoryStore(
       } else if (write.action === 'answer') {
         if (previous.state !== 'open')
           return refuse({ kind: 'question-not-open', state: previous.state });
+        if (
+          write.expectedVersion !== undefined &&
+          previous.version !== write.expectedVersion
+        )
+          return refuse({ kind: 'question-version-changed' });
         next = {
           kind: write.kind,
           key: write.key,
@@ -679,6 +688,7 @@ export function createSqliteTaskMemoryStore(
           importance: previous.importance,
           text: previous.text,
           answer: write.text!,
+          ...(write.keepInBrief ? { keepInBrief: true as const } : {}),
         };
       } else {
         if (previous.state === 'retired')
@@ -737,6 +747,10 @@ export function createSqliteTaskMemoryStore(
         authorId(input.author),
         record.createdAt,
       );
+      if (record.keepInBrief)
+        db.prepare(
+          'INSERT INTO task_brief_answers(task_id, task_created_at, ordinal) VALUES (?, ?, ?)',
+        ).run(input.taskId, input.taskCreatedAt, ordinal);
       if (mark && !previous)
         db.prepare(
           `INSERT INTO task_record_automation_marks (task_id, task_created_at,

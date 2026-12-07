@@ -209,8 +209,13 @@ describe('version PR credential boundary', () => {
     expect(plan).toBeLessThan(mint);
     expect(mint).toBeLessThan(guard);
     expect(guard).toBeLessThan(action);
+    const emptyPlanGuard =
+      "steps.version-operation.outputs.skip-empty-version != 'true'";
     expect(steps[mint].if).toBe(
-      "steps.version-operation.outputs.version-pr == 'true'",
+      `steps.version-operation.outputs.version-pr == 'true' && ${emptyPlanGuard}`,
+    );
+    expect(steps[action].if).toBe(
+      `steps.version-current.outputs.current != 'true' && ${emptyPlanGuard}`,
     );
     expect(steps[guard].if).toBe(steps[mint].if);
     expect(steps[guard].env?.VERSION_PR_TOKEN).toBe(

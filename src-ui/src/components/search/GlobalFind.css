@@ -1,0 +1,75 @@
+.global-find .station-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+.global-find__field,
+.global-find select {
+  min-height: 44px;
+  padding-inline: var(--k-space-3);
+  font: inherit;
+  color: inherit;
+  background: var(--k-panel-raised);
+  border: 1px solid var(--k-line-strong);
+  border-radius: var(--k-radius-md);
+}
+.global-find__filters {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+}
+.global-find__filters [aria-pressed="true"],
+.global-find__row[aria-selected="true"] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+.global-find__results {
+  overflow-y: auto;
+  overflow-anchor: none;
+  min-height: 44px;
+  max-height: calc(var(--responsive-visual-viewport-height, 100dvh) * 0.48);
+}
+.global-find__results .global-find__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-3);
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: var(--k-space-2) var(--k-space-3);
+  text-align: start;
+  white-space: normal;
+}
+.global-find__copy {
+  display: contents;
+  overflow-wrap: anywhere;
+}
+.global-find__copy > small {
+  grid-area: 1 / 1;
+}
+.global-find__copy > strong,
+.global-find__copy > span {
+  grid-column: 1 / -1;
+}
+.global-find__row mark {
+  background: color-mix(in srgb, var(--k-focus) 23%, transparent);
+  color: inherit;
+}
+.global-find__row[aria-disabled="true"] .global-find__action {
+  color: var(--k-text-muted);
+}
+.global-find__copy small,
+.global-find__action {
+  font-size: var(--k-text-sm);
+}
+.global-find__action {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.global-find__filters button {
+  min-height: 44px;
+}

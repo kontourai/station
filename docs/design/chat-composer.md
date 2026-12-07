@@ -256,7 +256,11 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   appears only when that fork fails or the Agent cannot run.
 - **No empty pane.** An open desktop dock with no chat in its pane shows
   this draft itself, ready to type, instead of an empty "No chat open" card
-  (#5592). Nothing is created until it is sent. Dismissing that draft folds
+  (#5592). If it loads while focus is elsewhere, such as in the Inbox search,
+  it leaves focus there. Choosing **New chat** in the Inbox focuses the desktop
+  draft unless focus has moved elsewhere by the time it loads. Dismissing a
+  draft opened from that button returns focus to it if focus is not already
+  elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
   the dock to its toolbar, since there is no chat behind it; a draft someone
   asked for (New chat, a Project or plugin request) dismisses as before, back
   to the dock's own draft with its text kept. A chat that was picked but
@@ -1718,26 +1722,18 @@ simple per-device preference rather than claiming to detect an attached keyboard
   gives up its padding and the composer repeats the latest send-failure notice
   as one line: a refused or failed send or steer, a dropped queued message or a
   blocked send; slash-command output and status notices are not repeated, and
-  a later accepted send clears it. A message queued to retry automatically is
-  not a failure, so its notice is not repeated. The queue panel in the dock
-  body already lists the queued turn with a "×" (**Discard message**) that
-  discards it, so discarding was never impossible; but that control is an
-  unlabelled icon, and the notice it explained stayed in the transcript. The
-  notice's own **Discard** sits in that hidden transcript, so while the chat is
-  still queued and the dock gives the composer priority, the controls row
-  repeats a labelled **Discard**: a 44px touch target that adds no height (the
-  row is already a touch row), described by the notice's words, doing what the
-  transcript's Discard does. When the message may already have reached
-  Station, that control reads **Discard…** and asks first, with the shared
-  risk statement. The composer clips what overflows it in such a dock, so the
-  question opens as the composer's own popover (a sheet on a phone) rather
-  than inside it: focus moves to **Keep it**, and Keep it, Escape or a tap
-  outside returns focus to Discard…. Both controls leave the same state: the
-  turn is discarded and, when none remains, the stale notice is dropped. The
-  transcript's Discard, like every transcript notice action, is also 44px on a
-  phone or touch screen. The queued turn and its Retry stay in
-  the dock body), the chip strip drops to one scrolling row, and only then does
-  the draft shrink below two lines — scrolling, never overlapped, with Send
+  a later accepted send clears it). A queued retry keeps its notice in the
+  transcript. If the plain layout cannot leave 44px of transcript content
+  height for its action, the controls row offers the same labelled **Discard**
+  as a 44px target without adding another row or hiding transcript scrolling.
+  The toolbar's **Queue** dialog also lists the waiting message
+  and its delivery actions. If the message may already have reached Station,
+  **Discard…** asks first. The composer opens confirmation in a popover (a
+  sheet on a phone) so the short dock cannot clip it: focus moves to **Keep
+  it**, and Keep it, Escape or a tap outside returns focus to **Discard…**.
+  Confirming from any of these places removes the queued turn and its notice.
+  With composer priority, the chip strip drops to one scrolling row before
+  the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
   composer re-measures whenever a sibling in the dock appears, leaves or
   resizes.

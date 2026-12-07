@@ -1,0 +1,9 @@
+{
+  "revision": "9cf8b415da741280f0ddc501c8c41294eeba3b6a",
+
+  "notes": [
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the package workflow guard against product release rings and independent Changesets versions. Only automatic version PR creation for an empty package plan is skipped. Product promotion and manual package publication retain their existing checks.","inputs":["docs/guides/release-rings.md",".github/workflows/publish-packages.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the trusted push path, exact installed release planner, token mint and action guards, and separate manual dispatch conditions. The private-only and public fixture cases plus repository smoke and all 75 focused tests passed. The current no-release plan skips automatic version PR creation without changing manual publication.","inputs":["docs/guides/releasing.md",".github/workflows/publish-packages.yml","scripts/__tests__/version-pr-operation.test.ts","scripts/version-pr-operation.mjs"]}
+  ]
+}

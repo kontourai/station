@@ -96,6 +96,59 @@ function snapshotFiles(root: string): Record<string, string> {
 }
 
 describe('Task routes', () => {
+  test('limits recent Tasks within the Project before list enrichment and preserves the full default', async () => {
+    const home = makeTempDir('station-task-list-limit-');
+    const service = new TaskGraphService(home, {
+      resolveProjectWorkspace: async () => '',
+    });
+    const oldest = await service.createTask({
+      projectId: 'alpha',
+      title: 'Older alpha',
+    });
+    const newest = await service.createTask({
+      projectId: 'alpha',
+      title: 'Recent alpha',
+    });
+    await service.createTask({
+      projectId: 'beta',
+      title: 'Newest other Project',
+    });
+    const path = join(home, 'task-graph.json');
+    const data = JSON.parse(readFileSync(path, 'utf8'));
+    data.tasks.forEach((task: { updatedAt: string }, index: number) => {
+      task.updatedAt = `2026-12-0${index + 1}T00:00:00.000Z`;
+    });
+    writeFileSync(path, JSON.stringify(data));
+    const workChats = vi.fn(
+      async (_request: Request, _tasks: readonly { id: string }[]) =>
+        new Map<string, string[]>(),
+    );
+    const counts = vi.fn(
+      (_tasks: readonly { id: string }[]) => new Map<string, number>(),
+    );
+    const app = createTaskRoutes(service, {
+      taskDispatcher: inertTaskDispatcher,
+      workChatConversations: workChats,
+      openQuestionCounts: counts,
+    });
+    const limited = await app.request('/?projectId=alpha&limit=1');
+    expect(limited.status).toBe(200);
+    expect(await readJson(limited)).toMatchObject({
+      data: [{ id: newest.id }],
+    });
+    expect(workChats.mock.calls[0][1].map((task) => task.id)).toEqual([
+      newest.id,
+    ]);
+    expect(counts.mock.calls[0][0].map((task) => task.id)).toEqual([newest.id]);
+    const full = await app.request('/?projectId=alpha');
+    expect(await readJson(full)).toMatchObject({
+      data: [{ id: newest.id }, { id: oldest.id }],
+    });
+    for (const limit of ['0', '-1', '101', '1.5', 'nope']) {
+      expect((await app.request(`/?limit=${limit}`)).status).toBe(400);
+    }
+  });
+
   test.each(['denied', 'corrupt'] as const)(
     'publishes a selected answer despite an unrelated %s kept-result gap',
     async (kind) => {

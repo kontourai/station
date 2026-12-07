@@ -1,0 +1,23 @@
+{
+  "revision": "807bc5b5bef6ea340d65cbbf7f408eb5873f615b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced scope-bound searchStation, exact resolve/open and message-page reads through both palette entry modes. Global find combines shell results with local work and switches explicitly to connected search. Inspected the bounded recent Task query and its distinct cache key.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/taskGraph.ts","packages/sdk/src/queryFactories.ts","src-server/routes/orchestration/tasks.ts","src-server/services/orchestration/transcript-search-queries.ts","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced Global find from the existing registry through the lazy work-search caller and exact inspector. Reviewed Task matching in the isolated reader, transcript title projection in the worker and Project-scoped recent Task reads. The reader remains the boundary for exact message text.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/tasks.ts","src-server/services/orchestration/transcript-search-queries.ts","src-server/services/search/station-search-providers.ts","src-server/services/search/transcript-search-worker.ts","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Global find ID, user label and disabled default in the preview registry with the header, shortcut and Project entry branches. The setting selects the UI, and reads still require their host scope.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the registered command shortcut and header event through the Global find switch, command prefix, Project scope, read-only message inspector, Back and connected search. The preview-off palette retains its original groups and key handling.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/GlobalFind.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-ui/src/views/project-page/ProjectSearch.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Feature previews table. Global find contributes a separate UI choice. The listed agent-efficiency modes keep their own registry IDs and access checks.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the new constructor-owned UI preview with the Global find selector in CommandPalette and the settings catalog row. The registry still defaults UI previews off and its sync check still has the documented scope.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the shortcut section against the revised keyboard guide. The Global find preview uses the existing command shortcut registration. Its new search presentation does not change the shared Space capture and dispatch rules.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Inspected the open-chat identity snapshot added for deduplication. Related pane and Activity opening still use their captured opener, guards and canonical navigation. Global find uses the existing exact conversation opener.","inputs":["docs/design/pane-relationships.md","src-ui/src/contexts/open-chats-store.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Added the Global find preview to the existing Workspace and Preferences acceptance inventory. Its header, keyboard and Project entries select the same preview; hosted scope and device qualification remain separate verification work.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

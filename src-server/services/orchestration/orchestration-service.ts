@@ -415,6 +415,7 @@ import {
 import {
   TASK_BRIEF_MAX_CHARS,
   TASK_BRIEF_VERSION,
+  type TaskBriefSnapshot,
 } from '../projects/task-brief.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
@@ -2887,6 +2888,14 @@ export class OrchestrationService {
   private taskSourceVerifier?: (sessionId: string) => Promise<void>;
   bindTaskSourceVerifier(verifier: (sessionId: string) => Promise<void>): void {
     this.taskSourceVerifier = verifier;
+  }
+  private taskHandoffBriefReader?: (
+    sessionId: string,
+  ) => Promise<TaskBriefSnapshot | undefined>;
+  bindTaskHandoffBriefReader(
+    reader: NonNullable<OrchestrationService['taskHandoffBriefReader']>,
+  ): void {
+    this.taskHandoffBriefReader = reader;
   }
   private retainedTaskStateVerifier?: (
     sessionId: string,
@@ -11333,7 +11342,7 @@ export class OrchestrationService {
           // Epic #4003: a Session dispatched for a Task gets its Task brief
           // the same way, on the same genuine first turn, on every engine:
           // after any authored prompt, before ordinary ambient context.
-          const pendingBrief = engineEvents
+          let pendingBrief = engineEvents
             ? pendingTaskBrief(engineEvents)
             : undefined;
           // Station's own first-turn context, on every engine whose adapter
@@ -11375,6 +11384,20 @@ export class OrchestrationService {
                 submittedInput.threadId,
               )?.predecessorSessionId
             : undefined;
+          if (
+            predecessorId &&
+            this.taskHandoffBriefReader &&
+            this.readTaskRoomExecutionBinding(submittedInput.threadId) &&
+            this.options.eventStore?.conversationContextBoundaryForSuccessor(
+              submittedInput.threadId,
+            )?.seed?.kind !== 'task-state'
+          ) {
+            const refreshed = await this.taskHandoffBriefReader(
+              submittedInput.threadId,
+            );
+            if (refreshed)
+              pendingBrief = { ...refreshed, retainedByBoundary: false };
+          }
           const recoveryNote =
             (genuineFirstTurn
               ? this.predecessorMemoryExhaustionNote(submittedInput.threadId)
@@ -17505,7 +17528,7 @@ export class OrchestrationService {
     return grant.ownerId;
   }
 
-  captureAcpHtmlReplyPublisher(
+  captureHtmlReplyPublisher(
     sessionId: string,
   ):
     | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
@@ -17514,7 +17537,7 @@ export class OrchestrationService {
     const adapterId =
       this.sessionAdapters.get(sessionId)?.provider ??
       this.options.eventStore?.readSessionByThread(sessionId)?.provider;
-    if (adapterId !== 'acp') return undefined;
+    if (adapterId !== 'acp' && adapterId !== 'codex') return undefined;
     const turn = this.activeStationControlTurn(sessionId);
     const store = this.options.eventStore;
     const start = store?.latestOwnTurnStarted(sessionId)?.payload;
@@ -17543,7 +17566,7 @@ export class OrchestrationService {
             {
               eventId: reference.pageId,
               method: 'tool.completed',
-              provider: 'acp',
+              provider: adapterId,
               threadId: sessionId,
               turnId: turn.turnId,
               ...(start.invocationId

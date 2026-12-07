@@ -865,6 +865,7 @@ function TaskWorkspaceContent({
           )}
         {supervisionAuthority && (
           <TaskSupervisionPanel
+            projectSlug={projectSlug}
             taskId={graph.task.id}
             taskCreatedAt={graph.task.createdAt}
             projectId={graph.task.projectId}
@@ -1584,12 +1585,23 @@ function WorkspaceBindingSection({ task }: { task: TaskRecord }) {
           label="Project working directory"
           value={binding?.workingDirectory}
         />
+        <TaskDetail label="Project Git top-level" value={binding?.repoRoot} />
         <TaskDetail
-          label="Git top-level/repository root"
-          value={binding?.repoRoot}
+          label="Task worktree"
+          value={
+            task.taskWorktreeUnknown
+              ? 'Unknown (worktree record unreadable)'
+              : (task.taskWorktree?.path ?? binding?.worktreePath)
+          }
         />
-        <TaskDetail label="Task worktree" value={binding?.worktreePath} />
-        <TaskDetail label="Branch" value={binding?.branch} />
+        <TaskDetail
+          label="Branch"
+          value={
+            task.taskWorktreeUnknown
+              ? 'Unknown (worktree record unreadable)'
+              : (task.taskWorktree?.branch ?? binding?.branch)
+          }
+        />
         <TaskDetail label="Session" value={task.sessionId} />
         <TaskDetail label="Agent" value={task.agentId} />
       </dl>
