@@ -874,8 +874,7 @@ live in `src-server/services/search/unified-search-service.ts`. Initial local
 Adapters map the existing authority-filtered Session message index and the
 personal-mode TaskGraph list. The Task Adapter is deliberately not eligible for
 hosted composition until a tenant-bound Task store exists. The runtime/API/SDK
-slice below adds read-only transport and the palette's separate Workspace-search
-mode. File scans, output/receipt providers, and a published Console adapter are
+slice below adds read-only transport for the palette’s Task and message results. File scans, output/receipt providers, and a published Console adapter are
 not part of this composition. Focused behavioral evidence lives in
 `src-server/services/search/__tests__/`. **Do not reintroduce:** a universal
 resource graph, sibling-repository scraping, provider-supplied owner stamping,
@@ -892,8 +891,12 @@ binds one explicit-lifecycle reader to that owner's canonical file. Its fixed
 worker operation reuses TaskGraph validation, ordering, and JsonFileStore's
 missing-primary `.previous` recovery; corrupt primary data never falls back.
 The worker accepts files up to 8 MiB (with a bounded one-byte overflow probe;
-oversize is unavailable, not empty), scans the
-existing bounded Task window, and transfers only a bounded provider page.
+oversize is unavailable, not empty). Project and Task filters select the
+scope before the 1,000-Task content window. An exact query-ID match is selected
+from the whole authorized file before that window and ranks above title and
+message matches. Description snippets center on the match when one exists.
+A larger scope still reports a partial window; only a bounded provider page
+crosses the port.
 One request may execute per reader; there is no queue. The runtime warms both
 workers at composition and awaits the readers needed by each operation before
 starting its read deadlines. Readiness is bounded by the worker's own deadline;
@@ -917,7 +920,9 @@ live in `transcript-search-queries.ts`, reused by EventStore and a read-only
 worker. The worker never constructs EventStore, migrates a database, or receives
 a branded SessionReadAuthority. Missing databases/schema and oversized read
 facts are unavailable, never empty/ownerless success. Candidate content is
-bounded before leaving SQLite; only excerpts/identities cross the worker port.
+bounded before leaving SQLite; excerpts, identities and the current authorized
+conversation title cross the worker port. A missing or oversized title falls
+back to the message role label; it does not invent a conversation name.
 For ACP completions without a final output field, the index and exact reader
 use the text deltas recorded before that completion in the same execution Session
 and turn. Existing indexes recover those replies in bounded backfill windows.
@@ -992,9 +997,10 @@ storage. Retry constructs a fresh Orchestration reader; old wrappers and old
 async authorizers remain stopped and cannot borrow its worker. No broad provider
 shutdown or source replacement is inferred from a failed search cleanup.
 
-**Exact-message inspector (#1436).** The palette has an explicit local
-Workspace-search mode, separate from existing command/remote-message search;
-the inactive search mode sends no queries. A lazy read-only inspector consumes
+**Exact-message inspector (#1436).** The Global find preview combines local work results with
+the shell’s command registry. Connected message search remains an explicit
+choice. With the preview off, the command palette offers local Workspace
+search as a separate mode. A lazy read-only inspector consumes
 `POST /api/search/read-message` through the public SDK with captured authority.
 The same isolated transcript owner selects prompt/output text from the exact
 canonical event, bounded in SQL before JavaScript materialization. Search-index

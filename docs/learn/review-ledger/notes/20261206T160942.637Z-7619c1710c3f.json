@@ -1,0 +1,7 @@
+{
+  "revision": "831fc0bc5bf120c0dbd990caf43d8484e85b9ba6",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the coverage matrix and whole-app UX campaign against the existing compact recovery journey extended with an overflowing real event-window transcript, actual warning dismissal and wheel scroll while compact Discard stays available. The new assertion is Chromium fixture evidence, not native keyboard or touch gesture proof.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

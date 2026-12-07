@@ -22,7 +22,7 @@ function refusalApp(error: unknown) {
       module: new TaskCodeReviewModule({
         reviews: { run: unexpectedExecution, status: unexpectedExecution },
         submissions: {
-          taskRequestIds: unexpectedExecution,
+          listTaskRequests: unexpectedExecution,
           hasTaskRequest: unexpectedExecution,
         },
         reviewers: unexpectedExecution,

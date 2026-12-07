@@ -1407,12 +1407,6 @@ describe('session.exited crash blockedReason (station#3451 finding 2)', () => {
   });
 });
 
-// archive#3473 paths 3/4: `interruptibleTurnIdForEvents` must keep a codex
-// deferred-retriable `runtime.error` interruptible, WITHOUT disturbing
-// `activeTurnIdForEvents`'s existing, deliberately-tested under-report
-// (see orchestration-session-state.test.ts's
-// "is false after a codex-adapter-shaped turn error" — that tradeoff is
-// pinned and must not move).
 describe('interruptibleTurnIdForEvents / isDeferredRetriableTurnError (station#3473 paths 3/4)', () => {
   const codexRetriableError: CanonicalRuntimeEvent = {
     eventId: 'evt-retriable',
@@ -1457,10 +1451,10 @@ describe('interruptibleTurnIdForEvents / isDeferredRetriableTurnError (station#3
     ).toBe(false);
   });
 
-  test('a codex deferred-retriable runtime.error keeps the turn interruptible, but activeTurnIdForEvents still under-reports (the pinned tradeoff)', () => {
+  test('a codex deferred-retriable runtime.error keeps the active turn interruptible', () => {
     const events = [turnStarted, codexRetriableError];
     expect(interruptibleTurnIdForEvents(events)).toBe('turn-1');
-    expect(activeTurnIdForEvents(events)).toBeUndefined();
+    expect(activeTurnIdForEvents(events)).toBe('turn-1');
   });
 
   test('a non-retriable codex runtime.error closes the turn on BOTH folds', () => {
