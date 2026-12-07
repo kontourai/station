@@ -116,6 +116,29 @@ afterEach(() => {
 });
 
 describe('a link in a chat message (#2049)', () => {
+  test.each([
+    '/activity?session=claude%3A1796141806787',
+    '/?surface=chat&session=claude%3A1796141806787',
+  ])('opens the linked session in Station from %s', (href) => {
+    const previousUrl = window.location.href;
+    const previousState = window.history.state;
+    try {
+      tauri = true;
+      const anchor = mount(href);
+      expect(click(anchor)).toBe(false);
+      expect(window.location.pathname).toBe('/');
+      expect(new URLSearchParams(window.location.search).get('surface')).toBe(
+        'chat',
+      );
+      expect(new URLSearchParams(window.location.search).get('session')).toBe(
+        'claude:1796141806787',
+      );
+      expect(openNativeExternalLink).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(previousState, '', previousUrl);
+    }
+  });
+
   test('an absolute file outside the recorded roots cannot navigate away from the conversation', () => {
     tauri = true;
     const anchor = mount(
