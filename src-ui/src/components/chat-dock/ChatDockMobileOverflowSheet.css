@@ -4,18 +4,3 @@
   padding: 10px 12px;
   gap: 10px;
 }
-
-/* The shared action list's section headings and rules ("This chat", "Dock"). */
-.chat-dock__mobile-overflow-heading {
-  padding: var(--k-space-2) var(--k-space-3) var(--k-space-1);
-  color: var(--k-text-faint);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-}
-
-.chat-dock__mobile-overflow-rule {
-  height: 0;
-  margin: var(--k-space-1) 0;
-  border: 0;
-  border-top: 1px solid var(--k-line);
-}
