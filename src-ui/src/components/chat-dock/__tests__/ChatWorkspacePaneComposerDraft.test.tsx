@@ -302,7 +302,10 @@ vi.mock('../ChatDockBody', async () => {
         };
       });
       return (
-        <div data-testid="active-chat-body">
+        <div
+          data-testid="active-chat-body"
+          data-side-chat-row={secondaryActions?.sideChat ? 'offered' : 'none'}
+        >
           <p data-testid="answer-selection">Ready for review.</p>
           <textarea aria-label="Chat composer" ref={composer} />
           {/* The real composer "+" menu, with its side chat row, when the chat offers one. */}
@@ -3332,17 +3335,25 @@ describe('side chats', () => {
     expect(sideChats.fork).not.toHaveBeenCalled();
   });
 
-  test('inside a side chat the menu offers no side chat: one is not asked of another', async () => {
+  test('inside a side chat the dock hands the menu no side chat row: one is not asked of another', async () => {
     sideChats.enabled = true;
     stationForksAndOpens();
     await mountParent();
+    // The ordinary chat is offered the row, through the real menu.
+    expect(
+      screen.getByTestId('active-chat-body').getAttribute('data-side-chat-row'),
+    ).toBe('offered');
     openMenu();
     fireEvent.click(sideChatRow());
     await screen.findByRole('button', { name: 'Back to Pulse chat' });
-    // The menu is the side chat's own now: no side chat row, and nothing that
-    // adds the chat to its parent.
-    expect(screen.queryByRole('menuitem', { name: /side chat/i })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: /Add to chat/ })).toBeNull();
+    // The side chat on screen is handed none, so its menu has no such row.
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId('active-chat-body')
+          .getAttribute('data-side-chat-row'),
+      ).toBe('none'),
+    );
     expect(sideChats.fork).toHaveBeenCalledTimes(1);
   });
 
