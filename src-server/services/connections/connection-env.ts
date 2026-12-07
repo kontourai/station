@@ -1,5 +1,7 @@
 import {
   appHomeActive,
+  CONNECTION_ENV_NAME_PATTERN,
+  projectConnectionEnv as projectEnvWithNames,
   sanitizeConnectionConfigHome,
 } from '@kontourai/station-contracts/connection';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
@@ -23,9 +25,6 @@ export {
  * applies — including hand-edited config files, which meet the same rules
  * here again.
  */
-
-/** POSIX-flavored env names only — what `putenv`-style consumers accept. */
-const CONNECTION_ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * Station always owns the engine spawn tmp dir (archive#1908: every engine
@@ -78,14 +77,11 @@ export function sanitizeConnectionEnvMap(
   return sanitized;
 }
 
-export function projectConnectionEnv(
-  config: Record<string, unknown>,
-): Record<string, unknown> & { envConfigured?: string[] } {
-  const { env, envConfigured: _configured, ...publicConfig } = config;
-  const names = Object.keys(sanitizeConnectionEnvMap(env));
-  return names.length
-    ? { ...publicConfig, envConfigured: names }
-    : publicConfig;
+export function projectConnectionEnv(config: Record<string, unknown>) {
+  return projectEnvWithNames(
+    config,
+    Object.keys(sanitizeConnectionEnvMap(config.env)),
+  );
 }
 
 /** Keep saved values bound to the connection's launch target. */

@@ -947,6 +947,8 @@ failure it prints a notice and shows the local home's file instead, with the
 installed managed policy's locks and defaults applied and the same managed
 note (`config get --offline` reads it this way directly); that is not a
 reading of the unavailable target Station's configuration.
+Every read mode shows the names of saved engine environment variables in
+`envConfigured` and keeps their values private.
 
 A mistyped action is a failure, not a listing: `station config sett` exits
 non-zero and names the valid actions.

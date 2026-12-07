@@ -763,6 +763,32 @@ describe('configGet', () => {
     expect(consoleLog).toHaveBeenCalledWith('warn');
   });
 
+  test.each([
+    ['an explicit offline read', OFFLINE],
+    ['a fallback to the local file', NONE],
+  ])('hides saved engine env values during %s', async (_name, args) => {
+    markCurrentHome();
+    mkdirSync(join(tempHome, 'config'), { recursive: true });
+    const configPath = join(tempHome, 'config', 'app.json');
+    const stored = JSON.stringify({
+      agentConnections: {
+        codex: { config: { env: { ENGINE_TOKEN: 'saved-fixture-value' } } },
+      },
+    });
+    writeFileSync(configPath, stored);
+    fetchMock.mockRejectedValueOnce(transportError('ECONNREFUSED'));
+
+    const { configGet } = await import('../commands/config.js');
+    await configGet('agentConnections', args);
+
+    expect(consoleLog).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify({
+        codex: { config: { envConfigured: ['ENGINE_TOKEN'] } },
+      }),
+    );
+    expect(readFileSync(configPath, 'utf8')).toBe(stored);
+  });
+
   test('a genuine application error (not a transport failure) still throws', async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ success: false, error: 'config file is corrupt' }, 500),
