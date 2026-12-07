@@ -16,6 +16,7 @@ import { deviceSettingsStore } from '../lib/device-settings-store';
 import { readSnoozes } from '../utils/activity-snooze-store';
 import { readInboxDismissals } from '../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+import type { WorkFacts } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 const NOW = Date.parse('2026-11-05T00:00:00Z');
@@ -103,8 +104,28 @@ function Harness({
     onOpenSession: (id: string) =>
       navigationStore.navigate('/', { surface: 'activity', session: id }),
     onOpenFailed: failures,
-    workFacts: new Map([
+    workFacts: new Map<string, WorkFacts>([
       ['first', { station: { id: 'receiver', label: 'Receiver Station' } }],
+      [
+        'second',
+        {
+          pullRequests: [
+            {
+              provider: 'github',
+              host: 'github.com',
+              repository: { owner: 'kontourai', name: 'station' },
+              ref: '5593',
+              source: 'explicit',
+              observedAt: '2026-12-01T00:00:00Z',
+              status: {
+                state: 'current',
+                title: 'Dependabot Actions pins',
+                pullRequestState: 'OPEN',
+              },
+            },
+          ],
+        },
+      ],
     ]),
     onAcknowledgeConversation: acknowledge,
     now: NOW,
@@ -383,6 +404,44 @@ for (const layout of ['desktop', 'mobile'] as const) {
           name: /^First selection\b/,
         }),
       ).toBeNull();
+    },
+  );
+
+  test(
+    layout +
+      ' finds a chat by its linked pull request only with the Linked pull requests preview',
+    async () => {
+      mount(layout, async () => true);
+      const user = userEvent.setup();
+      if (layout === 'mobile')
+        await user.click(screen.getByRole('button', { name: 'Search chats' }));
+      const second = () =>
+        screen.queryByRole('button', { name: /^Second selection\b/ });
+      const first = () =>
+        screen.queryByRole('button', { name: /^First selection\b/ });
+      await user.type(screen.getByRole('searchbox'), '#5593');
+      expect(second()).toBeNull();
+      act(() =>
+        deviceSettingsStore.merge({
+          developerToolsEnabled: true,
+          experimentalLinkedPullRequestsEnabled: true,
+        }),
+      );
+      for (const query of [
+        '#5593',
+        '5593',
+        'kontourai/station#5593',
+        'https://github.com/kontourai/station/pull/5593',
+        'actions pins',
+      ]) {
+        await user.clear(screen.getByRole('searchbox'));
+        await user.type(screen.getByRole('searchbox'), query);
+        expect(second()).toBeTruthy();
+        expect(first()).toBeNull();
+      }
+      await user.clear(screen.getByRole('searchbox'));
+      await user.type(screen.getByRole('searchbox'), 'kontourai/website#5593');
+      expect(second()).toBeNull();
     },
   );
 
