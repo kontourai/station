@@ -67,6 +67,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
 }));
 
+const created = vi.hoisted(() => ({ noted: vi.fn() }));
+vi.mock('../components/scheduler/justCreated', () => ({
+  noteJustCreated: created.noted,
+}));
+
 vi.mock('../hooks/useScheduler', () => ({
   useAddJob: () => ({
     isPending: false,
@@ -607,6 +612,33 @@ describe('JobFormModal schedule compatibility', () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(addMutate).toHaveBeenCalledTimes(2);
     expect(addMutate.mock.calls[1]![0].requestKey).toBe(firstKey);
+  });
+
+  test('a confirmed create names its provider and its name, so only that row can say Created', async () => {
+    created.noted.mockClear();
+    addMutate.mockImplementationOnce((_: unknown, options: any) =>
+      options.onSuccess({ output: 'created', name: 'daily-briefing' }),
+    );
+    const onClose = vi.fn();
+    render(
+      <JobFormModal
+        onClose={onClose}
+        providers={
+          [
+            { id: 'cloud-scheduler', displayName: 'Cloud', capabilities: [] },
+            { id: 'built-in', displayName: 'Built-in', capabilities: [] },
+          ] as never
+        }
+      />,
+    );
+    typeAndSubmit();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(addMutate.mock.calls[0]![0].provider).toBe('cloud-scheduler');
+    expect(created.noted).toHaveBeenCalledTimes(1);
+    expect(created.noted).toHaveBeenCalledWith({
+      provider: 'cloud-scheduler',
+      name: 'daily-briefing',
+    });
   });
 
   test('on a Station that does not replay keys a lost create is never sent again: Check only reads, and Create stays off', async () => {

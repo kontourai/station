@@ -1,30 +1,32 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 /**
- * Which automation was just created, for the few seconds its row says so. The
- * dialog that created it closes on success, so the list it leaves behind has
- * no other way to know; this is the one fact they share. The same three
- * seconds as the "Saved" chip, so a confirmed write is said once and then
- * gets out of the way.
+ * Which automation was just created, for as long as the person stays on the
+ * Automations page. The dialog that created it closes on success, so the list
+ * it leaves behind has no other way to know; this is the one fact they share.
+ *
+ * A row is one provider's job of one name, so the mark is both: another
+ * provider's job with the same name is not the row that was made. There is no
+ * timer. The mark ends when the person leaves the page, and a create made while
+ * no Automations page is open is not remembered for a later visit.
  */
-const JUST_CREATED_MS = 3_000;
+export interface CreatedAutomation {
+  provider: string;
+  name: string;
+}
 
-let current: string | null = null;
-let timer: ReturnType<typeof setTimeout> | undefined;
+let current: CreatedAutomation | null = null;
+let pages = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
   for (const listener of listeners) listener();
 }
 
-/** Marks an automation as just created; it clears itself after a few seconds. */
-export function noteJustCreated(name: string): void {
-  current = name;
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    current = null;
-    emit();
-  }, JUST_CREATED_MS);
+/** Marks an automation as just created, if an Automations page is open. */
+export function noteJustCreated(created: CreatedAutomation): void {
+  if (pages === 0) return;
+  current = { provider: created.provider, name: created.name };
   emit();
 }
 
@@ -33,11 +35,28 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The name of the automation created in the last few seconds, if any. */
-export function useJustCreatedName(): string | null {
+/** The automation created since the person arrived on this page, if any. */
+export function useJustCreated(): CreatedAutomation | null {
   return useSyncExternalStore(
     subscribe,
     () => current,
     () => null,
   );
+}
+
+/**
+ * The Automations page says it is open. Leaving it ends the mark, so coming
+ * back does not show a row as new that was made on an earlier visit.
+ */
+export function useJustCreatedPage(): void {
+  useEffect(() => {
+    pages += 1;
+    return () => {
+      pages -= 1;
+      if (pages === 0 && current) {
+        current = null;
+        emit();
+      }
+    };
+  }, []);
 }

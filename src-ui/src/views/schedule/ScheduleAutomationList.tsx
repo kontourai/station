@@ -8,7 +8,7 @@ import { WarningGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { relTime } from '../../components/scheduler/JobDetail';
 import { jobLabel } from '../../components/scheduler/jobName';
-import { useJustCreatedName } from '../../components/scheduler/justCreated';
+import { useJustCreated } from '../../components/scheduler/justCreated';
 import {
   browserTimeZone,
   scheduleForJob,
@@ -172,8 +172,10 @@ export function ScheduleAutomationList({
   now?: number;
 }) {
   const readerZone = browserTimeZone();
-  const justCreated = useJustCreatedName();
-  const createdRow = jobs.find((job) => job.name === justCreated);
+  const justCreated = useJustCreated();
+  const isCreated = (job: SchedulerJob) =>
+    justCreated?.provider === job.provider && justCreated.name === job.name;
+  const createdRow = jobs.find(isCreated);
   // The new row comes into view, wherever the list had been scrolled to.
   useEffect(() => {
     if (!createdRow) return;
@@ -192,7 +194,7 @@ export function ScheduleAutomationList({
           projectName={projectName}
           onOpen={onOpen}
           running={isRunning(job.name)}
-          created={justCreated === job.name}
+          created={isCreated(job)}
           missed={getMissedCount(job.name)}
           pending={
             pendingAction?.name === job.name ? pendingAction.action : undefined
@@ -255,6 +257,13 @@ function AutomationRow({
   // Automations that share a name are told apart by when they were made.
   const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
   const runOutcome = Boolean(runNow.ranFailed) || runNow.state.kind !== 'idle';
+  // The new row says so in its status track, before its state, and keeps saying
+  // so until the person leaves the page.
+  const createdChip = created ? (
+    <StatusChip tone="positive" role="status">
+      Created
+    </StatusChip>
+  ) : null;
   return (
     <li
       className={`automations-row${runOutcome ? ' automations-row--outcome' : ''}`}
@@ -277,7 +286,6 @@ function AutomationRow({
         <p className="automations-row__who">
           <span>{whoAndWhere(job, agents, projectName)}</span>
           {createdOn && <Tag>{createdOn}</Tag>}
-          {created && <StatusChip tone="positive">Created</StatusChip>}
           {flag && (
             <span className="automations-row__flag">
               <WarningGlyph /> {flag}
@@ -313,6 +321,7 @@ function AutomationRow({
       </div>
       {runOutcome ? (
         <span className="automations-row__status">
+          {createdChip}
           <RunNowOutcome
             runNow={runNow}
             onSeeRun={(runId) =>
@@ -326,6 +335,7 @@ function AutomationRow({
         <span
           className={`automations-row__status automations-row__status--${status.toLowerCase()}`}
         >
+          {createdChip}
           <span className="automations-row__status-dot" aria-hidden="true" />
           {pending ? PENDING_WORDS[pending] : status}
         </span>

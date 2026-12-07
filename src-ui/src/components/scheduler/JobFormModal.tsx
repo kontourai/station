@@ -205,11 +205,19 @@ export function JobFormModal({
       return undefined;
     },
     onSaved: (result, input) => {
-      // The list this dialog leaves behind says which row is new.
-      const created =
-        (result as { name?: string } | undefined)?.name ??
+      // The list this dialog leaves behind says which row is new: the one job
+      // of this provider and this name, as the Station confirmed it.
+      const confirmed = result as
+        | { name?: string; provider?: string }
+        | undefined;
+      const name =
+        confirmed?.name ??
         (typeof input.name === 'string' ? input.name : undefined);
-      if (created) noteJustCreated(created);
+      const provider =
+        confirmed?.provider ??
+        (typeof input.provider === 'string' ? input.provider : undefined) ??
+        selectedProvider;
+      if (name) noteJustCreated({ provider, name });
       onClose();
     },
   });
