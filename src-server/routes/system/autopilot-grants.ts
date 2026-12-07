@@ -43,8 +43,8 @@ export function createAutopilotGrantRoutes(
   store: AutopilotGrantStore,
   preview: FeaturePreviewSelector,
   isRequestPrincipalCurrent: (request: Request) => boolean,
+  ownerPrincipalId: string,
   postureOf?: (sessionId: string) => unknown,
-  onMutated?: () => void,
 ) {
   const app = new Hono();
 
@@ -114,6 +114,7 @@ export function createAutopilotGrantRoutes(
   app.get('/sessions/:id', (c) =>
     c.json({
       success: true,
+      managedBlocked: managedCeilingRefuses('never'),
       data: postureOf?.(c.req.param('id')) ?? { active: false },
     }),
   );
@@ -145,10 +146,9 @@ export function createAutopilotGrantRoutes(
         400,
       );
     }
-    const data = await store.create(settings.data, () =>
+    const data = await store.create(settings.data, ownerPrincipalId, () =>
       assertCreateAllowed(c.req.raw),
     );
-    onMutated?.();
     return c.json({ success: true, data }, 201);
   });
 
@@ -162,13 +162,11 @@ export function createAutopilotGrantRoutes(
         404,
       );
     }
-    onMutated?.();
     return c.json({ success: true, data: { revoked } });
   });
 
   app.delete('/', async (c) => {
     const revokedCount = await store.revokeAll(() => assertOperator(c.req.raw));
-    if (revokedCount > 0) onMutated?.();
     return c.json({ success: true, data: { revokedCount } });
   });
 

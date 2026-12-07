@@ -5184,8 +5184,8 @@ export function configureRuntimeRoutes(
     );
     context.orchestrationService.setAutopilotGrantResolver((target) =>
       autopilotPreview.select({
-        enabled: () => autopilotGrants.activeGrantFor(target),
-        disabled: () => undefined,
+        enabled: () => autopilotGrants.activeGrantsFor(target),
+        disabled: () => [],
       }),
     );
     context.app.route(
@@ -5194,6 +5194,7 @@ export function configureRuntimeRoutes(
         autopilotGrants,
         autopilotPreview,
         isRequestPrincipalCurrent,
+        LOCAL_OPERATOR_PRINCIPAL_ID,
         (id) => context.orchestrationService.autopilotPosture(id),
       ),
     );

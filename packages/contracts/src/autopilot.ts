@@ -5,15 +5,20 @@
  * explicit `now` parameters so server and UI callers evaluate identically.
  *
  * Scopes:
- * - `conversation-tree`: covers a root conversation and every descendant
- *   session/delegated task whose lineage traces back to `rootConversationId`.
- * - `user`: covers all interactive sessions and spawned children for the
- *   operator across all engines on this Station.
+ * - `conversation-tree`: covers a root conversation and every attested
+ *   descendant session/delegated task whose lineage traces back to
+ *   `rootConversationId`.
+ * - `user`: covers interactive sessions and attested spawned children owned by
+ *   `ownerPrincipalId` across engines on this Station.
  *
  * Safety invariants enforced by server owners:
- * - Only the human operator may arm, renew, or revoke a grant.
- * - Never outranks managed policy (`limits.maxApprovalMode`), Keystone path
- *   protections, or hard pre-tool security denies.
+ * - Only the human operator may arm or revoke a grant.
+ * - Grants bind to `ownerPrincipalId` and never cover other users or
+ *   unattended automation runs.
+ * - Autopilot preserves workspace confinement (never promotes to `host` on its
+ *   own) and never outranks managed policy (`limits.maxApprovalMode`),
+ *   enforce-mode approval guardian denials, Keystone/config protections, or
+ *   hard pre-tool security denies.
  */
 
 export const AUTOPILOT_PREVIEW_ID = 'autopilot-mode' as const;
@@ -40,6 +45,7 @@ export interface AutopilotGrant {
   readonly createdAt: number;
   readonly expiresAt: number | null;
   readonly createdBy: 'operator';
+  readonly ownerPrincipalId: string;
   readonly bootId?: string;
   readonly reason?: string;
 }
@@ -57,43 +63,25 @@ export type AutopilotPosture =
 export interface AutopilotActiveCheckContext {
   readonly now: number;
   readonly currentBootId?: string;
-  /** Optional policy ceiling on duration grants in seconds. */
-  readonly maxDurationSeconds?: number;
 }
 
 export interface AutopilotSelectionTarget extends AutopilotActiveCheckContext {
+  readonly ownerPrincipalId?: string;
   readonly conversationId?: string;
   readonly ancestorConversationIds?: readonly string[];
 }
 
-export function isValidAutopilotDurationSeconds(seconds: unknown): boolean {
-  return (
-    typeof seconds === 'number' &&
-    Number.isInteger(seconds) &&
-    seconds >= AUTOPILOT_MIN_DURATION_SECONDS &&
-    seconds <= AUTOPILOT_MAX_DURATION_SECONDS
-  );
-}
-
 /**
  * Effective wall-clock expiration timestamp for a grant, or `null` when it
- * has no timed expiry (`until-restart`). Applies optional `maxDurationSeconds`
- * ceiling defensively so a tighter ceiling narrows already-stored grants.
+ * has no timed expiry (`until-restart`).
  */
 export function effectiveAutopilotExpiresAt(
   grant: AutopilotGrant,
-  maxDurationSeconds?: number,
 ): number | null {
   if (grant.expiry.kind === 'until-restart') {
-    return maxDurationSeconds !== undefined
-      ? grant.createdAt + maxDurationSeconds * 1000
-      : null;
+    return null;
   }
-  const boundedSeconds =
-    maxDurationSeconds !== undefined
-      ? Math.min(grant.expiry.seconds, maxDurationSeconds)
-      : grant.expiry.seconds;
-  const computed = grant.createdAt + boundedSeconds * 1000;
+  const computed = grant.createdAt + grant.expiry.seconds * 1000;
   return grant.expiresAt !== null
     ? Math.min(grant.expiresAt, computed)
     : computed;
@@ -104,22 +92,11 @@ export function isAutopilotGrantActive(
   context: AutopilotActiveCheckContext,
 ): boolean {
   if (grant.expiry.kind === 'until-restart') {
-    if (!context.currentBootId || grant.bootId !== context.currentBootId) {
-      return false;
-    }
-    if (context.maxDurationSeconds !== undefined) {
-      const ceiling = effectiveAutopilotExpiresAt(
-        grant,
-        context.maxDurationSeconds,
-      );
-      return ceiling !== null && context.now < ceiling;
-    }
-    return true;
+    return Boolean(
+      context.currentBootId && grant.bootId === context.currentBootId,
+    );
   }
-  const expiresAt = effectiveAutopilotExpiresAt(
-    grant,
-    context.maxDurationSeconds,
-  );
+  const expiresAt = effectiveAutopilotExpiresAt(grant);
   return expiresAt !== null && context.now < expiresAt;
 }
 
@@ -135,16 +112,20 @@ function conversationTreeMatches(
 }
 
 /**
- * Select the most specific active Autopilot grant covering `target`.
- * Prefers `conversation-tree` over `user` scope, and newer grants first within
- * the same scope kind.
+ * Return all active Autopilot grants covering `target`, ordered narrowest
+ * (`conversation-tree`) first, then newest first within each scope kind.
+ * Fails closed when `target.ownerPrincipalId` is absent or does not match
+ * `grant.ownerPrincipalId`.
  */
-export function selectActiveAutopilotGrant(
+export function selectMatchingAutopilotGrants(
   grants: readonly AutopilotGrant[],
   target: AutopilotSelectionTarget,
-): AutopilotGrant | undefined {
-  const active = grants.filter((grant) =>
-    isAutopilotGrantActive(grant, target),
+): readonly AutopilotGrant[] {
+  if (!target.ownerPrincipalId) return [];
+  const active = grants.filter(
+    (grant) =>
+      grant.ownerPrincipalId === target.ownerPrincipalId &&
+      isAutopilotGrantActive(grant, target),
   );
   const matchingTree = active
     .filter((grant) =>
@@ -155,12 +136,22 @@ export function selectActiveAutopilotGrant(
       ),
     )
     .sort((a, b) => b.createdAt - a.createdAt);
-  if (matchingTree.length > 0) return matchingTree[0];
-
   const matchingUser = active
     .filter((grant) => grant.scope.kind === 'user')
     .sort((a, b) => b.createdAt - a.createdAt);
-  return matchingUser[0];
+  return [...matchingTree, ...matchingUser];
+}
+
+/**
+ * Select the most specific active Autopilot grant covering `target`.
+ * Prefers `conversation-tree` over `user` scope, and newer grants first within
+ * the same scope kind.
+ */
+export function selectActiveAutopilotGrant(
+  grants: readonly AutopilotGrant[],
+  target: AutopilotSelectionTarget,
+): AutopilotGrant | undefined {
+  return selectMatchingAutopilotGrants(grants, target)[0];
 }
 
 export function autopilotPostureForGrant(
@@ -172,6 +163,6 @@ export function autopilotPostureForGrant(
     grantId: grant.id,
     scope: grant.scope,
     createdAt: grant.createdAt,
-    expiresAt: grant.expiresAt,
+    expiresAt: effectiveAutopilotExpiresAt(grant),
   };
 }

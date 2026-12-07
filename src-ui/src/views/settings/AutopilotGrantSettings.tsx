@@ -25,6 +25,11 @@ interface AutopilotListPayload {
   ignoredEntries?: number;
 }
 
+interface AutopilotSessionPosturePayload {
+  data: AutopilotPosture;
+  managedBlocked?: boolean;
+}
+
 async function readAutopilotPayload<T>(request: Promise<Response>): Promise<T> {
   const response = await request;
   const result = await response.json();
@@ -34,14 +39,13 @@ async function readAutopilotPayload<T>(request: Promise<Response>): Promise<T> {
   return result as T;
 }
 
-function useAutopilotAuthority(): Authority | undefined {
-  const authority = useHostRequestAuthorityScope();
+function useAutopilotPreviewEnabled(): boolean {
   const previews = useFeaturePreviewsQuery();
-  return previews.data?.some(
-    ({ id, enabled }) => id === AUTOPILOT_PREVIEW_ID && enabled,
-  )
-    ? authority
-    : undefined;
+  return Boolean(
+    previews.data?.some(
+      ({ id, enabled }) => id === AUTOPILOT_PREVIEW_ID && enabled,
+    ),
+  );
 }
 
 function formatExpiry(expiresAt: number | null): string {
@@ -58,9 +62,11 @@ export function AutopilotPostureControl({
   sessionId?: string;
   conversationId?: string;
 }) {
-  const host = useAutopilotAuthority();
+  const host = useHostRequestAuthorityScope();
+  const previewEnabled = useAutopilotPreviewEnabled();
   const authority = host?.apiBase === apiBase ? host : undefined;
   const targetId = sessionId ?? conversationId;
+  const [confirming, setConfirming] = useState(false);
   const client = useQueryClient();
 
   const postureKey = [
@@ -70,17 +76,16 @@ export function AutopilotPostureControl({
   ] as const;
 
   const query = useQuery({
-    enabled: Boolean(authority && targetId),
+    enabled: Boolean(authority && targetId && previewEnabled),
     queryKey: postureKey,
-    queryFn: async ({ signal }): Promise<AutopilotPosture> => {
-      if (!authority || !targetId) return { active: false };
-      const payload = await readAutopilotPayload<{ data: AutopilotPosture }>(
+    queryFn: async ({ signal }): Promise<AutopilotSessionPosturePayload> => {
+      if (!authority || !targetId) return { data: { active: false } };
+      return readAutopilotPayload<AutopilotSessionPosturePayload>(
         getJson(
           `${authority.apiBase}${PATH}/sessions/${encodeURIComponent(targetId)}`,
           { requestScope: authority, signal },
         ),
       );
-      return payload.data;
     },
     retry: false,
     refetchInterval: 10_000,
@@ -124,23 +129,31 @@ export function AutopilotPostureControl({
       }
     },
     onSuccess: () => {
+      setConfirming(false);
       void client.invalidateQueries({ queryKey: postureKey });
       void client.invalidateQueries({ queryKey: ['autopilot-grants'] });
     },
   });
 
-  if (!authority || !targetId || query.isError || !query.data) return null;
+  if (
+    !authority ||
+    !previewEnabled ||
+    !targetId ||
+    query.isError ||
+    !query.data
+  )
+    return null;
 
-  if (query.data.active) {
+  const posture = query.data.data;
+
+  if (posture.active) {
     const scopeLabel =
-      query.data.scope.kind === 'user'
-        ? 'All chats'
-        : 'This chat & spawned work';
-    const grantId = query.data.grantId;
+      posture.scope.kind === 'user' ? 'All chats' : 'This chat & spawned work';
+    const grantId = posture.grantId;
     return (
       <div className="content-stack">
         <StatusChip tone="caution">
-          {`Autopilot · ${scopeLabel} · ${formatExpiry(query.data.expiresAt)}`}
+          {`Autopilot · ${scopeLabel} · ${formatExpiry(posture.expiresAt)}`}
         </StatusChip>
         <Button
           size="sm"
@@ -158,20 +171,44 @@ export function AutopilotPostureControl({
     );
   }
 
+  if (query.data.managedBlocked) return null;
+
   const rootId = conversationId ?? sessionId;
   if (!rootId) return null;
 
   return (
     <div className="content-stack">
-      <Button
-        size="sm"
-        disabled={toggle.isPending}
-        onClick={() =>
-          toggle.mutate({ kind: 'enable', rootConversationId: rootId })
-        }
-      >
-        Autopilot chat tree
-      </Button>
+      {confirming ? (
+        <>
+          <StatusChip tone="caution">
+            Auto-allows routine prompts for 6h; workspace sandbox stays on
+          </StatusChip>
+          <Button
+            size="sm"
+            disabled={toggle.isPending}
+            onClick={() =>
+              toggle.mutate({ kind: 'enable', rootConversationId: rootId })
+            }
+          >
+            Confirm 6h autopilot
+          </Button>
+          <Button
+            size="sm"
+            disabled={toggle.isPending}
+            onClick={() => setConfirming(false)}
+          >
+            Cancel
+          </Button>
+        </>
+      ) : (
+        <Button
+          size="sm"
+          disabled={toggle.isPending}
+          onClick={() => setConfirming(true)}
+        >
+          Autopilot chat tree
+        </Button>
+      )}
       {toggle.isError && (
         <StatusChip tone="negative">
           {userFacingErrorMessage(toggle.error)}
@@ -182,8 +219,11 @@ export function AutopilotPostureControl({
 }
 
 export function AutopilotGrantSettings() {
-  const authority = useAutopilotAuthority();
-  return authority ? <AutopilotControls authority={authority} /> : null;
+  const authority = useHostRequestAuthorityScope();
+  const previewEnabled = useAutopilotPreviewEnabled();
+  return authority ? (
+    <AutopilotControls authority={authority} previewEnabled={previewEnabled} />
+  ) : null;
 }
 
 const DURATION_OPTIONS = [
@@ -194,7 +234,13 @@ const DURATION_OPTIONS = [
   { value: 'until-restart', label: 'Until restart' },
 ] as const;
 
-function AutopilotControls({ authority }: { authority: Authority }) {
+function AutopilotControls({
+  authority,
+  previewEnabled,
+}: {
+  authority: Authority;
+  previewEnabled: boolean;
+}) {
   const [duration, setDuration] = useState<string>(
     String(AUTOPILOT_DEFAULT_DURATION_SECONDS),
   );
@@ -258,10 +304,16 @@ function AutopilotControls({ authority }: { authority: Authority }) {
 
   const activeGrants = grants.data?.data ?? [];
 
+  // When the preview is off, stay hidden unless stored active grants remain
+  // to inspect and revoke.
+  if (!previewEnabled && activeGrants.length === 0) {
+    return null;
+  }
+
   return (
     <PageSection title="Autopilot mode">
       {grants.isPending && <SkeletonBlock />}
-      {grants.isError && (
+      {grants.isError && previewEnabled && (
         <ErrorState
           title="Unable to load autopilot grants"
           description={userFacingErrorMessage(grants.error)}
@@ -277,7 +329,7 @@ function AutopilotControls({ authority }: { authority: Authority }) {
           still need.
         </p>
       )}
-      {grants.isSuccess && activeGrants.length === 0 && (
+      {previewEnabled && grants.isSuccess && activeGrants.length === 0 && (
         <Empty variant="compact" label="Autopilot is off" />
       )}
       {activeGrants.map((grant) => (
@@ -298,7 +350,15 @@ function AutopilotControls({ authority }: { authority: Authority }) {
           </Button>
         </section>
       ))}
-      {grants.isSuccess && !grants.data?.managedBlocked && (
+      {!previewEnabled && activeGrants.length > 0 && (
+        <Button
+          disabled={mutate.isPending}
+          onClick={() => mutate.mutate({ kind: 'revoke-all' })}
+        >
+          Stop all autopilot
+        </Button>
+      )}
+      {previewEnabled && grants.isSuccess && !grants.data?.managedBlocked && (
         <form
           className="content-stack"
           onSubmit={(event) => {

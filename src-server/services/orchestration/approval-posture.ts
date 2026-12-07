@@ -217,6 +217,13 @@ export interface ApprovalPostureProjectStart {
   mayGrantFullAccess: boolean;
 }
 
+interface AppliedApprovalPosture {
+  mode: ApprovalMode;
+  startConfinement?: StationConfinement;
+  fromAutopilot?: true;
+  preAutopilotMode?: ApprovalMode;
+}
+
 export class ApprovalPosture {
   /**
    * Threads to which Station itself passed a concrete posture (a start or a
@@ -230,14 +237,7 @@ export class ApprovalPosture {
    * process did not start it), which `reconfinedMode` compares a turn's
    * confinement against.
    */
-  private readonly stationApplied = new Map<
-    string,
-    {
-      mode: ApprovalMode;
-      startConfinement?: StationConfinement;
-      fromAutopilot?: true;
-    }
-  >();
+  private readonly stationApplied = new Map<string, AppliedApprovalPosture>();
 
   constructor(
     private readonly deps: {
@@ -344,9 +344,7 @@ export class ApprovalPosture {
    */
   startConfinement(threadId: string, grant: unknown): StationConfinement {
     if (ceilingRulesOutFullAccess()) return 'workspace';
-    return isFullAccessGrant(grant) ||
-      this.recordedFullAccess(threadId) ||
-      this.deps.autopilotActive?.(threadId) === true
+    return isFullAccessGrant(grant) || this.recordedFullAccess(threadId)
       ? 'host'
       : 'workspace';
   }
@@ -369,9 +367,7 @@ export class ApprovalPosture {
    */
   standingConfinement(threadId: string, stamp: unknown): StationConfinement {
     if (ceilingRulesOutFullAccess()) return 'workspace';
-    return stamp === 'host' ||
-      this.recordedFullAccess(threadId) ||
-      this.deps.autopilotActive?.(threadId) === true
+    return stamp === 'host' || this.recordedFullAccess(threadId)
       ? 'host'
       : 'workspace';
   }
@@ -558,6 +554,7 @@ export class ApprovalPosture {
       managedCeilingRefuses(decision.approvalMode)
     )
       throw new ManagedApprovalCeilingRefusedError();
+    const prior = this.stationApplied.get(input.threadId);
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
     const autopilot =
       !ceilingRulesOutFullAccess() &&
@@ -565,36 +562,42 @@ export class ApprovalPosture {
         this.deps.autopilotActive?.(input.threadId) === true);
     let mode: ApprovalMode | undefined;
     let fromAutopilot = false;
+    let preAutopilotMode: ApprovalMode | undefined;
     if (autopilot) {
       mode = 'never';
       fromAutopilot = true;
+      preAutopilotMode = prior?.fromAutopilot
+        ? prior.preAutopilotMode
+        : (prior?.mode ??
+          concreteWithinCeiling(carried) ??
+          concreteWithinCeiling(input.inherited));
     } else if (decision) {
       mode = await this.decidedMode(decision, {
         ...input,
         durableTakeover:
           input.provider === PROVIDER_ACP && input.acpControl === 'station',
       });
+    } else if (input.phase === 'turn' && prior?.fromAutopilot) {
+      // Autopilot ended or was revoked: snap back to the pre-grant posture
+      // (or carried/default posture) immediately rather than remaining at `never`.
+      mode =
+        concreteWithinCeiling(prior.preAutopilotMode) ??
+        concreteWithinCeiling(carried) ??
+        (await this.defaultPosture({
+          ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
+          ...(input.capturedAgent
+            ? { capturedAgent: input.capturedAgent }
+            : {}),
+        })) ??
+        'ask';
     } else {
-      const prior = this.stationApplied.get(input.threadId);
-      if (input.phase === 'turn' && prior?.fromAutopilot) {
-        // Autopilot ended or was revoked: snap back to normal posture
-        // immediately rather than remaining at `never`.
-        mode =
-          (await this.defaultPosture({
-            ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
-            ...(input.capturedAgent
-              ? { capturedAgent: input.capturedAgent }
-              : {}),
-          })) ?? 'ask';
-      } else {
-        // #4518: a carried posture is the default channel (a client's default,
-        // an automation's or a webhook's), so it is lowered, not refused.
-        mode =
-          concreteWithinCeiling(carried) ??
-          (input.phase === 'start'
-            ? await this.defaultPosture(input)
-            : this.reconfinedMode(input.threadId, input.confinement));
-      }
+      // #4518: a carried posture is the default channel (a client's default,
+      // an automation's or a webhook's), so it is lowered, not refused.
+      mode =
+        concreteWithinCeiling(carried) ??
+        (input.phase === 'start'
+          ? await this.defaultPosture(input)
+          : this.reconfinedMode(input.threadId, input.confinement));
     }
     // #4518: under a managed ceiling Station never leaves the posture to the
     // engine's own settings, which can be broader (a Claude settings
@@ -612,13 +615,12 @@ export class ApprovalPosture {
       mode = 'ask';
     if (!mode) return Object.keys(rest).length > 0 ? rest : undefined;
     const startConfinement =
-      input.phase === 'start'
-        ? input.confinement
-        : this.stationApplied.get(input.threadId)?.startConfinement;
+      input.phase === 'start' ? input.confinement : prior?.startConfinement;
     this.stationApplied.set(input.threadId, {
       mode,
       ...(startConfinement ? { startConfinement } : {}),
       ...(fromAutopilot ? { fromAutopilot: true as const } : {}),
+      ...(fromAutopilot && preAutopilotMode ? { preAutopilotMode } : {}),
     });
     return {
       ...rest,
@@ -667,16 +669,14 @@ export class ApprovalPosture {
     threadId: string;
     agentSlug?: string;
   }): Promise<ApprovalMode | undefined> {
-    if (
-      !ceilingRulesOutFullAccess() &&
-      this.deps.autopilotActive?.(input.threadId) === true
-    ) {
-      return 'never';
-    }
     const decision = this.decision(input.threadId);
+    const applied = this.stationApplied.get(input.threadId);
+    const appliedMode = applied?.fromAutopilot
+      ? applied.preAutopilotMode
+      : applied?.mode;
     const mode = decision
       ? await this.decidedMode(decision, input)
-      : this.stationApplied.get(input.threadId)?.mode;
+      : appliedMode;
     return concrete(mode);
   }
 
@@ -800,17 +800,13 @@ export class ApprovalPosture {
    * runs what it ran before, and a Default pick must resolve against that,
    * not against the mode that never applied.
    */
-  appliedOf(
-    threadId: string,
-  ): { mode: ApprovalMode; startConfinement?: StationConfinement } | undefined {
+  appliedOf(threadId: string): AppliedApprovalPosture | undefined {
     return this.stationApplied.get(threadId);
   }
 
   restoreApplied(
     threadId: string,
-    prior:
-      | { mode: ApprovalMode; startConfinement?: StationConfinement }
-      | undefined,
+    prior: AppliedApprovalPosture | undefined,
   ): void {
     if (prior) this.stationApplied.set(threadId, prior);
     else this.stationApplied.delete(threadId);

@@ -1,142 +1,121 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUTOPILOT_DEFAULT_DURATION_SECONDS,
-  AUTOPILOT_MAX_DURATION_SECONDS,
-  AUTOPILOT_MIN_DURATION_SECONDS,
   type AutopilotGrant,
   autopilotPostureForGrant,
+  effectiveAutopilotExpiresAt,
   isAutopilotGrantActive,
-  isValidAutopilotDurationSeconds,
   selectActiveAutopilotGrant,
+  selectMatchingAutopilotGrants,
 } from '../autopilot.js';
 
+const NOW = 1_700_000_000_000;
+const OWNER = 'local-operator';
+
 function makeGrant(overrides: Partial<AutopilotGrant> = {}): AutopilotGrant {
-  const createdAt = overrides.createdAt ?? 1_700_000_000_000;
-  const expiry = overrides.expiry ?? {
-    kind: 'duration' as const,
-    seconds: 3600,
-  };
   return {
     id: 'grant-1',
     scope: { kind: 'user' },
-    expiry,
-    createdAt,
-    expiresAt:
-      expiry.kind === 'duration' ? createdAt + expiry.seconds * 1000 : null,
+    expiry: { kind: 'duration', seconds: 3600 },
+    createdAt: NOW,
+    expiresAt: NOW + 3_600_000,
     createdBy: 'operator',
+    ownerPrincipalId: OWNER,
     ...overrides,
   };
 }
 
-describe('autopilot contract helpers', () => {
-  it('validates duration bounds strictly', () => {
-    expect(
-      isValidAutopilotDurationSeconds(AUTOPILOT_MIN_DURATION_SECONDS),
-    ).toBe(true);
-    expect(
-      isValidAutopilotDurationSeconds(AUTOPILOT_DEFAULT_DURATION_SECONDS),
-    ).toBe(true);
-    expect(
-      isValidAutopilotDurationSeconds(AUTOPILOT_MAX_DURATION_SECONDS),
-    ).toBe(true);
-    expect(isValidAutopilotDurationSeconds(59)).toBe(false);
-    expect(isValidAutopilotDurationSeconds(86_401)).toBe(false);
-    expect(isValidAutopilotDurationSeconds(120.5)).toBe(false);
-    expect(isValidAutopilotDurationSeconds('3600')).toBe(false);
+describe('autopilot contracts', () => {
+  it('evaluates duration grant activity and rejects at/after expiry', () => {
+    const grant = makeGrant();
+    expect(effectiveAutopilotExpiresAt(grant)).toBe(NOW + 3_600_000);
+    expect(isAutopilotGrantActive(grant, { now: NOW })).toBe(true);
+    expect(isAutopilotGrantActive(grant, { now: NOW + 3_599_999 })).toBe(true);
+    expect(isAutopilotGrantActive(grant, { now: NOW + 3_600_000 })).toBe(false);
   });
 
-  it('checks duration expiry and optional policy maxDurationSeconds ceiling', () => {
-    const grant = makeGrant({
-      createdAt: 100_000,
-      expiry: { kind: 'duration', seconds: 3600 },
-      expiresAt: 100_000 + 3_600_000,
-    });
-    expect(isAutopilotGrantActive(grant, { now: 100_000 + 3_599_999 })).toBe(
-      true,
-    );
-    expect(isAutopilotGrantActive(grant, { now: 100_000 + 3_600_000 })).toBe(
-      false,
-    );
-    // Policy ceiling tighter than grant duration narrows it immediately.
-    expect(
-      isAutopilotGrantActive(grant, {
-        now: 100_000 + 600_000,
-        maxDurationSeconds: 600,
-      }),
-    ).toBe(false);
-  });
-
-  it('binds until-restart grants strictly to the current bootId', () => {
+  it('requires matching bootId for until-restart grants', () => {
     const grant = makeGrant({
       expiry: { kind: 'until-restart' },
       expiresAt: null,
       bootId: 'boot-a',
     });
     expect(
-      isAutopilotGrantActive(grant, { now: 200_000, currentBootId: 'boot-a' }),
+      isAutopilotGrantActive(grant, { now: NOW, currentBootId: 'boot-a' }),
     ).toBe(true);
     expect(
-      isAutopilotGrantActive(grant, { now: 200_000, currentBootId: 'boot-b' }),
+      isAutopilotGrantActive(grant, { now: NOW, currentBootId: 'boot-b' }),
     ).toBe(false);
-    expect(isAutopilotGrantActive(grant, { now: 200_000 })).toBe(false);
+    expect(isAutopilotGrantActive(grant, { now: NOW })).toBe(false);
   });
 
-  it('prefers conversation-tree over user scope and matches descendant lineages', () => {
+  it('prefers conversation-tree over user scope and matches descendants while returning all matches', () => {
     const userGrant = makeGrant({
       id: 'user-grant',
       scope: { kind: 'user' },
-      createdAt: 200_000,
+      createdAt: NOW + 1000,
+      expiresAt: NOW + 3_601_000,
     });
     const treeGrant = makeGrant({
       id: 'tree-grant',
       scope: { kind: 'conversation-tree', rootConversationId: 'conv-root' },
-      createdAt: 100_000,
+      createdAt: NOW,
+      expiresAt: NOW + 3_600_000,
     });
-
-    // Direct root match picks tree grant over user grant
     expect(
       selectActiveAutopilotGrant([userGrant, treeGrant], {
-        conversationId: 'conv-root',
-        now: 250_000,
+        now: NOW + 2000,
+        ownerPrincipalId: OWNER,
+        conversationId: 'conv-child',
+        ancestorConversationIds: ['conv-parent', 'conv-root'],
       })?.id,
     ).toBe('tree-grant');
-
-    // Child/grandchild match via ancestorConversationIds picks tree grant
     expect(
-      selectActiveAutopilotGrant([userGrant, treeGrant], {
-        conversationId: 'conv-grandchild',
-        ancestorConversationIds: ['conv-child', 'conv-root'],
-        now: 250_000,
-      })?.id,
-    ).toBe('tree-grant');
-
-    // Unrelated conversation falls back to user grant
-    expect(
-      selectActiveAutopilotGrant([userGrant, treeGrant], {
-        conversationId: 'conv-other',
-        ancestorConversationIds: [],
-        now: 250_000,
-      })?.id,
-    ).toBe('user-grant');
-
-    // Without user grant, unrelated conversation gets undefined
+      selectMatchingAutopilotGrants([userGrant, treeGrant], {
+        now: NOW + 2000,
+        ownerPrincipalId: OWNER,
+        conversationId: 'conv-child',
+        ancestorConversationIds: ['conv-parent', 'conv-root'],
+      }).map((g) => g.id),
+    ).toEqual(['tree-grant', 'user-grant']);
     expect(
       selectActiveAutopilotGrant([treeGrant], {
+        now: NOW + 2000,
+        ownerPrincipalId: OWNER,
         conversationId: 'conv-other',
-        now: 250_000,
+        ancestorConversationIds: [],
       }),
     ).toBeUndefined();
   });
 
-  it('projects active and inactive postures cleanly', () => {
+  it('fails closed when ownerPrincipalId is missing or belongs to another person', () => {
+    const userGrant = makeGrant({ id: 'user-grant' });
+    expect(
+      selectActiveAutopilotGrant([userGrant], {
+        now: NOW,
+        conversationId: 'conv-1',
+      }),
+    ).toBeUndefined();
+    expect(
+      selectActiveAutopilotGrant([userGrant], {
+        now: NOW,
+        ownerPrincipalId: 'mallory',
+        conversationId: 'conv-1',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('formats posture for active and inactive states', () => {
     expect(autopilotPostureForGrant(undefined)).toEqual({ active: false });
-    const grant = makeGrant({ id: 'g-1' });
+    const grant = makeGrant({
+      id: 'g-active',
+      scope: { kind: 'conversation-tree', rootConversationId: 'conv-1' },
+    });
     expect(autopilotPostureForGrant(grant)).toEqual({
       active: true,
-      grantId: 'g-1',
-      scope: grant.scope,
-      createdAt: grant.createdAt,
-      expiresAt: grant.expiresAt,
+      grantId: 'g-active',
+      scope: { kind: 'conversation-tree', rootConversationId: 'conv-1' },
+      createdAt: NOW,
+      expiresAt: NOW + 3_600_000,
     });
   });
 });

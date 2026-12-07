@@ -1,22 +1,26 @@
-import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
-import type { InvocationContext, ToolCallContext } from '../../types.js';
+import { createLogger } from '../../../utils/logger.js';
 import { createStagedPreToolPolicyEvaluator } from '../pre-tool-policy.js';
 
-function setCeiling(maxApprovalMode: 'ask' | 'auto' | null): void {
-  if (!maxApprovalMode) {
+const logger = createLogger({
+  name: 'pre-tool-policy-autopilot-test',
+  level: 'silent',
+});
+
+function setManagedMaxApprovalMode(mode: 'ask' | 'auto' | 'never' | null) {
+  if (!mode) {
     installManagedApprovalCeiling(null);
     return;
   }
   const parsed = parseManagedPolicyDocument({
     schemaVersion: 1,
     organization: 'Acme',
-    limits: { maxApprovalMode },
+    limits: { maxApprovalMode: mode },
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
   installManagedApprovalCeiling({
@@ -24,139 +28,187 @@ function setCeiling(maxApprovalMode: 'ask' | 'auto' | null): void {
   });
 }
 
-const baseSpec: AgentSpec = {
-  slug: 'worker',
-  name: 'Worker',
-  description: 'Test worker',
-  model: 'gpt-6.2-sol',
-  tools: {
-    askBeforeUse: ['shell'],
-  },
-} as AgentSpec;
-
-const logger = {
-  warn: vi.fn(),
-  info: vi.fn(),
-};
-
-function makeInvocation(
-  overrides: Partial<InvocationContext> = {},
-): InvocationContext {
-  return {
-    agentSlug: 'worker',
-    conversationId: 'conv-child',
-    sessionId: 'sess-child',
-    delegation: {
-      mode: 'isolated-child',
-      depth: 1,
-      maxDepth: 2,
-      parentAgentSlug: 'lead',
-      rootAgentSlug: 'lead',
-      rootConversationId: 'conv-root',
-      denyApprovals: true,
-    },
-    ...overrides,
-  };
+function makeEvaluator(overrides: {
+  autopilotActive?: boolean;
+  configProtectionBlock?: boolean;
+  untrusted?: 'allow' | 'ask' | 'deny';
+  delegatedBlocked?: boolean;
+  guardianDecision?: 'allow' | 'deny' | 'defer';
+}) {
+  return createStagedPreToolPolicyEvaluator({
+    spec: {
+      name: 'tester',
+      prompt: 'test',
+      tools: { askBeforeUse: ['bash'] },
+    } as never,
+    logger,
+    toolNameMapping: new Map(),
+    isGranted: () => false,
+    autopilotActive: () => overrides.autopilotActive === true,
+    agentPolicyService: overrides.configProtectionBlock
+      ? ({
+          checkToolCall: () => ({
+            decision: 'block',
+            reason: 'Protected config file',
+            reasonAuthor: 'station',
+            engine: 'native',
+          }),
+        } as never)
+      : undefined,
+    untrustedContentPermission: overrides.untrusted
+      ? () => overrides.untrusted
+      : undefined,
+    approvalGuardian: overrides.guardianDecision
+      ? ({
+          isEnabled: () => true,
+          getMode: () => 'enforce',
+          readConversation: () => ({
+            conversationKey: 'conv-1',
+            currentTurnInteractive: true,
+            userMessages: [],
+          }),
+          reviewToolCall: vi.fn().mockResolvedValue({
+            decision: overrides.guardianDecision,
+            reason: 'Blocked by guardian policy',
+          }),
+        } as never)
+      : undefined,
+    delegatedToolBlocked: () => overrides.delegatedBlocked === true,
+    requestApproval: vi.fn().mockResolvedValue({ approved: false }),
+  });
 }
 
-function makeTool(overrides: Partial<ToolCallContext> = {}): ToolCallContext {
-  return {
-    toolName: 'shell',
-    toolArgs: { command: 'npm test' },
-    ...overrides,
-  };
-}
+afterEach(() => {
+  setManagedMaxApprovalMode(null);
+});
 
-describe('pre-tool-policy with Autopilot', () => {
-  afterEach(() => {
-    setCeiling(null);
-  });
-
-  it('auto-allows askBeforeUse, delegated denyApprovals, and untrusted-content ask when Autopilot is active', async () => {
-    const evaluate = createStagedPreToolPolicyEvaluator({
-      spec: baseSpec,
-      toolNameMapping: new Map(),
-      isGranted: () => false,
-      untrustedContentPermission: async () => 'ask',
-      autopilotActive: () => true,
-      logger,
+describe('pre-tool-policy with bounded Autopilot', () => {
+  it('auto-allows interactive asks and delegated child calls, but excludes unattended non-delegated runs', async () => {
+    const evaluate = makeEvaluator({
+      autopilotActive: true,
+      untrusted: 'ask',
     });
 
-    const decision = await evaluate(makeTool(), makeInvocation(), {
-      interaction: 'managed',
-      hasInteractiveApproval: false,
-    });
-    expect(decision).toEqual({ behavior: 'allow' });
-  });
-
-  it('still blocks hard security boundaries even when Autopilot is active', async () => {
-    const evaluate = createStagedPreToolPolicyEvaluator({
-      spec: baseSpec,
-      toolNameMapping: new Map(),
-      isGranted: () => false,
-      autopilotActive: () => true,
-      agentPolicyService: {
-        checkToolCall: () => ({
-          decision: 'block',
-          reason: 'Protected config file',
-          engine: 'native',
-        }),
-      } as any,
-      logger,
-    });
-
-    const configBlock = await evaluate(makeTool(), makeInvocation(), {
-      interaction: 'managed',
-      hasInteractiveApproval: true,
-    });
-    expect(configBlock.behavior).toBe('deny');
-
-    // Authority-changing built-in tools never auto-allow under Autopilot
-    const authEval = createStagedPreToolPolicyEvaluator({
-      spec: baseSpec,
-      toolNameMapping: new Map(),
-      isGranted: () => false,
-      autopilotActive: () => true,
-      logger,
-    });
-    const authChange = await authEval(
-      makeTool({ toolName: 'station-control_update_config' }),
-      makeInvocation({ delegation: undefined }),
+    // Interactive chat auto-allows routine askBeforeUse and untrusted:ask.
+    const interactive = await evaluate(
+      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { agentSlug: 'tester', conversationId: 'conv-1' },
       { interaction: 'managed', hasInteractiveApproval: true },
     );
-    expect(authChange.behavior).not.toBe('allow');
+    expect(interactive).toEqual({ behavior: 'allow' });
 
-    // Explicit untrusted-content deny still blocks
-    const untrustedDenyEval = createStagedPreToolPolicyEvaluator({
-      spec: baseSpec,
-      toolNameMapping: new Map(),
-      isGranted: () => false,
-      untrustedContentPermission: async () => 'deny',
-      autopilotActive: () => true,
-      logger,
-    });
-    const untrustedDeny = await untrustedDenyEval(
-      makeTool(),
-      makeInvocation(),
-      { interaction: 'managed', hasInteractiveApproval: true },
+    // Delegated child spawned from a covered chat tree also auto-allows.
+    const delegatedChild = await evaluate(
+      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      {
+        agentSlug: 'tester',
+        conversationId: 'conv-child',
+        delegation: {
+          depth: 1,
+          denyApprovals: true,
+          rootConversationId: 'conv-1',
+        },
+      },
+      { interaction: 'managed', hasInteractiveApproval: false },
     );
-    expect(untrustedDeny.behavior).toBe('deny');
+    expect(delegatedChild).toEqual({ behavior: 'allow' });
+
+    // Unattended non-delegated run (scheduled job / webhook / /invoke) is NOT auto-allowed.
+    const unattended = await evaluate(
+      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { agentSlug: 'tester', conversationId: 'conv-cron' },
+      { interaction: 'managed', hasInteractiveApproval: false },
+    );
+    expect(unattended.behavior).toBe('deny');
   });
 
-  it('neutralizes Autopilot when a managed approval ceiling forbids full access', async () => {
-    setCeiling('auto');
-    const evaluate = createStagedPreToolPolicyEvaluator({
-      spec: baseSpec,
-      toolNameMapping: new Map(),
-      isGranted: () => false,
-      autopilotActive: () => true,
-      logger,
+  it('never bypasses enforce-mode guardian denies, hard denies, authority-changing tools, or managed ceiling', async () => {
+    const guardianDeny = makeEvaluator({
+      autopilotActive: true,
+      guardianDecision: 'deny',
     });
+    expect(
+      (
+        await guardianDeny(
+          { toolName: 'bash', toolArgs: { command: 'rm -rf /tmp/x' } },
+          { agentSlug: 'tester', conversationId: 'conv-1' },
+          { interaction: 'managed', hasInteractiveApproval: true },
+        )
+      ).behavior,
+    ).toBe('deny');
 
-    const decision = await evaluate(makeTool(), makeInvocation(), {
-      interaction: 'managed',
-      hasInteractiveApproval: false,
+    const configProtected = makeEvaluator({
+      autopilotActive: true,
+      configProtectionBlock: true,
     });
-    expect(decision.behavior).toBe('deny');
+    expect(
+      (
+        await configProtected(
+          {
+            toolName: 'write_file',
+            toolArgs: { path: '~/.station/config.json' },
+          },
+          { agentSlug: 'tester', conversationId: 'conv-1' },
+          { interaction: 'managed', hasInteractiveApproval: true },
+        )
+      ).behavior,
+    ).toBe('deny');
+
+    const delegatedBlocked = makeEvaluator({
+      autopilotActive: true,
+    });
+    expect(
+      (
+        await delegatedBlocked(
+          { toolName: 'delegate_task', toolArgs: {} },
+          {
+            agentSlug: 'tester',
+            conversationId: 'conv-child',
+            delegation: {
+              depth: 1,
+              denyApprovals: true,
+              allowedTools: ['read_file'],
+            },
+          },
+          { interaction: 'managed', hasInteractiveApproval: true },
+        )
+      ).behavior,
+    ).toBe('deny');
+
+    const untrustedDenied = makeEvaluator({
+      autopilotActive: true,
+      untrusted: 'deny',
+    });
+    expect(
+      (
+        await untrustedDenied(
+          { toolName: 'bash', toolArgs: { command: 'curl example.com' } },
+          { agentSlug: 'tester', conversationId: 'conv-1' },
+          { interaction: 'managed', hasInteractiveApproval: true },
+        )
+      ).behavior,
+    ).toBe('deny');
+
+    const authorityChange = makeEvaluator({ autopilotActive: true });
+    const authRes = await authorityChange(
+      {
+        toolName: 'station-control_update_config',
+        toolArgs: { defaultApprovalMode: 'never' },
+      },
+      { agentSlug: 'tester', conversationId: 'conv-1' },
+      { interaction: 'managed', hasInteractiveApproval: false },
+    );
+    expect(authRes.behavior).toBe('deny');
+  });
+
+  it('disables Autopilot auto-allow immediately when managed ceiling forbids never', async () => {
+    setManagedMaxApprovalMode('auto');
+    const evaluate = makeEvaluator({ autopilotActive: true });
+    const res = await evaluate(
+      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { agentSlug: 'tester', conversationId: 'conv-1' },
+      { interaction: 'managed', hasInteractiveApproval: false },
+    );
+    expect(res.behavior).toBe('deny');
   });
 });

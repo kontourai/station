@@ -779,8 +779,15 @@ export function createStagedPreToolPolicyEvaluator(
         "was refused: this turn read content written by others, and this tool is set to refuse after that. Change it in the tool's untrusted-content permission.",
       );
     }
+    // Unattended non-delegated runs (scheduled jobs, webhooks, /invoke) never
+    // receive interactive Autopilot grants. Delegated children spawned from a
+    // covered operator chat tree remain eligible because `invocation.delegation`
+    // is present and lineage/owner are verified by `deps.autopilotActive`.
+    const unattendedNonDelegated =
+      nobodyPresent(invocation, options) && !invocation.delegation;
     const autopilotActive =
       !managedCeilingRefuses('never') &&
+      !unattendedNonDelegated &&
       (options.autopilotActive === true ||
         deps.autopilotActive?.(invocation) === true);
 
@@ -798,13 +805,6 @@ export function createStagedPreToolPolicyEvaluator(
           invocation.conversationId,
           tool.toolName,
         );
-    }
-
-    // Bounded Autopilot grant: every hard security deny, Keystone/config
-    // protection, PR watch rule, untrusted persistence guard, authority-change
-    // guard, and explicit untrusted-content deny above has already passed.
-    if (autopilotActive) {
-      return { behavior: 'allow' };
     }
 
     const approvalName = options.identity?.delegationToolName ?? tool.toolName;
@@ -830,7 +830,7 @@ export function createStagedPreToolPolicyEvaluator(
         deps.spec.tools?.askBeforeUse,
         sourceKey,
       ) === 'ask';
-    if (explicitAsk) return requiredAsk();
+    if (explicitAsk && !autopilotActive) return requiredAsk();
 
     if (deps.isGranted(tool)) return { behavior: 'allow', toolGrant: true };
 
@@ -841,9 +841,7 @@ export function createStagedPreToolPolicyEvaluator(
       // #2613, owner decision "unattended stricter": with nobody present to
       // resolve it, an enforce-mode guardian that did not approve refuses the
       // call. This precedes BOTH unattended grants — the opt-in here and the
-      // per-job standing grant below — so neither can override it. Review
-      // mode, and attended chat (where a defer means ask the person), are
-      // unchanged.
+      // per-job standing grant below — and Autopilot, so none can override it.
       if (guardian.enforceDeferral !== undefined) {
         deps.logger.warn('Approval guardian deferred an unattended tool call', {
           toolName: tool.toolName,
@@ -860,6 +858,17 @@ export function createStagedPreToolPolicyEvaluator(
         });
         return { behavior: 'allow' };
       }
+    }
+
+    // Bounded Autopilot grant: evaluated only after all hard security denies,
+    // Keystone/config protection, PR watch rules, untrusted persistence and
+    // authority-change guards, explicit untrusted-content denies, approval
+    // guardian enforcement, and unattended non-delegated exclusions. Under an
+    // active operator grant, routine prompts (including `askBeforeUse` and
+    // delegated child `denyApprovals`) auto-allow while workspace confinement
+    // stays intact.
+    if (autopilotActive) {
+      return { behavior: 'allow' };
     }
 
     if (options.interaction === 'external' && options.engineWorkspaceRead)

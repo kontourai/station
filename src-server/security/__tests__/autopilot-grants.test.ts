@@ -1,32 +1,43 @@
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import type { Logger } from '../../utils/logger.js';
+import { createLogger } from '../../utils/logger.js';
 import {
   AutopilotAuditWriteError,
   AutopilotGrantStore,
-  autopilotAuditLogPath,
   autopilotGrantKeyPath,
-  autopilotGrantsFilePath,
 } from '../autopilot-grants.js';
 import {
   installManagedApprovalCeiling,
   ManagedApprovalCeilingRefusedError,
 } from '../managed-approval-ceiling.js';
 
-function setCeiling(maxApprovalMode: 'ask' | 'auto' | null): void {
-  if (!maxApprovalMode) {
+const makeTempDir = trackTempDirs();
+const logger = createLogger({ name: 'autopilot-grant-test', level: 'silent' });
+const OWNER = 'local-operator';
+
+function grantsPath(home: string): string {
+  return join(home, 'security', 'autopilot-grants.json');
+}
+
+function auditPath(home: string): string {
+  return join(home, 'security', 'autopilot-audit.jsonl');
+}
+
+function setManagedMaxApprovalMode(mode: 'ask' | 'auto' | 'never' | null) {
+  if (!mode) {
     installManagedApprovalCeiling(null);
     return;
   }
   const parsed = parseManagedPolicyDocument({
     schemaVersion: 1,
     organization: 'Acme',
-    limits: { maxApprovalMode },
+    limits: { maxApprovalMode: mode },
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
   installManagedApprovalCeiling({
@@ -34,60 +45,50 @@ function setCeiling(maxApprovalMode: 'ask' | 'auto' | null): void {
   });
 }
 
-const makeTempDir = trackTempDirs();
-
-function makeLogger(): Logger {
-  return {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    fatal: vi.fn(),
-    trace: vi.fn(),
-    child: vi.fn(),
-  } as unknown as Logger;
-}
+afterEach(() => {
+  setManagedMaxApprovalMode(null);
+});
 
 describe('AutopilotGrantStore', () => {
-  afterEach(() => {
-    setCeiling(null);
-  });
-
-  it('creates, signs, verifies, audits, and revokes duration grants', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    const wallNow = 1_700_000_000_000;
-    const monoNow = 10_000_000_000n;
-    const store = new AutopilotGrantStore(home, makeLogger(), {
+  it('signs grants, binds ownerPrincipalId, writes audit lines, and revokes cleanly', async () => {
+    const home = makeTempDir('station-autopilot-');
+    let now = 1_700_000_000_000;
+    const store = new AutopilotGrantStore(home, logger, {
       bootId: 'boot-1',
-      now: () => wallNow,
-      monotonicNowNs: () => monoNow,
+      now: () => now,
+      monotonicNowNs: () => 1_000_000_000n,
     });
 
     const created = await store.create(
       {
         scope: { kind: 'conversation-tree', rootConversationId: 'conv-root' },
         expiry: { kind: 'duration', seconds: 3600 },
-        reason: 'Overnight build',
+        reason: 'implementing slice 1',
       },
+      OWNER,
       () => {},
     );
-
-    expect(created.scope).toEqual({
-      kind: 'conversation-tree',
-      rootConversationId: 'conv-root',
-    });
-    expect(created.expiresAt).toBe(wallNow + 3_600_000);
+    expect(created.ownerPrincipalId).toBe(OWNER);
+    expect(created.expiresAt).toBe(now + 3_600_000);
     expect(
       store.activeGrantFor({
+        ownerPrincipalId: OWNER,
         conversationId: 'conv-child',
         ancestorConversationIds: ['conv-root'],
       })?.id,
     ).toBe(created.id);
+    // Different owner or missing owner fails closed.
     expect(
-      store.activeGrantFor({ conversationId: 'conv-unrelated' }),
+      store.activeGrantFor({
+        ownerPrincipalId: 'mallory',
+        conversationId: 'conv-root',
+      }),
+    ).toBeUndefined();
+    expect(
+      store.activeGrantFor({ conversationId: 'conv-root' }),
     ).toBeUndefined();
 
-    const auditLines = readFileSync(autopilotAuditLogPath(home), 'utf8')
+    const auditLines = readFileSync(auditPath(home), 'utf8')
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
@@ -95,175 +96,220 @@ describe('AutopilotGrantStore', () => {
     expect(auditLines[0]).toMatchObject({
       action: 'activate',
       grantId: created.id,
+      ownerPrincipalId: OWNER,
       createdBy: 'operator',
     });
 
+    now += 1000;
     expect(await store.revoke(created.id, () => {})).toBe(true);
     expect(store.readActive()).toEqual([]);
-    const afterRevoke = readFileSync(autopilotAuditLogPath(home), 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
-    expect(afterRevoke[1]).toMatchObject({
-      action: 'revoke',
-      grantId: created.id,
-    });
+    expect(await store.revoke('not-a-uuid', () => {})).toBe(false);
+    expect(await store.revoke(created.id, () => {})).toBe(false);
   });
 
-  it('enforces dual wall and monotonic deadlines against backward clock jumps', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    let wallNow = 1_700_000_000_000;
-    let monoNow = 1_000_000_000n;
-    const store = new AutopilotGrantStore(home, makeLogger(), {
+  it('rejects replaying an older signed snapshot or revoked grant entry', async () => {
+    const home = makeTempDir('station-autopilot-replay-');
+    const now = 1_700_000_000_000;
+    const store = new AutopilotGrantStore(home, logger, {
       bootId: 'boot-1',
-      now: () => wallNow,
-      monotonicNowNs: () => monoNow,
+      now: () => now,
+      monotonicNowNs: () => 1_000_000_000n,
     });
 
-    await store.create(
-      {
-        scope: { kind: 'user' },
-        expiry: { kind: 'duration', seconds: 60 },
-      },
+    const created = await store.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 3600 } },
+      OWNER,
       () => {},
     );
+    const snapshotBeforeRevoke = readFileSync(grantsPath(home), 'utf8');
 
-    wallNow -= 3_600_000;
-    monoNow += 61_000_000_000n;
+    expect(await store.revoke(created.id, () => {})).toBe(true);
     expect(store.readActive()).toEqual([]);
-  });
 
-  it('invalidates until-restart grants on a new boot while preserving duration grants', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    const wallNow = 1_700_000_000_000;
-    const store1 = new AutopilotGrantStore(home, makeLogger(), {
-      bootId: 'boot-1',
-      now: () => wallNow,
-    });
-
-    const untilRestart = await store1.create(
-      { scope: { kind: 'user' }, expiry: { kind: 'until-restart' } },
-      () => {},
-    );
-    const timed = await store1.create(
-      {
-        scope: { kind: 'conversation-tree', rootConversationId: 'conv-1' },
-        expiry: { kind: 'duration', seconds: 3600 },
-      },
-      () => {},
-    );
-    expect(store1.readActive()?.map((g) => g.id)).toEqual([
-      untilRestart.id,
-      timed.id,
-    ]);
-
-    const store2 = new AutopilotGrantStore(home, makeLogger(), {
-      bootId: 'boot-2',
-      now: () => wallNow + 10_000,
-    });
-    expect(store2.readActive()?.map((g) => g.id)).toEqual([timed.id]);
-  });
-
-  it('ignores tampered or unsigned grants on disk', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    const store = new AutopilotGrantStore(home, makeLogger(), {
-      bootId: 'boot-1',
-    });
-    await store.create(
-      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
-      () => {},
-    );
-
-    const filePath = autopilotGrantsFilePath(home);
-    const raw = JSON.parse(readFileSync(filePath, 'utf8'));
-    raw.push({
-      grant: {
-        id: '11111111-1111-4111-8111-111111111111',
-        scope: { kind: 'user' },
-        expiry: { kind: 'duration', seconds: 3600 },
-        createdAt: Date.now(),
-        expiresAt: Date.now() + 3_600_000,
-        createdBy: 'operator',
-      },
-      mac: '0'.repeat(64),
-    });
-    writeFileSync(filePath, JSON.stringify(raw), 'utf8');
-
-    const active = store.readActive();
-    expect(active).toHaveLength(1);
+    // Attempt to restore the previously valid signed file from before revoke.
+    writeFileSync(grantsPath(home), snapshotBeforeRevoke);
+    expect(store.readActive()).toEqual([]);
     expect(store.ignoredEntries()).toBe(1);
   });
 
-  it('fails closed when the audit log cannot be written', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    const store = new AutopilotGrantStore(home, makeLogger(), {
+  it('makes expiration irreversible across second reads and restarts under rolled-back clocks', async () => {
+    const home = makeTempDir('station-autopilot-mono-');
+    let now = 1_700_000_000_000;
+    let monoNs = 0n;
+    const store = new AutopilotGrantStore(home, logger, {
       bootId: 'boot-1',
-      appendAudit: () => {
-        throw new Error('ENOSPC');
-      },
+      now: () => now,
+      monotonicNowNs: () => monoNs,
     });
 
-    await expect(
-      store.create(
-        { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 300 } },
-        () => {},
-      ),
-    ).rejects.toBeInstanceOf(AutopilotAuditWriteError);
-    expect(store.readActive()).toEqual([]);
-  });
-
-  it('refuses creation and neutralizes active grants under a managed approval ceiling below never', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    const store = new AutopilotGrantStore(home, makeLogger(), {
-      bootId: 'boot-1',
-    });
-
-    await store.create(
-      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 3600 } },
+    const grant = await store.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 60 } },
+      OWNER,
       () => {},
     );
     expect(store.readActive()).toHaveLength(1);
 
-    setCeiling('auto');
+    // Advance monotonic clock past 60s while rolling wall clock backward.
+    now -= 120_000;
+    monoNs += 61_000_000_000n;
     expect(store.readActive()).toEqual([]);
-    expect(store.activeGrantFor({ conversationId: 'conv-1' })).toBeUndefined();
+    // Second read under the same rolled-back wall clock must NOT reactivate.
+    expect(store.readActive()).toEqual([]);
+    await store.flushPendingPersistence();
+
+    // Restarting Station under the same rolled-back wall clock must NOT reactivate.
+    const restarted = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-2',
+      now: () => now,
+      monotonicNowNs: () => 0n,
+    });
+    expect(restarted.readActive()).toEqual([]);
+    expect(
+      restarted.activeGrantFor({
+        ownerPrincipalId: OWNER,
+        conversationId: 'conv-1',
+      }),
+    ).toBeUndefined();
+    expect(grant.id).toBeTruthy();
+  });
+
+  it('invalidates until-restart grants on a new bootId while keeping active duration grants', async () => {
+    const home = makeTempDir('station-autopilot-boot-');
+    const now = 1_700_000_000_000;
+    const storeA = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-a',
+      now: () => now,
+      monotonicNowNs: () => 0n,
+    });
+    await storeA.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'until-restart' } },
+      OWNER,
+      () => {},
+    );
+    const durationGrant = await storeA.create(
+      {
+        scope: { kind: 'conversation-tree', rootConversationId: 'conv-1' },
+        expiry: { kind: 'duration', seconds: 3600 },
+      },
+      OWNER,
+      () => {},
+    );
+    expect(storeA.readActive()).toHaveLength(2);
+
+    const storeB = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-b',
+      now: () => now + 1000,
+      monotonicNowNs: () => 0n,
+    });
+    const surviving = storeB.readActive();
+    expect(surviving?.map((g) => g.id)).toEqual([durationGrant.id]);
+  });
+
+  it('reflects replacement from a second store after a warm read', async () => {
+    const home = makeTempDir('station-autopilot-two-stores-');
+    const now = 1_700_000_000_000;
+    const storeA = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-1',
+      now: () => now,
+      monotonicNowNs: () => 0n,
+    });
+    const storeB = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-1',
+      now: () => now,
+      monotonicNowNs: () => 0n,
+    });
+
+    const g1 = await storeA.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 3600 } },
+      OWNER,
+      () => {},
+    );
+    expect(storeB.readActive()?.map((g) => g.id)).toEqual([g1.id]);
+
+    expect(await storeA.revoke(g1.id, () => {})).toBe(true);
+    // Warm-read storeB sees the replacement immediately.
+    expect(storeB.readActive()).toEqual([]);
+  });
+
+  it('ignores tampered files and refuses activation when audit fails, while failed revoke still suppresses authority', async () => {
+    const home = makeTempDir('station-autopilot-audit-');
+    let failAudit = true;
+    const store = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-1',
+      now: () => 1_700_000_000_000,
+      monotonicNowNs: () => 0n,
+      appendAudit: () => {
+        if (failAudit) throw new Error('ENOSPC');
+      },
+    });
+
     await expect(
       store.create(
-        { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 300 } },
+        { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
+        OWNER,
+        () => {},
+      ),
+    ).rejects.toBeInstanceOf(AutopilotAuditWriteError);
+    expect(store.readActive()).toEqual([]);
+
+    failAudit = false;
+    const created = await store.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
+      OWNER,
+      () => {},
+    );
+    expect(store.readActive()).toHaveLength(1);
+
+    // If audit fails during revoke, revoke throws 503-mapped error AND still
+    // suppresses the grant in memory so Stop always takes effect immediately.
+    failAudit = true;
+    await expect(store.revoke(created.id, () => {})).rejects.toBeInstanceOf(
+      AutopilotAuditWriteError,
+    );
+    expect(store.readActive()).toEqual([]);
+
+    // Tampered file on disk is ignored fail-closed.
+    writeFileSync(
+      grantsPath(home),
+      JSON.stringify({ envelope: {}, mac: '0'.repeat(64) }),
+    );
+    expect(store.readActive()).toEqual([]);
+    expect(store.ignoredEntries()).toBe(1);
+  });
+
+  it('fails closed on corrupt JSON or overly permissive key file', async () => {
+    const home = makeTempDir('station-autopilot-key-');
+    const store = new AutopilotGrantStore(home, logger, { bootId: 'boot-1' });
+    writeFileSync(grantsPath(home), '{not-valid-json');
+    expect(store.readActive()).toBeUndefined();
+
+    if (process.platform !== 'win32') {
+      chmodSync(autopilotGrantKeyPath(home), 0o644);
+      const badKeyStore = new AutopilotGrantStore(home, logger, {
+        bootId: 'boot-2',
+      });
+      expect(badKeyStore.readActive()).toBeUndefined();
+    }
+  });
+
+  it('respects managed approval ceiling on create and readActive', async () => {
+    const home = makeTempDir('station-autopilot-ceiling-');
+    const store = new AutopilotGrantStore(home, logger, { bootId: 'boot-1' });
+    await store.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
+      OWNER,
+      () => {},
+    );
+    expect(store.readActive()).toHaveLength(1);
+
+    setManagedMaxApprovalMode('auto');
+    expect(store.readActive()).toEqual([]);
+    await expect(
+      store.create(
+        { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
+        OWNER,
         () => {},
       ),
     ).rejects.toBeInstanceOf(ManagedApprovalCeilingRefusedError);
-  });
-
-  it('disables standing grants if the signing key has unsafe permissions', () => {
-    if (process.platform === 'win32') return;
-    const home = makeTempDir('station-autopilot-grants-');
-    const keyPath = autopilotGrantKeyPath(home);
-    new AutopilotGrantStore(home, makeLogger());
-    chmodSync(keyPath, 0o644);
-
-    const store = new AutopilotGrantStore(home, makeLogger());
-    expect(store.readActive()).toBeUndefined();
-  });
-
-  it('revokes all active grants via revokeAll', async () => {
-    const home = makeTempDir('station-autopilot-grants-');
-    const store = new AutopilotGrantStore(home, makeLogger(), {
-      bootId: 'boot-1',
-    });
-    await store.create(
-      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 300 } },
-      () => {},
-    );
-    await store.create(
-      {
-        scope: { kind: 'conversation-tree', rootConversationId: 'c1' },
-        expiry: { kind: 'duration', seconds: 300 },
-      },
-      () => {},
-    );
-    expect(store.readActive()).toHaveLength(2);
-    expect(await store.revokeAll(() => {})).toBe(2);
-    expect(store.readActive()).toEqual([]);
   });
 });
