@@ -582,6 +582,57 @@ export function B() {
       ),
     ).toEqual([]);
   });
+  it('resolves a write by the binding it reaches, and follows an initialized variable assigned the Button later', () => {
+    const file = 'src-ui/src/example.tsx';
+    const assigned = (body: string) =>
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function Row({ ok }: { ok: boolean }) {
+${body}
+}`,
+      );
+    // A write to a `let` of the same name in a nested block is that block's
+    // variable, not the outer `var`.
+    expect(
+      assigned(`  var Action;
+  {
+    let Action;
+    Action = Button;
+  }
+  return <Action variant="link" />;`),
+    ).toEqual([]);
+    // The same in a nested function.
+    expect(
+      assigned(`  var Action;
+  const swap = () => {
+    let Action;
+    Action = Button;
+    return Action;
+  };
+  return <Action variant="link" />;`),
+    ).toEqual([]);
+    // A write that reaches the outer variable still counts.
+    expect(
+      assigned(`  var Action;
+  {
+    Action = Button;
+  }
+  return <Action variant="link" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    // An initialized alias later assigned the Button is read as the Button.
+    expect(
+      assigned(`  let Action = Local;
+  if (ok) Action = Button;
+  return <Action size="lg" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // One only ever assigned something else is not.
+    expect(
+      assigned(`  let Action = Local;
+  if (ok) Action = Other;
+  return <Action size="lg" />;`),
+    ).toEqual([]);
+  });
   it('reads a local component that passes its props to the shared Button as the Button', () => {
     const file = 'src-ui/src/example.tsx';
     const forwarded = (declaration: string, use: string) =>
@@ -607,6 +658,32 @@ export const row = ${use};`,
         '<Button size="lg" />',
       ),
     ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // Passing a prop on by name is forwarding it, as a spread is.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton variant={props.variant}>{props.label}</SharedButton>;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      forwarded(
+        `const Button = ({ variant, label }: Props) => (
+  <SharedButton variant={variant}>{label}</SharedButton>
+);`,
+        '<Button size="lg" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A different prop passed by name is not the forwarding of this one.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton variant={props.tone}>{props.label}</SharedButton>;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
     // One that does not forward its props, or renders something else, is not.
     expect(
       forwarded(

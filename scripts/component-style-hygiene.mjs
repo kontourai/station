@@ -336,23 +336,33 @@ function createResolver() {
         seen.add(found);
         if (!found.initializer) return resolveAssigned(found, name, seen);
         const target = unwrapExpression(found.initializer);
+        let initial = NOT_A_COMPONENT;
         if (ts.isIdentifier(target))
-          return resolveName(target.text, found, seen);
-        if (
+          initial = resolveName(target.text, found, seen);
+        else if (
           ts.isPropertyAccessExpression(target) &&
           ts.isIdentifier(target.expression) &&
           ts.isIdentifier(target.name)
         )
-          return resolveMember(
+          initial = resolveMember(
             target.expression.text,
             target.name.text,
             found,
             seen,
           );
-        if (ts.isArrowFunction(target) || ts.isFunctionExpression(target))
-          return forwardsButton(target, seen)
+        else if (ts.isArrowFunction(target) || ts.isFunctionExpression(target))
+          initial = forwardsButton(target, seen)
             ? { badge: undefined, button: true, namespace: undefined }
             : NOT_A_COMPONENT;
+        // A `let` or `var` can be assigned again: `let Action = Link;
+        // Action = Button;` can hold the shared Button, whatever it started as.
+        if (found.parent.flags & ts.NodeFlags.Const) return initial;
+        const later = resolveAssigned(found, name, seen);
+        return {
+          badge: initial.badge ?? later.badge,
+          button: initial.button || later.button,
+          namespace: undefined,
+        };
       }
       // Declared here as something else (a parameter, a destructured binding,
       // a local function or class, a variable of another kind): it is not the
@@ -383,13 +393,15 @@ function createResolver() {
     else root = root.parent ?? root;
     const result = { badge: undefined, button: false, namespace: undefined };
     const walk = (node) => {
-      if (node !== root && ts.isFunctionLike(node) && declarationIn(node, name))
-        return;
       if (
         ts.isBinaryExpression(node) &&
         node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
         ts.isIdentifier(node.left) &&
-        node.left.text === name
+        node.left.text === name &&
+        // A write counts for this variable only when it is the binding the
+        // write resolves to: a `let Action` in a nested block or function
+        // takes its own assignments.
+        bindingOf(name, node) === declaration
       ) {
         const value = unwrapExpression(node.right);
         let assigned = NOT_A_COMPONENT;
@@ -414,6 +426,14 @@ function createResolver() {
     walk(root);
     return result;
   };
+  /** The declaration `name` refers to where `from` is written, if any. */
+  const bindingOf = (name, from) => {
+    for (let scope = from; scope; scope = scope.parent) {
+      const found = declarationIn(scope, name);
+      if (found) return found.declaration ?? found;
+    }
+    return undefined;
+  };
   /** What the tag of a JSX element names, resolved where the element is. */
   const resolveOpening = (opening, seen = new Set()) => {
     const tag = opening.tagName;
@@ -434,12 +454,39 @@ function createResolver() {
   const forwardsButton = (component, seen) => {
     const parameter = component.parameters[0]?.name;
     const passed = new Set();
+    // The names a destructured parameter binds, by the prop they read.
+    const bound = new Map();
     if (parameter && ts.isIdentifier(parameter)) passed.add(parameter.text);
     else if (parameter && ts.isObjectBindingPattern(parameter))
-      for (const element of parameter.elements)
-        if (element.dotDotDotToken && ts.isIdentifier(element.name))
-          passed.add(element.name.text);
-    if (passed.size === 0 || !component.body) return false;
+      for (const element of parameter.elements) {
+        if (!ts.isIdentifier(element.name)) continue;
+        if (element.dotDotDotToken) passed.add(element.name.text);
+        else
+          bound.set(
+            element.name.text,
+            (element.propertyName ?? element.name).getText(),
+          );
+      }
+    if ((passed.size === 0 && bound.size === 0) || !component.body)
+      return false;
+    // `variant={props.variant}` and `variant={variant}` pass the prop on by
+    // name, exactly as a spread would.
+    const passesProp = (attribute) => {
+      if (!ts.isJsxAttribute(attribute) || !attribute.initializer) return false;
+      const expression = ts.isJsxExpression(attribute.initializer)
+        ? attribute.initializer.expression
+        : undefined;
+      const value = expression ? unwrapExpression(expression) : undefined;
+      if (!value) return false;
+      const prop = attribute.name.getText();
+      if (ts.isIdentifier(value)) return bound.get(value.text) === prop;
+      return (
+        ts.isPropertyAccessExpression(value) &&
+        ts.isIdentifier(value.expression) &&
+        passed.has(value.expression.text) &&
+        value.name.text === prop
+      );
+    };
     let forwards = false;
     const walk = (node) => {
       if (forwards) return;
@@ -447,9 +494,10 @@ function createResolver() {
         (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
         node.attributes.properties.some(
           (attribute) =>
-            ts.isJsxSpreadAttribute(attribute) &&
-            ts.isIdentifier(attribute.expression) &&
-            passed.has(attribute.expression.text),
+            (ts.isJsxSpreadAttribute(attribute) &&
+              ts.isIdentifier(attribute.expression) &&
+              passed.has(attribute.expression.text)) ||
+            passesProp(attribute),
         ) &&
         resolveOpening(node, seen).button
       ) {
