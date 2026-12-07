@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -34,30 +34,27 @@ function entry(number: number, head: string, base: string, sha: string) {
 
 function createFixture() {
   const cwd = makeRepoDir('station-ios-reuse-');
-  const git = (...args: string[]) =>
-    execFileSync('git', args, {
-      cwd,
-      encoding: 'utf8',
-      windowsHide: true,
-    }).trim();
-  const write = (path: string, value: string) => {
-    const file = join(cwd, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, value);
+  const commits: string[] = [];
+  const data = (contents: string) =>
+    `data ${Buffer.byteLength(contents)}\n${contents}\n`;
+  const commit = (parent: number | null, label: string, changes: Changes) => {
+    const mark = commits.length + 1;
+    const ref = label === 'main' ? 'main' : `fixture-${mark}`;
+    const files = Object.entries(changes).map(
+      ([path, contents]) => `M 100644 inline ${path}\n${data(contents)}`,
+    );
+    commits.push(
+      `commit refs/heads/${ref}\nmark :${mark}\n` +
+        'committer Fixture <fixture@example.test> 1700000000 +0000\n' +
+        data(label) +
+        (parent === null ? '' : `from :${parent}\n`) +
+        files.join('') +
+        '\n',
+    );
+    return mark;
   };
-  const commit = (from: string, label: string, changes: Changes) => {
-    if (from) git('checkout', '-q', '--detach', from);
-    for (const [path, value] of Object.entries(changes)) write(path, value);
-    git('add', '-A');
-    git('commit', '-qm', label);
-    return git('rev-parse', 'HEAD');
-  };
-  git('init', '-q', '-b', 'main');
-  git('config', 'core.hooksPath', join(cwd, 'no-hooks'));
-  git('config', 'user.name', 'Fixture');
-  git('config', 'user.email', 'fixture@example.test');
   const xcode = 'select Xcode_26.6\n';
-  const olderWorkflow = commit('', 'previous workflow definition', {
+  const olderWorkflow = commit(null, 'previous workflow definition', {
     [workflow]: 'older workflow\n',
     [classifier]: 'trusted policy\n',
     'src-desktop/src/lib.rs': 'before\n',
@@ -101,15 +98,30 @@ function createFixture() {
   const multi = commit(prefix, 'combined candidate', {
     'src-desktop/src/lib.rs': 'after\n',
   });
-  git('checkout', '-q', '--detach', main);
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd, windowsHide: true });
+  const input = `${commits.join('') + commits.map((_, index) => `get-mark :${index + 1}\n`).join('')}done\n`;
+  const shas = execFileSync('git', ['fast-import', '--quiet'], {
+    cwd,
+    encoding: 'utf8',
+    input,
+    windowsHide: true,
+  })
+    .trim()
+    .split('\n');
+  const sha = (mark: number) => shas[mark - 1];
   return {
     cwd,
-    head,
-    main,
-    queueHead,
-    olderWorkflow,
-    changed,
-    members: [entry(8, head, prefix, multi), entry(7, prefix, main, prefix)],
+    head: sha(head),
+    main: sha(main),
+    queueHead: sha(queueHead),
+    olderWorkflow: sha(olderWorkflow),
+    changed: Object.fromEntries(
+      Object.entries(changed).map(([kind, mark]) => [kind, sha(mark)]),
+    ),
+    members: [
+      entry(8, sha(head), sha(prefix), sha(multi)),
+      entry(7, sha(prefix), sha(main), sha(prefix)),
+    ],
   };
 }
 
