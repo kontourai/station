@@ -259,6 +259,10 @@ import {
 } from '../../providers/provider-session-identity.js';
 import { AsyncEventQueueConsumerConflictError } from '../../providers/sessions/async-event-queue.js';
 import { assertProviderChatAttachments } from '../../providers/sessions/chat-attachments.js';
+import {
+  runSteppedTurn,
+  type SteppedAutomationGround,
+} from '../../providers/stepped-automation.js';
 import { withTenantExecutionContext } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import {
   createAuthorizedTurnCorrelation,
@@ -700,10 +704,6 @@ import {
 } from './turn-submission-digest.js';
 import { WorkspaceExecutionBarrier } from './workspace-execution-barrier.js';
 import { resolveWorkspaceIdentity } from './workspace-identity.js';
-import {
-  runSteppedTurn,
-  type SteppedAutomationGround,
-} from '../../providers/stepped-automation.js';
 
 /** The open point read's one read of the current child, reused by the resolver. */
 interface CurrentConversationOpenRead {
