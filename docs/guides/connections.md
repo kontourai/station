@@ -1572,8 +1572,8 @@ Code here** (or **Route Codex here**) only once it did. OpenCode keeps its own
 provider setup, and its row says Station cannot route it. On the engine's page the
 **Provider** list groups the proxies it can use apart from a disabled **Can't be
 used by Claude Code** group, and each one there says why: the address does not
-answer the format, the format could not be confirmed, it has no key, its last
-check failed, it has not been checked yet, it is a local Ollama, or it is a service
+answer the format, the format could not be confirmed, it has no key, it has no
+server address, its last check failed, it has not been checked yet, it is a local Ollama, or it is a service
 preset rather than an address you added (Station routes an engine only through a
 proxy address; to use a service's own Anthropic or Responses address, add that
 address as a custom endpoint). Nothing asks on its own: a proxy with no stored
