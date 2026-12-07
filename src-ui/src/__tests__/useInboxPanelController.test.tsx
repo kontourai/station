@@ -536,9 +536,12 @@ for (const layout of ['desktop', 'mobile'] as const) {
           name: /^First selection\b/,
         }),
       ).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      // The phone dock keeps its rows under the shared held note, whose
+      // action is Refresh; the desktop dock keeps its pinned Retry row.
+      const action = layout === 'mobile' ? 'Refresh' : 'Retry';
+      fireEvent.click(screen.getByRole('button', { name: action }));
       await waitFor(() =>
-        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull(),
+        expect(screen.queryByRole('button', { name: action })).toBeNull(),
       );
       expect(
         screen.getByRole('button', {

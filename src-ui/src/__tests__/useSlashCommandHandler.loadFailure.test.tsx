@@ -98,7 +98,7 @@ describe('when the command dispatcher fails to load', () => {
     const run = mountHandler();
     await expect(run('/chat')).resolves.toBe(true);
     const message = mocks.addEphemeralMessage.mock.calls.at(-1)?.[1]?.content;
-    expect(message).toContain("Could not load Station's commands");
+    expect(message).toContain("Couldn't load Station's commands");
     expect(message).toContain('/chat was not sent');
     expect(mocks.updateChat).not.toHaveBeenCalledWith('session-1', {
       input: '',
