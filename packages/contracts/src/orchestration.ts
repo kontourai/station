@@ -137,9 +137,9 @@ export const SIDE_CHATS_PREVIEW = 'side-chats';
 
 /**
  * What a fork is to its source beyond a copy. `side-chat`: a question asked
- * beside the source conversation, listed under it instead of as a chat of its
- * own. Absent (every fork recorded before this, and every ordinary fork): an
- * ordinary fork.
+ * beside the source conversation, in its Project, and nested under it in a
+ * History list. Absent (every fork recorded before this, and every ordinary
+ * fork): an ordinary fork.
  */
 export type ConversationForkRelation = 'side-chat';
 

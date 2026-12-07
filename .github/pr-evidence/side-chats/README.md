@@ -15,9 +15,9 @@ A side chat is an ordinary fork with a marker, opened from the composer menu's
 - `composer-menu-row-*`: **Open a side chat** in the composer's **+** menu, with
   its cost as the row's hint.
 - `side-chat-*`: the side chat that the row opened, with an empty composer. At
-  1440 px its header links back to the chat it was asked from and the dock's list
-  shows it under that chat ("1 side chat"); at 390 px the way back is the row of
-  the **⋯** sheet below.
+  1440 px its header links back to the chat it was asked from; at 390 px the way
+  back is the row of the **⋯** sheet below. In the dock's list it is an ordinary
+  row.
 - `side-chat-back-row-390-*`: **Back to parent chat**, a row of the phone's
   Actions sheet.
 - `side-chat-menu-*`: the **+** menu inside a side chat. It has no side chat row:

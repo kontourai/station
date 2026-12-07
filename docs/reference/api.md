@@ -3110,8 +3110,10 @@ for a JSON body within the size limit carries a `code` from
 saved fork context that needs reconciling. A body that is not JSON (400) or is
 too large (413) gets the shared validation envelope without a code. A fork
 body may carry `relation: "side-chat"` to record the fork as a side chat of its
-source: the saved context and the fork provenance then carry it, and the answer
-repeats it. A side chat is an ordinary fork with that marker. It is recorded on
+source, in the source's own Project: the saved context and the fork provenance
+then carry it, and the answer repeats it. A target Project other than the
+source's is refused 409 `conversation_fork_side_chat_other_project`, after the
+source has been read as the caller. A side chat is an ordinary fork with that marker. It is recorded on
 the side chat itself: nothing is appended to the source's stream, so the
 source's events, history time and archive state stay as they were, and its
 `forkedTo` list is read from its side chats' records. The marker is accepted
@@ -3128,6 +3130,10 @@ preview is on; `read_conversation` and every other read return an ordinary
 fork's provenance and never the marker. Off, a side chat reads exactly as an
 ordinary fork does, and its parent, title and replay receipt are exposed as any
 fork's are. A side chat is saved under an ordinary fork's title (`Fork of …`).
+The point read of a side chat is the read a client asks what a conversation is:
+with the preview on it carries the marker and the parent's id.
+A damaged saved context breaks no read of another conversation; reading the
+damaged fork itself answers as it does for any damaged fork.
 It never wrote a fact to its source, so deleting an unsent one leaves none there,
 while an ordinary fork's fact stays as it always did, in the same order. One `idempotencyKey` names either an ordinary fork or
 a side chat, never both

@@ -781,7 +781,8 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
 can ask about the work in a chat without adding to that chat. Choose **Open a
 side chat** in the composer's **+** menu. Station opens an empty side chat with
-the same Agent and Project, and you ask your question there. There is no slash
+the same Agent, in the same Project (a side chat never goes to another
+Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview
 off.
 
@@ -796,18 +797,19 @@ can miss its oldest messages. Opening the side chat appends nothing to the chat
 you asked from, and does not touch its messages, title, times or archive state.
 Station writes no fact about it to that chat either, so deleting an unsent side
 chat leaves nothing of it there. A side chat is not offered inside a side chat,
-which cannot have one of its own. A chat has at most 50 side chats.
+which cannot have one of its own, and not in a chat until Station has said
+whether it is one. A chat has at most 50 side chats.
 
 The side chat takes the chat's place on screen. **Back to …** in its header
 returns to the chat it was asked from (on a phone, **Back to parent chat** in
-the chat's **⋯** sheet).
+the chat's **⋯** sheet). It is there when you reopen an older side chat from a
+link too, whether or not its chat is in the lists you have loaded.
 
-Side chats are listed under their chat, using the grouping Home, the Inbox and
-History already have, not as chats of their own. A group sits in the lane of its
-most urgent member, as every group does: a side chat that is running or needs
-you brings its group forward, so its approval is never hidden under a chat that
-is settled. In History a side chat is listed under **Side chats** on its chat's
-row and left out of the top level and of **Open chat**. Closing a side chat
+In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
+row, as an ordinary fork is, in the lane its own work puts it in. Only History
+nests it: there it is listed under **Side chats** on its chat's row and left out
+of the top level. A side chat in another Project than the one History is
+scoped to has no entry, as its row would not be listed. Closing a side chat
 closes its tab, exactly as closing any fork's tab does, and it stays listed with
 its chat. A side chat with nothing sent in it stays listed until you delete it,
 like any unsent fork, and Home does not list it until something is sent in it.

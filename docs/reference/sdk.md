@@ -611,7 +611,10 @@ only while its `side-chats` Feature Preview is on and only on a person's own
 request, and refuses it otherwise (an older host refuses the unknown field), so
 gate on the preview before sending it. A side chat of a side chat and a 51st on
 one conversation are refused with
-`CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat` and `.sideChatLimit`. The
+`CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat` and `.sideChatLimit`, and
+a side chat into another Project than its source's with `.sideChatOtherProject`.
+`fetchConversationById` returns the conversation's `forkProvenance`, so a client
+can ask what a conversation is and which chat it came from. The
 marker comes back as `relation` on a conversation list row and in the
 conversation point read, and only while the preview is on; `read_conversation`
 and every other read never carry it.
