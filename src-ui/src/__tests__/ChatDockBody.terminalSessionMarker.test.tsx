@@ -592,6 +592,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     await waitFor(() =>
       expect(addEphemeralSpy).toHaveBeenCalledWith(session.id, {
         role: 'system',
+        endsWhen: 'dismissed',
         content: '[SYSTEM_EVENT] Try again in a moment.',
       }),
     );

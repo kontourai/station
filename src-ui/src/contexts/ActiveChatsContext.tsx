@@ -10,6 +10,7 @@ import {
 import { usePruneActiveChats } from '../hooks/usePruneActiveChats';
 import type { FullAccessRefusalNotice } from '../utils/approvalMode';
 import { isShallowEqual } from '../utils/isShallowEqual';
+import type { EphemeralEnd } from './active-chats-state';
 import {
   type ActiveChatMetadata,
   type ActiveChatsMap,
@@ -29,6 +30,7 @@ type ActiveChatsContextType = {
     message: {
       role: 'user' | 'assistant' | 'system';
       content: string;
+      endsWhen: EphemeralEnd;
       attachments?: any[];
       action?: {
         label: string;
@@ -106,6 +108,7 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
       message: {
         role: 'user' | 'assistant' | 'system';
         content: string;
+        endsWhen: EphemeralEnd;
         attachments?: any[];
         action?: {
           label: string;

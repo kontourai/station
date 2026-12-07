@@ -16,7 +16,11 @@ import {
 } from '../utils/skill-commands';
 import { describeStationFailure } from '../utils/stationFailure';
 import { loadSlashCommands } from './load';
-import { getAllCommands, getCommand } from './registry';
+import {
+  type SlashCommandContext as CommandContext,
+  getAllCommands,
+  getCommand,
+} from './registry';
 
 export type SlashCommandContext = {
   onInputCleared?: () => void;
@@ -59,11 +63,17 @@ export async function dispatchSlashCommand(
     chatState,
     agents,
     updateChat,
-    addEphemeralMessage,
+    addEphemeralMessage: addNotice,
     queryClient,
     runSkillMutation,
     readSkillDetail,
   } = dependencies;
+  // Everything a command prints answers what the person just typed, so it
+  // goes when they send again (`EphemeralEnd` 'next-send').
+  const addEphemeralMessage: CommandContext['addEphemeralMessage'] = (
+    id,
+    message,
+  ) => addNotice(id, { ...message, endsWhen: 'next-send' });
   // A command that runs takes its line out of the composer. One that does
   // not run leaves the line where it is, so the person can correct it.
   const cleanup = () => {

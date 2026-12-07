@@ -49,6 +49,7 @@ export function useSlashCommandHandler() {
       } catch (error) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: `Could not load Station's commands, so ${command} was not sent. Try again. (${describeStationFailure(error).body})`,
         });
         // Not run: the line stays in the composer to send again.
