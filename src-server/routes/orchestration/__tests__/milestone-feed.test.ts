@@ -579,11 +579,11 @@ describe('followMilestones, against a Station that answers by script', () => {
   ) {
     const times: number[] = [];
     const root = new Hono();
-    root.get(`${FEED}/:slug`, (c) => {
+    root.get(`${FEED}/:slug`, async (c) => {
       times.push(Date.now());
       const reply = answer(times.length);
       // A Station that takes the connection and never answers.
-      if (reply === 'never-answer') return new Promise<Response>(() => {});
+      if (reply === 'never-answer') return await new Promise<never>(() => {});
       const { status, body } = reply;
       return typeof body === 'string'
         ? c.text(body, status as never)
@@ -712,12 +712,17 @@ describe('followMilestones, against a Station that answers by script', () => {
       { projectSlug: 'a' },
       { intervalMs: 1000, readTimeoutMs: 1000, signal: controller.signal },
     );
-    await expect(following.next()).rejects.toBeInstanceOf(
-      StationRequestTimeoutError,
-    );
-    expect(await following.next()).toEqual({ done: true, value: undefined });
-    expect(times).toHaveLength(1);
-    expect(controller.signal.aborted).toBe(false);
+    try {
+      await expect(following.next()).rejects.toBeInstanceOf(
+        StationRequestTimeoutError,
+      );
+      expect(await following.next()).toEqual({ done: true, value: undefined });
+      expect(times).toHaveLength(1);
+      expect(controller.signal.aborted).toBe(false);
+    } finally {
+      // A follower that did not end must not outlive the test.
+      controller.abort();
+    }
   });
 
   test('every read has a deadline of 30 seconds unless told otherwise, and a bad one is a RangeError', async () => {
@@ -760,19 +765,25 @@ describe('followMilestones, against a Station that answers by script', () => {
 
   test('a stale request scope ends the follower', async () => {
     const { origin, times } = await scripted(() => page(false));
+    const controller = new AbortController();
     const following = followMilestones(
       origin,
       { projectSlug: 'a' },
       {
         intervalMs: 1000,
+        signal: controller.signal,
         requestScope: { apiBase: origin, authorityKey: 'stale' },
       },
     );
-    await expect(following.next()).rejects.toBeInstanceOf(
-      StationRequestAuthorityError,
-    );
-    expect(await following.next()).toEqual({ done: true, value: undefined });
-    expect(times).toHaveLength(0);
+    try {
+      await expect(following.next()).rejects.toBeInstanceOf(
+        StationRequestAuthorityError,
+      );
+      expect(await following.next()).toEqual({ done: true, value: undefined });
+      expect(times).toHaveLength(0);
+    } finally {
+      controller.abort();
+    }
   });
 
   test.each([
