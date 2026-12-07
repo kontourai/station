@@ -1,5 +1,9 @@
 import { dirname, resolve } from 'node:path';
-import { expect as expectBrowser, type Page } from '@playwright/test';
+import {
+  expect as expectBrowser,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -123,6 +127,9 @@ async function open(width: number, height: number, mobile: boolean) {
     content: [
       'src-ui/src/index.css',
       'src-ui/src/components/control-surfaces.css',
+      // The header's own layout: without it the stand-in title has nothing
+      // that could truncate.
+      'src-ui/src/components/chat-dock/ChatDockHeader.css',
     ]
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n'),
@@ -134,6 +141,21 @@ async function open(width: number, height: number, mobile: boolean) {
   await page.getByRole('button', { name: /^Review the inbox\b/ }).waitFor();
   return fixtureResult;
 }
+
+// The text of `element` that has a box on the page: a screen-reader-only span
+// is in the DOM and has none.
+const visibleTextOf = (element: Locator) =>
+  element.evaluate((root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const visible: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!node.textContent?.trim() || !parent) continue;
+      const box = parent.getBoundingClientRect();
+      if (box.width > 1 && box.height > 1) visible.push(node.textContent);
+    }
+    return visible;
+  });
 
 const startRefresh = (page: Page) =>
   page.evaluate(() =>
@@ -156,17 +178,7 @@ test('1440: the dock search field is the same width while the list refreshes, an
     // tooltip, and no text node of the pill is visible.
     await expectBrowser(pill).toHaveAttribute('title', 'Refreshing chats…');
     await expectBrowser(pill).toHaveText('Refreshing chats…');
-    const visibleText = await pill.evaluate((element) => {
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const visible: string[] = [];
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const parent = node.parentElement;
-        if (!node.textContent?.trim() || !parent) continue;
-        const box = parent.getBoundingClientRect();
-        if (box.width > 1 && box.height > 1) visible.push(node.textContent);
-      }
-      return visible;
-    });
+    const visibleText = await visibleTextOf(pill);
     expect(visibleText).toEqual([]);
     expect(
       (await pill.boundingBox())?.width ?? Number.POSITIVE_INFINITY,
@@ -204,6 +216,14 @@ test('390: the Chats title does not truncate while the list refreshes', async ()
     const pill = page.locator('.list-refresh__pill');
     await pill.waitFor();
     await expectBrowser(pill).toHaveText('Refreshing chats…');
+    // The words are for screen readers: nothing of the pill is drawn as text.
+    expect(await visibleTextOf(pill)).toEqual([]);
+    // The title never gives ground to the tools beside it.
+    expect(
+      await page
+        .locator('.chat-dock__mobile-identity')
+        .evaluate((element) => getComputedStyle(element).flexShrink),
+    ).toBe('0');
     const during = await fits();
     expect(during.text).toBe('Chats');
     expect(during.scroll).toBeLessThanOrEqual(during.client);
