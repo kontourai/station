@@ -461,14 +461,31 @@ function createResolver() {
       for (const element of parameter.elements) {
         if (!ts.isIdentifier(element.name)) continue;
         if (element.dotDotDotToken) passed.add(element.name.text);
-        else
-          bound.set(
-            element.name.text,
-            (element.propertyName ?? element.name).getText(),
-          );
+        else {
+          // The prop a binding reads, by its value: `{ variant }`,
+          // `{ variant: choice }` and `{ "variant": choice }` all read
+          // `variant`. A computed key is not read.
+          const key = element.propertyName;
+          const prop = !key
+            ? element.name.text
+            : ts.isIdentifier(key) ||
+                ts.isStringLiteral(key) ||
+                ts.isNumericLiteral(key)
+              ? key.text
+              : undefined;
+          if (prop !== undefined) bound.set(element.name.text, prop);
+        }
       }
     if ((passed.size === 0 && bound.size === 0) || !component.body)
       return false;
+    // A name passes the component's own props on only where it still means
+    // the parameter: a local of the same name in a nested scope is another
+    // value, and passing it forwards nothing.
+    const isParameter = (name, from) => {
+      for (let scope = from; scope; scope = scope.parent)
+        if (declarationIn(scope, name)) return scope === component;
+      return false;
+    };
     // `variant={props.variant}` and `variant={variant}` pass the prop on by
     // name, exactly as a spread would.
     const passesProp = (attribute) => {
@@ -479,11 +496,13 @@ function createResolver() {
       const value = expression ? unwrapExpression(expression) : undefined;
       if (!value) return false;
       const prop = attribute.name.getText();
-      if (ts.isIdentifier(value)) return bound.get(value.text) === prop;
+      if (ts.isIdentifier(value))
+        return bound.get(value.text) === prop && isParameter(value.text, value);
       return (
         ts.isPropertyAccessExpression(value) &&
         ts.isIdentifier(value.expression) &&
         passed.has(value.expression.text) &&
+        isParameter(value.expression.text, value) &&
         value.name.text === prop
       );
     };
@@ -496,7 +515,8 @@ function createResolver() {
           (attribute) =>
             (ts.isJsxSpreadAttribute(attribute) &&
               ts.isIdentifier(attribute.expression) &&
-              passed.has(attribute.expression.text)) ||
+              passed.has(attribute.expression.text) &&
+              isParameter(attribute.expression.text, attribute)) ||
             passesProp(attribute),
         ) &&
         resolveOpening(node, seen).button

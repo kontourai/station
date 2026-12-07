@@ -675,6 +675,28 @@ export const row = ${use};`,
         '<Button size="lg" />',
       ),
     ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A quoted key is read by its value, like a bare one.
+    expect(
+      forwarded(
+        `const Button = ({ "variant": choice, label }: Props) => (
+  <SharedButton variant={choice}>{label}</SharedButton>
+);`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    // A local that shadows the parameter is another value: the inner Button
+    // always gets "secondary", so the wrapper forwards nothing.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  {
+    const props = { variant: 'secondary' };
+    return <SharedButton variant={props.variant}>Go</SharedButton>;
+  }
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
     // A different prop passed by name is not the forwarding of this one.
     expect(
       forwarded(

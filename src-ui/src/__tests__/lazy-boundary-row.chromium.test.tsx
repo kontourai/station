@@ -146,6 +146,15 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
     expect(Math.round(m.retry.left), JSON.stringify(m)).toBe(
       Math.round(m.label.left),
     );
+    // The overflow is under the label too, on Retry's line, after it.
+    expect(m.more.top, JSON.stringify(m)).toBeGreaterThanOrEqual(
+      m.label.bottom - 1,
+    );
+    expect(
+      Math.abs((m.more.top + m.more.bottom) / 2 - (m.retry.top + m.retry.bottom) / 2),
+      'the overflow shares Retry's line',
+    ).toBeLessThan(2);
+    expect(m.more.left).toBeGreaterThanOrEqual(m.retry.right - 0.5);
     for (const control of [m.retry, m.more]) {
       expect(control.right).toBeLessThanOrEqual(m.rowBox.right + 0.5);
       expect(control.bottom).toBeLessThanOrEqual(m.rowBox.bottom + 0.5);
