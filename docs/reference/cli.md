@@ -1482,28 +1482,33 @@ station milestones --project=<slug> --follow [--interval=<seconds>] [--after=<cu
 
 It is a read you repeat. Station answers each read at once and holds nothing
 open. A line is a kind (`turn.finished`, `turn.stopped`, `turn.failed` or
-`person.needed`), the Session and the time. A line may come without a
-conversation (it is left out when you cannot read the whole conversation).
-Lines carry ids and times only: no text, title or name. `station sessions
-digest` says what happened. Pull request feedback is not in it.
+`person.needed`), the Session and the time. A Stop is one line, whenever you
+read. Lines carry ids and times only: no text, title, name or conversation.
+`station sessions digest` says what happened. Pull request feedback is not in
+it.
 
 - Without `--follow`, it prints one page after `--after` (at most `--limit`,
   default 50, maximum 100) and the cursor to continue from. Without `--after`
   it reads from now: no lines, and the cursor to start from.
-- `--follow` asks again after `--interval` seconds (default 5, at least 1)
+- `--follow` asks again after `--interval` seconds (default 5, from 1 to 3600)
   whenever it has reached the end of the record, and at once while there is
-  more, printing each milestone once. It ends with Ctrl-C (exit 130), or with
-  one short line and a non-zero exit when Station refuses: the preview is off,
-  the credential no longer reads, it is no longer the operator's, or the
-  Project is not found.
+  more, printing each milestone once. A read that does not answer in 30 seconds
+  ends it. It ends with Ctrl-C (exit 130), or with one short line and a
+  non-zero exit when Station refuses (the credential no longer reads, it is
+  no longer the operator's, the Project is not found, the cursor is not one
+  Station gave), when a read times out, or when this Station has no such route.
+  A read that fails for the network, a `429` or a server error is tried again
+  after the interval.
 - `--project` is required: the Project whose chats are read.
 
 Only the operator may read it: the operator's own credential, or one of their
 own devices. Any other credential is refused (`insufficient_scope`). A cursor
-is opaque and good on this Station only; one it did not give is refused
-(`invalid_cursor`). The command needs the `milestone-feed` Feature Preview
-(Settings → Advanced → Feature previews), which a hosted Station does not
-offer. Agents in Station do not read the feed.
+is opaque and good on this Station only. The feed covers the events still in
+Station's live record: a milestone whose chat was archived before you read it
+is not returned. The command needs the `milestone-feed` Feature Preview
+(Settings → Advanced → Feature previews). With the preview off, or on a hosted
+Station, there is no such route and the command says so in one line. Agents in
+Station do not read the feed.
 
 ### `board` and `boards`
 

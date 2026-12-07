@@ -2128,58 +2128,88 @@ state to lose in a restart. A follower is a client that asks again after a
 pause.
 
 **What a milestone is.** One stored Session event of a Session whose recorded
-owner is the operator, in the Project the request names: `turn.completed`
-(`turn.finished`, or `turn.stopped` when the engine reports it cancelled),
-`turn.aborted` (`turn.stopped`), `runtime.error` on a turn (`turn.failed`) and
-`request.opened` (`person.needed`). The turn kinds are the server's own
-terminal classification (`canonicalTerminalOutcome`) read as the Session
-digest reads it (`digestTurnOutcome`). Pull request feedback belongs to a
-conversation, not to one stored Session event, so it is not a milestone. A row
-is the kind, the Session, the time Station recorded the event and, when the
-operator may read the whole conversation at that moment, its id: a row without
-it is still a row. Rows are never dropped and nothing is counted. The
+owner is the operator, in the Project the request names (the Project the
+Session's own start record names, with no lineage or host-scope work):
+`turn.completed` (`turn.finished`, or `turn.stopped` when the engine reports
+it cancelled), `turn.aborted` (`turn.stopped`), `runtime.error` on a turn
+(`turn.failed`) and `request.opened` (`person.needed`). The turn kinds are the
+server's own terminal classification (`canonicalTerminalOutcome`) read as the
+Session digest reads it (`digestTurnOutcome`). Pull request feedback belongs
+to a conversation, not to one stored Session event, so it is not a milestone.
+A row is the kind, the Session and the time Station recorded the event, and
+nothing else: it names no conversation, because that is lineage work. Rows are
+never dropped and nothing is counted. The
 [contract](../../packages/contracts/src/milestone-feed.ts) states the shape.
 
+**One row per turn.** A turn is its first terminal event in store order. A
+Stop writes `turn.aborted` at once and the engine may later write
+`turn.completed` with `finishReason: cancelled`; the digest selects the last
+terminal event, which changes after a reader has been given a row, so the feed
+takes the first, which cannot. Whether a terminal event has an earlier one is
+one indexed lookup (`readMilestoneTurnEnd`, `idx_events_thread_turn_sequence`).
+
 **Cursor and bounded work.** A cursor is the event record's own position
-(`global_sequence`) of the last event examined, tagged with the record's
-identity; one that this record cannot have produced is refused. One read
-examines at most 2,000 events after its cursor, through
-`idx_events_global_sequence` (`EventStore.scanMilestoneEvents`: an index-only
-range seek that stops after the bound, then a range seek bounded by the last
-event it saw) and reads a payload only for a turn's end, for the two fields
-that tell how it ended (`readMilestoneEndFacts`). `more` is true while the
-record has events past the returned cursor.
+(`global_sequence`), tagged with the record's identity; one that this record
+cannot have produced is refused. One read examines at most 2,000 events after
+its cursor, through `idx_events_global_sequence`
+(`EventStore.scanMilestoneEvents`: an index-only range seek that stops after
+the bound, then a range seek bounded by the last event it saw, with the
+store's high-water mark read in the same read transaction). A window that is
+not full reached the end of the record, so the cursor moves to the high-water
+mark and `more` is false, even when the tail it passed was deleted. `more` is
+true while the record has events past the returned cursor. Worst case, a read
+does five statements for the cursor check and the window (the record's
+identity and head for the cursor, then the head again inside the window's read
+transaction, the window and the rows), one read of the Project's own record,
+one owner lookup and up to two Project lookups per distinct Session with a
+candidate event in the window, and one lookup per turn's end: at most
+6 + 3 x 2,000 + 2,000 = 8,006 point reads, and a handful in practice. No
+lineage is read, whatever the Session's history.
+
+**Archived events.** The read covers the events in the live table.
+`ConversationRetention` moves a conversation's events to the archive only
+after every Session of the conversation has been idle for the retention period
+(`STATION_CONVERSATION_RETENTION_DAYS`, default 30, least 1:
+[`oldEnough`](../../src-server/services/orchestration/conversation-retention.ts)).
+A milestone in a Session archived before it is read is not returned; when the
+Session is reopened its events return at their old positions behind the
+cursor and are not returned either. The read neither fails nor repeats across
+an archived range.
 
 **Admission.** The [route](../../src-server/routes/orchestration/milestone-feed.ts)
 decides first and synchronously, before it reads the query or looks up the
-Project: the preview is on, the Station is self-hosted, the request is a
-person's own, it resolves (once, through the resolver every orchestration
-route uses) to the operator, and it has the owner's standing as the pairing
-records stand
+Project: the preview is on, the request is a person's own, it resolves (once,
+through the resolver every orchestration route uses) to the operator, and it
+has the owner's standing as the pairing records stand
 ([standing](../../src-server/routes/orchestration/milestone-feed-authority.ts)).
 Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
-every answer is `no-store`. Nothing the route decides outlives the request, so
-a revoked device, a turned-off preview or a lost standing ends a follower at
-its next read.
+every response the handler produces is `no-store`. Nothing the route decides
+outlives the request, so a revoked device, a turned-off preview or a lost
+standing ends a follower at its next read. A hosted Station does not mount the
+route; with the preview off the handler passes the request on and Station
+answers as for any unknown path under the prefix.
 
 Evidence: the
 [read tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
 write real events to a real `EventStore` and pin the kinds, who and which
-Project, the cursor, the limit, the examined-events bound, a restart and the
-query plan; the
+Project, one row per turn, the cursor, the limit, the examined-events bound
+(also past 2,000 unrelated events), a deleted tail, an archived range, a
+restart and the query plans; the
 [route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
 drive admission (with the real principal resolver and the real standing
-check), the headers of every status, the preview and hosted refusals and the
-SDK over HTTP; the
+check), the headers of the handler's responses, the preview-off answer
+against an unknown path, and the SDK over HTTP; the
 [mounted matrix](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-drives the operator and the CLI over real session records; a
+drives the operator and the CLI over real session records and the bound
+through the real GET; a
 [tool-list test](../../src-server/tools/__tests__/station-control-no-milestone-feed.test.ts)
 pins that no Station Control tool reaches the feed. None of them is an
 executed receipt against a real engine.
 
 Not built: holding a request open until something happens, pull request
-feedback, scheduled runs, readers other than the operator, a Station Control
-tool for agents in Station, a stream, and hosted Stations.
+feedback, scheduled runs, readers other than the operator, naming a
+conversation on a row, reading archived Sessions, a Station Control tool for
+agents in Station, a stream, and hosted Stations.
 
 ## CoordinatorWakeDelivery
 

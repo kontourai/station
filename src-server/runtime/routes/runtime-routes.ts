@@ -223,6 +223,10 @@ import { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import type { MediaToolsAcquisition } from '../../services/media-tools/media-tools-acquisition.js';
 import { LocalMobileDeviceHost } from '../../services/mobile-device/mobile-device-host.js';
 import { sessionOwnerStampFor } from '../../services/orchestration/session-owner-attribution.js';
+import {
+  SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
+  SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
+} from '../../services/orchestration/session-project-identity.js';
 import { createProjectChatDefaultsService } from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import type {
@@ -8858,62 +8862,47 @@ export function configureRuntimeRoutes(
         preview: sessionPersonReadsPreview,
       }),
     );
-    // #5868: the milestone feed, an ordinary read for the Station's operator
-    // on a personal host. It holds nothing between requests; a hosted Station
-    // does not bind the preview and answers as with the preview off.
-    const milestoneFeedPreview = isPersonalHost
-      ? context.featurePreviews.bind({
-          id: 'milestone-feed',
-          label: 'Milestone feed',
-          description:
-            'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only. Read-only.',
-        })
-      : undefined;
-    const milestoneScope = personSessionScope({
-      stationControlDispatchScope,
-      personMayView,
-      personViewsEveryProject,
-    });
-    context.app.route(
-      '/api/orchestration/milestones',
-      createMilestoneFeedPersonRoutes({
-        preview: milestoneFeedPreview ?? {
-          select: (branches) => branches.disabled(),
-        },
-        hosted: !isPersonalHost,
-        operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
-        resolvePrincipal: resolveOrchestrationRequestPrincipal,
-        operatorStanding: createOperatorStanding(
-          context.environmentSecurityService,
-        ),
-        readAuthority: (principal, request) =>
-          sessionReadAuthorityFromRequest(
-            principal.id,
-            getTenantRequestContext(request),
-            hostedTenantRegistry,
-            principalHasOwnerAuthority(
-              getRuntimeAuthenticatedRequestPrincipal(request),
-            )
-              ? { localHomePossession: true }
-              : undefined,
+    // #5868: the milestone feed, an ordinary read for the Station's operator.
+    // It holds nothing between requests, and a hosted Station neither binds
+    // the preview nor mounts the route.
+    if (isPersonalHost)
+      context.app.route(
+        '/api/orchestration/milestones',
+        createMilestoneFeedPersonRoutes({
+          preview: context.featurePreviews.bind({
+            id: 'milestone-feed',
+            label: 'Milestone feed',
+            description:
+              'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only, from the events still in Station’s live record. Read-only.',
+          }),
+          operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          resolvePrincipal: resolveOrchestrationRequestPrincipal,
+          operatorStanding: createOperatorStanding(
+            context.environmentSecurityService,
           ),
-        canReadConversation: (conversationId, authority) =>
-          context.orchestrationService.canUserReadConversation(
-            conversationId,
-            authority,
-          ),
-        projectIdForSlug,
-        reads: {
-          eventStore: context.orchestrationEventStore,
-          sessionOwnerId: (sessionId) =>
-            context.orchestrationService.sessionRecordedOwnerId(sessionId),
-          projectIdOf: (sessionId) => {
-            const scope = milestoneScope.ofThread(sessionId);
-            return scope?.kind === 'project' ? scope.id : undefined;
+          // A plain lookup of the Project's own record by slug.
+          projectIdForSlug,
+          reads: {
+            eventStore: context.orchestrationEventStore,
+            sessionOwnerId: (sessionId) =>
+              context.orchestrationService.sessionRecordedOwnerId(sessionId),
+            // The Project the Session's own start record names.
+            projectIdOf: (sessionId) => {
+              const start =
+                context.orchestrationService.firstStartedMetadataOfThread(
+                  sessionId,
+                );
+              const id = start?.[SESSION_LOCAL_PROJECT_ID_METADATA_KEY];
+              return start?.[SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY] !==
+                true &&
+                typeof id === 'string' &&
+                id
+                ? id
+                : undefined;
+            },
           },
-        },
-      }),
-    );
+        }),
+      );
     if (sessionTurnWaiter) {
       const personScope = personSessionScope({
         stationControlDispatchScope,

@@ -771,6 +771,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       return {
         status: response.status,
         body: (await response.json()) as any,
+        headers: response.headers,
       };
     }
 
@@ -2580,12 +2581,13 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         'turn.stopped',
         'person.needed',
       ]);
+      // A row is a kind, a Session and a time: no conversation.
       expect(page.body.data.milestones[0]).toEqual({
         kind: 'turn.finished',
         sessionId: 'a-peer',
-        conversationId: 'a-peer',
         at: expect.any(String),
       });
+      expect(page.headers.get('cache-control')).toBe('no-store');
       expect(page.body.data.more).toBe(false);
       // Ids and a time: no word of the events, no turn or request id, no
       // trace of the other person's chat.
@@ -2630,40 +2632,112 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       ]);
     });
 
-    test('a row whose conversation the operator cannot read in full comes back without it', async () => {
+    test('a request reads no conversation lineage, however long the conversation of a Session in the window is', async () => {
       const world = await setup({ closeRooms: true });
-      const { personRequest, startSession, appendTurn, store, at, p1 } = world;
-      startSession('feed-root', A, p1);
-      // The conversation went on in a Session of another person.
-      store.reserveNextConversationSession({
-        conversationId: 'feed-root',
-        predecessorSessionId: 'feed-root',
-        proposedSessionId: 'feed-child',
-        createdAt: at(),
-      });
-      startSession('feed-child', CAROL, p1);
+      const { personRequest, appendTurn, startSession, store, at, p1 } = world;
+      // A conversation that went on through many Sessions.
+      startSession('feed-long', A, p1);
+      for (let n = 1; n <= 12; n += 1) {
+        store.reserveNextConversationSession({
+          conversationId: 'feed-long',
+          predecessorSessionId: n === 1 ? 'feed-long' : `feed-long-${n - 1}`,
+          proposedSessionId: `feed-long-${n}`,
+          createdAt: at(),
+        });
+        startSession(`feed-long-${n}`, A, p1);
+      }
       const start = await personRequest(`${FEED}/project-1`);
-      appendTurn('feed-root', 1, { end: 'completed' });
-      appendTurn('a-peer', 12, { end: 'completed' });
+      appendTurn('feed-long-12', 1, { end: 'completed' });
+      appendTurn('feed-long', 1, { end: 'failed' });
+      const lineage = [
+        vi.spyOn(store, 'conversationSessions'),
+        vi.spyOn(store, 'conversationForSession'),
+      ];
       const page = await personRequest(
         `${FEED}/project-1?after=${start.body.data.cursor}`,
       );
-      expect(page.body.data.milestones).toEqual([
-        {
-          kind: 'turn.finished',
-          sessionId: 'feed-root',
-          at: expect.any(String),
-        },
-        {
-          kind: 'turn.finished',
-          sessionId: 'a-peer',
-          conversationId: 'a-peer',
-          at: expect.any(String),
-        },
-      ]);
+      expect(sessionsOf(page)).toEqual(['feed-long-12', 'feed-long']);
+      for (const read of lineage) expect(read).not.toHaveBeenCalled();
     });
 
-    test('everyone but the operator is refused alike, every answer is no-store, and nothing is a stream', async () => {
+    test('a Stop is one row, now and after the engine’s late completion of the same turn', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, appendTurn, store, at } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      appendTurn('a-peer', 30, { end: 'aborted' });
+      const first = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(kindsOf(first)).toEqual(['turn.stopped']);
+      // The engine's own completion of the stopped turn, in a later write.
+      store.appendEvent({
+        eventId: 'a-peer-turn-30:late',
+        threadId: 'a-peer',
+        turnId: 'a-peer-turn-30',
+        provider: 'codex',
+        method: 'turn.completed',
+        createdAt: at(),
+        finishReason: 'cancelled',
+      } as never);
+      const second = await personRequest(
+        `${FEED}/project-1?after=${first.body.data.cursor}`,
+      );
+      expect(second.body.data.milestones).toEqual([]);
+      // A reader that starts over still sees one row for the turn.
+      const again = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(kindsOf(again)).toEqual(['turn.stopped']);
+    });
+
+    test('one request over more than 2,000 unrelated events examines 2,000, says there is more, and the pages after it reach the head with the milestone once', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, appendTurn, store, at } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      for (let n = 0; n < 2_100; n += 1)
+        store.appendEvent({
+          eventId: `a-peer:feed-noise:${n}`,
+          threadId: 'a-peer',
+          turnId: 'a-peer-feed-noise',
+          provider: 'codex',
+          method: 'tool.started',
+          createdAt: at(),
+          toolCallId: `a-peer:feed-noise:${n}`,
+          toolName: 'Bash',
+        } as never);
+      appendTurn('a-peer', 31, { end: 'completed' });
+      const scan = vi.spyOn(store, 'scanMilestoneEvents');
+      const first = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      // One request, one window, 2,000 events examined.
+      expect(scan).toHaveBeenCalledTimes(1);
+      const window = scan.mock.results[0]!.value as {
+        examined: number;
+        last: number;
+        head: number;
+      };
+      expect(window.examined).toBe(2_000);
+      expect(first.body.data.milestones).toEqual([]);
+      expect(first.body.data.more).toBe(true);
+      expect(String(first.body.data.cursor).endsWith(`-${window.last}`)).toBe(
+        true,
+      );
+      expect(window.last).toBeLessThan(window.head);
+      // Following reaches the head, the milestone once.
+      const rows: string[] = [];
+      let cursor = first.body.data.cursor as string;
+      for (let pages = 0; pages < 5; pages += 1) {
+        const page = await personRequest(`${FEED}/project-1?after=${cursor}`);
+        rows.push(...kindsOf(page));
+        cursor = page.body.data.cursor;
+        if (!page.body.data.more) break;
+      }
+      expect(rows).toEqual(['turn.finished']);
+      expect(cursor.endsWith(`-${store.headGlobalSequence()}`)).toBe(true);
+    });
+
+    test('everyone but the operator is refused alike, every response the handler produces is no-store, and nothing is a stream', async () => {
       const { base, asTool, rawRequest, personRequest } = await setup({
         closeRooms: true,
       });
@@ -2684,11 +2758,14 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
         [INTERNAL_PROXY_CALLER_HEADER]: 'local',
       };
-      // The operator reads. The internal token, which an agent's tool call
-      // and every Station Control request carry, is refused before the route
-      // by the guard that refuses every route no tool reaches: one status and
-      // one body whether the Project exists or not and whatever the cursor.
-      expect((await ask(`${FEED}/project-1`, operator)).status).toBe(200);
+      // The operator reads, and the handler's answer is no-store. The
+      // internal token, which an agent's tool call and every Station Control
+      // request carry, is refused before the route by the guard that refuses
+      // every route no tool reaches: the Station's answer, not the
+      // handler's, so no header is claimed for it. One status and one body
+      // whether the Project exists or not and whatever the cursor.
+      const read = await ask(`${FEED}/project-1`, operator);
+      expect([read.status, read.cache]).toEqual([200, 'no-store']);
       const refusals = [];
       for (const path of [
         `${FEED}/project-1`,
@@ -2710,7 +2787,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(tool.success).toBe(false);
       expect(JSON.stringify(tool)).not.toContain('a-peer');
       // No credential and a wrong credential never reach the route: the
-      // auth boundary answers 401.
+      // auth boundary answers 401 (the Station's answer, unchanged).
       for (const headers of [
         {} as Record<string, string>,
         { authorization: 'Bearer wrong-credential' },
@@ -2757,7 +2834,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
           'no-store',
         ]);
       }
-      expect((await personRequest(`${FEED}/no-such-project`)).status).toBe(404);
+      const missing = await personRequest(`${FEED}/no-such-project`);
+      expect([missing.status, missing.headers.get('cache-control')]).toEqual([
+        404,
+        'no-store',
+      ]);
     });
 
     test('no Station Control tool reaches the feed', async () => {
@@ -2826,19 +2907,34 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       }
     });
 
-    test('with the preview off the route does not exist, the CLI says so, and turning it on again reads on from the old cursor', async () => {
+    test('with the preview off the route answers as any unknown path under its prefix does, the CLI says so in one line, and turning it on again reads on from the old cursor', async () => {
       const world = await setup({ closeRooms: true });
       const { base, personRequest } = world;
       const before = (await personRequest(`${FEED}/project-1`)).body.data
         .cursor as string;
       milestoneFeedPreviewOn = false;
       happen(world);
-      const refused = await personRequest(`${FEED}/project-1`);
-      expect([
-        refused.status,
-        refused.body.code,
-        refused.body.previewId,
-      ]).toEqual([404, 'feature_preview_disabled', 'milestone-feed']);
+      const ask = async (path: string) => {
+        const response = await fetch(`${base}${path}`, {
+          headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
+        });
+        const { date: _date, ...headers } = Object.fromEntries(
+          response.headers.entries(),
+        );
+        return {
+          status: response.status,
+          text: await response.text(),
+          headers,
+        };
+      };
+      const unknown = await ask(`${FEED}/project-1/no-such-leaf`);
+      expect(unknown.status).toBe(404);
+      expect(unknown.headers['cache-control']).toBeUndefined();
+      for (const path of [
+        `${FEED}/project-1`,
+        `${FEED}/no-such-project?after=garbage&limit=0`,
+      ])
+        expect(await ask(path)).toEqual(unknown);
       // The other preview's leaves are untouched by this one.
       expect(
         (await personRequest('/api/orchestration/session-reads/activity'))
@@ -2851,7 +2947,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         `--credential=${OPERATOR_CREDENTIAL}`,
       ]).catch((caught: unknown) => caught);
       expect(String((error as Error).message)).toMatch(
-        /Enable Milestone feed in Settings → Advanced → Feature previews/,
+        /does not serve the milestone feed/,
       );
       // On again: the record kept everything, so nothing was lost.
       milestoneFeedPreviewOn = true;

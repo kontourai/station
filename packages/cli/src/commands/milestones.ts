@@ -8,15 +8,17 @@
  * Without `--follow` it prints one page after `--after` and the cursor to
  * continue from. With `--follow` it asks again after `--interval` seconds,
  * printing each milestone as it is found, until Ctrl-C (exit 130) or until
- * Station refuses: the preview is off, the credential no longer reads, the
- * Project is not found. Each of those is one short line and a non-zero exit.
- * Station holds nothing between the reads.
+ * a read ends it: Station refuses (the credential no longer reads, the
+ * Project is not found), a read times out, or this Station has no such route
+ * (the preview is off, it is hosted, or it is older). Each of those is one
+ * short line and a non-zero exit. Station holds nothing between the reads.
  *
  * `--json` prints this command's own projection: one object for a page, one
  * line per milestone when following.
  */
 
 import {
+  MILESTONE_FOLLOW_MAX_INTERVAL_MS,
   MILESTONE_FOLLOW_MIN_INTERVAL_MS,
   type Milestone,
 } from '@kontourai/station-contracts/milestone-feed';
@@ -31,9 +33,6 @@ function project(milestone: Milestone) {
   return {
     kind: milestone.kind,
     sessionId: milestone.sessionId,
-    ...(milestone.conversationId
-      ? { conversationId: milestone.conversationId }
-      : {}),
     at: milestone.at,
   };
 }
@@ -50,19 +49,20 @@ function parseLimit(parsed: ParsedCoreArgs): number | undefined {
   return Number(raw);
 }
 
-/** `--interval` is in seconds, so the least is one. */
+/** `--interval` is in seconds: from one to an hour, to the millisecond. */
 function parseIntervalMs(parsed: ParsedCoreArgs): number {
   const raw = optionalValueFlag(parsed, 'interval');
   if (raw === undefined) return 5_000;
-  const seconds = Number(raw);
+  const ms = Math.round(Number(raw) * 1000);
   if (
-    !/^\d+(\.\d+)?$/.test(raw.trim()) ||
-    seconds * 1000 < MILESTONE_FOLLOW_MIN_INTERVAL_MS
+    !/^\d+(\.\d{1,3})?$/.test(raw.trim()) ||
+    ms < MILESTONE_FOLLOW_MIN_INTERVAL_MS ||
+    ms > MILESTONE_FOLLOW_MAX_INTERVAL_MS
   )
     throw new Error(
-      `--interval is a number of seconds, at least ${MILESTONE_FOLLOW_MIN_INTERVAL_MS / 1000}.`,
+      `--interval is a number of seconds from ${MILESTONE_FOLLOW_MIN_INTERVAL_MS / 1000} to ${MILESTONE_FOLLOW_MAX_INTERVAL_MS / 1000}.`,
     );
-  return seconds * 1000;
+  return ms;
 }
 
 export async function runMilestonesCommand(

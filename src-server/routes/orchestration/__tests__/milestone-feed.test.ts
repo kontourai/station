@@ -14,11 +14,14 @@
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { MILESTONE_READ_DEADLINE_MS } from '@kontourai/station-contracts/milestone-feed';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import {
   followMilestones,
   listMilestones,
   MilestoneFeedUnsupportedError,
+  StationRequestAuthorityError,
+  StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -211,33 +214,32 @@ function harness(options: { hosted?: boolean } = {}) {
     await next();
   });
   const standing = createOperatorStanding(security);
-  root.route(
-    FEED,
-    createMilestoneFeedPersonRoutes({
-      preview: {
-        select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-          world.preview ? branches.enabled() : branches.disabled(),
-      },
-      ...(options.hosted ? { hosted: true } : {}),
-      operatorId: OPERATOR,
-      resolvePrincipal: (c) => {
-        world.asked.principal += 1;
-        return resolvePrincipalOf(c);
-      },
-      operatorStanding: standing,
-      readAuthority: (principal) => ({ userId: principal.id }) as never,
-      canReadConversation: () => true,
-      projectIdForSlug: (slug) => {
-        world.asked.project += 1;
-        return slug === 'alpha' ? 'p-alpha' : undefined;
-      },
-      reads: {
-        eventStore: store,
-        sessionOwnerId: (id) => world.owners[id],
-        projectIdOf: () => 'p-alpha',
-      },
-    }),
-  );
+  // A hosted Station does not mount the route at all.
+  if (!options.hosted)
+    root.route(
+      FEED,
+      createMilestoneFeedPersonRoutes({
+        preview: {
+          select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
+            world.preview ? branches.enabled() : branches.disabled(),
+        },
+        operatorId: OPERATOR,
+        resolvePrincipal: (c) => {
+          world.asked.principal += 1;
+          return resolvePrincipalOf(c);
+        },
+        operatorStanding: standing,
+        projectIdForSlug: (slug) => {
+          world.asked.project += 1;
+          return slug === 'alpha' ? 'p-alpha' : undefined;
+        },
+        reads: {
+          eventStore: store,
+          sessionOwnerId: (id) => world.owners[id],
+          projectIdOf: () => 'p-alpha',
+        },
+      }),
+    );
 
   const get = async (path: string, as: Who = 'operator-device') => {
     who = as;
@@ -249,9 +251,14 @@ function harness(options: { hosted?: boolean } = {}) {
     } catch {
       // Not JSON.
     }
+    const { date: _date, ...headers } = Object.fromEntries(
+      response.headers.entries(),
+    );
     return {
       status: response.status,
       body: body as any,
+      text,
+      headers,
       cache: response.headers.get('cache-control'),
     };
   };
@@ -364,8 +371,8 @@ describe('only the Station’s operator is admitted', () => {
   });
 });
 
-describe('the answer, and its headers on every status', () => {
-  test('a read answers at once from the record, and every answer is no-store', async () => {
+describe('the answer, and the headers of every response the handler produces', () => {
+  test('a read answers at once from the record, and every response the handler produces is no-store', async () => {
     const h = harness();
     const cursor = await start(h);
     h.finish('mine', 1);
@@ -398,7 +405,6 @@ describe('the answer, and its headers on every status', () => {
       {
         kind: 'turn.finished',
         sessionId: 'mine',
-        conversationId: expect.any(String),
         at: expect.any(String),
       },
     ]);
@@ -419,31 +425,54 @@ describe('the answer, and its headers on every status', () => {
 });
 
 describe('with the preview off, or on a hosted Station, the route does not exist', () => {
-  test('it answers the typed 404 before reading the caller, the Project or the query', async () => {
+  /** What Station answers for a path nothing handles under the prefix. */
+  const unknownPaths = [
+    `${FEED}/alpha/no-such-leaf`,
+    `${FEED}-nope/alpha`,
+    '/api/orchestration/no-such-route',
+  ];
+
+  test('with the preview off it answers exactly as for an unknown path: status, body and headers, with no no-store and nothing read', async () => {
     const h = harness();
     h.world.preview = false;
     h.world.asked.principal = 0;
-    const answer = await h.get(
+    const neighbours = [];
+    for (const path of unknownPaths) neighbours.push(await h.get(path));
+    const compared = [];
+    for (const path of [
+      `${FEED}/alpha`,
       `${FEED}/alpha?after=garbage&limit=0`,
-      'paired-device',
-    );
-    expect([answer.status, answer.cache]).toEqual([404, 'no-store']);
-    expect(answer.body).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'milestone-feed',
-    });
+      `${FEED}/no-such-project`,
+    ])
+      for (const who of ['operator-device', 'paired-device', 'nobody'] as const)
+        compared.push(await h.get(path, who));
+    expect(neighbours[0]!.status).toBe(404);
+    expect(neighbours[0]!.cache).toBeNull();
+    for (const answer of compared)
+      expect([answer.status, answer.text, answer.headers]).toEqual([
+        neighbours[0]!.status,
+        neighbours[0]!.text,
+        neighbours[0]!.headers,
+      ]);
+    // Nothing about the caller or the Project was read.
     expect(h.world.asked).toEqual({ project: 0, principal: 0 });
+    // And the same route answers properly once the preview is on again.
+    h.world.preview = true;
+    expect((await h.get(`${FEED}/alpha`)).status).toBe(200);
   });
 
-  test('a hosted Station answers the same, and reads nothing', async () => {
+  test('a hosted Station does not mount the route: every path under the prefix is an unknown path', async () => {
     const h = harness({ hosted: true });
-    h.world.asked.principal = 0;
-    const answer = await h.get(`${FEED}/alpha`);
-    expect([answer.status, answer.cache, answer.body.code]).toEqual([
-      404,
-      'no-store',
-      'feature_preview_disabled',
-    ]);
+    const answers = [];
+    for (const path of [`${FEED}/alpha`, ...unknownPaths])
+      answers.push(await h.get(path));
+    for (const answer of answers)
+      expect([answer.status, answer.text, answer.headers]).toEqual([
+        answers[1]!.status,
+        answers[1]!.text,
+        answers[1]!.headers,
+      ]);
+    expect(answers[0]!.status).toBe(404);
     expect(h.world.asked).toEqual({ project: 0, principal: 0 });
   });
 });
@@ -497,17 +526,16 @@ describe('the SDK over the real route', () => {
     await expect(
       listMilestones(origin, { projectSlug: 'alpha', after: 'garbage' }),
     ).rejects.toMatchObject({ status: 400, code: 'invalid_cursor' });
+    // Preview off: no such route, said in one plain sentence.
     h.world.preview = false;
-    await expect(
-      listMilestones(origin, { projectSlug: 'alpha' }),
-    ).rejects.toMatchObject({
-      status: 404,
-      code: 'feature_preview_disabled',
-      previewId: 'milestone-feed',
-    });
+    const error = await listMilestones(origin, {
+      projectSlug: 'alpha',
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MilestoneFeedUnsupportedError);
+    expect((error as Error).message).not.toContain(String.fromCharCode(10));
   });
 
-  test('a host with no such route is reported as too old, not as an empty feed', async () => {
+  test('a host with no such route is reported as having no feed, not as an empty feed', async () => {
     const origin = await listen(new Hono());
     await expect(
       listMilestones(origin, { projectSlug: 'alpha' }),
@@ -547,14 +575,19 @@ describe('followMilestones, against a Station that answers by script', () => {
     for (const close of closers.splice(0)) await close();
   });
   async function scripted(
-    answer: (n: number) => { status: number; body: unknown },
+    answer: (n: number) => { status: number; body: unknown } | 'never-answer',
   ) {
     const times: number[] = [];
     const root = new Hono();
     root.get(`${FEED}/:slug`, (c) => {
       times.push(Date.now());
-      const { status, body } = answer(times.length);
-      return c.json(body as never, status as never);
+      const reply = answer(times.length);
+      // A Station that takes the connection and never answers.
+      if (reply === 'never-answer') return new Promise<Response>(() => {});
+      const { status, body } = reply;
+      return typeof body === 'string'
+        ? c.text(body, status as never)
+        : c.json(body as never, status as never);
     });
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
@@ -589,6 +622,11 @@ describe('followMilestones, against a Station that answers by script', () => {
     0,
     -1,
     999,
+    1000.5,
+    3_600_001,
+    // A timer this long would wrap to 1 ms.
+    2_147_483_648,
+    2 ** 32 + 1000,
     Number.NaN,
     Number.POSITIVE_INFINITY,
     Number.NEGATIVE_INFINITY,
@@ -631,16 +669,10 @@ describe('followMilestones, against a Station that answers by script', () => {
     [401, { error: { code: 'authentication_required' } }],
     [403, { error: { code: 'insufficient_scope' } }],
     [503, { error: { code: 'authentication_unavailable' } }],
-    [
-      404,
-      {
-        success: false,
-        code: 'feature_preview_disabled',
-        error: 'Off',
-        previewId: 'milestone-feed',
-      },
-    ],
+    [404, 'Not Found'],
     [404, { success: false, code: 'project_not_found', error: 'No' }],
+    [403, { success: false, code: 'station_control_route_unmapped' }],
+    [200, { success: true, data: { not: 'a page' } }],
     [400, { success: false, code: 'invalid_cursor', error: 'No' }],
   ])(
     'it ends with the refusal, and never asks again, on %s %j',
@@ -654,11 +686,141 @@ describe('followMilestones, against a Station that answers by script', () => {
         { intervalMs: 1000 },
       );
       expect((await following.next()).value?.milestones).toHaveLength(1);
-      await expect(following.next()).rejects.toMatchObject({ status });
+      await expect(following.next()).rejects.toThrow();
       expect(await following.next()).toEqual({ done: true, value: undefined });
       expect(times).toHaveLength(2);
     },
   );
+
+  test.each([1000, 3_600_000])(
+    'an interval of %s is accepted',
+    async (intervalMs) => {
+      const following = followMilestones(
+        'http://127.0.0.1:1',
+        { projectSlug: 'a' },
+        { intervalMs },
+      );
+      await following.return(undefined);
+    },
+  );
+
+  test('a read that exceeds its deadline ends the follower, also when the caller passes a signal', async () => {
+    const { origin, times } = await scripted(() => 'never-answer');
+    const controller = new AbortController();
+    const following = followMilestones(
+      origin,
+      { projectSlug: 'a' },
+      { intervalMs: 1000, readTimeoutMs: 1000, signal: controller.signal },
+    );
+    await expect(following.next()).rejects.toBeInstanceOf(
+      StationRequestTimeoutError,
+    );
+    expect(await following.next()).toEqual({ done: true, value: undefined });
+    expect(times).toHaveLength(1);
+    expect(controller.signal.aborted).toBe(false);
+  });
+
+  test('every read has a deadline of 30 seconds unless told otherwise, and a bad one is a RangeError', async () => {
+    expect(MILESTONE_READ_DEADLINE_MS).toBe(30_000);
+    for (const readTimeoutMs of [0, 999, 300_001, 1.5, Number.NaN])
+      expect(() =>
+        followMilestones(
+          'http://127.0.0.1:1',
+          { projectSlug: 'a' },
+          { intervalMs: 1000, readTimeoutMs },
+        ),
+      ).toThrow(RangeError);
+    // The deadline is on the request the follower sends, with a signal too.
+    const deadlines: number[] = [];
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      deadlines.push(ms);
+      return timeout(ms);
+    });
+    const { origin } = await scripted(() => page(false));
+    for (const readTimeoutMs of [undefined, 5_000]) {
+      deadlines.length = 0;
+      const controller = new AbortController();
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        {
+          intervalMs: 1000,
+          signal: controller.signal,
+          ...(readTimeoutMs ? { readTimeoutMs } : {}),
+        },
+      );
+      const next = following.next();
+      await expect.poll(() => deadlines.length, { timeout: 10_000 }).toBe(1);
+      controller.abort();
+      await next;
+      expect(deadlines).toEqual([readTimeoutMs ?? 30_000]);
+    }
+  });
+
+  test('a stale request scope ends the follower', async () => {
+    const { origin, times } = await scripted(() => page(false));
+    const following = followMilestones(
+      origin,
+      { projectSlug: 'a' },
+      {
+        intervalMs: 1000,
+        requestScope: { apiBase: origin, authorityKey: 'stale' },
+      },
+    );
+    await expect(following.next()).rejects.toBeInstanceOf(
+      StationRequestAuthorityError,
+    );
+    expect(await following.next()).toEqual({ done: true, value: undefined });
+    expect(times).toHaveLength(0);
+  });
+
+  test.each([
+    [408, { success: false, error: 'slow' }],
+    [429, { success: false, error: 'busy' }],
+    [500, { success: false, error: 'oops' }],
+    [502, 'Bad Gateway'],
+  ])(
+    'a %s is tried again, and only after the interval',
+    async (status, body) => {
+      const retries: unknown[] = [];
+      const { origin, times } = await scripted((n) =>
+        n === 1 ? { status, body } : page(true, [row]),
+      );
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000, onRetry: (error) => retries.push(error) },
+      );
+      expect((await following.next()).value?.milestones).toHaveLength(1);
+      expect(retries).toHaveLength(1);
+      expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(950);
+      await following.return(undefined);
+    },
+  );
+
+  test('a Station that cannot be reached is tried again, each time after the interval, until the caller stops it', async () => {
+    const { origin } = await scripted(() => page(false));
+    // The same port, with nothing listening on it any more.
+    await Promise.all(closers.splice(0).map((close) => close()));
+    const retries: number[] = [];
+    const controller = new AbortController();
+    const following = followMilestones(
+      origin,
+      { projectSlug: 'a' },
+      {
+        intervalMs: 1000,
+        signal: controller.signal,
+        onRetry: () => {
+          retries.push(Date.now());
+          if (retries.length === 2) controller.abort();
+        },
+      },
+    );
+    expect(await following.next()).toEqual({ done: true, value: undefined });
+    expect(retries).toHaveLength(2);
+    expect(retries[1]! - retries[0]!).toBeGreaterThanOrEqual(950);
+  });
 
   test('a read that fails in transit is tried again after the interval', async () => {
     const retries: unknown[] = [];

@@ -2,8 +2,7 @@
  * #5868: the milestone feed's read, against a real `EventStore` on a real
  * SQLite file. Every event is written through `EventStore.appendEvent`, the
  * writer the runtime uses. What is faked is only what lives outside the
- * store: who owns a Session, which Project it is in, and whether the reader
- * may read a conversation.
+ * store: who owns a Session and which Project it is in.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -37,7 +36,6 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
   const at = () => new Date(Date.UTC(2027, 0, 15, 8, 0, tick++)).toISOString();
   const owners: Record<string, string | undefined> = {};
   const projects: Record<string, string | undefined> = {};
-  const closed = new Set<string>();
 
   const session = (
     threadId: string,
@@ -63,54 +61,59 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
       updatedAt: at(),
     } as never);
   };
-  const turn = (
-    threadId: string,
-    n: number,
-    end:
-      | 'completed'
-      | 'cancelled'
-      | 'aborted'
-      | 'failed'
-      | 'retriable-failed'
-      | 'open',
-  ) => {
-    const turnId = `${threadId}-turn-${n}`;
-    const base = { threadId, turnId, provider: 'codex' } as const;
+  type End =
+    | 'completed'
+    | 'cancelled'
+    | 'aborted'
+    | 'failed'
+    | 'retriable-failed';
+  const begin = (threadId: string, n: number) =>
     store.appendEvent({
-      ...base,
-      eventId: `${turnId}:start`,
+      threadId,
+      turnId: `${threadId}-turn-${n}`,
+      provider: 'codex',
+      eventId: `${threadId}-turn-${n}:start`,
       method: 'turn.started',
       createdAt: at(),
       prompt: 'SECRET-PROMPT',
     } as never);
-    if (end === 'open') return;
-    if (end === 'aborted')
+  /** One stored terminal event of a turn; `suffix` names a later one. */
+  const end = (threadId: string, n: number, how: End, suffix = 'end') => {
+    const turnId = `${threadId}-turn-${n}`;
+    const base = {
+      threadId,
+      turnId,
+      provider: 'codex',
+      eventId: `${turnId}:${suffix}`,
+    } as const;
+    if (how === 'aborted')
       store.appendEvent({
         ...base,
-        eventId: `${turnId}:end`,
         method: 'turn.aborted',
         createdAt: at(),
         reason: 'user-stop',
       } as never);
-    else if (end === 'failed' || end === 'retriable-failed')
+    else if (how === 'failed' || how === 'retriable-failed')
       store.appendEvent({
         ...base,
-        eventId: `${turnId}:end`,
         method: 'runtime.error',
         createdAt: at(),
         severity: 'error',
         message: 'SECRET-ERROR',
-        ...(end === 'retriable-failed' ? { retriable: true } : {}),
+        ...(how === 'retriable-failed' ? { retriable: true } : {}),
       } as never);
     else
       store.appendEvent({
         ...base,
-        eventId: `${turnId}:end`,
         method: 'turn.completed',
         createdAt: at(),
-        finishReason: end === 'cancelled' ? 'cancelled' : 'stop',
+        finishReason: how === 'cancelled' ? 'cancelled' : 'stop',
         outputText: 'SECRET-ANSWER',
       } as never);
+  };
+  const turn = (threadId: string, n: number, how: End | 'open') => {
+    begin(threadId, n);
+    if (how !== 'open') end(threadId, n, how);
   };
   const need = (threadId: string) =>
     store.appendEvent({
@@ -139,13 +142,23 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
   };
 
   /** Everything the store was asked to examine, in order. */
-  const scans: Array<{ after: number; examined: number; last: number }> = [];
+  const scans: Array<{
+    after: number;
+    examined: number;
+    last: number;
+    head: number;
+  }> = [];
   const scanning = new Proxy(store, {
     get(target, property) {
       if (property === 'scanMilestoneEvents')
         return (after: number, examine: number) => {
           const scan = target.scanMilestoneEvents(after, examine);
-          scans.push({ after, examined: scan.examined, last: scan.last });
+          scans.push({
+            after,
+            examined: scan.examined,
+            last: scan.last,
+            head: scan.head,
+          });
           return scan;
         };
       const value = Reflect.get(target, property, target);
@@ -158,7 +171,6 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
     eventStore: scanning,
     sessionOwnerId: (id) => owners[id],
     projectIdOf: (id) => projects[id],
-    readsConversation: (id) => !closed.has(id),
     operatorId: OPERATOR,
     ...(options.examineMax ? { examineMax: options.examineMax } : {}),
     ...overrides,
@@ -181,13 +193,14 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
     store,
     session,
     turn,
+    begin,
+    end,
     need,
     noise,
     reads,
     head,
     read,
     scans,
-    closed,
   };
 }
 
@@ -222,7 +235,7 @@ describe('what a milestone is, from the stored events', () => {
     expect(w.read(start)).toMatchObject({ milestones: [], more: false });
   });
 
-  test('a row is the kind, the Session, the conversation and the time, and nothing the events said', () => {
+  test('a row is the kind, the Session and the time, and nothing the events said, no conversation', () => {
     const w = world();
     w.session('s1', OPERATOR, 'p1');
     const start = w.head();
@@ -239,18 +252,23 @@ describe('what a milestone is, from the stored events', () => {
       {
         kind: 'turn.failed',
         sessionId: 's1',
-        conversationId: 's1',
         at: expect.any(String),
       },
       {
         kind: 'person.needed',
         sessionId: 's1',
-        conversationId: 's1',
         at: expect.any(String),
       },
     ]);
     const text = JSON.stringify(page);
-    for (const secret of ['SECRET', 'turn-1', 'request-', 'codex', 'Bash'])
+    for (const secret of [
+      'SECRET',
+      'turn-1',
+      'request-',
+      'codex',
+      'Bash',
+      'conversation',
+    ])
       expect([secret, text.includes(secret)]).toEqual([secret, false]);
   });
 });
@@ -277,16 +295,53 @@ describe('whose Sessions, in which Project', () => {
       w.read(start, 50, w.reads(), 'p2')!.milestones.map((m) => m.sessionId),
     ).toEqual(['mine-elsewhere']);
   });
+});
 
-  test('a conversation the reader may not read is left out of its row, and the row stays', () => {
+describe('one row per turn', () => {
+  test('a Stop is one row: the abort and the engine’s later cancelled completion, read in separate requests', () => {
     const w = world();
     w.session('s1', OPERATOR, 'p1');
     const start = w.head();
-    w.turn('s1', 1, 'completed');
-    w.closed.add('s1');
-    const page = w.read(start)!;
-    expect(page.milestones).toEqual([
-      { kind: 'turn.finished', sessionId: 's1', at: expect.any(String) },
+    w.begin('s1', 1);
+    w.end('s1', 1, 'aborted');
+    const first = w.read(start)!;
+    expect(first.milestones.map((m) => m.kind)).toEqual(['turn.stopped']);
+    // The engine's late completion of the same turn, after the first read.
+    w.end('s1', 1, 'cancelled', 'late');
+    const second = w.read(first.cursor)!;
+    expect(second.milestones).toEqual([]);
+    // A fresh follower from the same start sees the one row, not two.
+    expect(w.read(start)!.milestones.map((m) => m.kind)).toEqual([
+      'turn.stopped',
+    ]);
+  });
+
+  test('both terminal events in one page are one row, whichever came first', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.begin('s1', 1);
+    w.end('s1', 1, 'aborted');
+    w.end('s1', 1, 'cancelled', 'late');
+    w.begin('s1', 2);
+    w.end('s1', 2, 'completed');
+    w.end('s1', 2, 'aborted', 'late');
+    expect(w.read(start)!.milestones.map((m) => m.kind)).toEqual([
+      'turn.stopped',
+      'turn.finished',
+    ]);
+  });
+
+  test('a retried engine error before the end is not the turn’s end, and the first real end is the row', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.begin('s1', 1);
+    w.end('s1', 1, 'retriable-failed', 'retry');
+    w.end('s1', 1, 'completed');
+    w.end('s1', 1, 'failed', 'later');
+    expect(w.read(start)!.milestones.map((m) => m.kind)).toEqual([
+      'turn.finished',
     ]);
   });
 });
@@ -362,6 +417,76 @@ describe('the cursor', () => {
   });
 });
 
+describe('a window that ends the record', () => {
+  test('an exhausted window moves the cursor to the head it saw, so a deleted tail never makes a follower spin', () => {
+    const w = world();
+    w.session('keep', OPERATOR, 'p1');
+    const start = w.head();
+    w.session('gone', OPERATOR, 'p1');
+    w.turn('gone', 1, 'completed');
+    w.turn('gone', 2, 'failed');
+    // The only Session holding events past the cursor is deleted.
+    w.store.deleteThread('gone');
+    const page = w.read(start)!;
+    expect(page.milestones).toEqual([]);
+    expect(page.more).toBe(false);
+    expect(page.cursor).not.toBe(start);
+    const scan = w.scans.at(-1)!;
+    expect(scan.examined).toBeLessThan(2_000);
+    expect(page.cursor.endsWith(`-${scan.head}`)).toBe(true);
+    // The next read from that cursor has nothing to look at.
+    w.scans.length = 0;
+    const again = w.read(page.cursor)!;
+    expect(again).toMatchObject({ milestones: [], more: false });
+    expect(again.cursor).toBe(page.cursor);
+    expect(w.scans[0]!.examined).toBe(0);
+  });
+
+  test('a window cut by the bound keeps the last event it examined, and a page cut by the limit keeps the last row', () => {
+    const w = world({ examineMax: 10 });
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.noise('s1', 30);
+    const page = w.read(start)!;
+    expect(page.more).toBe(true);
+    expect(page.cursor.endsWith(`-${w.scans.at(-1)!.last}`)).toBe(true);
+    expect(w.scans.at(-1)!.last).toBeLessThan(w.scans.at(-1)!.head);
+  });
+});
+
+describe('Sessions that retention archived', () => {
+  const archive = (w: ReturnType<typeof world>, keep: string) =>
+    w.store.runConversationRetention({
+      days: 30,
+      now: Date.UTC(2027, 6, 1),
+      runtimeBlocked: (id) => id === keep,
+    });
+
+  test('a read across an archived range neither throws nor repeats, and the cursor moves on; the archived milestone is not returned, nor is it when the Session is restored behind the cursor', () => {
+    const w = world();
+    w.session('old', OPERATOR, 'p1');
+    w.session('live', OPERATOR, 'p1');
+    const start = w.head();
+    w.turn('old', 1, 'completed');
+    w.turn('live', 1, 'completed');
+    expect(archive(w, 'live').moved.map((m) => m.conversationId)).toEqual([
+      'old',
+    ]);
+    // The archived Session's events are out of the table the feed reads.
+    const page = w.read(start)!;
+    expect(page.milestones.map((m) => m.sessionId)).toEqual(['live']);
+    expect(page.more).toBe(false);
+    expect(w.read(page.cursor)!.milestones).toEqual([]);
+    // Reopening restores the old events at their old positions, behind the
+    // cursor: only what is written after the restore is new.
+    w.turn('old', 2, 'failed');
+    const after = w.read(page.cursor)!;
+    expect(after.milestones.map((m) => [m.sessionId, m.kind])).toEqual([
+      ['old', 'turn.failed'],
+    ]);
+  });
+});
+
 describe('across a restart', () => {
   test('an old cursor continues from where it was after the store is opened again, with nothing lost and nothing repeated', async () => {
     const dir = makeTempDir('milestone-restart-');
@@ -428,16 +553,29 @@ describe('bounded work', () => {
     expect(reads).toBeLessThanOrEqual(10);
   });
 
-  test('the default bound is 2,000 events, and a read past the end of the record examines none', () => {
+  test('the default bound is 2,000 events: one read past 2,100 unrelated events examines 2,000, says there is more, and the pages after it reach the head with the milestone once', () => {
     expect(MILESTONE_EXAMINE_MAX).toBe(2_000);
     const w = world();
     w.session('s1', OPERATOR, 'p1');
     const start = w.head();
+    w.noise('s1', 2_100);
+    w.turn('s1', 1, 'completed');
     w.scans.length = 0;
-    expect(w.read(start)).toMatchObject({ milestones: [], more: false });
-    expect(w.scans).toEqual([
-      { after: expect.any(Number), examined: 0, last: expect.any(Number) },
-    ]);
+    const first = w.read(start)!;
+    expect(w.scans).toHaveLength(1);
+    expect(w.scans[0]!.examined).toBe(2_000);
+    expect(first).toMatchObject({ milestones: [], more: true });
+    expect(first.cursor.endsWith(`-${w.scans[0]!.after + 2_000}`)).toBe(true);
+    const rows: string[] = [];
+    let cursor = first.cursor;
+    for (let pages = 0; pages < 5; pages += 1) {
+      const page = w.read(cursor)!;
+      rows.push(...page.milestones.map((m) => m.kind));
+      cursor = page.cursor;
+      if (!page.more) break;
+    }
+    expect(rows).toEqual(['turn.finished']);
+    expect(w.read(cursor)).toMatchObject({ milestones: [], more: false });
   });
 
   test('both statements are index range seeks on the store’s own position, never a scan of the table', () => {
@@ -462,9 +600,12 @@ describe('bounded work', () => {
     w.read(start);
     const statements = prepare.mock.calls
       .map(([sql]) => String(sql))
-      .filter((sql) => /global_sequence/u.test(sql) && /INDEXED BY/u.test(sql));
+      .filter((sql) => /INDEXED BY/u.test(sql));
     prepare.mockRestore();
+    // The window, the rows, and a turn's end (its facts and the earlier-end
+    // lookup are one statement).
     expect(statements.length).toBeGreaterThanOrEqual(3);
+    const plans: string[] = [];
     for (const sql of statements) {
       const values = (sql.match(/\?/gu) ?? []).map(() => 1);
       const plan = database
@@ -473,9 +614,14 @@ describe('bounded work', () => {
         .map((row) => row.detail)
         .join(' | ');
       expect(plan).toMatch(
-        /USING (COVERING )?INDEX idx_events_global_sequence/u,
+        /USING (COVERING )?INDEX idx_events_(global_sequence|thread_turn_sequence)/u,
       );
       expect(plan).not.toMatch(/SCAN orchestration_events(?! USING)/u);
+      plans.push(plan);
     }
+    // The earlier-end lookup is a search by Session and turn, not a scan.
+    expect(plans.join(String.fromCharCode(10))).toMatch(
+      /SEARCH e USING (COVERING )?INDEX idx_events_thread_turn_sequence \(thread_id=\? AND turn_id=\? AND sequence<\?\)/u,
+    );
   });
 });

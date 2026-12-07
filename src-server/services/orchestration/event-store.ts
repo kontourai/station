@@ -12615,13 +12615,18 @@ export class EventStore {
    * an index-only range seek that stops after `examine` entries, and the
    * second a range seek bounded by the last of them, so no read reaches past
    * the window whatever the rest of the store holds. `last` is the position
-   * of the last event examined (`after` when there was none).
+   * of the last event examined (`after` when there was none). `head` is the
+   * store's high-water mark, read in the same read transaction as the window:
+   * when the window is not full, nothing the record holds lies between `last`
+   * and `head` but positions that no longer hold events (a deleted Session's
+   * tail), so a reader may move to `head`.
    */
   scanMilestoneEvents(
     after: number,
     examine: number,
   ): {
     last: number;
+    head: number;
     examined: number;
     events: Array<{
       globalSequence: number;
@@ -12638,61 +12643,81 @@ export class EventStore {
       );
     if (!Number.isSafeInteger(examine) || examine < 1 || examine > 10_000)
       throw new Error('A milestone read examines from 1 to 10000 events');
-    const window = this.readStatement(
-      `SELECT COUNT(*) AS examined, MAX(global_sequence) AS last FROM (
+    const own = !this.db.isTransaction;
+    if (own) this.db.exec('BEGIN');
+    try {
+      const head = this.headGlobalSequence();
+      const window = this.readStatement(
+        `SELECT COUNT(*) AS examined, MAX(global_sequence) AS last FROM (
          SELECT global_sequence FROM orchestration_events
            INDEXED BY idx_events_global_sequence
           WHERE global_sequence > ? ORDER BY global_sequence LIMIT ?)`,
-    ).get(after, examine) as { examined: number; last: number | null };
-    const examined = Number(window.examined);
-    if (examined === 0 || window.last === null)
-      return { last: after, examined: 0, events: [] };
-    const last = Number(window.last);
-    const rows = this.readStatement(
-      `SELECT global_sequence, thread_id, turn_id, provider, method, created_at, observed_at
+      ).get(after, examine) as { examined: number; last: number | null };
+      const examined = Number(window.examined);
+      if (examined === 0 || window.last === null)
+        return { last: after, head, examined: 0, events: [] };
+      const last = Number(window.last);
+      const rows = this.readStatement(
+        `SELECT global_sequence, thread_id, turn_id, provider, method, created_at, observed_at
          FROM orchestration_events INDEXED BY idx_events_global_sequence
         WHERE global_sequence > ? AND global_sequence <= ?
           AND method IN ('turn.completed', 'turn.aborted', 'runtime.error', 'request.opened')
         ORDER BY global_sequence`,
-    ).all(after, last) as Array<{
-      global_sequence: number;
-      thread_id: string;
-      turn_id: string | null;
-      provider: string;
-      method: string;
-      created_at: string;
-      observed_at: string | null;
-    }>;
-    return {
-      last,
-      examined,
-      events: rows.map((row) => ({
-        globalSequence: Number(row.global_sequence),
-        threadId: row.thread_id,
-        ...(row.turn_id ? { turnId: row.turn_id } : {}),
-        provider: row.provider,
-        method: row.method,
-        at: row.observed_at ?? row.created_at,
-      })),
-    };
+      ).all(after, last) as Array<{
+        global_sequence: number;
+        thread_id: string;
+        turn_id: string | null;
+        provider: string;
+        method: string;
+        created_at: string;
+        observed_at: string | null;
+      }>;
+      return {
+        last,
+        head,
+        examined,
+        events: rows.map((row) => ({
+          globalSequence: Number(row.global_sequence),
+          threadId: row.thread_id,
+          ...(row.turn_id ? { turnId: row.turn_id } : {}),
+          provider: row.provider,
+          method: row.method,
+          at: row.observed_at ?? row.created_at,
+        })),
+      };
+    } finally {
+      if (own) this.db.exec('COMMIT');
+    }
   }
 
   /**
-   * #5868: the two payload facts that tell how a turn's end ended, read for
-   * one event by its position (`idx_events_global_sequence`), and nothing
-   * else of its payload.
+   * #5868: what a milestone needs to know of one turn-ending event, read by
+   * its position (`idx_events_global_sequence`) and, for the earlier-end
+   * check, by the turn (`idx_events_thread_turn_sequence`): the two payload
+   * fields that tell how it ended, and whether the turn had an earlier
+   * terminal event (the server's own classification,
+   * `CANONICAL_TERMINAL_EVENT_SQL`). A turn's milestone is its first terminal
+   * event, so one that has an earlier one is not a milestone.
    */
-  readMilestoneEndFacts(globalSequence: number): {
+  readMilestoneTurnEnd(globalSequence: number): {
     finishReason?: string;
     retriable?: boolean;
+    earlierEnd: boolean;
   } {
     const row = this.readStatement(
-      `SELECT json_extract(payload, '$.finishReason') AS finish_reason,
-              json_extract(payload, '$.retriable') AS retriable
-         FROM orchestration_events INDEXED BY idx_events_global_sequence
-        WHERE global_sequence = ? AND json_valid(payload)`,
+      `SELECT json_extract(cur.payload, '$.finishReason') AS finish_reason,
+              json_extract(cur.payload, '$.retriable') AS retriable,
+              EXISTS (
+                SELECT 1 FROM orchestration_events e
+                  INDEXED BY idx_events_thread_turn_sequence
+                 WHERE e.thread_id = cur.thread_id AND e.turn_id = cur.turn_id
+                   AND e.sequence < cur.sequence
+                   AND ${CANONICAL_TERMINAL_EVENT_SQL}
+              ) AS earlier_end
+         FROM orchestration_events cur INDEXED BY idx_events_global_sequence
+        WHERE cur.global_sequence = ? AND json_valid(cur.payload)`,
     ).get(globalSequence) as
-      | { finish_reason: unknown; retriable: unknown }
+      | { finish_reason: unknown; retriable: unknown; earlier_end: unknown }
       | undefined;
     return {
       ...(typeof row?.finish_reason === 'string'
@@ -12701,6 +12726,7 @@ export class EventStore {
       ...(row?.retriable === 1 || row?.retriable === true
         ? { retriable: true }
         : {}),
+      earlierEnd: Number(row?.earlier_end) === 1,
     };
   }
 

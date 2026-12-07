@@ -2487,29 +2487,33 @@ each read at once and holds nothing between them.
 - `listMilestones(apiBase, { projectSlug, after?, limit? }, options?)` returns
   one `MilestonePage` (`{ milestones, cursor, more }`). Without `after` the
   page is empty and its `cursor` is where the record stands now. `more` says
-  the read stopped at its limit (1–100, default 50) or at the most events one
-  read examines, so asking again at once may find more.
+  the read stopped at its limit (1-100, default 50) or at the most events one
+  read examines, so asking again at once may find more. Each read has a 30 s
+  deadline unless `options.timeoutMs` says otherwise.
 - `followMilestones(apiBase, { projectSlug, after?, limit? }, { intervalMs, signal?, onRetry? })`
   is an async iterator over `listMilestones`. When a page comes back without
-  `more` it waits `intervalMs` (at least 1000; a smaller or non-positive value
-  is a `RangeError` at the call) and asks again from the cursor it was given;
-  after a page with `more` it asks again at once. It yields each page that
-  carries milestones. It throws when Station refuses and would refuse again:
-  any answer about who may read (`401`, `403`, and the `503`
-  `authentication_unavailable`), the preview being off (`404`), a Project not
-  found, a cursor Station did not give (`400`). It returns when `signal`
-  aborts. A read that fails in transit (the network, a timeout, `429`, any
-  other `5xx`) is tried again after the interval; `onRetry` reports it. There
-  is no stream.
+  `more` it waits `intervalMs` and asks again from the cursor it was given;
+  after a page with `more` it asks again at once. `intervalMs` must be an
+  integer from 1000 to 3,600,000, or the call throws a `RangeError`. Every read
+  has a 30 s deadline, also with a `signal`. It yields each page that carries
+  milestones, and returns when `signal` aborts.
 
-Both parse each page with `parseMilestonePage` from
+  It throws, and does not ask again, on: a read that exceeds its deadline
+  (`StationRequestTimeoutError`); a stale request scope
+  (`StationRequestAuthorityError`); any answer that says who may read (`401`,
+  `403`, and a `503` `authentication_unavailable`); any other `4xx` but `408`
+  and `429` (a Project not found, a cursor Station did not give); a `404` with
+  no code, which is a Station with no such route (the preview is off, it is
+  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); and a
+  successful answer that is not a page. It waits `intervalMs` and asks again,
+  telling `onRetry`, on: `408`, `429`, any `5xx`, and any failure to reach
+  Station (the network). Nothing is asked again without that pause.
+
+There is no stream. Both parse each page with `parseMilestonePage` from
 `@kontourai/station-contracts/milestone-feed`: a field that contract does not
 name is dropped, and a row that is not a milestone makes the page an error
-rather than a gap. A row is `{ kind, sessionId, conversationId?, at }`. A
-route refusal is a `StationHttpError` with its status and `code`, plus
-`previewId` and `settingsPath` for `feature_preview_disabled`. A `404` with no
-code is a Station that predates the feed and throws
-`MilestoneFeedUnsupportedError`.
+rather than a gap. A row is `{ kind, sessionId, at }`. A route refusal is a
+`StationHttpError` with its status and `code`.
 
 ### `useDelegateOrchestrationTaskMutation(apiBase?, options?)`
 

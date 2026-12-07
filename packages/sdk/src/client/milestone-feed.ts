@@ -7,34 +7,43 @@
  * client loop over it: it asks, pauses when it has reached the end of the
  * record, and asks again. Station holds nothing between the reads.
  *
- * The feed sits behind the `milestone-feed` Feature Preview. While it is off
- * the route answers `feature_preview_disabled` (a `StationHttpError` with
- * its `previewId`); a Station that predates the feed answers an uncoded 404,
- * reported as `MilestoneFeedUnsupportedError`.
+ * The feed sits behind the `milestone-feed` Feature Preview. While it is off,
+ * and on a hosted Station, there is no such route: the answer is Station's
+ * own unknown-path 404 with no code, reported as
+ * `MilestoneFeedUnsupportedError`.
  */
 
 import {
+  MILESTONE_FOLLOW_MAX_INTERVAL_MS,
   MILESTONE_FOLLOW_MIN_INTERVAL_MS,
+  MILESTONE_READ_DEADLINE_MS,
   type MilestonePage,
   parseMilestonePage,
 } from '@kontourai/station-contracts/milestone-feed';
 import { envelopeError, StationHttpError } from './api-error-message';
-import { type ClientRequestOptions, getJson } from './http';
-import { rethrowDeadline } from './request-deadline';
+import {
+  type ClientRequestOptions,
+  getJson,
+  StationRequestAuthorityError,
+} from './http';
+import {
+  rethrowDeadline,
+  StationRequestTimeoutError,
+} from './request-deadline';
 
 const MILESTONES_API = '/api/orchestration/milestones';
 
-/** The host does not serve the milestone feed (it predates it). */
+/** This Station has no milestone feed route: the preview is off, it is hosted, or it predates the feed. */
 export class MilestoneFeedUnsupportedError extends Error {
   constructor() {
     super(
-      'This Station does not serve the milestone feed. Update Station to use it.',
+      'This Station does not serve the milestone feed. Turn on the Milestone feed preview in Settings → Advanced → Feature previews, or update Station.',
     );
     this.name = 'MilestoneFeedUnsupportedError';
   }
 }
 
-/** An uncoded 404 is a host with no such route; every refusal of ours has a code. */
+/** An uncoded 404 is a Station with no such route; every refusal of ours has a code. */
 const isUnsupported = (error: unknown): boolean =>
   error instanceof StationHttpError &&
   error.status === 404 &&
@@ -54,7 +63,9 @@ export interface MilestoneQuery {
  * milestones after `after`, oldest first, answered at once. Without `after`
  * the page is empty and its `cursor` is where the record stands now. `more`
  * says the read stopped at its limit or at the most events one read examines,
- * so asking again at once may find more.
+ * so asking again at once may find more. A read that does not answer in
+ * 30 seconds fails with `StationRequestTimeoutError`, unless the caller gives
+ * `opts.timeoutMs`.
  */
 export async function listMilestones(
   apiBase: string,
@@ -67,7 +78,7 @@ export async function listMilestones(
   if (request.limit !== undefined) params.set('limit', String(request.limit));
   const response = await getJson(
     `${apiBase}${MILESTONES_API}/${encodeURIComponent(request.projectSlug)}${params.size ? `?${params}` : ''}`,
-    opts,
+    { ...opts, timeoutMs: opts?.timeoutMs ?? MILESTONE_READ_DEADLINE_MS },
   );
   let body: { success?: boolean; data?: unknown } | undefined;
   try {
@@ -98,17 +109,35 @@ const AUTHORITY_CODES = new Set([
   'person_credential_required',
 ]);
 
-/** Station refused, and would refuse the same request again. */
-const isRefusal = (error: unknown): boolean =>
-  error instanceof MilestoneFeedUnsupportedError ||
-  (error instanceof StationHttpError &&
-    ((error.code !== undefined && AUTHORITY_CODES.has(error.code)) ||
-      error.status === 401 ||
-      error.status === 403 ||
-      (error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 408 &&
-        error.status !== 429)));
+/**
+ * What a follower does with each error a read can end in. It ends (and the
+ * error is thrown) on everything that asking again would not change; it
+ * pauses and asks again on the rest. Nothing is asked again without the pause.
+ *
+ * | Error | Follower |
+ * | --- | --- |
+ * | the caller's signal aborted | returns |
+ * | `StationRequestTimeoutError` (the 30 s deadline) | ends |
+ * | `StationRequestAuthorityError` (a stale request scope) | ends |
+ * | `MilestoneFeedUnsupportedError` (a `404` with no code) | ends |
+ * | `StationHttpError` with an authority code | ends |
+ * | `StationHttpError` `4xx`, but `408` and `429` | ends |
+ * | `StationHttpError` below `400` (a success that is not a page) | ends |
+ * | `StationHttpError` `408`, `429`, `5xx` | pauses, asks again |
+ * | anything else (the network) | pauses, asks again |
+ */
+function endsFollow(error: unknown): boolean {
+  if (
+    error instanceof StationRequestTimeoutError ||
+    error instanceof StationRequestAuthorityError ||
+    error instanceof MilestoneFeedUnsupportedError
+  )
+    return true;
+  if (!(error instanceof StationHttpError)) return false;
+  if (error.code !== undefined && AUTHORITY_CODES.has(error.code)) return true;
+  if (error.status < 400) return true;
+  return error.status < 500 && error.status !== 408 && error.status !== 429;
+}
 
 const pause = (ms: number, signal: AbortSignal | undefined) =>
   new Promise<void>((resolve) => {
@@ -122,50 +151,62 @@ const pause = (ms: number, signal: AbortSignal | undefined) =>
     signal?.addEventListener('abort', done, { once: true });
   });
 
-export interface MilestoneFollowOptions extends ClientRequestOptions {
+export interface MilestoneFollowOptions
+  extends Omit<ClientRequestOptions, 'timeoutMs'> {
   /**
    * How long to wait before asking again after a read that reached the end of
-   * the record, in milliseconds: at least 1000. Required: Station does not
-   * hold a request open, so how often to ask is the caller's choice.
+   * the record, or failed in a way worth another try, in milliseconds: an
+   * integer from 1000 to 3,600,000. Required: Station does not hold a request
+   * open, so how often to ask is the caller's choice.
    */
   intervalMs: number;
-  /** Called when a read failed in transit and will be tried again. */
+  /** Called when a read failed in a way that will be tried again. */
   onRetry?(error: unknown): void;
+  /**
+   * How long one read may take before the follower ends with
+   * `StationRequestTimeoutError`: an integer from 1000 to 300,000, 30,000 by
+   * default.
+   */
+  readTimeoutMs?: number;
 }
 
 /**
  * Follow the feed: read, and when a page comes back without `more`, wait
  * `intervalMs` and read again from the cursor it returned. A page with more
  * is followed by the next read at once. It is a loop of `listMilestones`, not
- * a stream, and Station holds nothing between its reads.
+ * a stream, and Station holds nothing between its reads. Every read has a
+ * 30 s deadline, also with a `signal`.
  *
- * It yields each page that carries milestones, oldest first, and ends in one
- * of two ways:
+ * It yields each page that carries milestones, oldest first, and ends by
+ * returning when `opts.signal` aborts, or by throwing the error of a read
+ * that asking again would not change (see `endsFollow` for each error).
  *
- * - it throws when Station refuses and would refuse again: any answer about
- *   who may read (401, 403, a 503 `authentication_unavailable`), the preview
- *   being off (404), a Project that is not found, a cursor Station did not
- *   give (400), or a host that predates the feed;
- * - it returns when `opts.signal` aborts.
- *
- * A read that fails in transit (the network, a timeout, `429`, any other
- * `5xx`) is tried again after the interval.
- *
- * It throws a `RangeError`, at the call, for an `intervalMs` that is not a
- * number of at least 1000.
+ * It throws a `RangeError`, at the call, for an `intervalMs` that is not an
+ * integer from 1000 to 3,600,000 (a timer longer than that does not wait as
+ * long as it says).
  */
 export function followMilestones(
   apiBase: string,
   request: MilestoneQuery,
   opts: MilestoneFollowOptions,
 ): AsyncGenerator<MilestonePage, void, void> {
-  const { intervalMs } = opts;
+  const { intervalMs, readTimeoutMs } = opts;
   if (
-    !Number.isFinite(intervalMs) ||
-    intervalMs < MILESTONE_FOLLOW_MIN_INTERVAL_MS
+    readTimeoutMs !== undefined &&
+    (!Number.isInteger(readTimeoutMs) ||
+      readTimeoutMs < 1_000 ||
+      readTimeoutMs > 300_000)
   )
     throw new RangeError(
-      `followMilestones needs intervalMs of at least ${MILESTONE_FOLLOW_MIN_INTERVAL_MS}, because Station answers each read at once and holds nothing open.`,
+      'followMilestones needs readTimeoutMs to be a whole number from 1000 to 300000.',
+    );
+  if (
+    !Number.isInteger(intervalMs) ||
+    intervalMs < MILESTONE_FOLLOW_MIN_INTERVAL_MS ||
+    intervalMs > MILESTONE_FOLLOW_MAX_INTERVAL_MS
+  )
+    throw new RangeError(
+      `followMilestones needs intervalMs to be a whole number from ${MILESTONE_FOLLOW_MIN_INTERVAL_MS} to ${MILESTONE_FOLLOW_MAX_INTERVAL_MS}, because Station answers each read at once and holds nothing open.`,
     );
   return follow(apiBase, request, opts);
 }
@@ -175,7 +216,7 @@ async function* follow(
   request: MilestoneQuery,
   opts: MilestoneFollowOptions,
 ): AsyncGenerator<MilestonePage, void, void> {
-  const { intervalMs, onRetry, ...requestOptions } = opts;
+  const { intervalMs, onRetry, readTimeoutMs, ...requestOptions } = opts;
   const { signal } = requestOptions;
   let after = request.after;
   while (!signal?.aborted) {
@@ -184,11 +225,14 @@ async function* follow(
       page = await listMilestones(
         apiBase,
         { ...request, ...(after !== undefined ? { after } : {}) },
-        requestOptions,
+        {
+          ...requestOptions,
+          timeoutMs: readTimeoutMs ?? MILESTONE_READ_DEADLINE_MS,
+        },
       );
     } catch (error) {
       if (signal?.aborted) return;
-      if (isRefusal(error)) throw error;
+      if (endsFollow(error)) throw error;
       onRetry?.(error);
       await pause(intervalMs, signal);
       continue;

@@ -8,18 +8,21 @@
  * `GET /api/orchestration/milestones/:projectSlug?after=&limit=`
  *
  * **Admission** is first and synchronous, before the query is read and before
- * the Project is looked up: the Feature Preview is on, the Station is
- * self-hosted, the request is a person's own (no Station Control caller),
- * the person it resolves to is the Station's operator, and the request has
- * the owner's standing as the pairing records stand now. Anyone else is
- * `403` `insufficient_scope`, the same body whatever the Project or cursor
- * asked for, so the refusal says nothing about either.
+ * the Project is looked up: the Feature Preview is on, the request is a
+ * person's own (no Station Control caller), the person it resolves to is the
+ * Station's operator, and the request has the owner's standing as the pairing
+ * records stand now. Anyone else is `403` `insufficient_scope`, the same body
+ * whatever the Project or cursor asked for, so the refusal says nothing about
+ * either.
  *
- * Every response of this route, refusals included, is `Cache-Control:
- * no-store`.
+ * Every response this handler produces, refusals included, is
+ * `Cache-Control: no-store`. A refusal made before the handler (the
+ * Station's own sign-in answer, the Station Control guard) is the Station's.
  *
- * With the preview off, or on a hosted Station, the route answers the typed
- * preview 404 before reading the caller, the Project or the query.
+ * With the preview off the handler passes the request on without reading the
+ * caller, the Project or the query, so Station answers it as it answers any
+ * unknown path under the prefix: same status, body and headers, no
+ * `no-store`. A hosted Station does not mount the route at all.
  */
 import {
   MILESTONE_PAGE_DEFAULT_LIMIT,
@@ -28,25 +31,15 @@ import {
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { type Context, Hono } from 'hono';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   type MilestoneFeedReads,
   readMilestonePage,
 } from '../../services/orchestration/milestone-feed.js';
-import type { SessionReadScope } from '../../services/orchestration/orchestration-service.js';
-
-/** The Feature Preview that gates reading the feed. */
-const MILESTONE_FEED_PREVIEW = {
-  id: 'milestone-feed',
-  label: 'Milestone feed',
-} as const;
 
 interface MilestoneFeedRouteDeps {
   preview: {
     select<T>(branches: { enabled: () => T; disabled: () => T }): T;
   };
-  /** A hosted Station: the feed does not run there. */
-  hosted?: boolean;
   /** The Station operator's principal id: the only person the feed admits. */
   operatorId: string;
   /** The person the request resolves to, resolved once, as every route does. */
@@ -56,14 +49,10 @@ interface MilestoneFeedRouteDeps {
    * records stand now. Synchronous, and read on every call.
    */
   operatorStanding(request: Request): boolean;
-  /** What the existing conversation read check is asked with, for a request. */
-  readAuthority(principal: PrincipalRef, request: Request): SessionReadScope;
-  /** The existing read check on a whole conversation. */
-  canReadConversation(
-    conversationId: string,
-    authority: SessionReadScope,
-  ): boolean;
-  /** `ProjectConfig.id` for a slug; `undefined` when there is none. */
+  /**
+   * `ProjectConfig.id` for a slug, by a plain lookup of the Project's own
+   * record (no host scope, no lineage); `undefined` when there is none.
+   */
   projectIdForSlug(slug: string): string | undefined;
   /** What the read looks at; see `MilestoneFeedReads`. */
   reads: Pick<
@@ -72,21 +61,14 @@ interface MilestoneFeedRouteDeps {
   >;
 }
 
-const disabled = (c: Context) =>
-  c.json(
-    new FeaturePreviewDisabledError(
-      MILESTONE_FEED_PREVIEW.id,
-      MILESTONE_FEED_PREVIEW.label,
-    ).refusal,
-    404,
-  );
+const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 /** Everyone who is not the operator, in one body, whatever they asked for. */
 const refused = (c: Context) =>
-  c.json({ error: { code: 'insufficient_scope' } }, 403);
+  c.json({ error: { code: 'insufficient_scope' } }, 403, NO_STORE);
 
 const invalid = (c: Context, code: string, error: string) =>
-  c.json({ success: false, code, error }, 400);
+  c.json({ success: false, code, error }, 400, NO_STORE);
 
 /** A whole number from 1 to the page maximum; absent means the default. */
 function limitOf(value: string | undefined): number | undefined {
@@ -99,11 +81,6 @@ function limitOf(value: string | undefined): number | undefined {
 /** The leaf, for `station milestones` and the SDK. */
 export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedRouteDeps) {
   const app = new Hono();
-
-  app.use('*', async (c, next) => {
-    await next();
-    c.res.headers.set('Cache-Control', 'no-store');
-  });
 
   /** Everything that decides, with nothing yet read from the request. */
   const admitted = (c: Context): PrincipalRef | undefined => {
@@ -122,13 +99,12 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedRouteDeps) {
     }
   };
 
-  app.get('/:projectSlug', (c) => {
-    if (deps.hosted) return disabled(c);
-    return deps.preview.select<Response>({
-      disabled: () => disabled(c),
+  app.get('/:projectSlug', (c, next) =>
+    deps.preview.select<Response | Promise<void>>({
+      // Off: not this handler's. Station answers as for an unknown path.
+      disabled: () => next(),
       enabled: () => {
-        const principal = admitted(c);
-        if (!principal) return refused(c);
+        if (!admitted(c)) return refused(c);
 
         const slug = c.req.param('projectSlug');
         let projectId: string | undefined;
@@ -146,6 +122,7 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedRouteDeps) {
               error: 'Project not found',
             },
             404,
+            NO_STORE,
           );
 
         const known = new Set(['after', 'limit']);
@@ -164,17 +141,11 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedRouteDeps) {
             `limit must be a whole number from 1 to ${MILESTONE_PAGE_MAX_LIMIT}.`,
           );
         const afters = c.req.queries('after') ?? [];
-        const authority = deps.readAuthority(principal, c.req.raw);
         const page =
           afters.length > 1
             ? undefined
             : readMilestonePage(
-                {
-                  ...deps.reads,
-                  operatorId: deps.operatorId,
-                  readsConversation: (conversationId) =>
-                    deps.canReadConversation(conversationId, authority),
-                },
+                { ...deps.reads, operatorId: deps.operatorId },
                 {
                   projectId,
                   limit,
@@ -187,9 +158,9 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedRouteDeps) {
             'invalid_cursor',
             'after is not a cursor this Station gave. Read without after to start from now.',
           );
-        return c.json({ success: true, data: page });
+        return c.json({ success: true, data: page }, 200, NO_STORE);
       },
-    });
-  });
+    }),
+  );
   return app;
 }

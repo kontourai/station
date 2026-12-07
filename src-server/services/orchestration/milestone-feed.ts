@@ -16,21 +16,47 @@
  *
  * The turn kinds are the server's own terminal classification
  * (`canonicalTerminalOutcome`) read the way the Session digest reads it
- * (`digestTurnOutcome`), so a milestone and a digest cannot disagree. Pull
- * request feedback belongs to a conversation, not to one stored Session
- * event, so it is not a milestone.
+ * (`digestTurnOutcome`). Pull request feedback belongs to a conversation, not
+ * to one stored Session event, so it is not a milestone.
+ *
+ * **One row per turn.** A turn's row is its first terminal event, in the
+ * order the store holds them. A Stop writes `turn.aborted` at once, and the
+ * engine may later write `turn.completed` with `finishReason: cancelled` for
+ * the same turn. The digest selects the last terminal event
+ * (`readTurnDigestFacts`), which can change after a reader has been given a
+ * row; the first cannot, so a turn is one row however the writes fall across
+ * a reader's requests. Whether a terminal event has an earlier one is one
+ * indexed lookup (`readMilestoneTurnEnd`).
+ *
+ * **A row names a Session and a time**, never a conversation: reading the
+ * conversation's lineage is unbounded work and is not this read's to do.
+ * A Session is in a Project when its own start record says so
+ * (`projectIdOf`).
  *
  * **Bounded work.** A read examines at most `MILESTONE_EXAMINE_MAX` events
  * after its cursor, through the index on the store's own position
  * (`scanMilestoneEvents`), and returns the position of the last event it
  * examined. 2,000 is a few busy turns' worth of events: one read is a handful
  * of milliseconds, and a follower that fell behind catches up in a few more
- * reads, each answered at once.
+ * reads, each answered at once. Past the window the read does, for each
+ * Session of the operator that has a candidate event in it, the owner and
+ * Project lookups, and for each turn's end one more indexed lookup.
  *
  * **Cursor.** The store's position of the last event examined, with a tag of
  * the store's identity so a position from another store, or one from before a
  * restore, is refused rather than followed. A cursor the store cannot have
  * produced (not one of ours, a position past its head) is `invalid_cursor`.
+ * When the window is not full and no row was cut by the limit, the cursor is
+ * the store's head, read in the window's own snapshot: positions that no
+ * longer hold events (a deleted Session's tail) are passed, and `more` is
+ * false, so a follower pauses.
+ *
+ * **Archived events.** The read covers the events in the live table.
+ * Retention moves a conversation's events out of it only after the whole
+ * conversation has been idle for the retention period (at least one day); a
+ * milestone in a Session archived before it is read is not returned, and one
+ * restored later sits at its old position behind the cursor and is not
+ * returned either.
  */
 import { createHash } from 'node:crypto';
 import type {
@@ -56,17 +82,14 @@ export interface MilestoneFeedReads {
   eventStore: Pick<
     EventStore,
     | 'scanMilestoneEvents'
-    | 'readMilestoneEndFacts'
+    | 'readMilestoneTurnEnd'
     | 'headGlobalSequence'
     | 'eventStreamEpoch'
-    | 'conversationForSession'
   >;
   /** The person recorded as owning a Session, if one is. */
   sessionOwnerId(sessionId: string): string | undefined;
   /** The `ProjectConfig.id` a Session is in, if it is in one. */
   projectIdOf(sessionId: string): string | undefined;
-  /** The existing read check on a whole conversation, for this reader. */
-  readsConversation(conversationId: string): boolean;
   /** The one person whose Sessions are read. */
   operatorId: string;
   /** Overrides {@link MILESTONE_EXAMINE_MAX}, for a test of the bound. */
@@ -120,10 +143,8 @@ export function readMilestonePage(
   const after = positionOf(reads, query.after);
   if (after === undefined) return undefined;
 
-  const scan = eventStore.scanMilestoneEvents(
-    after,
-    reads.examineMax ?? MILESTONE_EXAMINE_MAX,
-  );
+  const examineMax = reads.examineMax ?? MILESTONE_EXAMINE_MAX;
+  const scan = eventStore.scanMilestoneEvents(after, examineMax);
   // Decided once per Session in this read.
   const owners = new Map<string, boolean>();
   const isOperators = (sessionId: string) => {
@@ -143,32 +164,28 @@ export function readMilestonePage(
 
   const milestones: Milestone[] = [];
   let position = scan.last;
+  let cutByLimit = false;
   for (const event of scan.events) {
     if (!isOperators(event.threadId)) continue;
     if (projectOf(event.threadId) !== query.projectId) continue;
     const kind = kindOf(reads, event);
     if (!kind) continue;
-    const conversationId = eventStore.conversationForSession(
-      event.threadId,
-    )?.conversationId;
-    milestones.push({
-      kind,
-      sessionId: event.threadId,
-      ...(conversationId && reads.readsConversation(conversationId)
-        ? { conversationId }
-        : {}),
-      at: event.at,
-    });
+    milestones.push({ kind, sessionId: event.threadId, at: event.at });
     if (milestones.length === query.limit) {
       // Stopped here: what was examined after this row is read again.
       position = event.globalSequence;
+      cutByLimit = true;
       break;
     }
   }
+  // A window that is not full reached the end of the record: everything past
+  // `last` up to the head is a position that holds no event.
+  if (!cutByLimit && scan.examined < examineMax)
+    position = Math.max(position, scan.head);
   return {
     milestones,
     cursor: cursorAt(reads, position),
-    more: position < eventStore.headGlobalSequence(),
+    more: position < scan.head,
   };
 }
 
@@ -183,8 +200,9 @@ function kindOf(
 ): MilestoneKind | undefined {
   if (event.method === 'request.opened') return 'person.needed';
   if (!event.turnId) return undefined;
-  const facts = reads.eventStore.readMilestoneEndFacts(event.globalSequence);
+  const facts = reads.eventStore.readMilestoneTurnEnd(event.globalSequence);
   if (
+    facts.earlierEnd ||
     !canonicalTerminalOutcome({
       method: event.method,
       turnId: event.turnId,

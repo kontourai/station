@@ -23,18 +23,9 @@ import { describeCliError } from '../cli.js';
  * and ends with a short line and a nonzero exit when Station refuses.
  */
 
-const PREVIEW_OFF = {
-  success: false,
-  code: 'feature_preview_disabled',
-  error: 'Enable Milestone feed in Settings → Advanced → Feature previews.',
-  previewId: 'milestone-feed',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-};
-
 const milestone = (fields: Record<string, unknown> = {}) => ({
   kind: 'turn.finished',
   sessionId: 'session-1',
-  conversationId: 'conversation-1',
   at: '2027-01-15T08:00:00.000Z',
   ...fields,
 });
@@ -121,7 +112,6 @@ describe('station milestones', () => {
           milestone({
             kind: 'person.needed',
             sessionId: 'session-2',
-            conversationId: undefined,
             at: '2027-01-15T08:00:00.500Z',
           }),
         ],
@@ -162,6 +152,7 @@ describe('station milestones', () => {
             outputText: 'and its answer',
             turnId: 'turn:abc',
             projectId: 'project-1',
+            conversationId: 'conversation-1',
           }),
         ],
         'cursor-2',
@@ -173,7 +164,6 @@ describe('station milestones', () => {
         {
           kind: 'turn.finished',
           sessionId: 'session-1',
-          conversationId: 'conversation-1',
           at: '2027-01-15T08:00:00.000Z',
         },
       ],
@@ -204,35 +194,34 @@ describe('station milestones', () => {
     expect(requests).toEqual([]);
   });
 
-  test.each(['0', '0.5', '-1', 'soon', '1s'])(
+  test.each(['0', '0.5', '-1', 'soon', '1s', '3601', '1.0001', '99999999'])(
     '--interval=%s is refused before anything is asked',
     async (interval) => {
       await expect(
         run(['--project=a', '--follow', `--interval=${interval}`]),
-      ).rejects.toThrow(/--interval is a number of seconds, at least 1\./u);
+      ).rejects.toThrow(
+        /--interval is a number of seconds from 1 to 3600\./u,
+      );
       expect(requests).toEqual([]);
     },
   );
 
-  test('with the preview off the command fails and names the preview and where to turn it on', async () => {
-    replies = [{ status: 404, body: PREVIEW_OFF }];
+  test('with the preview off, or on a hosted Station, there is no such route: one plain line, one page or following', async () => {
+    // Station's own unknown-path answer: a 404 with no code.
+    replies = [{ status: 404, body: 'Not Found' }];
     for (const args of [[], ['--follow']]) {
       const error = await run(['--project=a', ...args]).catch(
         (caught) => caught,
       );
       expect(error).toBeInstanceOf(Error);
-      expect(describeCliError(error)).toMatch(
-        /Enable Milestone feed in Settings → Advanced → Feature previews/,
-      );
+      const line = describeCliError(error);
+      expect(line).toMatch(/does not serve the milestone feed/);
+      expect(line).toMatch(/Milestone feed preview/);
+      expect(line.split(String.fromCharCode(10))).toHaveLength(1);
     }
     expect(printed()).toEqual([]);
-  });
-
-  test('a Station that predates the feed is reported as too old, not as an empty feed', async () => {
-    const error = await run(['--project=a']).catch((caught) => caught);
-    expect(describeCliError(error)).toMatch(
-      /does not serve the milestone feed\. Update Station/,
-    );
+    // The follower asked once and did not ask again.
+    expect(requests).toHaveLength(2);
   });
 
   test('--follow asks again after the interval, prints each milestone once as it is found, and ends on Ctrl-C with exit 130', async () => {
@@ -280,7 +269,6 @@ describe('station milestones', () => {
     [401, 'authentication_required'],
     [403, 'insufficient_scope'],
     [503, 'authentication_unavailable'],
-    [404, 'feature_preview_disabled'],
   ] as const)(
     '--follow ends with the refusal, and does not ask again, on %s `%s`',
     async (status, code) => {
@@ -288,7 +276,7 @@ describe('station milestones', () => {
         page([milestone()], 'cursor-1', true),
         {
           status,
-          body: status === 404 ? PREVIEW_OFF : { error: { code } },
+          body: { error: { code } },
         },
       ];
       // The command fails, which is how the CLI exits non-zero, with one line.

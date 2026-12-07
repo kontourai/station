@@ -17,6 +17,10 @@
  *   it, or an engine cancelled it.
  * - `turn.failed`: an engine error ended the turn.
  * - `person.needed`: the Session opened an approval or a question.
+ *
+ * A turn is one row: its first terminal event, however the engine's later
+ * writes for the same turn (a Stop is followed by the engine's own
+ * cancelled completion) fall across reads.
  */
 export const MILESTONE_KINDS = [
   'turn.finished',
@@ -30,12 +34,6 @@ export interface Milestone {
   kind: MilestoneKind;
   /** The Session (one engine run of a chat) the moment happened in. */
   sessionId: string;
-  /**
-   * The conversation the Session belongs to. Present only when the reader may
-   * read that whole conversation when the page is read; a row without it is
-   * still a row.
-   */
-  conversationId?: string;
   /** When Station recorded the moment, as an ISO 8601 time. */
   at: string;
 }
@@ -67,6 +65,10 @@ export const MILESTONE_PAGE_DEFAULT_LIMIT = 50;
  * agrees to, so no follower spins.
  */
 export const MILESTONE_FOLLOW_MIN_INTERVAL_MS = 1_000;
+/** The longest pause: an hour, well inside what a timer can hold. */
+export const MILESTONE_FOLLOW_MAX_INTERVAL_MS = 3_600_000;
+/** How long one read may take before the client gives up on it. */
+export const MILESTONE_READ_DEADLINE_MS = 30_000;
 
 /** Control characters, built by code point so no invisible byte is typed. */
 const CONTROL_CHARACTER = new RegExp(
@@ -106,13 +108,7 @@ export function parseMilestone(value: unknown): Milestone | undefined {
       ? raw.at
       : undefined;
   if (!kind || !sessionId || !at) return undefined;
-  const conversationId = milestoneId(raw.conversationId);
-  return {
-    kind,
-    sessionId,
-    ...(conversationId ? { conversationId } : {}),
-    at,
-  };
+  return { kind, sessionId, at };
 }
 
 /**

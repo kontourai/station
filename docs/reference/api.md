@@ -7506,11 +7506,13 @@ long poll, no buffer, no slot, no timer). A follower is a client that asks
 again after a pause.
 
 It has one reader, the Station's operator. No agent reads it: there is no
-Station Control tool for it and no stream. It is not offered on a hosted
-Station.
+Station Control tool for it and no stream. A hosted Station does not mount
+the route at all.
 
-**What a row is.** One stored Session event of a Session the operator owns, in
-the Project named in the path:
+**What a row is.** One stored Session event of a Session the operator owns,
+in the Project named in the path. A Session is in a Project when its own start
+record names that Project (the `localProjectId` the start stamped); no
+lineage or host-scope work is done to decide it.
 
 | Kind | The stored event |
 | --- | --- |
@@ -7519,13 +7521,19 @@ the Project named in the path:
 | `turn.failed` | `runtime.error` on a turn (an error the engine will retry is not one) |
 | `person.needed` | `request.opened`: an approval or a question opened |
 
-A row is `{kind, sessionId, conversationId?, at}`. `at` is when Station
-recorded the event. `conversationId` is there only when the operator may read
-the whole of that conversation when the page is read; a row may come without
-it, and is still a row. A row carries no message text, title, name, turn id or
-request id. Rows are never dropped and nothing is counted. Pull request
-feedback is not in the feed: it belongs to a conversation, not to one stored
-Session event.
+A row is `{kind, sessionId, at}`. `at` is when Station recorded the event. A
+row names no conversation, and carries no message text, title, name, turn id
+or request id; look the Session up with the reads you already have. Rows are
+never dropped and nothing is counted. Pull request feedback is not in the
+feed: it belongs to a conversation, not to one stored Session event.
+
+**One row per turn.** A turn's row is its first terminal event, in the order
+Station stored them. A Stop writes `turn.aborted` at once and the engine may
+later write `turn.completed` with `finishReason: cancelled` for the same turn;
+only the first is a row, however the two writes fall across your reads. (The
+Session digest reads the last terminal event, which can change after you read;
+the feed's rule cannot.) An earlier error the engine will retry is not a
+terminal event.
 
 **One reader.** The first thing the route does, before it reads the query or
 looks up the Project, is admit the request. It must be a person's own request
@@ -7544,28 +7552,46 @@ it the page is empty and its `cursor` is the head of the record: read from
 now. A cursor is a place in this Station's event record, tagged with the
 record's identity. One that this Station did not give (not a cursor, a place
 past the head, one from another record or from before a restore) is `400`
-`invalid_cursor`. `limit` is 1–100 (default 50). Any other query parameter is
+`invalid_cursor`. `limit` is 1-100 (default 50). Any other query parameter is
 `400` `milestone_query_unknown`.
 
 One request examines at most 2,000 events after its cursor, through the index
 on the record's own position (`idx_events_global_sequence`, a range seek), so
-no request scans the whole record. The page's `cursor` is the place of the
-last event examined (or, when `limit` stopped it, of the last row returned),
-and `more` is `true` while the record has events past it: ask again at once.
-`more: false` means the page reached the end, so a follower pauses before it
-asks again.
+no request scans the whole record. Besides that window it reads, for each
+Session of the operator in the window, the Session's owner and Project, and for
+each turn's end one more indexed lookup (its facts, and whether an earlier
+terminal event of the turn exists). When the window reaches the end of the
+record, the page's `cursor` is the record's high-water mark read in the same
+snapshot, and `more` is `false`: positions that no longer hold events (a
+deleted Session's tail) are passed, so a follower pauses instead of asking
+again at once. When the window stops at its bound, the `cursor` is the last
+event examined; when `limit` stops it, the last row returned. `more` is `true`
+while the record has events past the returned cursor: ask again at once.
 
-**Every answer** of this route, refusals included, is `Cache-Control:
-no-store`. Other refusals are `404` `project_not_found` and `400`
-`milestone_limit_out_of_range`. The leaf inherits `orchestration:read`.
+**Archived events.** The feed covers the events still in the live record.
+Station's retention moves a conversation's events to an archive only when the
+whole conversation has had no activity for the retention period
+(`STATION_CONVERSATION_RETENTION_DAYS`, 30 days by default, never less than
+one day). A milestone whose Session was archived before you read it is not
+returned. When a Session is reopened its events are restored at their
+original positions, behind any cursor already past them, so they are not
+returned either; what is written after the restore is. Reading across an
+archived range neither fails nor repeats, and the cursor moves on.
 
-While the `milestone-feed` Feature Preview is off, and always on a hosted
-Station, the route answers `404` `feature_preview_disabled` with `previewId`
-and `settingsPath`, before it reads the caller, the Project or the query.
-Nothing else changes with the preview off or on: no route, tool list, stream
-or stored byte differs from a Station without the feed. The handshake
-advertises no capability flag for it: every refusal of this route carries a
-`code`, so a client reads a `404` with none as a Station that predates it.
+**Headers.** Every response the route's handler produces carries
+`Cache-Control: no-store`. A refusal produced before the handler (the
+Station's own sign-in answer, or the Station Control guard's answer to an
+agent's request) is the Station's, unchanged.
+
+While the `milestone-feed` Feature Preview is off the route answers exactly as
+Station answers any unknown path under `/api/orchestration/milestones`: the
+same status, body and headers, with no `no-store`, no typed preview answer and
+no mention of the feature. The feature's own entry in the Feature previews
+catalog (`GET /api/feature-previews`) is the one thing a Station with the feed
+adds that one without it does not. The handshake advertises no capability
+flag for it. Refusals of the route's own carry a `code`, so a client reads a
+`404` with none as a Station that has no such route: preview off, hosted, or
+a Station that predates it.
 
 ### Station Control Work Claims
 
