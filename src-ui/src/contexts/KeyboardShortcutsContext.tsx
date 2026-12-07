@@ -390,15 +390,16 @@ export function shouldIgnoreShortcut(
   const target = event.target;
   const targetElement = target instanceof Element ? target : null;
   const ownerDocument = targetElement?.ownerDocument ?? document;
+  const desktopQuit = shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
+  if (desktopQuit && event.isComposing) return true;
   if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
-  if (shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id)
-    return event.isComposing;
   if (
+    !desktopQuit &&
     targetElement?.closest('[data-live-surface-keyboard]') &&
     shortcut.id !== 'browser.screenshot'
   )
     return true;
-  if (isModalDialogOpen(ownerDocument)) return true;
+  if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
   const hasCommandModifier = shortcut.modifiers.some((m) => m !== 'shift');
   const isSpace = normalizeShortcutKey(shortcut.key) === 'space';
   if (
