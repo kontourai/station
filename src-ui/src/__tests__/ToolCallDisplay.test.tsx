@@ -49,6 +49,7 @@ describe('tool server attribution', () => {
       render(
         <ToolCallDisplay
           toolCall={{
+            type: 'tool-invocation',
             toolCallId: 'mcp-call',
             toolName,
             server,
