@@ -21,10 +21,18 @@ afterEach(() => {
 
 function render(
   retryable: boolean,
-  options: { tasks?: never[]; heldSince?: number } = {},
+  options: {
+    tasks?: never[];
+    heldSince?: number;
+    phase?: ListRefresh['phase'];
+  } = {},
 ) {
   const run = vi.fn();
-  const refresh = { run, phase: 'idle', recovering: false } as ListRefresh;
+  const refresh = {
+    run,
+    phase: options.phase ?? 'idle',
+    recovering: false,
+  } as ListRefresh;
   renderWithIsolatedConnections(
     <QueryClientProvider client={new QueryClient()}>
       <MobileInboxPanel
@@ -93,6 +101,14 @@ describe('the phone inbox asks again only when that can help', () => {
     expect(document.querySelector('.held-read-note')?.textContent).toBe(
       'Offline',
     );
+  });
+
+  it('a refresh that failed is said once, in the list: the toolbar status stays empty', () => {
+    render(true, { phase: 'failed' });
+    const status = document.querySelector('.list-refresh__status');
+    expect(status).not.toBeNull();
+    expect(status?.textContent).toBe('');
+    expect(document.querySelector('.list-refresh__pill')).toBeNull();
   });
 
   it('offline with rows held says Offline with the time they are from', () => {

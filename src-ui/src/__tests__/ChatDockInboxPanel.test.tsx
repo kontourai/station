@@ -1135,6 +1135,22 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       expect(onRefresh).toHaveBeenCalledExactlyOnceWith(true);
     });
 
+    it('a refresh that failed is said once, in the list: the toolbar status stays empty', () => {
+      renderPanel({
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+          refresh: { phase: 'failed', recovering: false, run: vi.fn() },
+        },
+      });
+      const status = document.querySelector('.list-refresh__status');
+      expect(status).not.toBeNull();
+      expect(status?.textContent).toBe('');
+      expect(document.querySelector('.list-refresh__pill')).toBeNull();
+    });
+
     it('a failed read that is already re-reading offers no second Retry', () => {
       const onRefresh = vi.fn();
       renderPanel({

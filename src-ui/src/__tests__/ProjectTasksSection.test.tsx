@@ -518,10 +518,17 @@ describe('ProjectTasksSection', () => {
     });
     // The header's status never says a failure: the list's held note does,
     // from the read's own error (the refetch here is a double).
+    // Wait until the refresh has finished (and failed), not merely started: a
+    // pill that read "Couldn’t refresh" would appear here.
     await waitFor(() =>
-      expect(document.querySelector('.list-refresh__pill')).toBeNull(),
+      expect(
+        document.querySelector('.list-refresh__pill')?.textContent ?? '',
+      ).not.toBe('Refreshing tasks…'),
     );
-    expect(screen.queryByText('Couldn’t refresh')).toBeNull();
+    expect(document.querySelector('.list-refresh__pill')).toBeNull();
+    expect(
+      screen.queryByText(/couldn.t refresh|waiting for connection/i),
+    ).toBeNull();
     expect(screen.getByRole('link', { name: /^Existing task/ })).toBe(row);
     expect(dispatchTask).not.toHaveBeenCalled();
   });
