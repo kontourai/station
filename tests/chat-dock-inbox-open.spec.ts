@@ -483,20 +483,75 @@ test('an inbox row for a stored conversation with no open chat opens its transcr
   await storeConversation(page);
   await mockStoredTurnDirectory(page);
 
-  await page.goto('/?dock=open&maximize=true');
+  await page.goto('/?dock=open');
   // With no chat open, the phone dock opens on its Inbox.
   const inbox = page.getByRole('region', { name: 'Chats', exact: true });
-  await expect(inbox).toBeVisible();
+  const dock = page.locator('#chat-dock');
+  const header = dock.getByTestId('chat-dock-mobile-header');
+  const fullScreen = header.getByRole('button', { name: 'Full screen chat' });
+  const restore = header.getByRole('button', { name: 'Restore chat size' });
+  const home = page.getByRole('main', { includeHidden: true });
+  await expect(inbox).toBeVisible({ timeout: 15_000 });
+  await expect(home).toBeVisible();
+  await fullScreen.click();
+  await expect(restore).toBeVisible();
+  await expect(home).toBeHidden();
   // The Station's session row; no chat for it is open in this browser.
   await inbox
-    .getByRole('button', { name: /^Station session.*default/ })
+    .getByRole('button', { name: /^Station session.*default/i })
     .click();
 
-  await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
+  await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.getByText('No chat open', { exact: true })).toHaveCount(0);
   await expect
     .poll(() => new URL(page.url()).searchParams.get('chat'))
-    .not.toBeNull();
+    .toBe(THREAD_ID);
+  await expect(restore).toBeVisible();
+  await expect(home).toBeHidden();
+  await expect
+    .poll(async () => (await dock.boundingBox())?.height)
+    .toBeGreaterThan(750);
+
+  await restore.click();
+  await expect(fullScreen).toBeVisible();
+  await expect(home).toBeVisible();
+  await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible();
+  await header.getByRole('button', { name: 'Chats', exact: true }).click();
+  await expect(inbox).toBeVisible();
+});
+
+test('a desktop Inbox click opens the chat without requesting its metadata preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockChatShell(page);
+  await installMockOrchestrationSse(page);
+  await storeConversation(page);
+  await mockStoredTurnDirectory(page);
+  const inventoryRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname === `/api/orchestration/sessions/${THREAD_ID}/inventory` &&
+      url.searchParams.get('scope') === 'whole-session'
+    )
+      inventoryRequests.push(request.url());
+  });
+
+  await page.goto('/?dock=open&maximize=true');
+  const dock = page.locator('#chat-dock');
+  const inbox = dock.getByRole('complementary', { name: 'Chats', exact: true });
+  const row = inbox.getByRole('button', { name: /^Station session\b/i });
+  await row.click();
+  await page.mouse.move(0, 0);
+  await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('chat'))
+    .toBe(THREAD_ID);
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  expect(inventoryRequests).toEqual([]);
 });
 
 test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
@@ -557,6 +612,15 @@ test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
   await expect(card).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
+  await page.mouse.move(0, 0);
+  await inbox.getByRole('searchbox', { name: 'Search chats' }).focus();
+  for (let tab = 0; tab < 12; tab++) {
+    await page.keyboard.press('Tab');
+    if (await row.evaluate((element) => element === document.activeElement))
+      break;
+  }
+  await expect(row).toBeFocused();
+  await expect(card).toBeVisible();
 });
 
 test('This chat opens on the roomier side of the actual dock header', async ({

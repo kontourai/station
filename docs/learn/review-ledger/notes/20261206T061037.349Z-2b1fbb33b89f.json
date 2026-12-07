@@ -1,0 +1,7 @@
+{
+  "revision": "88a2ad75badbf04d3702b293c78253bfed2d4f28",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The documented phone chat shell and Restore behavior still hold: touch Chromium at 390px opens the exact stored chat full screen, keeps Home covered, and allows Restore and Back in default and reduced motion. No physical device was exercised.","inputs":["docs/guides/responsive-ui.md","tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}

@@ -104,7 +104,7 @@ and retained cancellation/audit where applicable. Catalog membership is not acce
 | Knowledge | Local speech, walkthroughs, reviewed learning lifecycle and host-image consumers; host-image binding was enabled by default in the inventory revision |
 | Automation | GitHub observations/actions, isolated repairs, workload budget settings and Project supervision; general management UI remains designed where no caller exists |
 | Attention/Connections | Attention snooze, reviewed usage tariffs and fleet consumer probes |
-| Workspace/Preferences | Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
+| Workspace/Preferences | Global find across the header, command shortcut and Project Search; Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
 
 Knowledge coordinates source/asset trust consumers; Extensions owns
 `integration-content-trust` and `visual-skills`. Experimental read-only S3

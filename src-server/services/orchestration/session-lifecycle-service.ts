@@ -151,6 +151,7 @@ export function* projectReadTurnOutcomes(
   let failure: RuntimeErrorEvent | undefined;
   let anchor: TurnIdentityAnchor | undefined;
   for (const fact of events) {
+    if (isRetryingCodexTurn(fact)) continue;
     const event =
       fact.method === 'turn.completed' ? interpretAcpTurnStop(fact) : fact;
     const nextAnchor = nextTurnIdentityAnchor(anchor, event);
@@ -163,7 +164,6 @@ export function* projectReadTurnOutcomes(
     } else if (
       event.method === 'runtime.error' &&
       event.turnId !== undefined &&
-      !isDeferredRetriableTurnError(event) &&
       acceptsTurnTerminalEvent(event, anchor)
     ) {
       failure = event;
@@ -342,7 +342,10 @@ export function projectSessionLifecycle(options: {
       : lifecycleState === 'failed'
         ? [...options.events]
             .reverse()
-            .find((event) => event.method === 'runtime.error')
+            .find(
+              (event) =>
+                event.method === 'runtime.error' && !isRetryingCodexTurn(event),
+            )
         : undefined;
   if (!blockedReason && lastBlockingError?.method === 'runtime.error') {
     blockedReason = lastBlockingError.message;
@@ -657,55 +660,8 @@ export function advanceOpenTurnId(
   return nextActiveTurnId(openTurnId, event);
 }
 
-/**
- * archive#3473 (paths 3/4): the turn id a user-initiated Stop — or the stall
- * watchdog's forced-stop, once archive#2959's observe-only decision lifts — should
- * still target. Deliberately NOT the same fold as `activeTurnIdForEvents`:
- * that function (and the `hasActiveTurn`/board reads built on it) is a
- * considered, tested tradeoff — `orchestration-session-state.ts`'s
- * `hasOpenTurn` docblock and the pinned
- * "is false after a codex-adapter-shaped turn error" test both document that
- * a codex deferred-retriable `runtime.error` (willRetry) is treated as
- * closing the turn for DISPLAY, because a permanently-stuck-`true` reading is
- * worse than a self-healing under-report. That tradeoff must not move.
- *
- * Stop is not a display, though: re-deriving "no active turn" from that same
- * fold made `interruptUserTurnCooperatively` early-return without even
- * attempting `adapter.interruptTurn` — Stop became a silent no-op in exactly
- * the window a user is most likely to reach for it (codex retrying after a
- * transient error). This fold keeps that turn interruptible until a REAL
- * terminal event (a genuine `turn.completed`/`turn.aborted`, a non-deferred
- * `runtime.error`, or `session.exited`) closes it.
- */
-export function interruptibleTurnIdForEvents(
-  events: CanonicalRuntimeEvent[],
-): string | undefined {
-  let activeTurnId: string | undefined;
-  let anchor: TurnIdentityAnchor | undefined;
-  for (const event of events) {
-    const nextAnchor = nextTurnIdentityAnchor(anchor, event);
-    const retainedStart =
-      event.method === 'turn.started' &&
-      typeof anchor === 'object' &&
-      nextAnchor === anchor;
-    if (
-      !retainedStart &&
-      !(
-        typeof anchor === 'object' &&
-        ['turn.completed', 'turn.aborted', 'runtime.error'].includes(
-          event.method,
-        ) &&
-        (event.turnId !== undefined || event.invocationId !== undefined) &&
-        !acceptsTurnTerminalEvent(event, anchor)
-      )
-    )
-      activeTurnId = nextActiveTurnId(activeTurnId, event, {
-        preserveDeferredRetry: true,
-      });
-    anchor = nextAnchor;
-  }
-  return activeTurnId;
-}
+/** Stop and the activity projection follow the same open turn through a retry. */
+export const interruptibleTurnIdForEvents = activeTurnIdForEvents;
 
 // archive#3451: moved to packages/contracts/src/runtime-events.ts,
 // which src-server AND src-ui both already depend on — re-exported here so
@@ -770,7 +726,6 @@ export function isInvocationlessRecoveryAbort(event: {
 function nextActiveTurnId(
   activeTurnId: string | undefined,
   event: CanonicalRuntimeEvent,
-  options?: { preserveDeferredRetry?: boolean },
 ): string | undefined {
   if (event.method === 'turn.started') return event.turnId;
   if (event.method === 'turn.completed' || event.method === 'turn.aborted') {
@@ -779,110 +734,18 @@ function nextActiveTurnId(
       : activeTurnId;
   }
   if (event.method === 'runtime.error' || event.method === 'session.exited') {
-    if (
-      options?.preserveDeferredRetry &&
-      isDeferredRetriableTurnError(event) &&
-      // archive#3451 finding B1: fail-closed on identity. The bounded fact
-      // set `interruptibleTurnIdForEvents` folds over (event-store.ts's
-      // `listSessionProjectionEvents`, not the full log) can hold a STALE
-      // `activeTurnId` from an earlier turn while missing the CURRENT
-      // turn's own `turn.started` (it lost its one lifecycle slot to the
-      // runtime.error that immediately follows it). Without this check, a
-      // second turn's deferred-retriable error would preserve the WRONG
-      // (earlier, already-completed) turn id instead of failing safe —
-      // worse than `activeTurnIdForEvents`'s plain `undefined`, because a
-      // caller could act on it. Requiring a MATCHING `turnId` restores that
-      // same safe `undefined` for the case the bounded fact set cannot
-      // represent.
-      //
-      // archive#3451 (D1): no `!event.turnId` escape. That
-      // disjunct reproduced the exact same bug through the OTHER arm — the
-      // adapter-stream-restart error (orchestration-service.ts, retriable:
-      // true, deliberately no turnId) is itself a LIFECYCLE_METHODS event
-      // and can evict turn-2's turn.started from the bounded fact set
-      // exactly like the turnId-bearing case did, and an unconditional
-      // escape would then preserve turn-1's stale id. The deferred-retry
-      // case this whole branch exists for (archive#3442's premise) is precisely
-      // the one that DOES name its turn — codex's `'error'` notification
-      // always carries the turnId it is about — so the escape bought
-      // nothing real and cost this same defect a second entry point.
-      event.turnId === activeTurnId
-    ) {
+    // A retry can preserve only the turn already open. A bounded replay may
+    // lack the matching start, and a late retry must never reopen a turn.
+    if (isDeferredRetriableTurnError(event) && event.turnId === activeTurnId)
       return activeTurnId;
-    }
     return undefined;
   }
   return activeTurnId;
 }
 
-// archive#3558: exported so `orchestration-session-state.ts`'s
-// `deriveAgentRunStatus` can guard `turn.completed`/`turn.aborted` with the
-// SAME identity check `deriveLifecycleTransition` already applies below,
-// rather than re-deriving a second copy of the rule. Before this export the
-// two folds read the same events and could disagree: a stale terminal for a
-// turn the session has moved past (codex's own protocol timing — see
-// `codex-adapter-notifications.ts`'s `'turn/completed'` case) closed
-// `deriveLifecycleTransition`'s state machine (guarded) but still forced
-// `deriveAgentRunStatus`'s `status` to `'completed'`/`'cancelled'`
-// (unguarded), so `buildAgentRunSummary` could report a run `completed` for a
-// session `buildOrchestrationSessionSummary` folded, from the identical
-// events, as still `running`.
-//
-// archive#3557/#3558 / archive#3581 (FIXED): the
-// PREVIOUS revision of this function was a permissive default keyed off
-// `activeTurnId === undefined` — `(event, undefined)` was unconditionally
-// `true` for any terminal that names a turn at all. `nextActiveTurnId`'s
-// forward fold reaches `activeTurnId === undefined` on plenty of live,
-// non-stale paths (no turn ever started yet; a `runtime.error`/
-// `session.exited` clearing the slot with no `preserveDeferredRetry`), and
-// this function could not tell that case apart from "a stale terminal
-// arrived after the session's tracked turn was cleared" — it accepted both.
-// It was a real guard against a stale terminal arriving while `activeTurnId`
-// still named the PRECEDING turn; it was not a guard against one arriving
-// after `activeTurnId` had already gone `undefined`.
-//
-// The fix is NOT "reject once `undefined` arrived via a real turn's own
-// error/exit": the same-turn retry case (`turn.started(t1)` →
-// `runtime.error(t1)` → `turn.completed(t1)`) reaches `undefined` that way
-// too and must still ACCEPT (`event-store.test.ts`'s
-// `a same-turn retry-then-complete still reports completed after
-// turn-scoping` non-regression). The discriminator is TURN IDENTITY, not the
-// provenance of `undefined`. This function's own body did not need to
-// change — `Boolean(event.turnId) && (!activeTurnId || event.turnId ===
-// activeTurnId)` already implements the right rule for whatever identity
-// value it is handed. What was wrong was WHICH value `projectSessionLifecycle`
-// and `deriveAgentRunStatus` handed it: their own local `nextActiveTurnId`
-// fold, which discards the cleared turn's id on `runtime.error`/
-// `session.exited` — the very value this function needs to still compare
-// against. Both now fold `nextTurnIdentityAnchor` (below) instead, which
-// retains that id as a last-known value instead of discarding it, so a
-// terminal naming an EARLIER, already-superseded turn is correctly rejected
-// while a turn's own later completion (after its own earlier error) is still
-// accepted. `nextActiveTurnId` itself is UNCHANGED and still clears to
-// `undefined` on those events — `activeTurnIdForEvents`/`hasOpenTurn` and
-// `interruptibleTurnIdForEvents` depend on exactly that clearing semantics
-// ("is a turn currently open") and must not gain a stale-but-defined id.
-//
-// archive#3581, further gaps on top of the above:
-//   Stamp bypass: this guard was still bypassable. `deriveLifecycleTransition`
-//   honors a persisted `sessionState` STAMP before ever reaching this
-//   function (its own early return, further down) — and the write path
-//   that mints that stamp (`orchestration-service.ts`'s `consumeAdapterEvents`)
-//   was still computing it from the CLEARING fold (`activeTurnIdForEvents`),
-//   so a stale terminal got stamped `sessionState: 'completed'` on disk and
-//   sailed past this guard entirely. Fixed two ways: the write path now
-//   folds `nextTurnIdentityAnchor`/`turnIdentityAnchorForEvents` (below) —
-//   the SAME identity rule this guard applies — so the stamp stops being
-//   minted; and `deriveLifecycleTransition`'s stamp early-return now ALSO
-//   distrusts a stamped `turn.completed`/`turn.aborted` this guard would
-//   reject, which is what heals rows already persisted with the old,
-//   unguarded stamp (a write-side fix alone cannot reach those).
-//   Clear on accept: `nextTurnIdentityAnchor` used to clear to `undefined` the
-//   moment it accepted a terminal, which reopened this exact permissive
-//   hole for anything arriving afterward with no turn of its own to compare
-//   against. It now retains the last-started turn's id for the rest of the
-//   session's life — see that function's doc for the discriminating case
-//   and why the Stop double-terminal case still accepts correctly.
+// Keep the last turn's identity after an exit or failure. A later terminal
+// can still confirm its own outcome, but must never settle a superseded turn.
+// Apply this check to both live events and previously stamped rows.
 export function acceptsTurnTerminalEvent(
   event: Pick<CanonicalRuntimeEvent, 'turnId' | 'invocationId'> & {
     method?: string;
@@ -1092,6 +955,10 @@ export function isUnattributedRuntimeError(
   return event.method === 'runtime.error' && event.turnId === undefined;
 }
 
+function isRetryingCodexTurn(event: CanonicalRuntimeEvent): boolean {
+  return event.turnId !== undefined && isDeferredRetriableTurnError(event);
+}
+
 function deriveLifecycleTransition(
   event: CanonicalRuntimeEvent,
   previousState?: SessionLifecycleState,
@@ -1118,6 +985,7 @@ function deriveLifecycleTransition(
   reason: SessionTransitionReason;
   source: SessionTransitionSource;
 } | null {
+  if (isRetryingCodexTurn(event)) return null;
   const from = event.previousState ?? previousState ?? 'queued';
   // archive#3557/#3558, a gap separate from archive#3581's: a persisted
   // `turn.completed` is normalized and stamped with `sessionState` BEFORE

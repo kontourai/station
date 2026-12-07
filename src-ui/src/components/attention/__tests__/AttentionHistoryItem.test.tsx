@@ -240,7 +240,7 @@ describe('AttentionHistoryItem — session-failed kind', () => {
     const onClose = vi.fn();
     renderRow(baseFailure(), { onClose });
 
-    screen.getByRole('link', { name: 'Fix the login redirect' }).click();
+    screen.getByRole('link', { name: 'Open session' }).click();
 
     expect(onClose).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(

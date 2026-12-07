@@ -389,7 +389,11 @@ it('checks the actual capture manifest and recorded source bytes in the required
     if (policy.mode !== 'scoped') {
       phase = 'read-review-state-with-history';
       mark('enter');
-      state = withReviewHistory(process.cwd(), state);
+      // This check compiles media. Only capture histories feed its manifest.
+      state = withReviewHistory(process.cwd(), {
+        ledger: { ...state.ledger, records: [] },
+        media: state.media,
+      });
       mark('exit');
     }
     phase = 'read-review-state';

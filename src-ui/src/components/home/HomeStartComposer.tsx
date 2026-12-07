@@ -200,6 +200,7 @@ export function HomeStartComposer({
   compact = false,
   firstSession = false,
   chooseEngineFirst = false,
+  allowSetupHandoff = true,
   lede,
   projectSlug,
 }: {
@@ -211,6 +212,7 @@ export function HomeStartComposer({
    * so beside itself.
    */
   chooseEngineFirst?: boolean;
+  allowSetupHandoff?: boolean;
   /** What Station found, in one sentence under the first-run heading. */
   lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
@@ -401,8 +403,12 @@ export function HomeStartComposer({
       viewModel.selectedProject?.defaultEnvironment,
     );
   // Asking for an engine comes first: there is no engine here to sign in to.
+  const pickedAgentNeedsSetup =
+    start.agentSource === 'picked' &&
+    start.agent &&
+    !agentRunnability(start.agent).runnable;
   const signInCandidate =
-    firstSession && firstRun && !chooseEngineFirst
+    firstRun && !chooseEngineFirst && (firstSession || pickedAgentNeedsSetup)
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -590,7 +596,8 @@ export function HomeStartComposer({
                 .join(' · ')
             : undefined,
       };
-  const noAgentToOffer = !agent && !defaultSelection?.missingPreferredAgentSlug;
+  const canHandOffSetup =
+    allowSetupHandoff && !defaultSelection?.missingPreferredAgentSlug;
   // Setup shows only for an Agent picked from the menu that cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
   // prepares an engine; the dock's draft owns the setup card then.
@@ -608,7 +615,7 @@ export function HomeStartComposer({
     !runtimeFetching &&
     !modelsFetching &&
     (Boolean(signInTarget) ||
-      (agent ? agentRunnability(agent).runnable : noAgentToOffer));
+      (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
   const { choosable: stationChoosable } = useStartStationChoice({
     environmentId: agent

@@ -455,9 +455,11 @@ import { classifyKnowledgeRoot } from '../../knowledge-store/session-backed-root
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import { monitoringSessionIdentity } from '../../monitoring/monitoring-session-identity.js';
 import { createOtlpReceiverRoutes } from '../../monitoring/otlp-receiver.js';
+import { RemoteTaskAdapter } from '../../providers/adapters/remote-task-adapter.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import {
   listProviders,
+  registerProviderAdapter,
   registerPullRequestProvider,
 } from '../../providers/registries/registry.js';
 import {
@@ -709,6 +711,7 @@ import { createWebhookTurnStarter } from '../../routes/webhooks/webhook-turn-sta
 import { launchesCommand } from '../../routes/working-directory-authority.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
+import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import { NativeDeviceRequestAuthority } from '../../security/native-device-request-authority.js';
 import { isDefinitelyOffBox } from '../../security/off-box-peer.js';
 import { outsideAgentConsentStore } from '../../security/outside-agent-release-guard.js';
@@ -1018,7 +1021,9 @@ import {
   taskRoomVersionSource,
 } from '../../services/read-markers/room-version-sources.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
+import { adoptRemoteTaskEngineWhenReady } from '../../services/remote-task-engines/adoption.js';
 import { RemoteTaskCredentials } from '../../services/remote-task-engines/credentials.js';
+import { resolveRemoteTaskRepository } from '../../services/remote-task-engines/repository.js';
 import { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
 import { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js';
 import {
@@ -1903,6 +1908,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
+  let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
     logger: context.logger,
@@ -7170,9 +7176,18 @@ export function configureRuntimeRoutes(
         },
       }),
     );
+    const taskAnswerHandoff = context.featurePreviews.bind({
+      id: 'task-answer-handoff',
+      label: 'Task answer handoff',
+      description:
+        'Choose which answers future agents receive in a Task brief.',
+    });
+    keepAnswersInBrief = () =>
+      taskAnswerHandoff.select({ enabled: () => true, disabled: () => false });
     context.app.route(
       '/api/tasks',
       createProjectTaskRoomRoutes(roomRuntime, {
+        keepAnswersInBrief,
         listAgentRequests: async (taskId, request) => {
           const principal = roomRequestPrincipals.get(request);
           const initial =
@@ -8209,6 +8224,7 @@ export function configureRuntimeRoutes(
     questionWake: () => durableTaskQuestionWake,
     taskRequestMayRead: canonicalTaskSourceMayRead,
     taskBrief: (sessionId) => taskBriefSource.forSession(sessionId),
+    keepAnswersInBrief,
     sessionTaskAccess: (sessionId) =>
       projectTaskRoomRuntime?.sessionTaskContextAccess(sessionId) ??
       Promise.resolve(undefined),
@@ -9045,12 +9061,44 @@ export function configureRuntimeRoutes(
     service: remoteTaskService,
     logger: context.logger,
   });
+  // The remote task engine as a chat: one engine whose model picker lists
+  // the ready connections. Registered always (the preview gates every start
+  // and turn); its engine connection and Agent are adopted into the registry
+  // once a connection is ready, so nothing shows before the person set one up.
+  registerProviderAdapter(
+    new RemoteTaskAdapter({
+      service: remoteTaskService,
+      resolveRepository: resolveRemoteTaskRepository,
+    }),
+    { builtin: true, source: 'station-core' },
+  );
+  const adoptRemoteTaskEngine = () =>
+    void adoptRemoteTaskEngineWhenReady({
+      service: remoteTaskService,
+      configLoader: context.configLoader,
+      reloadAgents: () => context.reloadAgents(),
+      engineAllowed: () => engineAllowedByManagedPolicy('remote-task'),
+    }).catch((error: unknown) =>
+      context.logger.warn('Remote task engine adoption failed', {
+        name: error instanceof Error ? error.name : typeof error,
+      }),
+    );
+  adoptRemoteTaskEngine();
+  // Offer the Agent when the preview is enabled after startup.
+  let previewEnabled = remoteTaskService.previewEnabled();
+  const remoteTaskPreviewWatch = setInterval(() => {
+    const enabled = remoteTaskService.previewEnabled();
+    if (enabled && !previewEnabled) adoptRemoteTaskEngine();
+    previewEnabled = enabled;
+  }, 60_000);
+  remoteTaskPreviewWatch.unref?.();
   context.app.route(
     '/remote-task-engines',
     createRemoteTaskEngineRoutes({
       service: remoteTaskService,
       tracker: remoteTaskTracker,
       logger: context.logger,
+      onConnectionReady: adoptRemoteTaskEngine,
     }),
   );
   context.app.route('/agents', createAgentToolRoutes(runtimeContext));
@@ -12408,14 +12456,14 @@ export function configureRuntimeRoutes(
         reportError: (error) =>
           reviewObserver.diagnostic({ operation: 'task.route', error }),
         authorize: async (c, taskId, execute) => {
-          if (!projectTaskRoomRuntime || !isRequestPrincipalCurrent(c.req.raw))
-            return undefined;
+          const room = projectTaskRoomRuntime;
+          if (!room || !isRequestPrincipalCurrent(c.req.raw)) return undefined;
           const principal = resolveOrchestrationRequestPrincipal(
             c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
           );
           if (isDeploymentAccountPrincipalId(principal.id)) return undefined;
           assertTaskCodeReviewEnabled();
-          const access = await projectTaskRoomRuntime.personTaskReviewAccess({
+          const access = await room.personTaskReviewAccess({
             taskId,
             request: c.req.raw,
           });
@@ -12487,7 +12535,85 @@ export function configureRuntimeRoutes(
           };
           assertCurrent();
           if (execute) assertMayExecute();
-          return { task, project, owner, assertCurrent, assertMayExecute };
+          return {
+            task,
+            project,
+            owner,
+            assertCurrent,
+            assertMayExecute,
+            readWriters: async (path) => {
+              const service = context.orchestrationService;
+              const authority = conversationReadAuthorityForContext(
+                c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
+              );
+              const sessions = new Map<string, string>();
+              for (const id of service.findActiveWorkspaceWriters(
+                path,
+                new Set(),
+              )) {
+                if (!service.canUserReadSession(id, authority)) continue;
+                const conversationId =
+                  context.orchestrationEventStore?.conversationForSession(id)
+                    ?.conversationId ?? id;
+                if (
+                  !sessions.has(conversationId) &&
+                  service.canUserReadConversation(conversationId, authority)
+                )
+                  sessions.set(conversationId, id);
+                if (sessions.size === 5) break;
+              }
+              const writers = await Promise.all(
+                [...sessions].map(async ([conversationId, id]) => {
+                  const detail = await service.readSession(id, authority, {
+                    eventMethods: [],
+                  });
+                  return { conversationId, session: detail?.session };
+                }),
+              );
+              assertCurrent();
+              return writers.flatMap(({ conversationId, session }) => {
+                if (
+                  !session ||
+                  !service.canUserReadSession(session.threadId, authority) ||
+                  !service.canUserReadConversation(conversationId, authority)
+                )
+                  return [];
+                const binding =
+                  context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+                    session.threadId,
+                  );
+                const bound =
+                  binding &&
+                  canonicalTaskSourceMayRead(c.req.raw, binding.taskId)
+                    ? context.taskGraphService.readTaskView(binding.taskId)
+                    : undefined;
+                const taskTitle =
+                  bound && bound.projectId === binding?.projectId
+                    ? bound.title
+                    : undefined;
+                return [
+                  {
+                    conversationId,
+                    title:
+                      taskTitle ||
+                      session.displayTitle ||
+                      session.assignedAgentSlug ||
+                      session.threadId,
+                  },
+                ];
+              });
+            },
+            readRequirements: async () => {
+              const [plan, memory] = await Promise.all([
+                room.readPlanForReview(taskId, c.req.raw),
+                room.readTaskMemory({ taskId, request: c.req.raw }),
+              ]);
+              assertCurrent();
+              return plan.kind === 'available' && memory.kind === 'available'
+                ? { plan: plan.text, records: memory.records }
+                : undefined;
+            },
+          };
         },
       }),
     );
@@ -13580,7 +13706,7 @@ export function configureRuntimeRoutes(
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
       capturePublisher: (sessionId) =>
-        context.orchestrationService.captureAcpHtmlReplyPublisher(sessionId),
+        context.orchestrationService.captureHtmlReplyPublisher(sessionId),
       frameOrigin: clientReachableFrameOrigin(context.getMcpUiFrameOrigin),
       isInternalRequest: isStationInternalRequest,
       resolveCaller: (request) =>

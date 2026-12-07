@@ -1,0 +1,13 @@
+{
+  "revision": "4126cd5a331688f0e60dd7064482bd1967a22cc5",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the lockfile changes for cross-spawn, node-forge, ws and glob and the browser bundle fixture. The historical Forge remediation remains attributed to 1.4.3. The current resolution is 1.4.4 and all three installed Forge entrypoints pass the focused compatibility checks. The tar resolution remains at the main branch version after GitHub rejected the proposed patch release.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the updated lockfile resolutions against the data inventory and telemetry, voice and provider transport owners. The WebSocket patch leaves Station's payloads, destination selection and consent checks at the existing callers. No telemetry SDK or data inventory changes are in this lockfile delta. The tar resolution remains at the main branch version after GitHub rejected the proposed patch release.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the lockfile resolutions with the generated data inventory claims. The WebSocket update changes the transport library, while the application still defines the audio payload, authentication and configured destinations. The classification and disclosure fields remain accurate. The tar resolution remains at the main branch version after GitHub rejected the proposed patch release.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The Fieldwork importer retains 0.15.0 with only the nested OpenAI WebSocket peer changing to 8.23.1. The Station facade, plugin authority, run storage and review routes are unchanged. The lockfile update does not renew live provider evidence. The tar resolution remains at the main branch version after GitHub rejected the proposed patch release.","inputs":["examples/fieldwork-review/README.md"]}
+  ]
+}

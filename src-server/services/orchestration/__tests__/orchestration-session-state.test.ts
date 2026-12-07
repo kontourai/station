@@ -2875,7 +2875,7 @@ describe('orchestration-session-state', () => {
       expect(summary.hasActiveTurn).toBe(false);
     });
 
-    test("is false after a codex-adapter-shaped turn error ('error' notification: runtime.error with turnId + retriable, no closing turn event)", () => {
+    test('a Codex reconnect keeps its turn open, including replay of an old failed stamp', () => {
       const summary = buildOrchestrationSessionSummary({
         answerability: OBSERVATION,
         persisted: baseSession,
@@ -2896,13 +2896,18 @@ describe('orchestration-session-state', () => {
             method: 'runtime.error',
             turnId: 'turn-1',
             severity: 'error',
-            message: 'Codex runtime error',
+            message: 'Reconnecting... 1/5',
+            sessionState: 'failed',
+            transitionReason: 'runtime_error',
             retriable: true,
             details: { additionalDetails: undefined },
           } as any,
         ],
       });
-      expect(summary.hasActiveTurn).toBe(false);
+      expect(summary.hasActiveTurn).toBe(true);
+      expect(summary.lifecycleState).toBe('running');
+      expect(summary.blockedReason).toBeUndefined();
+      expect(summary.lastRuntimeErrorMessage).toBeUndefined();
     });
 
     test('is false after a station-agent-adapter-shaped stream failure (mapStationAgentStreamEvent error case: runtime.error with code+turnId+retriable, no closing turn event)', () => {
@@ -3141,52 +3146,7 @@ describe('orchestration-session-state', () => {
     expect(run.completedAt).toBeUndefined();
   });
 
-  // archive#3581 (FIXED — this test used to PIN the gap; it now asserts the
-  // corrected contract). Filed from archive#3557/#3558 fix-round review BLOCK 2:
-  // the guard the test above exercises used to be INERT once a
-  // `runtime.error` (or `session.exited`) preceded the stale terminal.
-  // `nextActiveTurnId` resolves either of those methods to `activeTurnId =
-  // undefined` with no `preserveDeferredRetry` in either fold's own loop,
-  // and `acceptsTurnTerminalEvent(event, undefined)` is unconditionally
-  // `true` for any terminal that names a turn — so the identity check both
-  // folds applied could not distinguish "no turn has ever started" from
-  // "the session's tracked turn was just cleared by an error".
-  //
-  // THE FIX IS NOT "stop treating `activeTurnId === undefined` as
-  // anything-goes once it got there via a real turn's own error/exit" — an
-  // earlier draft of this comment said that, and it is wrong: in
-  // `event-store.test.ts`'s `a same-turn retry-then-complete still reports
-  // completed after turn-scoping` non-regression test, the identity anchor
-  // ALSO reaches `undefined`-equivalent via a real turn's own error
-  // (`runtime.error(turn-1)`), and that case must still ACCEPT the following
-  // `turn.completed(turn-1)`. Provenance of `undefined` is not the
-  // discriminator. The discriminator is TURN IDENTITY: same-turn retry
-  // (the error names turn-1, the terminal also names turn-1) accepts; this
-  // test's sequence (the error names turn-2, the stale terminal names
-  // turn-1) rejects. The fix: `projectSessionLifecycle` and
-  // `deriveAgentRunStatus` (and `findTerminalFailureEvent`) now fold
-  // `nextTurnIdentityAnchor` instead of `nextActiveTurnId` for the local
-  // variable that feeds `acceptsTurnTerminalEvent` — that fold RETAINS the
-  // cleared turn's id as a last-known value instead of discarding it, and
-  // `acceptsTurnTerminalEvent` (unchanged) accepts a terminal naming that
-  // last-known id, or accepts freely only when no turn has ever started.
-  //
-  // This was a REAL, not merely theoretical, gap: `orchestration-service.ts`'s
-  // `readSession` (the session detail reader) feeds
-  // `buildOrchestrationSessionSummary` the FULL unbounded event log via
-  // `eventStore.listEvents(threadId)` — not the turn-scoped bounded
-  // projection `listSessionProjectionEvents` returns — so archive#3557's
-  // `latestTerminalEventForTurn` turn-scoping never protected that caller,
-  // nor `sessionQueries.projectConversation` (same full-log read). A THIRD,
-  // narrower bypass — `conversation-history-read-service.ts`'s reader,
-  // `listRecentEventsByThread(threadId, 1_000)` — is a bounded 1,000-event
-  // TAIL, not the full log (archive#3581 review LOW 2: not the same claim,
-  // grouped only in that it also isn't `listSessionProjectionEvents`). This
-  // fold-level fix protects all three directly, without needing to touch
-  // any of the three read paths — this test drives the SAME full, unbounded
-  // event array `readSession`/`projectConversation` would feed them,
-  // proving exactly that; the fold is prefix-agnostic, so it protects the
-  // 1,000-event-tail caller identically.
+  // A full event log can contain a late terminal from a superseded turn.
   test('the turn-identity anchor protects a stale turn.completed that arrives after a runtime.error clears activeTurnId, via the FULL unbounded log readSession feeds (station#3581)', () => {
     const base = {
       provider: 'codex' as const,
@@ -3217,10 +3177,7 @@ describe('orchestration-session-state', () => {
         turnId: 'turn-2',
         prompt: 'second turn, please retry',
       } as any,
-      // Closes turn-2 with a real failure, clearing `activeTurnId` to
-      // `undefined` in BOTH folds (no `preserveDeferredRetry` in either
-      // loop) — the guard's protection depends on `activeTurnId` still
-      // naming turn-2, and this is the event that erases it.
+      // This failure closes turn-2 but retains its identity for late terminals.
       {
         ...base,
         eventId: 'evt-3',
