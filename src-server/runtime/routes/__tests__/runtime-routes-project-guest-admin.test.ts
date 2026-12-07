@@ -100,9 +100,12 @@ import {
   isProjectMemberPluginScaffold,
 } from '../runtime-routes.js';
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../runtime-route-support.js')>();
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
   return {
+    ...actual,
     configureRuntimeSupportServices: () => ({
       schedulerService: runtimeSupportStub,
       notificationService: runtimeSupportStub,
