@@ -115,9 +115,7 @@ describe('fresh phone connection entry', () => {
       expect(openPairing).not.toHaveBeenCalled();
       expect(request).not.toHaveBeenCalled();
       fireEvent.click(
-        within(sample).getAllByRole('button', {
-          name: 'Connect your Station',
-        })[0]!,
+        within(sample).getByRole('button', { name: 'Connect your Station' }),
       );
       expect(
         screen.getByRole('button', { name: 'look around a sample' }),

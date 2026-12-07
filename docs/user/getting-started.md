@@ -190,15 +190,15 @@ pairing code, create a new code on the computer.
 
 A new phone shows the connection welcome until you save a real Station.
 A saved Station that is offline or needs access keeps its connection recovery
-controls instead. The welcome does not run workspace queries against an
-unconfigured endpoint.
+controls instead. In the phone app, choose **look around a sample** to explore
+with sample data before connecting. The sample uses local data.
 
 Station's phone apps are not in public app stores yet. Android builds reach
 testers in a Google Play internal testing group and iOS builds reach invited
 TestFlight testers. Without one of those, open the Station's reachable address
-(see below) in your phone's browser instead; the browser offers the same
-connect screen: the code from your computer, typed or scanned, and a quieter
-**No code? Ask for access** row.
+(see below) in your phone's browser. Type or scan the code from your computer,
+or choose **No code? Ask for access** to ask someone at the computer to approve
+this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access

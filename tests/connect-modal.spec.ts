@@ -182,6 +182,7 @@ async function receiverFixture(
         deviceName,
         clientInstanceId,
         requesterPosition: 'off-box',
+        source: 'pairing-code',
       });
       return route.fulfill({ status: 202, json: pending });
     }

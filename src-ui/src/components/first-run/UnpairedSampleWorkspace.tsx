@@ -264,14 +264,14 @@ export function UnpairedSampleWorkspace({
           onSkip={endTour}
           isLastStep={stepIndex === FIRST_RUN_TOUR_STEPS.length - 1}
         />
-      ) : (
+      ) : tour ? (
         <div className="unpaired-sample__done">
           <p>The tour is the same one a paired Station shows after setup.</p>
           <Button variant="primary" onClick={onConnect}>
             Connect your Station
           </Button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
