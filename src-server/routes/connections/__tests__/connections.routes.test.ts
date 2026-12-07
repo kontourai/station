@@ -555,11 +555,7 @@ describe('Connection Routes', () => {
         type: 'claude',
         config: {},
       });
-      const saved = vi.fn(async (config: unknown) => ({
-        value: config,
-        activation: undefined,
-      }));
-      (service as any).saveConnection = saved;
+      const saved = service.saveConnection;
       const app = createConnectionRoutes(service as any, {
         applyConfigurationMutation: async (operation: any) =>
           operation(() => undefined),
