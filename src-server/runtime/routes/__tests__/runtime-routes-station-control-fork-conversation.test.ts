@@ -37,6 +37,7 @@ import { createRuntimeSearch } from '../../../services/search/runtime-search.js'
 import { createStationControlMcpServer } from '../../../tools/station-control-mcp-server.js';
 import {
   __resetStationControlStdioEntryForTests,
+  controlRequestOptions,
   type StationControlCaller,
   stationControlCallerPrincipal,
   withStationControlCallerContext,
@@ -364,11 +365,8 @@ describe('station-control fork_conversation', () => {
     /** A station-control tool call, as the engine's MCP client makes it. */
     const fork = (caller: Caller, args: Record<string, unknown>) =>
       callTool(caller, 'fork_conversation', { agent: AGENT, ...args });
-    async function callTool(
-      caller: Caller,
-      name: string,
-      args: Record<string, unknown>,
-    ): Promise<{ isError: boolean; body: any }> {
+    /** The caller as Station verified it, with the token it presents. */
+    function verifiedCaller(caller: Caller) {
       const { token } = mintStationControlMcpToken(
         caller.session,
         caller.channel,
@@ -381,8 +379,48 @@ describe('station-control fork_conversation', () => {
             principal: stationControlCallerPrincipal(owner, 'session-owner'),
           }
         : { sessionId: caller.session, assurance: ASSURANCE[caller.channel] };
+      return { token, resolve: () => verified };
+    }
+
+    /**
+     * A fork POSTed to the real route with the agent's own credential: the
+     * request headers the control tool sends (`controlRequestOptions`), in the
+     * caller's context. The tool's schema has no `relation`, so only a request
+     * made this way can carry the marker through the agent ingress.
+     */
+    function agentForkOverHttp(
+      caller: Caller,
+      source: string,
+      body: Record<string, unknown>,
+    ) {
+      return withStationControlCallerContext(
+        verifiedCaller(caller),
+        async () => {
+          const response = await realFetch(
+            `${base}/agents/${AGENT}/conversations/${source}/fork`,
+            {
+              method: 'POST',
+              headers: {
+                ...controlRequestOptions().headers,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ targetAgent: AGENT, ...body }),
+            },
+          );
+          return {
+            status: response.status,
+            body: (await response.json()) as any,
+          };
+        },
+      );
+    }
+    async function callTool(
+      caller: Caller,
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; body: any }> {
       const response = await withStationControlCallerContext(
-        { token, resolve: () => verified },
+        verifiedCaller(caller),
         () => rpc('tools/call', { name, arguments: args }),
       );
       const text = response.result?.content?.[0]?.text as string | undefined;
@@ -420,6 +458,7 @@ describe('station-control fork_conversation', () => {
       personFork,
       forksOf,
       callTool,
+      agentForkOverHttp,
       store,
       featurePreviews,
       project1: p1,
@@ -612,10 +651,10 @@ describe('station-control fork_conversation', () => {
   // offered behind the Side chats preview. The real registry decides here.
   test('the Side chats preview gates a side chat at the real route, and the parent’s Agent can read the side chat once it has run', async () => {
     const {
-      fork,
       personFork,
       forksOf,
       callTool,
+      agentForkOverHttp,
       store,
       project1,
       featurePreviews,
@@ -665,19 +704,34 @@ describe('station-control fork_conversation', () => {
       relation: 'side-chat',
     });
 
-    // A side chat is a person's own: an agent's fork_conversation, with the
-    // preview on, never records the marker, whether the tool refuses the
-    // field or drops it.
-    await fork(delegated('a-caller'), {
-      conversationId: 'a-caller',
-      relation: 'side-chat',
-      idempotencyKey: 'agent-side',
+    // A side chat is a person's own. The same credential an engine's control
+    // tool sends, on the real route, with the preview on: the marked request is
+    // refused and records nothing, while the same credential's ordinary fork is
+    // accepted.
+    const agentMarked = await agentForkOverHttp(
+      delegated('a-caller'),
+      'a-caller',
+      {
+        relation: 'side-chat',
+        idempotencyKey: 'agent-side',
+      },
+    );
+    expect(agentMarked).toMatchObject({
+      status: 403,
+      body: { success: false },
     });
     expect(
       store
         .readConversationForkProvenance('a-caller')
         .forkedTo.filter((entry) => entry.relation === 'side-chat'),
     ).toHaveLength(1);
+    const agentOrdinary = await agentForkOverHttp(
+      delegated('a-caller'),
+      'a-caller',
+      { idempotencyKey: 'agent-plain' },
+    );
+    expect(agentOrdinary.status, JSON.stringify(agentOrdinary.body)).toBe(200);
+    expect(agentOrdinary.body.data).not.toHaveProperty('relation');
 
     // The side chat's first message starts its Session in the parent's
     // Project, recorded the way the first-send path records a fork's start.

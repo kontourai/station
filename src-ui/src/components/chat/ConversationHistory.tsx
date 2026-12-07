@@ -134,7 +134,10 @@ export function ConversationHistory({
   const visibleConversations = sideChatsEnabled
     ? withoutListedSideChats(scopedConversations)
     : scopedConversations;
-  const mutableConversations = visibleConversations.filter(
+  // Clear all works from the scoped inventory, before any side chat is folded
+  // under its chat: an unsent side chat is an editable conversation, exactly as
+  // its row would be with the preview off.
+  const mutableConversations = scopedConversations.filter(
     (conversation) => conversation.mutable !== false,
   );
   const conversationsById = new Map(
