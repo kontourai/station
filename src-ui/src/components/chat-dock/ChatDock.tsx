@@ -2690,11 +2690,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationId: activeSession?.conversationId,
     // What this tab knows now. A reopened chat's rows are read by its
     // transcript, not held here; the action reads those when it runs.
-    hasFinishedReply:
-      activeSession === undefined
-        ? false
-        : activeSession.messages.length === 0 ||
-          latestSideChatSource(activeSession) !== null,
+    hasFinishedReply: !activeSession
+      ? false
+      : activeSession.messages.length === 0 ||
+        latestSideChatSource(activeSession) !== null,
   });
   const sideChatMenuAction: ComposerActionsMenuProps['sideChat'] =
     sideChatMenuOffer.offered

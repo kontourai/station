@@ -262,7 +262,11 @@ describe('Clear all with side chats folded under their chat', () => {
         'Delete all 3 editable conversations? History kept by an external engine stays available.',
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Clear all',
+      }),
+    );
     await waitFor(() => expect(deleteConversation).toHaveBeenCalledTimes(3));
     return deleteConversation.mock.calls.map(
       ([target]) => (target as { conversationId: string }).conversationId,
