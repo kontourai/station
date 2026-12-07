@@ -1,34 +1,23 @@
 import {
   appendFileSync,
   mkdirSync,
-  mkdtempSync,
   realpathSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   isInsideScanRoot,
   readScanFile,
   scanFileIdentity,
 } from '../knowledge-scan-reader.js';
 
-const tmpRoots: string[] = [];
-
-afterEach(() => {
-  while (tmpRoots.length > 0) {
-    const dir = tmpRoots.pop();
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  }
-});
+const makeTempDir = trackTempDirs();
 
 function tempDir(prefix: string): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
-  tmpRoots.push(dir);
-  return dir;
+  return realpathSync(makeTempDir(prefix));
 }
 
 describe('readScanFile', () => {
