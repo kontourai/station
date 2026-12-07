@@ -14,12 +14,12 @@ import {
 } from '../components/LazyBoundary';
 
 /**
- * A chunk that fails inside the sidebar is one compact row, never more than two
- * lines. In the 216px sidebar the label and its two controls do not fit on one
- * line: the controls drop under the label, from its left edge (label on line
- * one, Retry and the overflow on line two). In the 280px phone drawer there is
- * room, and Retry stays on the label's row. Measured with the real stylesheet
- * on the markup the real `LazyBoundary` draws.
+ * A chunk that fails inside the sidebar is one compact row. The state family's
+ * glyph failure row owns its narrow layout everywhere (sidebar, drawer, tasks):
+ * the glyph leads, the label keeps its words whole on the row's width, and
+ * Retry and the overflow sit under it from the label's left edge. That holds in
+ * the 216px sidebar and in the 280px phone drawer alike. Measured with the real
+ * stylesheet on the markup the real `LazyBoundary` draws.
  */
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
 const css = [
@@ -70,13 +70,17 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
   });
 
   async function measure(width: number, html: string) {
-    const page = await browser.newPage({ viewport: { width: 600, height: 400 } });
+    const page = await browser.newPage({
+      viewport: { width: 600, height: 400 },
+    });
     try {
       await page.setContent(
         `<!doctype html><style>${css}</style><style>*{animation:none!important;transition:none!important}</style><div id="host" style="width:${width}px;padding:0 8px;box-sizing:border-box">${html}</div>`,
       );
       return await page.evaluate(() => {
-        const row = document.querySelector('.lazy-boundary__row') as HTMLElement;
+        const row = document.querySelector(
+          '.lazy-boundary__row',
+        ) as HTMLElement;
         const label = row.querySelector('.empty__label') as HTMLElement;
         const retry = [...row.querySelectorAll('button')].find(
           (button) => button.textContent?.trim() === 'Retry',
@@ -93,7 +97,9 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
           return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
         };
         return {
-          labelLines: Math.round(label.getBoundingClientRect().height / lineHeight),
+          labelLines: Math.round(
+            label.getBoundingClientRect().height / lineHeight,
+          ),
           label: box(label),
           retry: box(retry),
           more: box(more),
@@ -113,7 +119,9 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
     // The row is laid out at all (a zero-size measurement proves nothing).
     expect(m.rowBox.right - m.rowBox.left).toBeGreaterThan(150);
     expect(m.labelLines).toBeGreaterThanOrEqual(1);
-    expect(m.labelLines, 'the label wraps past two lines').toBeLessThanOrEqual(2);
+    expect(m.labelLines, 'the label wraps past two lines').toBeLessThanOrEqual(
+      2,
+    );
     // Under the label, starting at its left edge.
     expect(m.retry.top).toBeGreaterThanOrEqual(m.label.bottom - 1);
     expect(Math.round(m.retry.left), JSON.stringify(m)).toBe(
@@ -126,12 +134,21 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
     }
   });
 
-  test('in a 280px phone drawer Retry shares the label’s row', async () => {
+  test('in a 280px phone drawer the label is one line, and Retry and the overflow sit under it from its left edge, inside the row', async () => {
     const html = await failedRowHtml('new chat', 'sidebar-chat');
     cleanup();
     const m = await measure(280, html);
     expect(m.rowBox.right - m.rowBox.left).toBeGreaterThan(200);
-    expect(m.retry.top, JSON.stringify(m)).toBeLessThan(m.label.bottom);
-    expect(m.retry.left).toBeGreaterThan(m.label.left);
+    expect(m.labelLines, JSON.stringify(m)).toBe(1);
+    expect(m.retry.top, JSON.stringify(m)).toBeGreaterThanOrEqual(
+      m.label.bottom - 1,
+    );
+    expect(Math.round(m.retry.left), JSON.stringify(m)).toBe(
+      Math.round(m.label.left),
+    );
+    for (const control of [m.retry, m.more]) {
+      expect(control.right).toBeLessThanOrEqual(m.rowBox.right + 0.5);
+      expect(control.bottom).toBeLessThanOrEqual(m.rowBox.bottom + 0.5);
+    }
   });
 });

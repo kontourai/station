@@ -653,6 +653,7 @@ export function ProjectTasksSection({
           {presentation === 'list' ? (
             <>
               <ListRefreshStatus
+                compact="phone"
                 activity="Refreshing tasks…"
                 phase={taskListRefresh.phase}
                 updating={

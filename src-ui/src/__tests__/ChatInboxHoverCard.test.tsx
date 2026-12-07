@@ -35,6 +35,7 @@ import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversa
 import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
@@ -200,9 +201,7 @@ async function openCard(
   project?: { projectAccent?: string; projectIcon?: string },
 ) {
   renderRow(item, cwd, project);
-  // Focus opens immediately (no hover delay) — the keyboard path, and the
-  // deterministic way for a test to mount the card.
-  fireEvent.focus(screen.getByTestId('inbox-row'));
+  await userEvent.setup().tab();
   return screen.findByTestId('inbox-row-hover-card');
 }
 
@@ -259,14 +258,12 @@ describe('inbox hover card opening (through the real row)', () => {
     );
   });
 
-  it('focus opens it immediately and blur closes it', async () => {
+  it('tabbing into the row opens the card and tabbing away closes it', async () => {
     renderRow(workItem());
-    // Focus runs no reveal timer: the card mounts as soon as its chunk
-    // resolves (first open pays the import), with no hover dwell anywhere in
-    // the path — no pointerEnter has happened in this test.
-    fireEvent.focus(screen.getByTestId('inbox-row'));
+    const user = userEvent.setup();
+    await user.tab();
     await screen.findByTestId('inbox-row-hover-card');
-    fireEvent.blur(screen.getByTestId('inbox-row'));
+    await user.tab();
     expect(screen.queryByTestId('inbox-row-hover-card')).toBeNull();
   });
 
@@ -563,7 +560,7 @@ describe('the git section on Home', () => {
         <HomeRows items={buildOrchestrationItems([session], [])} />
       </QueryClientProvider>,
     );
-    fireEvent.focus(screen.getByTestId('inbox-row'));
+    await userEvent.setup().tab();
     return screen.findByTestId('inbox-row-hover-card');
   }
 
@@ -613,7 +610,7 @@ it('a receiver row never reads or renders host detail data for a colliding conve
       />
     </QueryClientProvider>,
   );
-  fireEvent.focus(screen.getByTestId('inbox-row'));
+  await userEvent.setup().tab();
   const card = await screen.findByTestId('inbox-row-hover-card');
   expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)?.[0]).toBeNull();
   expect(getConversationPullRequestLinks).not.toHaveBeenCalled();

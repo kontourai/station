@@ -279,6 +279,8 @@ interface NewChatModalProps {
    * collapsed dock keeps it mounted but hidden; it then holds no Back entry.
    */
   historyActive?: boolean;
+  canFocusDraft?: () => boolean;
+  returnFocusOverride?: React.RefObject<HTMLElement[] | null>;
   /** The draft came back from a setup journey: show it again. */
   onReturnFromSetup?: () => void;
 }
@@ -314,6 +316,8 @@ export function NewChatModal({
   projectIconBySlug,
   projectRunLocations,
   historyActive = true,
+  canFocusDraft,
+  returnFocusOverride,
   onReturnFromSetup,
 }: NewChatModalProps) {
   const { namespace, status: authorityStatus } = useAuthorityPersistence();
@@ -713,12 +717,13 @@ export function NewChatModal({
     if (
       !isMobile &&
       !contextOpen &&
-      !document.activeElement?.closest('[role="menu"]')
+      !document.activeElement?.closest('[role="menu"]') &&
+      (canFocusDraft?.() ?? true)
     ) {
       if (showStart) promptRef.current?.focus();
       else agentInputRef.current?.focus();
     }
-  }, [contextOpen, isMobile, showStart]);
+  }, [canFocusDraft, contextOpen, isMobile, showStart]);
 
   // Mobile sheet focus management. The sheet is a DOM sibling of the trigger
   // button (both children of `contextRef`), not a descendant of it, and
@@ -1670,6 +1675,7 @@ export function NewChatModal({
       <NewChatDraftSurface
         ariaLabel="New chat"
         historyActive={historyActive}
+        returnFocusOverride={returnFocusOverride}
         startedRef={startedRef}
         onClose={closeChatRequest}
       >
@@ -1792,6 +1798,7 @@ export function NewChatModal({
       // effect above), so a phone keyboard waits for a tap.
       initialFocusRef={taskShaping ? promptRef : undefined}
       historyActive={historyActive}
+      returnFocusOverride={returnFocusOverride}
       startedRef={startedRef}
       onDropFiles={
         showStart && !submitting
@@ -2662,6 +2669,7 @@ function NewChatDraftSurface({
   className,
   initialFocusRef,
   historyActive = true,
+  returnFocusOverride,
   startedRef,
   onDropFiles,
   dropRefusal = 'This draft cannot take files.',
@@ -2672,6 +2680,7 @@ function NewChatDraftSurface({
   className?: string;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   historyActive?: boolean;
+  returnFocusOverride?: React.RefObject<HTMLElement[] | null>;
   /** Set once Start has handed the chat over: no return focus then. */
   startedRef?: React.RefObject<boolean>;
   /** Where a dropped file goes; absent where the draft takes no files. */
@@ -2743,19 +2752,19 @@ function NewChatDraftSurface({
       '.chat-dock__conversation-surface',
     );
     return () => {
+      const chain = returnFocusOverride?.current ?? returnFocus.current ?? [];
       restoreFrame.current = requestAnimationFrame(() => {
         if (startedRef?.current) return;
         const composer = surface?.querySelector<HTMLElement>(
           'textarea:not([disabled])',
         );
-        const chain = returnFocus.current ?? [];
         applyReturnFocus(
           chain.length > 0 ? chain : composer ? [composer] : [],
           section,
         );
       });
     };
-  }, [startedRef]);
+  }, [returnFocusOverride, startedRef]);
   useEffect(() => {
     initialFocusRef?.current?.focus();
   }, [initialFocusRef]);

@@ -43,6 +43,48 @@ describe('ListRefreshStatus says what a refresh is doing, never that it failed',
     }
   });
 
+  test('compact="phone" keeps the words on a wide screen and is the glyph alone on a phone', () => {
+    const matchMedia = window.matchMedia;
+    const mediaAnswer = (matches: boolean) =>
+      ((query: string) => ({
+        matches,
+        media: query,
+        onchange: null,
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia;
+    try {
+      for (const phone of [false, true]) {
+        window.matchMedia = mediaAnswer(phone);
+        const { container, unmount } = render(
+          <ListRefreshStatus
+            compact="phone"
+            phase="refreshing"
+            activity="Refreshing recent work…"
+          />,
+        );
+        const pill = container.querySelector<HTMLElement>(
+          '.list-refresh__pill',
+        )!;
+        const words = pill.querySelector(':scope > span:last-child')!;
+        // The words are always there for screen readers.
+        expect(pill.textContent).toBe('Refreshing recent work…');
+        // On a phone they are hidden, so the title beside them keeps its
+        // line; on a wide screen they show.
+        expect(words.classList.contains('sr-only')).toBe(phone);
+        expect(pill.getAttribute('title')).toBe(
+          phone ? 'Refreshing recent work…' : null,
+        );
+        unmount();
+      }
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
   test('compact is the glyph alone, with the words kept for screen readers and the tooltip', () => {
     const { container } = render(
       <ListRefreshStatus

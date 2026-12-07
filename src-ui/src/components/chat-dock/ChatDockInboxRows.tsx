@@ -130,7 +130,7 @@ const SETTLED_PAGE_SIZE = 20;
  * keyboard focus, and a Details sheet on a touch chrome.
  *
  * The row's metadata hover card (`ChatInboxHoverCard`) is part of the shared
- * anatomy: hover/focus opens it on a hover chrome, touch pointers never do.
+ * anatomy: hover or visible keyboard focus opens it on a hover chrome.
  *
  * `chrome="touch"` (the sheet, and Home, which is used on phones) lays the
  * actions out as an always-visible ≥44px column instead: there is no hover
@@ -222,8 +222,8 @@ function ProjectAccentSwatch({
 /**
  * The row's metadata hover card (`ChatInboxHoverCard`), lazily chunk-loaded
  * on first open so the dock's eager bundle never carries the card's data
- * imports. Hover opens it after the same delay `GitTooltip` uses; focus
- * opens it immediately, which is the keyboard path. Touch/pen pointers
+ * imports. Hover opens it after the same delay `GitTooltip` uses; visible
+ * keyboard focus opens it immediately. Touch/pen pointers
  * never open it — the sheet's touch chrome has no hover to be honest about.
  *
  * State is per-row on purpose: only the hovered row mounts a card, so two
@@ -1257,7 +1257,13 @@ export function InboxRow({
       }}
       onFocus={(event) => {
         prefetch.onFocus();
-        if (tooltip && !context && !detailsOpen && !hoverQuiet.current)
+        if (
+          tooltip &&
+          !context &&
+          !detailsOpen &&
+          !hoverQuiet.current &&
+          event.target.matches(':focus-visible')
+        )
           hover.onFocus(event);
       }}
       onBlur={(event) => {

@@ -1,3 +1,4 @@
+import { taskWorkingDirectory } from '@kontourai/station-contracts/task-graph';
 import type { WorkflowTaskJoinResult } from '@kontourai/station-contracts/workflow';
 import type {
   ProviderWorkItem,
@@ -302,10 +303,10 @@ export function LocalTaskDetail({
           )}
           <div>
             <dt>Working directory</dt>
-            <dd>{binding?.workingDirectory ?? 'Unavailable'}</dd>
+            <dd>{taskWorkingDirectory(task) ?? 'Unavailable'}</dd>
           </div>
           <div>
-            <dt>Git top-level</dt>
+            <dt>Project Git top-level</dt>
             <dd>{binding?.repoRoot ?? 'Unavailable'}</dd>
           </div>
           <div>

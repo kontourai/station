@@ -1,5 +1,125 @@
 [
   {
+    "timestampUtc": "2026-12-06T19:21:19Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261206.1",
+    "sha": "2f96f52da5df639a8f850b77d12d0262d07298e0",
+    "artifactBuiltAt": "2026-12-06T18:22:29.975Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47684197546",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47684197546)"
+    ],
+    "changelog": {
+      "previousSha": "36a74cb71e1d83db5820e32db79ab58ec47faa0b",
+      "groups": {
+        "feat": [
+          "[#5534](https://github.com/kontourai/station/pull/5534) feat: compose retained Session-group sync in the personal preview",
+          "[#5531](https://github.com/kontourai/station/pull/5531) feat: list credential-owned Session groups in the preview"
+        ],
+        "fix": [
+          "[#5925](https://github.com/kontourai/station/pull/5925) fix(ci): skip empty package version pull requests",
+          "[#5922](https://github.com/kontourai/station/pull/5922) fix(ui): keep Home Start steady while recent work loads"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5927](https://github.com/kontourai/station/pull/5927) style(desktop): restore Rust formatting checks",
+          "[#5924](https://github.com/kontourai/station/pull/5924) build(deps): update Biome to 2.6.10",
+          "[#5921](https://github.com/kontourai/station/pull/5921) build(deps): update Oxlint to 1.96.0",
+          "[#5535](https://github.com/kontourai/station/pull/5535) test: compose the synthetic brokered native lab",
+          "[#5917](https://github.com/kontourai/station/pull/5917) test(ui): catch chat jumps during streaming and verify Inbox handoff",
+          "[#5918](https://github.com/kontourai/station/pull/5918) build(deps): update user-event to 14.6.14"
+        ]
+      },
+      "note": null,
+      "commitCount": 10
+    }
+  },
+  {
+    "timestampUtc": "2026-12-06T19:21:19Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261206.1",
+    "sha": "2f96f52da5df639a8f850b77d12d0262d07298e0",
+    "artifactBuiltAt": "2026-12-06T18:21:49.760Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47684197546",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47684197546)"
+    ],
+    "changelog": {
+      "previousSha": "36a74cb71e1d83db5820e32db79ab58ec47faa0b",
+      "groups": {
+        "feat": [
+          "[#5534](https://github.com/kontourai/station/pull/5534) feat: compose retained Session-group sync in the personal preview",
+          "[#5531](https://github.com/kontourai/station/pull/5531) feat: list credential-owned Session groups in the preview"
+        ],
+        "fix": [
+          "[#5925](https://github.com/kontourai/station/pull/5925) fix(ci): skip empty package version pull requests",
+          "[#5922](https://github.com/kontourai/station/pull/5922) fix(ui): keep Home Start steady while recent work loads"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5927](https://github.com/kontourai/station/pull/5927) style(desktop): restore Rust formatting checks",
+          "[#5924](https://github.com/kontourai/station/pull/5924) build(deps): update Biome to 2.6.10",
+          "[#5921](https://github.com/kontourai/station/pull/5921) build(deps): update Oxlint to 1.96.0",
+          "[#5535](https://github.com/kontourai/station/pull/5535) test: compose the synthetic brokered native lab",
+          "[#5917](https://github.com/kontourai/station/pull/5917) test(ui): catch chat jumps during streaming and verify Inbox handoff",
+          "[#5918](https://github.com/kontourai/station/pull/5918) build(deps): update user-event to 14.6.14"
+        ]
+      },
+      "note": null,
+      "commitCount": 10
+    }
+  },
+  {
+    "timestampUtc": "2026-12-06T18:23:27Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261206.47684197546",
+    "sha": "2f96f52da5df639a8f850b77d12d0262d07298e0",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47684197546",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261206.47684197546 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "36a74cb71e1d83db5820e32db79ab58ec47faa0b",
+      "groups": {
+        "feat": [
+          "[#5534](https://github.com/kontourai/station/pull/5534) feat: compose retained Session-group sync in the personal preview",
+          "[#5531](https://github.com/kontourai/station/pull/5531) feat: list credential-owned Session groups in the preview"
+        ],
+        "fix": [
+          "[#5925](https://github.com/kontourai/station/pull/5925) fix(ci): skip empty package version pull requests",
+          "[#5922](https://github.com/kontourai/station/pull/5922) fix(ui): keep Home Start steady while recent work loads"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5927](https://github.com/kontourai/station/pull/5927) style(desktop): restore Rust formatting checks",
+          "[#5924](https://github.com/kontourai/station/pull/5924) build(deps): update Biome to 2.6.10",
+          "[#5921](https://github.com/kontourai/station/pull/5921) build(deps): update Oxlint to 1.96.0",
+          "[#5535](https://github.com/kontourai/station/pull/5535) test: compose the synthetic brokered native lab",
+          "[#5917](https://github.com/kontourai/station/pull/5917) test(ui): catch chat jumps during streaming and verify Inbox handoff",
+          "[#5918](https://github.com/kontourai/station/pull/5918) build(deps): update user-event to 14.6.14"
+        ]
+      },
+      "note": null,
+      "commitCount": 10
+    }
+  },
+  {
     "timestampUtc": "2026-12-06T10:29:25Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261206",

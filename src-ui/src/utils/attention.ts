@@ -255,7 +255,20 @@ export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
   const provider = item.body ? describeProviderDefaultFailure(item.body) : null;
-  if (!provider || !item.body) return { cause: sessionFailureCause(item) };
+  if (!provider || !item.body) {
+    if (
+      item.body &&
+      /^Claude model "[^"]+" failed: Claude Code process exited with code \d+$/.test(
+        item.body,
+      )
+    ) {
+      return {
+        cause: 'Claude Code stopped before finishing its reply.',
+        details: item.body,
+      };
+    }
+    return { cause: sessionFailureCause(item) };
+  }
   return {
     cause: provider.summary,
     details: item.body,

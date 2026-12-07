@@ -1,0 +1,21 @@
+{
+  "revision": "4e943b7c8d535db879e4e393bf43417183c197de",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed nightly desktop release link wording against its rolling single-tag URL; it no longer implies all-time downloads. Identifier-free current reporting and proposed opt-in identity remain separate.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/src/insights-page.ts","packages/telemetry-broker/passive-signals.mjs"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed wording separating private owner Insights from public estimates. Deployment status and incomplete collection qualification remain accurate against observed live routes.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/design/README.md","note":"Regenerated and inspected design index: adds the opt-in installation analytics proposal link without claiming implementation.","inputs":["docs/design/README.md"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed Neon follow-up: trimming both environment tokens preserves GH_TOKEN precedence while whitespace falls back; authorization is restricted to the exact HTTPS GitHub API origin. Public-metadata, draft exclusion and fail-closed claims remain accurate.","inputs":["packages/telemetry-broker/passive-signals.mjs"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed Neon follow-up: trimming both environment tokens preserves GH_TOKEN precedence while whitespace falls back; authorization is restricted to the exact HTTPS GitHub API origin. Public-metadata, draft exclusion and fail-closed claims remain accurate.","inputs":["packages/telemetry-broker/passive-signals.mjs"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Reviewed Neon follow-up: trimming both environment tokens preserves GH_TOKEN precedence while whitespace falls back; authorization is restricted to the exact HTTPS GitHub API origin. Public-metadata, draft exclusion and fail-closed claims remain accurate.","inputs":["packages/telemetry-broker/passive-signals.mjs"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed link label identifying the rolling nightly release and new-install wording identifying report activity day rather than receiver arrival day. No metric computation or authorization changed.","inputs":["deploy/telemetry-worker/src/insights-page.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed link label identifying the rolling nightly release and new-install wording identifying report activity day rather than receiver arrival day. No metric computation or authorization changed.","inputs":["deploy/telemetry-worker/src/insights-page.ts"]}
+  ]
+}

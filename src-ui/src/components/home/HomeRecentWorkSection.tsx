@@ -165,6 +165,7 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
         <h2 id="recent-work-heading">Recent work</h2>
         {props.refresh && (
           <ListRefreshStatus
+            compact="phone"
             activity="Refreshing recent work…"
             phase={props.refresh.phase}
             updating={props.updating && !props.workLoading}

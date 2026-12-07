@@ -1,10 +1,6 @@
 {
-  "pageLocalMediaQueryCeiling": 102,
+  "pageLocalMediaQueryCeiling": 101,
   "pageLocal": {
-    "src-ui/src/components/LazyBoundary.css": {
-      "count": 1,
-      "reason": "A container query, not a viewport one: the sidebar failed-chunk row answers to the 216px sidebar it sits in (label on one line, Retry and the overflow under it) and not to the screen, so the 280px phone drawer keeps one row. The row owns that decision; no page or primitive above it can size it."
-    },
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
       "reason": "The shared checkbox control's own 44px touch floor. Nothing above it owns this control's box."

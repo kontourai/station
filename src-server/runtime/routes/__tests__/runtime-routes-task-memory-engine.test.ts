@@ -122,11 +122,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
 
   async function setup() {
     const homeDir = makeTempDir('station-task-memory-engine-');
-    const notifications = new NotificationService(
-      new EventBus(),
-      homeDir,
-      999_999,
-    );
+    const eventBus = new EventBus();
+    const notifications = new NotificationService(eventBus, homeDir, 999_999);
     closers.push(() => notifications.shutdown());
     support.notificationService = notifications;
     __resetStationServerSelfAttestationForTests();
@@ -141,7 +138,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         get: () => undefined,
         list: () => [],
       } as never,
-      eventBus: new EventBus(),
+      eventBus,
       eventStore: store,
       logger: { debug: vi.fn(), warn: vi.fn(), info: vi.fn() } as never,
     });
@@ -185,13 +182,13 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       () => new Promise<void>((resolve) => server.close(() => resolve())),
     );
     const port = await listening;
+    const enabledPreviews = new Set(['pull-request-agent-feedback']);
     const context = deepStub({
-      // Only pull request agent feedback's preview is on; every other
-      // binding reads off, as on a fresh Station.
+      eventBus,
       featurePreviews: {
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            definition.id === 'pull-request-agent-feedback'
+            enabledPreviews.has(definition.id)
               ? branches.enabled()
               : branches.disabled(),
         }),
@@ -252,6 +249,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     const configured = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.unshift(() => configured.projectRoomRuntime.close());
     closers.unshift(async () => {
       // The room workers share the orchestration SQLite file.
       const closed = await configured.projectTaskRoomRuntime?.close();
@@ -447,6 +445,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       orchestration,
       taskGraph,
       asOperator,
+      enabledPreviews,
       connect,
       dispatchedTask,
       documentText,
@@ -753,14 +752,54 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       text: 'CLI too?',
     });
     expect((await listed())?.openQuestionCount).toBe(1);
+    const memory = await e.asOperator(
+      'GET',
+      `/api/tasks/${taskId}/room/memory`,
+    );
+    expect(memory.json.data.supportsAnswerVersionCheck).toBe(true);
+    const keptAnswer = {
+      kind: 'question',
+      key: 'scope',
+      action: 'answer',
+      text: 'No.',
+      keepInBrief: true,
+    };
+    const refused = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      keptAnswer,
+    );
+    expect(refused.json).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'task-answer-handoff',
+    });
+    expect((await listed())?.openQuestionCount).toBe(1);
+    e.enabledPreviews.add('task-answer-handoff');
+    await call('task_record', {
+      kind: 'question',
+      key: 'scope',
+      text: 'Include the desktop app?',
+    });
+    const stale = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      {
+        ...keptAnswer,
+        expectedVersion: 1,
+      },
+    );
+    expect(stale.status).toBe(409);
+    expect(stale.json.code).toBe('task_question_version_changed');
+    expect((await listed())?.openQuestionCount).toBe(1);
     // A person answers from the Task workspace.
     const answered = await e.asOperator(
       'POST',
       `/api/tasks/${taskId}/room/memory/records`,
-      { kind: 'question', key: 'scope', action: 'answer', text: 'No.' },
+      { ...keptAnswer, expectedVersion: 2 },
     );
     expect(answered.status, JSON.stringify(answered.json)).toBe(200);
     expect(answered.json.data).toMatchObject({
+      keepInBrief: true,
       state: 'answered',
       author: { kind: 'person', principalId: LOCAL_OPERATOR_PRINCIPAL_ID },
     });

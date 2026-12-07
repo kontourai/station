@@ -1197,19 +1197,21 @@
   display: block;
 }
 
-/* A send queued to retry by itself is not a failure, but its notice carries the
-   one way to discard it, and that sits in the transcript this same state
-   shrinks to nothing. The composer repeats just the action, in the controls row
-   (already a 44px touch row, so the draft's floor is untouched); the notice's
-   words are its accessible description. The shared `-actions` row rule
-   (index.css) gives the button its 44px floor. */
+/* Keep Discard in the existing touch row when the transcript can't fit it.
+   If the keyboard closes during confirmation, keep its return target visible
+   until focus leaves it. */
 .chat-input__queued-retry-actions {
   display: none;
   flex: 0 0 auto;
   align-items: center;
 }
 
-.chat-dock__body[data-composer-priority] .chat-input__queued-retry-actions {
+.chat-dock__body:is([data-composer-priority], [data-composer-retry-action])
+  .chat-input__queued-retry-actions,
+.chat-input__queued-retry-actions:is(
+  :focus-within,
+  :has(> [aria-expanded="true"])
+) {
   display: inline-flex;
 }
 

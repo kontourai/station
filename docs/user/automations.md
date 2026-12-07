@@ -29,6 +29,12 @@ for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
 name each show **Created** and the date, so you can tell them apart. Select
 the name, or a run in **Next 7 days**, to open the automation's own page.
 
+If a refresh fails, the rows stay, and one note below **All automations** says
+how old they are: **From 4:52 PM · Refresh**, or **Offline · from 4:52 PM**
+with no action while the device is offline. If the first read fails with
+nothing to show, **All automations** holds one **Couldn't load automations**
+row with **Retry**.
+
 ## When Station can't tell whether it worked
 
 A save, a delete or a run whose answer never came may still have happened, so
@@ -45,7 +51,7 @@ A **New automation** whose answer never came carries one key for every try.
 When Station recognises keys, **Check** sends the same request again and
 Station returns the first automation instead of making a second. A name that is
 already used reads **Name taken** with **Use {name} 2**, which fills in the next
-free name.
+free name. A refused Name keeps its red outline while it has focus.
 
 **Run now** works the same way: each press has its own key, and where Station
 recognises keys, **Check** asks again for that same run and shows how it ended.
@@ -208,9 +214,11 @@ read each card before confirming. The fix is tracked in
 An automation's name in the list is a link to its page, where the **Runs**
 card holds its history. With the keyboard, focus the name and press Enter. While
 Station reads the history, the card shows a loading indicator. If the read
-fails, it says **Couldn't load run history**, or **Couldn't refresh run history** above
-any runs it already has; choose **Retry**. This retries the history read in place; it does not run the automation again. **Hasn’t run yet**
-means the read succeeded but found no runs.
+fails with no runs to show, it says **Couldn't load run history**; choose
+**Retry**. Runs it already has stay in place under a note, **From 4:52 PM ·
+Refresh**, or **Offline · from 4:52 PM** with no action while the device is
+offline. This retries the history read in place; it does not run the automation
+again. **Hasn’t run yet** means the read succeeded but found no runs.
 
 ## Failures, missed runs and turning off
 

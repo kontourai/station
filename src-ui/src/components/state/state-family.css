@@ -109,6 +109,26 @@
    error's mark keeps the danger ink from `.error-state__icon`. */
 .empty.empty--compact.empty--glyph {
   padding-block: var(--st-space-label);
+  /* A narrow list (the sidebar's) has no room for the label and Retry side by
+     side: the label kept about 67px and split "Couldn't" in two. The glyph
+     leads, the label takes the row's width, and Retry sits under it. */
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    ". action";
+}
+
+.empty.empty--compact.empty--glyph > .empty__label {
+  grid-row: auto;
+}
+
+.empty.empty--compact.empty--glyph > .empty__icon {
+  align-self: start;
+}
+
+.empty.empty--compact.empty--glyph > .empty__action {
+  margin: 0;
+  justify-self: start;
 }
 
 .empty.empty--glyph > .empty__icon {

@@ -78,6 +78,16 @@ function markup() {
           <WarningGlyph />
         </Button>
       </div>
+      {/* The project conversation list inside the sidebar is narrower than
+          the sidebar's own body: live, it left the label 67px. */}
+      <div data-case="sidebar-tasks" style={{ width: 176 }}>
+        <ErrorState
+          variant="compact"
+          mark="glyph"
+          title="Couldn't load task rooms"
+          onRetry={() => {}}
+        />
+      </div>
       <div data-case="rail-mark">
         <span
           role="img"
@@ -166,6 +176,56 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
         heights[scope] = Math.round(box?.height ?? 0);
       }
       expect(heights).toEqual({ sidebar: small, dock: small, held: small });
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("in the sidebar's narrowest list a failure's words stay whole: two lines at most, Retry under them", async () => {
+    const page = await open(1440);
+    try {
+      const measured = await page.evaluate(() => {
+        const row = document.querySelector(
+          '[data-case="sidebar-tasks"] .empty',
+        ) as HTMLElement;
+        const label = row.querySelector('.empty__label') as HTMLElement;
+        const retry = row.querySelector('button') as HTMLElement;
+        const lineHeight = Number.parseFloat(
+          getComputedStyle(label).lineHeight,
+        );
+        // Each rendered line's first characters: a line starting "n't" is a
+        // word split in two.
+        const text = label.firstChild as Text;
+        const range = document.createRange();
+        const starts: string[] = [];
+        let lastTop = Number.NEGATIVE_INFINITY;
+        for (let i = 0; i < text.length; i += 1) {
+          range.setStart(text, i);
+          range.setEnd(text, i + 1);
+          const top = range.getBoundingClientRect().top;
+          if (top > lastTop + 1) {
+            starts.push(text.data.slice(i, i + 3));
+            lastTop = top;
+          }
+        }
+        const rowBox = row.getBoundingClientRect();
+        const retryBox = retry.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        return {
+          retryUnder: retryBox.top >= labelBox.bottom - 0.5,
+          lines: Math.round(label.getBoundingClientRect().height / lineHeight),
+          starts,
+          retryInside:
+            retryBox.left >= rowBox.left - 0.5 &&
+            retryBox.right <= rowBox.right + 0.5,
+        };
+      });
+      expect(measured.lines).toBeLessThanOrEqual(2);
+      expect(measured.starts.some((start) => start.startsWith("n't"))).toBe(
+        false,
+      );
+      expect(measured.retryInside).toBe(true);
+      expect(measured.retryUnder).toBe(true);
     } finally {
       await page.close();
     }

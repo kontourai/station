@@ -947,8 +947,10 @@ a chip in the dock header. The app header keeps connection health, the drawer, a
 for creating a project, including a short first-project prompt when empty.
 
 On a phone, pull down from the top of Chats, Home’s **Recent work**, or the
-Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. A floating status pill shows what’s refreshing. When a refresh fails, the rows
-stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
+Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
+the dock that status is an icon with a tooltip, and on a phone Home’s and
+Project tasks’ headers show the icon too. The header never says a failure. When
+a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
 while the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
@@ -1324,10 +1326,11 @@ When something needs your attention instead, the bubble opens one short line:
 
 A message that may have reached the agent, or got no answer, is never discarded
 automatically:
-**Discard…**, on the message, in the queued-message notice or in the pending
-list above the composer, states the risk and removes it only after **I checked, discard it**, in
-every open window. It does not hold back the messages written after
-it.
+**Discard…**, on the message, in the queued-message notice or in **Queue**,
+states the risk and removes it from every open window only after **I checked,
+discard it**. In a short chat dock, look for **Discard…** by the composer
+controls if the transcript has too little room. The unconfirmed message does
+not hold back later messages.
 
 The chat status says **Needs input** for questions and **Needs approval** for
 tool permissions. Approval takes priority when both wait. Background work keeps
@@ -1951,8 +1954,9 @@ is visible on failed sessions, and in **⋯** on approvals. The panel stays open
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones, drag the panel's handle to resize
-it; with the Swipe actions preview, swipe a row to reveal its available actions.
+with the Attention snooze preview. On phones, drag the handle to resize the panel.
+Use the × in the top corner to close it. With the Swipe actions preview, swipe a
+row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 

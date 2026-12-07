@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { isOnline } from '../../hooks/useOnline';
 import { triggerHaptic } from '../../platform/native/haptics';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
@@ -124,6 +125,8 @@ export type ListRefresh = ReturnType<typeof useListRefresh>;
  *
  * `compact` is for a toolbar with no room for words (the dock's): the glyph
  * alone, with the words kept for screen readers and the tooltip.
+ * `compact="phone"` is for a section header that has room for the words on a
+ * wide screen but not on a phone, where they would wrap its title.
  */
 export function ListRefreshStatus({
   phase = 'idle',
@@ -134,8 +137,10 @@ export function ListRefreshStatus({
   phase?: RefreshPhase;
   updating?: boolean;
   activity: string;
-  compact?: boolean;
+  compact?: boolean | 'phone';
 }) {
+  const phone = useIsMobile();
+  const glyphOnly = compact === 'phone' ? phone : compact;
   const [showBackground, setShowBackground] = useState(false);
   useEffect(trackPageVisibilityForStatusMotion, []);
   useEffect(() => {
@@ -175,12 +180,12 @@ export function ListRefreshStatus({
         <div
           className="list-refresh__pill"
           data-state={state}
-          data-compact={compact || undefined}
-          title={compact ? label : undefined}
+          data-compact={glyphOnly || undefined}
+          title={glyphOnly ? label : undefined}
           aria-hidden={state === 'updating' || undefined}
         >
           <LiveStatusGlyph kind={glyphs[state]} />
-          <span className={compact ? 'sr-only' : undefined}>{label}</span>
+          <span className={glyphOnly ? 'sr-only' : undefined}>{label}</span>
         </div>
       )}
     </div>

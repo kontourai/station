@@ -54,7 +54,7 @@ export interface ChatDockInboxPanelProps {
   /** Marks the rendered conversation version as seen before opening it. */
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
-  onNewChat?: () => void;
+  onNewChat?: (opener: HTMLButtonElement) => void;
   sync?: {
     failed: boolean;
     pending: boolean;
@@ -192,7 +192,12 @@ function ChatDockInboxPanelImpl({
           onChange={(event) => setQuery(event.target.value)}
         />
         <InboxScopeFilter scope={scope} inline />
-        {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
+        {onNewChat && (
+          <NewChatAction
+            iconOnly
+            onClick={(event) => onNewChat(event.currentTarget)}
+          />
+        )}
         {sync && (
           <ListRefreshStatus
             compact

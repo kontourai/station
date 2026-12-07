@@ -212,6 +212,7 @@ export function HomeContinueCard({
         <h2 id="home-continue-label">Continue</h2>
         {refresh && (
           <ListRefreshStatus
+            compact="phone"
             activity="Refreshing recent work…"
             phase={refresh.phase}
             updating={model.workUpdating}

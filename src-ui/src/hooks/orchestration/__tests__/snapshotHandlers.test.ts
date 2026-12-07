@@ -236,6 +236,27 @@ describe('applyOrchestrationSnapshot reconnect-fallback refetch (station#1225)',
     expect(chats['thread-1'].orchestrationStatus).toBe('idle');
   });
 
+  test('an idle snapshot after a late reconnect clears the previous error', () => {
+    chats['thread-1'].error = 'Reconnecting... 1/5';
+    applyOrchestrationSnapshot(
+      {
+        sessions: [
+          {
+            provider: 'codex',
+            threadId: 'thread-1',
+            status: 'ready',
+            hasActiveTurn: false,
+            lifecycleState: 'idle',
+            lastEventMethod: 'runtime.error',
+          },
+        ],
+      },
+      { apiBase: 'http://api', isReconnectFallback: true },
+    );
+    expect(chats['thread-1'].orchestrationStatus).toBe('idle');
+    expect(chats['thread-1'].error).toBeUndefined();
+  });
+
   test('a terminal runtime error replaces a stale idle status', () => {
     applyOrchestrationSnapshot(
       {
