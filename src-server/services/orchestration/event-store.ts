@@ -4963,7 +4963,8 @@ export class EventStore {
       delete projectedEvent.htmlReply;
       delete projectedEvent.mcpAppResourceUri;
       if (
-        projectedEvent.provider === 'acp' &&
+        (projectedEvent.provider === 'acp' ||
+          projectedEvent.provider === 'codex') &&
         stationControlToolName(projectedEvent.toolName) === 'html_render'
       ) {
         const reference = htmlReplyReference(projectedEvent.output);

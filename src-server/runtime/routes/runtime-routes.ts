@@ -1908,6 +1908,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
+  let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
     logger: context.logger,
@@ -7175,9 +7176,18 @@ export function configureRuntimeRoutes(
         },
       }),
     );
+    const taskAnswerHandoff = context.featurePreviews.bind({
+      id: 'task-answer-handoff',
+      label: 'Task answer handoff',
+      description:
+        'Choose which answers future agents receive in a Task brief.',
+    });
+    keepAnswersInBrief = () =>
+      taskAnswerHandoff.select({ enabled: () => true, disabled: () => false });
     context.app.route(
       '/api/tasks',
       createProjectTaskRoomRoutes(roomRuntime, {
+        keepAnswersInBrief,
         listAgentRequests: async (taskId, request) => {
           const principal = roomRequestPrincipals.get(request);
           const initial =
@@ -8214,6 +8224,7 @@ export function configureRuntimeRoutes(
     questionWake: () => durableTaskQuestionWake,
     taskRequestMayRead: canonicalTaskSourceMayRead,
     taskBrief: (sessionId) => taskBriefSource.forSession(sessionId),
+    keepAnswersInBrief,
     sessionTaskAccess: (sessionId) =>
       projectTaskRoomRuntime?.sessionTaskContextAccess(sessionId) ??
       Promise.resolve(undefined),
@@ -12445,14 +12456,14 @@ export function configureRuntimeRoutes(
         reportError: (error) =>
           reviewObserver.diagnostic({ operation: 'task.route', error }),
         authorize: async (c, taskId, execute) => {
-          if (!projectTaskRoomRuntime || !isRequestPrincipalCurrent(c.req.raw))
-            return undefined;
+          const room = projectTaskRoomRuntime;
+          if (!room || !isRequestPrincipalCurrent(c.req.raw)) return undefined;
           const principal = resolveOrchestrationRequestPrincipal(
             c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
           );
           if (isDeploymentAccountPrincipalId(principal.id)) return undefined;
           assertTaskCodeReviewEnabled();
-          const access = await projectTaskRoomRuntime.personTaskReviewAccess({
+          const access = await room.personTaskReviewAccess({
             taskId,
             request: c.req.raw,
           });
@@ -12524,7 +12535,85 @@ export function configureRuntimeRoutes(
           };
           assertCurrent();
           if (execute) assertMayExecute();
-          return { task, project, owner, assertCurrent, assertMayExecute };
+          return {
+            task,
+            project,
+            owner,
+            assertCurrent,
+            assertMayExecute,
+            readWriters: async (path) => {
+              const service = context.orchestrationService;
+              const authority = conversationReadAuthorityForContext(
+                c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
+              );
+              const sessions = new Map<string, string>();
+              for (const id of service.findActiveWorkspaceWriters(
+                path,
+                new Set(),
+              )) {
+                if (!service.canUserReadSession(id, authority)) continue;
+                const conversationId =
+                  context.orchestrationEventStore?.conversationForSession(id)
+                    ?.conversationId ?? id;
+                if (
+                  !sessions.has(conversationId) &&
+                  service.canUserReadConversation(conversationId, authority)
+                )
+                  sessions.set(conversationId, id);
+                if (sessions.size === 5) break;
+              }
+              const writers = await Promise.all(
+                [...sessions].map(async ([conversationId, id]) => {
+                  const detail = await service.readSession(id, authority, {
+                    eventMethods: [],
+                  });
+                  return { conversationId, session: detail?.session };
+                }),
+              );
+              assertCurrent();
+              return writers.flatMap(({ conversationId, session }) => {
+                if (
+                  !session ||
+                  !service.canUserReadSession(session.threadId, authority) ||
+                  !service.canUserReadConversation(conversationId, authority)
+                )
+                  return [];
+                const binding =
+                  context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+                    session.threadId,
+                  );
+                const bound =
+                  binding &&
+                  canonicalTaskSourceMayRead(c.req.raw, binding.taskId)
+                    ? context.taskGraphService.readTaskView(binding.taskId)
+                    : undefined;
+                const taskTitle =
+                  bound && bound.projectId === binding?.projectId
+                    ? bound.title
+                    : undefined;
+                return [
+                  {
+                    conversationId,
+                    title:
+                      taskTitle ||
+                      session.displayTitle ||
+                      session.assignedAgentSlug ||
+                      session.threadId,
+                  },
+                ];
+              });
+            },
+            readRequirements: async () => {
+              const [plan, memory] = await Promise.all([
+                room.readPlanForReview(taskId, c.req.raw),
+                room.readTaskMemory({ taskId, request: c.req.raw }),
+              ]);
+              assertCurrent();
+              return plan.kind === 'available' && memory.kind === 'available'
+                ? { plan: plan.text, records: memory.records }
+                : undefined;
+            },
+          };
         },
       }),
     );
@@ -13626,7 +13715,7 @@ export function configureRuntimeRoutes(
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
       capturePublisher: (sessionId) =>
-        context.orchestrationService.captureAcpHtmlReplyPublisher(sessionId),
+        context.orchestrationService.captureHtmlReplyPublisher(sessionId),
       frameOrigin: clientReachableFrameOrigin(context.getMcpUiFrameOrigin),
       isInternalRequest: isStationInternalRequest,
       resolveCaller: (request) =>

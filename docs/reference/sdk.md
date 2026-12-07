@@ -2098,10 +2098,13 @@ content and recorded metadata; changed content refuses continuation instead of
 splicing revisions. Missing Agent identity is optional, never a default Agent.
 The read-only inspector does not adopt, resume, fork, or send to a Session.
 
-The palette's explicit **Search Tasks and messages** mode consumes local
-Task/message results and this exact inspector. Command/legacy remote search is
-preserved as a separate mode; only the selected mode dispatches search queries.
-This is a local tracer, not completion of the broader multi-source search issue.
+With the **Global find** preview enabled, the header, command shortcut and
+Project Search use the same palette. Shell matches appear immediately.
+Task and message matches use the scoped query below. Selecting a message
+revalidates its locator and opens the exact inspector. **Messages → Search
+connected Stations** switches to the existing connected message search.
+With the preview off, **Search Tasks and messages** opens the local work search
+from the command palette.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected
 React wrapper. A host-captured `ApiRequestScope` is required: no scope means no
@@ -5206,6 +5209,11 @@ content, while retaining the observed HTTP status (usually 200).
 - `useTasksQuery` accepts `TaskDestinationQueryConfig` for a scoped Keep
   destination picker. `TaskDestinationRequestError` identifies a rejected
   destination read; both are exported from the SDK root and query barrel.
+  Pass `limit: 4` in the query config or `fetchTasks` input to request only the
+  four most recently updated Tasks. The optional integer limit accepts 1–100,
+  applies after Project scope and before list enrichment, and has its own
+  cache entry. Omitting it preserves the complete list. Older hosts may ignore
+  the limit, so consumers showing a fixed number of rows still slice locally.
   It returns `TaskListRecord[]`: a `TaskRecord` plus `openQuestionCount`
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical

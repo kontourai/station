@@ -266,12 +266,14 @@ only when this Station's build can run it; if none is, the section says
 | `pull-request-head-review` | Pull request head review | Runs Station's independent review once on each new head of a pull request a chat owns, and sends its required findings to the agent. Turn it on per pull request with "Review each new head". | Needs Pull request agent feedback. Uses reviewer agents (provider charges may apply); at most one review per Project at a time and 10 per day. Reviews the Project's checkout and never fetches. Pull requests already set to review resume when you turn this on. |
 | `github-automation-observations` | GitHub automation observations | Observes configured GitHub workflow runs without starting agents. | Uses GitHub API requests and bounded private delivery storage. Off by default; management configuration is separate. Turning it off stops new observation effects and discards in-flight results; existing history remains. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Overview, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
+| `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
 | `task-review` | Task review | Adds Review, Timeline and committed-code review to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `inbox-task-questions` | Inbox Task questions | Shows a shortcut for open questions in desktop and mobile Inbox Task rows. | Opens the Task’s Plan tab. Existing Task permissions still govern answers. |
 | `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
+| `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
 | `task-collaboration` | Task collaboration | Shows member names and presence in shared Task rooms. | Project membership and an explicit Task share are still required. |
 | `chat-apps` | Chat apps | Shows integration capability status in Customize → Tools and write-back history in Task Details. | Status checks can run `gh auth status` on the Station host; an unverified result does not prove delivery. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
@@ -316,13 +318,17 @@ Overview also offers **Code review** on personal hosts. Its checkout label,
 branch and commit describe the Task's recorded working directory; they do not
 establish where every linked conversation runs or whether dependencies are
 prepared. Expand **Checkout and comparison** to inspect the path and base
-commit. Assign a lead Agent and configure a different Codex Agent in the Project
+commit. When Station observes active writers with that same working directory, Overview links
+up to five chats you can read so you can coordinate edits. Assign a lead Agent and configure a different Codex Agent in the Project
 to request a read-only review. Requesting review can spend provider credits.
 When no reviewer is available, **Open Agents** leads to the existing Agent setup.
 
 Reviews cover committed changes only. Reviewer failures and the comparison with
 the current checkout are separate observations. A recorded review is neither
-approval nor a passed gate. Refresh after changes to inspect freshness. If a
+approval nor a passed gate. Refresh after changes to compare both the checkout and the Task context with
+the original request. Station compares the Task title, goal, plan, standing
+decisions and answers kept for future briefs. A change can appear even at the
+same commit. Older requests can show that this comparison is unavailable. If a
 reply is lost, **Retry request** uses the original Project, request and commit
 pair, including after reloading the same browser tab. Unavailable history is
 shown explicitly instead of an empty review list.

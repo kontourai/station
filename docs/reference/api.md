@@ -996,7 +996,11 @@ worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 worktree exists on disk) on each row, from one record read per list. A row's
 `workspaceBinding` stays as recorded at creation; a reader shows
 `taskWorktree` first. A worktree record left by an earlier Task with the same
-id is not projected.
+id is not projected. The optional `limit` query parameter accepts an integer
+from 1 through 100; invalid values return 400. It selects the most recently
+updated Tasks within the Project before work-chat, memory, summary and worktree
+enrichment. Omitting `limit` returns the complete list. The canonical store
+read remains a full read; this limit bounds enrichment and response rows.
 
 ## Pull request facts for the Task board
 
@@ -1129,7 +1133,8 @@ personal-runtime routes; hosted tenancy composes no Task room.
 
 - `GET /api/tasks/:taskId/room/memory` returns `station.task-memory/v1`: the
   current `summary` (absent until the first write), every key's newest record
-  version in any state, and the limits.
+  version in any state, and the limits. Hosts that accept conditional answers
+  also return `supportsAnswerVersionCheck: true`.
 - `GET /api/tasks/:taskId/room/memory/summary/revisions?limit=1..100` returns
   the newest summary revisions and the total.
 - `PUT /api/tasks/:taskId/room/memory/summary` takes `{text, baseRevision}`.
@@ -1137,7 +1142,16 @@ personal-runtime routes; hosted tenancy composes no Task room.
   the `current` revision; over 4,000 characters is `400`
   (`task_summary_too_long`).
 - `POST /api/tasks/:taskId/room/memory/records` takes `{kind, key, action?,
-  text?, importance?, reason?}`. An invalid key is `400`
+  text?, importance?, reason?, keepInBrief?, expectedVersion?}`. A person
+  can bind an answer to the question version they read with `expectedVersion`.
+  If another writer replaces that open question first, Station returns
+  `409 task_question_version_changed` and preserves the replacement as open.
+  Clients omit the version when the memory read does not advertise support.
+  Older callers may omit the version. On this personal route, an
+  `answer` with `keepInBrief: true` retains that version for new Task sessions
+  and engine handoffs. With the Task answer handoff preview off, the request
+  returns `404 feature_preview_disabled` with `previewId: "task-answer-handoff"`
+  and the Feature previews `settingsPath`. An invalid key is `400`
   (`task_record_key_invalid`); a live-record cap, a missing record or a state
   that does not allow the action is `409`.
   A recorded answer also queues one message for the Task's lead Session
@@ -9049,7 +9063,13 @@ Task-associated review requests. A supplied `projectId` is compared with the
 authorized current Project. `omittedRequests`, `requestsUnavailable`, and
 per-request `omittedFindings` disclose bounds and partial reads. Each request
 includes at most eight findings. Checkout availability, uncommitted changes,
-revision freshness and reviewer outcomes are separate; none is a gate verdict.
+revision freshness and reviewer outcomes are separate. When present,
+`workspace.writers` lists up to five active writer chats in the exact checkout
+folder that the caller can read, each with a `conversationId` and `title`.
+Each request's `requirementsFreshness` compares the original submission's Task
+requirements with the current title, goal, authorized plan, standing decisions
+and retained answers. It reads `unchanged`, `changed`, or `unavailable` when
+either snapshot is missing. Older servers can omit these fields.
 
 `POST /api/tasks/:taskId/review/code` accepts `requestId`, `projectId`,
 `projectCreatedAt`, `taskCreatedAt`, `baseSha`, `headSha` and
