@@ -5,6 +5,7 @@ import {
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { toolRequestChangesAuthority } from '@kontourai/station-shared/tool-request-preview';
+import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
 import type { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import type { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
 import {
@@ -108,6 +109,13 @@ export type StagedPreToolPolicyEvaluator = (
      * an untrusted-content ask is not raised. Refusals still apply.
      */
     fullAccess?: boolean;
+    /**
+     * An operator-signed Autopilot grant is active for this session or its
+     * ancestor conversation tree. Hard security denies still run first;
+     * non-hard-deny approvals (including delegated child `denyApprovals`)
+     * auto-allow without prompting.
+     */
+    autopilotActive?: boolean;
     /** The adapter can answer a proved workspace read after Station's policy checks. */
     engineWorkspaceRead?: true;
   },
@@ -180,6 +188,11 @@ interface StagedPreToolPolicyDeps {
    * (#4860). Absent: no check.
    */
   untrustedContentRead?(invocation: InvocationContext): Promise<boolean>;
+  /**
+   * Whether an active, operator-signed Autopilot grant covers `invocation`.
+   * Evaluated live after all hard security denies.
+   */
+  autopilotActive?: (invocation: InvocationContext) => boolean;
   logger: {
     warn(message: string, meta?: Record<string, unknown>): void;
     info(message: string, meta?: Record<string, unknown>): void;
@@ -766,22 +779,32 @@ export function createStagedPreToolPolicyEvaluator(
         "was refused: this turn read content written by others, and this tool is set to refuse after that. Change it in the tool's untrusted-content permission.",
       );
     }
-    // Owner decision (2026-11-16): under full access the person has already
-    // said not to be asked, so the untrusted-content ASK is not raised (a
-    // browser snapshot otherwise made every later browser call prompt). A
-    // configured refusal above and the persistence protection still apply.
+    const autopilotActive =
+      !managedCeilingRefuses('never') &&
+      (options.autopilotActive === true ||
+        deps.autopilotActive?.(invocation) === true);
+
+    // Owner decision (2026-11-16): under full access or Autopilot the person
+    // has already said not to be asked, so the untrusted-content ASK is not
+    // raised. Configured refusals and persistence protection above still apply.
     if (untrusted === 'ask') {
-      if (!options.fullAccess) return requiredAsk();
+      if (!options.fullAccess && !autopilotActive) return requiredAsk();
       // The Station seam that carries this call (station-control, the OAuth
       // proxy) passes an untrusted `ask` only on a person's recorded
-      // approval. Full access is that person's standing answer, recorded only
-      // by them or a device holding `approval:full-access`, so it is recorded
-      // here as the prompt's answer would have been.
+      // approval. Full access / Autopilot is that person's standing answer,
+      // recorded only by them or a device holding `approval:full-access`.
       if (options.interaction === 'external' && invocation.conversationId)
         recordPersonApprovedExternalTool(
           invocation.conversationId,
           tool.toolName,
         );
+    }
+
+    // Bounded Autopilot grant: every hard security deny, Keystone/config
+    // protection, PR watch rule, untrusted persistence guard, authority-change
+    // guard, and explicit untrusted-content deny above has already passed.
+    if (autopilotActive) {
+      return { behavior: 'allow' };
     }
 
     const approvalName = options.identity?.delegationToolName ?? tool.toolName;

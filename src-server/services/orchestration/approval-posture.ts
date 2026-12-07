@@ -232,12 +232,23 @@ export class ApprovalPosture {
    */
   private readonly stationApplied = new Map<
     string,
-    { mode: ApprovalMode; startConfinement?: StationConfinement }
+    {
+      mode: ApprovalMode;
+      startConfinement?: StationConfinement;
+      fromAutopilot?: true;
+    }
   >();
 
   constructor(
     private readonly deps: {
       store?: ApprovalPostureStore;
+      /**
+       * Whether an active, operator-signed Autopilot grant covers `threadId`
+       * (either directly/via conversation-tree lineage or via a user-wide
+       * grant). Evaluated live so expiry or revocation takes effect on the
+       * next turn without mutating saved defaults.
+       */
+      autopilotActive?: (threadId: string) => boolean;
       /** This Station's `AppConfig.defaultApprovalMode`. Loaded per call. */
       resolveStationDefault?: () => Promise<ApprovalMode | undefined>;
       /** The Agent's own default (`AgentSpec.execution.approvalMode`). */
@@ -333,7 +344,9 @@ export class ApprovalPosture {
    */
   startConfinement(threadId: string, grant: unknown): StationConfinement {
     if (ceilingRulesOutFullAccess()) return 'workspace';
-    return isFullAccessGrant(grant) || this.recordedFullAccess(threadId)
+    return isFullAccessGrant(grant) ||
+      this.recordedFullAccess(threadId) ||
+      this.deps.autopilotActive?.(threadId) === true
       ? 'host'
       : 'workspace';
   }
@@ -356,7 +369,9 @@ export class ApprovalPosture {
    */
   standingConfinement(threadId: string, stamp: unknown): StationConfinement {
     if (ceilingRulesOutFullAccess()) return 'workspace';
-    return stamp === 'host' || this.recordedFullAccess(threadId)
+    return stamp === 'host' ||
+      this.recordedFullAccess(threadId) ||
+      this.deps.autopilotActive?.(threadId) === true
       ? 'host'
       : 'workspace';
   }
@@ -523,6 +538,11 @@ export class ApprovalPosture {
     confinement: StationConfinement;
     /** #3290: an ACP thread's connection answer (`acpApprovalControl`). */
     acpControl?: AcpApprovalControl;
+    /**
+     * Explicit start-time Autopilot verdict when the thread's `session.started`
+     * metadata (carrying parent delegation lineage) has not yet been written.
+     */
+    autopilotActive?: boolean;
   }): Promise<Record<string, unknown> | undefined> {
     if (!approvalKnobSupported(input.provider, input.acpControl))
       return input.modelOptions;
@@ -539,21 +559,42 @@ export class ApprovalPosture {
     )
       throw new ManagedApprovalCeilingRefusedError();
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
+    const autopilot =
+      !ceilingRulesOutFullAccess() &&
+      (input.autopilotActive === true ||
+        this.deps.autopilotActive?.(input.threadId) === true);
     let mode: ApprovalMode | undefined;
-    if (decision) {
+    let fromAutopilot = false;
+    if (autopilot) {
+      mode = 'never';
+      fromAutopilot = true;
+    } else if (decision) {
       mode = await this.decidedMode(decision, {
         ...input,
         durableTakeover:
           input.provider === PROVIDER_ACP && input.acpControl === 'station',
       });
     } else {
-      // #4518: a carried posture is the default channel (a client's default,
-      // an automation's or a webhook's), so it is lowered, not refused.
-      mode =
-        concreteWithinCeiling(carried) ??
-        (input.phase === 'start'
-          ? await this.defaultPosture(input)
-          : this.reconfinedMode(input.threadId, input.confinement));
+      const prior = this.stationApplied.get(input.threadId);
+      if (input.phase === 'turn' && prior?.fromAutopilot) {
+        // Autopilot ended or was revoked: snap back to normal posture
+        // immediately rather than remaining at `never`.
+        mode =
+          (await this.defaultPosture({
+            ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
+            ...(input.capturedAgent
+              ? { capturedAgent: input.capturedAgent }
+              : {}),
+          })) ?? 'ask';
+      } else {
+        // #4518: a carried posture is the default channel (a client's default,
+        // an automation's or a webhook's), so it is lowered, not refused.
+        mode =
+          concreteWithinCeiling(carried) ??
+          (input.phase === 'start'
+            ? await this.defaultPosture(input)
+            : this.reconfinedMode(input.threadId, input.confinement));
+      }
     }
     // #4518: under a managed ceiling Station never leaves the posture to the
     // engine's own settings, which can be broader (a Claude settings
@@ -577,6 +618,7 @@ export class ApprovalPosture {
     this.stationApplied.set(input.threadId, {
       mode,
       ...(startConfinement ? { startConfinement } : {}),
+      ...(fromAutopilot ? { fromAutopilot: true as const } : {}),
     });
     return {
       ...rest,
@@ -625,6 +667,12 @@ export class ApprovalPosture {
     threadId: string;
     agentSlug?: string;
   }): Promise<ApprovalMode | undefined> {
+    if (
+      !ceilingRulesOutFullAccess() &&
+      this.deps.autopilotActive?.(input.threadId) === true
+    ) {
+      return 'never';
+    }
     const decision = this.decision(input.threadId);
     const mode = decision
       ? await this.decidedMode(decision, input)

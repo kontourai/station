@@ -73,6 +73,7 @@ import { createProjectRoomRoutes } from '../../routes/projects/project-room-rout
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
 import { createAccountSharingRoutes } from '../../routes/system/account-sharing-routes.js';
 import { createApplicationSessionRoutes } from '../../routes/system/application-session-routes.js';
+import { createAutopilotGrantRoutes } from '../../routes/system/autopilot-grants.js';
 import { createDelegationGrantRoutes } from '../../routes/system/delegation-grants.js';
 import { createDeploymentAuthenticationRoutes } from '../../routes/system/deployment-authentication-routes.js';
 import { createLocalAccountAdministrationRoutes } from '../../routes/system/local-account-administration-routes.js';
@@ -91,6 +92,7 @@ import { createTelemetryIncidentLinkRoutes } from '../../routes/system/telemetry
 import { createToolLibraryRoutes } from '../../routes/tool-library.js';
 import { createTranscriptionRoutes } from '../../routes/transcription.js';
 import { createWalkthroughRoutes } from '../../routes/walkthroughs.js';
+import { AutopilotGrantStore } from '../../security/autopilot-grants.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
   isOperatorAtHostNotAgent,
@@ -2864,6 +2866,8 @@ export function configureRuntimeRoutes(
       context.orchestrationService.hasSessionStartRecord(threadId),
     sessionRunsHost: (threadId) =>
       context.orchestrationService.sessionRunsHost(threadId),
+    autopilotParentSessionIds: (threadId) =>
+      context.orchestrationService.autopilotParentSessionIds(threadId),
     conversationThreads: (threadId) => {
       const store = context.orchestrationEventStore;
       const lineage = store?.conversationForSession(threadId);
@@ -5166,6 +5170,31 @@ export function configureRuntimeRoutes(
         isRequestPrincipalCurrent,
         (id) => context.orchestrationService.delegationGrantChildren(id),
         (id) => context.orchestrationService.delegationGrantPosture(id),
+      ),
+    );
+    const autopilotPreview = context.featurePreviews.bind({
+      id: 'autopilot-mode',
+      label: 'Autopilot mode',
+      description:
+        'Allow bounded prompt-free execution for a chat tree or all your chats across engines.',
+    });
+    const autopilotGrants = new AutopilotGrantStore(
+      context.configLoader.getProjectHomeDir(),
+      context.logger,
+    );
+    context.orchestrationService.setAutopilotGrantResolver((target) =>
+      autopilotPreview.select({
+        enabled: () => autopilotGrants.activeGrantFor(target),
+        disabled: () => undefined,
+      }),
+    );
+    context.app.route(
+      '/config/autopilot-grants',
+      createAutopilotGrantRoutes(
+        autopilotGrants,
+        autopilotPreview,
+        isRequestPrincipalCurrent,
+        (id) => context.orchestrationService.autopilotPosture(id),
       ),
     );
   }
