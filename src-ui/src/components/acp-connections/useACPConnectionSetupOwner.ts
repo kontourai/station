@@ -55,7 +55,8 @@ export function useACPConnectionSetupOwner(): Pick<
     installPending: install.isPending,
     connectionQueryError: isError ? error : undefined,
     connectionQueryFetching: isFetching,
-    onAdd: (draft: ACPConnectionDraft) => create.mutateAsync(draft),
+    onAdd: (draft: ACPConnectionDraft) =>
+      create.mutateAsync({ ...draft, args: draft.args ?? undefined }),
     onInstallRegistryEntry: (id, confirmCommand) =>
       install.mutateAsync(confirmCommand ? { id, confirmCommand } : id),
     onRefreshConnections: refetch,
@@ -66,7 +67,11 @@ export function useACPConnectionSetupOwner(): Pick<
         updates: {
           name: draft.name,
           command: draft.command,
-          args: splitACPArgs(draft.args),
+          ...(draft.args === null
+            ? { argsClearRequested: true }
+            : draft.args
+              ? { args: splitACPArgs(draft.args) }
+              : {}),
           // Sent even when empty: the server reads an empty folder as none
           // and an empty icon as the default, so an edit can clear them.
           icon: draft.icon,

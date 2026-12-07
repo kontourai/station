@@ -786,7 +786,7 @@ function App({
                 </button>
                 {!isPanePopOut && <ProjectSidebar />}
                 <div
-                  className={`app__main${
+                  className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
                     isMobileDockFullscreen
                       ? ' app__main--mobile-dock-fullscreen'
                       : ''

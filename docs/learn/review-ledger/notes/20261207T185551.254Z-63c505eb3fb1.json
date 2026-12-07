@@ -1,0 +1,9 @@
+{
+  "revision": "87fa1237535e39ea0b9e5cd2df9a3029e3b6ec08",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"HomeWorkItem.receivedAgentMessage now carries the short sender label (incomingSenderChipLabel from clientOriginSender(session.turnOrigin.latest)) instead of true; derivation source, merge behavior and lifecycle are unchanged. chat-composer and getting-started make no claim about this field or the inbox agent-message chip; their continuation, queue, draft and onboarding claims are unaffected. home-view-model tests updated and passed.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"HomeWorkItem.receivedAgentMessage now carries the short sender label (incomingSenderChipLabel from clientOriginSender(session.turnOrigin.latest)) instead of true; derivation source, merge behavior and lifecycle are unchanged. chat-composer and getting-started make no claim about this field or the inbox agent-message chip; their continuation, queue, draft and onboarding claims are unaffected. home-view-model tests updated and passed.","inputs":["src-ui/src/views/home/home-view-model.ts"]}
+  ]
+}

@@ -16,6 +16,7 @@ export const KERNEL_RESERVED_SHORTCUTS = {
   },
   settings: { id: 'app.settings', binding: { key: ',', modifiers: ['cmd'] } },
   shortcuts: { id: 'app.shortcuts', binding: { key: '/', modifiers: ['cmd'] } },
+  desktopQuit: { id: 'app.quit', binding: { key: 'q', modifiers: ['ctrl'] } },
 } as const satisfies Record<
   string,
   {

@@ -644,7 +644,8 @@ export function CommandPalette() {
       // carries the ones that exist.
       if (SESSION_SWITCH_SHORTCUT.test(shortcut.id)) continue;
       const canExecute = () =>
-        !shortcut.disabled &&
+        (shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id ||
+          !shortcut.disabled) &&
         (!shortcut.when || evaluateShortcutWhen(shortcut.when));
       list.push({
         id: `command:${shortcut.id}`,

@@ -447,13 +447,21 @@ const CHOICES = [
     name: 'PUT /acp/connections/:id changing the command',
     recorder: 'saveACPConfig',
     request: () =>
-      ['PUT', '/acp/connections/existing', { command: 'sh' }] as const,
+      [
+        'PUT',
+        '/acp/connections/existing',
+        { command: 'sh', args: ['--a'] },
+      ] as const,
   },
   {
     name: 'PUT /acp/connections/:id changing the folder',
     recorder: 'saveACPConfig',
     request: () =>
-      ['PUT', '/acp/connections/existing', { cwd: '/somewhere' }] as const,
+      [
+        'PUT',
+        '/acp/connections/existing',
+        { cwd: '/somewhere', args: ['--a'] },
+      ] as const,
   },
   {
     name: 'POST /integrations naming a command',
@@ -581,6 +589,33 @@ describe.each(CHOICES)('$name', (choice) => {
     expect(calls(f)).toBeGreaterThanOrEqual(1);
   });
 });
+
+test.each([
+  { field: 'command', body: { command: 'sh' } },
+  { field: 'folder', body: { cwd: '/somewhere' } },
+])(
+  'refuses to carry saved ACP arguments when the $field changes',
+  async ({ body }) => {
+    const f = await fixture();
+    for (const credential of [
+      f.pair('delegation', [PAIRING_SCOPE_CODING_EXEC]),
+      f.operator.credential,
+    ]) {
+      const result = await f.send(
+        credential,
+        'PUT',
+        '/acp/connections/existing',
+        body,
+      );
+      expect(result.status).toBe(400);
+      expect(result.body.error).toBe(
+        'Enter or clear the saved arguments when changing the command or working directory.',
+      );
+    }
+    expect(f.recorders.saveACPConfig).not.toHaveBeenCalled();
+    expect(f.acpCtx.acpBridge.addConnection).not.toHaveBeenCalled();
+  },
+);
 
 describe('what a device may still do without choosing a command', () => {
   test('reads, deletes and reconnects ACP connections', async () => {

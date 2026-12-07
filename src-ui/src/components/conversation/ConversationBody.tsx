@@ -571,8 +571,9 @@ export function staleSendFailureIds(
  * dock hides the transcript that holds it. It is a queued send, not a failure,
  * so `latestSendFailureLine` never repeats it; its action (Discard) is what the
  * composer must keep reachable. Like a failure it is stale once a LATER message
- * was accepted; `queued` (the chat still waits on its retry) ends it too, since
- * the notice itself is left in the transcript after the retry settles.
+ * was accepted; `queued` (the chat still waits on its retry) ends it too. The
+ * outbox projection removes the notice itself once Station accepts the
+ * message, so it no longer outlives the retry in the transcript.
  */
 export function latestQueuedRetryNotice<
   Message extends {
@@ -1483,6 +1484,7 @@ function LiveConversationBody({
       // (station#2600 review).
       addEphemeralMessage(activeSession.id, {
         role: 'system',
+        endsWhen: 'dismissed',
         content: `[SYSTEM_EVENT] ${describeStationFailure(error).body}`,
       });
     },
@@ -2554,6 +2556,7 @@ function LiveConversationBody({
               if (!clientInputId) {
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
+                  endsWhen: 'turn-idle',
                   content:
                     'This pending message has no delivery identity. Keep it queued or reopen the conversation before steering.',
                 });
@@ -2571,6 +2574,7 @@ function LiveConversationBody({
               ) {
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
+                  endsWhen: 'turn-idle',
                   content:
                     'This pending message changed. Review the current queue before steering it.',
                 });
@@ -2623,6 +2627,7 @@ function LiveConversationBody({
                   }
                   addEphemeralMessage(activeSession.id, {
                     role: 'system',
+                    endsWhen: 'turn-idle',
                     content:
                       'Station has not confirmed this steer. It remains held for review.',
                   });
@@ -2659,6 +2664,7 @@ function LiveConversationBody({
                     retireConfirmedById();
                     addEphemeralMessage(activeSession.id, {
                       role: 'system',
+                      endsWhen: 'turn-idle',
                       content: 'Steering sent.',
                     });
                     return true;
@@ -2676,6 +2682,7 @@ function LiveConversationBody({
                     });
                     addEphemeralMessage(activeSession.id, {
                       role: 'system',
+                      endsWhen: 'turn-idle',
                       content:
                         'Steering delivery is still unconfirmed. Your message remains held.',
                     });
@@ -2737,6 +2744,7 @@ function LiveConversationBody({
                   retireConfirmedById();
                   addEphemeralMessage(activeSession.id, {
                     role: 'system',
+                    endsWhen: 'turn-idle',
                     content: 'Steering sent.',
                   });
                   return true;
@@ -2770,6 +2778,7 @@ function LiveConversationBody({
                 });
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
+                  endsWhen: 'dismissed',
                   sendFailure: true,
                   content: steerRefusalMessage(result),
                 });
@@ -2790,6 +2799,7 @@ function LiveConversationBody({
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
                   ...(conflict ? { sendFailure: true } : {}),
+                  endsWhen: conflict ? 'dismissed' : 'turn-idle',
                   content: conflict
                     ? 'That steer key names different input. Review the held message before resending.'
                     : 'Station could not confirm steering delivery. Your message remains held.',

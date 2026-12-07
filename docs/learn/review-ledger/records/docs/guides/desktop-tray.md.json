@@ -128,7 +128,13 @@
 
     "src-ui/src/views/settings/SystemSection.tsx",
 
-    "vite.config.ts"
+    "vite.config.ts",
+
+    "src-desktop/src/desktop_companion.rs",
+
+    "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
+
+    "src-ui/src/components/CommandPalette.tsx"
   ],
 
   "checks": [

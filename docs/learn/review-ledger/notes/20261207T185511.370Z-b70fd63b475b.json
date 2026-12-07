@@ -1,0 +1,11 @@
+{
+  "revision": "87fa1237535e39ea0b9e5cd2df9a3029e3b6ec08",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The only change passes the row's existing read state (rowReadsUnread) into inboxRowChips so the agent-message chip names its sender and drops from finished, read rows. Checked chat-composer, responsive-ui and getting-started: none documents the agent-message chip, its label, or the chip line's presence; dialog, viewport, touch-target, composer and onboarding claims are unaffected. Caller test in InboxRow.test.tsx renders the real InboxRow and fails when the read state is not passed (fault injected and restored); geometry suite passed in Chromium.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The only change passes the row's existing read state (rowReadsUnread) into inboxRowChips so the agent-message chip names its sender and drops from finished, read rows. Checked chat-composer, responsive-ui and getting-started: none documents the agent-message chip, its label, or the chip line's presence; dialog, viewport, touch-target, composer and onboarding claims are unaffected. Caller test in InboxRow.test.tsx renders the real InboxRow and fails when the read state is not passed (fault injected and restored); geometry suite passed in Chromium.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The only change passes the row's existing read state (rowReadsUnread) into inboxRowChips so the agent-message chip names its sender and drops from finished, read rows. Checked chat-composer, responsive-ui and getting-started: none documents the agent-message chip, its label, or the chip line's presence; dialog, viewport, touch-target, composer and onboarding claims are unaffected. Caller test in InboxRow.test.tsx renders the real InboxRow and fails when the read state is not passed (fault injected and restored); geometry suite passed in Chromium.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

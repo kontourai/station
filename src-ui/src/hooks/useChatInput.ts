@@ -864,6 +864,7 @@ export function useChatInput({
     if (outcome.kind === 'not-running') return;
     addEphemeralMessage(sessionId, {
       role: 'system',
+      endsWhen: 'next-send',
       content: describeStopTurnOutcome(outcome),
     });
   }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
@@ -1058,6 +1059,7 @@ export function useChatInput({
       if (!isAlreadyActive) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
@@ -1134,6 +1136,7 @@ export function useChatInput({
       const notePickSet = () =>
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: `Approval mode set to **${approvalModeLabel(mode)}**; it applies from the next turn.`,
         });
       const threadId = current?.orchestrationSessionStarted
@@ -1162,6 +1165,7 @@ export function useChatInput({
           else {
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'next-send',
               content: supersededPickNote(result.approvalMode),
             });
           }
@@ -1174,6 +1178,7 @@ export function useChatInput({
               updateChat(sessionId, { queuedApprovalMode: undefined });
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'dismissed',
               content: FULL_ACCESS_REFUSAL_SUMMARY,
               fullAccessRefusal: fullAccessRefusalNotice(
                 error,
@@ -1261,6 +1266,7 @@ export function useChatInput({
     // running <Y>, printing the falsehood into the transcript (archive#3149).
     addEphemeralMessage(sessionId, {
       role: 'system',
+      endsWhen: 'next-send',
       content:
         'Model override cleared. This session keeps the model the engine already has; the next new chat starts on the default.',
     });

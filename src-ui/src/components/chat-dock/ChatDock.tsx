@@ -96,6 +96,10 @@ import {
   useNavigation,
 } from '../../contexts/NavigationContext';
 import {
+  isTranscriptChatLinkEntry,
+  navigationEntryIndex,
+} from '../../contexts/navigation-store';
+import {
   type ChatFocusTarget,
   openChatsStore,
 } from '../../contexts/open-chats-store';
@@ -1188,6 +1192,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
     [activeChat, allSessions],
   );
+  const transcriptChatLink = isTranscriptChatLinkEntry();
+  const readerEntry = navigationEntryIndex(window.history.state);
   const workingParentPending =
     requestedChatKey !== undefined && activeSessionId === null;
   const {
@@ -1238,6 +1244,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   } = useChatDockOverlays({
     isMobile,
     hasConversationIntent: Boolean(activeChat),
+    transcriptChatLink,
     onReaderIntent: cancelReaderOpenAndChildren,
     hostSessionRef,
     workingParentPending,
@@ -1473,12 +1480,41 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // (`.fold-avoid-crease`).
   const workspaceRowRef = useRef<HTMLDivElement>(null);
   const readerRef = useRef<HTMLDivElement>(null);
-  const previousMobileInbox = useRef(mobileInboxShown);
+  const previousReader = useRef({
+    inbox: mobileInboxShown,
+    imported: importedSessionId,
+    linked: transcriptChatLink,
+    entry: readerEntry,
+  });
+  const linkedReaderDirection = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
-    const changed = previousMobileInbox.current !== mobileInboxShown;
-    previousMobileInbox.current = mobileInboxShown;
+    const previous = previousReader.current;
+    previousReader.current = {
+      inbox: mobileInboxShown,
+      imported: importedSessionId,
+      linked: transcriptChatLink,
+      entry: readerEntry,
+    };
     if (
-      !changed ||
+      (previous.linked || transcriptChatLink) &&
+      previous.entry !== undefined &&
+      readerEntry !== undefined &&
+      previous.entry !== readerEntry
+    ) {
+      linkedReaderDirection.current = Math.sign(readerEntry - previous.entry);
+    }
+    const inboxChanged = previous.inbox !== mobileInboxShown;
+    const linkedReaderChanged =
+      previous.imported !== importedSessionId &&
+      linkedReaderDirection.current !== undefined;
+    if (!inboxChanged && !linkedReaderChanged) return;
+    const direction = inboxChanged
+      ? mobileInboxShown
+        ? -1
+        : 1
+      : linkedReaderDirection.current;
+    linkedReaderDirection.current = undefined;
+    if (
       !isMobile ||
       !isPaneOpen ||
       (isFullscreenPlacement && !fullscreenOnScreen) ||
@@ -1497,9 +1533,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         [
           {
             opacity: 0,
-            translate: mobileInboxShown
-              ? 'calc(-1 * var(--k-space-2)) 0'
-              : 'var(--k-space-2) 0',
+            translate:
+              direction === -1
+                ? 'calc(-1 * var(--k-space-2)) 0'
+                : 'var(--k-space-2) 0',
           },
           { opacity: 1, translate: '0 0' },
         ],
@@ -1519,6 +1556,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     isFullscreenPlacement,
     fullscreenOnScreen,
     mobileInboxShown,
+    importedSessionId,
+    readerEntry,
+    transcriptChatLink,
   ]);
   const [mobileReaderHistoryId] = useState(() => {
     const marker = window.history.state?.[DIALOG_HISTORY_KEY];
@@ -2939,10 +2979,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [focusSessionInPane, requestComposerFocus],
   );
-  const closeImportedSession = useCallback(
-    () => setImportedSessionId(null),
-    [setImportedSessionId],
-  );
+  const closeImportedSession = useCallback(() => {
+    navigationStore.dismissTranscriptChatLink();
+    setImportedSessionId(null);
+  }, [setImportedSessionId]);
   const openImportedSessionInPane = useCallback(
     (threadId: string) => {
       leaveNewChatDraft();

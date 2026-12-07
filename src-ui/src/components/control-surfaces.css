@@ -2528,6 +2528,35 @@
 }
 
 @container (max-width: 640px) {
+  :root:has(.windows-caption)
+    .app-toolbar
+    .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
+    flex: none;
+    justify-content: center;
+    margin-inline-end: 0;
+    padding-inline: var(--k-space-2);
+  }
+
+  :root:has(.windows-caption)
+    .app-toolbar
+    :is(
+      .app-toolbar__palette-entry-label,
+      .app-toolbar__palette-entry-chord,
+      .app-toolbar__conn-state
+    ) {
+    display: none;
+  }
+
+  :root:has(.windows-caption) .app-toolbar .app-toolbar__actions {
+    flex-shrink: 1;
+    min-width: 0;
+    gap: var(--k-space-2);
+  }
+
+  :root:has(.windows-caption) .app-toolbar .app-toolbar__conn {
+    min-width: 0;
+  }
+
   .chat-input__activity {
     justify-content: center;
     order: -1;

@@ -1,0 +1,11 @@
+{
+  "revision": "513334f6540c2a95cbc17c1084de324acb6e1a0d",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"src-ui/AGENTS.md gained one ephemeral-notice rule; CLAUDE.md still imports it, and theming/frontend pages' claims about it are unaffected.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"src-ui/AGENTS.md gained one ephemeral-notice rule; CLAUDE.md still imports it, and theming/frontend pages' claims about it are unaffected.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"src-ui/AGENTS.md gained one ephemeral-notice rule; CLAUDE.md still imports it, and theming/frontend pages' claims about it are unaffected.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

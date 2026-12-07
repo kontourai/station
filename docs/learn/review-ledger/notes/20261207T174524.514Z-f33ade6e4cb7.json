@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Plan document; one new developer-tools catalog row does not change lane scope or evidence boundaries.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}
