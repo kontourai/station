@@ -1,0 +1,7 @@
+{
+  "revision": "1e740001e749fbd46f3c47745f7e726f50108b08",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Projection now removes queuedRetry ephemeral notices when a chat's remaining rows are all accepted. Queue status, row listing, outage and delivery claims are unchanged.","inputs":["src-ui/src/hooks/outboundQueueProjection.ts"]}
+  ]
+}
