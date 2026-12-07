@@ -232,7 +232,15 @@
 
     "scripts/lib/server-static-imports.mjs",
 
-    "pnpm-lock.yaml#/packages/koffi@3.3.8"
+    "pnpm-lock.yaml#/packages/koffi@3.3.8",
+
+    "src-desktop/src/windows_frame.rs",
+
+    "src-desktop/src/desktop_companion.rs",
+
+    "src-ui/src/platform/native/WindowsCaption.tsx",
+
+    "src-ui/src/platform/native/DesktopWindowShortcuts.tsx"
   ],
 
   "checks": [
