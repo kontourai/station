@@ -250,10 +250,7 @@ function ProjectSidebarImpl() {
   } = useProjectSidebarState();
   const { enabled: chatWorkspace, foldSidebar } = useChatWorkspacePreview();
   const effectiveCollapsed = sidebarCollapsed || foldSidebar;
-  const sidebarWidth = usePanelWidthSetting(
-    'projectSidebarWidth',
-    SIDEBAR_DEFAULT_WIDTH,
-  );
+  const sidebarWidth = usePanelWidthSetting(SIDEBAR_DEFAULT_WIDTH);
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.

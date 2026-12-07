@@ -188,14 +188,14 @@ async function openChatSettings(page: Page): Promise<Locator> {
     name: 'Chat actions',
     exact: true,
   });
-  // Both surfaces list Chat settings as the last row of the one chat action
-  // list: the phone's Chat actions sheet, the desktop bar's ⋯ menu.
+  // A phone's Chat actions sheet has the row; a desktop bar has the gear.
   if (await phoneActions.isVisible()) {
     await phoneActions.click();
-  } else {
-    await page.getByRole('button', { name: /^More dock actions/ }).click();
-  }
-  await page.getByRole('menuitem', { name: 'Chat settings' }).click();
+    await page.getByRole('menuitem', { name: 'Chat settings' }).click();
+  } else
+    await page
+      .getByRole('button', { name: 'Chat settings', exact: true })
+      .click();
   const dialog = page.getByRole('dialog', { name: 'Chat settings' });
   await expect(dialog).toBeVisible();
   await dialog.evaluate((element) =>
@@ -536,14 +536,12 @@ test('working chat selection focuses the selected composer among several chats',
   await expect(
     page.getByRole('button', { name: /^(Hide|Show) inbox, 2 working/ }),
   ).toBeVisible();
-  const activity = page.getByRole('button', {
-    name: /^(More dock actions|Switch chat)( — .*)?$/,
-  });
+  const activity = page.getByRole('button', { name: /^More dock actions/ });
   await activity.focus();
   await page.keyboard.press('Enter');
   const selected = page
-    .getByRole('menuitem', { name: /Working chat 2/ })
-    .or(page.getByRole('button', { name: /Working chat 2/ }));
+    .getByRole('menu', { name: 'More dock actions' })
+    .getByRole('menuitem', { name: /Working chat 2/ });
   await selected.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/chat=conv-2/);

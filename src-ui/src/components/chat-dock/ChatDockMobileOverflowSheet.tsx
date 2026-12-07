@@ -1,46 +1,20 @@
 import './ChatDockMobileOverflowSheet.css';
+import { Button } from '../Button';
+import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { useContextPercentage } from '../conversation-stats/ContextPercentage';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { ChatDockMobileConnection } from './ChatDockMobileConnection';
 import type { ChatDockMobileOverflowActions } from './ChatDockMobileHeader';
-
-const LEADING_ACTIONS = [
-  'new-chat',
-  'session-context',
-  'browse-turns',
-  'session-inventory',
-  'conversation-stats',
-  'panel-files',
-  'panel-context',
-];
-const TRAILING_ACTIONS = [
-  'open-chats',
-  'browse-conversations',
-  'turn-into-task',
-  'conversation-history',
-  'background-tasks',
-  'open-project',
-  'input-origin',
-  'full-screen',
-];
-
-function orderedActions(
-  actions: readonly DockMoreAction[],
-  keys: readonly string[],
-) {
-  return keys.flatMap((key) => actions.filter((action) => action.key === key));
-}
 
 function ConversationStatsItem({
   stats,
   onSelect,
 }: {
   stats: NonNullable<ChatDockMobileOverflowActions['conversationStats']>;
-  onSelect: (trigger: HTMLButtonElement) => void;
+  onSelect: () => void;
 }) {
   const percentage = useContextPercentage(stats);
   const share =
@@ -51,10 +25,10 @@ function ConversationStatsItem({
       role="menuitem"
       className="composer-actions-menu__item"
       aria-haspopup="dialog"
-      // Named explicitly: an inline hint's text joins the label's with no
-      // separator in the computed name.
+      // Named explicitly, like Clear project scope: an inline hint's text
+      // joins the label's with no separator in the computed name.
       aria-label={share ? `Conversation stats — ${share}` : undefined}
-      onClick={(event) => onSelect(event.currentTarget)}
+      onClick={onSelect}
     >
       Conversation stats
       {share && (
@@ -73,80 +47,27 @@ function ConversationStatsItem({
  * the entry chunk: it only renders behind a tap, and `origin/main` was already
  * within ~200 gzip bytes of the budget in `scripts/ui-bundle-budget.mjs`. Same
  * reasoning as App.tsx's lazy overlays.
- *
- * The preview-off sheet keeps the original phone order while using the
- * actions shared with the desktop menu.
  */
 export function ChatDockMobileOverflowSheet({
   overflow,
+  projectScope,
   showConnection,
+  onNewChat,
   returnFocusTarget,
   onClose,
 }: {
   overflow: ChatDockMobileOverflowActions;
   showConnection?: boolean;
+  onNewChat?: () => void;
+  /** Folded out of the bar at #3309 review SF-2 — see ChatDockMobileHeader. */
+  projectScope?: { name: string; onClear: () => void };
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
 }) {
+  const { onOpenInbox, onBrowseConversations } = overflow;
   const run = (action: () => void) => {
     onClose();
     action();
-  };
-  const actions = overflow.actions;
-  const renderAction = (action: DockMoreAction) => {
-    if (action.key === 'input-origin') {
-      return (
-        <div
-          key={action.key}
-          className="composer-actions-menu__item"
-          role="note"
-        >
-          {action.label}
-        </div>
-      );
-    }
-    if (action.key === 'conversation-stats') {
-      return (
-        overflow.conversationStats && (
-          <ConversationStatsItem
-            key={action.key}
-            stats={overflow.conversationStats}
-            onSelect={(trigger) =>
-              run(() => action.onSelect(returnFocusTarget ?? trigger))
-            }
-          />
-        )
-      );
-    }
-    return (
-      <button
-        key={action.key}
-        type="button"
-        role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-        {...(action.checked === undefined
-          ? {}
-          : { 'aria-checked': action.checked })}
-        aria-haspopup={action.haspopup}
-        aria-expanded={action.expanded ?? (action.haspopup ? false : undefined)}
-        aria-label={action.ariaLabel}
-        className="composer-actions-menu__item"
-        disabled={action.disabled}
-        onClick={(event) => {
-          const trigger = returnFocusTarget ?? event.currentTarget;
-          run(() => action.onSelect(trigger));
-        }}
-      >
-        {action.label}
-        {action.hint && (
-          <span
-            className="composer-actions-menu__item-hint"
-            aria-hidden={action.ariaLabel ? true : undefined}
-          >
-            {action.hint}
-          </span>
-        )}
-      </button>
-    );
   };
 
   return (
@@ -169,16 +90,255 @@ export function ChatDockMobileOverflowSheet({
         role="menu"
         aria-label="Chat actions"
       >
-        {orderedActions(actions, LEADING_ACTIONS).map(renderAction)}
-        {showConnection && <ChatDockMobileConnection showLabel />}
-        {actions.filter((action) => action.group === 'copy').map(renderAction)}
-        {orderedActions(actions, TRAILING_ACTIONS).map(renderAction)}
-        {actions
-          .filter((action) => action.key.startsWith('switch-pane-'))
-          .map(renderAction)}
-        {orderedActions(actions, ['clear-project-scope', 'chat-settings']).map(
-          renderAction,
+        {onNewChat && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(onNewChat)}
+          >
+            New chat
+          </button>
         )}
+        {overflow.onOpenSessionContext && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            aria-haspopup="dialog"
+            onClick={() =>
+              run(() =>
+                overflow.onOpenSessionContext?.(returnFocusTarget ?? null),
+              )
+            }
+          >
+            {overflow.sessionContextStatus
+              ? `This chat — ${overflow.sessionContextStatus}`
+              : 'This chat'}
+          </button>
+        )}
+        {overflow.sessionInventory && (
+          <Button
+            variant="ghost"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            aria-haspopup="dialog"
+            onClick={() =>
+              run(() =>
+                requestTurnBrowser(overflow.sessionInventory!.chatStoreId),
+              )
+            }
+          >
+            Browse turns
+          </Button>
+        )}
+        {overflow.onOpenInventory && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              const trigger = returnFocusTarget ?? event.currentTarget;
+              run(() => overflow.onOpenInventory?.(trigger));
+            }}
+          >
+            Chat inventory
+          </button>
+        )}
+        {overflow.conversationStats && (
+          <ConversationStatsItem
+            stats={overflow.conversationStats}
+            onSelect={() => run(overflow.conversationStats!.onOpen)}
+          />
+        )}
+        {(overflow.panelActions ?? []).map((action) => (
+          <button
+            key={action.key}
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={Boolean(action.checked)}
+            className="composer-actions-menu__item"
+            onClick={(event) => {
+              const trigger = event.currentTarget;
+              run(() => action.onSelect(trigger));
+            }}
+          >
+            {action.label}
+          </button>
+        ))}
+        {showConnection && <ChatDockMobileConnection showLabel />}
+        {/* Desktop More-menu parity first, like the desktop menu's own order:
+            identities are occasionally needed for paste, never read
+            continuously, and a coarse device has no tooltip to carry them. */}
+        {(overflow.copyActions ?? []).map((action) => (
+          <button
+            key={action.key}
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            disabled={action.disabled}
+            onClick={(event) => {
+              const trigger = event.currentTarget;
+              run(() => action.onSelect(trigger));
+            }}
+          >
+            {action.label}
+          </button>
+        ))}
+        {onOpenInbox && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(onOpenInbox)}
+          >
+            Chats
+          </button>
+        )}
+        {onBrowseConversations && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(onBrowseConversations)}
+          >
+            Browse all conversations
+          </button>
+        )}
+        {overflow.onTurnIntoTask && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(overflow.onTurnIntoTask!)}
+          >
+            {overflow.turnIntoTaskLabel ?? 'New Task from this'}
+          </button>
+        )}
+        {overflow.onOpenConversationHistory && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(overflow.onOpenConversationHistory!)}
+          >
+            History
+          </button>
+        )}
+        {overflow.onOpenBackgroundTasks && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            aria-haspopup="dialog"
+            onClick={() => run(overflow.onOpenBackgroundTasks!)}
+          >
+            {(overflow.backgroundTasksRunningCount ?? 0) > 0
+              ? `Background tasks — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
+              : 'Background tasks'}
+          </button>
+        )}
+        {overflow.onOpenProject && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() =>
+              run(
+                overflow.onOpenProject as NonNullable<
+                  typeof overflow.onOpenProject
+                >,
+              )
+            }
+          >
+            Open project
+            {overflow.openProjectName && (
+              /* NOT aria-hidden, unlike the Clear-project-scope hint below:
+                 that item has an explicit `aria-label` this would fight, while
+                 this one takes its accessible name from its text, so the
+                 project reaches a screen reader and the eye through the same
+                 node. This is the channel the phone bar's narrow-width label
+                 drop points at (station#3309). */
+              <span className="composer-actions-menu__item-hint">
+                {overflow.openProjectName}
+              </span>
+            )}
+          </button>
+        )}
+        {overflow.inputOriginLabel && (
+          <div className="composer-actions-menu__item" role="note">
+            {overflow.inputOriginLabel}
+          </div>
+        )}
+        {/* Collapse/expand lives on the header; full screen keeps a named,
+            reversible action so the gesture is optional. */}
+        {overflow.dockControls !== false && overflow.isDockMaximized ? (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(overflow.onRestoreDock)}
+          >
+            Exit full screen
+          </button>
+        ) : overflow.dockControls !== false ? (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => run(overflow.onExpandDock)}
+          >
+            Full screen
+          </button>
+        ) : null}
+        {/* #2046 2b: the region's other panes. No tab strip on a coarse
+            device, so this row is how a pane sharing Chat's region is
+            switched to from Chat; the toolbar's `⋯` region rows are the
+            way back. */}
+        {overflow.onSelectRegionPane
+          ? (overflow.regionPanes ?? [])
+              .filter((pane) => !pane.selected)
+              .map((pane) => (
+                <button
+                  key={pane.id}
+                  type="button"
+                  role="menuitem"
+                  className="composer-actions-menu__item"
+                  onClick={() => {
+                    const select = overflow.onSelectRegionPane;
+                    run(() => select?.(pane.id));
+                  }}
+                >
+                  Switch to {pane.title}
+                </button>
+              ))
+          : null}
+        {projectScope && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            aria-label="Clear project chat scope"
+            onClick={() => run(projectScope.onClear)}
+          >
+            Clear project scope
+            <span
+              className="composer-actions-menu__item-hint"
+              aria-hidden="true"
+            >
+              {projectScope.name}
+            </span>
+          </button>
+        )}
+        <button
+          type="button"
+          role="menuitem"
+          className="composer-actions-menu__item"
+          onClick={() => run(overflow.onOpenChatSettings)}
+        >
+          Chat settings
+        </button>
       </div>
     </ResponsiveDialogSurface>
   );

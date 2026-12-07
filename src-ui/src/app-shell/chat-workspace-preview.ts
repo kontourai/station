@@ -5,6 +5,8 @@ import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 
 const MIN_CENTER_WIDTH = 480;
+export const MIN_SIDE_DOCK_WIDTH = 280;
+export const MAX_SIDE_DOCK_WIDTH_FRACTION = 0.6;
 const RAIL_WIDTH = 44;
 const SIDEBAR_WIDTH = 216;
 
@@ -15,6 +17,8 @@ interface ChatWorkspacePreview {
   foldSidebar: boolean;
   spanDock: boolean;
   workspaceWidth: number;
+  leftWidthLimit?: number;
+  rightWidthLimit?: number;
 }
 
 const disabled: ChatWorkspacePreview = {
@@ -68,10 +72,6 @@ export function resolveChatWorkspaceGeometry(
     projectSidebarCollapsed: boolean;
   },
 ): ChatWorkspacePreview {
-  const sideWidth = (region: SideRegion) =>
-    region.visible ? Math.min(region.size, width * 0.6) : 0;
-  const leftWidth = sideWidth(left);
-  const rightWidth = sideWidth(right);
   const savedSidebarWidth = Math.min(
     settings.projectSidebarWidth ?? SIDEBAR_WIDTH,
     Math.max(180, Math.min(480, width * 0.4)),
@@ -79,22 +79,46 @@ export function resolveChatWorkspaceGeometry(
   const sidebarWidth = settings.projectSidebarCollapsed
     ? RAIL_WIDTH
     : savedSidebarWidth;
-  let center = width - sidebarWidth - leftWidth - rightWidth;
-  const foldLeft =
-    center < MIN_CENTER_WIDTH && leftWidth > RAIL_WIDTH && !left.maximized;
-  if (foldLeft) center += leftWidth - RAIL_WIDTH;
+  const leftMinimum = left.visible ? MIN_SIDE_DOCK_WIDTH : 0;
+  const rightMinimum = right.visible ? MIN_SIDE_DOCK_WIDTH : 0;
+  let center = width - sidebarWidth - leftMinimum - rightMinimum;
+  const foldLeft = center < MIN_CENTER_WIDTH && left.visible && !left.maximized;
+  if (foldLeft) center += leftMinimum - RAIL_WIDTH;
   const foldRight =
-    center < MIN_CENTER_WIDTH && rightWidth > RAIL_WIDTH && !right.maximized;
-  if (foldRight) center += rightWidth - RAIL_WIDTH;
+    center < MIN_CENTER_WIDTH && right.visible && !right.maximized;
+  if (foldRight) center += rightMinimum - RAIL_WIDTH;
   const foldSidebar =
     center < MIN_CENTER_WIDTH && !settings.projectSidebarCollapsed;
   if (foldSidebar) center += sidebarWidth - RAIL_WIDTH;
+  const workspaceWidth = width - (foldSidebar ? RAIL_WIDTH : sidebarWidth);
+  const sideBudget = workspaceWidth - MIN_CENTER_WIDTH;
+  const widthLimit = (available: number) =>
+    Math.max(
+      MIN_SIDE_DOCK_WIDTH,
+      Math.min(available, workspaceWidth * MAX_SIDE_DOCK_WIDTH_FRACTION),
+    );
+  const rightWidth = right.visible
+    ? foldRight
+      ? RAIL_WIDTH
+      : Math.min(
+          Math.max(rightMinimum, right.size),
+          widthLimit(sideBudget - (foldLeft ? RAIL_WIDTH : leftMinimum)),
+        )
+    : 0;
+  const leftWidthLimit = widthLimit(sideBudget - rightWidth);
+  const leftWidth = left.visible
+    ? foldLeft
+      ? RAIL_WIDTH
+      : Math.min(Math.max(leftMinimum, left.size), leftWidthLimit)
+    : 0;
   return {
     enabled: true,
     foldLeft,
     foldRight,
     foldSidebar,
     spanDock: center < MIN_CENTER_WIDTH,
-    workspaceWidth: width - (foldSidebar ? RAIL_WIDTH : sidebarWidth),
+    workspaceWidth,
+    leftWidthLimit,
+    rightWidthLimit: widthLimit(sideBudget - leftWidth),
   };
 }

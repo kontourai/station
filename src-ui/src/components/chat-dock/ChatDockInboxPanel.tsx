@@ -1,19 +1,16 @@
 import { Input } from '@kontourai/ui/react';
-import { type CSSProperties, memo, useEffect, useRef } from 'react';
-import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import { memo, useEffect, useRef } from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
-import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
-import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
@@ -27,12 +24,6 @@ import {
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
-
-const INBOX_MIN_WIDTH = 240;
-/** The column's default, `clamp(240px, 24vw, 360px)` in ChatDockInboxPanel.css. */
-function inboxDefaultWidth(): number {
-  return Math.min(360, Math.max(INBOX_MIN_WIDTH, window.innerWidth * 0.24));
-}
 
 export interface ChatDockInboxPanelProps {
   items: HomeWorkItem[];
@@ -179,48 +170,16 @@ function ChatDockInboxPanelImpl({
   };
 
   const hasAnyItems = controller.hasVisibleItems;
-  const inboxWidth = usePanelWidthSetting(
-    'chatInboxWidth',
-    inboxDefaultWidth(),
-  );
   const isColumn = variant === 'column';
-  const preview = useChatWorkspacePreview();
-  const canResize = isColumn && preview.enabled;
-  // Half of the dock the column sits in, so the conversation always keeps the
-  // other half.
-  const inboxMaxWidth = () =>
-    Math.min(
-      560,
-      (panelRef.current?.parentElement?.clientWidth ?? window.innerWidth) * 0.5,
-    );
 
   return (
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
-      className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}${canResize && inboxWidth.width !== null ? ' chat-dock-inbox--sized' : ''}`}
-      style={
-        !canResize || inboxWidth.width === null
-          ? undefined
-          : ({
-              '--chat-dock-inbox-sized-width': `${inboxWidth.width}px`,
-            } as CSSProperties)
-      }
+      className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
       aria-label={isColumn ? 'Chats' : 'Recent chats'}
       tabIndex={-1}
     >
-      {canResize && (
-        <ResizeEdge
-          label="Resize chats"
-          edge="end"
-          size={inboxWidth.size}
-          min={INBOX_MIN_WIDTH}
-          max={inboxMaxWidth}
-          defaultSize={inboxDefaultWidth()}
-          onResize={inboxWidth.onResize}
-          onCommit={inboxWidth.onCommit}
-        />
-      )}
       <div className="filter-toolbar chat-dock-inbox__toolbar">
         <Input
           type="search"
@@ -292,7 +251,7 @@ function ChatDockInboxPanelImpl({
             key={controller.stateKey}
             swipeActions={swipeActions}
             groups={groups}
-            idPrefix="chat-dock-inbox"
+            idPrefix={isColumn ? 'chat-dock-inbox' : 'chat-switcher-inbox'}
             activeChatSessionId={activeChatSessionId}
             now={now}
             agents={agents}
@@ -307,8 +266,10 @@ function ChatDockInboxPanelImpl({
               sections,
               onToggle: toggleSection,
               order: sections.order,
-              onReorder: (order) =>
-                setDeviceSetting('inboxSections', { ...sections, order }),
+              onReorder: isColumn
+                ? (order) =>
+                    setDeviceSetting('inboxSections', { ...sections, order })
+                : undefined,
             }}
             {...controller.rowActions}
           />

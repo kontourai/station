@@ -4,9 +4,6 @@ import {
   useDeviceSettingsActions,
 } from '../contexts/DeviceSettingsContext';
 
-/** The device settings that hold a panel's dragged width. */
-export type PanelWidthKey = 'projectSidebarWidth' | 'chatInboxWidth';
-
 /**
  * A panel's width as `ResizeEdge` drives it, saved the way the dock's own
  * sizes are: one device-scoped setting, written when a drag or key press
@@ -17,17 +14,20 @@ export type PanelWidthKey = 'projectSidebarWidth' | 'chatInboxWidth';
  * width clears the setting rather than pinning a number that would stop
  * following a window-relative default.
  */
-export function usePanelWidthSetting(key: PanelWidthKey, defaultSize: number) {
-  const stored = useDeviceSettings()[key];
+export function usePanelWidthSetting(defaultSize: number) {
+  const stored = useDeviceSettings().projectSidebarWidth;
   const { setDeviceSetting } = useDeviceSettingsActions();
   const [live, setLive] = useState<number | null>(null);
   const onCommit = useCallback(
     (px: number) => {
       setLive(null);
       const next = Math.round(px);
-      setDeviceSetting(key, next === Math.round(defaultSize) ? null : next);
+      setDeviceSetting(
+        'projectSidebarWidth',
+        next === Math.round(defaultSize) ? null : next,
+      );
     },
-    [defaultSize, key, setDeviceSetting],
+    [defaultSize, setDeviceSetting],
   );
   const width = live ?? stored;
   return {

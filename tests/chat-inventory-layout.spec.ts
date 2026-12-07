@@ -262,7 +262,7 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await dragDockTo(page, 'right');
     await expect(dock).toHaveClass(/chat-dock--right/);
-    const resize = dock.getByRole('separator', {
+    const resize = dock.getByRole('button', {
       name: 'Resize chat dock',
       exact: true,
     });

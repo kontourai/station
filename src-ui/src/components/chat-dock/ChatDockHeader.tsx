@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
+import { toastStore } from '../../contexts/ToastContext';
 import {
   useShortcutDisplay,
   useShortcutDisplayLookup,
@@ -9,6 +10,7 @@ import {
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
+import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { SettingsGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
@@ -19,6 +21,11 @@ import {
 } from './ChatDockHeaderMoreMenu';
 import { useIsChildChatCovered } from './ChildChatNavigationContext';
 import { inboxToggleLabel, workingChatsLabel } from './inbox-toggle-label';
+import {
+  toggleSessionInventoryOccurrence,
+  useSessionInventoryHostRegistered,
+  useSessionInventoryOccurrence,
+} from './sessionInventoryOccurrence';
 import './ChatDockHeader.css';
 
 const loadChatDockWorkspaceActions = () =>
@@ -36,14 +43,16 @@ interface Session {
 /**
  * Session/identity content only Chat has. `undefined` for every non-Chat
  * occupant (Home, Activity) — those simply don't render this cluster
- * (the collapsed New chat action, unread badge), rather than a second
- * component carrying a curated subset of it.
+ * (gear, the collapsed New chat action, activity dropdown, unread badge),
+ * rather than a second component carrying a curated subset of it.
  */
 export interface ChatDockHeaderChatControls {
   sessions: Session[];
   unreadCount: number;
+  focusSession: (id: string) => void;
   /** Starts a new chat — the action the collapsed dock's own label promises. */
   onNewChat: () => void;
+  setShowChatSettings: (fn: (prev: boolean) => boolean) => void;
 }
 
 /**
@@ -128,10 +137,6 @@ export interface ChatDockWorkspaceControls {
  * `.chat-dock__header`.
  */
 interface ChatDockHeaderProps {
-  legacy?: {
-    onSettings: () => void;
-    onFocusChat: (id: string) => void;
-  };
   /** Absent for a non-Chat occupant — see `ChatDockHeaderChatControls`. */
   chatControls?: ChatDockHeaderChatControls;
   /** Active conversation title + engine/Flow identity, sharing this row. */
@@ -148,18 +153,12 @@ interface ChatDockHeaderProps {
    */
   regionVisible: boolean;
   /**
-   * The More menu's rows, from the one list every surface shares
-   * (`buildChatActions`): the chat's commands and panels, its clipboard rows
-   * and Chat settings. Each names its group (`DockMoreGroup`); the menu
-   * orders, headings and separates them, and adds the region's own rows under
-   * "Dock".
+   * Extra rows for the More menu, supplied by the caller because their subject
+   * is the active conversation rather than the dock's chrome — Copy thread ID,
+   * Copy project path, the panel toggles (#1536 F). Each names its group
+   * (`DockMoreGroup`); the menu orders and separates them.
    */
   moreActions?: readonly DockMoreAction[];
-  /**
-   * The chat's changed files, as a chip that opens the same view the ⋯ menu's
-   * "Changed files" row does. Absent while the chat has none.
-   */
-  changedFiles?: { count: number; active: boolean; onOpen: () => void };
   /**
    * The session context card's chip, shown while the dock is too narrow for
    * the card itself. Absent while the card is beside the transcript.
@@ -174,7 +173,6 @@ interface ChatDockHeaderProps {
 }
 
 export function ChatDockHeader({
-  legacy,
   chatIdentity,
   retainIdentityInNamedPane = false,
   chatControls,
@@ -182,16 +180,16 @@ export function ChatDockHeader({
   workspaceControls,
   regionVisible,
   moreActions,
-  changedFiles,
   sessionContextChip,
   backgroundTasksBadgeHidden = false,
 }: ChatDockHeaderProps) {
   const isDockOpen = regionVisible;
   const childCovered = useIsChildChatCovered();
   const slots = useRegionChromeSlots();
-  const newChatShortcut = useShortcutDisplay('dock.newChat');
-  const openChatShortcut = useShortcutDisplay('dock.openConversation');
+  // One hook for a variable number of per-session rows: `useShortcutDisplay`
+  // is a hook and cannot be called inside the activity map.
   const shortcutDisplay = useShortcutDisplayLookup();
+  const openShortcut = useShortcutDisplay('dock.openConversation');
   const activeSessions = (chatControls?.sessions ?? []).filter((s) =>
     isSessionWorkActive(s),
   );
@@ -205,56 +203,135 @@ export function ChatDockHeader({
     [absorbRegionActions, childCovered],
   );
   const showInboxToggle = Boolean(workspaceControls?.showInboxToggle);
-  /**
-   * The ⋯ menu: the shared chat rows, then the region's own commands under
-   * "Dock" (Move, Add pane). Maximize and Collapse stay buttons in the bar.
-   */
-  const dockMoreActions: DockMoreAction[] = groupDockMoreActions(
-    [
-      ...(legacy
-        ? activeSessions.map((session) => {
-            const index = chatControls?.sessions.indexOf(session) ?? -1;
-            const shortcut =
-              index >= 0 && index < 9
-                ? shortcutDisplay(`dock.session${index + 1}`)
-                : '';
-            return {
-              shortcut: shortcut || undefined,
-              key: `working-${session.id}`,
-              group: 'switch' as const,
-              label: session.title,
-              glyph: (
-                <span className="chat-dock__working-glyph" aria-hidden="true" />
-              ),
-              onSelect: (trigger: HTMLElement) => {
-                trigger.focus();
-                legacy.onFocusChat(session.id);
-              },
-            };
-          })
-        : []),
-      ...(legacy && workspaceControls
-        ? [
-            {
-              key: 'open-chat',
-              group: 'switch' as const,
-              label: withShortcutHint(
-                'Open chat…',
-                'dock.openConversation',
-                () => openChatShortcut,
-              ),
-              onSelect: workspaceControls.onOpenConversation,
-            },
-          ]
-        : []),
-      ...(moreActions ?? []),
-      ...(regionMenu?.actions ?? []).map((action) => ({
-        ...action,
-        group: 'dock' as const,
-      })),
-    ],
-    Boolean(legacy),
+  const inventory = workspaceControls?.sessionInventory;
+  const inventoryOccurrence = useSessionInventoryOccurrence(
+    inventory?.hostId ?? '',
   );
+  // The host arrives with a lazily loaded chunk, so the row is not pressable
+  // the instant it renders — and the chunk can fail to arrive at all. Derived
+  // from the registration the host writes, never from a timer.
+  const inventoryReady = useSessionInventoryHostRegistered(
+    inventory?.hostId ?? '',
+  );
+  /**
+   * #1536 F: the bar carried thirteen controls in 40px and the conversation
+   * title got about one character of what was left. These are the commands
+   * that are not the dock's primary verbs — every one still reachable, none of
+   * them holding width the title needs.
+   */
+  const dockMoreActions: DockMoreAction[] = groupDockMoreActions([
+    // The working chats, first: the quick jump the bar's "N chats working"
+    // dropdown used to be. Their count rides the inbox toggle (or, without
+    // one, this menu's trigger); the per-chat chords still work everywhere.
+    ...activeSessions.map((session) => {
+      const index = (chatControls?.sessions ?? []).findIndex(
+        (item) => item.id === session.id,
+      );
+      const shortcut =
+        index >= 0 && index < 9
+          ? shortcutDisplay(`dock.session${index + 1}`)
+          : '';
+      return {
+        key: `working-${session.id}`,
+        group: 'switch' as const,
+        label: session.title,
+        glyph: <span className="chat-dock__working-glyph" aria-hidden="true" />,
+        ...(shortcut ? { shortcut } : {}),
+        onSelect: (trigger: HTMLElement) => {
+          trigger.focus();
+          chatControls?.focusSession(session.id);
+        },
+      };
+    }),
+    // B1: "Open" was the bar's second labelled button for the same noun as
+    // "New". It is the menu's first row, with its chord where the tooltip
+    // used to carry it.
+    ...(workspaceControls
+      ? [
+          {
+            key: 'open-chat',
+            group: 'switch' as const,
+            label: withShortcutHint(
+              'Open chat…',
+              'dock.openConversation',
+              () => openShortcut,
+            ),
+            onSelect: () => workspaceControls.onOpenConversation(),
+          },
+        ]
+      : []),
+    // The active chat's own rows lead its group; the dock's follow.
+    ...(moreActions ?? []),
+    ...(workspaceControls && !backgroundTasksBadgeHidden
+      ? [
+          {
+            key: 'background-tasks',
+            label:
+              workspaceControls.backgroundTasksRunningCount > 0
+                ? `Background tasks — ${workspaceControls.backgroundTasksRunningCount} running${workspaceControls.backgroundTasksLimited ? ' shown' : ''}`
+                : 'Background tasks',
+            ...(workspaceControls.backgroundTasksOpensPane
+              ? {}
+              : {
+                  haspopup: 'dialog' as const,
+                  expanded: workspaceControls.isBackgroundTasksOpen,
+                }),
+            onSelect: () => workspaceControls.onToggleBackgroundTasks(),
+          },
+        ]
+      : []),
+    // The full inventory reader: the card's footer link opens the compact
+    // view beside the transcript, so this row stays even while the card shows.
+    ...(inventory
+      ? [
+          {
+            key: 'session-inventory',
+            label: inventoryReady
+              ? 'Chat inventory'
+              : 'Chat inventory — loading',
+            haspopup: 'dialog' as const,
+            expanded: Boolean(inventoryOccurrence),
+            disabled: !inventoryReady,
+            onSelect: (trigger: HTMLElement) => {
+              // The backstop, not the mechanism: the row is disabled until the
+              // registration exists, so this refusal means the host went away
+              // between render and click (or its chunk never resolved). A
+              // refusal nobody can see is the defect being closed here, so it
+              // gets words. `toastStore` rather than `useToast`: this component
+              // renders in surfaces with no ToastProvider above it, and the
+              // store is the same one the provider reads (`OverflowMenu` takes
+              // the same route).
+              if (
+                !toggleSessionInventoryOccurrence({
+                  full: true,
+                  hostId: inventory.hostId,
+                  projectId: inventory.projectId,
+                  executionRead: inventory.executionRead,
+                  trigger,
+                })
+              )
+                toastStore.show(
+                  'Chat inventory is not ready for this chat yet.',
+                );
+            },
+          },
+        ]
+      : []),
+    ...(inventory
+      ? [
+          {
+            key: 'browse-turns',
+            label: 'Browse turns',
+            haspopup: 'dialog' as const,
+            onSelect: () => requestTurnBrowser(inventory.chatStoreId),
+          },
+        ]
+      : []),
+    ...(regionMenu?.actions ?? []).map((action) => ({
+      ...action,
+      group: 'region' as const,
+    })),
+  ]);
   // The same fact the inbox rows show when the dock has it; the open chat
   // tabs only without one (a dock with no inbox behind it).
   const workingCount =
@@ -351,29 +428,8 @@ export function ChatDockHeader({
 
   const trailing = (
     <>
-      {changedFiles ? (
-        <button
-          type="button"
-          className="chat-dock__changes-chip"
-          aria-pressed={changedFiles.active}
-          aria-label={`Changed files (${changedFiles.count})`}
-          title={`${changedFiles.count} changed ${changedFiles.count === 1 ? 'file' : 'files'}`}
-          data-no-dock-drag=""
-          onClick={(event) => {
-            event.stopPropagation();
-            changedFiles.onOpen();
-          }}
-        >
-          <span aria-hidden="true">±{changedFiles.count}</span>
-        </button>
-      ) : null}
-      {/* The bar's one New: the Chats column no longer carries a second. */}
       {workspaceControls &&
-      !(
-        legacy &&
-        workspaceControls.showInboxToggle &&
-        workspaceControls.isInboxOpen
-      ) ? (
+      !(workspaceControls.showInboxToggle && workspaceControls.isInboxOpen) ? (
         <LazyBoundary
           load={loadChatDockWorkspaceActions}
           pending={null}
@@ -395,10 +451,8 @@ export function ChatDockHeader({
           <NewChatAction
             iconOnly
             className="chat-dock__collapsed-new"
-            title={withShortcutHint(
-              'New chat',
-              'dock.newChat',
-              () => newChatShortcut,
+            title={withShortcutHint('New chat', 'dock.newChat', () =>
+              shortcutDisplay('dock.newChat'),
             )}
             onClick={(event) => {
               event.stopPropagation();
@@ -406,21 +460,24 @@ export function ChatDockHeader({
             }}
           />
         )}
-      {legacy && chatControls && (
+      {/* Chat settings is a verb about the chat on screen and used often
+          enough to keep its own icon beside the menu (it was a row of it). */}
+      {chatControls ? (
         <button
           type="button"
-          className="chat-dock__icon-btn"
-          title="Chat settings"
+          className="chat-dock__icon-btn chat-dock__settings-btn"
           aria-label="Chat settings"
-          onClick={legacy.onSettings}
+          title="Chat settings"
+          onClick={() =>
+            chatControls.setShowChatSettings((previous) => !previous)
+          }
         >
           <SettingsGlyph />
         </button>
-      )}
-      <span
-        className="chat-dock__more"
-        data-working-chat-origin={legacy ? '' : undefined}
-      >
+      ) : null}
+      {/* The working chats are rows of this menu, so choosing one may hand
+          focus on to that chat's composer (`useWorkingChatFocus`). */}
+      <span className="chat-dock__more" data-working-chat-origin="">
         <ChatDockHeaderMoreMenu
           actions={dockMoreActions}
           // With no inbox toggle on the bar (a side dock, a collapsed bar),

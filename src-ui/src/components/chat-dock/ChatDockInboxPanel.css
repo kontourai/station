@@ -1,6 +1,4 @@
 .chat-dock-inbox {
-  /* The resize edge is positioned against the column. */
-  position: relative;
   display: flex;
   flex: 0 1 300px;
   flex-direction: column;
@@ -16,15 +14,6 @@
      instead of an instant pop. Durations/easings come from the motion
      contract's tokens, never literals. */
   animation: chat-dock-inbox-enter var(--motion-base) var(--ease-standard);
-}
-
-/* A width dragged on this device (`chatInboxWidth`): the column keeps it
-   instead of following the window, within the bounds the edge enforces. */
-.chat-dock-inbox--sized {
-  flex: 0 0 auto;
-  width: var(--chat-dock-inbox-sized-width);
-  min-width: var(--chat-dock-inbox-sized-width);
-  max-width: var(--chat-dock-inbox-sized-width);
 }
 
 @keyframes chat-dock-inbox-enter {

@@ -1,6 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationInputOrigin } from '@kontourai/station-contracts/orchestration';
-import type { ReactNode } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
@@ -11,7 +10,6 @@ import {
   chatEngineIdentity,
   type EngineDescriptor,
 } from '../../utils/engine';
-import type { WorkStatusTone } from '../../views/home/work-status';
 import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -62,17 +60,6 @@ interface ChatDockActiveIdentityProps {
   stationName?: string;
   inputOrigin?: OrchestrationInputOrigin;
   reportedStartThreadId?: string;
-  /**
-   * Wraps the title: the header makes it the chat switcher's button. Absent,
-   * the title is plain text (an imported chat, a draft).
-   */
-  renderTitle?: (title: ReactNode) => ReactNode;
-  /**
-   * Presents the agent, engine and model as ONE status chip after the title
-   * instead of muted words inside it, carrying the chat's state when `state`
-   * is given. `null` states no state (the opener chip beside it says it).
-   */
-  statusChip?: { state: { word: string; tone: WorkStatusTone } | null };
   onClose: (id: string) => void;
 }
 
@@ -109,8 +96,6 @@ export function ChatDockActiveIdentity({
   acpConnections,
   executionAgent,
   onDetails,
-  renderTitle,
-  statusChip,
   onClose,
 }: ChatDockActiveIdentityProps) {
   const childTrail = useChildChatTrail();
@@ -212,35 +197,10 @@ export function ChatDockActiveIdentity({
     .filter(Boolean)
     .join(' · ');
   const delegationTitle = inputOrigin ? delegatedTaskLabel(inputOrigin) : null;
-  // The chip's words: the engine (or, when none can be named, the agent), then
-  // the model the composer's picker names, once each.
-  const chipParts: string[] = [];
-  for (const part of [engineChipLabel(engineChip) ?? agentName, modelLabel]) {
-    if (
-      part &&
-      !chipParts.some((known) =>
-        known.toLowerCase().includes(part.toLowerCase()),
-      )
-    )
-      chipParts.push(part);
-  }
-  const chipText = chipParts.join(' · ');
-  const titleNode = (
-    <span
-      className="chat-dock__active-identity-title"
-      // The agent, engine and delegation may have stepped aside for
-      // the title; its tooltip keeps them.
-      title={[session.title, contextTitle, delegationTitle]
-        .filter(Boolean)
-        .join('\n')}
-    >
-      {childTrail ?? session.title}
-    </span>
-  );
 
   return (
     <div
-      className={`chat-dock__active-identity${childTrail ? ' chat-dock__active-identity--child' : ''}${statusChip ? ' chat-dock__active-identity--chip' : ''}`}
+      className={`chat-dock__active-identity${childTrail ? ' chat-dock__active-identity--child' : ''}`}
     >
       {!originLabel && !childTrail && (
         <AgentIcon
@@ -250,32 +210,39 @@ export function ChatDockActiveIdentity({
         />
       )}
       <div className="chat-dock__active-identity-text">
-        {renderTitle && !childTrail ? renderTitle(titleNode) : titleNode}
-        {!statusChip && (
-          <span
-            className="chat-dock__active-identity-context"
-            title={contextTitle || undefined}
-          >
-            {agentName && !originLabel && (
-              <strong className="chat-dock__active-identity-agent">
-                {agentName}
-              </strong>
-            )}
-            {stationName && (
-              <span className="chat-dock__active-identity-engine">
-                Via {stationName}
-              </span>
-            )}
-            {engineLabel && (
-              <span
-                className={`chat-dock__active-identity-engine${originLabel ? ' chat-dock__active-identity-origin' : ''}`}
-              >
-                {originLabel && <AgentIcon agent={iconSubject} size={18} />}
-                {engineLabel}
-              </span>
-            )}
-          </span>
-        )}
+        <span
+          className="chat-dock__active-identity-title"
+          // The agent, engine and delegation may have stepped aside for
+          // the title; its tooltip keeps them.
+          title={[session.title, contextTitle, delegationTitle]
+            .filter(Boolean)
+            .join('\n')}
+        >
+          {childTrail ?? session.title}
+        </span>
+        <span
+          className="chat-dock__active-identity-context"
+          title={contextTitle || undefined}
+        >
+          {agentName && !originLabel && (
+            <strong className="chat-dock__active-identity-agent">
+              {agentName}
+            </strong>
+          )}
+          {stationName && (
+            <span className="chat-dock__active-identity-engine">
+              Via {stationName}
+            </span>
+          )}
+          {engineLabel && (
+            <span
+              className={`chat-dock__active-identity-engine${originLabel ? ' chat-dock__active-identity-origin' : ''}`}
+            >
+              {originLabel && <AgentIcon agent={iconSubject} size={18} />}
+              {engineLabel}
+            </span>
+          )}
+        </span>
         {inputOrigin && (
           <span
             className="chat-dock__active-identity-engine"
@@ -289,25 +256,6 @@ export function ChatDockActiveIdentity({
           </span>
         )}
       </div>
-      {statusChip &&
-      !originLabel &&
-      !childTrail &&
-      (chipText || statusChip.state) ? (
-        <span
-          className="chat-dock__status-chip"
-          data-tone={statusChip.state?.tone}
-          title={[contextTitle, statusChip.state?.word]
-            .filter(Boolean)
-            .join(' · ')}
-        >
-          <span className="chat-dock__status-chip-text">
-            {statusChip.state && (
-              <span className="chat-dock__status-chip-dot" aria-hidden="true" />
-            )}
-            {[chipText, statusChip.state?.word].filter(Boolean).join(' · ')}
-          </span>
-        </span>
-      ) : null}
       {onDetails && (
         <button
           type="button"

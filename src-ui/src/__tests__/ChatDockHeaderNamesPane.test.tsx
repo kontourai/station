@@ -66,23 +66,12 @@ describe('ChatDockHeader in a bar that names the pane', () => {
                 { id: 'b', title: 'Two', status: 'idle' },
               ],
               unreadCount: 0,
+              focusSession: vi.fn(),
               onNewChat: vi.fn(),
+              setShowChatSettings: vi.fn(),
             }}
             workspaceControls={workspaceControls()}
             regionVisible
-            moreActions={[
-              {
-                key: 'turn-into-task',
-                label: 'New Task from this',
-                onSelect: vi.fn(),
-              },
-              {
-                key: 'chat-settings',
-                group: 'settings',
-                label: 'Chat settings',
-                onSelect: vi.fn(),
-              },
-            ]}
           />
         </RegionChromeSlotsContext.Provider>,
       );

@@ -9,19 +9,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { ActionOverflowMenu } from '../../ActionOverflowMenu';
-import {
-  ChatDockHeaderMoreMenu,
-  type DockMoreAction,
-  groupDockMoreActions,
-} from '../ChatDockHeaderMoreMenu';
-import { ChatDockMobileOverflowSheet } from '../ChatDockMobileOverflowSheet';
+
 import {
   actionsForSurface,
   buildChatActions,
   type ChatActionsInput,
+  type ChatWorkspaceAction,
 } from '../chatHeaderActions';
 
-const copyRows: DockMoreAction[] = [
+const copyRows: ChatWorkspaceAction[] = [
   { key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() },
 ];
 
@@ -58,10 +54,12 @@ function rowNames(container: ParentNode): string[] {
   );
 }
 
-function desktopNames(actions: readonly DockMoreAction[]): string[] {
+function desktopNames(actions: readonly ChatWorkspaceAction[]): string[] {
   const { unmount } = render(
-    <ChatDockHeaderMoreMenu
-      actions={groupDockMoreActions(actionsForSurface(actions, 'desktop'))}
+    <ActionOverflowMenu
+      label="More dock actions"
+      inlineSingle
+      actions={actionsForSurface(actions, 'desktop')}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: /More dock actions/ }));
@@ -72,12 +70,12 @@ function desktopNames(actions: readonly DockMoreAction[]): string[] {
   return names;
 }
 
-function phoneNames(actions: readonly DockMoreAction[]): string[] {
+function phoneNames(actions: readonly ChatWorkspaceAction[]): string[] {
   const { unmount } = render(
     <NavigationProvider>
       <ActionOverflowMenu
         label="More"
-        actions={groupDockMoreActions(actionsForSurface(actions, 'phone'))}
+        actions={actionsForSurface(actions, 'phone')}
         presentation="sheet"
         showIndicators
       />
@@ -149,19 +147,6 @@ describe('the one chat action list', () => {
     expect(phone.at(-1)).toBe('Chat settings');
   });
 
-  test('the sheet shows nothing the list did not hand it', () => {
-    // An empty list is an empty sheet: it has no rows of its own.
-    render(
-      <NavigationProvider>
-        <ChatDockMobileOverflowSheet
-          overflow={{ actions: [] }}
-          onClose={vi.fn()}
-        />
-      </NavigationProvider>,
-    );
-    expect(rowNames(document.body)).toEqual([]);
-  });
-
   test.each(['menu', 'sheet'] as const)(
     'the %s announces the checked and expanded action states',
     (presentation) => {
@@ -193,36 +178,6 @@ describe('the one chat action list', () => {
       expect(inventory.getAttribute('aria-expanded')).toBe('true');
     },
   );
-
-  test('the original phone sheet keeps its action order', () => {
-    render(
-      <NavigationProvider>
-        <ChatDockMobileOverflowSheet
-          overflow={{
-            actions: actionsForSurface(buildChatActions(fullInput()), 'phone'),
-          }}
-          onClose={vi.fn()}
-        />
-      </NavigationProvider>,
-    );
-    const names = rowNames(screen.getByRole('menu', { name: 'Chat actions' }));
-    expect(names).toEqual([
-      'New chat',
-      'Browse turns',
-      'Chat inventory',
-      'Changed files (3)',
-      'Task context',
-      'Copy chat ID',
-      'Chats',
-      'Browse all conversations',
-      'New Task from this',
-      'History',
-      'Background tasks — 2 running',
-      'Open projectKontour',
-      'Full screen',
-      'Chat settings',
-    ]);
-  });
 
   test('the sheet omits keyboard shortcuts and keeps action details', () => {
     render(
@@ -258,8 +213,10 @@ describe('the one chat action list', () => {
     const actions = buildChatActions({ onChatSettings: vi.fn() });
     // One row renders as its own button rather than behind a ⋯ of one.
     const { unmount } = render(
-      <ChatDockHeaderMoreMenu
-        actions={groupDockMoreActions(actionsForSurface(actions, 'desktop'))}
+      <ActionOverflowMenu
+        label="More dock actions"
+        inlineSingle
+        actions={actionsForSurface(actions, 'desktop')}
       />,
     );
     expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
@@ -268,24 +225,6 @@ describe('the one chat action list', () => {
     ).toBeNull();
     unmount();
     expect(phoneNames(actions)).toEqual(['Chat settings']);
-  });
-
-  test('the provenance note reaches the phone as a note and the desktop as a disabled row', () => {
-    const actions = buildChatActions(fullInput());
-    expect(desktopNames(actions)).toContain(
-      'Driven from delegated task: Release',
-    );
-    render(
-      <NavigationProvider>
-        <ChatDockMobileOverflowSheet
-          overflow={{ actions: actionsForSurface(actions, 'phone') }}
-          onClose={vi.fn()}
-        />
-      </NavigationProvider>,
-    );
-    expect(screen.getByRole('note').textContent).toBe(
-      'Driven from delegated task: Release',
-    );
   });
 
   test('choosing a row on either surface runs the one handler', () => {
@@ -297,8 +236,10 @@ describe('the one chat action list', () => {
     );
 
     render(
-      <ChatDockHeaderMoreMenu
-        actions={groupDockMoreActions(actionsForSurface(actions, 'desktop'))}
+      <ActionOverflowMenu
+        label="More dock actions"
+        inlineSingle
+        actions={actionsForSurface(actions, 'desktop')}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /More dock actions/ }));
@@ -306,41 +247,5 @@ describe('the one chat action list', () => {
       screen.getByRole('menuitemcheckbox', { name: 'Changed files (1)' }),
     );
     expect(toggle).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the menu’s sections', () => {
-  test('This chat, then Dock, then Chat settings, each set off from the last', () => {
-    const rows = groupDockMoreActions([
-      ...buildChatActions(fullInput()).filter(
-        (action) => action.surface !== 'phone',
-      ),
-      {
-        key: 'region-move-left',
-        group: 'dock',
-        label: 'Move to Left',
-        onSelect: vi.fn(),
-      },
-      {
-        key: 'region-add-pane',
-        group: 'dock',
-        label: 'Add pane…',
-        onSelect: vi.fn(),
-      },
-    ]);
-    const headings = rows
-      .filter((row) => row.heading)
-      .map((row) => row.heading);
-    expect(headings).toEqual(['This chat', 'Dock']);
-    const dockStart = rows.findIndex((row) => row.heading === 'Dock');
-    expect(rows[dockStart]?.label).toBe('Move to Left');
-    expect(rows[dockStart]?.separatorBefore).toBe(true);
-    const settings = rows.at(-1);
-    expect(settings?.key).toBe('chat-settings');
-    expect(settings?.separatorBefore).toBe(true);
-    // The chat's clipboard and provenance rows stay inside "This chat".
-    const copy = rows.find((row) => row.key === 'copy-thread-id');
-    expect(copy?.separatorBefore).toBe(false);
-    expect(copy?.heading).toBeUndefined();
   });
 });

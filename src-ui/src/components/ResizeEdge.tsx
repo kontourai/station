@@ -83,7 +83,11 @@ export function ResizeEdge({
       const pointerId = event.pointerId;
       const target = event.currentTarget;
       const startX = event.clientX;
-      const startSize = sizeRef.current;
+      const startSize = clampResize(
+        sizeRef.current,
+        min,
+        resolveResizeBound(max),
+      );
       target.setPointerCapture?.(pointerId);
 
       const resolve = (clientX: number) => {

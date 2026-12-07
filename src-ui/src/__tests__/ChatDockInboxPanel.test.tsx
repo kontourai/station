@@ -62,7 +62,6 @@ const items = [
 
 function renderPanel(
   overrides: Partial<React.ComponentProps<typeof ChatDockInboxPanel>> = {},
-  preview = false,
 ) {
   const props: React.ComponentProps<typeof ChatDockInboxPanel> = {
     items,
@@ -76,25 +75,7 @@ function renderPanel(
     now: NOW,
     ...overrides,
   };
-  const panel = <ChatDockInboxPanel {...props} />;
-  return {
-    ...render(
-      preview ? (
-        <ChatWorkspacePreviewContext.Provider
-          value={resolveChatWorkspaceGeometry(
-            window.innerWidth,
-            DEFAULT_DEVICE_REGION_ARRANGEMENT,
-            { projectSidebarWidth: null, projectSidebarCollapsed: false },
-          )}
-        >
-          {panel}
-        </ChatWorkspacePreviewContext.Provider>
-      ) : (
-        panel
-      ),
-    ),
-    props,
-  };
+  return { ...render(<ChatDockInboxPanel {...props} />), props };
 }
 
 /** Opens a row's ⋯ menu by the row's title. */
@@ -958,6 +939,19 @@ describe('ChatDockInboxPanel', () => {
     ).toBeTruthy();
   });
 
+  it('offers section arrangement in the Chats column and leaves the switcher free of nested arrange menus', () => {
+    const column = renderPanel();
+    expect(
+      screen.getByRole('button', { name: 'Arrange Working section' }),
+    ).toBeTruthy();
+    column.unmount();
+    renderPanel({ variant: 'popover' });
+    expect(screen.queryByRole('button', { name: /^Arrange / })).toBeNull();
+    const working = screen.getByRole('button', { name: /^Working/ });
+    fireEvent.click(working);
+    expect(working.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('arranges shelves with the keyboard menu and preserves the choice after reload', () => {
     const first = renderPanel();
     const trigger = screen.getByRole('button', {
@@ -1205,8 +1199,8 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('toolbar and footer', () => {
-    it('search and scope share one toolbar line, with no Inbox ⋯ menu and no New chat (the header owns it)', () => {
-      renderPanel();
+    it('search, scope and New chat share one toolbar line, with no Inbox ⋯ menu', () => {
+      renderPanel({ onNewChat: vi.fn() });
       const toolbar = document.querySelector(
         '.chat-dock-inbox__toolbar',
       ) as HTMLElement;
@@ -1217,8 +1211,8 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         within(toolbar).getByRole('combobox', { name: 'Scope for Chats' }),
       ).toBeTruthy();
       expect(
-        within(toolbar).queryByRole('button', { name: 'New chat' }),
-      ).toBeNull();
+        within(toolbar).getByRole('button', { name: 'New chat' }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: 'Actions for Chats' }),
       ).toBeNull();
@@ -1227,53 +1221,6 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         toolbar.querySelector('.chat-dock-inbox__scope label > span')
           ?.className,
       ).toBe('sr-only');
-    });
-
-    it('the column has a named resize separator; the switcher variant has none and no browse-all link', () => {
-      const { unmount } = renderPanel({}, true);
-      expect(
-        screen.getByRole('separator', { name: 'Resize chats' }),
-      ).toBeTruthy();
-      unmount();
-      renderPanel({ variant: 'popover' }, true);
-      expect(screen.queryByRole('separator')).toBeNull();
-      expect(
-        screen.queryByRole('button', { name: 'Browse all conversations' }),
-      ).toBeNull();
-      expect(
-        screen.getByRole('complementary', { name: 'Recent chats' }),
-      ).toBeTruthy();
-    });
-
-    it('the column’s resize edge saves its width on this device, and the saved width sizes the column', () => {
-      Object.defineProperty(window, 'innerWidth', {
-        value: 1000,
-        configurable: true,
-      });
-      const { unmount } = renderPanel({}, true);
-      const edge = screen.getByRole('separator', { name: 'Resize chats' });
-      // The default is `clamp(240px, 24vw, 360px)`: 240 at this width.
-      expect(edge.getAttribute('aria-valuenow')).toBe('240');
-
-      fireEvent.keyDown(edge, { key: 'ArrowRight', shiftKey: true });
-
-      expect(deviceSettingsStore.get('chatInboxWidth')).toBe(304);
-      const column = document.querySelector('.chat-dock-inbox') as HTMLElement;
-      expect(column.className).toContain('chat-dock-inbox--sized');
-      expect(
-        column.style.getPropertyValue('--chat-dock-inbox-sized-width'),
-      ).toBe('304px');
-      unmount();
-
-      // A later visit opens at that width; double-click gives the default back.
-      renderPanel({}, true);
-      fireEvent.doubleClick(
-        screen.getByRole('separator', { name: 'Resize chats' }),
-      );
-      expect(deviceSettingsStore.get('chatInboxWidth')).toBeNull();
-      expect(
-        (document.querySelector('.chat-dock-inbox') as HTMLElement).className,
-      ).not.toContain('chat-dock-inbox--sized');
     });
 
     it('Browse all conversations closes the list and opens history', () => {
@@ -1335,9 +1282,3 @@ it('filters Chats by a known PR state without matching an unknown check', () => 
   expect(screen.queryByText('active title')).toBeNull();
   expect(screen.queryByText('attention title')).toBeNull();
 });
-
-import {
-  ChatWorkspacePreviewContext,
-  resolveChatWorkspaceGeometry,
-} from '../app-shell/chat-workspace-preview';
-import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';

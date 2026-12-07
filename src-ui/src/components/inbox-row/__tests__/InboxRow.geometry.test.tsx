@@ -362,7 +362,18 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           dockToggle={null}
           extentToggle={{ maximized: false, onToggle: vi.fn() }}
           onNewChat={vi.fn()}
-          overflow={{ actions: [] }}
+          overflow={{
+            onCollapseDock: vi.fn(),
+            onExpandDock: vi.fn(),
+            onRestoreDock: vi.fn(),
+            isDockMaximized: false,
+            onOpenConversation: vi.fn(),
+            onOpenChatSettings: vi.fn(),
+            onOpenProject: null,
+            openProjectName: null,
+            onOpenProfile: vi.fn(),
+            onOpenAppSettings: vi.fn(),
+          }}
         />
         <InboxRow
           item={row}

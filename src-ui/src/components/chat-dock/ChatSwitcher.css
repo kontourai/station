@@ -44,29 +44,3 @@
   width: 100%;
   justify-content: flex-start;
 }
-
-/* The title that opens the switcher. */
-.chat-dock__title-switch {
-  display: inline-flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  align-items: center;
-  gap: var(--k-space-1);
-  padding: 0 var(--k-space-1);
-  border: 0;
-  border-radius: var(--k-radius-sm);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.chat-dock__title-switch:hover,
-.chat-dock__title-switch:focus-visible,
-.chat-dock__title-switch[aria-expanded="true"] {
-  background: var(--k-panel-raised);
-}
-
-.chat-dock__title-switch .chat-dock__active-identity-title {
-  min-width: 0;
-}

@@ -215,16 +215,15 @@ for (const viewport of [
       .scrollIntoViewIfNeeded();
     const scrollTop = await list.evaluate((element) => element.scrollTop);
     expect(scrollTop).toBeGreaterThan(100);
-    // Desktop: Refresh chats is a row of the chat switcher; the phone's Chats
-    // list keeps its own Actions menu.
-    const phone = viewport.width === 390;
-    const trigger = phone
-      ? page.getByRole('button', { name: 'Actions for Chats', exact: true })
-      : page.getByRole('button', { name: /^Switch chat/ });
+    const trigger = page.getByRole('button', {
+      name: viewport.width === 390 ? 'Actions for Chats' : 'More dock actions',
+      exact: true,
+    });
     await trigger.click();
-    const refresh = phone
-      ? page.getByRole('menuitem', { name: 'Refresh chats', exact: true })
-      : page.getByRole('button', { name: 'Refresh chats', exact: true });
+    const refresh = page.getByRole('menuitem', {
+      name: 'Refresh chats',
+      exact: true,
+    });
     await expect(refresh).toBeVisible();
     const clickObservation = await refresh.evaluateHandle((element) => {
       const observation = { clickedAt: Number.POSITIVE_INFINITY };

@@ -6,7 +6,7 @@ import {
  * @vitest-environment jsdom
  */
 
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockMoreAction } from '../components/chat-dock/ChatDockHeaderMoreMenu';
@@ -15,10 +15,6 @@ import {
   type ChatDockMobileExtentToggle,
   ChatDockMobileHeader,
 } from '../components/chat-dock/ChatDockMobileHeader';
-import {
-  actionsForSurface,
-  buildChatActions,
-} from '../components/chat-dock/chatHeaderActions';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
@@ -178,6 +174,11 @@ function renderHeader(
         sessionTitle="New chat"
         reportedStart={overrides.reportedStart}
         sessionProjectMismatchLabel={overrides.sessionProjectMismatchLabel}
+        projectScope={
+          overrides.projectScope === null
+            ? undefined
+            : (overrides.projectScope ?? { name: 'Kontour AI', onClear })
+        }
         dockToggle={
           overrides.dockToggle !== undefined
             ? overrides.dockToggle
@@ -201,58 +202,25 @@ function renderHeader(
         onDragClickCapture={vi.fn()}
         onNewChat={overrides.onNewChat ?? vi.fn()}
         overflow={{
-          // The rows come from the real shared builder, so the sheet is
-          // tested against what ChatDock hands it, not a second fixture.
-          actions: [
-            ...actionsForSurface(
-              buildChatActions({
-                turnIntoTask: overrides.onTurnIntoTask && {
-                  shaping: false,
-                  onSelect: overrides.onTurnIntoTask,
-                },
-                inventory: overrides.onOpenInventory && {
-                  ready: true,
-                  open: false,
-                  onSelect: overrides.onOpenInventory,
-                },
-                backgroundTasks: overrides.onOpenBackgroundTasks && {
-                  runningCount: overrides.backgroundTasksRunningCount ?? 0,
-                  open: false,
-                  onSelect: overrides.onOpenBackgroundTasks,
-                },
-                copy: overrides.copyActions,
-                phone: {
-                  onNewChat: overrides.onNewChat ?? vi.fn(),
-                  onOpenChats: vi.fn(),
-                  openProject: overrides.onOpenProject
-                    ? {
-                        name: overrides.openProjectName ?? null,
-                        onSelect: overrides.onOpenProject,
-                      }
-                    : undefined,
-                  clearScope:
-                    overrides.projectScope === null
-                      ? undefined
-                      : (overrides.projectScope ?? { name: 'Kontour AI' }) && {
-                          name: overrides.projectScope?.name ?? 'Kontour AI',
-                          onSelect: overrides.projectScope?.onClear ?? onClear,
-                        },
-                  conversationStats: overrides.conversationStats && {
-                    label: 'Conversation stats',
-                    onSelect: overrides.conversationStats.onOpen,
-                  },
-                  fullScreen: { maximized: false, onSelect: vi.fn() },
-                  regionPanes: overrides.regionPanes && {
-                    panes: overrides.regionPanes,
-                    onSelect: overrides.onSelectRegionPane ?? vi.fn(),
-                  },
-                },
-                onChatSettings: vi.fn(),
-              }),
-              'phone',
-            ),
-            ...(overrides.panelActions ?? []),
-          ],
+          onTurnIntoTask: overrides.onTurnIntoTask,
+          onOpenInventory: overrides.onOpenInventory,
+          onOpenConversation: vi.fn(),
+          onOpenInbox: vi.fn(),
+          onOpenChatSettings: vi.fn(),
+          onOpenProject: overrides.onOpenProject ?? null,
+          openProjectName: overrides.openProjectName ?? null,
+          onOpenProfile: vi.fn(),
+          onOpenAppSettings: vi.fn(),
+          onCollapseDock: vi.fn(),
+          onExpandDock: vi.fn(),
+          onRestoreDock: vi.fn(),
+          isDockMaximized: false,
+          regionPanes: overrides.regionPanes,
+          onSelectRegionPane: overrides.onSelectRegionPane,
+          onOpenBackgroundTasks: overrides.onOpenBackgroundTasks,
+          backgroundTasksRunningCount: overrides.backgroundTasksRunningCount,
+          copyActions: overrides.copyActions,
+          panelActions: overrides.panelActions,
           conversationStats: overrides.conversationStats && {
             agentSlug: 'codex',
             conversationId: 'c-1',
@@ -297,6 +265,52 @@ test.each([
 );
 
 describe('mobile conversation focus', () => {
+  test('the preview-off sheet keeps the main ordering and coordinator row', async () => {
+    const coordinate = vi.fn();
+    renderHeader({
+      showConnection: false,
+      projectScope: null,
+      onTurnIntoTask: vi.fn(),
+      onOpenBackgroundTasks: vi.fn(),
+      backgroundTasksRunningCount: 2,
+      panelActions: [
+        {
+          key: 'panel-files',
+          label: 'Changed files (2)',
+          checked: false,
+          onSelect: vi.fn(),
+        },
+      ],
+      copyActions: [
+        {
+          key: 'coordinator-designate',
+          label: 'Make project coordinator',
+          onSelect: coordinate,
+        },
+        { key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() },
+      ],
+    });
+    const sheet = await openActions();
+    const rows = Array.from(sheet.querySelectorAll('[role^="menuitem"]')).map(
+      (item) => item.textContent?.trim(),
+    );
+    expect(rows).toEqual([
+      'New chat',
+      'Changed files (2)',
+      'Make project coordinator',
+      'Copy chat ID',
+      'Chats',
+      'New Task from this',
+      'Background tasks — 2 running',
+      'Full screen',
+      'Chat settings',
+    ]);
+    fireEvent.click(
+      within(sheet).getByRole('menuitem', { name: 'Make project coordinator' }),
+    );
+    expect(coordinate).toHaveBeenCalledOnce();
+  });
+
   test('keeps project choice out of the unresolved header', () => {
     renderHeader({ agentIdentity: null });
     expect(

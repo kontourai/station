@@ -35,11 +35,12 @@ import {
 function renderHeader(sessions: ChatDockHeaderChatControls['sessions']) {
   return render(
     <ChatDockHeader
-      legacy={{ onSettings: vi.fn(), onFocusChat: vi.fn() }}
       chatControls={{
         sessions,
         unreadCount: 0,
+        focusSession: vi.fn(),
         onNewChat: vi.fn(),
+        setShowChatSettings: vi.fn(),
       }}
       regionVisible={true}
     />,

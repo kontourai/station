@@ -400,7 +400,7 @@ test.describe('Dock Mode Preference', () => {
       dockBox!.x + dockBox!.width - 2,
     );
 
-    const resizeHandle = page.getByRole('separator', {
+    const resizeHandle = page.getByRole('button', {
       name: 'Resize chat dock',
     });
     const resizeBox = await resizeHandle.boundingBox();

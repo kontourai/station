@@ -199,7 +199,12 @@ export function DockShell({
               min={chrome.sidePanelResize.min}
               max={chrome.sidePanelResize.max}
               defaultSize={chrome.sidePanelResize.defaultSize}
-              pointerToSize={chrome.sidePanelResize.pointerToSize}
+              pointerToSize={(clientX) =>
+                chrome.sidePanelResize.pointerToSize(
+                  clientX,
+                  shellRef.current?.getBoundingClientRect(),
+                )
+              }
               onResize={chrome.sidePanelResize.onResize}
               onCommit={chrome.sidePanelResize.onCommit}
               onDragStart={chrome.sidePanelResize.onDragStart}
@@ -241,7 +246,7 @@ export function DockShell({
             onDragStateChange={chrome.setIsDragging}
           />
         ))}
-      {preview.enabled && isSidePanel ? (
+      {preview.enabled ? (
         <div
           className="chat-workspace-region-content"
           hidden={folded}

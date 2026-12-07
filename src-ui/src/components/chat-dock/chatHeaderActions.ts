@@ -1,5 +1,11 @@
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 
+export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
+  group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
+  surface?: 'desktop' | 'phone';
+  hint?: string;
+};
+
 /**
  * The one list of commands behind a chat's header, for every surface that
  * offers it: the desktop ⋯ menu and the phone's Actions sheet render rows from
@@ -67,9 +73,9 @@ export const CHAT_SETTINGS_ACTION_KEY = 'chat-settings';
 
 /** The rows of a surface: everything not tagged for the other one. */
 export function actionsForSurface(
-  actions: readonly DockMoreAction[],
+  actions: readonly ChatWorkspaceAction[],
   surface: 'desktop' | 'phone',
-): DockMoreAction[] {
+): ChatWorkspaceAction[] {
   return actions.filter(
     (action) => action.surface === undefined || action.surface === surface,
   );
@@ -84,7 +90,9 @@ export function backgroundTasksLabel(
     : 'Background tasks';
 }
 
-export function buildChatActions(input: ChatActionsInput): DockMoreAction[] {
+export function buildChatActions(
+  input: ChatActionsInput,
+): ChatWorkspaceAction[] {
   const {
     changedFiles,
     taskContext,
@@ -93,7 +101,7 @@ export function buildChatActions(input: ChatActionsInput): DockMoreAction[] {
     turnIntoTask,
     phone,
   } = input;
-  const rows: DockMoreAction[] = [];
+  const rows: ChatWorkspaceAction[] = [];
 
   if (phone?.onNewChat) {
     rows.push({
@@ -146,8 +154,8 @@ export function buildChatActions(input: ChatActionsInput): DockMoreAction[] {
       key: 'turn-into-task',
       group: 'chat',
       label: turnIntoTask.shaping
-        ? 'Stop shaping this Task'
-        : 'New Task from this',
+        ? 'Stop shaping this task'
+        : 'New task from this',
       onSelect: turnIntoTask.onSelect,
     });
   }
@@ -186,7 +194,7 @@ export function buildChatActions(input: ChatActionsInput): DockMoreAction[] {
   if (taskContext) {
     rows.push({
       key: 'panel-context',
-      group: 'chat',
+      group: 'show',
       label: 'Task context',
       checked: taskContext.checked,
       onSelect: taskContext.onToggle,

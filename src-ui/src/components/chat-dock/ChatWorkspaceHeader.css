@@ -125,6 +125,14 @@
   display: none;
 }
 
+.chat-workspace-header__actions svg[data-placement="left"] {
+  rotate: 90deg;
+}
+
+.chat-workspace-header__actions svg[data-placement="right"] {
+  rotate: -90deg;
+}
+
 @container chathead (max-width: 560px) {
   .chat-workspace-header:not([data-mobile]) .chat-workspace-header__files {
     display: none;

@@ -7,11 +7,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
+import {
+  MAX_SIDE_DOCK_WIDTH_FRACTION,
+  MIN_SIDE_DOCK_WIDTH,
+  useChatWorkspacePreview,
+} from '../app-shell/chat-workspace-preview';
 import {
   CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
   DEFAULT_DOCK_SNAP,
   DOCK_COLLAPSED_HEIGHT,
+  DOCK_MIN_HEIGHT,
   type DockSnap,
   dockSnapPixels,
   readDockSnap,
@@ -47,29 +52,26 @@ import { useDockSlotPlacement, useIsMobile } from './useIsMobile';
 import { useKeyboardShortcut } from './useKeyboardShortcut';
 import { useMobileVisualViewport } from './useMobileVisualViewport';
 
-const MIN_DOCK_HEIGHT = 200;
 const MAX_DOCK_HEIGHT_OFFSET = 150;
-const MIN_DOCK_WIDTH = 280;
 const DEFAULT_DEVICE_DOCK_HEIGHT = DEVICE_SETTINGS_REGISTRY.find(
   (setting) => setting.key === 'chatDockHeight',
 )?.defaultValue;
 const DEFAULT_DOCK_WIDTH = DEVICE_SETTINGS_REGISTRY.find(
   (setting) => setting.key === 'chatDockWidth',
 )?.defaultValue as number;
-const MAX_DOCK_WIDTH_PERCENT = 0.6;
 const DOCK_WHEN = { not: 'composerFocused' } as const;
 
 function clampDockHeight(value: number): number {
   return Math.max(
-    MIN_DOCK_HEIGHT,
+    DOCK_MIN_HEIGHT,
     Math.min(value, window.innerHeight - MAX_DOCK_HEIGHT_OFFSET),
   );
 }
 
 function clampDockWidth(value: number): number {
   return Math.max(
-    MIN_DOCK_WIDTH,
-    Math.min(value, window.innerWidth * MAX_DOCK_WIDTH_PERCENT),
+    MIN_SIDE_DOCK_WIDTH,
+    Math.min(value, window.innerWidth * MAX_SIDE_DOCK_WIDTH_FRACTION),
   );
 }
 
@@ -92,7 +94,10 @@ export interface DockSidePanelResize {
   max: () => number;
   defaultSize: number;
   /** The pointer's position is the width (the panel is pinned to a viewport edge). */
-  pointerToSize: (clientX: number) => number;
+  pointerToSize: (
+    clientX: number,
+    bounds?: Pick<DOMRect, 'left' | 'right'>,
+  ) => number;
   onResize: (px: number) => void;
   onCommit: (px: number) => void;
   /** Expands a collapsed dock the instant a drag begins. */
@@ -473,11 +478,24 @@ export function useDockShellChrome({
   }, [effectiveDockSlotPlacement, regionId, regionModel]);
   const setIsDragging = useCallback(
     (value: boolean) => {
-      if (draggingRef.current && !value) persistRegionSize();
+      if (
+        draggingRef.current &&
+        !value &&
+        (!preview.enabled ||
+          isMobile ||
+          (effectiveDockSlotPlacement === 'bottom' && !shellHoldsChat))
+      )
+        persistRegionSize();
       draggingRef.current = value;
       setIsDraggingState(value);
     },
-    [persistRegionSize],
+    [
+      effectiveDockSlotPlacement,
+      isMobile,
+      persistRegionSize,
+      preview.enabled,
+      shellHoldsChat,
+    ],
   );
   const [isDragging, setIsDraggingState] = useState(false);
   // `station.chatDock.snap` is Chat's key; other shells start from the default
@@ -551,16 +569,11 @@ export function useDockShellChrome({
             ? previewDefaultHeight
             : dockHeight,
         );
-  const renderedDockWidth =
-    preview.workspaceWidth > 0
-      ? Math.min(
-          dockWidth,
-          Math.max(
-            MIN_DOCK_WIDTH,
-            preview.workspaceWidth * MAX_DOCK_WIDTH_PERCENT,
-          ),
-        )
-      : dockWidth;
+  const sideWidthLimit =
+    effectiveDockSlotPlacement === 'left'
+      ? preview.leftWidthLimit
+      : preview.rightWidthLimit;
+  const renderedDockWidth = Math.min(dockWidth, sideWidthLimit ?? dockWidth);
   useEffect(() => {
     const toolbar = document.querySelector('.app-toolbar');
     if (!toolbar || typeof ResizeObserver === 'undefined') return;
@@ -688,8 +701,11 @@ export function useDockShellChrome({
     (height: number) => {
       setDockHeight(height);
       setShellDockState(true, false);
+      if (previewDefaultHeight !== undefined) {
+        regionModel?.setRegion('bottom', { size: Math.round(height) });
+      }
     },
-    [setDockHeight, setShellDockState],
+    [previewDefaultHeight, regionModel, setDockHeight, setShellDockState],
   );
 
   // The region bar's placement control moves the REGION (#2046 2b): every
@@ -912,17 +928,14 @@ export function useDockShellChrome({
     },
   });
   const sidePanelResize: DockSidePanelResize = {
-    min: MIN_DOCK_WIDTH,
+    min: MIN_SIDE_DOCK_WIDTH,
     max: () =>
-      (preview.workspaceWidth || window.innerWidth) * MAX_DOCK_WIDTH_PERCENT,
+      sideWidthLimit ?? window.innerWidth * MAX_SIDE_DOCK_WIDTH_FRACTION,
     defaultSize: DEFAULT_DOCK_WIDTH,
-    pointerToSize: (clientX) =>
+    pointerToSize: (clientX, bounds) =>
       fromLeft
-        ? clientX -
-          (preview.workspaceWidth
-            ? window.innerWidth - preview.workspaceWidth
-            : 0)
-        : window.innerWidth - clientX,
+        ? clientX - (bounds?.left ?? 0)
+        : (bounds?.right ?? window.innerWidth) - clientX,
     onResize: setDockWidth,
     onCommit: (px) => {
       setDockWidth(px);

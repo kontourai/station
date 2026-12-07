@@ -451,24 +451,13 @@ export function ActionOverflowMenu({
   }, [open, sheet, placeMenu, menuRef]);
 
   /**
-   * Close whenever the row count changes the branch that OWNS the menu.
-   *
-   * The two early returns below (no rows, one row rendered inline) unmount the
-   * portal without touching this state, so collapsing the dock with the menu
-   * open — which takes every pane command away and leaves Chat settings alone —
-   * left `open` true behind an inline button. Re-expanding then re-opened a menu
-   * nobody pressed, positioned from a trigger rect measured before the collapse.
-   * `RegionToolbarControls` guards its own branch changes the same way.
-   *
-   * On the count, not on a branch boolean: the count is what both early returns
-   * and the anchor's `roomNeededPx` are derived from, so a future third branch
-   * cannot slip past this.
+   * A row-count change invalidates the menu position and can replace the
+   * overflow trigger with an inline action.
    */
-  const detachedMenu =
-    actions.length === 0 || (inlineSingle && actions.length === 1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useEffect(() => {
-    if (detachedMenu) setOpen(false);
-  }, [detachedMenu]);
+    setOpen(false);
+  }, [actions.length]);
 
   useImperativeHandle(
     handleRef,

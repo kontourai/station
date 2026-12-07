@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { contrastRatio } from './helpers/color-contrast';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
   emitMockOrchestrationEvent,
@@ -814,8 +815,7 @@ test.describe('Default agent workflow', () => {
     await openDefaultAgentSession(page);
     await dragDockTo(page, 'right');
     const dock = page.locator('#chat-dock');
-    // "Open chat…" is the chat switcher's "All chats…" row now.
-    const more = dock.getByRole('button', { name: /^Switch chat/ });
+    const more = dock.getByRole('button', { name: /^More dock actions/ });
     const picker = page.getByRole('dialog', { name: 'Open chat' });
     const row = picker.getByRole('button', {
       name: /Authoritative conversation/,
@@ -829,15 +829,19 @@ test.describe('Default agent workflow', () => {
     await expect(dock).toHaveClass(/chat-dock--right/);
     await expect.poll(savedPlacement).toBe('right');
     await more.click();
-    await page.getByRole('button', { name: /^All chats…/ }).press('Enter');
+    await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
     await expect(row).toBeVisible();
+    await row.hover();
+    expect(
+      await contrastRatio(row.getByText('2 messages', { exact: true })),
+    ).toBeGreaterThanOrEqual(4.5);
     await expect(dock).toHaveClass(/chat-dock--right/);
     await expect.poll(savedPlacement).toBe('right');
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
     await expect(more).toBeFocused();
     await more.press('Enter');
-    await page.getByRole('button', { name: /^All chats…/ }).click();
+    await page.getByRole('menuitem', { name: /^Open chat…/ }).click();
     await row.press('Enter');
 
     await expect(picker).not.toBeVisible();

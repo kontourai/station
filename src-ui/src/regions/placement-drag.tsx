@@ -85,7 +85,7 @@ export function usePlacementDrag({
   };
 
   const handlers = {
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+    onPointerDown: (event: React.PointerEvent<HTMLElement> | PointerEvent) => {
       if (event.button !== 0) return;
       // The second of the two clears: a flag the last press left standing
       // (its release never reached this element) must not swallow this one.
@@ -93,11 +93,12 @@ export function usePlacementDrag({
       origin.current = { x: event.clientX, y: event.clientY };
       // Optional-called: jsdom implements no pointer capture, and a real
       // engine can refuse an id it no longer considers active.
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      if (!activateOnMove && event.currentTarget instanceof HTMLElement)
+        event.currentTarget.setPointerCapture?.(event.pointerId);
       onDragStart?.();
       if (!activateOnMove) setDragging(true);
     },
-    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+    onPointerMove: (event: React.PointerEvent<HTMLElement> | PointerEvent) => {
       const start = origin.current;
       if (!start) return;
       if (
@@ -105,11 +106,15 @@ export function usePlacementDrag({
         Math.abs(event.clientY - start.y) > MOVE_TOLERANCE_PX
       ) {
         suppressClick.current = true;
-        if (activateOnMove) setDragging(true);
+        if (activateOnMove && !dragging) {
+          if (event.currentTarget instanceof HTMLElement)
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          setDragging(true);
+        }
       }
       setHovered(placementAt(event.clientX, event.clientY));
     },
-    onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
+    onPointerUp: (event: React.PointerEvent<HTMLElement> | PointerEvent) => {
       if (!origin.current) return;
       const target = placementAt(event.clientX, event.clientY);
       if (target !== null && (!activateOnMove || suppressClick.current)) {
@@ -126,14 +131,14 @@ export function usePlacementDrag({
     onLostPointerCapture: () => {
       if (origin.current) finishDrag();
     },
-    onClick: (event: React.MouseEvent<HTMLElement>) => {
+    onClick: (event: React.MouseEvent<HTMLElement> | MouseEvent) => {
       if (suppressClick.current) {
         // Exactly one click is swallowed; the first of the two clears.
         suppressClick.current = false;
         event.preventDefault();
         return;
       }
-      onClick?.(event);
+      if ('nativeEvent' in event) onClick?.(event);
     },
   };
 

@@ -39,13 +39,73 @@ const loadChatDockMobileOverflowSheet = () =>
     default: module.ChatDockMobileOverflowSheet,
   }));
 
-/**
- * What the phone's Actions sheet shows: the rows of the one list every chat
- * surface shares (`buildChatActions`, already limited to the phone's rows),
- * plus the live context meter, which needs a hook of its own to read.
- */
 export interface ChatDockMobileOverflowActions {
-  actions: readonly DockMoreAction[];
+  onTurnIntoTask?: () => void;
+  turnIntoTaskLabel?: string;
+  onOpenConversation: () => void;
+  onOpenInbox?: () => void;
+  onBrowseConversations?: () => void;
+  onOpenChatSettings: () => void;
+  onOpenConversationHistory?: () => void;
+  /**
+   * Desktop More-menu parity: the dock header's clipboard rows (Copy thread
+   * ID, Copy session ID once diverged, Copy project path) from
+   * `useDockCopyActions`. A coarse device has no hover tooltip to carry these
+   * identities, so the sheet is their only home. Absent: no rows.
+   */
+  copyActions?: DockMoreAction[];
+  /** Changed files / Task context: panel toggles, checked while shown. */
+  panelActions?: DockMoreAction[];
+  onOpenProject: (() => void) | null;
+  openProjectName: string | null;
+  inputOriginLabel?: string;
+  onOpenProfile: () => void;
+  onOpenAppSettings: () => void;
+  /**
+   * Chat inventory, a row of the sheet like the session context below: a
+   * third trailing control in the bar wrapped it onto a second line (#4192).
+   * The trigger passed is ⋯, where focus returns when the reader closes.
+   */
+  onOpenInventory?: (trigger: HTMLElement) => void;
+  sessionInventory?: {
+    sessionId: string;
+    chatStoreId: string;
+  };
+  onCollapseDock: () => void;
+  onExpandDock: () => void;
+  onRestoreDock: () => void;
+  isDockMaximized: boolean;
+  dockControls?: boolean;
+  /**
+   * The panes of the region this dock renders, in tab order, the selected
+   * one marked (#2046 2b, `DockShellChrome.regionPanes`). The sheet lists
+   * every OTHER pane as a switch row — the coarse device's stand-in for the
+   * tab strip. Absent or one pane: no rows.
+   */
+  regionPanes?: readonly { id: string; title: string; selected: boolean }[];
+  onSelectRegionPane?: (surfaceId: string) => void;
+  /**
+   * #2510: the sheet's entry to the dock's Background tasks surface, routed
+   * by ChatDock's `showBackgroundTasks` (the sheet on a bottom-only device,
+   * the Agents pane where a side region exists). It OPENS rather than
+   * toggles: the overflow sheet dismisses itself on the tap, so there is no
+   * open state for it to toggle against.
+   * Absent: no row (ChatDock omits it when there is no chat for the sheet to
+   * read).
+   */
+  onOpenBackgroundTasks?: () => void;
+  backgroundTasksRunningCount?: number;
+  backgroundTasksLimited?: boolean;
+  /**
+   * The session context sheet (the desktop card's rows). A row of this sheet
+   * rather than a third control in the bar: the bar's edge reserve holds two
+   * 44px controls beside the chat title, and a third wrapped the header onto
+   * a second line. `returnFocus` is the ⋯ trigger, so closing the context
+   * sheet lands where the reader started. Absent: no row.
+   */
+  onOpenSessionContext?: (returnFocus: HTMLElement | null) => void;
+  /** The chat's ladder line, named on the row ("This chat — Running"). */
+  sessionContextStatus?: string;
   /**
    * The composer's context meter, again as a row of this sheet. On a phone
    * the meter is the last chip of a row that scrolls sideways with its
@@ -89,9 +149,8 @@ interface ChatDockMobileHeaderProps {
   routeLabel?: string;
   stationName?: string;
   sessionProjectMismatchLabel?: string | null;
-  /** The chat's model, state and changed files, as one line under the title. */
-  metaLine?: string;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
+  projectScope?: { name: string; onClear: () => void };
   activeCount: number;
   unreadCount: number;
   inboxTriggerRef: RefObject<HTMLButtonElement | null>;
@@ -118,8 +177,8 @@ export function ChatDockMobileHeader({
   routeLabel,
   stationName,
   sessionProjectMismatchLabel,
-  metaLine,
   agentIdentity,
+  projectScope,
   activeCount,
   unreadCount,
   inboxTriggerRef,
@@ -285,15 +344,6 @@ export function ChatDockMobileHeader({
                   ` · ${routeLabel}`}
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
-                {metaLine && (
-                  <span
-                    className="chat-dock__mobile-meta"
-                    data-testid="chat-dock-mobile-meta"
-                  >
-                    {agentIdentity || stationName ? ' · ' : ''}
-                    {metaLine}
-                  </span>
-                )}
               </span>
             )}
         </span>
@@ -413,7 +463,9 @@ export function ChatDockMobileHeader({
             }
             componentProps={{
               overflow,
+              projectScope,
               showConnection,
+              onNewChat,
               returnFocusTarget: chatActionsTriggerRef.current,
               onClose: () => setIsOverflowOpen(false),
             }}

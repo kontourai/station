@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -24,6 +25,7 @@ import './ChatSwitcher.css';
 export function ChatSwitcher({
   open,
   anchor,
+  switcherId,
   onClose,
   onAllChats,
   onRefresh,
@@ -31,6 +33,7 @@ export function ChatSwitcher({
 }: {
   open: boolean;
   anchor: HTMLElement | null;
+  switcherId?: string;
   onClose: () => void;
   /** Opens the full chat picker; the switcher closes first. */
   onAllChats: () => void;
@@ -38,13 +41,27 @@ export function ChatSwitcher({
   onRefresh?: () => void;
   children: ReactNode;
 }) {
-  const popupRef = useMenuFocus<HTMLElement>(open, onClose);
+  const generatedId = useId();
+  const id = switcherId ?? generatedId;
+  const isTrigger = useCallback(
+    (target: Node) =>
+      Boolean(anchor?.contains(target)) ||
+      (target instanceof Element &&
+        target.closest('[aria-controls]')?.getAttribute('aria-controls') ===
+          id),
+    [anchor, id],
+  );
+  const popupRef = useMenuFocus<HTMLElement>(
+    open,
+    onClose,
+    undefined,
+    isTrigger,
+  );
   const [position, setPosition] = useState<{ left: number; top: number }>({
     left: 0,
     top: 0,
   });
   const openShortcut = useShortcutDisplay('dock.openConversation');
-  const id = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -82,14 +99,14 @@ export function ChatSwitcher({
       const target = event.target;
       if (
         target instanceof Node &&
-        (popupRef.current?.contains(target) || anchor?.contains(target))
+        (popupRef.current?.contains(target) || isTrigger(target))
       )
         return;
       onCloseRef.current();
     };
     document.addEventListener('pointerdown', dismiss, true);
     return () => document.removeEventListener('pointerdown', dismiss, true);
-  }, [open, anchor, popupRef]);
+  }, [open, isTrigger, popupRef]);
 
   if (!open) return null;
 

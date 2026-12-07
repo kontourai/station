@@ -62,7 +62,7 @@ function frame(
       : `<section class="chat-dock chat-dock--${region} ${state}" data-region="${region}" data-testid="${region}" ${preview && (region === 'left' ? geometry.foldLeft : region === 'right' && geometry.foldRight) ? 'data-region-rail' : ''}><div class="dock-slot__body">${region} pane</div></section>`;
   return `<div class="app app--with-sidebar" ${preview ? 'data-chat-workspace' : ''} style="height:900px">
     <nav class="sidebar" aria-label="Project sidebar">Projects</nav>
-    <div class="app__main" style="height:900px;--region-left-size:400px;--region-right-size:400px;--region-bottom-size:300px">
+    <div class="app__main" style="height:900px;--region-left-size:${preview ? Math.min(400, geometry.leftWidthLimit ?? 400) : 400}px;--region-right-size:${preview ? Math.min(400, geometry.rightWidthLimit ?? 400) : 400}px;--region-bottom-size:300px">
       <header class="app-toolbar" style="height:48px">Toolbar</header>
       <main class="main-content"><div class="content-view">Page</div></main>
       ${shell('left', input.left)}

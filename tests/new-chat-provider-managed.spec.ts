@@ -692,6 +692,22 @@ test('a project dock seeds New chat on direct load and after Back', async ({
   page,
 }) => {
   await seedRoutes(page);
+  const otherProject = {
+    ...PROJECTS[0],
+    id: 'p2',
+    slug: 'other-project',
+    name: 'Other Project',
+  };
+  await page.route('**/api/projects', (route) =>
+    route.fulfill({
+      json: { success: true, data: [...PROJECTS, otherProject] },
+    }),
+  );
+  await page.route('**/api/projects/other-project', (route) =>
+    route.fulfill({
+      json: { success: true, data: otherProject },
+    }),
+  );
   await page.goto('/projects/my-project?dock=open');
   await openNewChatForViewport(page);
   const projectChip = startComposer(page).getByRole('button', {
@@ -705,7 +721,19 @@ test('a project dock seeds New chat on direct load and after Back', async ({
     .press('Escape');
   await expect(startComposer(page)).toHaveCount(0);
 
-  await page.goto('/?dock=open');
+  await page
+    .getByRole('button', { name: 'Other Project', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/projects\/other-project/);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('station-device-settings-v1') ?? '{}')
+            .values?.chatDockProjectSlug,
+      ),
+    )
+    .toBe('other-project');
   await page.goBack();
   await expect(page).toHaveURL(/\/projects\/my-project/);
   await openNewChatForViewport(page);

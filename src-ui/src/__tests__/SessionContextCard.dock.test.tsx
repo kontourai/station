@@ -1004,16 +1004,37 @@ describe('the card is not re-rendered by dock renders that change none of its fa
 });
 
 describe('the card owns what it shows, so the More menu drops it', () => {
-  const menuRows = () => {
+  const menuRows = (includeChecked = false) => {
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
-    const rows = screen
-      .getAllByRole('menuitem')
-      .map((row) => row.textContent ?? '');
+    const rows = Array.from(
+      screen
+        .getByRole('menu', { name: 'More dock actions' })
+        .querySelectorAll(
+          includeChecked ? '[role^="menuitem"]' : '[role="menuitem"]',
+        ),
+    ).map((row) => row.textContent?.trim() ?? '');
     fireEvent.keyDown(document.activeElement ?? document.body, {
       key: 'Escape',
     });
     return rows;
   };
+
+  test('preview-off desktop More keeps the main order of pane and dock actions', async () => {
+    fixture.surfaceWidth = 919;
+    fixture.authority = AUTHORITY;
+    renderDock();
+    await waitFor(() => expect(chip()).not.toBeNull());
+    expect(menuRows(true)).toEqual([
+      'Open chat…',
+      'New Task from this',
+      'Changed files (2)',
+      'Task context',
+      'History',
+      'Background tasks — 2 running',
+      'Chat inventory',
+      'Browse turns',
+    ]);
+  });
 
   test("beside the transcript: Copy and Background tasks are the card's, not the menu's", async () => {
     fixture.surfaceWidth = 1200;

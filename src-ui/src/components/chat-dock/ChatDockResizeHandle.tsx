@@ -86,8 +86,9 @@ export function ChatDockResizeHandle({
     mode,
     toolbarHeight,
     collapsedHeight,
+    desktopMinHeight: minHeight,
     onSnap,
-    onCommitHeight: (height) => onCommitHeight(Math.max(minHeight, height)),
+    onCommitHeight,
     onLiveHeight,
     onDragStateChange,
   });

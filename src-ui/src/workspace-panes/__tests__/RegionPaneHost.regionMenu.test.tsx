@@ -174,32 +174,35 @@ const rows = () =>
 test('a pane that folds the region’s commands leaves the bar with only the grab and the chevron of its own', async () => {
   await mountShells();
 
-  // The rows the pane offers under "Dock": every region Chat may move to and
-  // the chooser. Maximize is not one of them: it stays a button in the bar.
-  expect(rows()).toEqual(['Move to Left', 'Move to Right', 'Add pane…']);
+  // The rows the pane offers: every region Chat may move to, the chooser,
+  // and maximize.
+  expect(rows()).toEqual([
+    'Move to Left',
+    'Move to Right',
+    'Add pane…',
+    'Maximize',
+  ]);
   // The bar drops its buttons for exactly those commands...
   expect(within(bar()).queryByRole('button', { name: 'Move Chat' })).toBeNull();
   expect(within(bar()).queryByLabelText(/^Add pane to /)).toBeNull();
-  // ...and keeps the region's own grab, maximize and visibility control.
-  expect(within(bar()).getByLabelText('Move the dock')).toBeTruthy();
   expect(
-    within(bar()).getByLabelText('Expand dock region to workspace'),
-  ).toBeTruthy();
+    within(bar()).queryByLabelText('Expand dock region to workspace'),
+  ).toBeNull();
+  // ...and keeps the region's own grab and visibility control.
+  expect(within(bar()).getByLabelText('Move the dock')).toBeTruthy();
   expect(within(bar()).getByLabelText('Hide Chat')).toBeTruthy();
 });
 
-test('the bar’s Maximize button and the rows act on the region: maximize, then move the pane', async () => {
+test('the rows act on the region: maximize, then move the pane', async () => {
   await mountShells();
 
-  fireEvent.click(
-    within(bar()).getByLabelText('Expand dock region to workspace'),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Maximize' }));
   await waitFor(() =>
     expect(currentModel().regions.bottom.maximized).toBe(true),
   );
-  // The button follows the state it toggles.
+  // The row follows the state it toggles.
   expect(
-    await within(bar()).findByLabelText('Restore dock region size'),
+    await screen.findByRole('button', { name: 'Restore size' }),
   ).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Move to Right' }));

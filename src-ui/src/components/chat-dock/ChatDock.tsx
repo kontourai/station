@@ -21,7 +21,7 @@ import { SessionReaderBindingProvider } from '../conversation/SessionReaderBindi
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
-import { ArrowDownGlyph } from '../icons/Glyph';
+import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
@@ -59,6 +59,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -266,7 +267,11 @@ import {
   resolveSessionProjectMismatchLabel,
   shouldRouteScopedChatProject,
 } from './chat-dock-utils';
-import { actionsForSurface, buildChatActions } from './chatHeaderActions';
+import {
+  actionsForSurface,
+  buildChatActions,
+  type ChatWorkspaceAction,
+} from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { submitCommandLauncherIntent } from './command-launcher-model';
 import { claimComposerDraftRequest } from './composerDraftRequest';
@@ -2499,6 +2504,94 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
 
+  // Files and Task context show a panel beside the chat, so they are rows of
+  // the More menu's "This chat" group rather than composer actions.
+  const panelActions: DockMoreAction[] =
+    activeSession?.projectSlug && conversationCanMutate
+      ? [
+          {
+            key: 'panel-files',
+            group: 'chat',
+            label: `Changed files${gitStatus?.isRepo && gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : ''}`,
+            checked: activeWorkPanel === 'files',
+            onSelect: () => handleToggleActiveWorkPanel('files'),
+          },
+          {
+            key: 'panel-context',
+            group: 'chat',
+            label: 'Task context',
+            checked: activeWorkPanel === 'context',
+            onSelect: () => handleToggleActiveWorkPanel('context'),
+          },
+        ]
+      : [];
+  const refreshInboxActions: DockMoreAction[] =
+    refreshChats && isInboxOpen
+      ? [
+          {
+            key: 'refresh-inbox',
+            group: 'switch',
+            label: 'Refresh chats',
+            glyph: <RefreshGlyph />,
+            onSelect: refreshChats,
+          },
+        ]
+      : [];
+  const dockMoreActions: DockMoreAction[] = [
+    ...refreshInboxActions,
+    ...(turnIntoTask
+      ? [
+          {
+            key: 'turn-into-task',
+            group: 'chat' as const,
+            label: activeSession?.taskShaping
+              ? 'Stop shaping this Task'
+              : 'New Task from this',
+            onSelect: turnIntoTask,
+          },
+        ]
+      : []),
+    ...(saveToProject
+      ? [
+          {
+            key: 'continue-in-project',
+            group: 'chat' as const,
+            label: 'Save to Project…',
+            onSelect: saveToProject,
+          },
+        ]
+      : []),
+    ...panelActions,
+    ...(hostConversation &&
+    activeSession?.conversationId &&
+    !activeSession.replay
+      ? [
+          {
+            key: 'conversation-history',
+            group: 'chat' as const,
+            label: 'History',
+            onSelect: openConversationHistory,
+          },
+        ]
+      : []),
+    ...coordinatorActions.map((action) => ({
+      ...action,
+      group: 'chat' as const,
+    })),
+    ...copyActions.map((action) => ({ ...action, group: 'copy' as const })),
+    ...(activeOrchestrationSession?.inputOrigin
+      ? [
+          {
+            key: 'input-origin',
+            group: 'about' as const,
+            label: delegatedTaskLabel(activeOrchestrationSession.inputOrigin),
+            disabled: true,
+            onSelect: () => {},
+          },
+        ]
+      : []),
+  ];
+
   const commandLauncherEnabled = Boolean(
     !importedSessionId &&
       isPaneOpen &&
@@ -3941,21 +4034,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionInventoryControls?.executionId,
   );
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
+  const switcherId = useId();
   const switcherTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeSwitcher = useCallback(() => setIsSwitcherOpen(false), []);
   const sessionInventoryOpen = Boolean(
     useSessionInventoryOccurrence(sessionInventoryHostId),
   );
-  const showBackgroundTasksAction =
-    !chatWorkspace && !isMobile
-      ? showWorkspaceControls
-      : Boolean(activeSessionId && !importedSessionId);
-  /**
-   * THE list of commands behind this chat's header: the desktop ⋯ menu and the
-   * phone's Actions sheet both render rows of it (`buildChatActions`), each
-   * dropping the rows tagged for the other surface. Nothing else builds a
-   * second copy.
-   */
   const chatActions = buildChatActions({
     ...(importedSessionId
       ? {}
@@ -4026,15 +4110,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
             : undefined,
         }),
-    backgroundTasks: showBackgroundTasksAction
-      ? {
-          runningCount: importedSessionId ? 0 : backgroundTasksRunningCount,
-          limited: !importedSessionId && backgroundTasksLimited,
-          opensPane: backgroundTasksOpensPane,
-          open: isBackgroundTasksOpen,
-          onSelect: isMobile ? showBackgroundTasks : toggleBackgroundTasks,
-        }
-      : undefined,
+    backgroundTasks:
+      activeSessionId && !importedSessionId
+        ? {
+            runningCount: importedSessionId ? 0 : backgroundTasksRunningCount,
+            limited: !importedSessionId && backgroundTasksLimited,
+            opensPane: backgroundTasksOpensPane,
+            open: isBackgroundTasksOpen,
+            onSelect: isMobile ? showBackgroundTasks : toggleBackgroundTasks,
+          }
+        : undefined,
     phone: isMobile
       ? {
           onNewChat: openNewChatDirect,
@@ -4096,20 +4181,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined,
     onChatSettings: openChatSettings,
   });
-  // The This chat card (or its chip) is where Background tasks and the copy and
-  // provenance rows live while it is on screen; the menu repeats none of them.
-  const desktopActions = actionsForSurface(chatActions, 'desktop').filter(
-    (action) =>
-      !(
-        sessionContextOwnsRows &&
-        (action.group === 'copy' || action.group === 'about')
-      ) && !(sessionContextCardShown && action.key === 'background-tasks'),
-  );
   const previewStatus =
     activeSession?.status === 'sending' || isTurnStreamLive(activeSession)
       ? { word: 'Running', text: 'Running', tone: 'active' as const }
       : sessionContextStatus;
-  const previewActions: DockMoreAction[] = [
+  const previewActions: ChatWorkspaceAction[] = [
     ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
     ...(!isMobile
       ? [
@@ -4122,12 +4198,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : []),
     {
       key: 'tool-details',
+      group: 'show',
       label: 'Tool details',
       checked: showToolDetails,
       onSelect: () => setShowToolDetails(!showToolDetails),
     },
     {
       key: 'reasoning',
+      group: 'show',
       label: 'Reasoning',
       checked: showReasoning,
       onSelect: () => setShowReasoning(!showReasoning),
@@ -4136,6 +4214,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? [
           {
             key: 'close-chat',
+            group: 'settings' as const,
             label: 'Close chat',
             onSelect: () => removeSession(activeSession.id),
           },
@@ -4153,6 +4232,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   ) {
     previewActions.push({
       key: 'event-replay',
+      group: 'developer' as const,
       label: 'Event replay',
       onSelect: handleReplayConversation,
     });
@@ -4862,6 +4942,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : undefined
                     }
                     switcherOpen={isSwitcherOpen}
+                    switcherId={switcherId}
                     switcherTrigger={switcherTriggerRef}
                     onSwitchChat={() => setIsSwitcherOpen((open) => !open)}
                     onBack={toggleMobileInbox}
@@ -4949,21 +5030,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? undefined
                         : visibleSessionProjectMismatchLabel
                     }
-                    metaLine={
-                      showNewChatModal ||
-                      showOpeningIdentity ||
-                      importedSessionId
-                        ? undefined
-                        : [
-                            activeChatModelLabel,
-                            sessionContextStatus?.word,
-                            gitStatus?.isRepo && gitStatus.changes.length > 0
-                              ? `${gitStatus.changes.length} changed`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ') || undefined
-                    }
                     activeCount={activeSessionCount}
                     unreadCount={unreadCount}
                     inboxTriggerRef={inboxTriggerRef}
@@ -5005,7 +5071,99 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // Shared creation action opens a draft without starting an engine.
                     onNewChat={openNewChatDirect}
                     overflow={{
-                      actions: actionsForSurface(chatActions, 'phone'),
+                      onTurnIntoTask: turnIntoTask,
+                      turnIntoTaskLabel: activeSession?.taskShaping
+                        ? 'Stop shaping this Task'
+                        : 'New Task from this',
+                      onOpenConversation: () => setShowSessionPicker(true),
+                      onOpenInbox: mobileInboxShown
+                        ? undefined
+                        : toggleMobileInbox,
+                      onBrowseConversations:
+                        showChatContent &&
+                        !readerCovered &&
+                        !coveringStaleChat &&
+                        hostConversation
+                          ? openInboxHistory
+                          : undefined,
+                      onOpenChatSettings: openChatSettings,
+                      onOpenConversationHistory:
+                        activeSession?.conversationId && !activeSession.replay
+                          ? openConversationHistory
+                          : undefined,
+                      onOpenProject: activeSession?.projectSlug
+                        ? () => setProject(activeSession.projectSlug!)
+                        : null,
+                      openProjectName: activeSession?.projectSlug
+                        ? (sessionProjectName ?? activeSession.projectSlug)
+                        : null,
+                      inputOriginLabel: activeOrchestrationSession?.inputOrigin
+                        ? delegatedTaskLabel(
+                            activeOrchestrationSession.inputOrigin,
+                          )
+                        : undefined,
+                      onOpenProfile: () => navigate('/profile'),
+                      onOpenAppSettings: () => navigate('/settings'),
+                      // Mobile parity for the desktop More menu's clipboard rows —
+                      // the sheet is a coarse device's only home for these IDs.
+                      // The coordinator rows ride the same list: one-shot commands.
+                      copyActions: [...coordinatorActions, ...copyActions],
+                      panelActions,
+                      onOpenInventory:
+                        sessionInventoryControls && sessionInventoryReady
+                          ? (trigger) => {
+                              toggleSessionInventoryOccurrence({
+                                full: true,
+                                hostId: sessionInventoryHostId,
+                                projectId: inventoryProjectId,
+                                executionRead: activeOrchestrationSessionRead,
+                                trigger,
+                              });
+                            }
+                          : undefined,
+                      sessionInventory:
+                        !conversationOpenRecovery &&
+                        inventoryExecutionId &&
+                        activeOrchestrationSessionRead === 'present'
+                          ? {
+                              sessionId: inventoryExecutionId,
+                              chatStoreId: activeSession!.id,
+                            }
+                          : undefined,
+                      // Collapsing must clear Maximized (#795) — an independent
+                      // `is-maximized` class surviving a collapse leaves a
+                      // full-height dock with an emptied body.
+                      onCollapseDock: () => applyDockSnap('collapsed'),
+                      // Mirrors the drag-to-full gesture for keyboard/agent callers.
+                      onExpandDock: () => applyDockSnap('full'),
+                      onRestoreDock: restoreDockFromMaximized,
+                      isDockMaximized: isPaneMaximized,
+                      dockControls: !isFullscreenPlacement,
+                      // The region's other panes (#2046 2b): a coarse device has
+                      // no tab strip, so the sheet is where a pane sharing Chat's
+                      // region is reached. From the chrome, which derives it from
+                      // the region model this renderer may not read.
+                      regionPanes: chrome.regionPanes,
+                      onSelectRegionPane: chrome.selectRegionPane,
+                      // #2510: the phone's entry to Background tasks, through the
+                      // same router as the desktop row. The sheet only mounts for
+                      // an active chat, so without one the row is omitted rather
+                      // than offered as a tap that opens nothing. While an imported
+                      // session is on screen the sheet would show the chat hidden
+                      // behind it, so the row is omitted then too.
+                      onOpenBackgroundTasks:
+                        activeSessionId && !importedSessionId
+                          ? showBackgroundTasks
+                          : undefined,
+                      backgroundTasksRunningCount,
+                      backgroundTasksLimited,
+                      onOpenSessionContext: sessionContextAvailable
+                        ? (returnFocus) => {
+                            setSessionContextReturnFocus(returnFocus);
+                            setIsSessionContextSheetOpen(true);
+                          }
+                        : undefined,
+                      sessionContextStatus: sessionContextStatus?.text,
                       conversationStats:
                         contextMeterShown && activeSession?.conversationId
                           ? {
@@ -5048,13 +5206,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onClose={() => setImportedSessionId(null)}
                           />
                           {/* The imported conversation's Continue sits beside
-                            its origin, here in the title bar. */}
+                          its origin, here in the title bar. */}
                           <span
                             className="chat-dock__header-action"
                             ref={setImportedActionSlot}
                           />
                         </>
-                      ) : !showOpeningIdentity && activeSession ? (
+                      ) : showOpeningIdentity ? (
+                        <div className="chat-dock__active-identity">
+                          <div className="chat-dock__active-identity-text">
+                            <span className="chat-dock__active-identity-title">
+                              {openingLabel}
+                            </span>
+                          </div>
+                        </div>
+                      ) : activeSession ? (
                         <ChatDockActiveIdentity
                           // D3: a reopened chat's tab is titled "New chat" until its
                           // transcript lands; the server's own title for the
@@ -5090,53 +5256,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : undefined
                           }
                           onClose={removeSession}
-                          renderTitle={
-                            chatWorkspace
-                              ? (title) => (
-                                  <button
-                                    type="button"
-                                    ref={switcherTriggerRef}
-                                    className="chat-dock__title-switch"
-                                    aria-haspopup="true"
-                                    aria-expanded={isSwitcherOpen}
-                                    aria-label={`Switch chat — ${activeSession.title}`}
-                                    data-no-dock-drag=""
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      setIsSwitcherOpen((open) => !open);
-                                    }}
-                                  >
-                                    {title}
-                                    <ArrowDownGlyph />
-                                  </button>
-                                )
-                              : undefined
-                          }
-                          statusChip={
-                            chatWorkspace
-                              ? {
-                                  state: sessionContextChipPresence.mounted
-                                    ? null
-                                    : sessionContextStatus,
-                                }
-                              : undefined
-                          }
                         />
                       ) : null
                     }
                     chatControls={{
                       sessions,
                       unreadCount,
+                      focusSession: selectWorkingChat,
                       onNewChat: () => requestNewChat(),
+                      setShowChatSettings,
                     }}
-                    legacy={
-                      !chatWorkspace
-                        ? {
-                            onSettings: openChatSettings,
-                            onFocusChat: selectWorkingChat,
-                          }
-                        : undefined
-                    }
                     // The region's own controls — placement, maximize, visibility,
                     // the tab strip — are the region bar's (`RegionChromeBar`,
                     // #2046 2b); this is Chat's toolbar content, rendered into
@@ -5162,38 +5291,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       ) : null
                     }
                     moreActions={
-                      chatWorkspace
-                        ? desktopActions
-                        : [
-                            ...(isInboxOpen && refreshChats
-                              ? [
-                                  {
-                                    key: 'refresh-inbox',
-                                    label: 'Refresh chats',
-                                    onSelect: refreshChats,
-                                  },
-                                ]
-                              : []),
-                            ...desktopActions.filter(
-                              (action) => action.key !== 'chat-settings',
-                            ),
-                          ]
-                    }
-                    changedFiles={
-                      chatWorkspace
-                        ? !importedSessionId &&
-                          activeSession?.projectSlug &&
-                          conversationCanMutate &&
-                          gitStatus?.isRepo &&
-                          gitStatus.changes.length > 0
-                          ? {
-                              count: gitStatus.changes.length,
-                              active: activeWorkPanel === 'files',
-                              onOpen: () =>
-                                handleToggleActiveWorkPanel('files'),
-                            }
-                          : undefined
-                        : undefined
+                      importedSessionId
+                        ? refreshInboxActions
+                        : sessionContextOwnsRows
+                          ? dockMoreActions.filter(
+                              (action) =>
+                                action.group !== 'copy' &&
+                                action.group !== 'about',
+                            )
+                          : dockMoreActions
                     }
                     // #3309: the tab strip's controls fold into the header — one
                     // chrome bar. A selected conversation keeps its controls on collapse.
@@ -5231,6 +5337,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 {chatWorkspace && !isMobile && (
                   <ChatSwitcher
                     open={isSwitcherOpen}
+                    switcherId={switcherId}
                     anchor={switcherTriggerRef.current}
                     onClose={closeSwitcher}
                     onAllChats={() => setShowSessionPicker(true)}
