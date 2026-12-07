@@ -221,22 +221,28 @@
 
 /* ── Rows ── */
 
+/* The list owns the tracks and every row takes them as a subgrid, so the
+   columns line up down the list. The status track is sized to the widest
+   status in it: a word ("Active") fits the 6rem floor, and an outcome chip
+   with its action ("Couldn't confirm · Check") gets the room it needs instead
+   of running under the ⋯ track beside it. Every row's status starts at the
+   same edge; the main column gives up the difference. */
 .automations-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The status track is sized to what it holds: a word ("Active") fits the 6rem
-   floor, and an outcome chip with its action ("Couldn't confirm · Check")
-   gets the room it needs instead of running under the ⋯ track beside it. The
-   main column gives up the difference. */
-.automations-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(
       11rem,
       14rem
     ) minmax(6rem, max-content) auto;
+  column-gap: var(--k-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.automations-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   grid-template-areas:
     "main when runs status menu"
     "detail detail detail detail detail";
@@ -333,11 +339,6 @@
   align-items: center;
   gap: var(--k-space-2);
   min-width: 0;
-}
-
-/* The ⋯ keeps its own track, clear of the chip, on every width. */
-.automations-row--outcome .automations-row__status {
-  justify-self: end;
 }
 
 .automations-row__status-dot {
@@ -590,7 +591,10 @@
   /* The section body's padding is the inset above the first row; the row's
      own top padding would double it. Rows keep even padding so the ⋯ stays
      centred. */
+  /* On a phone each row lays out its own stacked lines, so the list shares
+     no tracks. */
   .automations-list {
+    display: block;
     margin-top: calc(-1 * var(--k-space-3));
   }
 

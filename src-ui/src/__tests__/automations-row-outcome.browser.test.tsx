@@ -27,7 +27,7 @@ const standIns: Plugin = {
       loader: 'js',
       contents:
         args.path === 'useRunNow'
-          ? 'export function useRunNow() { return window.__runNow; }'
+          ? 'export function useRunNow(job) { return window.__runNow(job); }'
           : 'export function useNavigation() { return { navigate() {} }; }',
     }));
   },
@@ -52,10 +52,17 @@ const fixture = `
     unconfirmed: { state: { kind: 'unconfirmed' }, ranFailed: undefined },
     ranFailed: { state: { kind: 'idle' }, ranFailed: { runId: 'run-1' } },
   };
-  window.__runNow = { ...states[window.__state], pending: false, start() {}, check() {}, retry() {} };
+  // A second, settled row under it: the status column must start at the same
+  // edge in both rows, whatever the first row's chip holds.
+  const other = { ...job, name: 'weekly-report', displayName: 'Weekly report' };
+  const operation = { pending: false, start() {}, check() {}, retry() {} };
+  window.__runNow = (target) =>
+    target.name === job.name
+      ? { ...states[window.__state], ...operation }
+      : { state: { kind: 'idle' }, ranFailed: undefined, ...operation };
   createRoot(document.getElementById('root')).render(
     <ScheduleAutomationList
-      jobs={[job]} agents={[]} projectName={() => undefined} onOpen={() => {}}
+      jobs={[job, other]} agents={[]} projectName={() => undefined} onOpen={() => {}}
       isRunning={() => false} getMissedCount={() => 0}
       actions={{ onRunStarted() {}, onRunFailed() {}, onPause() {}, onResume() {}, onEdit() {}, onDuplicate() {}, onDelete() {} }}
       now={Date.parse('2026-11-21T12:00:00.000Z')}
@@ -80,6 +87,14 @@ const rects = `(() => {
       return el.getClientRects().length;
     })(),
     chipStyle: getComputedStyle(row.querySelector('.automations-row__status .write-outcome')).display,
+    lefts: Object.fromEntries(
+      ['status', 'when', 'runs', 'menu'].map((cell) => [
+        cell,
+        [...document.querySelectorAll('.automations-row__' + cell)].map(
+          (element) => element.getBoundingClientRect().left,
+        ),
+      ]),
+    ),
   };
 })()`;
 
@@ -110,13 +125,14 @@ for (const [label, width, height] of [
           content: resolveCssImports(resolve('src-ui/src/index.css')),
         });
         await page.setViewportSize({ width, height });
-        await page.locator('.automations-row').waitFor();
+        await page.locator('.automations-row').first().waitFor();
         const measured = (await page.evaluate(rects)) as {
           chip: Box;
           status: Box;
           menu: Box;
           runs: Box;
           outcome: Box;
+          lefts: Record<string, number[]>;
         };
 
         // The menu's hit area is clear of the chip and of its cell.
@@ -137,6 +153,17 @@ for (const [label, width, height] of [
           expect(
             measured.menu.right - measured.menu.left,
           ).toBeGreaterThanOrEqual(44);
+        }
+        if (label === 'desktop') {
+          // The rows share the list's tracks: the chip's row and the settled
+          // row below it start each column at the same edge. (Each row once
+          // sized its own status track, and the chip pulled its row's
+          // schedule, runs and status about 80px left of its neighbours.)
+          for (const cell of ['status', 'when', 'runs', 'menu']) {
+            const [first, second] = measured.lefts[cell];
+            expect(measured.lefts[cell]).toHaveLength(2);
+            expect(Math.abs(first - second), cell).toBeLessThan(0.5);
+          }
         }
         expect(errors).toEqual([]);
       } finally {
