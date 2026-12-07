@@ -1,17 +1,29 @@
 {
   "path": "deploy/telemetry-worker/README.md",
+
   "kind": "current",
+
   "state": "partial",
+
   "summary": "Reviewed changed dashboard navigation, metric units and uncertainty, passive report authentication, domain ownership and beacon/CSP guidance.",
+
   "limits": "Changed claims reviewed against source and live read-only dashboard/API behavior. Remaining lifecycle/privacy/deployment sections retain their stated evidence limits; no new backup, recovery, rate-limit, packaged sender or collection-coverage qualification.",
+
   "sources": [
     "deploy/telemetry-worker/src/worker.ts",
+
     "deploy/telemetry-worker/src/access-session.ts",
+
     "deploy/telemetry-worker/src/insights-page.ts",
+
     "deploy/telemetry-worker/wrangler.jsonc",
+
     "packages/telemetry-broker/src/public-dashboard.ts",
+
     "packages/telemetry-broker/passive-signals.mjs",
+
     "src-server/services/telemetry-publisher-service.ts"
   ],
+
   "checks": []
 }
