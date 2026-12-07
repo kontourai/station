@@ -940,6 +940,74 @@ describe('every recorded failure, through the banner, the card and the roll-up',
       /^Retry check, Claude Code failed its last check/,
     ],
     [
+      'a runtime authentication rejection on an adopted engine',
+      () => {
+        state.engines = [
+          engine('claude', 'Claude Code', {
+            addedBy: 'station',
+            status: 'missing_prerequisites',
+            prerequisites: [
+              ...engine('claude', 'Claude Code').prerequisites,
+              {
+                id: 'runtime-authentication',
+                name: 'Claude Code authentication',
+                description: 'Claude Code rejected a real runtime request.',
+                status: 'missing',
+                category: 'required',
+              },
+            ],
+          }),
+        ];
+      },
+      'Claude Code needs sign-in',
+      'Engines',
+      /^Sign in, Claude Code needs sign-in/,
+    ],
+    [
+      'a slow check on an adopted engine',
+      () => {
+        state.engines = [
+          engine('claude', 'Claude Code', {
+            addedBy: 'station',
+            config: { acpProbeStatus: 'slow' },
+          }),
+        ];
+      },
+      'Claude Code is slow to answer',
+      'Engines',
+      /^Retry check, Claude Code is slow to answer/,
+    ],
+    [
+      'a limited adopted engine',
+      () => {
+        state.engines = [
+          engine('claude', 'Claude Code', {
+            addedBy: 'station',
+            setup: { state: 'configured', detected: true, configured: true },
+            status: 'degraded',
+          }),
+        ];
+      },
+      'Claude Code is limited',
+      'Engines',
+      /^Review, Claude Code is limited/,
+    ],
+    [
+      'an adopted engine that could not start',
+      () => {
+        state.engines = [
+          engine('claude', 'Claude Code', {
+            addedBy: 'station',
+            setup: { state: 'configured', detected: true, configured: true },
+            status: 'error',
+          }),
+        ];
+      },
+      "Claude Code couldn't start",
+      'Engines',
+      /^Retry check, Claude Code couldn't start/,
+    ],
+    [
       'a provider unreachable past its retry window',
       () => {
         state.models = [

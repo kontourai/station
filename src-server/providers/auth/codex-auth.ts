@@ -1,8 +1,10 @@
-import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { readFile, realpath } from 'node:fs/promises';
+import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import type { CliAuthState } from './cli-auth.js';
+import { readKeychainSignIn } from './macos-keychain.js';
 
 type CodexCredentials = {
   tokens?: {
@@ -22,38 +24,72 @@ export function defaultCodexGlobalConfigDir(
   return env.CODEX_HOME?.trim() || join(home, '.codex');
 }
 
-/**
- * archive#896 wave 2: reads `<configDir>/auth.json` — the only per-config-dir
- * signal Codex exposes (unlike Claude, there is no env-var shortcut: Codex's
- * `OPENAI_API_KEY` is read from that same file, not the process env, and a
- * `cli_auth_credentials_store = "keychain"` user reads as `unauthenticated`
- * here — disclosed in route copy, Ambiguity D). `authenticated` when
- * `tokens.access_token` or `OPENAI_API_KEY` is a non-empty string; ENOENT ⇒
- * `unauthenticated`; any other read/parse error ⇒ `unknown` (fail closed,
- * exact shape of `detectClaudeAuthState`).
- */
+function hasCodexCredential(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const { tokens, OPENAI_API_KEY: apiKey } = value as CodexCredentials;
+  const accessToken = tokens?.access_token;
+  return (
+    (typeof accessToken === 'string' && accessToken.length > 0) ||
+    (typeof apiKey === 'string' && apiKey.length > 0)
+  );
+}
+
+/** Recognize a top-level opt-in to the direct Keychain store. */
+async function codexMacCredentialStore(
+  configDir: string,
+): Promise<'auto' | 'keyring' | 'ephemeral' | 'file'> {
+  try {
+    const config = await readFile(join(configDir, 'config.toml'), 'utf8');
+    const topLevel = config.split(/^[\t ]*\[/m, 1)[0];
+    // Multiline values are ambiguous without a TOML parser.
+    if (topLevel.includes('"""') || topLevel.includes("'''")) return 'file';
+    const store =
+      /^[\t ]*(?:cli_auth_credentials_store|"cli_auth_credentials_store"|'cli_auth_credentials_store')[\t ]*=[\t ]*(["'])(auto|keyring|ephemeral|file)\1[\t ]*(?:#[^\r\n]*)?\r?$/m.exec(
+        topLevel,
+      )?.[2];
+    if (store === 'auto' || store === 'keyring' || store === 'ephemeral')
+      return store;
+    return 'file';
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'file';
+    throw error;
+  }
+}
+
+/** Reads Codex's local sign-in without starting Codex. */
 export async function detectCodexAuthState(
   configDir: string,
 ): Promise<CliAuthState> {
   // #4515: a disallowed engine's credentials are not read.
   if (!engineAllowedByManagedPolicy('codex')) return 'unknown';
   try {
-    const parsed = JSON.parse(
+    if (platform() === 'darwin') {
+      const store = await codexMacCredentialStore(configDir);
+      if (store === 'ephemeral') return 'unauthenticated';
+      if (store === 'keyring' || store === 'auto') {
+        // Codex scopes the generic password account to the canonical CODEX_HOME.
+        const hash = createHash('sha256')
+          .update(await realpath(configDir))
+          .digest('hex')
+          .slice(0, 16);
+        const keychain = await readKeychainSignIn(
+          'Codex Auth',
+          `cli|${hash}`,
+          hasCodexCredential,
+        );
+        if (keychain !== undefined) return keychain;
+        if (store === 'keyring') return 'unauthenticated';
+      }
+    }
+    const credentials: unknown = JSON.parse(
       await readFile(join(configDir, 'auth.json'), 'utf8'),
-    ) as CodexCredentials;
-    const accessToken = parsed.tokens?.access_token;
-    const apiKey = parsed.OPENAI_API_KEY;
-    if (
-      (typeof accessToken === 'string' && accessToken.length > 0) ||
-      (typeof apiKey === 'string' && apiKey.length > 0)
-    ) {
-      return 'authenticated';
-    }
-    return 'unauthenticated';
+    );
+    return hasCodexCredential(credentials)
+      ? 'authenticated'
+      : 'unauthenticated';
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return 'unauthenticated';
-    }
-    return 'unknown';
+    return (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ? 'unauthenticated'
+      : 'unknown';
   }
 }

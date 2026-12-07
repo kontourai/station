@@ -1,9 +1,12 @@
 // @vitest-environment node
 
+import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -28,6 +31,48 @@ import {
   SUPPRESS_NATIVE_ENGINE_ADOPTION_ENV,
 } from '../native-engine-adoption.js';
 
+const keychain = vi.hoisted(() => ({
+  home: undefined as string | undefined,
+  password: undefined as string | undefined,
+  reads: [] as string[][],
+}));
+
+vi.mock('node:os', async (original) => {
+  const os = await original<typeof import('node:os')>();
+  return {
+    ...os,
+    homedir: () => keychain.home ?? os.homedir(),
+    platform: () => (keychain.home ? 'darwin' : os.platform()),
+  };
+});
+
+vi.mock('node:child_process', async (original) => {
+  const processes = await original<typeof import('node:child_process')>();
+  function execFile(
+    command: string,
+    args: string[],
+    options: unknown,
+    callback: (error: { code: number } | null, stdout: string) => void,
+  ) {
+    if (command === '/usr/bin/security') {
+      keychain.reads.push(args);
+      callback(
+        keychain.password === undefined ? { code: 44 } : null,
+        keychain.password ?? '',
+      );
+      return;
+    }
+    if (keychain.home) throw new Error(`Unexpected engine process: ${command}`);
+    return Reflect.apply(processes.execFile, undefined, [
+      command,
+      args,
+      options,
+      callback,
+    ]);
+  }
+  return { ...processes, execFile };
+});
+
 const homes: string[] = [];
 const createLoader = () => {
   const home = mkdtempSync(join(tmpdir(), 'station-native-adoption-'));
@@ -36,6 +81,9 @@ const createLoader = () => {
 };
 
 afterEach(() => {
+  keychain.home = undefined;
+  keychain.password = undefined;
+  keychain.reads.length = 0;
   for (const home of homes.splice(0)) {
     rmSync(home, { recursive: true, force: true });
   }
@@ -128,6 +176,75 @@ async function seedLegacyStationRecord(
 }
 
 describe('adoptDetectedNativeEngines (#1575)', () => {
+  it.each([
+    ['claude', true],
+    ['claude', false],
+    ['codex', true],
+    ['codex', false],
+  ] as const)(
+    'reads macOS %s sign-in from its Keychain (signed in: %s)',
+    async (engine, signedIn) => {
+      const configLoader = createLoader();
+      const home = tempAuthHome('station-native-adoption-keychain-');
+      keychain.home = home;
+      const codexHome = join(home, '.codex');
+      if (engine === 'codex') {
+        mkdirSync(codexHome);
+        writeFileSync(
+          join(codexHome, 'config.toml'),
+          'cli_auth_credentials_store = "keyring"\n',
+        );
+      }
+
+      const credentials =
+        engine === 'claude'
+          ? { claudeAiOauth: { accessToken: 'fixture' } }
+          : { tokens: { access_token: 'fixture' } };
+      if (signedIn) keychain.password = JSON.stringify(credentials);
+      const credentialFile =
+        engine === 'claude'
+          ? join(home, '.claude', '.credentials.json')
+          : join(codexHome, 'auth.json');
+      expect(existsSync(credentialFile)).toBe(false);
+
+      const { outcomes } = await runAdoption({
+        configLoader,
+        logger: silentLogger,
+        detect: async (command) => command === engine,
+        delaysMs: [0],
+        env: { USER: 'fixture-user', CODEX_HOME: codexHome },
+      });
+
+      expect(outcomes[engine]).toBe(signedIn ? 'adopted' : 'found');
+      const { engineConnections } =
+        await loadOrCreateAgentRegistry(configLoader);
+      if (signedIn) {
+        expect(engineConnections).toContainEqual(
+          expect.objectContaining({
+            id: engine,
+            source: { kind: 'native', addedBy: 'station' },
+          }),
+        );
+      } else {
+        expect(engineConnections).toEqual([]);
+      }
+      const account =
+        engine === 'claude'
+          ? 'fixture-user'
+          : `cli|${createHash('sha256').update(realpathSync(codexHome)).digest('hex').slice(0, 16)}`;
+      expect(keychain.reads).toEqual([
+        [
+          'find-generic-password',
+          '-a',
+          account,
+          '-w',
+          '-s',
+          engine === 'claude' ? 'Claude Code-credentials' : 'Codex Auth',
+        ],
+      ]);
+    },
+  );
+
   it('offers a detected signed-out CLI without adopting it', async () => {
     const loader = createLoader();
     const summary = await adoptDetectedNativeEngines(

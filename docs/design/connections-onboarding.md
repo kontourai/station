@@ -235,11 +235,10 @@ observed there. `rules/` is deliberately excluded pending evidence it is codex-o
 not a third-party addition. Disclosed caveat: `config.toml` may itself carry
 `[mcp_servers.*.env]` secrets and `[projects]` trust entries — accepted under the same
 explicit-user-action reasoning as claude's `settings.json`. Auth-state detection
-(`detectCodexAuthState`) reads only `<profileDir>/auth.json` — unlike Claude, there is no
-env-var shortcut and no macOS Keychain analog (`keychainAuthPossible` is always `false` for
-codex); a user whose real CLI reads `cli_auth_credentials_store = "keychain"` in
-`config.toml` shows as `unauthenticated` here even though the CLI itself may authenticate
-fine outside Station's app-home profile — a conservative, disclosed direction, not a bug.
+(`detectCodexAuthState`) reads `<profileDir>/auth.json` for file-backed sign-in.
+On macOS, it also reads the Keychain entry tied to the profile's canonical path
+when its `config.toml` selects `keyring` or `auto`. Importing a profile does
+not copy the original profile's Keychain entry.
 
 **The global-config refusal guard — workspace-overlay channel policy.** Any materializer
 using the workspace-overlay channel (today: Claude skills materialization,

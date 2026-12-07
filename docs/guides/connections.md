@@ -1021,21 +1021,20 @@ on this computer's `PATH`; detection does not mean it is signed in or ready.
 
 Detecting an engine never starts it. Listing engines (Customize → Engines, the
 engine pages, Home's found engines and the connections APIs) finds an engine's
-command on `PATH` and reads its sign-in files, and runs none of its programs:
-no version or sign-in command, no model list, no quota read. Station starts an
+command on `PATH` and reads its local sign-in. Listing skips version, sign-in,
+model list and quota commands. Station starts an
 engine's program only for an engine that is added and turned on, and only when
 the work needs it (a model list, a chat turn, a sign-in). An engine that is
-turned off, or that you have not added, shows what Station could read without
-starting it: found or not found, and its sign-in from the engine's own
-credential files where it has them (Claude Code, Codex and Muse Code; a
-command engine Station signs in shows its Station sign-in or the last status
-it recorded, with its date when that is not from today). Where the files give
-no answer, such as a Codex credential file that cannot be read, the sign-in
-reads "Not checked" until the engine is turned on, and **Check again** checks
-it once. That row is optional: it never blocks the engine and adds no sign-in
-step. A Codex that keeps its login in the system keyring reads "Signed out"
-while it is off, because only `auth.json` is read; turning it on asks Codex
-itself.
+turned off, or that you have not added, shows whether Station found it and
+what Station could read from local credentials without starting the engine.
+Station can read Claude Code and Codex sign-ins from the macOS Keychain and
+uses credential files for file-backed sign-ins. A command engine Station
+signs in shows its Station sign-in or the last recorded status, with its
+date when that is not from today. If a credential read fails, the sign-in
+shows "Not checked." Turn the engine on and choose **Check again** to check
+it once. This optional row adds no sign-in step. On other platforms, a Codex
+login kept only in the system keyring shows "Signed out" while the engine is
+off; turning it on asks Codex itself.
 
 Station does not ask an engine that is off for its allowance, even for an account that
 opted into **Show allowance from the provider**: the page says "Station reads this once
@@ -1237,17 +1236,21 @@ setup continues. A **Setup required** result also offers **Sign in to** the
 engine, which opens the sign-in described in [Sign an engine in](#sign-an-engine-in).
 
 At startup, Station adopts Claude Code, Codex and Muse only when it finds
-the program and can read a signed-in state from local credentials. The sign-in
-read launches no process. Station creates the engine and its default Agent
-and records that Station added it. Unfinished setup on an adopted engine
-stays quiet. Failed checks and other recorded failures still need attention.
+the program and can read a signed-in state from local credentials. On macOS,
+Station can read Claude Code's Keychain login and Codex's direct Keychain
+store when its config selects `keyring` or `auto`. These reads leave the
+engine programs stopped. Station creates the engine and its default Agent and
+records that Station added it. Unfinished setup on an adopted engine stays
+quiet. Failed checks, runtime sign-in rejections, and other recorded failures
+still need attention.
 
 An installed engine that Station did not adopt appears under **Found on this
 computer** on Home and Engines. Choose **Add** to bring it into Station.
 With the `copilot-sdk-engine` Feature Preview on,
-it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`;
-turning the preview on takes effect at the next start. That engine runs your
-own Copilot CLI and its sign-in, and is separate from the ACP `copilot`
+it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`.
+The preview registers the engine before its first sign-in check. Turning the
+preview on takes effect at the next start. That engine runs your own Copilot
+CLI and its sign-in, and is separate from the ACP `copilot`
 connection; see [the decision](../decisions/copilot-sdk-engine.md) for what it
 binds and what it does not. Automatic adoption respects an engine's recorded
 removal and refuses an identity already bound to another connection.

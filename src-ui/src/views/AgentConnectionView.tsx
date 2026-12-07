@@ -303,7 +303,7 @@ export function AgentConnectionView({
 
   // Retry the saved ACP connection, including one without a live probe.
   // Native engines retain their own connection check.
-  const { data: acpBridgeConnections = [] } = useACPConnections();
+  const { data: acpBridgeConnections } = useACPConnections();
   const reconnectMutation = useReconnectACPConnectionMutation({
     onSuccess: () => {
       setError(null);
@@ -319,7 +319,7 @@ export function AgentConnectionView({
     },
   });
   const selectedAcpConnection = form
-    ? (acpBridgeConnections.find((entry) => entry.id === form.id) ?? null)
+    ? (acpBridgeConnections?.find((entry) => entry.id === form.id) ?? null)
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
   const updateAcp = useUpdateACPConnectionMutation();
@@ -513,7 +513,9 @@ export function AgentConnectionView({
     }
     if (
       !isStationEngine &&
-      selectedAcpConnection?.source !== 'plugin' &&
+      (form.type !== 'acp' ||
+        (acpBridgeConnections !== undefined &&
+          selectedAcpConnection?.source !== 'plugin')) &&
       !engineLocked
     ) {
       manage.push({

@@ -31,17 +31,7 @@ export function EnginePrerequisites({
                 <dd>
                   <div className="editor-row">
                     <Tag>{prerequisiteCategoryLabel(item.category)}</Tag>
-                    <StatusChip
-                      tone={
-                        chip.tone === 'ok'
-                          ? 'positive'
-                          : chip.tone === 'error'
-                            ? 'negative'
-                            : 'neutral'
-                      }
-                    >
-                      {chip.label}
-                    </StatusChip>
+                    <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
                   </div>
                   {item.description && <p>{item.description}</p>}
                   {item.installGuide && (
@@ -53,8 +43,13 @@ export function EnginePrerequisites({
                           </li>
                         ))}
                       </ol>
-                      {item.installGuide.links?.map((link) => (
-                        <InlineLink key={link} to={link} external>
+                      {item.installGuide.links?.map((link, index, links) => (
+                        <InlineLink
+                          key={link}
+                          to={link}
+                          label={`Documentation for ${item.name}${links.length > 1 ? ` (${index + 1} of ${links.length})` : ''}`}
+                          external
+                        >
                           Documentation
                         </InlineLink>
                       ))}

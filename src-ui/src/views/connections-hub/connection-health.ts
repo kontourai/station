@@ -221,16 +221,23 @@ export function deriveConnectionHealth(
   if (READINESS_VERDICT[presentation.readiness] === 'off')
     return health(input, 'off', presentation, false);
   const missingProgram = programMissing(input);
-  if (!missingProgram && input.addedBy === 'station') {
+  const runtimeRejectedSignIn = input.prerequisites?.some(
+    (item) =>
+      item.id === 'runtime-authentication' && item.status !== 'installed',
+  );
+  if (
+    !missingProgram &&
+    !runtimeRejectedSignIn &&
+    input.addedBy === 'station'
+  ) {
     const answeredCheck =
       input.acpProbeStatus ||
       (input.readinessEvidence?.smoke.status === 'failed' &&
         input.readinessEvidence.smoke.freshness === 'fresh');
-    if (answeredCheck) {
-      const observation = resolveProviderPresentation({
-        ...input,
-        prerequisites: [],
-      });
+    if (answeredCheck || OBSERVED_ENGINE_STATUSES.has(input.status)) {
+      const observation = answeredCheck
+        ? resolveProviderPresentation({ ...input, prerequisites: [] })
+        : statusPresentation(input);
       return health(
         input,
         READINESS_VERDICT[observation.readiness],
@@ -248,8 +255,7 @@ export function deriveConnectionHealth(
       'setup',
       presentation,
       !missingProgram &&
-        input.addedBy !== 'station' &&
-        blocker.id !== 'station-model-connection',
+        (input.addedBy !== 'station' || runtimeRejectedSignIn === true),
     );
   const observed = observedPresentation(input, presentation);
   const verdict = READINESS_VERDICT[observed.readiness];

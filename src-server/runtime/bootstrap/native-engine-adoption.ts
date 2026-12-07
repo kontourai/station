@@ -49,11 +49,7 @@ async function nativeEngineSignedIn(
   if (!engineAllowedByManagedPolicy(id)) return false;
   switch (id) {
     case 'claude':
-      return (
-        (await detectClaudeAuthState(env, undefined, undefined, {
-          fileOnly: true,
-        })) === 'authenticated'
-      );
+      return (await detectClaudeAuthState(env)) === 'authenticated';
     case 'codex':
       return (
         (await detectCodexAuthState(defaultCodexGlobalConfigDir(env))) ===

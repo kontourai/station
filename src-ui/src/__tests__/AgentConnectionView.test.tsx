@@ -304,7 +304,7 @@ let acpRegistryError: Error | null = null;
  * reconnect route 404s against) the detail header's Reconnect action. Empty
  * by default so non-ACP fixtures keep rendering without it.
  */
-let acpBridgeConnections: unknown[] = [];
+let acpBridgeConnections: unknown[] | undefined = [];
 const reconnectMutate = vi.fn();
 let reconnectMutationError: Error | null = null;
 
@@ -2166,6 +2166,13 @@ describe('AgentConnectionView', () => {
           id: 'codex-extra',
           name: 'Codex extra',
           description: 'A required check that really failed.',
+          installGuide: {
+            steps: ['Check the setup.'],
+            links: [
+              'https://example.test/setup',
+              'https://example.test/support',
+            ],
+          },
           status: 'error',
           category: 'required',
         },
@@ -2192,6 +2199,16 @@ describe('AgentConnectionView', () => {
     expect(within(extra).getByText('Check failed').classList).toContain(
       'status-pill--negative',
     );
+    expect(
+      within(extra)
+        .getByRole('link', { name: 'Documentation for Codex extra (1 of 2)' })
+        .getAttribute('href'),
+    ).toBe('https://example.test/setup');
+    expect(
+      within(extra)
+        .getByRole('link', { name: 'Documentation for Codex extra (2 of 2)' })
+        .getAttribute('href'),
+    ).toBe('https://example.test/support');
   });
 
   test('the same sign-in row on an engine that is on is a real error: Check failed, never the bare word error', async () => {
@@ -2671,6 +2688,27 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId={id} onNavigate={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole('button', { name: `Manage ${name}` }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Remove engine' }),
+    ).toBeNull();
+  });
+
+  test('withholds Remove engine until the ACP connection source can be read', async () => {
+    const id = 'plugin-engine';
+    connectionQueryData = {
+      ...offCodex(),
+      id,
+      name: 'Plugin Engine',
+      type: 'acp',
+      config: { engineId: 'acp' },
+    };
+    acpBridgeConnections = undefined;
+    await render(
+      <AgentConnectionView selectedRuntimeId={id} onNavigate={vi.fn()} />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manage Plugin Engine' }),
+    );
     expect(
       screen.queryByRole('menuitem', { name: 'Remove engine' }),
     ).toBeNull();

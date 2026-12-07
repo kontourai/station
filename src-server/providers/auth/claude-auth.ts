@@ -1,10 +1,10 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { homedir, platform, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import type { CliAuthState, CliCommandResult } from './cli-auth.js';
+import { readKeychainSignIn } from './macos-keychain.js';
 
 type ClaudeCredentials = {
   claudeAiOauth?: {
@@ -48,29 +48,7 @@ async function secureAuthState(
   const service = defaultNamespace
     ? 'Claude Code-credentials'
     : `Claude Code-credentials-${suffix}`;
-  return new Promise((complete) => {
-    execFile(
-      '/usr/bin/security',
-      ['find-generic-password', '-a', account, '-w', '-s', service],
-      { timeout: 5000, maxBuffer: 65536, encoding: 'utf8', windowsHide: true },
-      (error, stdout) => {
-        if (error) {
-          // security returns errSecItemNotFound (-25300) as exit 44.
-          complete(error.code === 44 && !error.killed ? undefined : 'unknown');
-          return;
-        }
-        try {
-          complete(
-            hasOAuthCredential(JSON.parse(stdout))
-              ? 'authenticated'
-              : 'unknown',
-          );
-        } catch {
-          complete('unknown');
-        }
-      },
-    );
-  });
+  return readKeychainSignIn(service, account, hasOAuthCredential);
 }
 
 /**
@@ -121,10 +99,9 @@ export async function detectClaudeAuthState(
   /**
    * Consulted only when neither the environment nor the credentials file
    * established auth. Omit it (the credential-profile route does) to keep the
-   * file-only answer.
+   * local credential answer.
    */
   probe?: ClaudeAuthStatusProbe,
-  { fileOnly = false }: { fileOnly?: boolean } = {},
 ): Promise<CliAuthState> {
   // #4515: a disallowed engine's credentials are not read.
   if (!engineAllowedByManagedPolicy('claude')) return 'unknown';
@@ -144,7 +121,7 @@ export async function detectClaudeAuthState(
     storageOverride === undefined
       ? configDir
       : (storageOverride || join(home, '.claude')).normalize('NFC');
-  if (!fileOnly && platform() === 'darwin') {
+  if (platform() === 'darwin') {
     const secure = await secureAuthState(
       env,
       storageDir,

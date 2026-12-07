@@ -109,7 +109,7 @@ export function EngineModels({
         </DisclosureToggle>
       )}
       {refresh.error && (
-        <p className="editor-error" role="status">
+        <p className="editor-error" role="alert">
           Couldn’t refresh models. {describeStationFailure(refresh.error).body}
         </p>
       )}

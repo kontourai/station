@@ -117,6 +117,30 @@ describe('deriveConnectionHealth', () => {
     });
   });
 
+  test("Station's engine needs attention when no model connection is ready", () => {
+    const health = deriveConnectionHealth(
+      engineHealthInput(
+        engine({
+          id: 'station',
+          type: 'station',
+          status: 'missing_prerequisites',
+          prerequisites: [
+            {
+              ...signIn,
+              id: 'station-model-connection',
+              name: 'Model connection',
+            },
+          ],
+        }),
+      ),
+    );
+    expect(health).toMatchObject({
+      verdict: 'setup',
+      label: 'Setup required',
+      needsAttention: true,
+    });
+  });
+
   test('policy outranks everything, and reads differently from Disabled', () => {
     const disallowed = deriveConnectionHealth(
       engineHealthInput(engine({ enabled: false, prerequisites: [signIn] })),
