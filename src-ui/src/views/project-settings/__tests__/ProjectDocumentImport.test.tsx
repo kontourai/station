@@ -135,7 +135,8 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   expect(retained).not.toContain('contentBase64');
   view.unmount();
   render(<ProjectDocumentImport {...props} />);
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   expect(state.upload).toHaveBeenCalledTimes(1);
   expect(state.resume).not.toHaveBeenCalled();
 });
@@ -249,7 +250,8 @@ test('recovery survives a new live activation without resending the import', () 
   localStorage.setItem(stableKey, localStorage.getItem(key)!);
   localStorage.removeItem(key);
   const first = render(<ProjectDocumentImport {...props} authority={stable} />);
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   first.unmount();
   render(
     <ProjectDocumentImport
@@ -257,7 +259,8 @@ test('recovery survives a new live activation without resending the import', () 
       authority={{ ...stable, authorityKey: 'new-live-activation' }}
     />,
   );
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   expect(state.upload).not.toHaveBeenCalled();
   expect(state.resume).not.toHaveBeenCalled();
 });
@@ -280,7 +283,8 @@ test('held import receipts cannot authorize continuation or an already open unce
   fireEvent.click(confirm);
   expect(state.resume).not.toHaveBeenCalled();
   expect(screen.queryByText("Couldn't confirm")).toBeNull();
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   state.data = { ...state.data!, phase: 'partial' };
   view.rerender(<ProjectDocumentImport {...props} />);

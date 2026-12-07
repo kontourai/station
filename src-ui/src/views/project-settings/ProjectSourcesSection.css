@@ -3,6 +3,10 @@
   display: grid;
   gap: var(--k-space-4);
 }
+/* The panel's prose is body type, not the page's inherited size. */
+.project-sources__form {
+  font-size: var(--st-body);
+}
 /* The grid's gap already separates the repository source fields. */
 .project-sources__form > .editor-field {
   margin-bottom: 0;
