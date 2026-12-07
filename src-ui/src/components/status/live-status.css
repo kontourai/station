@@ -423,8 +423,16 @@ button.chat-status-pill {
   min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
   border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-panel-raised);
-  color: var(--k-text);
+  /* The composer's Stop is the one danger fill, here as everywhere: the status
+     island is where the live composer mounts it, so it draws the danger fill
+     and its on-fill ink at rest (a phone has no hover) and a darker fill on
+     hover. The neutral island fill left it reading as a plain square. */
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
+}
+.chat-status-pill__island .chat-input__stop-btn:hover:not(:disabled) {
+  background: var(--st-danger-fill-hover);
+  color: var(--st-on-danger-fill);
 }
 .chat-activity-caret {
   display: inline-flex;
