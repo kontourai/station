@@ -22,6 +22,7 @@ const css = [
   '../index.css',
   '../components/notifications/NotificationContainer.css',
   '../components/chat-dock/MobileInboxPanel.css',
+  '../components/chat-dock/ChatDockInboxPanel.css',
   '../views/schedule/automations-list.css',
   '../components/chat-start/ChatStart.css',
   '../components/chat-start/StartComposer.css',
@@ -255,6 +256,89 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       expect(rings.boxWidth).toBe('2px');
       expect(rings.fieldOutline).toBe('none');
       expect(rings.fieldShadow, 'a second ring on the field').toBe('none');
+    } finally {
+      await page.close();
+    }
+  });
+
+  test.each([
+    [1440, 900],
+    [390, 844],
+  ])(
+    "the docked composer draws one focus ring, the capsule's, at %ipx",
+    async (width, height) => {
+      const page = await browser.newPage({ viewport: { width, height } });
+      try {
+        // The structure `ChatInputArea` renders around the message field.
+        await page.setContent(
+          `<!doctype html><style>${css}</style><main class="app__main"><div class="chat-dock chat-dock--bottom"><div class="chat-input"><div class="chat-input__capsule"><fieldset class="chat-input__textarea-wrapper" aria-label="Message composer" tabindex="-1"><textarea aria-label="Message"></textarea></fieldset><button type="button">Send</button></div></div></div></main>`,
+        );
+        await page.keyboard.press('Tab');
+        await page.evaluate(() =>
+          (document.querySelector('textarea') as HTMLElement).focus(),
+        );
+        const rings = await page.evaluate(() => {
+          const read = (selector: string) => {
+            const style = getComputedStyle(
+              document.querySelector(selector) as Element,
+            );
+            return {
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+              boxShadow: style.boxShadow,
+            };
+          };
+          return {
+            field: read('textarea'),
+            wrapper: read('.chat-input__textarea-wrapper'),
+            capsule: read('.chat-input__capsule'),
+          };
+        });
+        expect(rings.capsule.outlineStyle).toBe('solid');
+        expect(rings.capsule.outlineWidth).toBe('2px');
+        expect(rings.field.outlineStyle, 'a ring on the field').toBe('none');
+        expect(rings.field.boxShadow, 'a halo on the field').toBe('none');
+        expect(rings.wrapper.outlineStyle, 'a ring on the field set').toBe(
+          'none',
+        );
+        expect(rings.wrapper.boxShadow).toBe('none');
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  test('the desktop dock’s chats panel takes script focus without a ring, and a control inside keeps its own', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+    });
+    try {
+      await page.setContent(
+        `<!doctype html><style>${css}</style><aside class="chat-dock-inbox" aria-label="Chats" tabindex="-1"><button type="button" id="inside">Open chat</button></aside>`,
+      );
+      await page.keyboard.press('Tab');
+      await page.evaluate(() =>
+        (document.querySelector('aside') as HTMLElement).focus(),
+      );
+      const panel = await page.evaluate(() => {
+        const style = getComputedStyle(
+          document.querySelector('aside') as Element,
+        );
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(panel.style, 'a ring around the whole panel').toBe('none');
+      await page.keyboard.press('Tab');
+      const control = await page.evaluate(() => {
+        const inside = document.getElementById('inside') as HTMLElement;
+        return {
+          focused: document.activeElement === inside,
+          style: getComputedStyle(inside).outlineStyle,
+        };
+      });
+      expect(control.focused).toBe(true);
+      expect(control.style, 'the control lost its keyboard ring').not.toBe(
+        'none',
+      );
     } finally {
       await page.close();
     }

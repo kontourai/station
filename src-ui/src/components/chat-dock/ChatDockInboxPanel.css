@@ -1,3 +1,11 @@
+/* The desktop dock's chats panel takes programmatic focus (tabIndex -1) so it
+   is announced when it opens; it is a container, not a control, so it paints
+   no ring of its own. The controls inside keep the global keyboard ring. */
+.chat-dock-inbox:focus,
+.chat-dock-inbox:focus-visible {
+  outline: none;
+}
+
 .chat-dock-inbox {
   display: flex;
   flex: 0 1 300px;
