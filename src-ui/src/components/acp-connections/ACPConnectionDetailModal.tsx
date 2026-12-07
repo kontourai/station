@@ -287,8 +287,11 @@ export function ACPConnectionDetailModal({
                   overflowWrap: 'anywhere',
                 }}
               >
-                {conn.command} {(conn.args || []).join(' ')}
+                {conn.command}
               </code>
+              {(conn.argsConfigured || Boolean(conn.args?.length)) && (
+                <div>Arguments set</div>
+              )}
               {conn.cwd && (
                 <div
                   style={{

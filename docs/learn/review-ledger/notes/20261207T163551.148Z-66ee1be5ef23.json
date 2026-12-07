@@ -1,0 +1,7 @@
+{
+  "revision": "8ad8f59e682dd70ce8931d919b9bcb7255a55108",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Documented that an activity group stays one line (tool-call and reasoning counts, waiting grant visible, open to list rows and retry) while the lazy batch code loads or fails; checked the surrounding fold/batch claims against MessageContent and StreamingMessage, which now mount runs only through the shared boundary.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

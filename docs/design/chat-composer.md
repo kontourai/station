@@ -728,8 +728,11 @@ finishing in the background updates its conversation without selecting it again.
 Switching conversations and coming back in the same tab keeps the message the
 reader was on at the same point in the viewport when it is still available.
 That position belongs to the verified Station, account and Project scope. A
-message link takes precedence without adding a Back step to the mobile reader.
-Leaving before that link can show its message keeps the reader's previous place.
+link to a message in the current chat takes precedence without adding a Back
+step. A link from one transcript to another chat creates a history entry.
+Back restores the originating chat, including its draft and reading position
+when that message is still available. Forward reopens the linked chat.
+Leaving before a message link can resolve keeps the reader's previous place.
 If a pending message arrives while the Inbox covers the reader, **Back to chat**
 reveals that message once the transcript is visible again.
 Opening Inbox while reading keeps the saved row even if a reply completes
@@ -745,8 +748,9 @@ messages and try again by reopening the conversation; the failed read does not
 erase their saved place.
 Returning to the latest message clears the remembered position so the next
 visit follows new replies.
-Moving between Inbox and its reader uses a short, interruptible entry transition;
-input and navigation do not wait for it. The existing **Appearance → Motion →
+Moving between Inbox and its reader, or following a link between chats on a
+phone, uses a short transition in the direction of navigation. Input and
+navigation stay available during the transition. The existing **Appearance → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.
 Completed answers expose an
 icon-only Branch action beside Copy, using the recorded turn's existing fork
@@ -1088,7 +1092,11 @@ the summary counts reasoning steps separately from tools. Opening the group
 keeps reasoning disclosures among the calls in their original order. The
 **Show reasoning** setting removes both the steps and their count. Standalone
 reasoning keeps its existing disclosure; commentary, artifacts, errors and
-approval controls retain their visible boundaries.
+approval controls retain their visible boundaries. While the summary's code is
+still loading, or if it fails to load, the group stays one line counting its
+tool calls and reasoning steps; as in the summary, a call waiting on a grant
+and the calls running now stay visible below it. Opening that line lists the rows in order and retries the load
+([boundary](../../src-ui/src/components/chat/ToolCallBatchBoundary.tsx)).
 
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
