@@ -5,12 +5,13 @@ const PACKAGE = '@kontourai/station-cli';
 const MAX_PAGES = 100;
 
 async function json(url) {
-  const githubToken = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  const githubToken =
+    process.env.GH_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim();
   const response = await fetch(url, {
     headers: {
       accept: 'application/vnd.github+json',
       'user-agent': 'station-passive-signal-report',
-      ...(new URL(url).hostname === 'api.github.com' && githubToken
+      ...(new URL(url).origin === 'https://api.github.com' && githubToken
         ? { authorization: `Bearer ${githubToken}` }
         : {}),
     },

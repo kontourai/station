@@ -9,14 +9,14 @@ afterEach(() => {
 test.each([
   {
     source: 'GH_TOKEN',
-    gh: 'fixture-gh-token',
+    gh: ' fixture-gh-token\n',
     github: 'fixture-github-token',
     token: 'fixture-gh-token',
   },
   {
     source: 'GITHUB_TOKEN',
-    gh: '',
-    github: 'fixture-github-token',
+    gh: ' \n',
+    github: ' fixture-github-token\n',
     token: 'fixture-github-token',
   },
   { source: 'unauthenticated', gh: '', github: '', token: null },

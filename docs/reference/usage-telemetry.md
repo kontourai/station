@@ -392,7 +392,7 @@ Full `occurred_at` and `observed_at` are rounded down to the UTC minute to reduc
 
 [Private Insights](https://telemetry.kontourai.io/insights) requires the owner's
 Cloudflare Access sign-in and shows exact received daily reports. Its source
-links include [desktop asset download counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
+links include [nightly desktop release asset counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
 and [npm CLI downloads](https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli).
 Downloads include automation, reinstalls and upgrades. They do not establish a
 successful installation. Rolling GitHub asset replacements reset asset counters.
