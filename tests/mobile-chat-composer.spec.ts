@@ -3447,17 +3447,23 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   const dock = page.locator('#chat-dock');
   await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
   await expect(dock).toHaveClass(/is-collapsed/);
-  await dock.getByRole('button', { name: /^More dock actions/ }).press('Enter');
+  const more = dock.getByRole('button', {
+    name: /^(More|More dock actions)( — .*)?$/,
+  });
+  await more.press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(
-    page.getByRole('menu', { name: 'More dock actions' }),
+    page.getByRole('menu', { name: /^(More|More dock actions)$/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
   await expect(dock).toHaveClass(/is-collapsed/);
-  await dock
-    .getByRole('button', { name: 'Chat settings', exact: true })
-    .click();
+  const gear = dock.getByRole('button', { name: 'Chat settings', exact: true });
+  if (await gear.isVisible()) await gear.click();
+  else {
+    await more.click();
+    await page.getByRole('menuitem', { name: /^Chat settings/ }).click();
+  }
   await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(
     page.getByRole('dialog', { name: /chat settings/i }),

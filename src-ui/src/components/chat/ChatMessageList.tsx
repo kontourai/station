@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -3043,13 +3044,18 @@ function ChatMessageListComponent({
   );
 
   const readingAwayFromLatest = readerAway && !scrollingToBottom;
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const canShowDownControls =
+    chatWorkspace ||
     !touchTurnControls ||
     !turnNavigation ||
     turnViewport.latestPromptBelowViewport;
   const scrollToBottomControl =
     readingAwayFromLatest && canShowDownControls ? (
-      <ScrollToBottomButton onClick={handleScrollToBottom} />
+      <ScrollToBottomButton
+        onClick={handleScrollToBottom}
+        labelled={chatWorkspace}
+      />
     ) : null;
   const scrollControls = scrollToBottomControl;
 
@@ -3384,6 +3390,7 @@ function ChatMessageListComponent({
                   touchControls={touchTurnControls}
                   touchStepsShown={readingAwayFromLatest}
                   touchNextStepShown={canShowDownControls}
+                  showStepButtons={!chatWorkspace}
                   conversationId={activeSession.conversationId!}
                   activeStartVisible={turnViewport.activeStartVisible}
                   onAnnounceStep={announceIndexedTurnStep}

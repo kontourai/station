@@ -17,25 +17,52 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { resolveChatWorkspaceGeometry } from '../app-shell/chat-workspace-preview';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
-const css = resolveCssImports(resolve(HERE, '../index.css'));
+const css = [
+  resolveCssImports(resolve(HERE, '../index.css')),
+  resolveCssImports(
+    resolve(HERE, '../components/project-sidebar/ProjectSidebar.css'),
+  ),
+].join('\n');
 
 type Shell = '' | 'is-collapsed' | 'is-maximized';
 
-function frame(input: {
-  left?: Shell | null;
-  right?: Shell | null;
-  bottom?: Shell | null;
-}): string {
+function frame(
+  input: {
+    left?: Shell | null;
+    right?: Shell | null;
+    bottom?: Shell | null;
+    preview?: boolean;
+  },
+  width: number,
+): string {
+  const preview = input.preview !== false;
+  const geometry = resolveChatWorkspaceGeometry(
+    width,
+    {
+      left: {
+        ...DEFAULT_DEVICE_REGION_ARRANGEMENT.left,
+        visible: input.left === '',
+      },
+      right: {
+        ...DEFAULT_DEVICE_REGION_ARRANGEMENT.right,
+        visible: input.right === '',
+      },
+    },
+    { projectSidebarWidth: null, projectSidebarCollapsed: false },
+  );
   const shell = (region: string, state: Shell | null | undefined) =>
     state === null || state === undefined
       ? ''
-      : `<section class="chat-dock chat-dock--${region} ${state}" data-region="${region}" data-testid="${region}"><div class="dock-slot__body">${region} pane</div></section>`;
-  return `<div class="app app--with-sidebar" style="height:900px">
-    <div class="app__main" style="height:900px;--region-left-size:300px;--region-right-size:340px;--region-bottom-size:300px">
+      : `<section class="chat-dock chat-dock--${region} ${state}" data-region="${region}" data-testid="${region}" ${preview && (region === 'left' ? geometry.foldLeft : region === 'right' && geometry.foldRight) ? 'data-region-rail' : ''}><div class="dock-slot__body">${region} pane</div></section>`;
+  return `<div class="app app--with-sidebar" ${preview ? 'data-chat-workspace' : ''} style="height:900px">
+    <nav class="sidebar" aria-label="Project sidebar">Projects</nav>
+    <div class="app__main" style="height:900px;--region-left-size:400px;--region-right-size:400px;--region-bottom-size:300px">
       <header class="app-toolbar" style="height:48px">Toolbar</header>
       <main class="main-content"><div class="content-view">Page</div></main>
       ${shell('left', input.left)}
@@ -83,7 +110,7 @@ describe.skipIf(!chromiumAvailable)(
     }> {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       try {
-        await page.setContent(`<style>${css}</style>${frame(input)}`);
+        await page.setContent(`<style>${css}</style>${frame(input, width)}`);
         const read = (selector: string) =>
           page.evaluate((target) => {
             const node = document.querySelector(target);
@@ -122,6 +149,7 @@ describe.skipIf(!chromiumAvailable)(
         expect(bottom.right).toBeLessThanOrEqual(right.left + 0.5);
         expect(bottom.left).toBeLessThanOrEqual(left.right + 0.5);
         expect(bottom.right).toBeGreaterThanOrEqual(right.left - 0.5);
+        expect(bottom.right - bottom.left).toBeGreaterThanOrEqual(479.5);
         // The sides run from the content row to the bottom of the dock area.
         expect(left.top).toBeCloseTo(content.top, 0);
         expect(right.top).toBeCloseTo(content.top, 0);
@@ -137,6 +165,16 @@ describe.skipIf(!chromiumAvailable)(
         expect(overlaps(content, right)).toBe(false);
       });
     }
+
+    test('with the preview off the bottom dock spans the whole workspace', async () => {
+      const { main, bottom, content } = await measure(
+        { left: '', right: '', bottom: '', preview: false },
+        1024,
+      );
+      expect(bottom.left).toBeCloseTo(main.left, 0);
+      expect(bottom.right).toBeCloseTo(main.right, 0);
+      expect(content.right - content.left).toBeLessThan(480);
+    });
 
     test('with only Bottom open it still spans the page width', async () => {
       const { main, bottom } = await measure({ bottom: '' });

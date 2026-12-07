@@ -1,0 +1,205 @@
+.chat-workspace-header {
+  --chat-header-hit: 28px;
+  container: chathead / inline-size;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: var(--k-space-1);
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: var(--k-space-2);
+  color: var(--k-text);
+}
+
+[data-chat-workspace] .sidebar.sidebar--collapsed {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+}
+
+.chat-workspace-header[data-mobile] {
+  --chat-header-hit: 44px;
+  min-block-size: 56px;
+  padding-inline: var(--k-space-1);
+}
+
+.chat-workspace-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: var(--chat-header-hit);
+  min-block-size: var(--chat-header-hit);
+  padding: 0;
+  border-radius: var(--k-radius-sm);
+  color: inherit;
+}
+
+.chat-workspace-header button:focus-visible {
+  outline-offset: -1px;
+}
+
+.chat-workspace-header__title-zone {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-inline-size: 40%;
+  gap: var(--k-space-1);
+}
+
+.chat-workspace-header__title-zone .chat-workspace-header__title {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-1);
+  min-inline-size: 0;
+  font-weight: 600;
+}
+
+.chat-workspace-header[data-mobile] .chat-workspace-header__title {
+  display: grid;
+  gap: 0;
+}
+
+.chat-workspace-header__title > span,
+.chat-workspace-header__title > small {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-workspace-header__title > svg {
+  flex: none;
+}
+
+.chat-workspace-header__title small {
+  color: var(--k-text-secondary);
+  font-size: var(--k-text-sm);
+}
+
+.chat-workspace-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.chat-workspace-header .chat-workspace-header__status {
+  flex-shrink: 0;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+  border-radius: var(--radius-pill);
+  color: var(--k-text-secondary);
+  background: var(--k-panel-sunken);
+}
+
+.chat-workspace-header__status[data-tone="active"],
+.chat-workspace-header__status[data-tone="positive"] {
+  color: var(--k-positive);
+}
+
+.chat-workspace-header__status[data-tone="caution"] {
+  color: var(--warning-text);
+}
+
+.chat-workspace-header__status[data-tone="broken"] {
+  color: var(--status-error);
+}
+
+.chat-workspace-header__status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chat-workspace-header .chat-workspace-header__changes {
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+  border: 1px solid var(--k-line);
+}
+
+.chat-workspace-header__count {
+  display: none;
+}
+
+@container chathead (max-width: 560px) {
+  .chat-workspace-header__files {
+    display: none;
+  }
+  .chat-workspace-header__count {
+    display: inline;
+  }
+}
+
+@container chathead (max-width: 480px) {
+  .chat-workspace-header .chat-workspace-header__maximize {
+    display: none;
+  }
+}
+
+@container chathead (max-width: 400px) {
+  .chat-workspace-header__status-label {
+    display: none;
+  }
+  .chat-workspace-header .chat-workspace-header__status {
+    padding-inline: 0;
+  }
+}
+
+@container chathead (max-width: 330px) {
+  .chat-workspace-header .chat-workspace-header__changes {
+    display: none;
+  }
+}
+
+@container chathead (max-width: 270px) {
+  .chat-workspace-header:not([data-mobile]) .chat-workspace-header__chats {
+    display: none;
+  }
+}
+
+.region-chrome:has(.chat-workspace-header) > .chat-dock__title {
+  flex: 1;
+}
+
+.region-chrome:has(.chat-workspace-header)
+  .chat-dock__pane-toolbar:has(.chat-workspace-header) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.region-chrome:has(.chat-workspace-header) > .chat-dock__header-actions,
+.region-chrome:has(.chat-workspace-header) .chat-dock__title-spacer {
+  display: none;
+}
+
+.region-chrome[data-chat-header-drag] {
+  cursor: grab;
+}
+
+.region-chrome[data-chat-header-drag]:active {
+  cursor: grabbing;
+}
+
+.dock-placement-targets[data-wide] .dock-placement-target--left,
+.dock-placement-targets[data-wide] .dock-placement-target--right {
+  width: 28vw;
+  height: calc(100dvh - 72px);
+  top: 56px;
+  transform: none;
+}
+
+.dock-placement-targets[data-wide] .dock-placement-target--bottom {
+  width: 39vw;
+  height: 40dvh;
+}
+
+@media (pointer: coarse) {
+  .chat-workspace-header {
+    --chat-header-hit: 44px;
+  }
+}

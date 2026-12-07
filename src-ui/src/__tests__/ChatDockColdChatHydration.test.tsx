@@ -44,6 +44,7 @@ import { subscribeRequiredSlotFailures } from '../workspace-panes/requiredSlotRe
 const renderFault = vi.hoisted(() => ({ enabled: false }));
 /** The conversation the dock showed before a deep link asked for another. */
 const shown = vi.hoisted(() => ({ session: null as unknown }));
+const preview = vi.hoisted(() => ({ enabled: false }));
 const fetchConversationById = vi.hoisted(() => vi.fn());
 const openConversationAction = vi.hoisted(() => vi.fn());
 
@@ -241,6 +242,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
     useEngineConnectionsQuery: () => ({ data: [] }),
     useConversationInventoryQuery: () => ({ data: [] }),
+    useFeaturePreviewsQuery: () => ({
+      data: [{ id: 'chat-workspace', enabled: preview.enabled }],
+    }),
     useGenerateSessionSummaryMutation: () => ({ mutate: () => {} }),
     useInvalidateQuery: () => () => {},
     useOrchestrationSessionsQuery: () => ({
@@ -258,6 +262,7 @@ function params() {
 beforeEach(() => {
   renderFault.enabled = false;
   shown.session = null;
+  preview.enabled = false;
   window.localStorage.clear();
   fetchConversationById.mockReset();
   openConversationAction.mockReset();
@@ -411,6 +416,28 @@ describe('a warm deep link while another conversation is shown', () => {
     expect(shownOutsideHidden('Opening conversation')).toHaveLength(1);
   });
 });
+
+test.each([false, true])(
+  'Chat workspace preview enabled=%s selects the matching dock header',
+  async (enabled) => {
+    preview.enabled = enabled;
+    navigationStore.navigate('/', { chat: null, dock: 'open' });
+    mountChat();
+    if (enabled) {
+      expect(await screen.findByRole('button', { name: 'More' })).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Chat settings' }),
+      ).toBeNull();
+    } else {
+      expect(
+        await screen.findByRole('button', {
+          name: 'Chat settings',
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    }
+  },
+);
 
 test('real Chat render crashes preserve frame recovery, diagnose on the third catch, and Close clears the URL', async () => {
   const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');

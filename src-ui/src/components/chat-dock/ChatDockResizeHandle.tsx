@@ -1,6 +1,8 @@
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { useChatDockVerticalDrag } from '../../hooks/useChatDockVerticalDrag';
+import { RESIZE_KEY_STEP, RESIZE_KEY_STEP_LARGE } from '../resize-edge';
 import {
+  CHAT_WORKSPACE_DOCK_MIN_HEIGHT,
   DOCK_MIN_HEIGHT,
   DOCK_SNAP_ORDER,
   type DockSnap,
@@ -27,6 +29,7 @@ interface ChatDockResizeHandleProps {
   snap: DockSnap;
   /** Current committed height for continuous desktop separator semantics. */
   currentHeight: number;
+  previewDefaultHeight?: number;
   /** App toolbar height (px) so Full never overlaps the toolbar. */
   toolbarHeight: number;
   /**
@@ -67,6 +70,7 @@ export function ChatDockResizeHandle({
   mode,
   snap,
   currentHeight,
+  previewDefaultHeight,
   toolbarHeight,
   collapsedHeight,
   onSnap,
@@ -74,12 +78,16 @@ export function ChatDockResizeHandle({
   onLiveHeight,
   onDragStateChange,
 }: ChatDockResizeHandleProps) {
+  const minHeight =
+    previewDefaultHeight === undefined
+      ? DOCK_MIN_HEIGHT
+      : CHAT_WORKSPACE_DOCK_MIN_HEIGHT;
   const { onPointerDown } = useChatDockVerticalDrag({
     mode,
     toolbarHeight,
     collapsedHeight,
     onSnap,
-    onCommitHeight,
+    onCommitHeight: (height) => onCommitHeight(Math.max(minHeight, height)),
     onLiveHeight,
     onDragStateChange,
   });
@@ -88,26 +96,27 @@ export function ChatDockResizeHandle({
     typeof window === 'undefined'
       ? currentHeight + toolbarHeight
       : (window.visualViewport?.height ?? window.innerHeight);
-  const desktopMaxHeight = Math.max(
-    DOCK_MIN_HEIGHT,
-    viewportHeight - toolbarHeight,
-  );
+  const desktopMaxHeight = Math.max(minHeight, viewportHeight - toolbarHeight);
   const commitDesktopKeyboardHeight = (height: number) =>
-    onCommitHeight(
-      Math.min(desktopMaxHeight, Math.max(DOCK_MIN_HEIGHT, height)),
-    );
+    onCommitHeight(Math.min(desktopMaxHeight, Math.max(minHeight, height)));
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (mode === 'desktop-free') {
+      const step =
+        previewDefaultHeight === undefined
+          ? DESKTOP_DOCK_KEYBOARD_STEP
+          : e.shiftKey
+            ? RESIZE_KEY_STEP_LARGE
+            : RESIZE_KEY_STEP;
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        commitDesktopKeyboardHeight(currentHeight + DESKTOP_DOCK_KEYBOARD_STEP);
+        commitDesktopKeyboardHeight(currentHeight + step);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        commitDesktopKeyboardHeight(currentHeight - DESKTOP_DOCK_KEYBOARD_STEP);
+        commitDesktopKeyboardHeight(currentHeight - step);
       } else if (e.key === 'Home') {
         e.preventDefault();
-        commitDesktopKeyboardHeight(DOCK_MIN_HEIGHT);
+        commitDesktopKeyboardHeight(minHeight);
       } else if (e.key === 'End') {
         e.preventDefault();
         commitDesktopKeyboardHeight(desktopMaxHeight);
@@ -131,7 +140,7 @@ export function ChatDockResizeHandle({
       aria-orientation="horizontal"
       aria-label={ariaLabel}
       aria-valuetext={mode === 'desktop-free' ? `${currentHeight}px` : snap}
-      aria-valuemin={mode === 'desktop-free' ? DOCK_MIN_HEIGHT : 0}
+      aria-valuemin={mode === 'desktop-free' ? minHeight : 0}
       aria-valuemax={
         mode === 'desktop-free' ? desktopMaxHeight : DOCK_SNAP_ORDER.length - 1
       }
@@ -144,7 +153,10 @@ export function ChatDockResizeHandle({
       onKeyDown={onKeyDown}
       onDoubleClick={
         mode === 'desktop-free'
-          ? () => commitDesktopKeyboardHeight(DEFAULT_DOCK_HEIGHT)
+          ? () =>
+              commitDesktopKeyboardHeight(
+                previewDefaultHeight ?? DEFAULT_DOCK_HEIGHT,
+              )
           : undefined
       }
       // M5 (station#4460 review): this handle sits OUTSIDE any occupant's

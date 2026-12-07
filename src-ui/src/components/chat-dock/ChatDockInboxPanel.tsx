@@ -1,5 +1,6 @@
 import { Input } from '@kontourai/ui/react';
 import { type CSSProperties, memo, useEffect, useRef } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -56,6 +57,7 @@ export interface ChatDockInboxPanelProps {
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
   onNewChat?: (opener: HTMLButtonElement) => void;
+  onActivated?: () => void;
   sync?: {
     failed: boolean;
     pending: boolean;
@@ -119,6 +121,7 @@ function ChatDockInboxPanelImpl({
   onAcknowledgeConversation,
   onOpenHistory,
   onNewChat,
+  onActivated,
   sync,
   exiting = false,
   variant = 'column',
@@ -164,6 +167,7 @@ function ChatDockInboxPanelImpl({
     onOpenFailed,
     onCloseChat,
     onAcknowledgeConversation,
+    onActivated,
   });
   const { now, scope, groups, query, setQuery } = controller;
 
@@ -180,6 +184,8 @@ function ChatDockInboxPanelImpl({
     inboxDefaultWidth(),
   );
   const isColumn = variant === 'column';
+  const preview = useChatWorkspacePreview();
+  const canResize = isColumn && preview.enabled;
   // Half of the dock the column sits in, so the conversation always keeps the
   // other half.
   const inboxMaxWidth = () =>
@@ -192,9 +198,9 @@ function ChatDockInboxPanelImpl({
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
-      className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}${isColumn && inboxWidth.width !== null ? ' chat-dock-inbox--sized' : ''}`}
+      className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}${canResize && inboxWidth.width !== null ? ' chat-dock-inbox--sized' : ''}`}
       style={
-        !isColumn || inboxWidth.width === null
+        !canResize || inboxWidth.width === null
           ? undefined
           : ({
               '--chat-dock-inbox-sized-width': `${inboxWidth.width}px`,
@@ -203,7 +209,7 @@ function ChatDockInboxPanelImpl({
       aria-label={isColumn ? 'Chats' : 'Recent chats'}
       tabIndex={-1}
     >
-      {isColumn && (
+      {canResize && (
         <ResizeEdge
           label="Resize chats"
           edge="end"

@@ -22,6 +22,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { buildInfo } from '../../build-info';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -241,12 +242,14 @@ function ProjectSidebarImpl() {
     [sessions, agents, projectSlugs],
   );
   const {
-    effectiveCollapsed,
+    effectiveCollapsed: sidebarCollapsed,
     isMobile,
     mobileOpen,
     mobileTriggerRef,
     setMobileOpen,
   } = useProjectSidebarState();
+  const { enabled: chatWorkspace, foldSidebar } = useChatWorkspacePreview();
+  const effectiveCollapsed = sidebarCollapsed || foldSidebar;
   const sidebarWidth = usePanelWidthSetting(
     'projectSidebarWidth',
     SIDEBAR_DEFAULT_WIDTH,
@@ -254,7 +257,7 @@ function ProjectSidebarImpl() {
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
-  const resizable = !isMobile && !effectiveCollapsed;
+  const resizable = chatWorkspace && !isMobile && !effectiveCollapsed;
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -412,7 +415,7 @@ function ProjectSidebarImpl() {
           style={
             resizable && sidebarWidth.width !== null
               ? ({
-                  '--sidebar-width': `${sidebarWidth.width}px`,
+                  '--sidebar-width': `clamp(${SIDEBAR_MIN_WIDTH}px, ${sidebarWidth.width}px, min(480px, 40vw))`,
                 } as CSSProperties)
               : undefined
           }

@@ -43,14 +43,21 @@ test.describe('Orchestration Execution Settings', () => {
     await status;
 
     // The status was read and the dock is up.
-    const dockActions = page.getByRole('button', { name: 'More dock actions' });
+    const dockActions = page.getByRole('button', {
+      name: /^(More|More dock actions)( — .*)?$/,
+    });
     await expect(dockActions).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Chat settings is the bar's gear, beside ⋯.
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
+    const gear = page.getByRole('button', {
+      name: 'Chat settings',
+      exact: true,
+    });
+    if (await gear.isVisible()) await gear.click();
+    else {
+      await dockActions.click();
+      await page.getByRole('menuitem', { name: /^Chat settings/ }).click();
+    }
     await expect(
       page.getByRole('heading', { name: 'Chat settings' }),
     ).toBeVisible();

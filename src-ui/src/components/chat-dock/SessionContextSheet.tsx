@@ -37,7 +37,7 @@ export function SessionContextSheet({
     >
       <ResponsiveDialogHeader
         title="This chat"
-        closeLabel="Close chat context"
+        closeLabel={props.details ? 'Close details' : 'Close chat context'}
         onClose={onClose}
       />
       <div className="session-context-card session-context-card--sheet">

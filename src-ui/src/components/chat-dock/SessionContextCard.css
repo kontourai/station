@@ -330,3 +330,18 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+.session-context-card__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  color: var(--k-text-secondary);
+}
+
+.session-context-card__section {
+  list-style: none;
+  padding: var(--k-space-2) var(--k-space-3);
+  color: var(--k-text-secondary);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}

@@ -2686,3 +2686,11 @@ div.chat-input
   width: 18px;
   height: 18px;
 }
+.chat-scroll-to-bottom[data-labelled] {
+  display: inline-flex;
+  width: auto;
+  min-height: 28px;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+  border-radius: var(--radius-pill);
+}

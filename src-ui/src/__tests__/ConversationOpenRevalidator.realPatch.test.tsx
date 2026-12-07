@@ -194,16 +194,19 @@ describe('a held open answer under the real patch', () => {
   });
 
   test('retries a pending tab when the stream epoch changes during its open request', async () => {
-    const first = Promise.withResolvers<ReturnType<typeof resolved>>();
+    let resolveFirst!: (resolution: ReturnType<typeof resolved>) => void;
+    const first = new Promise<ReturnType<typeof resolved>>((resolve) => {
+      resolveFirst = resolve;
+    });
     resolveConversationOpen
-      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(first)
       .mockResolvedValueOnce(resolved('child-2'));
     renderRevalidator(false);
     await waitFor(() =>
       expect(resolveConversationOpen).toHaveBeenCalledTimes(1),
     );
     act(() => workObservation(client).resetStreamEpoch());
-    await act(async () => first.resolve(resolved('child-1')));
+    await act(async () => resolveFirst(resolved('child-1')));
     await waitFor(() =>
       expect(activeChatsStore.getSnapshot()[TAB]).toMatchObject({
         conversationOpenPending: false,

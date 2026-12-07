@@ -33,10 +33,10 @@ describe('useChatDockActiveChatSync', () => {
   });
 
   it('opens the still-selected deep link after Strict Mode cancels its first effect', async () => {
-    const { promise, resolve } = Promise.withResolvers<{
-      id: string;
-      agentSlug: string;
-    }>();
+    let resolve!: (value: { id: string; agentSlug: string }) => void;
+    const promise = new Promise<{ id: string; agentSlug: string }>((done) => {
+      resolve = done;
+    });
     fetchConversationById.mockReturnValue(promise);
     const openConversation = vi.fn().mockResolvedValue(true);
     const { result } = renderHook(

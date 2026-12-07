@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
@@ -16,6 +17,10 @@ import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import { useMenuFocus } from '../hooks/useMenuFocus';
+import {
+  DockPlacementTargets,
+  usePlacementDrag,
+} from '../regions/placement-drag';
 import {
   type DockRegionId,
   type RegionId,
@@ -743,6 +748,15 @@ export function RegionChromeBar({
   const applyDockSnap = chrome.applyDockSnap;
   const toggleDockMaximize = chrome.toggleDockMaximize;
   const mobileChat = chrome.isMobile && selectedSurfaceId === 'chat';
+  const previewChat =
+    useChatWorkspacePreview().enabled &&
+    !chrome.isMobile &&
+    selectedSurfaceId === 'chat';
+  const placementDrag = usePlacementDrag({
+    placements: chrome.availableDockSlotPlacements,
+    onDrop: chrome.commitDockPlacement,
+    activateOnMove: true,
+  });
   const addLabel = `Add pane to ${regionLabel(chrome.effectiveDockSlotPlacement)}`;
   const moveTargets = (surfaceId: string): RegionId[] =>
     regionMoveTargets(chrome, surfaceId);
@@ -775,7 +789,8 @@ export function RegionChromeBar({
     if (!barRef.current?.contains(event.target as Node)) return;
     if (event.target instanceof Element && event.target.closest(TOGGLE_EXEMPT))
       return;
-    chrome.onHeaderDragPointerDown(event);
+    if (previewChat) placementDrag.handlers.onPointerDown(event);
+    else chrome.onHeaderDragPointerDown(event);
   };
 
   // A NATIVE listener rather than `onClick`: the pane toolbar is portalled
@@ -788,7 +803,7 @@ export function RegionChromeBar({
   // capture swallows exactly that one, so dragging never toggles.
   useEffect(() => {
     const bar = barRef.current;
-    if (!bar || mobileChat) return;
+    if (!bar || mobileChat || previewChat) return;
     // Pane menus stop bubbling at their portal trigger. Reveal the chat in
     // capture so mouse and keyboard activation still reach that control.
     const revealForChatAction = (event: MouseEvent) => {
@@ -814,7 +829,7 @@ export function RegionChromeBar({
       bar.removeEventListener('click', revealForChatAction, true);
       bar.removeEventListener('click', onClick);
     };
-  }, [applyDockSnap, isDockOpen, mobileChat, selectedSurfaceId]);
+  }, [applyDockSnap, isDockOpen, mobileChat, previewChat, selectedSurfaceId]);
 
   if (mobileChat) return null;
 
@@ -842,8 +857,23 @@ export function RegionChromeBar({
       ref={barRef}
       className={`chat-dock__header region-chrome ${isDockMaximized ? 'is-maximized' : ''} ${chrome.isDragging ? 'is-dragging' : ''}${isCompact ? ' is-compact' : ''}`}
       onPointerDown={onDragPointerDown}
-      onClickCapture={chrome.onHeaderDragClickCapture}
+      onPointerMove={
+        previewChat ? placementDrag.handlers.onPointerMove : undefined
+      }
+      onPointerUp={previewChat ? placementDrag.handlers.onPointerUp : undefined}
+      onPointerCancel={
+        previewChat ? placementDrag.handlers.onPointerCancel : undefined
+      }
+      onLostPointerCapture={
+        previewChat ? placementDrag.handlers.onLostPointerCapture : undefined
+      }
+      onClickCapture={
+        previewChat
+          ? placementDrag.handlers.onClick
+          : chrome.onHeaderDragClickCapture
+      }
       data-dock-drag-surface=""
+      data-chat-header-drag={previewChat || undefined}
     >
       <div className="chat-dock__title">
         <span className="chat-dock__pane-toolbar" ref={startSlotRef} />
@@ -860,11 +890,13 @@ export function RegionChromeBar({
             <span className="region-chrome__back-label">{backLabel}</span>
           </button>
         ) : null}
-        <DockPlacementControl
-          availablePlacements={chrome.availableDockSlotPlacements}
-          effectivePlacement={chrome.effectiveDockSlotPlacement}
-          onPlacementChange={chrome.commitDockPlacement}
-        />
+        {!previewChat && (
+          <DockPlacementControl
+            availablePlacements={chrome.availableDockSlotPlacements}
+            effectivePlacement={chrome.effectiveDockSlotPlacement}
+            onPlacementChange={chrome.commitDockPlacement}
+          />
+        )}
         {showStrip ? (
           <RegionTabStrip
             groupId={groupId}
@@ -983,6 +1015,16 @@ export function RegionChromeBar({
           </svg>
         </button>
       </div>
+      {previewChat &&
+        placementDrag.dragging &&
+        createPortal(
+          <DockPlacementTargets
+            placements={chrome.availableDockSlotPlacements}
+            active={placementDrag.hovered}
+            wide
+          />,
+          document.body,
+        )}
       {moving && !movingIsStale && onMoveTab ? (
         <RegionTabMoveMenu
           tab={moving.tab}

@@ -13,6 +13,7 @@ import {
 import type { STTState as VoiceState } from '@kontourai/station-sdk';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
@@ -807,6 +808,10 @@ export function ChatInputArea({
   const hasSendableDraft = Boolean(
     input.trim() || hasQuotedContext || attachments.length,
   );
+  const chatWorkspace = useChatWorkspacePreview().enabled;
+  const showQueue = Boolean(
+    chatWorkspace && turnInFlight && onQueueFollowUp && !workspaceRefused,
+  );
   const compactSendMode =
     turnInFlight &&
     onQueueFollowUp &&
@@ -814,8 +819,13 @@ export function ChatInputArea({
     !submitAction &&
     !workspaceRefused;
   const showSendMode =
-    turnInFlight && onQueueFollowUp && (hasSendableDraft || compactSendMode);
-  const hideMobileSubmit = isMobile && !hasSendableDraft && !compactSendMode;
+    !showQueue &&
+    turnInFlight &&
+    onQueueFollowUp &&
+    (hasSendableDraft || compactSendMode);
+  const hideMobileSubmit = showQueue
+    ? !hasSendableDraft
+    : isMobile && !hasSendableDraft && !compactSendMode;
   // #3290: while Station governs OpenCode (it reports running a Station
   // mode), only build and plan are offered: the server refuses the user's own
   // agents then. On OpenCode's own settings the full list stays.
@@ -859,13 +869,15 @@ export function ChatInputArea({
     busyQueueTakesFiles &&
     (attachments.length > 0 || attachmentStages.length > 0);
   const canSteer = busyFollowUp === 'steer' && !queuesFiles;
-  const steeringSelected = sendMode === 'steer' && canSteer;
+  const steeringSelected = !showQueue && sendMode === 'steer' && canSteer;
   const modeLabel = `Send mode: ${steeringSelected ? 'Steer' : 'Queue'}`;
-  const sendLabel = compactSendMode
-    ? steeringSelected
-      ? 'Steer current turn'
-      : 'Queue for next turn'
-    : (submitAction?.label ?? 'Send');
+  const sendLabel = showQueue
+    ? 'Queue'
+    : compactSendMode
+      ? steeringSelected
+        ? 'Steer current turn'
+        : 'Queue for next turn'
+      : (submitAction?.label ?? 'Send');
   useEffect(() => {
     void sessionId;
     setSendModeOverride(undefined);
@@ -2521,14 +2533,20 @@ export function ChatInputArea({
               picker also waits for a draft. */}
           <div
             className="chat-input__send-group"
-            data-stop-placement={isMobile ? 'trailing' : undefined}
+            data-stop-placement={
+              isMobile || chatWorkspace ? 'trailing' : undefined
+            }
           >
-            {turnInFlight && onCancel && !stopInActivity && !isMobile && (
-              <ConversationStopControl
-                onCancel={onCancel}
-                stopPending={stopPending}
-              />
-            )}
+            {turnInFlight &&
+              onCancel &&
+              !stopInActivity &&
+              !isMobile &&
+              !chatWorkspace && (
+                <ConversationStopControl
+                  onCancel={onCancel}
+                  stopPending={stopPending}
+                />
+              )}
             {queueToolbarRef && (
               <div className="chat-input__queue-slot" ref={queueToolbarRef} />
             )}
@@ -2661,18 +2679,21 @@ export function ChatInputArea({
                     : 'chat-input__send-btn--inactive'
                 }`}
               >
-                <SendGlyph className="chat-input__send-glyph" />
-                {!compactSendMode && (
+                {!showQueue && <SendGlyph className="chat-input__send-glyph" />}
+                {(!compactSendMode || showQueue) && (
                   <span className="chat-input__send-label">{sendLabel}</span>
                 )}
               </button>
             </div>
-            {turnInFlight && onCancel && !stopInActivity && isMobile && (
-              <ConversationStopControl
-                onCancel={onCancel}
-                stopPending={stopPending}
-              />
-            )}
+            {turnInFlight &&
+              onCancel &&
+              !stopInActivity &&
+              (isMobile || chatWorkspace) && (
+                <ConversationStopControl
+                  onCancel={onCancel}
+                  stopPending={stopPending}
+                />
+              )}
           </div>
           {sendModeOpen && !canSteer && showSendMode && (
             <ResponsiveDialogSurface

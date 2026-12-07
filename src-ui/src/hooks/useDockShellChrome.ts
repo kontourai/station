@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import {
   DEFAULT_DOCK_SNAP,
   DOCK_COLLAPSED_HEIGHT,
@@ -40,6 +41,7 @@ import {
   deriveDockSlotGeometry,
 } from './dock-slot-geometry';
 import { useChatDockVerticalDrag } from './useChatDockVerticalDrag';
+import { useDragResize } from './useDragResize';
 import { useDockSlotPlacement, useIsMobile } from './useIsMobile';
 import { useKeyboardShortcut } from './useKeyboardShortcut';
 import { useMobileVisualViewport } from './useMobileVisualViewport';
@@ -203,6 +205,9 @@ export interface DockShellChrome {
   restoreDockToDocked: () => void;
   /** Side-panel (left/right) width: what the shell's `ResizeEdge` drives. */
   sidePanelResize: DockSidePanelResize;
+  onSidePanelResizePointerDown?: (
+    event: React.PointerEvent<HTMLElement>,
+  ) => void;
   /**
    * The dock header's one drag-to-resize surface (`useChatDockVerticalDrag`):
    * the gesture `ChatDockMobileHeader` puts on its whole bar, and that a
@@ -319,6 +324,7 @@ export function useDockShellChrome({
     collapseMaximizedDock,
   } = useNavigation();
   const regionModel = useRegionModelOptional();
+  const preview = useChatWorkspacePreview();
   const isMobile = useIsMobile();
   const visualViewport = useMobileVisualViewport();
   // The region holding chat IS the placement (#928 step 3b). The model seeds
@@ -852,12 +858,28 @@ export function useDockShellChrome({
   ]);
 
   const fromLeft = effectiveDockSlotPlacement === 'left';
+  const { onPointerDown: onSidePanelResizePointerDown } = useDragResize({
+    setIsDragging,
+    setHeight: setDockHeight,
+    setWidth: setDockWidth,
+    direction: 'horizontal',
+    fromLeft,
+    onDragStart: () => {
+      if (!readerIsDockOpen) setShellDockState(true, false);
+    },
+  });
   const sidePanelResize: DockSidePanelResize = {
     min: MIN_DOCK_WIDTH,
-    max: () => window.innerWidth * MAX_DOCK_WIDTH_PERCENT,
+    max: () =>
+      (preview.workspaceWidth || window.innerWidth) * MAX_DOCK_WIDTH_PERCENT,
     defaultSize: DEFAULT_DOCK_WIDTH,
     pointerToSize: (clientX) =>
-      fromLeft ? clientX : window.innerWidth - clientX,
+      fromLeft
+        ? clientX -
+          (preview.workspaceWidth
+            ? window.innerWidth - preview.workspaceWidth
+            : 0)
+        : window.innerWidth - clientX,
     onResize: setDockWidth,
     onCommit: (px) => {
       setDockWidth(px);
@@ -984,6 +1006,7 @@ export function useDockShellChrome({
     commitDockPlacement,
     restoreDockToDocked,
     sidePanelResize,
+    onSidePanelResizePointerDown,
     onHeaderDragPointerDown,
     onHeaderDragClickCapture,
     activeProjectSlug,

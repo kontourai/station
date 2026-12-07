@@ -54,6 +54,7 @@ export function usePlacementDrag({
   onDrop,
   onClick,
   onDragStart,
+  activateOnMove = false,
 }: {
   /** The placements a release can land on; anything else is a no-op. */
   placements: readonly DockMode[];
@@ -62,6 +63,7 @@ export function usePlacementDrag({
   onClick?: (event: React.MouseEvent<HTMLElement>) => void;
   /** A primary press began (the dock closes its menu here). */
   onDragStart?: () => void;
+  activateOnMove?: boolean;
 }) {
   const [dragging, setDragging] = useState(false);
   const [hovered, setHovered] = useState<DockMode | null>(null);
@@ -93,7 +95,7 @@ export function usePlacementDrag({
       // engine can refuse an id it no longer considers active.
       event.currentTarget.setPointerCapture?.(event.pointerId);
       onDragStart?.();
-      setDragging(true);
+      if (!activateOnMove) setDragging(true);
     },
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
       const start = origin.current;
@@ -103,13 +105,14 @@ export function usePlacementDrag({
         Math.abs(event.clientY - start.y) > MOVE_TOLERANCE_PX
       ) {
         suppressClick.current = true;
+        if (activateOnMove) setDragging(true);
       }
       setHovered(placementAt(event.clientX, event.clientY));
     },
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
       if (!origin.current) return;
       const target = placementAt(event.clientX, event.clientY);
-      if (target !== null) {
+      if (target !== null && (!activateOnMove || suppressClick.current)) {
         suppressClick.current = true;
         onDrop(target);
       }
@@ -148,14 +151,17 @@ export function usePlacementDrag({
 export function DockPlacementTargets({
   placements,
   active,
+  wide = false,
 }: {
   placements: readonly DockMode[];
   active: DockMode | null;
+  wide?: boolean;
 }) {
   return (
     <div
       className="dock-placement-targets"
       data-testid="dock-placement-targets"
+      data-wide={wide || undefined}
       aria-hidden="true"
     >
       {placements.map((placement) => (

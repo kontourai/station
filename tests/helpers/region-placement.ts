@@ -53,11 +53,33 @@ export async function chooseChatRegionRow(
   page: Page,
   row: 'Maximize' | 'Restore size' | 'Add pane…' | `Move to ${string}`,
 ): Promise<void> {
-  await chatDockShell(page)
-    .getByRole('button', { name: /^More dock actions/ })
-    .click();
-  const menu = page.getByRole('menu', { name: 'More dock actions' });
-  await menu.getByRole('menuitem', { name: row, exact: true }).click();
+  const dock = chatDockShell(page);
+  const direct = dock.getByRole('button', {
+    name:
+      row === 'Maximize'
+        ? /^(Maximize|Expand dock region)/
+        : row === 'Restore size'
+          ? /^(Restore size|Restore dock region)/
+          : row,
+  });
+  if (
+    (row === 'Maximize' || row === 'Restore size') &&
+    (await direct.isVisible())
+  ) {
+    await direct.click();
+    return;
+  }
+  const more = /^More(?: dock actions)?(?: — .*)?$/;
+  await dock.getByRole('button', { name: more }).click();
+  const menu = page.getByRole('menu', { name: /^(More|More dock actions)$/ });
+  const item = row.startsWith('Move to ')
+    ? menu.getByRole('menuitem', { name: new RegExp(`^${row}$`, 'i') }).or(
+        menu.getByRole('menuitemradio', {
+          name: new RegExp(`^${row}$`, 'i'),
+        }),
+      )
+    : menu.getByRole('menuitem', { name: row, exact: true });
+  await item.click();
   await expect(menu).toBeHidden();
 }
 

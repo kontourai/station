@@ -6,6 +6,7 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
+import { SettingsGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import {
@@ -124,6 +125,10 @@ export interface ChatDockWorkspaceControls {
  * `.chat-dock__header`.
  */
 interface ChatDockHeaderProps {
+  legacy?: {
+    onSettings: () => void;
+    onFocusChat: (id: string) => void;
+  };
   /** Absent for a non-Chat occupant — see `ChatDockHeaderChatControls`. */
   chatControls?: ChatDockHeaderChatControls;
   /** Active conversation title + engine/Flow identity, sharing this row. */
@@ -166,6 +171,7 @@ interface ChatDockHeaderProps {
 }
 
 export function ChatDockHeader({
+  legacy,
   chatIdentity,
   retainIdentityInNamedPane = false,
   chatControls,
@@ -181,6 +187,7 @@ export function ChatDockHeader({
   const childCovered = useIsChildChatCovered();
   const slots = useRegionChromeSlots();
   const newChatShortcut = useShortcutDisplay('dock.newChat');
+  const openChatShortcut = useShortcutDisplay('dock.openConversation');
   const activeSessions = (chatControls?.sessions ?? []).filter((s) =>
     isSessionWorkActive(s),
   );
@@ -198,13 +205,44 @@ export function ChatDockHeader({
    * The ⋯ menu: the shared chat rows, then the region's own commands under
    * "Dock" (Move, Add pane). Maximize and Collapse stay buttons in the bar.
    */
-  const dockMoreActions: DockMoreAction[] = groupDockMoreActions([
-    ...(moreActions ?? []),
-    ...(regionMenu?.actions ?? []).map((action) => ({
-      ...action,
-      group: 'dock' as const,
-    })),
-  ]);
+  const dockMoreActions: DockMoreAction[] = groupDockMoreActions(
+    [
+      ...(legacy
+        ? activeSessions.map((session) => ({
+            key: `working-${session.id}`,
+            group: 'switch' as const,
+            label: session.title,
+            glyph: (
+              <span className="chat-dock__working-glyph" aria-hidden="true" />
+            ),
+            onSelect: (trigger: HTMLElement) => {
+              trigger.focus();
+              legacy.onFocusChat(session.id);
+            },
+          }))
+        : []),
+      ...(legacy && workspaceControls
+        ? [
+            {
+              key: 'open-chat',
+              group: 'switch' as const,
+              label: withShortcutHint(
+                'Open chat…',
+                'dock.openConversation',
+                () => openChatShortcut,
+              ),
+              onSelect: workspaceControls.onOpenConversation,
+            },
+          ]
+        : []),
+      ...(moreActions ?? []),
+      ...(regionMenu?.actions ?? []).map((action) => ({
+        ...action,
+        group: 'dock' as const,
+      })),
+    ],
+    Boolean(legacy),
+  );
   // The same fact the inbox rows show when the dock has it; the open chat
   // tabs only without one (a dock with no inbox behind it).
   const workingCount =
@@ -318,7 +356,12 @@ export function ChatDockHeader({
         </button>
       ) : null}
       {/* The bar's one New: the Chats column no longer carries a second. */}
-      {workspaceControls ? (
+      {workspaceControls &&
+      !(
+        legacy &&
+        workspaceControls.showInboxToggle &&
+        workspaceControls.isInboxOpen
+      ) ? (
         <LazyBoundary
           load={loadChatDockWorkspaceActions}
           pending={null}
@@ -351,7 +394,21 @@ export function ChatDockHeader({
             }}
           />
         )}
-      <span className="chat-dock__more">
+      {legacy && chatControls && (
+        <button
+          type="button"
+          className="chat-dock__icon-btn"
+          title="Chat settings"
+          aria-label="Chat settings"
+          onClick={legacy.onSettings}
+        >
+          <SettingsGlyph />
+        </button>
+      )}
+      <span
+        className="chat-dock__more"
+        data-working-chat-origin={legacy ? '' : undefined}
+      >
         <ChatDockHeaderMoreMenu
           actions={dockMoreActions}
           // With no inbox toggle on the bar (a side dock, a collapsed bar),

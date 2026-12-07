@@ -13,7 +13,12 @@ import {
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useMenuFocus } from '../hooks/useMenuFocus';
+import { CheckGlyph } from './icons/Glyph';
 import { hostLayerOf, OverlayLayerContext } from './overlay-layer';
+import {
+  ResponsiveDialogHeader,
+  ResponsiveDialogSurface,
+} from './ResponsiveDialogSurface';
 // The dismiss backdrop's button reset lives with the header's portalled menus,
 // which is the same shape this one is: a full-viewport hit target that must not
 // inherit the global button chrome.
@@ -35,6 +40,15 @@ export interface OverflowAction {
   label: string;
   /** Present for a toggle row; absent for a one-shot command. */
   checked?: boolean;
+  toggle?: boolean;
+  hint?: string;
+  choices?: readonly {
+    key: string;
+    label: string;
+    glyph: React.ReactNode;
+    checked: boolean;
+    onSelect: () => void;
+  }[];
   /**
    * A checked row that is one of a set, where choosing it unchooses the
    * others (a merge method): `menuitemradio` rather than `menuitemcheckbox`.
@@ -174,6 +188,9 @@ export function ActionOverflowMenu({
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
+  presentation = 'menu',
+  showIndicators = false,
+  sheetTitle,
 }: {
   actions: readonly OverflowAction[];
   /**
@@ -249,6 +266,9 @@ export function ActionOverflowMenu({
    * `stopPropagation` says.
    */
   onOpenChange?: (open: boolean) => void;
+  presentation?: 'menu' | 'sheet';
+  showIndicators?: boolean;
+  sheetTitle?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (disabled && open) setOpen(false);
@@ -261,7 +281,10 @@ export function ActionOverflowMenu({
   const overlay = useContext(OverlayLayerContext);
   const reasonIdPrefix = useId();
   const ownRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useMenuFocus<HTMLDivElement>(open, () => setOpen(false));
+  const sheet = presentation === 'sheet';
+  const menuRef = useMenuFocus<HTMLDivElement>(open && !sheet, () =>
+    setOpen(false),
+  );
 
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
@@ -297,7 +320,7 @@ export function ActionOverflowMenu({
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Marked handled as well as stopped: another capture listener on
@@ -310,7 +333,7 @@ export function ActionOverflowMenu({
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [open]);
+  }, [open, sheet]);
 
   /**
    * Put the menu where it fits, from MEASURED geometry.
@@ -398,7 +421,7 @@ export function ActionOverflowMenu({
   }, [menuRef, overlay]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     placeMenu();
     // One placement per frame however many scroll events arrive in it.
     let frame: number | null = null;
@@ -425,7 +448,7 @@ export function ActionOverflowMenu({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, placeMenu, menuRef]);
+  }, [open, sheet, placeMenu, menuRef]);
 
   /**
    * Close whenever the row count changes the branch that OWNS the menu.
@@ -538,6 +561,127 @@ export function ActionOverflowMenu({
     .filter(Boolean)
     .join(', ');
   const triggerName = triggerDetail ? `${label} — ${triggerDetail}` : label;
+  const rows = ordered.map((action, index) => {
+    const explained = Boolean(action.disabled && action.disabledReason);
+    const reasonId = `${reasonIdPrefix}${action.key}-reason`;
+    const select = (run: () => void) => {
+      if (explained) return;
+      setOpen(false);
+      run();
+    };
+    return (
+      <Fragment key={action.key}>
+        {index > 0 &&
+          (action.separatorBefore ||
+            (action.tone === 'danger' && index === safe.length)) && (
+            <hr className="action-overflow__separator" />
+          )}
+        {action.heading && (
+          <div className="action-overflow__heading" role="presentation">
+            {action.heading}
+          </div>
+        )}
+        {action.choices ? (
+          <div
+            className="menu-row action-overflow__choices"
+            role="group"
+            aria-label={action.label}
+          >
+            <span className="menu-row__glyph" aria-hidden="true">
+              {action.glyph}
+            </span>
+            <span>{action.label}</span>
+            <div className="action-overflow__choice-buttons">
+              {action.choices.map((choice) => (
+                <button
+                  key={choice.key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-label={choice.label}
+                  title={choice.label}
+                  aria-checked={choice.checked}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    select(choice.onSelect);
+                  }}
+                >
+                  {choice.glyph}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}
+            disabled={action.disabled && !explained}
+            aria-disabled={explained || undefined}
+            aria-label={explained ? action.label : undefined}
+            aria-describedby={explained ? reasonId : undefined}
+            role={
+              action.checked === undefined
+                ? 'menuitem'
+                : action.exclusive
+                  ? 'menuitemradio'
+                  : 'menuitemcheckbox'
+            }
+            aria-checked={action.checked}
+            aria-haspopup={action.haspopup}
+            aria-expanded={
+              action.expanded ?? (action.haspopup ? false : undefined)
+            }
+            aria-keyshortcuts={
+              action.shortcut ? ariaShortcut(action.shortcut) : undefined
+            }
+            onClick={(event) => {
+              event.stopPropagation();
+              const trigger = ownRef.current;
+              if (trigger) select(() => action.onSelect(trigger));
+            }}
+          >
+            {hasGlyphColumn && (
+              <span className="menu-row__glyph" aria-hidden="true">
+                {action.glyph}
+              </span>
+            )}
+            {explained ? (
+              <span className="action-overflow__row-text">
+                <span>{action.label}</span>
+                <span id={reasonId} className="action-overflow__reason">
+                  {action.disabledReason}
+                </span>
+              </span>
+            ) : (
+              action.label
+            )}
+            {action.hint && (
+              <span className="action-overflow__shortcut" aria-hidden="true">
+                {action.hint}
+              </span>
+            )}
+            {action.shortcut && !coarse && (
+              <span className="action-overflow__shortcut" aria-hidden="true">
+                {action.shortcut}
+              </span>
+            )}
+            {showIndicators && action.checked !== undefined && (
+              <span
+                className={
+                  action.toggle
+                    ? 'action-overflow__switch'
+                    : 'action-overflow__check'
+                }
+                data-checked={action.checked}
+                aria-hidden="true"
+              >
+                {!action.toggle && action.checked && <CheckGlyph />}
+              </span>
+            )}
+          </button>
+        )}
+      </Fragment>
+    );
+  });
 
   return (
     <>
@@ -552,7 +696,7 @@ export function ActionOverflowMenu({
         disabled={disabled}
         aria-label={triggerName}
         title={triggerName}
-        aria-haspopup="menu"
+        aria-haspopup={sheet ? 'dialog' : 'menu'}
         aria-expanded={open}
         onClick={(event) => {
           event.stopPropagation();
@@ -570,7 +714,31 @@ export function ActionOverflowMenu({
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}
       </button>
-      {open
+      {open && sheet ? (
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel={label}
+          onClose={() => setOpen(false)}
+          historyMode="entry"
+          returnFocusTarget={ownRef.current}
+          overlayClassName="composer-popover-overlay composer-popover-overlay--end"
+          panelClassName="composer-popover-panel action-overflow__sheet"
+        >
+          <ResponsiveDialogHeader
+            title={sheetTitle ?? label}
+            closeLabel="Close actions menu"
+            onClose={() => setOpen(false)}
+          />
+          <div
+            className="action-overflow__sheet-rows"
+            role="menu"
+            aria-label={label}
+          >
+            {rows}
+          </div>
+        </ResponsiveDialogSurface>
+      ) : null}
+      {open && !sheet
         ? createPortal(
             <>
               {/* Geometry and layer live in `index.css` beside the menu's own
@@ -617,105 +785,7 @@ export function ActionOverflowMenu({
                   ...(layer === null ? {} : { zIndex: layer }),
                 }}
               >
-                {ordered.map((action, index) => {
-                  // See `OverflowAction.disabledReason`: a row that explains
-                  // itself stays reachable; one that cannot does not.
-                  const explained = Boolean(
-                    action.disabled && action.disabledReason,
-                  );
-                  const reasonId = `${reasonIdPrefix}${action.key}-reason`;
-                  return (
-                    <Fragment key={action.key}>
-                      {((action.tone === 'danger' &&
-                        index === safe.length &&
-                        safe.length > 0) ||
-                        (action.separatorBefore && index > 0)) && (
-                        <hr className="action-overflow__separator" />
-                      )}
-                      {action.heading ? (
-                        <div
-                          className="action-overflow__heading"
-                          role="presentation"
-                        >
-                          {action.heading}
-                        </div>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}
-                        disabled={action.disabled && !explained}
-                        {...(explained
-                          ? {
-                              'aria-disabled': true,
-                              // The name is the label alone; the reason is
-                              // the description, not a suffix of the name.
-                              'aria-label': action.label,
-                              'aria-describedby': reasonId,
-                            }
-                          : {})}
-                        {...(action.checked === undefined
-                          ? { role: 'menuitem' as const }
-                          : {
-                              role: action.exclusive
-                                ? ('menuitemradio' as const)
-                                : ('menuitemcheckbox' as const),
-                              'aria-checked': action.checked,
-                            })}
-                        {...(action.haspopup
-                          ? { 'aria-haspopup': action.haspopup }
-                          : {})}
-                        {...(action.expanded === undefined && !action.haspopup
-                          ? {}
-                          : { 'aria-expanded': Boolean(action.expanded) })}
-                        {...(action.shortcut
-                          ? {
-                              'aria-keyshortcuts': ariaShortcut(
-                                action.shortcut,
-                              ),
-                            }
-                          : {})}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          // Refused, and the menu stays open on the row that
-                          // says why.
-                          if (explained) return;
-                          const trigger = ownRef.current;
-                          setOpen(false);
-                          if (trigger) action.onSelect(trigger);
-                        }}
-                      >
-                        {hasGlyphColumn && (
-                          <span className="menu-row__glyph" aria-hidden="true">
-                            {action.glyph}
-                          </span>
-                        )}
-                        {explained ? (
-                          <span className="action-overflow__row-text">
-                            <span>{action.label}</span>
-                            <span
-                              id={reasonId}
-                              className="action-overflow__reason"
-                            >
-                              {action.disabledReason}
-                            </span>
-                          </span>
-                        ) : (
-                          action.label
-                        )}
-                        {action.shortcut && !coarse ? (
-                          // Decoration: the row's name is its label, and the
-                          // shortcut is already `aria-keyshortcuts`.
-                          <span
-                            className="action-overflow__shortcut"
-                            aria-hidden="true"
-                          >
-                            {action.shortcut}
-                          </span>
-                        ) : null}
-                      </button>
-                    </Fragment>
-                  );
-                })}
+                {rows}
               </div>
             </>,
             document.body,

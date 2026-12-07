@@ -12,9 +12,11 @@ import {
 } from '../../lib/continue-in-project';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
+import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
+import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
 import { ArrowDownGlyph } from '../icons/Glyph';
@@ -220,6 +222,7 @@ import { requestProjectShell } from '../coding-layout/terminalShellRequest';
 import type { ConversationTranscriptSnapshot } from '../conversation/ConversationBody';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
+import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneLayout';
 import { SkeletonBlock } from '../state';
@@ -240,12 +243,15 @@ import {
 } from './ChatDockActiveIdentity';
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
+import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { ChatDockMobileHeader } from './ChatDockMobileHeader';
 import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
+import { ChatRenameDialog } from './ChatRenameDialog';
 import { ChatSwitcher } from './ChatSwitcher';
+import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
@@ -2397,6 +2403,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     null,
   );
   const previewFlags = useSurfaceVisibilityFlags();
+  const chatWorkspace = previewFlags.has('chat-workspace');
+  const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
   const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
   const turnIntoTask =
@@ -2719,7 +2727,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const sessionContextCardVisible = useSessionContextCardFits(
     conversationSurfaceRef,
-    sessionContextAvailable && !isMobile && isPaneOpen,
+    !chatWorkspace && sessionContextAvailable && !isMobile && isPaneOpen,
   );
   // Whether the card is actually on screen, as it reports itself: its chunk
   // may still be loading, or have failed to. The header's repeated facts
@@ -2787,6 +2795,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // time this one closes; focus returns to the ⋯ trigger it names.
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
+  const openChatDetails = useCallback((trigger: HTMLElement) => {
+    setSessionContextReturnFocus(trigger);
+    setIsSessionContextSheetOpen(true);
+  }, []);
+  useKeyboardShortcut(
+    'dock.details',
+    'i',
+    ['cmd'],
+    'This chat',
+    () => {
+      const trigger = sessionContextChipRef.current;
+      if (trigger) openChatDetails(trigger);
+    },
+    chatWorkspace && sessionContextAvailable && isPaneOpen && !readerCovered,
+  );
   // The sheet answers for the chat it opened over; it does not follow a
   // switch, and it gives way to the card when the dock widens under it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeSessionId is the reset signal
@@ -3931,7 +3954,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? {}
       : {
           changedFiles:
-            activeSession?.projectSlug && conversationCanMutate
+            !showNewChatModal &&
+            !showOpeningIdentity &&
+            activeSession?.projectSlug &&
+            conversationCanMutate
               ? {
                   count:
                     gitStatus?.isRepo && gitStatus.changes.length > 0
@@ -4075,6 +4101,91 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         (action.group === 'copy' || action.group === 'about')
       ) && !(sessionContextCardShown && action.key === 'background-tasks'),
   );
+  const previewActions: DockMoreAction[] = [
+    ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
+    ...(!isMobile
+      ? [
+          {
+            key: 'new-chat',
+            label: 'New chat',
+            onSelect: openNewChatDirect,
+          },
+        ]
+      : []),
+    {
+      key: 'tool-details',
+      label: 'Tool details',
+      checked: showToolDetails,
+      onSelect: () => setShowToolDetails(!showToolDetails),
+    },
+    {
+      key: 'reasoning',
+      label: 'Reasoning',
+      checked: showReasoning,
+      onSelect: () => setShowReasoning(!showReasoning),
+    },
+    ...(activeSession && !showNewChatModal && !showOpeningIdentity
+      ? [
+          {
+            key: 'close-chat',
+            label: 'Close chat',
+            onSelect: () => removeSession(activeSession.id),
+          },
+        ]
+      : []),
+  ];
+  if (
+    hostConversation &&
+    conversationCanMutate &&
+    activeSession?.conversationId &&
+    !showNewChatModal &&
+    !showOpeningIdentity &&
+    !importedSessionId
+  )
+    previewActions.unshift({
+      key: 'rename',
+      label: 'Rename',
+      haspopup: 'dialog',
+      expanded: renameTrigger !== null,
+      onSelect: setRenameTrigger,
+    });
+  const latestFork =
+    chatWorkspace &&
+    conversationCanMutate &&
+    hostConversation &&
+    !showNewChatModal &&
+    !showOpeningIdentity &&
+    activeSession
+      ? activeSession.messages
+          .slice()
+          .reverse()
+          .find(
+            (message) =>
+              message.role === 'assistant' &&
+              message.answerEligible &&
+              message.turnId,
+          )
+      : undefined;
+  const latestForkSource = latestFork ? forkTurnSource(latestFork) : null;
+  if (latestForkSource)
+    previewActions.unshift({
+      key: 'fork',
+      label: 'Fork chat',
+      onSelect: () => handleForkFromTurn(latestForkSource),
+    });
+  const previewChanges =
+    sessionContextAvailable &&
+    !showOpeningIdentity &&
+    activeSession?.projectSlug &&
+    conversationCanMutate &&
+    gitStatus?.isRepo &&
+    gitStatus.changes.length > 0
+      ? {
+          count: gitStatus.changes.length,
+          open: activeWorkPanel === 'files',
+          onOpen: () => handleToggleActiveWorkPanel('files'),
+        }
+      : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
   const conversationProjectDirectory = conversationProjectSlug
     ? (projects.find((project) => project.slug === conversationProjectSlug)
@@ -4698,7 +4809,53 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }}
                   />
                 ) : null}
-                {isMobile ? (
+                {chatWorkspace &&
+                (!isMobile ||
+                  (isPaneOpen && !mobileInboxShown && !isChildReaderOpen)) ? (
+                  <ChatWorkspaceHeader
+                    chrome={chrome}
+                    fullscreen={isFullscreenPlacement}
+                    isMobile={isMobile}
+                    title={
+                      showNewChatModal
+                        ? newChatDraftTitle
+                        : importedSessionId
+                          ? importedTitle
+                          : showOpeningIdentity
+                            ? 'Chat'
+                            : activeSession?.title === 'New chat' &&
+                                activeOrchestrationSession?.displayTitle
+                              ? activeOrchestrationSession.displayTitle
+                              : (activeSession?.title ?? 'Chat')
+                    }
+                    meta={
+                      !showNewChatModal && !showOpeningIdentity && activeSession
+                        ? [
+                            activeChatAgent?.name ?? activeSession.agentName,
+                            activeChatModelLabel,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : undefined
+                    }
+                    switcherOpen={isSwitcherOpen}
+                    switcherTrigger={switcherTriggerRef}
+                    onSwitchChat={() => setIsSwitcherOpen((open) => !open)}
+                    onBack={toggleMobileInbox}
+                    details={
+                      sessionContextAvailable && !showOpeningIdentity
+                        ? {
+                            status: sessionContextStatus,
+                            open: isSessionContextSheetOpen,
+                            trigger: sessionContextChipRef,
+                            onOpen: openChatDetails,
+                          }
+                        : undefined
+                    }
+                    changes={previewChanges}
+                    actions={previewActions}
+                  />
+                ) : isMobile ? (
                   <ChatDockMobileHeader
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
@@ -4910,29 +5067,37 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : undefined
                           }
                           onClose={removeSession}
-                          renderTitle={(title) => (
-                            <button
-                              type="button"
-                              ref={switcherTriggerRef}
-                              className="chat-dock__title-switch"
-                              aria-haspopup="true"
-                              aria-expanded={isSwitcherOpen}
-                              aria-label={`Switch chat — ${activeSession.title}`}
-                              data-no-dock-drag=""
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setIsSwitcherOpen((open) => !open);
-                              }}
-                            >
-                              {title}
-                              <ArrowDownGlyph />
-                            </button>
-                          )}
-                          statusChip={{
-                            state: sessionContextChipPresence.mounted
-                              ? null
-                              : sessionContextStatus,
-                          }}
+                          renderTitle={
+                            chatWorkspace
+                              ? (title) => (
+                                  <button
+                                    type="button"
+                                    ref={switcherTriggerRef}
+                                    className="chat-dock__title-switch"
+                                    aria-haspopup="true"
+                                    aria-expanded={isSwitcherOpen}
+                                    aria-label={`Switch chat — ${activeSession.title}`}
+                                    data-no-dock-drag=""
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setIsSwitcherOpen((open) => !open);
+                                    }}
+                                  >
+                                    {title}
+                                    <ArrowDownGlyph />
+                                  </button>
+                                )
+                              : undefined
+                          }
+                          statusChip={
+                            chatWorkspace
+                              ? {
+                                  state: sessionContextChipPresence.mounted
+                                    ? null
+                                    : sessionContextStatus,
+                                }
+                              : undefined
+                          }
                         />
                       ) : null
                     }
@@ -4941,6 +5106,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       unreadCount,
                       onNewChat: () => requestNewChat(),
                     }}
+                    legacy={
+                      !chatWorkspace
+                        ? {
+                            onSettings: openChatSettings,
+                            onFocusChat: selectWorkingChat,
+                          }
+                        : undefined
+                    }
                     // The region's own controls — placement, maximize, visibility,
                     // the tab strip — are the region bar's (`RegionChromeBar`,
                     // #2046 2b); this is Chat's toolbar content, rendered into
@@ -4965,18 +5138,38 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         />
                       ) : null
                     }
-                    moreActions={desktopActions}
+                    moreActions={
+                      chatWorkspace
+                        ? desktopActions
+                        : [
+                            ...(isInboxOpen && refreshChats
+                              ? [
+                                  {
+                                    key: 'refresh-inbox',
+                                    label: 'Refresh chats',
+                                    onSelect: refreshChats,
+                                  },
+                                ]
+                              : []),
+                            ...desktopActions.filter(
+                              (action) => action.key !== 'chat-settings',
+                            ),
+                          ]
+                    }
                     changedFiles={
-                      !importedSessionId &&
-                      activeSession?.projectSlug &&
-                      conversationCanMutate &&
-                      gitStatus?.isRepo &&
-                      gitStatus.changes.length > 0
-                        ? {
-                            count: gitStatus.changes.length,
-                            active: activeWorkPanel === 'files',
-                            onOpen: () => handleToggleActiveWorkPanel('files'),
-                          }
+                      chatWorkspace
+                        ? !importedSessionId &&
+                          activeSession?.projectSlug &&
+                          conversationCanMutate &&
+                          gitStatus?.isRepo &&
+                          gitStatus.changes.length > 0
+                          ? {
+                              count: gitStatus.changes.length,
+                              active: activeWorkPanel === 'files',
+                              onOpen: () =>
+                                handleToggleActiveWorkPanel('files'),
+                            }
+                          : undefined
                         : undefined
                     }
                     // #3309: the tab strip's controls fold into the header — one
@@ -5006,13 +5199,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             sessionInventory: sessionInventoryControls,
                             onOpenConversation: () =>
                               setShowSessionPicker(true),
-                            onNewChat: openNewChatFromDesktopInbox,
+                            onNewChat: openNewChatDirect,
                           }
                         : undefined
                     }
                   />
                 )}
-                {!isMobile && (
+                {chatWorkspace && !isMobile && (
                   <ChatSwitcher
                     open={isSwitcherOpen}
                     anchor={switcherTriggerRef.current}
@@ -5028,27 +5221,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           ...desktopInboxPanelProps,
                           variant: 'popover' as const,
                           exiting: false,
-                          // Choosing a chat closes the switcher, then does
-                          // what choosing it in the Chats column does.
-                          // The composer takes focus, as for any working chat.
-                          onFocusChat: (id: string) => {
-                            closeSwitcher();
-                            selectWorkingChat(id);
-                          },
-                          onOpenConversation: (
-                            ...args: Parameters<
-                              typeof desktopInboxPanelProps.onOpenConversation
-                            >
-                          ) => {
-                            closeSwitcher();
-                            return desktopInboxPanelProps.onOpenConversation(
-                              ...args,
-                            );
-                          },
-                          onOpenSession: (threadId: string) => {
-                            closeSwitcher();
-                            desktopInboxPanelProps.onOpenSession(threadId);
-                          },
+                          onFocusChat: selectWorkingChat,
+                          onActivated: closeSwitcher,
                           onOpenHistory: () => {
                             closeSwitcher();
                             desktopInboxPanelProps.onOpenHistory();
@@ -5072,6 +5246,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >
+                      {chatWorkspace && <WorkspaceStationState />}
                       {isMobile && (
                         <LazyBoundary
                           load={loadMobileInboxPanel}
@@ -5125,6 +5300,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     (the "Show chats/Hide chats" row of the header's More
                     menu since #1536 F, the single control for this now). */}
                       {workspaceShown &&
+                        !chatWorkspace &&
                         desktopInboxAvailable &&
                         inboxPresence.mounted && (
                           <LazyBoundary
@@ -5132,6 +5308,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             shareAcrossMounts
                             componentProps={{
                               ...desktopInboxPanelProps,
+                              onNewChat: openNewChatFromDesktopInbox,
                               exiting: inboxPresence.exiting,
                             }}
                             pending={null}
@@ -5804,13 +5981,54 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   load={loadSessionContextSheet}
                   componentProps={{
                     ...sessionContextCardProps,
+                    details:
+                      chatWorkspace && activeSession
+                        ? {
+                            agentModel: [
+                              activeChatAgent?.name ?? activeSession.agentName,
+                              activeChatModelLabel,
+                            ]
+                              .filter(Boolean)
+                              .join(' · '),
+                            startedAt: activeOrchestrationSession?.createdAt,
+                            usage: activeSession.conversationId && (
+                              <ContextPercentage
+                                agentSlug={activeSession.agentSlug}
+                                conversationId={activeSession.conversationId}
+                                apiBase={apiBase}
+                                messageCount={activeSession.messages.length}
+                                liveUsage={activeSession.liveUsage}
+                                onClick={() => {
+                                  setIsSessionContextSheetOpen(false);
+                                  setShowStatsPanel(true);
+                                }}
+                              />
+                            ),
+                          }
+                        : undefined,
                     anchorRef: sessionContextChipRef,
-                    returnFocusTarget: isMobile
-                      ? sessionContextReturnFocus
-                      : sessionContextChipRef.current,
+                    returnFocusTarget:
+                      isMobile || chatWorkspace
+                        ? sessionContextReturnFocus
+                        : sessionContextChipRef.current,
                     onClose: () => setIsSessionContextSheetOpen(false),
                   }}
                   pending={null}
+                />
+              )}
+            {chatWorkspace &&
+              renameTrigger &&
+              activeSession?.conversationId && (
+                <ChatRenameDialog
+                  key={activeSession.conversationId}
+                  conversationId={activeSession.conversationId}
+                  agentSlug={activeSession.agentSlug}
+                  title={activeSession.title}
+                  returnFocusTarget={renameTrigger}
+                  onRename={(title) =>
+                    handleTitleUpdate(activeSession.id, title)
+                  }
+                  onClose={() => setRenameTrigger(null)}
                 />
               )}
 

@@ -8,6 +8,7 @@ import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
  * stands last. A heading opens each section and a separator sets it off.
  */
 export const DOCK_MORE_GROUPS = [
+  'switch',
   'chat',
   'copy',
   'about',
@@ -16,8 +17,9 @@ export const DOCK_MORE_GROUPS = [
 ] as const;
 export type DockMoreGroup = (typeof DOCK_MORE_GROUPS)[number];
 
-type DockMoreSection = 'chat' | 'dock' | 'settings';
+type DockMoreSection = 'switch' | 'chat' | 'dock' | 'settings';
 const SECTION_OF: Record<DockMoreGroup, DockMoreSection> = {
+  switch: 'switch',
   chat: 'chat',
   copy: 'chat',
   about: 'chat',
@@ -25,6 +27,7 @@ const SECTION_OF: Record<DockMoreGroup, DockMoreSection> = {
   settings: 'settings',
 };
 const SECTION_HEADINGS: Record<DockMoreSection, string | undefined> = {
+  switch: undefined,
   chat: 'This chat',
   dock: 'Dock',
   settings: undefined,
@@ -50,6 +53,7 @@ export type DockMoreAction = OverflowAction & {
  */
 export function groupDockMoreActions(
   actions: readonly DockMoreAction[],
+  legacy = false,
 ): DockMoreAction[] {
   const groupOf = (action: DockMoreAction): DockMoreGroup =>
     action.group ?? 'chat';
@@ -66,12 +70,15 @@ export function groupDockMoreActions(
     const previous = rows[index - 1];
     const startsSection =
       previous === undefined || SECTION_OF[groupOf(previous)] !== section;
-    const heading = startsSection ? SECTION_HEADINGS[section] : undefined;
+    const heading =
+      startsSection && !legacy ? SECTION_HEADINGS[section] : undefined;
     const { surface: _surface, ...row } = action;
     return {
       ...row,
       ...(heading ? { heading } : {}),
-      separatorBefore: startsSection && index > 0,
+      separatorBefore:
+        previous !== undefined &&
+        (legacy ? groupOf(previous) !== groupOf(action) : startsSection),
     };
   });
 }
@@ -96,7 +103,7 @@ export function ChatDockHeaderMoreMenu(props: {
     <ActionOverflowMenu
       {...props}
       label="More dock actions"
-      inlineSingle
+      inlineSingle={props.actions[0]?.group !== 'switch'}
       reserveGlyphColumn
       triggerClassName="chat-dock__more-btn"
     />

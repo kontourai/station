@@ -139,6 +139,9 @@ export function ChatDockMobileOverflowSheet({
                     ? {}
                     : { 'aria-checked': action.checked })}
                   aria-haspopup={action.haspopup}
+                  aria-expanded={
+                    action.expanded ?? (action.haspopup ? false : undefined)
+                  }
                   aria-label={action.ariaLabel}
                   className="composer-actions-menu__item"
                   disabled={action.disabled}

@@ -536,12 +536,14 @@ test('working chat selection focuses the selected composer among several chats',
   await expect(
     page.getByRole('button', { name: /^(Hide|Show) inbox, 2 working/ }),
   ).toBeVisible();
-  const activity = page.getByRole('button', { name: /^More dock actions/ });
+  const activity = page.getByRole('button', {
+    name: /^(More dock actions|Switch chat)( — .*)?$/,
+  });
   await activity.focus();
   await page.keyboard.press('Enter');
   const selected = page
-    .getByRole('menu', { name: 'More dock actions' })
-    .getByRole('menuitem', { name: /Working chat 2/ });
+    .getByRole('menuitem', { name: /Working chat 2/ })
+    .or(page.getByRole('button', { name: /Working chat 2/ }));
   await selected.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/chat=conv-2/);

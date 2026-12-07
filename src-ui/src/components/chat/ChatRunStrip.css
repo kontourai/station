@@ -1,0 +1,39 @@
+.chat-run-strip {
+  display: flex;
+  flex: none;
+  gap: var(--k-space-2);
+  align-items: center;
+  min-block-size: 28px;
+  padding-inline: var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+  background: var(--k-panel-sunken);
+  color: var(--k-text-secondary);
+  font-size: var(--k-text-sm);
+}
+
+.chat-run-strip__spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--k-line);
+  border-inline-start-color: var(--k-positive);
+  border-radius: 50%;
+  animation: chat-run-strip-spin 900ms linear infinite;
+}
+
+.chat-run-strip .streaming-activity {
+  min-width: 0;
+  margin: 0;
+}
+
+@keyframes chat-run-strip-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-run-strip__spinner {
+    animation: none;
+  }
+}
