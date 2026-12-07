@@ -282,8 +282,9 @@ model from an Ollama or Amazon Bedrock provider (**Customize → Providers**).
 For that rule the Agent answers in text and cannot use tools: it can draft,
 summarise and ask you something, and it cannot change files or run commands.
 
-What reaches the model is the Agent's instructions and its model. Its tools,
-tool servers, skills, memory and access to the Project's files do not. The
+What reaches the model is the Agent's instructions, its model, and the Task
+brief Station writes for every dispatched Task. Its tools, tool servers,
+skills, memory and access to the Project's files do not. The
 same Agent keeps all of them everywhere else: in a chat, on a schedule, and
 in a rule without steps.
 

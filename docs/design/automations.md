@@ -420,7 +420,8 @@ provider, and stays there. On that path:
 | Its model | Yes, resolved against the saved provider when the run is admitted, by the resolver Station's own engine uses (`resolveManagedModelBinding`) |
 | Sampling settings (temperature, token limit) | No. The adapters pass a model, the messages and an abort signal, and nothing else |
 | Tools, tool servers, skills | No. Neither adapter reads them from a start or a turn |
-| Memory, Project context, Station's own guidance | No. The system message is the Agent's instructions alone |
+| The Agent's memory and Station's own guidance | No. The system message is the Agent's instructions alone |
+| The Task brief | Yes, in the first turn's text, as for every dispatched Task: the Task's title, goal, document, records and the Project's working configuration, written by Station. It names a tool (`get_task_brief`) that this path cannot call |
 | Workspace access | No. The Session records the Project's directory, and nothing can read or write it |
 | The Project's Task model and effort defaults | No. The run's model is the Agent's, from its saved provider |
 
@@ -464,8 +465,10 @@ How it is enforced, with no engine named outside the adapters:
 - **One Session, one engine.** The engine a run starts on is recorded on its
   intent before its Session exists (`stepEngine`: the adapter, the saved
   provider's id, a digest of the provider as saved, the model) and never
-  changes. Before a waiting run is resumed and before each later step is
-  placed, the Agent is resolved again and must resolve to the same record.
+  changes. Before a waiting run is resumed, the Agent is resolved again and
+  must resolve to the same record. That check waits at most 20 seconds for
+  the saved provider; past it the answer is "not yet", the person's choice
+  stays recorded, and the next tick asks again.
   When the step's turn is accepted and as it is handed to the provider, the
   Session's engine must be the recorded adapter and the saved provider must
   still be saved, turned on and unchanged. A provider edited, turned off or
