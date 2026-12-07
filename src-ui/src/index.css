@@ -841,10 +841,7 @@ button:hover:where(:not(:disabled)) {
     var(--safe-left),
     var(--app-toolbar-inset-left, 0px)
   );
-  padding-right: calc(
-    max(var(--app-toolbar-gutter, 14px), var(--safe-right)) +
-    var(--titlebar-inset-right, 0px)
-  );
+  padding-right: max(var(--app-toolbar-gutter, 14px), var(--safe-right));
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-primary);
 }

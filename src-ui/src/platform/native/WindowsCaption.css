@@ -4,6 +4,13 @@
   --titlebar-inset-right: calc(3 * var(--windows-caption-button-width));
 }
 
+:root:has(.windows-caption) .app-toolbar {
+  padding-right: calc(
+    max(var(--app-toolbar-gutter, 14px), var(--safe-right)) +
+    var(--titlebar-inset-right, 0px)
+  );
+}
+
 .windows-caption {
   position: fixed;
   inset: 0 0 auto auto;
