@@ -23,6 +23,22 @@
 .project-sources__list code {
   overflow-wrap: anywhere;
 }
+/* The import's files are rows, not a bulleted list: the name, then its chip on
+   the same centre line (it wraps under the name on a phone). */
+.project-sources__import-files {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-sources__import-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  font-size: var(--st-body);
+}
 .project-sources__form label {
   display: grid;
   gap: var(--k-space-2);

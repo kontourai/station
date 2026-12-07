@@ -395,7 +395,7 @@ export function ProjectDocumentImport({
                         : () => void continueImport(false)
                     }
                   />
-                  <ul>
+                  <ul className="project-sources__import-files">
                     {currentReceipt?.documents.map((file) => (
                       <li key={file.recordId}>
                         {file.filename}
