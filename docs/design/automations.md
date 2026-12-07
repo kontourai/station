@@ -301,8 +301,8 @@ Two rules shape it: no new authority and no new engine.
 
 - **One action.** A stepped run is still one Task, one Session and one
   budget, under exactly the mandate its rule's action already has: the same
-  `automation-rule` principal, the same approval mode, `fullAccessGrant`
-  null. The turn and token budgets count from the action's first turn
+  `automation-rule` principal and `fullAccessGrant` null (a stepped rule
+  states no approval mode; see below). The turn and token budgets count from the action's first turn
   (`firstTurnId`, written once), so they span steps, amendment notices and
   restarts. A rule may not declare more steps than `budget.maxTurns`.
 - **Only on an engine that cannot act.** A rule in steps runs only on an
@@ -402,11 +402,31 @@ show that today, so none of them runs a rule in steps:
 A rule in steps therefore runs only on an engine that can do nothing but
 answer in text. No tool is ever offered to the model, so nothing can be
 executed, approved or kept, and there is no approval level, confinement or
-grant to compare between steps. Today that is the two direct-chat engines:
-the Ollama-compatible engine and Amazon Bedrock direct chat. A stepped rule
-there can draft, summarise and ask. It cannot change files or run
-commands. An engine that can act is a later change with its own proof,
-starting with Claude run with its filesystem permission rules ignored.
+grant to compare between steps. A stepped rule can draft, summarise and
+ask. It cannot change files or run commands. An engine that can act is a
+later change with its own proof, starting with Claude run with its
+filesystem permission rules ignored.
+
+**Which Agents can run one today.** An Agent that runs on Station's own
+engine, with a model from an Ollama or Amazon Bedrock provider a person
+saved. Station's own engine offers the Agent its tools, so it declares
+nothing and is never the engine of a stepped run. Instead the run's Session
+is started on the direct-chat adapter that answers from that saved
+provider, and stays there. On that path:
+
+| Of the Agent | Reaches the model? |
+| --- | --- |
+| Its instructions (`prompt`) | Yes, as the system message (`ollama-adapter.ts`, `bedrock-adapter.ts`: `startSession` takes it from the run's binding, `sendTurn` sends it first) |
+| Its model | Yes, resolved against the saved provider when the run is admitted, by the resolver Station's own engine uses (`resolveManagedModelBinding`) |
+| Sampling settings (temperature, token limit) | No. The adapters pass a model, the messages and an abort signal, and nothing else |
+| Tools, tool servers, skills | No. Neither adapter reads them from a start or a turn |
+| Memory, Project context, Station's own guidance | No. The system message is the Agent's instructions alone |
+| Workspace access | No. The Session records the Project's directory, and nothing can read or write it |
+| The Project's Task model and effort defaults | No. The run's model is the Agent's, from its saved provider |
+
+An Agent bound to any other engine, or whose model comes from another kind
+of provider, cannot run a rule in steps, and the refusal says what such a
+rule needs.
 
 How it is enforced, with no engine named outside the adapters:
 
@@ -414,39 +434,67 @@ How it is enforced, with no engine named outside the adapters:
   a ground (`ProviderAdapterMetadata.steppedAutomation`,
   [`stepped-automation.ts`](../../src-server/providers/stepped-automation.ts)).
   The only ground today is `text-only`. No declaration, which is the
-  default, means refused. Admitting another engine later is one declared
+  default, means refused. An adapter may also declare the saved model
+  provider types it answers from (`modelProviderTypes`); the two
+  direct-chat adapters do. Admitting another engine later is one declared
   ground with its guard and its proof; the rule contract, the ledger, the
   answer route and the UI do not change, and nothing stored names the
   ground.
 - **Admission.** One question is asked wherever a stepped rule is written
-  (`POST` and `PUT /automations/rules`), proposed or confirmed, and started:
-  which engine does the rule's Agent run on here, and does that engine's
-  adapter declare a ground
-  ([`stepped-engine.ts`](../../src-server/services/automation/stepped-engine.ts))?
-  The engine is resolved by the dispatch's own start resolution, on this
-  Station, at that moment. An engine that would only be chosen later, or
-  that cannot be resolved, is refused. At write the answer is 400
-  `automation_step_engine_unsupported` with a sentence that names the
-  engines that qualify, read from the declarations. At start the intent is
+  (`POST` and `PUT /automations/rules`), proposed or confirmed, and started
+  ([`stepped-engine.ts`](../../src-server/services/automation/stepped-engine.ts)):
+  which engine does the rule's Agent run on here? The dispatch's own start
+  resolution answers, on this Station, at that moment. If the Agent runs on
+  Station's own engine, its saved model provider is resolved the way that
+  engine resolves it, and the adapter that declares that provider's type is
+  the run's engine. An engine that would only be chosen later, or that
+  cannot be resolved, is refused. At write the answer is 400
+  `automation_step_engine_unsupported` with a sentence that says what a rule
+  in steps needs, read from the declarations. At start the intent is
   `refused` with `step_engine_unsupported` before any Task exists.
-- **Before every later step.** The Session's engine is asked again before a
-  waiting run is resumed, when the step's turn is accepted, and as it is
-  handed to the provider. The orchestration service sends a stepped run's
-  turn only under the ground the receiving adapter declares, and to no
-  adapter that declares none. Any of these fails the run
-  `step_engine_unsupported`, and nothing is sent.
+- **Where the engine is chosen, and nowhere else.** Two places. The Task
+  dispatch takes a field only the Automation runtime sets
+  (`steppedAutomationStart`): the Agent is resolved as for any dispatch, and
+  only the engine, the model and the absence of model options differ. And
+  the continuation of a turn bound to its own Session (`sameSessionOnly`)
+  keeps the engine that Session started on, when its adapter declares it
+  serves stepped runs. The Agent resolver itself is unchanged. An unstepped
+  rule, a chat, a delegated Session and a scheduled job with the same Agent
+  resolve as before.
+- **One Session, one engine.** The engine a run starts on is recorded on its
+  intent before its Session exists (`stepEngine`: the adapter, the saved
+  provider's id, a digest of the provider as saved, the model) and never
+  changes. Before a waiting run is resumed and before each later step is
+  placed, the Agent is resolved again and must resolve to the same record.
+  When the step's turn is accepted and as it is handed to the provider, the
+  Session's engine must be the recorded adapter and the saved provider must
+  still be saved, turned on and unchanged. A provider edited, turned off or
+  removed while the run waits, or an Agent given another provider, fails the
+  run `step_engine_unsupported` before the provider is touched.
+- **What the Session answers from.** The adapters accept no address and no
+  credential for a stepped run. They are handed one resolver, by the
+  Automation runtime, that answers for a Session from the run's own record:
+  the saved provider's client, built by the provider factory every other
+  reader uses (`createLLMProvider`), the model, and the Agent's
+  instructions. No caller of a start or a turn can name a provider. A
+  stepped run's turn on a Session bound to nothing is refused before any
+  request, so it never reaches the adapter's own default server or default
+  credentials.
 - **The guard at the model call.** The `text-only` ground brings its own
   guard, on the line before the model call both engines share
   (`AiSdkLLMProvider.createStream`). On a stepped run's turn, a tool list
   that reached the call, or one about to be sent with it, refuses the call
   before any request is made, and the run fails `step_engine_unsupported`.
   This is evidence about the exact execution that receives the turn: it
-  holds whatever was parked, respawned or restarted in between. A later
-  ground brings its own guard and does not remove this one.
+  holds whatever was parked, respawned or restarted in between, and
+  whatever chose the engine. The orchestration service sends a stepped
+  run's turn only under the ground the receiving adapter declares, and to no
+  adapter that declares none. A later ground brings its own guard and does
+  not remove this one.
 - **No approval mode.** These engines take none. A rule in steps that
-  states `approvalMode` is refused when it is written. Its run starts with
-  no model options, exactly as a rule without steps that leaves approval to
-  its Agent (`connection-default`) starts on these engines today.
+  states `approvalMode` is refused when it is written (400
+  `automation_step_approval_mode_stated`, said before anything about its
+  engine). Its run starts with no model options.
 
 The proof that the two engines offer no tool: each turn is one call,
 `createStream({ model, messages, signal })`, from the adapter
@@ -545,7 +593,8 @@ turning the `automation-steps` preview off is `steps-preview-disabled`); a
 closed or superseded episode, or a Task that is done or canceled; a person
 taking over the chat (`person_takeover`); a Session that is no longer the
 conversation's current one (`step_session_ended`); an engine that no longer
-declares a ground (`step_engine_unsupported`); and stored steps that are
+declares a ground or is no longer the one the run started on
+(`step_engine_unsupported`); and stored steps that are
 not the rule's (`step_mandate_damaged`). A later answer is refused with
 409. An instructions or budget edit is still an amendment: the wait stands,
 and no notice turn is sent for an amendment adopted while a run waits.
@@ -565,7 +614,7 @@ may still differ through amendments.
 | `step_stop_chosen` | `completed` | A person chose a `stop` choice. | Nothing. |
 | `person_takeover` | `stopped` | A person sent their own turn into the chat. | Continue in the chat. |
 | `step_wait_ceiling` | `failed` | Seven days passed since the wait opened, answered or not. | Retry the episode in Settings if the work is still wanted. |
-| `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent does not run on an engine that may run steps, the engine could not be resolved here, or a tool list reached a text-only model call. | Move the rule to an Agent on an engine that answers in text only, or remove its steps. |
+| `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent cannot run steps (it is not on Station's own engine with a model from a provider a text-only adapter answers from), the engine could not be resolved here, the engine is no longer the one the run started on (its provider was edited, turned off or removed, or the Agent was given another), or a tool list reached a text-only model call. | Give the Agent a model from an Ollama or Amazon Bedrock provider and retry the episode, or remove the rule's steps. |
 | `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. | Start the work again; a step is never sent to another Session. |
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
 | `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. | Raise the rule's budget. |

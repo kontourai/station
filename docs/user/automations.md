@@ -277,13 +277,21 @@ With the **Automation steps** feature preview enabled (and **GitHub
 automation Tasks**), a GitHub rule can run in up to four steps and wait for
 your answer between them.
 
-Steps work today only on engines that answer in text and cannot act: the
-Ollama-compatible engine and Amazon Bedrock direct chat. A rule in steps can
-draft, summarise and ask you something. It cannot change files or run
-commands. Every other engine is refused: for an engine that can act,
-Station cannot yet show that a later step is allowed nothing the first step
-was not, after a wait that may last days. Those engines will be added one at
-a time.
+A rule in steps needs an Agent that runs on Station's own engine with a
+model from an Ollama or Amazon Bedrock provider (**Customize → Providers**).
+For that rule the Agent answers in text and cannot use tools: it can draft,
+summarise and ask you something, and it cannot change files or run commands.
+
+What reaches the model is the Agent's instructions and its model. Its tools,
+tool servers, skills, memory and access to the Project's files do not. The
+same Agent keeps all of them everywhere else: in a chat, on a schedule, and
+in a rule without steps.
+
+An Agent on any other engine (Claude Code, Codex and the rest), or one whose
+model comes from another kind of provider, cannot run a rule in steps yet.
+For an engine that can act, Station cannot yet show that a later step is
+allowed nothing the first step was not, after a wait that may last days.
+Those engines will be added one at a time.
 
 A step has its own instructions. Every step but the last also has a question
 and up to four choices; each choice either continues to the next step or
@@ -317,11 +325,14 @@ person. `station automation answer-step <run-id> <wait-id> <choice-id>`
 does the same; the run id, the question's wait id and the choice ids are
 `automation.steps` in the Task's API read.
 
-- The rule's Agent must run on one of the engines above. Station checks
-  when you save the rule, when a run starts and before each later step. A
-  rule on another engine is refused with the list of engines that work.
-- A rule in steps states no approval mode (`approvalMode`): its engine never
-  asks for approval. A rule that states one is refused when you save it.
+- Station checks the Agent when you save the rule, when a run starts and
+  before each later step. A rule whose Agent does not qualify is refused,
+  and the refusal says what a rule in steps needs.
+- A run stays on the provider it started on. If that provider is edited,
+  turned off or removed while the run waits, or the Agent is given another
+  provider, the next step is not sent and the run stops.
+- A rule in steps states no approval mode (`approvalMode`): its steps never
+  ask for approval. A rule that states one is refused when you save it.
 - All steps run in the same Task and chat, under the rule's one budget.
   Waiting for your answer does not use the time budget.
 - Only your answer starts the next step. The agent cannot answer for you.
@@ -347,7 +358,7 @@ say why:
 
 | Reason | What it means | What to do |
 | --- | --- | --- |
-| `step_engine_unsupported` | The rule's Agent does not run on an engine that can run steps, or Station could not tell which engine it runs on. | Choose an Agent on an engine that answers in text only, or remove the steps. |
+| `step_engine_unsupported` | The rule's Agent cannot run steps: it is not on Station's own engine with a model from an Ollama or Amazon Bedrock provider, Station could not tell, or the provider the run started on was edited, turned off or removed. | Give the Agent such a model and retry the episode, or remove the steps. |
 | `step_wait_ceiling` | Nobody answered within 7 days, or the next step could not start in that time. | Retry the episode if the work is still wanted. |
 | `step_session_ended` | The Task's chat moved to another Session or its Session ended. | Start the work again. |
 | `step_budget_exhausted` | The rule's turn, token or time budget was used up before the next step. | Raise the budget in the rule. |

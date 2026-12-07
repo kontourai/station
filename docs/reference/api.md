@@ -6953,11 +6953,13 @@ recorded `continue` does not promise the next step. The run ends instead,
 with the reason on its intent (`step_engine_unsupported`,
 `step_session_ended`, `step_mandate_damaged`, `step_budget_exhausted` or
 `step_wait_ceiling`), when the step cannot be sent to the same Session on an
-engine that may run steps. A rule with `steps` is written only for an Agent
-whose engine answers in text only and cannot act; any other is refused with
-400 `automation_step_engine_unsupported` and a sentence naming the engines
-that qualify, and a rule with `steps` that states `approvalMode` is refused
-with 400. A
+engine that may run steps, or that engine is no longer the one the run
+started on. A rule with `steps` is written only for an Agent that runs on
+Station's own engine with a model from a provider a text-only adapter
+answers from (Ollama, Amazon Bedrock); any other is refused with 400
+`automation_step_engine_unsupported` and a sentence saying what a rule in
+steps needs. A rule with `steps` that states `approvalMode` is refused with
+400 `automation_step_approval_mode_stated`, said first. A
 stepped run that was not started because too many are open reads
 `suppressed · step-wait-limit` in `GET /automations/deliveries` and
 `startFailure: step-wait-limit` on its episode. See

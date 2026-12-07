@@ -5,13 +5,17 @@
 ---
 
 An automation rule can run in steps and wait for a person between them
-(the `automation-steps` Feature Preview, off by default). Steps run only on
-engines that answer in text and cannot act (the Ollama-compatible engine and
-Amazon Bedrock direct chat): a stepped rule can draft, summarise and ask,
-and cannot change files or run commands. A rule whose Agent runs on any
-other engine is refused when it is written (400
-`automation_step_engine_unsupported`) and when a run starts
-(`step_engine_unsupported`), and a stepped rule states no `approvalMode`.
+(the `automation-steps` Feature Preview, off by default). A rule in steps
+needs an Agent that runs on Station's own engine with a model from an Ollama
+or Amazon Bedrock provider. Its run answers in text and cannot use tools: it
+can draft, summarise and ask, and cannot change files or run commands. The
+Agent's instructions and model reach the model; its tools, skills, memory
+and workspace access do not. A rule whose Agent does not qualify is refused
+when it is written (400 `automation_step_engine_unsupported`) and when a run
+starts (`step_engine_unsupported`). A run stays on the provider it started
+on (`AutomationActionIntent.stepEngine`, `AutomationStepEngine`): a provider
+edited, turned off or removed while it waits ends the run. A stepped rule
+states no `approvalMode` (400 `automation_step_approval_mode_stated`).
 
 A `dispatch-task` action gains optional `steps` (`AutomationStep`,
 `AutomationStepChoice`); `AutomationActionIntent.state` adds `waiting`, with
