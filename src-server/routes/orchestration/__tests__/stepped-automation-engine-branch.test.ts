@@ -30,7 +30,9 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { scheduledDedicatedStartPort } from '../../../runtime/routes/conversation-start-ports.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -39,6 +41,7 @@ import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import {
   continueExecutionTargetMessage,
+  delegateTask,
   executeExecutionTargetMessage,
   resolveTaskDispatchAgentStart,
 } from '../../../tools/station-control-delegation.js';
@@ -417,20 +420,17 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
       }),
     });
     const body = await readJson(response);
+    // The route's body names no such field, so it is dropped before the
+    // dispatcher sees it and the Task starts as any other.
+    expect(body.success).toBe(true);
     expect(world.text.startSession).not.toHaveBeenCalled();
-    if (body.success) {
-      expect(body.data.dispatch.provider).toBe(STATION_ENGINE);
-      expect(world.station.startSession).toHaveBeenCalledTimes(1);
-      const asked = world.station.getPrerequisites.mock.calls as unknown[][];
-      expect(asked[0]?.[0]).not.toHaveProperty('threadId');
-    } else {
-      // The route refuses the unknown field outright.
-      expect(response.status).toBe(400);
-      expect(world.station.startSession).not.toHaveBeenCalled();
-    }
+    expect(body.data.dispatch.provider).toBe(STATION_ENGINE);
+    expect(world.station.startSession).toHaveBeenCalledTimes(1);
+    const asked = world.station.getPrerequisites.mock.calls as unknown[][];
+    expect(asked[0]?.[0]).not.toHaveProperty('threadId');
   });
 
-  test('the branch is not taken for a chat or a scheduled job: a new conversation with the same Agent starts on Station’s own engine', async () => {
+  test('the branch is not taken for a chat: a new conversation with the same Agent starts on Station’s own engine', async () => {
     const world = compose();
     const handle = await executeExecutionTargetMessage(
       {
@@ -450,6 +450,61 @@ describe('where a stepped automation run’s engine is chosen (#5869)', () => {
     expect(world.station.startSession).toHaveBeenCalledTimes(1);
     expect(world.station.startSession.mock.calls[0]![0]).toMatchObject({
       threadId: handle.sessionId,
+      provider: STATION_ENGINE,
+    });
+  });
+
+  test('the branch is not taken for a scheduled job: its dedicated conversation starts the same Agent on Station’s own engine', async () => {
+    const world = compose();
+    // The port production composes for a schedule's first run.
+    const start = scheduledDedicatedStartPort({
+      execute: (input, context) =>
+        executeExecutionTargetMessage(
+          input,
+          world.service,
+          undefined,
+          undefined,
+          context,
+        ),
+      readAuthorityForExecution: () => authority(),
+    });
+    const started = await start({
+      conversationId: crypto.randomUUID(),
+      agent: 'writer',
+      workspace: { kind: 'project', projectSlug: 'project-alpha' },
+      message: 'Write the weekly notes',
+      title: 'Weekly notes',
+      clientTurnId: 'schedule-1',
+      actor: { userId: OWNER },
+    });
+    expect(world.text.startSession).not.toHaveBeenCalled();
+    expect(world.station.startSession).toHaveBeenCalledTimes(1);
+    expect(world.station.startSession.mock.calls[0]![0]).toMatchObject({
+      threadId: started.sessionId,
+      provider: STATION_ENGINE,
+    });
+  });
+
+  test('the branch is not taken for a delegated Session: a Session delegated to the same Agent starts on Station’s own engine', async () => {
+    const world = compose();
+    const handle = await delegateTask(
+      {
+        prompt: 'Check the notes',
+        delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(home),
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('writer'),
+          workspace: { kind: 'project', projectSlug: 'project-alpha' },
+        },
+        userId: OWNER,
+        readAuthority: authority(),
+      },
+      world.service,
+    );
+    expect(handle.taskId).toMatch(/\S/);
+    expect(world.text.startSession).not.toHaveBeenCalled();
+    expect(world.station.startSession).toHaveBeenCalledTimes(1);
+    expect(world.station.startSession.mock.calls[0]![0]).toMatchObject({
       provider: STATION_ENGINE,
     });
   });

@@ -336,6 +336,10 @@ does the same; the run id, the question's wait id and the choice ids are
   ask for approval. A rule that states one is refused when you save it.
 - All steps run in the same Task and chat, under the rule's one budget.
   Waiting for your answer does not use the time budget.
+- Write each step's instructions so they stand on their own. If Station
+  restarts while a run waits, the model is sent only the next step's
+  instructions, not what it wrote in the step before. The chat still shows
+  you the earlier steps.
 - Only your answer starts the next step. The agent cannot answer for you.
 - A run waits at one question for at most 7 days, counted from when the
   question appeared. If you answer **continue** while every automation slot

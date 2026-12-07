@@ -424,6 +424,7 @@ provider, and stays there. On that path:
 | The Task brief | Yes, in the first turn's text, as for every dispatched Task: the Task's title, goal, document, records and the Project's working configuration, written by Station. It names a tool (`get_task_brief`) that this path cannot call |
 | Workspace access | No. The Session records the Project's directory, and nothing can read or write it |
 | The Project's Task model and effort defaults | No. The run's model is the Agent's, from its saved provider |
+| What earlier steps said | Only while the adapter still holds the Session. These adapters keep a Session's messages in memory, so after Station restarts, or whenever the Session is started again, a later step's request holds the Agent's instructions and that step's prompt and nothing of the earlier steps. The Task's chat still shows them to a person |
 
 An Agent bound to any other engine, or whose model comes from another kind
 of provider, cannot run a rule in steps, and the refusal says what such a
