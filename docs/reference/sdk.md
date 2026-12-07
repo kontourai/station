@@ -2488,26 +2488,35 @@ each read at once and holds nothing between them.
   one `MilestonePage` (`{ milestones, cursor, more }`). Without `after` the
   page is empty and its `cursor` is where the record stands now. `more` says
   the read stopped at its limit (1-100, default 50) or at the most events one
-  read examines, so asking again at once may find more. Each read has a 30 s
-  deadline unless `options.timeoutMs` says otherwise.
+  read examines, so asking again at once may find more. The whole read, the
+  credential resolution and the body included, ends at 30 s with
+  `StationRequestTimeoutError` (or sooner when `options.signal` aborts, with
+  its reason) unless `options.timeoutMs` says otherwise; `progressTimeoutMs`
+  and every other option are ignored where they would lengthen it.
 - `followMilestones(apiBase, { projectSlug, after?, limit? }, { intervalMs, signal?, onRetry? })`
   is an async iterator over `listMilestones`. When a page comes back without
   `more` it waits `intervalMs` and asks again from the cursor it was given;
   after a page with `more` it asks again at once. `intervalMs` must be an
   integer from 1000 to 3,600,000, or the call throws a `RangeError`. Every read
-  has a 30 s deadline, also with a `signal`. It yields each page that carries
-  milestones, and returns when `signal` aborts.
+  has a 30 s deadline for the whole read, also with a `signal`. It yields each
+  page that carries milestones, and returns when `signal` aborts. Its options
+  are read once, when it is called.
 
-  It throws, and does not ask again, on: a read that exceeds its deadline
-  (`StationRequestTimeoutError`); a stale request scope
-  (`StationRequestAuthorityError`); any answer that says who may read (`401`,
-  `403`, and a `503` `authentication_unavailable`); any other `4xx` but `408`
-  and `429` (a Project not found, a cursor Station did not give); a `404` with
+  It waits `intervalMs` and asks again, telling `onRetry`, only on: a failure
+  to reach Station or a connection reset (the platform's `TypeError` from
+  `fetch`: `fetch failed`, `terminated` or a browser's `Failed to fetch`), and
+  `408`, `429` and `5xx` that are not an authority answer. **Everything else
+  ends it** with the error thrown: any other status; a `5xx` that says who may
+  read (a `503` `authentication_unavailable` ends it, other `5xx` pause and ask
+  again); any answer that says who may read (`401`, `403`); a read that
+  exceeds its deadline (`StationRequestTimeoutError`); a stale request scope
+  (`StationRequestAuthorityError`, also when raised while a `5xx` body is
+  read); a credential conflict (`StationCredentialConflictError`); a `404` with
   no code, which is a Station with no such route (the preview is off, it is
-  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); and a
-  successful answer that is not a page. It waits `intervalMs` and asks again,
-  telling `onRetry`, on: `408`, `429`, any `5xx`, and any failure to reach
-  Station (the network). Nothing is asked again without that pause.
+  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); a
+  successful answer that is not JSON or not a page; and a page with `more` that
+  returns the cursor it was asked from (`MilestoneFeedProtocolError`).
+  Nothing is asked again without the pause.
 
 There is no stream. Both parse each page with `parseMilestonePage` from
 `@kontourai/station-contracts/milestone-feed`: a field that contract does not

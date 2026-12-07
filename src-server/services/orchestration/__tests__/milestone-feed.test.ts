@@ -141,6 +141,22 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
       } as never);
   };
 
+  /** Events of one turn that are none of its end: what a long turn writes. */
+  const inTurn = (threadId: string, n: number, count: number) => {
+    const turnId = `${threadId}-turn-${n}`;
+    for (let k = 0; k < count; k += 1)
+      store.appendEvent({
+        eventId: `${turnId}:work:${tick}`,
+        threadId,
+        turnId,
+        provider: 'codex',
+        method: 'tool.started',
+        createdAt: at(),
+        toolCallId: `${turnId}:work:${tick}`,
+        toolName: 'Bash',
+      } as never);
+  };
+
   /** Everything the store was asked to examine, in order. */
   const scans: Array<{
     after: number;
@@ -148,8 +164,16 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
     last: number;
     head: number;
   }> = [];
+  /** Every earlier-end lookup the store was asked for: the rows it visited. */
+  const lookups: Array<{ globalSequence: number; visited: number }> = [];
   const scanning = new Proxy(store, {
     get(target, property) {
+      if (property === 'readMilestoneTurnEnd')
+        return (globalSequence: number, lookback: number) => {
+          const facts = target.readMilestoneTurnEnd(globalSequence, lookback);
+          lookups.push({ globalSequence, visited: facts.visited });
+          return facts;
+        };
       if (property === 'scanMilestoneEvents')
         return (after: number, examine: number) => {
           const scan = target.scanMilestoneEvents(after, examine);
@@ -197,10 +221,12 @@ function world(options: { examineMax?: number; dir?: string } = {}) {
     end,
     need,
     noise,
+    inTurn,
     reads,
     head,
     read,
     scans,
+    lookups,
   };
 }
 
@@ -524,6 +550,131 @@ describe('across a restart', () => {
   });
 });
 
+describe('the earlier-end lookup is bounded', () => {
+  test('a terminal event after 5,000 events of its own turn visits at most 200 index rows, and is the row', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    w.begin('s1', 1);
+    w.inTurn('s1', 1, 5_000);
+    const start = w.head();
+    w.end('s1', 1, 'completed');
+    w.lookups.length = 0;
+    const page = w.read(start)!;
+    expect(page.milestones.map((m) => m.kind)).toEqual(['turn.finished']);
+    expect(w.lookups.map((l) => l.visited)).toEqual([200]);
+  });
+
+  test('a Stop, then the engine’s late cancelled completion after 5,000 events, is one row, and the late one finds the abort at the first row it visits', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    w.begin('s1', 1);
+    w.inTurn('s1', 1, 5_000);
+    const start = w.head();
+    w.end('s1', 1, 'aborted');
+    const first = w.read(start)!;
+    expect(first.milestones.map((m) => m.kind)).toEqual(['turn.stopped']);
+    w.end('s1', 1, 'cancelled', 'late');
+    w.lookups.length = 0;
+    const second = w.read(first.cursor)!;
+    expect(second.milestones).toEqual([]);
+    expect(w.lookups.map((l) => l.visited)).toEqual([1]);
+    expect(w.read(start)!.milestones.map((m) => m.kind)).toEqual([
+      'turn.stopped',
+    ]);
+  });
+
+  test('the lookback stops at the first terminal event it meets, newest first', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    w.begin('s1', 1);
+    w.end('s1', 1, 'failed', 'first');
+    w.inTurn('s1', 1, 30);
+    const start = w.head();
+    w.end('s1', 1, 'completed', 'second');
+    w.lookups.length = 0;
+    expect(w.read(start)!.milestones).toEqual([]);
+    // 30 events of work, then the first end: 31 rows, not the whole turn.
+    expect(w.lookups.map((l) => l.visited)).toEqual([31]);
+  });
+
+  test('a retried engine error among the 200 is not an end and does not stop the look', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    w.begin('s1', 1);
+    w.end('s1', 1, 'retriable-failed', 'retry');
+    w.inTurn('s1', 1, 5);
+    const start = w.head();
+    w.end('s1', 1, 'completed', 'done');
+    w.lookups.length = 0;
+    expect(w.read(start)!.milestones.map((m) => m.kind)).toEqual([
+      'turn.finished',
+    ]);
+    // begin + retry + 5 work events, all visited.
+    expect(w.lookups.map((l) => l.visited)).toEqual([7]);
+  });
+
+  test('the limit: a second terminal event more than 200 of the turn’s own events after the first is a second row; one inside it is not', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.begin('s1', 1);
+    w.end('s1', 1, 'completed', 'first');
+    w.inTurn('s1', 1, 199);
+    w.end('s1', 1, 'completed', 'near');
+    w.begin('s1', 2);
+    w.end('s1', 2, 'completed', 'first');
+    w.inTurn('s1', 2, 200);
+    w.end('s1', 2, 'completed', 'far');
+    const page = w.read(start)!;
+    // Turn 1: its first end, and the second is within reach. Turn 2: the
+    // second is 201 rows after the first, out of reach.
+    expect(page.milestones).toHaveLength(3);
+  });
+
+  test('only an event that would become a row is looked up: a terminal event of someone else’s or another Project’s Session is not', () => {
+    const w = world();
+    w.session('mine', OPERATOR, 'p1');
+    w.session('theirs', OTHER, 'p1');
+    w.session('elsewhere', OPERATOR, 'p2');
+    w.session('detached', OPERATOR, undefined);
+    const start = w.head();
+    for (const id of ['theirs', 'elsewhere', 'detached'])
+      w.turn(id, 1, 'completed');
+    w.lookups.length = 0;
+    expect(w.read(start)!.milestones).toEqual([]);
+    expect(w.lookups).toEqual([]);
+    w.turn('mine', 1, 'completed');
+    expect(w.read(start)!.milestones).toHaveLength(1);
+    expect(w.lookups).toHaveLength(1);
+  });
+
+  test('a page makes at most `limit` lookups, however many terminal events the window holds', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    for (let n = 1; n <= 12; n += 1) w.turn('s1', n, 'completed');
+    w.lookups.length = 0;
+    const page = w.read(start, 3)!;
+    expect(page.milestones).toHaveLength(3);
+    expect(w.lookups).toHaveLength(3);
+  });
+
+  test('a Session attached from outside Station names a slug and no Project id, so it is not in the feed: no row, and the cursor moves past it', () => {
+    const w = world();
+    // The attachment record's Project is a slug: the reader's Project lookup
+    // for it finds no id.
+    w.session('attached', OPERATOR, undefined);
+    const start = w.head();
+    w.turn('attached', 1, 'completed');
+    w.need('attached');
+    const page = w.read(start)!;
+    expect(page.milestones).toEqual([]);
+    expect(page.more).toBe(false);
+    expect(page.cursor).not.toBe(start);
+    expect(w.read(page.cursor)).toMatchObject({ milestones: [], more: false });
+  });
+});
+
 describe('bounded work', () => {
   test('one read examines at most the bound after its cursor, however many unrelated events follow, and says there is more', () => {
     const w = world({ examineMax: 25 });
@@ -619,9 +770,12 @@ describe('bounded work', () => {
       expect(plan).not.toMatch(/SCAN orchestration_events(?! USING)/u);
       plans.push(plan);
     }
-    // The earlier-end lookup is a search by Session and turn, not a scan.
-    expect(plans.join(String.fromCharCode(10))).toMatch(
-      /SEARCH e USING (COVERING )?INDEX idx_events_thread_turn_sequence \(thread_id=\? AND turn_id=\? AND sequence<\?\)/u,
+    // The earlier-end lookback is a search by Session and turn, walked in
+    // the index's own order (no sort, so its `LIMIT` stops the walk).
+    const all = plans.join(String.fromCharCode(10));
+    expect(all).toMatch(
+      /SEARCH orchestration_events USING (COVERING )?INDEX idx_events_thread_turn_sequence \(thread_id=\? AND turn_id=\? AND sequence<\?\)/u,
     );
+    expect(all).not.toMatch(/TEMP B-TREE/u);
   });
 });

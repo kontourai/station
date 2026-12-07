@@ -2690,6 +2690,102 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(kindsOf(again)).toEqual(['turn.stopped']);
     });
 
+    test('a terminal event after 5,000 events of its own turn is one row, the lookup visits at most 200 rows, and a Stop followed by a late cancelled completion is still one row', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, store, at } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      const work = (turnId: string, count: number) => {
+        for (let n = 0; n < count; n += 1)
+          store.appendEvent({
+            eventId: `${turnId}:work:${n}`,
+            threadId: 'a-peer',
+            turnId,
+            provider: 'codex',
+            method: 'tool.started',
+            createdAt: at(),
+            toolCallId: `${turnId}:work:${n}`,
+            toolName: 'Bash',
+          } as never);
+      };
+      work('a-peer-long', 5_000);
+      store.appendEvent({
+        eventId: 'a-peer-long:done',
+        threadId: 'a-peer',
+        turnId: 'a-peer-long',
+        provider: 'codex',
+        method: 'turn.completed',
+        createdAt: at(),
+        finishReason: 'stop',
+      } as never);
+      work('a-peer-stopped', 5_000);
+      store.appendEvent({
+        eventId: 'a-peer-stopped:abort',
+        threadId: 'a-peer',
+        turnId: 'a-peer-stopped',
+        provider: 'codex',
+        method: 'turn.aborted',
+        createdAt: at(),
+        reason: 'user-stop',
+      } as never);
+      store.appendEvent({
+        eventId: 'a-peer-stopped:late',
+        threadId: 'a-peer',
+        turnId: 'a-peer-stopped',
+        provider: 'codex',
+        method: 'turn.completed',
+        createdAt: at(),
+        finishReason: 'cancelled',
+      } as never);
+      const lookup = vi.spyOn(store, 'readMilestoneTurnEnd');
+      let cursor = start.body.data.cursor as string;
+      const kinds: string[] = [];
+      for (let pages = 0; pages < 10; pages += 1) {
+        const page = await personRequest(`${FEED}/project-1?after=${cursor}`);
+        expect(page.status).toBe(200);
+        kinds.push(...kindsOf(page));
+        cursor = page.body.data.cursor;
+        if (!page.body.data.more) break;
+      }
+      // One row for each turn.
+      expect(kinds).toEqual(['turn.finished', 'turn.stopped']);
+      // Three terminal events were looked up (the finish, the stop, the late
+      // completion); the first two walked their 200 and no further, the late
+      // one found the stop at once.
+      const visited = lookup.mock.results.map(
+        (result) => (result.value as { visited: number }).visited,
+      );
+      expect(visited).toEqual([200, 200, 1]);
+    });
+
+    test('a Session attached from outside Station names a slug and no Project id: it is no row, and the cursor moves past it', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, store, at, appendTurn } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      // What the attachment importer records: the Project's slug, no id.
+      store.appendEvent({
+        eventId: 'a-attached:start',
+        threadId: 'a-attached',
+        sessionId: 'a-attached',
+        provider: 'codex',
+        method: 'session.started',
+        createdAt: at(),
+        metadata: { userId: A, projectSlug: 'project-1' },
+      } as never);
+      appendTurn('a-attached', 1, { end: 'completed' });
+      const page = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(page.status).toBe(200);
+      expect(page.body.data.milestones).toEqual([]);
+      expect(page.body.data.more).toBe(false);
+      expect(page.body.data.cursor).not.toBe(start.body.data.cursor);
+      expect(
+        String(page.body.data.cursor).endsWith(
+          `-${store.headGlobalSequence()}`,
+        ),
+      ).toBe(true);
+    });
+
     test('one request over more than 2,000 unrelated events examines 2,000, says there is more, and the pages after it reach the head with the milestone once', async () => {
       const world = await setup({ closeRooms: true });
       const { personRequest, appendTurn, store, at } = world;

@@ -9,7 +9,8 @@
  * continue from. With `--follow` it asks again after `--interval` seconds,
  * printing each milestone as it is found, until Ctrl-C (exit 130) or until
  * a read ends it: Station refuses (the credential no longer reads, the
- * Project is not found), a read times out, or this Station has no such route
+ * Project is not found), a read times out, a page says more and does not move
+ * on, or this Station has no such route
  * (the preview is off, it is hosted, or it is older). Each of those is one
  * short line and a non-zero exit. Station holds nothing between the reads.
  *

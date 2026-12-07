@@ -57,8 +57,26 @@ interface MilestoneFeedRouteDeps {
   /** What the read looks at; see `MilestoneFeedReads`. */
   reads: Pick<
     MilestoneFeedReads,
-    'eventStore' | 'sessionOwnerId' | 'projectIdOf' | 'examineMax'
+    | 'eventStore'
+    | 'sessionOwnerId'
+    | 'projectIdOf'
+    | 'examineMax'
+    | 'lookbackMax'
   >;
+}
+
+/**
+ * Whether this Station mounts the feed at all: only a personal host does. The
+ * one decision, called by the runtime composition and by the tests; what the
+ * composition knows of its host is passed in. A host with a hosted tenant
+ * registry, or one that requires hosted tenant execution (the environment
+ * form, with or without a registry loaded), is hosted.
+ */
+export function servesMilestoneFeed(host: {
+  hostedTenantRegistry: unknown;
+  hostedTenantExecutionRequired: boolean;
+}): boolean {
+  return !host.hostedTenantRegistry && !host.hostedTenantExecutionRequired;
 }
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;

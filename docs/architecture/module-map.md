@@ -2146,7 +2146,13 @@ Stop writes `turn.aborted` at once and the engine may later write
 `turn.completed` with `finishReason: cancelled`; the digest selects the last
 terminal event, which changes after a reader has been given a row, so the feed
 takes the first, which cannot. Whether a terminal event has an earlier one is
-one indexed lookup (`readMilestoneTurnEnd`, `idx_events_thread_turn_sequence`).
+looked for among the 200 events of the same Session and turn that immediately
+precede it, newest first, stopping at the first terminal one
+(`readMilestoneTurnEnd`, through the existing `idx_events_thread_turn_sequence`;
+no new index). **Limit:** a turn that records a second terminal event more than
+200 of its own events after its first would produce a second row. Station does
+not write turns that way. Only an event that would become a row (the operator's
+Session, in the Project) is looked up, never one skipped for owner or Project.
 
 **Cursor and bounded work.** A cursor is the event record's own position
 (`global_sequence`), tagged with the record's identity; one that this record
@@ -2157,14 +2163,22 @@ the bound, then a range seek bounded by the last event it saw, with the
 store's high-water mark read in the same read transaction). A window that is
 not full reached the end of the record, so the cursor moves to the high-water
 mark and `more` is false, even when the tail it passed was deleted. `more` is
-true while the record has events past the returned cursor. Worst case, a read
-does five statements for the cursor check and the window (the record's
-identity and head for the cursor, then the head again inside the window's read
-transaction, the window and the rows), one read of the Project's own record,
-one owner lookup and up to two Project lookups per distinct Session with a
-candidate event in the window, and one lookup per turn's end: at most
-6 + 3 x 2,000 + 2,000 = 8,006 point reads, and a handful in practice. No
-lineage is read, whatever the Session's history.
+true while the record has events past the returned cursor. Worst case, in
+rows visited: 6 for the cursor and the Project's own record (the record's
+identity and head, the head again inside the window's read transaction), 2,000
+index entries for the window and 2,000 rows for its candidates, an owner lookup
+and up to two Project lookups for each distinct Session with a candidate in the
+window (3 x 2,000 at the extreme of 2,000 Sessions), and for each row the page
+returns, at most `limit` (100) of them, one read of the event and a lookback of
+at most 200 index rows (100 x 201): at most
+6 + 2,000 + 2,000 + 6,000 + 20,100 = 30,106 rows, and a few hundred in
+practice. No lineage is read, whatever the Session's history.
+
+**Whose Sessions.** A Session is in a Project only when its own start record
+names the Project's id. A Session attached from outside Station records the
+Project's slug and no id, so it is not in the feed yet: it produces no row, and
+the cursor moves past it. Matching on the slug is not done, because a slug can
+be reused.
 
 **Archived events.** The read covers the events in the live table.
 `ConversationRetention` (behind the `conversation-retention` Feature Preview)
@@ -2187,15 +2201,19 @@ Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
 every response the handler produces is `no-store`. Nothing the route decides
 outlives the request, so a revoked device, a turned-off preview or a lost
 standing ends a follower at its next read. A hosted Station does not mount the
-route; with the preview off the handler passes the request on and Station
+route (one function, `servesMilestoneFeed`, decides it for the runtime
+composition and for the tests, from the host's tenant registry and whether
+hosted tenant execution is required); with the preview off the handler passes the request on and Station
 answers as for any unknown path under the prefix.
 
 Evidence: the
 [read tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
 write real events to a real `EventStore` and pin the kinds, who and which
 Project, one row per turn, the cursor, the limit, the examined-events bound
-(also past 2,000 unrelated events), a deleted tail, an archived range, a
-restart and the query plans; the
+(also past 2,000 unrelated events), the lookback bound (rows visited by a
+terminal event after 5,000 events of its own turn, through the real GET), an
+attached Session, a deleted tail, an archived range, a restart and the query
+plans; the
 [route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
 drive admission (with the real principal resolver and the real standing
 check), the headers of the handler's responses, the preview-off answer
@@ -2209,8 +2227,10 @@ executed receipt against a real engine.
 
 Not built: holding a request open until something happens, pull request
 feedback, scheduled runs, readers other than the operator, naming a
-conversation on a row, reading archived Sessions, a Station Control tool for
-agents in Station, a stream, and hosted Stations.
+conversation on a row, reading archived Sessions, Sessions attached from
+outside Station, a second terminal event of a turn more than 200 of its own
+events after the first, a Station Control tool for agents in Station, a stream,
+and hosted Stations.
 
 ## CoordinatorWakeDelivery
 

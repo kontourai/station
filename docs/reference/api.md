@@ -7559,8 +7559,18 @@ One request examines at most 2,000 events after its cursor, through the index
 on the record's own position (`idx_events_global_sequence`, a range seek), so
 no request scans the whole record. Besides that window it reads, for each
 Session of the operator in the window, the Session's owner and Project, and for
-each turn's end one more indexed lookup (its facts, and whether an earlier
-terminal event of the turn exists). When the window reaches the end of the
+each row the page returns (at most `limit`) one read of the event and a look
+at the at most 200 events of the same Session and turn that immediately
+precede it, newest first, stopping at the first terminal one, to see whether
+the turn already ended. A terminal event of a Session that is not the
+operator's or not in the Project is never looked up. In rows visited a request
+is at most 30,106, and a few hundred in practice. **Limits:** a turn that
+records a second terminal event more than 200 of its own events after its
+first would produce a second row (Station does not write turns that way), and
+a Session attached from outside Station is not in the feed yet: a Session is in
+a Project only when its own start record names the Project's id, and an
+attached Session's start record names the slug and no id, so it produces no
+row and the cursor moves past it. When the window reaches the end of the
 record, the page's `cursor` is the record's high-water mark read in the same
 snapshot, and `more` is `false`: positions that no longer hold events (a
 deleted Session's tail) are passed, so a follower pauses instead of asking

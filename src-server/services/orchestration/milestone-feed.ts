@@ -25,8 +25,13 @@
  * the same turn. The digest selects the last terminal event
  * (`readTurnDigestFacts`), which can change after a reader has been given a
  * row; the first cannot, so a turn is one row however the writes fall across
- * a reader's requests. Whether a terminal event has an earlier one is one
- * indexed lookup (`readMilestoneTurnEnd`).
+ * a reader's requests. Whether a terminal event has an earlier one is looked
+ * for among the `MILESTONE_LOOKBACK_MAX` (200) events of the same Session and
+ * turn that immediately precede it, newest first, stopping at the first
+ * terminal one (`readMilestoneTurnEnd`, through the existing
+ * `(thread_id, turn_id, sequence)` index). **Limit:** a turn that records a
+ * second terminal event more than 200 of its own events after the first would
+ * produce a second row; Station does not write turns that way.
  *
  * **A row names a Session and a time**, never a conversation: reading the
  * conversation's lineage is unbounded work and is not this read's to do.
@@ -40,7 +45,19 @@
  * of milliseconds, and a follower that fell behind catches up in a few more
  * reads, each answered at once. Past the window the read does, for each
  * Session of the operator that has a candidate event in it, the owner and
- * Project lookups, and for each turn's end one more indexed lookup.
+ * Project lookups, and for each event that would become a row (owner and
+ * Project already matched) a lookback of at most 200 index rows. A page holds
+ * at most `limit` (at most 100) rows, so one request visits at most 6 (the
+ * cursor, the Project, the head) + 2,000 (the window's count) + 2,000 (its
+ * candidate rows) + 3 x 2,000 (an owner and up to two Project reads for each
+ * distinct Session with a candidate, at the extreme of 2,000 Sessions) +
+ * 100 x 201 (a row read and its lookback) = 30,106 rows, and a few hundred in
+ * practice.
+ *
+ * **A Session is in a Project** only when its own start record names the
+ * Project's id. A Session attached from outside Station records a slug and no
+ * id, so it is not in the feed yet: it produces no row, and the cursor moves
+ * past it.
  *
  * **Cursor.** The store's position of the last event examined, with a tag of
  * the store's identity so a position from another store, or one from before a
@@ -71,6 +88,12 @@ import { digestTurnOutcome } from './session-digest.js';
 /** The most events one read examines past its cursor. */
 export const MILESTONE_EXAMINE_MAX = 2_000;
 
+/**
+ * The most events of a turn's own, immediately before a terminal event, that
+ * are looked at to see whether the turn already ended.
+ */
+export const MILESTONE_LOOKBACK_MAX = 200;
+
 const DIGEST_KIND = {
   completed: 'turn.finished',
   interrupted: 'turn.stopped',
@@ -94,6 +117,8 @@ export interface MilestoneFeedReads {
   operatorId: string;
   /** Overrides {@link MILESTONE_EXAMINE_MAX}, for a test of the bound. */
   examineMax?: number;
+  /** Overrides {@link MILESTONE_LOOKBACK_MAX}, for a test of the bound. */
+  lookbackMax?: number;
 }
 
 /** The tag a cursor carries for this store: not the identity itself. */
@@ -200,7 +225,10 @@ function kindOf(
 ): MilestoneKind | undefined {
   if (event.method === 'request.opened') return 'person.needed';
   if (!event.turnId) return undefined;
-  const facts = reads.eventStore.readMilestoneTurnEnd(event.globalSequence);
+  const facts = reads.eventStore.readMilestoneTurnEnd(
+    event.globalSequence,
+    reads.lookbackMax ?? MILESTONE_LOOKBACK_MAX,
+  );
   if (
     facts.earlierEnd ||
     !canonicalTerminalOutcome({

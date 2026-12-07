@@ -11,17 +11,23 @@
  * (`runtime-routes-station-control-project-activity.test.ts`) proves the same
  * leaf mounted, with real Session records and the real auth boundary.
  */
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { MILESTONE_READ_DEADLINE_MS } from '@kontourai/station-contracts/milestone-feed';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import {
   followMilestones,
   listMilestones,
+  MilestoneFeedProtocolError,
   MilestoneFeedUnsupportedError,
+  StationCredentialConflictError,
   StationRequestAuthorityError,
   StationRequestTimeoutError,
+  setClientCredentialResolver,
 } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -36,7 +42,10 @@ import { bindStationControlRequestAuthority } from '../../../security/station-co
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { stationControlCallerPrincipal } from '../../../tools/station-control-shared.js';
-import { createMilestoneFeedPersonRoutes } from '../milestone-feed.js';
+import {
+  createMilestoneFeedPersonRoutes,
+  servesMilestoneFeed,
+} from '../milestone-feed.js';
 import { createOperatorStanding } from '../milestone-feed-authority.js';
 
 const OPERATOR = LOCAL_OPERATOR_PRINCIPAL_ID;
@@ -70,7 +79,14 @@ afterEach(async () => {
       .toBe('closed');
 });
 
-function harness(options: { hosted?: boolean } = {}) {
+/** What the runtime composition knows of its host, as it passes it on. */
+type Host = Parameters<typeof servesMilestoneFeed>[0];
+const PERSONAL_HOST: Host = {
+  hostedTenantRegistry: undefined,
+  hostedTenantExecutionRequired: false,
+};
+
+function harness(options: { host?: Host } = {}) {
   const store = new EventStore(
     join(makeTempDir('milestone-route-'), 'orchestration.sqlite'),
   );
@@ -214,8 +230,8 @@ function harness(options: { hosted?: boolean } = {}) {
     await next();
   });
   const standing = createOperatorStanding(security);
-  // A hosted Station does not mount the route at all.
-  if (!options.hosted)
+  // Mounted by the decision the runtime composition makes (the same function).
+  if (servesMilestoneFeed(options.host ?? PERSONAL_HOST))
     root.route(
       FEED,
       createMilestoneFeedPersonRoutes({
@@ -461,20 +477,65 @@ describe('with the preview off, or on a hosted Station, the route does not exist
     expect((await h.get(`${FEED}/alpha`)).status).toBe(200);
   });
 
-  test('a hosted Station does not mount the route: every path under the prefix is an unknown path', async () => {
-    const h = harness({ hosted: true });
-    const answers = [];
-    for (const path of [`${FEED}/alpha`, ...unknownPaths])
-      answers.push(await h.get(path));
-    for (const answer of answers)
-      expect([answer.status, answer.text, answer.headers]).toEqual([
-        answers[1]!.status,
-        answers[1]!.text,
-        answers[1]!.headers,
-      ]);
-    expect(answers[0]!.status).toBe(404);
-    expect(h.world.asked).toEqual({ project: 0, principal: 0 });
+  test('the decision to mount is one function: a personal host mounts the route, a host with a tenant registry or one that requires hosted tenant execution does not, however the other is set', () => {
+    const registry = { tenants: [] };
+    expect(
+      servesMilestoneFeed({
+        hostedTenantRegistry: undefined,
+        hostedTenantExecutionRequired: false,
+      }),
+    ).toBe(true);
+    for (const host of [
+      { hostedTenantRegistry: registry, hostedTenantExecutionRequired: false },
+      { hostedTenantRegistry: undefined, hostedTenantExecutionRequired: true },
+      { hostedTenantRegistry: registry, hostedTenantExecutionRequired: true },
+    ])
+      expect([host, servesMilestoneFeed(host)]).toEqual([host, false]);
   });
+
+  test('the runtime composition mounts the feed behind that same function, and nothing else decides it', () => {
+    const source = readFileSync(
+      join(
+        fileURLToPath(new URL('.', import.meta.url)),
+        '../../../runtime/routes/runtime-routes.ts',
+      ),
+      'utf8',
+    );
+    expect(source).toMatch(
+      /if \(\s*servesMilestoneFeed\(\{\s*hostedTenantRegistry,\s*hostedTenantExecutionRequired: isHostedTenantExecutionRequired\(\),?\s*\}\),?\s*\)\s*context\.app\.route\(\s*'\/api\/orchestration\/milestones',/u,
+    );
+    expect(source.match(/createMilestoneFeedPersonRoutes\(/gu)).toHaveLength(1);
+  });
+
+  test.each<[string, Host]>([
+    [
+      'a tenant registry is loaded',
+      {
+        hostedTenantRegistry: { tenants: [] },
+        hostedTenantExecutionRequired: false,
+      },
+    ],
+    [
+      'hosted tenant execution is required by the environment',
+      { hostedTenantRegistry: undefined, hostedTenantExecutionRequired: true },
+    ],
+  ])(
+    'on a host where %s, every path under the prefix is an unknown path',
+    async (_name, host) => {
+      const h = harness({ host });
+      const answers = [];
+      for (const path of [`${FEED}/alpha`, ...unknownPaths])
+        answers.push(await h.get(path));
+      for (const answer of answers)
+        expect([answer.status, answer.text, answer.headers]).toEqual([
+          answers[1]!.status,
+          answers[1]!.text,
+          answers[1]!.headers,
+        ]);
+      expect(answers[0]!.status).toBe(404);
+      expect(h.world.asked).toEqual({ project: 0, principal: 0 });
+    },
+  );
 });
 
 describe('the SDK over the real route', () => {
@@ -575,13 +636,19 @@ describe('followMilestones, against a Station that answers by script', () => {
     for (const close of closers.splice(0)) await close();
   });
   async function scripted(
-    answer: (n: number) => { status: number; body: unknown } | 'never-answer',
+    answer: (
+      n: number,
+      after: string | undefined,
+    ) => { status: number; body: unknown } | 'never-answer',
   ) {
     const times: number[] = [];
+    /** Each request's cursor, with the time it arrived. */
+    const requests: Array<{ at: number; after: string | undefined }> = [];
     const root = new Hono();
     root.get(`${FEED}/:slug`, async (c) => {
       times.push(Date.now());
-      const reply = answer(times.length);
+      requests.push({ at: Date.now(), after: c.req.query('after') });
+      const reply = answer(times.length, c.req.query('after'));
       // A Station that takes the connection and never answers.
       if (reply === 'never-answer') return await new Promise<never>(() => {});
       const { status, body } = reply;
@@ -606,12 +673,24 @@ describe('followMilestones, against a Station that answers by script', () => {
           server.close(() => resolve());
         }),
     );
-    return { origin: `http://127.0.0.1:${await listening}`, times };
+    return { origin: `http://127.0.0.1:${await listening}`, times, requests };
   }
-  const page = (more: boolean, milestones: unknown[] = []) => ({
+  /** The nth page: its cursor is the nth position, so every page moves on. */
+  const page = (n: number, more: boolean, milestones: unknown[] = []) => ({
     status: 200,
-    body: { success: true, data: { milestones, cursor: 'c', more } },
+    body: { success: true, data: { milestones, cursor: `c${n}`, more } },
   });
+  /** No two requests carry the same cursor without the interval between them. */
+  const expectPaced = (
+    requests: Array<{ at: number; after: string | undefined }>,
+    intervalMs = 1000,
+  ) => {
+    for (let n = 1; n < requests.length; n += 1)
+      if (requests[n]!.after === requests[n - 1]!.after)
+        expect(requests[n]!.at - requests[n - 1]!.at).toBeGreaterThanOrEqual(
+          intervalMs - 50,
+        );
+  };
   const row = {
     kind: 'turn.finished',
     sessionId: 's',
@@ -644,8 +723,12 @@ describe('followMilestones, against a Station that answers by script', () => {
   );
 
   test('a page without more is followed by a wait of the interval; a page with more, by a read at once', async () => {
-    const { origin, times } = await scripted((n) =>
-      n === 1 ? page(true, [row]) : n === 2 ? page(false, [row]) : page(false),
+    const { origin, times, requests } = await scripted((n) =>
+      n === 1
+        ? page(n, true, [row])
+        : n === 2
+          ? page(n, false, [row])
+          : page(n, false),
     );
     const controller = new AbortController();
     const following = followMilestones(
@@ -663,6 +746,9 @@ describe('followMilestones, against a Station that answers by script', () => {
     controller.abort();
     expect(await third).toEqual({ done: true, value: undefined });
     expect(times).toHaveLength(3);
+    // Every page moved on, and no cursor was asked twice without a pause.
+    expect(requests.map((r) => r.after)).toEqual([undefined, 'c1', 'c2']);
+    expectPaced(requests);
   });
 
   test.each([
@@ -673,22 +759,38 @@ describe('followMilestones, against a Station that answers by script', () => {
     [404, { success: false, code: 'project_not_found', error: 'No' }],
     [403, { success: false, code: 'station_control_route_unmapped' }],
     [200, { success: true, data: { not: 'a page' } }],
+    [200, 'this is not JSON'],
     [400, { success: false, code: 'invalid_cursor', error: 'No' }],
+    [409, { success: false, error: 'conflict' }],
+    [418, { success: false, error: 'teapot' }],
+    // An authority answer ends the follower on a 5xx too, with or without
+    // the envelope's wrapper.
+    [500, { error: { code: 'insufficient_scope' } }],
+    [502, { success: false, code: 'authority_changed', error: 'No' }],
   ])(
     'it ends with the refusal, and never asks again, on %s %j',
     async (status, body) => {
       const { origin, times } = await scripted((n) =>
-        n === 1 ? page(true, [row]) : { status, body },
+        n === 1 ? page(n, true, [row]) : { status, body },
       );
+      // A follower that wrongly asks again must not outlive the test.
+      const controller = new AbortController();
       const following = followMilestones(
         origin,
         { projectSlug: 'a' },
-        { intervalMs: 1000 },
+        { intervalMs: 1000, signal: controller.signal },
       );
-      expect((await following.next()).value?.milestones).toHaveLength(1);
-      await expect(following.next()).rejects.toThrow();
-      expect(await following.next()).toEqual({ done: true, value: undefined });
-      expect(times).toHaveLength(2);
+      try {
+        expect((await following.next()).value?.milestones).toHaveLength(1);
+        await expect(following.next()).rejects.toThrow();
+        expect(await following.next()).toEqual({
+          done: true,
+          value: undefined,
+        });
+        expect(times).toHaveLength(2);
+      } finally {
+        controller.abort();
+      }
     },
   );
 
@@ -742,7 +844,7 @@ describe('followMilestones, against a Station that answers by script', () => {
       deadlines.push(ms);
       return timeout(ms);
     });
-    const { origin } = await scripted(() => page(false));
+    const { origin } = await scripted((n) => page(n, false));
     for (const readTimeoutMs of [undefined, 5_000]) {
       deadlines.length = 0;
       const controller = new AbortController();
@@ -764,7 +866,7 @@ describe('followMilestones, against a Station that answers by script', () => {
   });
 
   test('a stale request scope ends the follower', async () => {
-    const { origin, times } = await scripted(() => page(false));
+    const { origin, times } = await scripted((n) => page(n, false));
     const controller = new AbortController();
     const following = followMilestones(
       origin,
@@ -786,6 +888,263 @@ describe('followMilestones, against a Station that answers by script', () => {
     }
   });
 
+  describe('the whole read is bounded, and only what is listed is asked again', () => {
+    const resolvers = () => setClientCredentialResolver(undefined);
+    afterEach(resolvers);
+
+    test('a credential resolver that never settles ends the read at the deadline, the caller’s signal ends it sooner, and the follower ends or returns', async () => {
+      setClientCredentialResolver(() => new Promise<never>(() => {}));
+      const { origin, times } = await scripted((n) => page(n, false));
+      const guard = AbortSignal.timeout(10_000);
+      const began = Date.now();
+      await expect(
+        listMilestones(
+          origin,
+          { projectSlug: 'a' },
+          { timeoutMs: 1000, signal: guard },
+        ),
+      ).rejects.toBeInstanceOf(StationRequestTimeoutError);
+      expect(Date.now() - began).toBeLessThan(5000);
+      // The follower ends with the same error, also with its own signal.
+      const controller = new AbortController();
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000, readTimeoutMs: 1000, signal: controller.signal },
+      );
+      try {
+        await expect(following.next()).rejects.toBeInstanceOf(
+          StationRequestTimeoutError,
+        );
+      } finally {
+        controller.abort();
+      }
+      // A caller who stops it ends the read at once, deadline or not.
+      const stopper = new AbortController();
+      const stopped = listMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { signal: stopper.signal },
+      ).catch((error: unknown) => error);
+      setTimeout(() => stopper.abort(new Error('caller stopped')), 100);
+      expect(((await stopped) as Error).message).toBe('caller stopped');
+      const again = new AbortController();
+      const waiting = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000, signal: again.signal },
+      ).next();
+      setTimeout(() => again.abort(), 100);
+      expect(await waiting).toEqual({ done: true, value: undefined });
+      expect(times).toHaveLength(0);
+    });
+
+    test('no other option lengthens the deadline: a progress timeout does not outrank it', async () => {
+      const { origin } = await scripted(() => 'never-answer');
+      const began = Date.now();
+      await expect(
+        listMilestones(
+          origin,
+          { projectSlug: 'a' },
+          {
+            timeoutMs: 1000,
+            progressTimeoutMs: 600_000,
+            signal: AbortSignal.timeout(8_000),
+          },
+        ),
+      ).rejects.toBeInstanceOf(StationRequestTimeoutError);
+      expect(Date.now() - began).toBeLessThan(5000);
+    });
+
+    test('a credential conflict ends the follower: it is nothing asking again would change', async () => {
+      const { origin, times } = await scripted((n) => page(n, false));
+      setClientCredentialResolver(() => ({
+        origin,
+        credential: 'resolver-credential',
+      }));
+      const retries: unknown[] = [];
+      const controller = new AbortController();
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        {
+          intervalMs: 1000,
+          signal: controller.signal,
+          headers: { Authorization: 'Bearer another' },
+          onRetry: (error) => {
+            retries.push(error);
+            controller.abort();
+          },
+        },
+      );
+      try {
+        await expect(following.next()).rejects.toBeInstanceOf(
+          StationCredentialConflictError,
+        );
+        expect([retries, times]).toEqual([[], []]);
+      } finally {
+        controller.abort();
+      }
+    });
+
+    test('a scope error raised while a 5xx body is read ends the follower as itself: it is not recast as an HTTP error and asked again', async () => {
+      let current = true;
+      const server = createServer((_request, response) => {
+        // Headers and the start of a refusal's body, then the Station the
+        // request was scoped to is no longer the current one.
+        response.writeHead(500, { 'content-type': 'application/json' });
+        response.write('{"success":false,');
+        setTimeout(() => {
+          current = false;
+          response.end('"error":"oops"}');
+        }, 150);
+      });
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      closers.push(
+        () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
+      );
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      setClientCredentialResolver(() => ({
+        origin,
+        credential: 'resolver-credential',
+        requestAuthority: {
+          apiBase: origin,
+          authorityKey: 'k',
+          isCurrent: () => current,
+        },
+      }));
+      const retries: unknown[] = [];
+      const controller = new AbortController();
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        {
+          intervalMs: 1000,
+          signal: controller.signal,
+          requestScope: { apiBase: origin, authorityKey: 'k' },
+          onRetry: (error) => {
+            retries.push(error);
+            controller.abort();
+          },
+        },
+      );
+      try {
+        await expect(following.next()).rejects.toBeInstanceOf(
+          StationRequestAuthorityError,
+        );
+        expect(retries).toEqual([]);
+      } finally {
+        controller.abort();
+      }
+    });
+
+    test('a connection reset while the body is read is a transport failure and is asked again; a body that is not JSON is not', async () => {
+      const received: number[] = [];
+      const server = createServer((request, response) => {
+        received.push(Date.now());
+        if (received.length === 1) {
+          // Promise 200 bytes, send a few and drop the connection.
+          response.writeHead(200, {
+            'content-type': 'application/json',
+            'content-length': '200',
+          });
+          response.write('{"success":tr');
+          setTimeout(() => request.socket.destroy(), 20);
+          return;
+        }
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({
+            success: true,
+            data: { milestones: [row], cursor: 'c2', more: true },
+          }),
+        );
+      });
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      closers.push(
+        () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
+      );
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const retries: unknown[] = [];
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000, onRetry: (error) => retries.push(error) },
+      );
+      expect((await following.next()).value?.milestones).toHaveLength(1);
+      expect(retries).toHaveLength(1);
+      expect(retries[0]).toBeInstanceOf(TypeError);
+      expect(received[1]! - received[0]!).toBeGreaterThanOrEqual(950);
+      await following.return(undefined);
+    });
+
+    test('a page that says more and returns the cursor it was asked from ends the follower with a plain line, without a second read at once', async () => {
+      const { origin, requests } = await scripted((n, after) =>
+        n === 1
+          ? page(n, true, [row])
+          : {
+              status: 200,
+              body: {
+                success: true,
+                data: { milestones: [], cursor: after, more: true },
+              },
+            },
+      );
+      const controller = new AbortController();
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000, signal: controller.signal },
+      );
+      try {
+        expect((await following.next()).value?.milestones).toHaveLength(1);
+        const ended = await following.next().catch((error: unknown) => error);
+        expect(ended).toBeInstanceOf(MilestoneFeedProtocolError);
+        expect((ended as Error).message).not.toContain(String.fromCharCode(10));
+        expect(await following.next()).toEqual({
+          done: true,
+          value: undefined,
+        });
+        // The first read, and the one that echoed: nothing after.
+        expect(requests.map((r) => r.after)).toEqual([undefined, 'c1']);
+      } finally {
+        controller.abort();
+      }
+    });
+
+    test('the options are read once, when the follower is called: a later change to the caller’s object has no effect', async () => {
+      const { origin, requests } = await scripted((n) => page(n, false));
+      const options = { intervalMs: 1000 } as {
+        intervalMs: number;
+        signal?: AbortSignal;
+      };
+      const controller = new AbortController();
+      options.signal = controller.signal;
+      const following = followMilestones(origin, { projectSlug: 'a' }, options);
+      // Changed before the loop starts, and while it runs.
+      options.intervalMs = 1;
+      delete options.signal;
+      const second = following.next();
+      await expect.poll(() => requests.length, { timeout: 10_000 }).toBe(2);
+      expect(requests[1]!.at - requests[0]!.at).toBeGreaterThanOrEqual(950);
+      controller.abort();
+      expect(await second).toEqual({ done: true, value: undefined });
+      expectPaced(requests);
+    });
+  });
+
   test.each([
     [408, { success: false, error: 'slow' }],
     [429, { success: false, error: 'busy' }],
@@ -795,8 +1154,8 @@ describe('followMilestones, against a Station that answers by script', () => {
     'a %s is tried again, and only after the interval',
     async (status, body) => {
       const retries: unknown[] = [];
-      const { origin, times } = await scripted((n) =>
-        n === 1 ? { status, body } : page(true, [row]),
+      const { origin, times, requests } = await scripted((n) =>
+        n === 1 ? { status, body } : page(n, true, [row]),
       );
       const following = followMilestones(
         origin,
@@ -806,12 +1165,13 @@ describe('followMilestones, against a Station that answers by script', () => {
       expect((await following.next()).value?.milestones).toHaveLength(1);
       expect(retries).toHaveLength(1);
       expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(950);
+      expectPaced(requests);
       await following.return(undefined);
     },
   );
 
   test('a Station that cannot be reached is tried again, each time after the interval, until the caller stops it', async () => {
-    const { origin } = await scripted(() => page(false));
+    const { origin } = await scripted((n) => page(n, false));
     // The same port, with nothing listening on it any more.
     await Promise.all(closers.splice(0).map((close) => close()));
     const retries: number[] = [];
@@ -838,7 +1198,7 @@ describe('followMilestones, against a Station that answers by script', () => {
     const { origin, times } = await scripted((n) =>
       n === 1
         ? { status: 500, body: { success: false, error: 'oops' } }
-        : page(true, [row]),
+        : page(n, true, [row]),
     );
     const following = followMilestones(
       origin,

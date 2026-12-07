@@ -1496,16 +1496,21 @@ it.
   ends it. It ends with Ctrl-C (exit 130), or with one short line and a
   non-zero exit when Station refuses (the credential no longer reads, it is
   no longer the operator's, the Project is not found, the cursor is not one
-  Station gave), when a read times out, or when this Station has no such route.
-  A read that fails for the network, a `429` or a server error is tried again
-  after the interval.
+  Station gave), when a read times out (the whole read, 30 seconds), when a
+  page says there is more and does not move on, when an answer is not a page,
+  or when this Station has no such route. Only a read that fails for the
+  network, or answers `408`, `429` or `5xx`, is tried again after the interval;
+  the exception is an answer that says who may read, which ends it whatever its
+  status (a `503` `authentication_unavailable` ends it, other server errors are
+  asked again).
 - `--project` is required: the Project whose chats are read.
 
 Only the operator may read it: the operator's own credential, or one of their
 own devices. Any other credential is refused (`insufficient_scope`). A cursor
 is opaque and good on this Station only. The feed covers the events still in
 Station's live record: a milestone whose chat was archived before you read it
-is not returned. The command needs the `milestone-feed` Feature Preview
+is not returned, and a chat attached from outside Station is not in the feed
+yet. The command needs the `milestone-feed` Feature Preview
 (Settings → Advanced → Feature previews). With the preview off, or on a hosted
 Station, there is no such route and the command says so in one line. Agents in
 Station do not read the feed.

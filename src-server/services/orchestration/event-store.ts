@@ -12692,33 +12692,82 @@ export class EventStore {
 
   /**
    * #5868: what a milestone needs to know of one turn-ending event, read by
-   * its position (`idx_events_global_sequence`) and, for the earlier-end
-   * check, by the turn (`idx_events_thread_turn_sequence`): the two payload
-   * fields that tell how it ended, and whether the turn had an earlier
-   * terminal event (the server's own classification,
-   * `CANONICAL_TERMINAL_EVENT_SQL`). A turn's milestone is its first terminal
-   * event, so one that has an earlier one is not a milestone.
+   * its position (`idx_events_global_sequence`): the two payload fields that
+   * tell how it ended. Whether the turn had an earlier terminal event (the
+   * server's own classification, `canonicalTerminalOutcome`) is looked for
+   * among the `lookback` events of the same Session and turn that immediately
+   * precede it, newest first, through `idx_events_thread_turn_sequence`; the
+   * look stops at the first terminal one. A turn's milestone is its first
+   * terminal event, so one that has an earlier one in reach is not a
+   * milestone. `visited` is the number of rows the look read (0 to
+   * `lookback`), for a test of the bound.
    */
-  readMilestoneTurnEnd(globalSequence: number): {
+  readMilestoneTurnEnd(
+    globalSequence: number,
+    lookback: number,
+  ): {
     finishReason?: string;
     retriable?: boolean;
     earlierEnd: boolean;
+    visited: number;
   } {
+    if (!Number.isSafeInteger(lookback) || lookback < 1 || lookback > 10_000)
+      throw new Error('A milestone lookback is from 1 to 10000 events');
     const row = this.readStatement(
-      `SELECT json_extract(cur.payload, '$.finishReason') AS finish_reason,
-              json_extract(cur.payload, '$.retriable') AS retriable,
-              EXISTS (
-                SELECT 1 FROM orchestration_events e
-                  INDEXED BY idx_events_thread_turn_sequence
-                 WHERE e.thread_id = cur.thread_id AND e.turn_id = cur.turn_id
-                   AND e.sequence < cur.sequence
-                   AND ${CANONICAL_TERMINAL_EVENT_SQL}
-              ) AS earlier_end
-         FROM orchestration_events cur INDEXED BY idx_events_global_sequence
-        WHERE cur.global_sequence = ? AND json_valid(cur.payload)`,
+      `SELECT json_extract(payload, '$.finishReason') AS finish_reason,
+              json_extract(payload, '$.retriable') AS retriable,
+              thread_id, turn_id, sequence
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence = ? AND json_valid(payload)`,
     ).get(globalSequence) as
-      | { finish_reason: unknown; retriable: unknown; earlier_end: unknown }
+      | {
+          finish_reason: unknown;
+          retriable: unknown;
+          thread_id: string;
+          turn_id: string | null;
+          sequence: number;
+        }
       | undefined;
+    let visited = 0;
+    let earlierEnd = false;
+    if (row?.turn_id) {
+      const earlier = this.readStatement(
+        `SELECT method, provider,
+                CASE WHEN method = 'runtime.error' AND json_valid(payload)
+                     THEN COALESCE(json_extract(payload, '$.retriable'), 0)
+                END AS retriable
+           FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+          WHERE thread_id = ? AND turn_id = ? AND sequence < ?
+          ORDER BY sequence DESC LIMIT ?`,
+      ).iterate(
+        row.thread_id,
+        row.turn_id,
+        row.sequence,
+        lookback,
+      ) as Iterator<{
+        method: string;
+        provider: string;
+        retriable: unknown;
+      }>;
+      try {
+        for (let step = earlier.next(); !step.done; step = earlier.next()) {
+          visited += 1;
+          if (
+            canonicalTerminalOutcome({
+              method: step.value.method,
+              turnId: row.turn_id,
+              provider: step.value.provider,
+              ...(step.value.retriable === 1 ? { retriable: true } : {}),
+            })
+          ) {
+            earlierEnd = true;
+            break;
+          }
+        }
+      } finally {
+        earlier.return?.();
+      }
+    }
     return {
       ...(typeof row?.finish_reason === 'string'
         ? { finishReason: row.finish_reason }
@@ -12726,7 +12775,8 @@ export class EventStore {
       ...(row?.retriable === 1 || row?.retriable === true
         ? { retriable: true }
         : {}),
-      earlierEnd: Number(row?.earlier_end) === 1,
+      earlierEnd,
+      visited,
     };
   }
 

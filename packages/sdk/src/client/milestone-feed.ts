@@ -21,11 +21,7 @@ import {
   parseMilestonePage,
 } from '@kontourai/station-contracts/milestone-feed';
 import { envelopeError, StationHttpError } from './api-error-message';
-import {
-  type ClientRequestOptions,
-  getJson,
-  StationRequestAuthorityError,
-} from './http';
+import { type ClientRequestOptions, getJson } from './http';
 import {
   rethrowDeadline,
   StationRequestTimeoutError,
@@ -63,9 +59,11 @@ export interface MilestoneQuery {
  * milestones after `after`, oldest first, answered at once. Without `after`
  * the page is empty and its `cursor` is where the record stands now. `more`
  * says the read stopped at its limit or at the most events one read examines,
- * so asking again at once may find more. A read that does not answer in
- * 30 seconds fails with `StationRequestTimeoutError`, unless the caller gives
- * `opts.timeoutMs`.
+ * so asking again at once may find more. The whole read, credential
+ * resolution and the body included, ends at 30 seconds with
+ * `StationRequestTimeoutError`, or earlier when `opts.signal` aborts (with the
+ * signal's reason). `opts.timeoutMs` may set another deadline; no other
+ * option, `progressTimeoutMs` included, lengthens it.
  */
 export async function listMilestones(
   apiBase: string,
@@ -76,24 +74,85 @@ export async function listMilestones(
   const params = new URLSearchParams();
   if (request.after !== undefined) params.set('after', request.after);
   if (request.limit !== undefined) params.set('limit', String(request.limit));
-  const response = await getJson(
-    `${apiBase}${MILESTONES_API}/${encodeURIComponent(request.projectSlug)}${params.size ? `?${params}` : ''}`,
-    { ...opts, timeoutMs: opts?.timeoutMs ?? MILESTONE_READ_DEADLINE_MS },
-  );
-  let body: { success?: boolean; data?: unknown } | undefined;
-  try {
-    body = (await response.json()) as typeof body;
-  } catch (error) {
-    rethrowDeadline(error);
-    if (response.ok) throw error;
-  }
-  const page =
-    response.ok && body?.success === true
-      ? parseMilestonePage(body.data)
-      : undefined;
-  if (page) return page;
-  const failure = envelopeError(response, body, fallback);
-  throw isUnsupported(failure) ? new MilestoneFeedUnsupportedError() : failure;
+  const url = `${apiBase}${MILESTONES_API}/${encodeURIComponent(request.projectSlug)}${params.size ? `?${params}` : ''}`;
+  const deadlineMs =
+    typeof opts?.timeoutMs === 'number' &&
+    Number.isFinite(opts.timeoutMs) &&
+    opts.timeoutMs > 0
+      ? opts.timeoutMs
+      : MILESTONE_READ_DEADLINE_MS;
+  // The opt-in idle bound outranks the deadline in the transport, so it is
+  // not passed on: nothing the caller sets lengthens the read.
+  const { progressTimeoutMs: _lengthens, ...transportOptions } = opts ?? {};
+  return withinDeadline(url, deadlineMs, opts?.signal, async (signal) => {
+    const response = await getJson(url, {
+      ...transportOptions,
+      signal,
+      timeoutMs: deadlineMs,
+    });
+    let body: { success?: boolean; data?: unknown } | undefined;
+    try {
+      body = (await response.json()) as typeof body;
+    } catch (error) {
+      // Only a body that is not JSON is tolerated, and only on a refusal (its
+      // status then speaks). A deadline, a scope or authority error, or a
+      // dropped connection raised while the body is read is itself the answer.
+      rethrowDeadline(error);
+      if (response.ok || !(error instanceof SyntaxError)) throw error;
+    }
+    const page =
+      response.ok && body?.success === true
+        ? parseMilestonePage(body.data)
+        : undefined;
+    if (page) return page;
+    const failure = envelopeError(response, body, fallback);
+    throw isUnsupported(failure)
+      ? new MilestoneFeedUnsupportedError()
+      : failure;
+  });
+}
+
+/**
+ * Runs `read` so that the whole of it, from the credential resolver to the last
+ * byte of the body, ends at the deadline or when the caller's signal aborts:
+ * the race is over the complete operation, not only the transport. `read`
+ * receives the signal that stops the transport; an operation that never
+ * settles (a credential resolver that does not return) is abandoned, not
+ * awaited.
+ */
+function withinDeadline<T>(
+  url: string,
+  deadlineMs: number,
+  caller: AbortSignal | undefined,
+  read: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onCallerAbort: (() => void) | undefined;
+  const ended = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new StationRequestTimeoutError(url, deadlineMs, {
+        method: 'GET',
+        readOnly: true,
+      });
+      stop.abort(error);
+      reject(error);
+    }, deadlineMs);
+    onCallerAbort = () => {
+      stop.abort(caller?.reason);
+      reject(caller?.reason);
+    };
+    if (caller?.aborted) onCallerAbort();
+    else caller?.addEventListener('abort', onCallerAbort, { once: true });
+  });
+  // Whichever loses the race must not surface as an unhandled rejection.
+  ended.catch(() => {});
+  const operation = read(stop.signal);
+  operation.catch(() => {});
+  return Promise.race([operation, ended]).finally(() => {
+    clearTimeout(timer);
+    if (onCallerAbort) caller?.removeEventListener('abort', onCallerAbort);
+  });
 }
 
 /**
@@ -109,34 +168,87 @@ const AUTHORITY_CODES = new Set([
   'person_credential_required',
 ]);
 
+/** Why a connection failed, as the platform names it on the error or its causes. */
+const TRANSPORT_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ECONNABORTED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EPIPE',
+  'UND_ERR_SOCKET',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
 /**
- * What a follower does with each error a read can end in. It ends (and the
- * error is thrown) on everything that asking again would not change; it
- * pauses and asks again on the rest. Nothing is asked again without the pause.
+ * A failed connection or a connection reset, as `fetch` reports them. The SDK
+ * has no class of its own for either: the platform raises a `TypeError`
+ * (Node: `fetch failed`, its `cause` naming `ECONNREFUSED`, `ECONNRESET` or
+ * another socket error, and `terminated` when the connection drops while the
+ * body is read; a browser: `Failed to fetch`, `Load failed`, `NetworkError…`).
+ * A `TypeError` that names neither is a programming error and is not one.
+ */
+function isTransportFailure(error: unknown): boolean {
+  if (!(error instanceof TypeError)) return false;
+  if (
+    /fetch failed|failed to fetch|load failed|network|terminated/iu.test(
+      error.message,
+    )
+  )
+    return true;
+  let cause: unknown = (error as { cause?: unknown }).cause;
+  for (let depth = 0; depth < 4 && cause; depth += 1) {
+    const code = (cause as { code?: unknown }).code;
+    if (typeof code === 'string' && TRANSPORT_CODES.has(code)) return true;
+    cause = (cause as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
+ * What a follower does with each error a read can end in. **The default is to
+ * end** (and throw the error): only what is listed as retried pauses and asks
+ * again, and nothing is asked again without the pause.
  *
  * | Error | Follower |
  * | --- | --- |
- * | the caller's signal aborted | returns |
- * | `StationRequestTimeoutError` (the 30 s deadline) | ends |
- * | `StationRequestAuthorityError` (a stale request scope) | ends |
+ * | the caller's signal aborted, at any point | returns |
+ * | a transport failure (`TypeError`: `fetch failed`, a socket code, `terminated`) | pauses, asks again |
+ * | `StationHttpError` `408`, `429`, or `5xx`, with no authority code | pauses, asks again |
+ * | `StationHttpError` with an authority code, whatever its status (`503 authentication_unavailable` too) | ends |
+ * | every other `StationHttpError` status (`4xx`, and a `2xx` that is not a page) | ends |
+ * | `StationRequestTimeoutError` (the whole read took past its deadline) | ends |
+ * | `StationRequestAuthorityError`, at any point, a `5xx` body read included | ends |
+ * | `StationCredentialConflictError` | ends |
  * | `MilestoneFeedUnsupportedError` (a `404` with no code) | ends |
- * | `StationHttpError` with an authority code | ends |
- * | `StationHttpError` `4xx`, but `408` and `429` | ends |
- * | `StationHttpError` below `400` (a success that is not a page) | ends |
- * | `StationHttpError` `408`, `429`, `5xx` | pauses, asks again |
- * | anything else (the network) | pauses, asks again |
+ * | a `2xx` body that is not JSON (`SyntaxError`) | ends |
+ * | a page with `more` and the cursor it was asked from (`MilestoneFeedProtocolError`) | ends |
+ * | any other error | ends |
  */
-function endsFollow(error: unknown): boolean {
-  if (
-    error instanceof StationRequestTimeoutError ||
-    error instanceof StationRequestAuthorityError ||
-    error instanceof MilestoneFeedUnsupportedError
-  )
-    return true;
-  if (!(error instanceof StationHttpError)) return false;
-  if (error.code !== undefined && AUTHORITY_CODES.has(error.code)) return true;
-  if (error.status < 400) return true;
-  return error.status < 500 && error.status !== 408 && error.status !== 429;
+function retriesFollow(error: unknown): boolean {
+  if (error instanceof StationHttpError) {
+    if (error.code !== undefined && AUTHORITY_CODES.has(error.code))
+      return false;
+    return (
+      error.status === 408 ||
+      error.status === 429 ||
+      (error.status >= 500 && error.status <= 599)
+    );
+  }
+  return isTransportFailure(error);
+}
+
+/** Station answered a read in a way that cannot be followed: it says more and does not move on. */
+export class MilestoneFeedProtocolError extends Error {
+  constructor() {
+    super(
+      'Station answered the milestone read with more to read and the cursor it was asked from, so asking again would read the same page. Update Station.',
+    );
+    this.name = 'MilestoneFeedProtocolError';
+  }
 }
 
 const pause = (ms: number, signal: AbortSignal | undefined) =>
@@ -152,7 +264,7 @@ const pause = (ms: number, signal: AbortSignal | undefined) =>
   });
 
 export interface MilestoneFollowOptions
-  extends Omit<ClientRequestOptions, 'timeoutMs'> {
+  extends Omit<ClientRequestOptions, 'timeoutMs' | 'progressTimeoutMs'> {
   /**
    * How long to wait before asking again after a read that reached the end of
    * the record, or failed in a way worth another try, in milliseconds: an
@@ -179,7 +291,11 @@ export interface MilestoneFollowOptions
  *
  * It yields each page that carries milestones, oldest first, and ends by
  * returning when `opts.signal` aborts, or by throwing the error of a read
- * that asking again would not change (see `endsFollow` for each error).
+ * that asking again would not change. Only a transport failure, `408`, `429`
+ * and `5xx` that is not an authority answer are asked again, after the pause
+ * (see `retriesFollow` for each error). A page with `more` that returns the
+ * cursor it was asked from ends the follow with `MilestoneFeedProtocolError`.
+ * The options are read once, when this is called.
  *
  * It throws a `RangeError`, at the call, for an `intervalMs` that is not an
  * integer from 1000 to 3,600,000 (a timer longer than that does not wait as
@@ -208,7 +324,17 @@ export function followMilestones(
     throw new RangeError(
       `followMilestones needs intervalMs to be a whole number from ${MILESTONE_FOLLOW_MIN_INTERVAL_MS} to ${MILESTONE_FOLLOW_MAX_INTERVAL_MS}, because Station answers each read at once and holds nothing open.`,
     );
-  return follow(apiBase, request, opts);
+  // Read once, now: a later change to the caller's object does not reach the
+  // loop (the generator body does not run until the first `next()`).
+  return follow(
+    apiBase,
+    { ...request },
+    {
+      ...opts,
+      ...(opts.headers ? { headers: { ...opts.headers } } : {}),
+      ...(opts.requestScope ? { requestScope: { ...opts.requestScope } } : {}),
+    },
+  );
 }
 
 async function* follow(
@@ -232,11 +358,15 @@ async function* follow(
       );
     } catch (error) {
       if (signal?.aborted) return;
-      if (endsFollow(error)) throw error;
+      if (!retriesFollow(error)) throw error;
       onRetry?.(error);
       await pause(intervalMs, signal);
       continue;
     }
+    // A page that says more and stays where it was asked from made no
+    // progress: asking again at once would read it again, without end.
+    if (page.more && after !== undefined && page.cursor === after)
+      throw new MilestoneFeedProtocolError();
     after = page.cursor;
     if (page.milestones.length > 0) yield page;
     if (!page.more) await pause(intervalMs, signal);
