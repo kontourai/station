@@ -382,7 +382,7 @@ Do not re-document per-field shapes here — read them from the contract file di
 `extension.notification` events carry a namespaced, app-specific payload the canonical contract does not interpret (`namespace`, `type`, `payload: unknown` — ADR-0008: the canonical contract carries no app-specific semantics). For ACP/Kiro, Station renders two functional cases from Kiro's `_kiro.dev` namespace as ephemeral system messages in the transcript:
 
 - `_kiro.dev/mcp/oauth_request` → a clickable **Open authentication page** link to the supplied URL when an MCP server the engine depends on needs the user to sign in.
-- `_kiro.dev/compaction/status` / `_kiro.dev/clear/status` → a plain status line (`"Context compacted."` / `"History cleared."`).
+- `_kiro.dev/compaction/status` / `_kiro.dev/clear/status` → one status line per kind that each report replaces. Kiro documents both as progress reports. The line shows the payload's `message` when there is one. Otherwise a report with `status: "in_progress"` reads `"Compacting context…"` / `"Clearing history…"`, and any other report reads `"Context compacted."` / `"History cleared."`. Kiro documents no completed status, so these remain ephemeral lines, not durable transcript markers.
 
 Cursor's `cursor/update_todos` notification is not rendered as a message: the adapter folds its todo list (`merge: true` updates entries by id, `merge: false` replaces the list) into the same typed Plan surface as `plan.updated`. Station's plan has no cancelled state, so a cancelled todo is left off the plan. A malformed or oversized update (over 200 todos, or 256 KiB of JSON) leaves the plan as it was. The binding's evidence is Cursor's published ACP contract (cursor.com/docs/cli/acp), not a live observation.
 

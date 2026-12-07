@@ -192,6 +192,7 @@ export function handleExtensionNotificationEvent(
     if (!url) return;
     chatStore.addEphemeralMessage(event.threadId, {
       role: 'system',
+      endsWhen: 'dismissed',
       content: `**Authentication required** — An MCP server needs you to sign in:\n[Open authentication page](${url})`,
     });
     return;
@@ -201,14 +202,38 @@ export function handleExtensionNotificationEvent(
     binding.consumer === 'ui.kiro.compaction-status' ||
     binding.consumer === 'ui.kiro.clear-status'
   ) {
+    // Kiro documents both as progress reports ("Reports progress when
+    // compacting conversation context"), so one line per kind is kept and
+    // each report replaces it, and an in-progress report never reads as done.
+    const kind =
+      binding.consumer === 'ui.kiro.compaction-status' ? 'compaction' : 'clear';
+    const inProgress =
+      readPayloadString(event.payload, 'status') === 'in_progress';
     const fallback =
-      binding.consumer === 'ui.kiro.compaction-status'
-        ? 'Context compacted.'
-        : 'History cleared.';
-    const message = readPayloadString(event.payload, 'message') || fallback;
+      kind === 'compaction'
+        ? inProgress
+          ? 'Compacting context…'
+          : 'Context compacted.'
+        : inProgress
+          ? 'Clearing history…'
+          : 'History cleared.';
+    const content = readPayloadString(event.payload, 'message') || fallback;
+    const existing = chat.ephemeralMessages?.find(
+      (message) => message.extensionStatus === kind,
+    );
+    if (existing) {
+      chatStore.updateChat(event.threadId, {
+        ephemeralMessages: chat.ephemeralMessages?.map((message) =>
+          message === existing ? { ...message, content } : message,
+        ),
+      });
+      return;
+    }
     chatStore.addEphemeralMessage(event.threadId, {
       role: 'system',
-      content: message,
+      endsWhen: 'dismissed',
+      extensionStatus: kind,
+      content,
     });
     return;
   }
