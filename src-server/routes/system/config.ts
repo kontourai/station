@@ -79,16 +79,16 @@ import {
 } from '../../security/pairing-route-scopes.js';
 import { requestFromPluginPane } from '../../security/plugin-pane-context.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import {
-  projectConnectionEnv,
-  restoreConnectionEnv,
-} from '../../services/connections/connection-env.js';
 import { mayRaiseTelemetryChoice } from '../../security/telemetry-choice-authority.js';
 import {
   LOG_LEVELS,
   type LogLevel,
   LogLevelEditService,
 } from '../../services/config/log-level-edit-service.js';
+import {
+  projectConnectionEnv,
+  restoreConnectionEnv,
+} from '../../services/connections/connection-env.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
