@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import {
   buildActiveChatTaskItems,
+  buildHomeWorkItems,
   withProjectNames,
 } from '../views/home/home-view-model';
 
@@ -55,6 +56,57 @@ describe('withProjectNames', () => {
       'other',
       'No project',
     ]);
+  });
+
+  test('a remote row that shares a local slug never takes the local name', () => {
+    const session = (threadId: string) => ({
+      threadId,
+      provider: 'codex',
+      status: 'ready',
+      lifecycleState: 'running',
+      hasActiveTurn: true,
+      createdAt: '2026-07-28T13:00:00Z',
+      updatedAt: '2026-07-28T13:00:00Z',
+      isLoaded: true,
+      isPersisted: true,
+      answerability: { answerable: true },
+      eventCount: 1,
+      projectSlug: 'fixture-project',
+    });
+    const items = buildHomeWorkItems({
+      chats: {},
+      sessions: [session('local-thread')] as any,
+      agents: [] as any,
+      remoteEnvironments: [
+        {
+          environmentId: 'remote',
+          environmentName: 'Remote',
+          sessions: [session('remote-thread')] as any,
+        },
+      ],
+    });
+    const local = items.find((item) => !item.environmentId);
+    const remote = items.find((item) => item.environmentId === 'remote');
+    expect(local?.projectSlug).toBe('fixture-project');
+    expect(remote?.projectSlug).toBe('fixture-project');
+    const named = withProjectNames(items, names);
+    expect(named.find((item) => !item.environmentId)?.projectLabel).toBe(
+      'Fixture Project',
+    );
+    expect(
+      named.find((item) => item.environmentId === 'remote')?.projectLabel,
+    ).toBe('fixture-project');
+  });
+
+  test('a task delegated to a paired Station keeps the label it came with', () => {
+    const [row] = slugOnlyChat();
+    const delegated = {
+      ...row,
+      delegationEnvironmentKind: 'peer' as const,
+    };
+    expect(withProjectNames([delegated], names)[0].projectLabel).toBe(
+      'fixture-project',
+    );
   });
 
   test('with no project list it returns the same items', () => {

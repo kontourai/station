@@ -341,6 +341,11 @@ export const defaultResolveModelLabel: ResolveModelLabel = (modelId) =>
  * not a name. Where the project list is at hand, a row reads the project's
  * name, the way the compact dock row looks it up. A slug the list does not
  * know stays as it is: that row has nothing better to say.
+ *
+ * The list is this Station's. A slug on work from another Station (a remote
+ * session, or a task delegated to a paired Station) names that Station's
+ * project, which may share a slug with a different local one: those rows keep
+ * the label they came with, never a local project's name.
  */
 export function withProjectNames(
   items: HomeWorkItem[],
@@ -349,6 +354,7 @@ export function withProjectNames(
   if (projectNames.size === 0) return items;
   let changed = false;
   const named = items.map((item) => {
+    if (item.environmentId || item.delegationEnvironmentKind) return item;
     const name = item.projectSlug
       ? projectNames.get(item.projectSlug)
       : undefined;
