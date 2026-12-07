@@ -2866,8 +2866,6 @@ export function configureRuntimeRoutes(
       context.orchestrationService.hasSessionStartRecord(threadId),
     sessionRunsHost: (threadId) =>
       context.orchestrationService.sessionRunsHost(threadId),
-    autopilotParentSessionIds: (threadId) =>
-      context.orchestrationService.autopilotParentSessionIds(threadId),
     conversationThreads: (threadId) => {
       const store = context.orchestrationEventStore;
       const lineage = store?.conversationForSession(threadId);

@@ -558,8 +558,9 @@ export class ApprovalPosture {
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
     const autopilot =
       !ceilingRulesOutFullAccess() &&
-      (input.autopilotActive === true ||
-        this.deps.autopilotActive?.(input.threadId) === true);
+      (input.autopilotActive !== undefined
+        ? input.autopilotActive
+        : this.deps.autopilotActive?.(input.threadId) === true);
     let mode: ApprovalMode | undefined;
     let fromAutopilot = false;
     let preAutopilotMode: ApprovalMode | undefined;
@@ -570,7 +571,9 @@ export class ApprovalPosture {
         ? prior.preAutopilotMode
         : (prior?.mode ??
           concreteWithinCeiling(carried) ??
-          concreteWithinCeiling(input.inherited));
+          (input.phase === 'start'
+            ? await this.defaultPosture(input)
+            : concreteWithinCeiling(input.inherited)));
     } else if (decision) {
       mode = await this.decidedMode(decision, {
         ...input,

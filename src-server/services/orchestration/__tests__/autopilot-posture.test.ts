@@ -94,6 +94,57 @@ describe('ApprovalPosture with bounded Autopilot', () => {
     expect(afterRevoke?.approvalMode).toBe('auto');
   });
 
+  it('captures Project default when started under Autopilot and restores it on revoke', async () => {
+    let active = true;
+    const posture = new ApprovalPosture({
+      autopilotActive: () => active,
+      resolveStationDefault: async () => 'ask',
+      resolveProjectDefault: async () => 'auto',
+    });
+
+    const started = await posture.resolve({
+      threadId: 'thread-proj',
+      provider: 'codex',
+      phase: 'start',
+      confinement: 'workspace',
+      project: {
+        projectSlug: 'station',
+        lastUsedApplies: true,
+      },
+    });
+    expect(started?.approvalMode).toBe('never');
+
+    // Explicit autopilotActive: false (e.g. an automation turn queued into an
+    // interactive chat) overrides the live callback and restores `auto`.
+    const automationTurn = await posture.resolve({
+      threadId: 'thread-proj',
+      provider: 'codex',
+      phase: 'turn',
+      confinement: 'workspace',
+      autopilotActive: false,
+    });
+    expect(automationTurn?.approvalMode).toBe('auto');
+
+    // Subsequent interactive turn under active Autopilot returns to `never`,
+    // then revoking Autopilot restores the Project default (`auto`).
+    const interactiveAgain = await posture.resolve({
+      threadId: 'thread-proj',
+      provider: 'codex',
+      phase: 'turn',
+      confinement: 'workspace',
+    });
+    expect(interactiveAgain?.approvalMode).toBe('never');
+
+    active = false;
+    const afterRevoke = await posture.resolve({
+      threadId: 'thread-proj',
+      provider: 'codex',
+      phase: 'turn',
+      confinement: 'workspace',
+    });
+    expect(afterRevoke?.approvalMode).toBe('auto');
+  });
+
   it('never overrides managed approval ceiling', async () => {
     setManagedMaxApprovalMode('auto');
     const posture = new ApprovalPosture({
@@ -243,10 +294,20 @@ describe('OrchestrationService real Autopilot lineage, provenance, owner, and st
       },
     });
 
-    // Operator's unattended automation session.
+    // Operator's unattended automation session and an attested child spawned by it.
     recordStarted(eventStore, 'conv-auto', {
       ownerUserId: OWNER,
       dispatchOrigin: 'automation',
+    });
+    recordStarted(eventStore, 'conv-auto-child', {
+      ownerUserId: OWNER,
+      provenance: 'runtime-attested',
+      delegation: {
+        rootConversationId: 'conv-auto',
+        parentConversationId: 'conv-auto',
+        parentSessionId: 'conv-auto',
+      },
+      dispatchOrigin: 'delegation',
     });
 
     // Arm a conversation-tree grant on conv-root.
@@ -268,33 +329,21 @@ describe('OrchestrationService real Autopilot lineage, provenance, owner, and st
     // Forged direct-claim and Mallory NEVER inherit the tree grant.
     expect(service.autopilotGrantFor('conv-forged')).toBeUndefined();
     expect(service.autopilotGrantFor('conv-mallory')).toBeUndefined();
-    expect(service.autopilotParentSessionIds('conv-forged')).toEqual([]);
 
-    // Continuation predecessor does NOT qualify as a delegation steering parent.
-    expect(service.autopilotParentSessionIds('sess-successor')).toEqual([]);
+    // A scheduled automation turn queued into an interactive chat is excluded.
+    expect(
+      service.isAutopilotActiveFor('conv-root', {
+        dispatchOrigin: 'automation',
+      }),
+    ).toBe(false);
+    expect(
+      service.isAutopilotActiveFor('conv-root', {
+        dispatchOrigin: 'task-dispatch',
+      }),
+    ).toBe(false);
 
-    // Overlapping narrower grant on conv-child: grandchild selects childGrant
-    // while conv-root selects rootGrant, yet BOTH share rootGrant so
-    // conv-root remains an eligible attested steering parent!
-    const childGrant = await grantStore.create(
-      {
-        scope: { kind: 'conversation-tree', rootConversationId: 'conv-child' },
-        expiry: { kind: 'duration', seconds: 3600 },
-      },
-      OWNER,
-      () => {},
-    );
-    expect(service.autopilotGrantFor('conv-grandchild')?.id).toBe(
-      childGrant.id,
-    );
-    expect(service.autopilotParentSessionIds('conv-grandchild')).toEqual(
-      expect.arrayContaining(['conv-child', 'conv-root']),
-    );
-    expect(service.autopilotParentSessionIds('conv-grandchild')).toHaveLength(
-      2,
-    );
-
-    // Arm a user-wide grant for OWNER: still excludes Mallory AND automations!
+    // Arm a user-wide grant for OWNER: still excludes Mallory, automations,
+    // AND children delegated from an automation!
     await grantStore.create(
       {
         scope: { kind: 'user' },
@@ -305,12 +354,12 @@ describe('OrchestrationService real Autopilot lineage, provenance, owner, and st
     );
     expect(service.autopilotGrantFor('conv-mallory')).toBeUndefined();
     expect(service.autopilotGrantFor('conv-auto')).toBeUndefined();
+    expect(service.autopilotGrantFor('conv-auto-child')).toBeUndefined();
 
-    // Revoking all grants immediately closes posture and steering scope.
+    // Revoking all grants immediately closes posture.
     await grantStore.revokeAll(() => {});
     expect(service.isAutopilotActiveFor('conv-root')).toBe(false);
     expect(service.isAutopilotActiveFor('conv-grandchild')).toBe(false);
-    expect(service.autopilotParentSessionIds('conv-grandchild')).toEqual([]);
 
     eventStore.close();
   });

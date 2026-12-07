@@ -170,6 +170,28 @@ describe('AutopilotGrantStore', () => {
         conversationId: 'conv-1',
       }),
     ).toBeUndefined();
+    // A slight backward NTP correction before creating a new grant must not
+    // cause the brand-new grant to self-expire on its first read.
+    const ntpHome = makeTempDir('station-autopilot-ntp-');
+    let ntpNow = 1_700_000_010_000;
+    const ntpStore = new AutopilotGrantStore(ntpHome, logger, {
+      bootId: 'boot-1',
+      now: () => ntpNow,
+      monotonicNowNs: () => 0n,
+    });
+    await ntpStore.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
+      OWNER,
+      () => {},
+    );
+    expect(ntpStore.readActive()).toHaveLength(1);
+    ntpNow -= 5_000; // 5-second backward NTP adjustment
+    const fresh = await ntpStore.create(
+      { scope: { kind: 'user' }, expiry: { kind: 'duration', seconds: 600 } },
+      OWNER,
+      () => {},
+    );
+    expect(ntpStore.readActive()?.some((g) => g.id === fresh.id)).toBe(true);
     expect(grant.id).toBeTruthy();
   });
 
@@ -261,12 +283,19 @@ describe('AutopilotGrantStore', () => {
     expect(store.readActive()).toHaveLength(1);
 
     // If audit fails during revoke, revoke throws 503-mapped error AND still
-    // suppresses the grant in memory so Stop always takes effect immediately.
+    // persists the revocation to disk so even a fresh restarted store never
+    // resurrects the revoked grant.
     failAudit = true;
     await expect(store.revoke(created.id, () => {})).rejects.toBeInstanceOf(
       AutopilotAuditWriteError,
     );
     expect(store.readActive()).toEqual([]);
+    const restartedAfterFailedAudit = new AutopilotGrantStore(home, logger, {
+      bootId: 'boot-2',
+      now: () => 1_700_000_000_000,
+      monotonicNowNs: () => 0n,
+    });
+    expect(restartedAfterFailedAudit.readActive()).toEqual([]);
 
     // Tampered file on disk is ignored fail-closed.
     writeFileSync(

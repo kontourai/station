@@ -41,11 +41,6 @@ export interface StationControlDispatchScopeSources {
   sessionExists(threadId: string): boolean;
   /** Start stamp `host` or a recorded `never`, as its next turn reads it. */
   sessionRunsHost(threadId: string): boolean;
-  /**
-   * Ancestor session ids of `threadId` that share the same active
-   * operator-signed Autopilot grant as `threadId`.
-   */
-  autopilotParentSessionIds?(threadId: string): readonly string[];
   /** Every session of the thread's conversation (the thread itself at least). */
   conversationThreads(threadId: string): readonly string[];
   /**
@@ -257,16 +252,10 @@ export function createStationControlDispatchScope(
     const host = [threadId, ...lineage].some((thread) =>
       sources.sessionRunsHost(thread),
     );
-    const autopilotParentSessionIds = host
-      ? sources.autopilotParentSessionIds?.(threadId)
-      : undefined;
     return {
       ...(ownerId ? { ownerId } : {}),
       scope,
       host,
-      ...(autopilotParentSessionIds?.length
-        ? { autopilotParentSessionIds }
-        : {}),
       remote,
       ...mayAct(ownerId, scope, action),
     };

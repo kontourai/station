@@ -9718,6 +9718,15 @@ export class OrchestrationService {
             )
               ? internal.delegationProvenance.context
               : undefined;
+          const startDispatchOrigin: TurnDispatchOrigin = isPersonChatStart(
+            postureInput,
+            context,
+            internal,
+          )
+            ? 'interactive'
+            : attestedStartDelegation
+              ? 'delegation'
+              : 'unknown';
           const autopilotActive =
             !managedCeilingRefuses('never') &&
             this.isAutopilotActiveFor(postureInput.threadId, {
@@ -9725,6 +9734,7 @@ export class OrchestrationService {
               ...(attestedStartDelegation
                 ? { attestedDelegation: attestedStartDelegation }
                 : {}),
+              dispatchOrigin: startDispatchOrigin,
             });
           const confinement = inheritedHost
             ? 'host'
@@ -9757,7 +9767,7 @@ export class OrchestrationService {
             threadId: postureInput.threadId,
             provider: adapter.provider,
             phase: 'start',
-            ...(autopilotActive ? { autopilotActive: true } : {}),
+            autopilotActive,
             ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
@@ -11507,10 +11517,19 @@ export class OrchestrationService {
               agentSlug: typeof agentSlug === 'string' ? agentSlug : undefined,
               prior: this.approvalPosture.appliedOf(turnInput.threadId),
             };
+            const turnDispatchOrigin = classifyTurnDispatchOrigin(
+              internal?.dispatchOrigin,
+              context?.clientOrigin,
+            );
+            const autopilotActive = this.isAutopilotActiveFor(
+              turnInput.threadId,
+              { dispatchOrigin: turnDispatchOrigin },
+            );
             const modelOptions = await this.approvalPosture.resolve({
               threadId: turnInput.threadId,
               provider: adapter.provider,
               phase: 'turn',
+              autopilotActive,
               acpControl: this.acpApprovalControlOfThread(
                 turnInput.threadId,
                 adapter.provider,
@@ -18158,34 +18177,39 @@ export class OrchestrationService {
 
   private autopilotLineageOf(
     threadId: string,
-    attestedDelegation?: Record<string, unknown>,
+    attestedDelegation?: {
+      readonly rootConversationId?: string;
+      readonly parentConversationId?: string;
+      readonly parentSessionId?: string;
+    },
   ): {
     conversationId: string;
     ancestorConversationIds: string[];
-    attestedParentSessionIds: string[];
+    attestedAncestorSessionIds: string[];
   } {
     const conversationId =
       this.options.eventStore?.conversationForSession(threadId)
         ?.conversationId ?? threadId;
     const ancestorConversationIds = new Set<string>();
-    const attestedParentSessionIds = new Set<string>();
+    const attestedAncestorSessionIds = new Set<string>();
     const visited = new Set<string>([threadId]);
     const queue: Array<{
       id?: string;
-      attestedDelegation?: Record<string, unknown>;
-      viaDelegationEdge: boolean;
-    }> = [
-      {
-        id: threadId,
-        attestedDelegation,
-        viaDelegationEdge: true,
-      },
-    ];
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+    }> = [{ id: threadId, attestedDelegation }];
     let steps = 0;
     while (queue.length > 0 && steps < 16) {
       steps += 1;
       const current = queue.shift()!;
-      const attestedRecords: Array<Record<string, unknown>> = [];
+      const attestedRecords: Array<{
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      }> = [];
       if (current.attestedDelegation) {
         attestedRecords.push(current.attestedDelegation);
       }
@@ -18206,12 +18230,7 @@ export class OrchestrationService {
           !visited.has(lineage.predecessorSessionId)
         ) {
           visited.add(lineage.predecessorSessionId);
-          // Continuation predecessors share conversation-tree lineage, but are
-          // NOT delegation parents for Station Control host-steering.
-          queue.push({
-            id: lineage.predecessorSessionId,
-            viaDelegationEdge: false,
-          });
+          queue.push({ id: lineage.predecessorSessionId });
         }
       }
       for (const d of attestedRecords) {
@@ -18225,36 +18244,107 @@ export class OrchestrationService {
           ancestorConversationIds.add(d.parentConversationId);
         }
         if (typeof d.parentSessionId === 'string' && d.parentSessionId) {
-          if (current.viaDelegationEdge) {
-            attestedParentSessionIds.add(d.parentSessionId);
-          }
+          attestedAncestorSessionIds.add(d.parentSessionId);
           const parentConv = this.options.eventStore?.conversationForSession(
             d.parentSessionId,
           )?.conversationId;
           if (parentConv) ancestorConversationIds.add(parentConv);
           if (!visited.has(d.parentSessionId)) {
             visited.add(d.parentSessionId);
-            queue.push({
-              id: d.parentSessionId,
-              viaDelegationEdge: current.viaDelegationEdge,
-            });
+            queue.push({ id: d.parentSessionId });
           }
         }
       }
     }
-    attestedParentSessionIds.delete(threadId);
+    attestedAncestorSessionIds.delete(threadId);
     return {
       conversationId,
       ancestorConversationIds: [...ancestorConversationIds],
-      attestedParentSessionIds: [...attestedParentSessionIds],
+      attestedAncestorSessionIds: [...attestedAncestorSessionIds],
     };
+  }
+
+  private hasNonInteractiveAttestedAncestor(
+    attestedAncestorSessionIds: readonly string[],
+  ): boolean {
+    const store = this.options.eventStore;
+    if (!store) return false;
+    for (const ancestorId of attestedAncestorSessionIds) {
+      const facts = readSessionDispatchFacts(store, ancestorId);
+      const origin = facts.priorOrigin();
+      if (
+        facts.taskBound ||
+        origin === 'automation' ||
+        origin === 'task-dispatch'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isAutopilotDispatchEligible(
+    threadId: string,
+    attestedAncestorSessionIds: readonly string[],
+    options?: {
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+    },
+  ): boolean {
+    const store = this.options.eventStore;
+    const facts = store ? readSessionDispatchFacts(store, threadId) : undefined;
+    const isAttestedDelegation = Boolean(
+      options?.attestedDelegation ||
+        facts?.delegatedChild ||
+        attestedAncestorSessionIds.length > 0,
+    );
+
+    if (options?.dispatchOrigin !== undefined) {
+      if (options.dispatchOrigin === 'interactive') {
+        return true;
+      }
+      if (options.dispatchOrigin === 'delegation') {
+        return (
+          isAttestedDelegation &&
+          !this.hasNonInteractiveAttestedAncestor(attestedAncestorSessionIds)
+        );
+      }
+      return false;
+    }
+
+    if (!facts) return true;
+    const prior = facts.priorOrigin();
+    if (prior === 'automation' || prior === 'task-dispatch') {
+      return false;
+    }
+    if (prior === 'interactive') {
+      return true;
+    }
+    if (prior === 'delegation' || isAttestedDelegation) {
+      return (
+        isAttestedDelegation &&
+        !this.hasNonInteractiveAttestedAncestor(attestedAncestorSessionIds)
+      );
+    }
+    // `unknown` (e.g., interactive session before its first turn is recorded):
+    // allow only non-Task-bound sessions.
+    return !facts.taskBound;
   }
 
   autopilotGrantsFor(
     threadId: string,
     options?: {
       ownerPrincipalId?: string;
-      attestedDelegation?: Record<string, unknown>;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
     },
   ): readonly AutopilotGrant[] {
     if (!this.autopilotGrantResolver || !threadId) return [];
@@ -18262,19 +18352,20 @@ export class OrchestrationService {
     const ownerPrincipalId =
       options?.ownerPrincipalId ?? this.sessionRecordedOwnerId(threadId);
     if (!ownerPrincipalId) return [];
+    const {
+      conversationId,
+      ancestorConversationIds,
+      attestedAncestorSessionIds,
+    } = this.autopilotLineageOf(threadId, options?.attestedDelegation);
     if (
-      this.options.eventStore &&
-      readSessionDispatchFacts(
-        this.options.eventStore,
+      !this.isAutopilotDispatchEligible(
         threadId,
-      ).priorOrigin() === 'automation'
+        attestedAncestorSessionIds,
+        options,
+      )
     ) {
       return [];
     }
-    const { conversationId, ancestorConversationIds } = this.autopilotLineageOf(
-      threadId,
-      options?.attestedDelegation,
-    );
     return this.autopilotGrantResolver({
       ownerPrincipalId,
       conversationId,
@@ -18286,7 +18377,12 @@ export class OrchestrationService {
     threadId: string,
     options?: {
       ownerPrincipalId?: string;
-      attestedDelegation?: Record<string, unknown>;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
     },
   ): AutopilotGrant | undefined {
     return this.autopilotGrantsFor(threadId, options)[0];
@@ -18296,7 +18392,12 @@ export class OrchestrationService {
     threadId: string,
     options?: {
       ownerPrincipalId?: string;
-      attestedDelegation?: Record<string, unknown>;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
     },
   ): boolean {
     return this.autopilotGrantsFor(threadId, options).length > 0;
@@ -18304,25 +18405,6 @@ export class OrchestrationService {
 
   autopilotPosture(threadId: string): AutopilotPosture {
     return autopilotPostureForGrant(this.autopilotGrantFor(threadId));
-  }
-
-  /**
-   * Verified delegation-parent session ids of `targetThreadId` that share at
-   * least one active operator-signed Autopilot grant with `targetThreadId`.
-   * Walks only `runtime-attested` / `caller-derived` delegation edges (never
-   * `direct-claim` metadata, continuation predecessors, or conversation ids).
-   */
-  autopilotParentSessionIds(targetThreadId: string): readonly string[] {
-    const targetGrants = this.autopilotGrantsFor(targetThreadId);
-    if (targetGrants.length === 0) return [];
-    const targetGrantIds = new Set(targetGrants.map((grant) => grant.id));
-    const { attestedParentSessionIds } =
-      this.autopilotLineageOf(targetThreadId);
-    return attestedParentSessionIds.filter((parentId) =>
-      this.autopilotGrantsFor(parentId).some((grant) =>
-        targetGrantIds.has(grant.id),
-      ),
-    );
   }
 
   delegationGrantPosture(threadId: string) {

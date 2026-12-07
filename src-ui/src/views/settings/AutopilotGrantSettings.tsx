@@ -244,6 +244,7 @@ function AutopilotControls({
   const [duration, setDuration] = useState<string>(
     String(AUTOPILOT_DEFAULT_DURATION_SECONDS),
   );
+  const [confirmingUser, setConfirmingUser] = useState(false);
   const client = useQueryClient();
   const key = [
     'autopilot-grants',
@@ -297,6 +298,7 @@ function AutopilotControls({
       }
     },
     onSuccess: () => {
+      setConfirmingUser(false);
       void client.invalidateQueries({ queryKey: key });
       void client.invalidateQueries({ queryKey: ['autopilot-posture'] });
     },
@@ -363,6 +365,10 @@ function AutopilotControls({
           className="content-stack"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!confirmingUser) {
+              setConfirmingUser(true);
+              return;
+            }
             mutate.mutate({ kind: 'enable-user', selection: duration });
           }}
         >
@@ -371,7 +377,10 @@ function AutopilotControls({
             <select
               name="duration"
               value={duration}
-              onChange={(event) => setDuration(event.target.value)}
+              onChange={(event) => {
+                setDuration(event.target.value);
+                setConfirmingUser(false);
+              }}
             >
               {DURATION_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -380,9 +389,27 @@ function AutopilotControls({
               ))}
             </select>
           </label>
-          <Button type="submit" disabled={mutate.isPending}>
-            Start autopilot for all chats
-          </Button>
+          {confirmingUser ? (
+            <>
+              <StatusChip tone="caution">
+                Auto-allows routine prompts across your chats; workspace sandbox
+                stays on
+              </StatusChip>
+              <Button type="submit" disabled={mutate.isPending}>
+                Confirm autopilot for all chats
+              </Button>
+              <Button
+                disabled={mutate.isPending}
+                onClick={() => setConfirmingUser(false)}
+              >
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <Button type="submit" disabled={mutate.isPending}>
+              Start autopilot for all chats
+            </Button>
+          )}
           {activeGrants.length > 0 && (
             <Button
               disabled={mutate.isPending}

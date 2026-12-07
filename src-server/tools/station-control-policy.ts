@@ -1604,13 +1604,6 @@ export interface StationControlDispatchTarget {
   readonly scope: StationControlScope;
   /** Whether it runs `host` (unconfined): its start stamp or a recorded `never`. */
   readonly host: boolean;
-  /**
-   * Ancestor session ids that directly or transitively spawned this target AND
-   * share the same active operator-signed Autopilot grant with it. Allows a
-   * parent orchestrator to send follow-ups to children it spawned under
-   * Autopilot without exposing unrelated host sessions.
-   */
-  readonly autopilotParentSessionIds?: readonly string[];
   /** Whether it lives on another Station (a saved peer or SSH Environment). */
   readonly remote: boolean;
   /**
@@ -1679,13 +1672,7 @@ export function stationControlScopeRefusal(
   // `host` is decided before the scope comparison, so a Session that runs
   // unconfined reads as `host` even in the caller's own scope (and a host
   // Session in another scope reads as `host`, not as another Project).
-  // One narrow exception: a parent orchestrator steering a child it spawned
-  // under the exact same active operator-signed Autopilot grant.
-  const sharedAutopilotParent =
-    caller.sessionId !== undefined &&
-    target.autopilotParentSessionIds?.includes(caller.sessionId) === true;
-  if (target.host && !sharedAutopilotParent)
-    return stationControlOutOfScopeRefusal('host');
+  if (target.host) return stationControlOutOfScopeRefusal('host');
   const own = stationControlSessionScope(caller);
   if (sameScope(own, target.scope)) return undefined;
   if (own.kind === 'unreadable')

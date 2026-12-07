@@ -455,13 +455,10 @@ export class AutopilotGrantStore {
         this.monotonicDeadlines.delete(grant.id);
         continue;
       }
-      const clockBeforeCreation = wallNow < grant.createdAt;
-      const wallActive =
-        !clockBeforeCreation &&
-        isAutopilotGrantActive(grant, {
-          now: effectiveNow,
-          currentBootId: this.bootId,
-        });
+      const wallActive = isAutopilotGrantActive(grant, {
+        now: effectiveNow,
+        currentBootId: this.bootId,
+      });
       const monoDeadline = this.ensureMonotonicDeadline(
         grant,
         effectiveNow,
@@ -550,13 +547,13 @@ export class AutopilotGrantStore {
     const monoNow = this.monotonicNowNsFn();
     const expiresAt =
       settings.expiry.kind === 'duration'
-        ? effectiveNow + settings.expiry.seconds * 1000
+        ? now + settings.expiry.seconds * 1000
         : null;
     const grant = storedGrantSchema.parse({
       id: randomUUID(),
       scope: settings.scope,
       expiry: settings.expiry,
-      createdAt: effectiveNow,
+      createdAt: now,
       expiresAt,
       createdBy: 'operator',
       ownerPrincipalId,
@@ -660,6 +657,7 @@ export class AutopilotGrantStore {
       return false;
     }
     let revokedGrant: AutopilotGrant | undefined;
+    let revokedAt = this.nowFn();
     let committedGeneration = this.lastSeenGeneration;
     await mutateJsonFile<unknown>(
       this.path,
@@ -679,9 +677,9 @@ export class AutopilotGrantStore {
           const empty = emptyEnvelope();
           return { envelope: empty, mac: this.signEnvelope(empty) };
         }
-        // Fail-safe revocation: suppress the matched grant in memory BEFORE
-        // writing audit/disk so an audit write failure never leaves an
-        // operator-stopped grant active.
+        // Fail-safe revocation: commit the removal + retired id on disk FIRST
+        // (and retire in memory) so even a subsequent audit failure + restart
+        // can never resurrect an operator-revoked grant.
         this.inMemoryRetiredIds.add(id);
         this.monotonicDeadlines.delete(id);
         const now = Math.max(
@@ -689,6 +687,7 @@ export class AutopilotGrantStore {
           existing.highWaterNow,
           this.inMemoryHighWaterNow,
         );
+        revokedAt = now;
         const nextEnvelope = storeEnvelopeSchema.parse({
           version: 1,
           generation:
@@ -701,23 +700,12 @@ export class AutopilotGrantStore {
           ]),
           grants: nextGrants,
         });
-        const signed = {
+        assertCurrent();
+        committedGeneration = nextEnvelope.generation;
+        return {
           envelope: nextEnvelope,
           mac: this.signEnvelope(nextEnvelope),
         };
-        assertCurrent();
-        this.writeAuditFailClosed({
-          at: new Date(now).toISOString(),
-          action: 'revoke',
-          grantId: revokedGrant.id,
-          scope: revokedGrant.scope,
-          expiry: revokedGrant.expiry,
-          expiresAt: revokedGrant.expiresAt,
-          ownerPrincipalId: revokedGrant.ownerPrincipalId,
-          createdBy: 'operator',
-        });
-        committedGeneration = nextEnvelope.generation;
-        return signed;
       },
       { ...this.io, assertCurrent },
     );
@@ -727,6 +715,16 @@ export class AutopilotGrantStore {
     );
     this.cached = undefined;
     if (revokedGrant) {
+      this.writeAuditFailClosed({
+        at: new Date(revokedAt).toISOString(),
+        action: 'revoke',
+        grantId: revokedGrant.id,
+        scope: revokedGrant.scope,
+        expiry: revokedGrant.expiry,
+        expiresAt: revokedGrant.expiresAt,
+        ownerPrincipalId: revokedGrant.ownerPrincipalId,
+        createdBy: 'operator',
+      });
       this.logger.info('Autopilot grant revoked', { grantId: id });
       return true;
     }
@@ -739,12 +737,14 @@ export class AutopilotGrantStore {
       throw new Error('Autopilot grant signing key unavailable.');
     }
     // Fail-safe stop: suppress every currently visible grant in memory before
-    // persisting, so an audit failure never leaves an active grant alive.
+    // persisting, then commit the empty signed envelope to disk BEFORE writing
+    // audit so a disk-audit failure + restart can never resurrect grants.
     for (const grant of this.readActive() ?? []) {
       this.inMemoryRetiredIds.add(grant.id);
       this.monotonicDeadlines.delete(grant.id);
     }
     let revokedCount = 0;
+    let revokedAt = this.nowFn();
     let committedGeneration = this.lastSeenGeneration;
     await mutateJsonFile<unknown>(
       this.path,
@@ -764,6 +764,7 @@ export class AutopilotGrantStore {
           existing.highWaterNow,
           this.inMemoryHighWaterNow,
         );
+        revokedAt = now;
         const nextEnvelope = storeEnvelopeSchema.parse({
           version: 1,
           generation:
@@ -775,21 +776,12 @@ export class AutopilotGrantStore {
           ]),
           grants: [],
         });
-        const signed = {
+        assertCurrent();
+        committedGeneration = nextEnvelope.generation;
+        return {
           envelope: nextEnvelope,
           mac: this.signEnvelope(nextEnvelope),
         };
-        if (revokedCount > 0) {
-          assertCurrent();
-          this.writeAuditFailClosed({
-            at: new Date(now).toISOString(),
-            action: 'revoke-all',
-            revokedCount,
-            createdBy: 'operator',
-          });
-        }
-        committedGeneration = nextEnvelope.generation;
-        return signed;
       },
       { ...this.io, assertCurrent },
     );
@@ -799,6 +791,12 @@ export class AutopilotGrantStore {
     );
     this.cached = undefined;
     if (revokedCount > 0) {
+      this.writeAuditFailClosed({
+        at: new Date(revokedAt).toISOString(),
+        action: 'revoke-all',
+        revokedCount,
+        createdBy: 'operator',
+      });
       this.logger.info('All autopilot grants revoked', { count: revokedCount });
     }
     return revokedCount;

@@ -785,26 +785,33 @@ export function createStagedPreToolPolicyEvaluator(
     // is present and lineage/owner are verified by `deps.autopilotActive`.
     const unattendedNonDelegated =
       nobodyPresent(invocation, options) && !invocation.delegation;
-    const autopilotActive =
+    const isAutopilotActiveNow = (): boolean =>
       !managedCeilingRefuses('never') &&
       !unattendedNonDelegated &&
       (options.autopilotActive === true ||
         deps.autopilotActive?.(invocation) === true);
+    const autopilotActiveBeforeGuardian = isAutopilotActiveNow();
 
     // Owner decision (2026-11-16): under full access or Autopilot the person
     // has already said not to be asked, so the untrusted-content ASK is not
     // raised. Configured refusals and persistence protection above still apply.
+    // For Autopilot we defer recording the external approval receipt until
+    // AFTER guardian review + a live grant recheck so a guardian denial or
+    // mid-review revocation never leaves behind a consumable receipt.
     if (untrusted === 'ask') {
-      if (!options.fullAccess && !autopilotActive) return requiredAsk();
-      // The Station seam that carries this call (station-control, the OAuth
-      // proxy) passes an untrusted `ask` only on a person's recorded
-      // approval. Full access / Autopilot is that person's standing answer,
-      // recorded only by them or a device holding `approval:full-access`.
-      if (options.interaction === 'external' && invocation.conversationId)
+      if (!options.fullAccess && !autopilotActiveBeforeGuardian) {
+        return requiredAsk();
+      }
+      if (
+        options.fullAccess &&
+        options.interaction === 'external' &&
+        invocation.conversationId
+      ) {
         recordPersonApprovedExternalTool(
           invocation.conversationId,
           tool.toolName,
         );
+      }
     }
 
     const approvalName = options.identity?.delegationToolName ?? tool.toolName;
@@ -830,7 +837,7 @@ export function createStagedPreToolPolicyEvaluator(
         deps.spec.tools?.askBeforeUse,
         sourceKey,
       ) === 'ask';
-    if (explicitAsk && !autopilotActive) return requiredAsk();
+    if (explicitAsk && !autopilotActiveBeforeGuardian) return requiredAsk();
 
     if (deps.isGranted(tool)) return { behavior: 'allow', toolGrant: true };
 
@@ -860,15 +867,31 @@ export function createStagedPreToolPolicyEvaluator(
       }
     }
 
-    // Bounded Autopilot grant: evaluated only after all hard security denies,
-    // Keystone/config protection, PR watch rules, untrusted persistence and
-    // authority-change guards, explicit untrusted-content denies, approval
-    // guardian enforcement, and unattended non-delegated exclusions. Under an
-    // active operator grant, routine prompts (including `askBeforeUse` and
-    // delegated child `denyApprovals`) auto-allow while workspace confinement
-    // stays intact.
-    if (autopilotActive) {
+    // Bounded Autopilot grant: re-evaluated live AFTER guardian review so a
+    // grant revoked while guardian ran cannot still allow the call, and only
+    // after all hard security denies, Keystone/config protection, PR watch
+    // rules, untrusted persistence and authority-change guards, explicit
+    // untrusted-content denies, guardian enforcement, and unattended
+    // non-delegated exclusions.
+    if (isAutopilotActiveNow()) {
+      if (
+        untrusted === 'ask' &&
+        !options.fullAccess &&
+        options.interaction === 'external' &&
+        invocation.conversationId
+      ) {
+        recordPersonApprovedExternalTool(
+          invocation.conversationId,
+          tool.toolName,
+        );
+      }
       return { behavior: 'allow' };
+    }
+    if (untrusted === 'ask' && !options.fullAccess) {
+      return requiredAsk(guardian);
+    }
+    if (explicitAsk) {
+      return requiredAsk(guardian);
     }
 
     if (options.interaction === 'external' && options.engineWorkspaceRead)

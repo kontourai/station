@@ -196,19 +196,54 @@ describe('pre-tool-policy with bounded Autopilot', () => {
         toolArgs: { defaultApprovalMode: 'never' },
       },
       { agentSlug: 'tester', conversationId: 'conv-1' },
-      { interaction: 'managed', hasInteractiveApproval: false },
+      { interaction: 'managed', hasInteractiveApproval: true },
     );
-    expect(authRes.behavior).toBe('deny');
+    expect(authRes.behavior).toBe('ask');
   });
 
-  it('disables Autopilot auto-allow immediately when managed ceiling forbids never', async () => {
+  it('disables Autopilot auto-allow immediately when managed ceiling forbids never or when revoked during guardian review', async () => {
     setManagedMaxApprovalMode('auto');
     const evaluate = makeEvaluator({ autopilotActive: true });
     const res = await evaluate(
       { toolName: 'bash', toolArgs: { command: 'ls' } },
       { agentSlug: 'tester', conversationId: 'conv-1' },
-      { interaction: 'managed', hasInteractiveApproval: false },
+      { interaction: 'managed', hasInteractiveApproval: true },
     );
-    expect(res.behavior).toBe('deny');
+    expect(res.behavior).toBe('ask');
+
+    // Revoking Autopilot while guardian review is awaiting prevents allow.
+    setManagedMaxApprovalMode(null);
+    let active = true;
+    const midRevoke = createStagedPreToolPolicyEvaluator({
+      spec: {
+        name: 'tester',
+        prompt: 'test',
+        tools: { askBeforeUse: ['bash'] },
+      } as never,
+      logger,
+      toolNameMapping: new Map(),
+      isGranted: () => false,
+      autopilotActive: () => active,
+      approvalGuardian: {
+        isEnabled: () => true,
+        getMode: () => 'review',
+        readConversation: () => ({
+          conversationKey: 'conv-1',
+          currentTurnInteractive: true,
+          userMessages: [],
+        }),
+        reviewToolCall: vi.fn().mockImplementation(async () => {
+          active = false;
+          return { decision: 'defer', reason: 'needs review' };
+        }),
+      } as never,
+      requestApproval: vi.fn().mockResolvedValue({ approved: false }),
+    });
+    const afterMidRevoke = await midRevoke(
+      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { agentSlug: 'tester', conversationId: 'conv-1' },
+      { interaction: 'managed', hasInteractiveApproval: true },
+    );
+    expect(afterMidRevoke.behavior).toBe('ask');
   });
 });
