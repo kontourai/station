@@ -8,7 +8,8 @@ import {
   strictFindings,
 } from '../ui-css-slop.mjs';
 
-const kinds = (css: string) => inspectCssSlop(css).map(({ kind }) => kind);
+const kinds = (css: string, file?: string) =>
+  inspectCssSlop(css, file).map(({ kind }) => kind);
 const inlineKinds = (source: string) =>
   inspectInlineFontSizes(source).map(({ kind }) => kind);
 // The decoration kinds, without the role-layer literals counted below.
@@ -166,7 +167,7 @@ describe('UI CSS slop policy', () => {
     for (const css of [
       '.a { font-size: var(--st-meta); }',
       '.a { font-size: var(--k-text-sm); }',
-      '.a { font-size: inherit; } .d { font-size: smaller }',
+      '.a { font-size: inherit; } .d { font-size: revert }',
       '.a { font-weight: 400; } .b { font-weight: 500 } .c { font-weight: 600 } .d { font-weight: inherit }',
       '.a { border-radius: var(--st-radius-card); }',
       '.a { border-radius: 0; } .b { border-radius: 50%; } .c { border-radius: inherit }',
@@ -309,16 +310,53 @@ describe('UI CSS slop policy', () => {
     expect(STRICT_KINDS).not.toContain('font-size-relative');
   });
 
-  it('allows only the exact declarations on the font-size allowlist', () => {
-    expect(FONT_SIZE_ALLOWED.size).toBeGreaterThan(0);
-    for (const [declaration, reason] of FONT_SIZE_ALLOWED) {
+  it('allows only the exact declarations on the font-size allowlist, in their own file', () => {
+    expect(FONT_SIZE_ALLOWED.length).toBeGreaterThan(0);
+    for (const { file, declaration, reason } of FONT_SIZE_ALLOWED) {
       expect(reason.length, declaration).toBeGreaterThan(20);
-      expect(kinds(`.a { ${declaration}; }`), declaration).toEqual([]);
+      expect(kinds(`.a { ${declaration}; }`, file), declaration).toEqual([]);
+      // The same text in another file, or with no file, is still a literal.
+      expect(
+        kinds(`.a { ${declaration}; }`, 'src-ui/src/components/Other.css'),
+        declaration,
+      ).toContain('font-size-literal');
+      expect(kinds(`.a { ${declaration}; }`), declaration).toContain(
+        'font-size-literal',
+      );
     }
     // A near miss is not the allowlisted declaration.
+    const [first] = FONT_SIZE_ALLOWED;
     expect(
-      kinds('.a { font-size: calc(var(--icon-size, 24px) * 0.73); }'),
+      kinds(
+        '.a { font-size: calc(var(--icon-size, 24px) * 0.73); }',
+        first.file,
+      ),
     ).toContain('font-size-literal');
+  });
+
+  it('refuses absolute-size keywords and viewport-only math, and lets fluid sizes between roles through', () => {
+    for (const css of [
+      '.a { font-size: x-large; }',
+      '.a { font-size: larger; }',
+      '.a { font-size: smaller; }',
+      '.a { font-size: medium; }',
+      '.a { font-size: xxx-large; }',
+      '.a { font-size: var(--st-body, large); }',
+      '.a { font-size: calc(2vw + 1vh); }',
+      '.a { font-size: clamp(1vw, 2vw, 3vw); }',
+      '.a { font-size: max(2vh, 3vmin); }',
+      '.a { font: 12px/1.4 serif; }',
+      '.a { font: italic 600 large serif; }',
+    ])
+      expect(kinds(css), css).toContain('font-size-literal');
+    for (const css of [
+      '.a { font-size: clamp(var(--st-hero), 4vw, var(--st-display)); }',
+      '.a { font-size: calc(var(--st-label) + 1vw); }',
+      '.a { font-size: inherit; } .b { font-size: revert-layer }',
+      // `small-caps` is a font-variant keyword, not the `small` size.
+      '.a { font: small-caps 400 var(--st-body) var(--k-font-ui); }',
+    ])
+      expect(kinds(css), css).toEqual([]);
   });
 
   it('refuses a family that is not a token, and lets tokens and generic fallbacks through', () => {
@@ -337,6 +375,62 @@ describe('UI CSS slop policy', () => {
       '.a { font-family: inherit; } .b { font-family: initial }',
     ])
       expect(kinds(css), css).toEqual([]);
+  });
+
+  it('reads every kind of inline type in script: sizes, families, shorthand, assignments and setProperty', () => {
+    const cases: Array<[string, string[]]> = [
+      ["const s = { fontFamily: 'monospace' };", ['font-family-literal']],
+      [
+        'const s = { fontFamily: "Fira Code", color: 1 };',
+        ['font-family-literal'],
+      ],
+      [
+        "const s = { fontFamily: 'system-ui, sans-serif' };",
+        ['font-family-literal'],
+      ],
+      ['<span style="font-family: Georgia">x</span>', ['font-family-literal']],
+      ["const s = { fontSize: '.8rem' };", ['font-size-literal']],
+      ["const s = { fontSize: '.75em' };", ['font-size-relative']],
+      ["const s = { fontSize: 'x-large' };", ['font-size-literal']],
+      ["const s = { fontSize: 'larger' };", ['font-size-literal']],
+      ["const s = { fontSize: 'calc(2vw + 1vh)' };", ['font-size-literal']],
+      ["el.style.fontSize = '13px';", ['font-size-literal']],
+      ['el.style.fontSize = "0.8rem";', ['font-size-literal']],
+      ["el.style.fontFamily = 'monospace';", ['font-family-literal']],
+      ["node.style.setProperty('font-size', '13px');", ['font-size-literal']],
+      [
+        'node.style.setProperty("font-family", "Georgia");',
+        ['font-family-literal'],
+      ],
+      [
+        "const s = { font: '12px serif' };",
+        ['font-size-literal', 'font-family-literal'],
+      ],
+      [
+        '<b style="font: 600 13px monospace">x</b>',
+        ['font-size-literal', 'font-family-literal'],
+      ],
+      [
+        "const s = { font: '600 13px var(--font-sans)' };",
+        ['font-size-literal'],
+      ],
+    ];
+    for (const [source, expected] of cases)
+      expect(inlineKinds(source), source).toEqual(expected);
+    for (const source of [
+      "const s = { fontFamily: 'var(--font-mono)' };",
+      "const s = { fontFamily: 'var(--k-font-ui, system-ui, sans-serif)' };",
+      "const s = { fontFamily: 'inherit' };",
+      "el.style.fontSize = 'var(--st-meta)';",
+      'el.style.fontSize = size;',
+      ['el.style.fontSize = `', '$', '{px}px`;'].join(''),
+      "node.style.setProperty('font-size', 'var(--st-meta)');",
+      "node.style.setProperty('--st-font-scale', '1.25');",
+      "const s = { font: 'var(--st-body) var(--k-font-ui)' };",
+      'type Props = { fontFamily: string; fontSize?: number };',
+      'const label = "font-size and font-family are settings";',
+    ])
+      expect(inlineKinds(source), source).toEqual([]);
   });
 
   it('reads literal inline sizes in script and skips computed ones', () => {

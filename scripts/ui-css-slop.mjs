@@ -124,6 +124,14 @@ const RELATIVE_SIZE = new RegExp(
   'i',
 );
 const MATH_FUNCTION = /^(?:calc|clamp|min|max)\(/i;
+// `font-size: x-large` and `larger` are browser-chosen sizes that ignore the
+// Text size as much as `13px` does.
+const SIZE_KEYWORD =
+  /^(?:xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|larger|smaller)$/i;
+const HAS_VIEWPORT_SIZE = new RegExp(
+  `(?:^|[^\\w.-])${CSS_NUMBER}${VIEWPORT_UNIT}(?![\\w-])`,
+  'i',
+);
 const HAS_ABSOLUTE_SIZE = new RegExp(
   `(?:^|[^\\w.-])${CSS_NUMBER}${LENGTH_UNIT}(?![\\w-])`,
   'i',
@@ -135,7 +143,8 @@ const HAS_RELATIVE_SIZE = new RegExp(
 
 /** `literal`, `relative` or `null` for one value that is not a `var()` call. */
 function sizeKindOf(candidate) {
-  if (ABSOLUTE_SIZE.test(candidate)) return 'literal';
+  if (ABSOLUTE_SIZE.test(candidate) || SIZE_KEYWORD.test(candidate))
+    return 'literal';
   if (RELATIVE_SIZE.test(candidate)) return 'relative';
   if (MATH_FUNCTION.test(candidate)) {
     if (HAS_ABSOLUTE_SIZE.test(candidate)) return 'literal';
@@ -145,20 +154,34 @@ function sizeKindOf(candidate) {
 }
 
 /**
- * Exact `font-size` declarations that stay a literal, each with why. A sizing
- * rule for text drawn inside a box of another size is the only reason: the
- * glyph is a fraction of the box, so it follows the box, not the Text size.
+ * Exact `font-size` declarations that stay a literal, each in its own file and
+ * with why. Text drawn inside a box of another size is the only reason: it is a
+ * fraction of that box, or a fixed size inside a fixed-size frame, so it
+ * follows the box, not the Text size. An entry matches that file only.
  */
-export const FONT_SIZE_ALLOWED = new Map([
-  [
-    'font-size: calc(var(--icon-size, 24px) * 0.72)',
-    'BrandIcon: a glyph that fills 72% of the icon box it sits in',
-  ],
-  [
-    'font-size: max(calc(var(--icon-size, 24px) * 0.42), 9px)',
-    'BrandIcon: initials at 42% of the icon box, never under 9px',
-  ],
-]);
+export const FONT_SIZE_ALLOWED = [
+  {
+    file: 'src-ui/src/components/icons/BrandIcon.css',
+    declaration: 'font-size: calc(var(--icon-size, 24px) * 0.72)',
+    reason: 'a glyph that fills 72% of the icon box it sits in',
+  },
+  {
+    file: 'src-ui/src/components/icons/BrandIcon.css',
+    declaration: 'font-size: max(calc(var(--icon-size, 24px) * 0.42), 9px)',
+    reason: 'initials at 42% of the icon box, never under 9px',
+  },
+  {
+    file: 'src-ui/src/workspace-panes/device/DeviceToolsDrawer.css',
+    declaration: 'font-size: 9px',
+    reason:
+      'the tag drawn over a device screenshot has a fixed 14px line; the label must stay inside it at every Text size',
+  },
+];
+const fontSizeAllowed = (file, declaration) =>
+  file !== undefined &&
+  FONT_SIZE_ALLOWED.some(
+    (entry) => entry.file === file && entry.declaration === declaration,
+  );
 
 const CSS_WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
 const GENERIC_NAME =
@@ -305,7 +328,7 @@ const REMEDIES = Object.freeze({
   'numeric-z-index': 'use a --layer-* role from src-ui/src/tokens.css.',
   'hex-color': 'use a --k-* color token.',
   'font-size-literal':
-    'use a type role (--st-label, --st-meta, --st-body, --st-prose, --st-heading, --st-title, --st-hero or --st-display); a literal size ignores the Text size setting.',
+    'use a type role (--st-label, --st-meta, --st-body, --st-prose, --st-heading, --st-lead, --st-title, --st-hero or --st-display); a literal size ignores the Text size setting.',
   'font-size-relative':
     'use a type role, or keep em/% only where the text must track its parent; the baseline lists the reviewed cases.',
   'font-family-literal':
@@ -317,7 +340,7 @@ const REMEDIES = Object.freeze({
 });
 
 /** The slop kinds one declaration carries. */
-export function declarationKinds({ property, value }) {
+export function declarationKinds({ property, value }, file) {
   const kinds = [];
   const custom = property.startsWith('--');
   const mask = MASK_PROPERTY.test(property);
@@ -345,9 +368,20 @@ export function declarationKinds({ property, value }) {
   // A legacy-token call carries its fallback with it: component-style-hygiene
   // already counts that reference, so one edit fails one gate.
   const candidates = literalCandidates(withoutLegacyVarCalls(literal));
+  // Math with a viewport unit and no `var()` role to scale it (`calc(2vw + 1vh)`)
+  // ignores the Text size; fluid between roles (`clamp(var(--st-hero), 4vw, …)`)
+  // does not.
+  const viewportOnlyMath =
+    property === 'font-size' &&
+    MATH_FUNCTION.test(literal) &&
+    HAS_VIEWPORT_SIZE.test(literal) &&
+    !/\bvar\(/.test(literal);
   const sizeKinds =
-    property === 'font-size' && !FONT_SIZE_ALLOWED.has(`${property}: ${value}`)
-      ? candidates.map(sizeKindOf)
+    property === 'font-size' && !fontSizeAllowed(file, `${property}: ${value}`)
+      ? [
+          ...candidates.map(sizeKindOf),
+          ...(viewportOnlyMath ? ['literal'] : []),
+        ]
       : property === 'font'
         ? candidates.map((part) => fontShorthandParts(part).size)
         : [];
@@ -383,10 +417,10 @@ export function declarationKinds({ property, value }) {
 }
 
 /** Every slop finding in one stylesheet: `{ kind, declaration }`. */
-export function inspectCssSlop(source) {
+export function inspectCssSlop(source, file) {
   const findings = [];
   for (const declaration of cssDeclarations(source))
-    for (const kind of declarationKinds(declaration))
+    for (const kind of declarationKinds(declaration, file))
       findings.push({
         kind,
         declaration: `${declaration.property}: ${declaration.value}`,
@@ -401,34 +435,73 @@ export function inspectCssSlop(source) {
  * A comment line is skipped. Returns the same `{ kind, declaration }` findings
  * as {@link inspectCssSlop}.
  */
-const INLINE_REACT_SIZE =
-  /\bfontSize\s*:\s*(?:(['"`])\s*(\d[\d.]*)\s*(px|rem|em|%)?\s*\1|(\d[\d.]*)(?![\w.]))/g;
-const INLINE_CSS_SIZE = /font-size\s*:\s*(\d[\d.]*)(px|rem|em|%)/g;
+const INLINE_PROPERTY = {
+  fontSize: 'font-size',
+  fontFamily: 'font-family',
+  font: 'font',
+};
+// A quoted value (group 2 is its text) or a bare number (group 3).
+// The quote is a named group so the closing quote does not depend on where the
+// fragment sits in a larger pattern.
+const QUOTED_OR_NUMBER =
+  String.raw`(?:(?<quote>['"` +
+  '`' +
+  String.raw`])((?:(?!\k<quote>).)*)\k<quote>|(-?\d*\.?\d+)(?![\w.]))`;
+const REACT_STYLE = new RegExp(
+  String.raw`\b(fontSize|fontFamily|font)\s*:\s*` + QUOTED_OR_NUMBER,
+  'g',
+);
+const STYLE_ASSIGN = new RegExp(
+  String.raw`\.(fontSize|fontFamily|font)\s*=\s*` + QUOTED_OR_NUMBER,
+  'g',
+);
+const SET_PROPERTY =
+  /setProperty\(\s*(['"])(font-size|font-family|font)\1\s*,\s*(['"`])((?:(?!\3).)*)\3/g;
+const CSS_STRING_DECLARATION =
+  /(?<![\w-])(font-size|font-family|font)\s*:\s*([^;"'`}\n]+)/g;
+const INLINE_TYPE_KINDS = new Set([
+  'font-size-literal',
+  'font-size-relative',
+  'font-family-literal',
+]);
+
+/** The type kinds of one inline declaration; a computed value has none. */
+function inlineKinds(property, value) {
+  const text = value
+    .replace(/\s*!important\s*$/i, '')
+    .replace(/"[^"]*"|'[^']*'/g, '""')
+    .trim();
+  if (!text || text.includes('${')) return [];
+  return declarationKinds({ property, value: text }).filter((kind) =>
+    INLINE_TYPE_KINDS.has(kind),
+  );
+}
 
 export function inspectInlineFontSizes(source) {
   const findings = [];
+  const add = (match, property, value) => {
+    for (const kind of inlineKinds(property, value))
+      findings.push({ kind, declaration: match[0] });
+  };
   for (const line of source.split('\n')) {
-    const trimmed = line.trim();
-    if (/^(?:\/\/|\/\*|\*)/.test(trimmed)) continue;
-    for (const match of line.matchAll(INLINE_REACT_SIZE)) {
-      // A bare number or a `px`/`rem` string is absolute; `em` and `%` follow the parent.
-      const unit = match[3] ?? (match[4] === undefined ? '' : 'px');
-      findings.push({
-        kind:
-          unit === 'em' || unit === '%'
-            ? 'font-size-relative'
-            : 'font-size-literal',
-        declaration: match[0],
-      });
-    }
-    for (const match of line.matchAll(INLINE_CSS_SIZE))
-      findings.push({
-        kind:
-          match[2] === 'em' || match[2] === '%'
-            ? 'font-size-relative'
-            : 'font-size-literal',
-        declaration: match[0],
-      });
+    if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) continue;
+    for (const pattern of [REACT_STYLE, STYLE_ASSIGN])
+      for (const match of line.matchAll(pattern)) {
+        const property = INLINE_PROPERTY[match[1]];
+        // A bare number is px for a size and means nothing for the others.
+        const bare = match[4];
+        const value =
+          bare === undefined
+            ? match[3]
+            : property === 'font-size'
+              ? `${bare}px`
+              : '';
+        add(match, property, value);
+      }
+    for (const match of line.matchAll(SET_PROPERTY))
+      add(match, match[2], match[4]);
+    for (const match of line.matchAll(CSS_STRING_DECLARATION))
+      add(match, match[1], match[2]);
   }
   return findings;
 }
@@ -438,6 +511,10 @@ export const INLINE_FONT_SIZE_ALLOWED = new Map([
   [
     'src-ui/src/lib/custom-appearance/keep-bar.ts',
     'the keep bar renders in its own isolated frame, which has none of the shell tokens',
+  ],
+  [
+    'src-ui/src/components/chat/transcriptLayoutTracer.ts',
+    'a developer diagnostics overlay drawn above the app at a fixed size, deliberately independent of display settings',
   ],
 ]);
 
@@ -484,7 +561,10 @@ export function cssSlopInventory(root = process.cwd()) {
   };
   const { css, script } = cssSlopFiles(root);
   for (const file of css)
-    record(file, inspectCssSlop(readFileSync(resolve(root, file), 'utf8')));
+    record(
+      file,
+      inspectCssSlop(readFileSync(resolve(root, file), 'utf8'), file),
+    );
   for (const file of script)
     if (!INLINE_FONT_SIZE_ALLOWED.has(file))
       record(

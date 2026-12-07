@@ -84,7 +84,7 @@
   font-size: var(--st-body);
 }
 .unpaired-sample__nav h2 {
-  font-size: var(--st-heading);
+  font-size: var(--st-lead);
   margin: 0 0 16px;
 }
 .unpaired-sample__conversation {

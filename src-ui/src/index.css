@@ -6786,7 +6786,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   min-width: 0;
 }
 .user-detail-name {
-  font-size: var(--st-heading);
+  font-size: var(--st-lead);
   font-weight: 600;
   color: var(--text-primary);
 }

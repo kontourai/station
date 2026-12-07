@@ -373,7 +373,7 @@ density.
 
 | Group | Roles |
 | --- | --- |
-| Type | `--st-display` (40px, an empty-state or error glyph), `--st-hero`, `--st-title`, `--st-heading`, `--st-body`, `--st-meta`, `--st-label` (the uppercase label above a live list), `--st-prose` (chat answers and the composer), `--st-mono`, each its size at 100% times `--st-font-scale`; `--st-field-floor` (16px, never scaled); weights `--st-w-regular`, `-medium`, `-strong`; families `--font-sans` and `--font-mono` |
+| Type | `--st-display` (40px, an empty-state or error glyph), `--st-hero`, `--st-title`, `--st-lead` (a panel or detail title, 18px), `--st-heading`, `--st-body`, `--st-meta`, `--st-label` (the uppercase label above a live list), `--st-prose` (chat answers and the composer), `--st-mono`, each its size at 100% times `--st-font-scale`; `--st-field-floor` (16px, never scaled); weights `--st-w-regular`, `-medium`, `-strong`; families `--font-sans` and `--font-mono` |
 | Rhythm | `--st-space-page`, `--st-space-section`, `--st-space-label`, `--st-row-y`, `--st-row-x`, `--st-card-pad`, `--st-control-h`, `--st-control-h-sm`, `--st-chip-h`, `--st-touch` |
 | Surfaces and text | `--st-canvas`, `--st-surface`, `--st-sunken`, `--st-hover`, `--st-selected`, `--st-line`, `--st-line-strong`, `--st-text`, `-muted`, `-faint` |
 | Accent | `--st-accent`, `--st-on-accent`, `--st-accent-hover`, `--st-link`, `--st-focus-ring`: the one primary button, keyboard focus, the selected indicator and links, and nothing else |

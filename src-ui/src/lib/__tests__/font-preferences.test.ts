@@ -131,12 +131,27 @@ describe('resolveFont', () => {
 });
 
 describe('text size', () => {
-  it('clamps to the supported range and reads anything else as 100%', () => {
+  it('accepts a whole percent in range and reads anything else as 100%, as the registry does', () => {
     expect(resolveTextSize(100)).toBe(TEXT_SIZE_DEFAULT);
-    expect(resolveTextSize(124.6)).toBe(125);
-    expect(resolveTextSize(10)).toBe(TEXT_SIZE_MIN);
-    expect(resolveTextSize(400)).toBe(TEXT_SIZE_MAX);
-    for (const value of [NaN, Infinity, '125', null, undefined, {}])
+    expect(resolveTextSize(TEXT_SIZE_MIN)).toBe(TEXT_SIZE_MIN);
+    expect(resolveTextSize(TEXT_SIZE_MAX)).toBe(TEXT_SIZE_MAX);
+    expect(resolveTextSize(125)).toBe(125);
+    // Out of range and fractional values are refused by the settings store, so
+    // they are 100% here too, not clamped or rounded to a size it would not keep.
+    for (const value of [
+      124.6,
+      112.4,
+      TEXT_SIZE_MIN - 1,
+      TEXT_SIZE_MAX + 1,
+      10,
+      400,
+      NaN,
+      Infinity,
+      '125',
+      null,
+      undefined,
+      {},
+    ])
       expect(resolveTextSize(value)).toBe(TEXT_SIZE_DEFAULT);
   });
 

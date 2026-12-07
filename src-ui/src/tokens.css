@@ -191,6 +191,9 @@
   --st-display: calc(40px * var(--st-font-scale));
   --st-hero: calc(28px * var(--st-font-scale)); /* Home's one question. */
   --st-title: calc(22px * var(--st-font-scale)); /* A page title. */
+  /* A panel, detail or dialog title: above a card heading, below a page
+     title. */
+  --st-lead: calc(18px * var(--st-font-scale));
   /* A card, dialog or settings-group heading. */
   --st-heading: calc(15px * var(--st-font-scale));
   /* Everything else, buttons and inputs too: 13px, or 12.5px in Compact. */
@@ -314,6 +317,7 @@
 :root[data-density="compact"] {
   --st-title: calc(20px * var(--st-font-scale));
   --st-heading: calc(14px * var(--st-font-scale));
+  --st-lead: calc(17px * var(--st-font-scale));
   /* --st-meta stays 12px: the floor for times, counts and second lines
      (#4403). Compact fits more through the rhythm below, not smaller meta. */
   --st-space-page: 24px;

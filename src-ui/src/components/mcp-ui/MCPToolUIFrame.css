@@ -56,7 +56,7 @@
 .mcp-tool-ui-frame__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--st-heading);
+  font-size: var(--st-lead);
   line-height: 1.35;
 }
 

@@ -311,6 +311,28 @@ describe('Appearance page', () => {
     ).toBeNull();
   });
 
+  test('a hand-edited Text size the registry refuses is 100% on the page and the root, as at startup', () => {
+    renderPage();
+    for (const bad of [112.4, 400, 84, 131, '125', null]) {
+      localStorage.setItem(
+        'station-device-settings-v1',
+        JSON.stringify({ version: 1, values: { textSize: bad } }),
+      );
+      act(() => deviceSettingsStore.reloadFromStorage());
+      // The store keeps what was written; every reader resolves it with
+      // resolveTextSize, which is the rule public/startup-theme.js applies
+      // before React (font-preferences.test.ts runs both over these inputs).
+      expect(root.style.getPropertyValue('--st-font-scale'), String(bad)).toBe(
+        '',
+      );
+      expect(
+        (screen.getByRole('radio', { name: '100%' }) as HTMLInputElement)
+          .checked,
+        String(bad),
+      ).toBe(true);
+    }
+  });
+
   test('Interface font applies a preset, takes a custom name only when it passes the check, and resets', async () => {
     renderPage();
     const family = () => root.style.getPropertyValue('--st-font-ui');
@@ -344,6 +366,19 @@ describe('Appearance page', () => {
       await Promise.resolve();
     });
     expect(document.activeElement).toBe(field());
+    // The select still names the font in force until a valid name is applied.
+    expect(select().value).toBe('serif');
+    // Leaving the field empty closes it and changes nothing.
+    fireEvent.blur(field());
+    expect(
+      screen.queryByRole('textbox', { name: 'Interface font family name' }),
+    ).toBeNull();
+    expect(select().value).toBe('serif');
+    expect(family()).toMatch(/^Georgia/);
+    fireEvent.change(select(), { target: { value: 'custom' } });
+    await act(async () => {
+      await Promise.resolve();
+    });
     fireEvent.change(field(), { target: { value: 'Fira Code' } });
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe(
@@ -351,6 +386,7 @@ describe('Appearance page', () => {
     );
     expect(family()).toBe('"Fira Code", system-ui, sans-serif');
     expect(field().value).toBe('Fira Code');
+    expect(select().value).toBe('custom');
 
     // A name that could leave its quotes is not saved, and the page says what
     // is accepted.

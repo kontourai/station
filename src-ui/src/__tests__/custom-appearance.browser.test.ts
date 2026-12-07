@@ -154,13 +154,25 @@ describe('custom appearance in Chromium', () => {
             .borderRadius,
       ),
     ).toBe('20px');
-    expect(
-      await page.evaluate(() =>
-        getComputedStyle(document.documentElement)
-          .getPropertyValue('--st-body')
-          .trim(),
-      ),
-    ).toBe('18px');
+    // Resolved, not the custom property's text: --st-body is a calc() so the
+    // device's Text size still scales a person's own body size.
+    const bodySize = () =>
+      page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.fontSize = 'var(--st-body)';
+        document.body.append(probe);
+        const size = getComputedStyle(probe).fontSize;
+        probe.remove();
+        return size;
+      });
+    expect(await bodySize()).toBe('18px');
+    await page.evaluate(() =>
+      document.documentElement.style.setProperty('--st-font-scale', '1.25'),
+    );
+    expect(await bodySize()).toBe('22.5px');
+    await page.evaluate(() =>
+      document.documentElement.style.removeProperty('--st-font-scale'),
+    );
     await harness('showApproval', true);
     expect(
       await page.evaluate(
@@ -178,13 +190,7 @@ describe('custom appearance in Chromium', () => {
       ),
     ).toBe('20px');
     await harness('setActive', null);
-    expect(
-      await page.evaluate(() =>
-        getComputedStyle(document.documentElement)
-          .getPropertyValue('--st-body')
-          .trim(),
-      ),
-    ).not.toBe('18px');
+    expect(await bodySize()).not.toBe('18px');
   });
 
   test('a typed raster background remains visible in a sibling dock when mobile hides main content', async () => {

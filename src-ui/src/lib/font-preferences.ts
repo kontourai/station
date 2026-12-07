@@ -153,11 +153,20 @@ export function scaledPx(px: number): string {
   return `calc(${px}px * var(${FONT_SCALE_PROPERTY}, 1))`;
 }
 
-/** A whole percent in range; anything else is the default size. */
+/**
+ * A whole percent from {@link TEXT_SIZE_MIN} to {@link TEXT_SIZE_MAX}; anything
+ * else is the default size. Exactly the registry's rule for `textSize`, so the
+ * settings store, this module and the startup script agree on a hand-edited
+ * value: none of them reads 112.4 or 400 as a size, so the page cannot paint
+ * one size before React and settle on another.
+ */
 export function resolveTextSize(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value))
-    return TEXT_SIZE_DEFAULT;
-  return Math.min(TEXT_SIZE_MAX, Math.max(TEXT_SIZE_MIN, Math.round(value)));
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= TEXT_SIZE_MIN &&
+    value <= TEXT_SIZE_MAX
+    ? value
+    : TEXT_SIZE_DEFAULT;
 }
 
 /** `--st-font-scale` for a percent: `1.25` for 125, without float noise. */

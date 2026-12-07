@@ -60,29 +60,33 @@
   // Text size and the two fonts (lib/font-preferences.ts). Per-device choices,
   // so they come from the device envelope only: the account cache never holds
   // them. Resolved exactly like that module (the startup-theme test runs both
-  // over the same inputs): nothing is set for a default, an out-of-range size
-  // is clamped, and a custom family is applied only when it passes the same
-  // character check, so no stored value can leave the quoted string.
+  // over the same inputs): nothing is set for a default, a size is used only
+  // when it is a whole percent from 85 to 130 (the registry's rule, so the
+  // settings store agrees and nothing flashes), and a custom family is applied
+  // only when it passes the same character check, so no stored value can leave
+  // the quoted string.
   try {
     const device = JSON.parse(
       localStorage.getItem('station-device-settings-v1'),
     )?.values;
-    const percent = Math.min(
-      130,
-      Math.max(
-        85,
-        Math.round(
-          typeof device?.textSize === 'number' ? device.textSize : 100,
-        ),
-      ),
-    );
-    if (percent !== 100 && !Number.isNaN(percent))
+    const percent = device?.textSize;
+    if (
+      typeof percent === 'number' &&
+      Number.isInteger(percent) &&
+      percent >= 85 &&
+      percent <= 130 &&
+      percent !== 100
+    )
       root.style.setProperty('--st-font-scale', String(percent / 100));
     // Built at run time: an engine without \p{...} escapes skips only the
     // custom families instead of failing the whole script.
     let family = null;
     try {
-      family = /^[\p{L}\p{N}][\p{L}\p{N} ._+-]*$/u;
+      // A regex literal with \p{...} is a SyntaxError on an engine without
+      // property escapes, and that would fail this whole script (theme and
+      // density too). The constructor fails only here, inside the try.
+      // biome-ignore lint/complexity/useRegexLiterals: see above.
+      family = new RegExp('^[\\p{L}\\p{N}][\\p{L}\\p{N} ._+-]*$', 'u');
     } catch {
       // No custom families on this engine.
     }

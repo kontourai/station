@@ -14,7 +14,7 @@
 }
 
 .board-view__title {
-  font-size: var(--st-heading);
+  font-size: var(--st-lead);
   font-weight: 600;
 }
 

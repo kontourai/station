@@ -231,10 +231,18 @@ test('Text size and fonts change what the page paints, in either density, and th
     expect(saved.titleSize).toBeCloseTo(35, 2);
     expect(saved.titleFamily).toMatch(/^Georgia/);
     expect(saved.codeFamily).toMatch(/^"Fira Code"/);
-    // Out of range sizes are clamped, a bad family is the default, and an
-    // unknown preset (a newer client's) is the default.
-    const clamped = await boot({ textSize: 400 });
-    expect(clamped.titleSize).toBeCloseTo(28 * 1.3, 2);
+    // A size the registry refuses (out of range, fractional) is 100%, exactly
+    // what the settings store will say a moment later, so nothing flashes.
+    for (const textSize of [400, 84, 131, 112.4]) {
+      const refusedSize = await boot({ textSize });
+      expect(refusedSize.style, String(textSize)).toBe('');
+      expect(refusedSize.titleSize, String(textSize)).toBe(28);
+    }
+    // The ends of the range are accepted.
+    expect((await boot({ textSize: 130 })).titleSize).toBeCloseTo(28 * 1.3, 2);
+    expect((await boot({ textSize: 85 })).titleSize).toBeCloseTo(28 * 0.85, 2);
+    // A bad family is the default, and an unknown preset (a newer client's) is
+    // the default.
     const refused = await boot({
       textSize: 'big',
       interfaceFont: 'custom:x"; } body { display: none',

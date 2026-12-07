@@ -117,11 +117,15 @@ export function FontChoiceRow({
   const typed = draft ?? committed;
   const invalid =
     draft !== null && draft.trim() !== '' && !sanitizeFontFamily(draft);
-  const selected = showCustom
-    ? CUSTOM
-    : resolved.kind === 'preset'
-      ? resolved.id
-      : 'default';
+  // The select always names the font in force. Choosing Custom… only reveals
+  // the field; it reads Custom… once a valid name has been applied.
+  const selected =
+    resolved.kind === 'custom'
+      ? CUSTOM
+      : resolved.kind === 'preset'
+        ? resolved.id
+        : 'default';
+  const blank = draft === null || draft.trim() === '';
 
   const commit = () => {
     if (draft === null) return;
@@ -193,14 +197,19 @@ export function FontChoiceRow({
             invalid={invalid}
             value={typed}
             onChange={(event) => setDraft(event.target.value)}
-            onBlur={commit}
+            onBlur={() => {
+              commit();
+              // An empty field that was only opened has nothing to keep.
+              if (resolved.kind !== 'custom' && blank) setCustomOpen(false);
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
                 commit();
-              } else if (event.key === 'Escape' && draft !== null) {
+              } else if (event.key === 'Escape') {
                 event.stopPropagation();
                 setDraft(null);
+                if (resolved.kind !== 'custom') setCustomOpen(false);
               }
             }}
           />

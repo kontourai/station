@@ -214,7 +214,7 @@ export function ACPConnectionDetailModal({
           size={32}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 'var(--st-heading)', fontWeight: 600 }}>
+          <div style={{ fontSize: 'var(--st-lead)', fontWeight: 600 }}>
             {conn.name}
           </div>
         </div>

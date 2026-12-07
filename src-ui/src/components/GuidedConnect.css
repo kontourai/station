@@ -120,7 +120,7 @@
 }
 .guided-connect__destination h2 {
   margin: 0 0 8px;
-  font-size: var(--st-heading);
+  font-size: var(--st-lead);
 }
 .guided-connect__destination p {
   color: var(--text-secondary);

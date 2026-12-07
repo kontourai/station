@@ -30,7 +30,7 @@
 .review-queue-detail__header h3 {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--st-heading);
+  font-size: var(--st-lead);
 }
 
 .review-queue-detail__header p {
