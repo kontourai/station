@@ -821,10 +821,13 @@ is settled. In History a side chat is listed under **Side chats** on its chat's
 row and left out of the top level and of **Open chat**. Closing a side chat
 closes its tab, exactly as closing any fork's tab does, and it stays listed with
 its chat. A side chat with nothing sent in it stays listed until you delete it,
-like any unsent fork. Its entry under **Side chats** in History only opens it,
-and Home does not list it until something is sent in it. To delete
-one, turn the preview off: History then lists it as an ordinary fork, with the
-**Delete** button every fork row has. What someone who reads a side chat
+like any unsent fork, and Home does not list it until something is sent in it.
+To delete a side chat with nothing sent in it, choose the **×** beside its
+entry under **Side chats** in History. It asks the same question and deletes the
+same way as the **×** on any History row; the chat it was asked from is not
+changed, and its entry leaves the list. Once something has been sent in a side
+chat it has run, and no chat that has run can be deleted, so its entry has no
+**×**, as the row of a fork that has run has none. What someone who reads a side chat
 can see of its chat is what a reader of any fork can see of its source. Turning
 the preview off lists a side chat as an ordinary fork; none is deleted.
 

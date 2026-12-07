@@ -5727,6 +5727,35 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   list-style: none;
 }
 
+/* A side chat's entry: its link and its Delete stay on one row, the link
+   taking the width and wrapping inside it. */
+.session-item__side-chat {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.session-item__side-chat .session-item__provenance-link {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* A finger needs the full target; the margins keep the row from growing by it. */
+@media (pointer: coarse) {
+  .session-item__side-chat {
+    align-items: center;
+  }
+
+  .session-item__side-chat .session-item__action-btn {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -10px -4px -10px 0;
+  }
+}
+
 .session-item__date {
   position: absolute;
   bottom: 12px;

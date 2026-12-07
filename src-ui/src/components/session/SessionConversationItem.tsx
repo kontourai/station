@@ -306,7 +306,7 @@ export function SessionConversationItem({
             <span>Side chats</span>
             <ul>
               {openSideChats.map((sideChat) => (
-                <li key={sideChat.id}>
+                <li key={sideChat.id} className="session-item__side-chat">
                   {onOpenForkConversation ? (
                     <button
                       type="button"
