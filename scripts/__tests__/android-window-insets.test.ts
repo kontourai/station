@@ -68,6 +68,13 @@ test.each(['io.kontourai.station', 'io.kontourai.station.nightly'])(
           bridge.match(/override fun onCapabilitiesChanged[^\n]+/)?.[0],
         ).not.toContain('NativeHttpNetwork');
         expect(bridge).toContain('.put("visibleHeight",');
+        // The keyboard covers the navigation bar, so its inset must not be
+        // published as page padding while the keyboard is visible.
+        expect(bridge).toContain(
+          'val safeBottom = maxOf(0, bars.bottom - imeBottom)',
+        );
+        expect(bridge).toContain('.put("bottom", safeBottom / density)');
+        expect(bridge).not.toContain('.put("bottom", bars.bottom / density)');
         expect(bridge).not.toContain('__STATION_NAMESPACE__');
       }
     } finally {
