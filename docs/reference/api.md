@@ -996,7 +996,11 @@ worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 worktree exists on disk) on each row, from one record read per list. A row's
 `workspaceBinding` stays as recorded at creation; a reader shows
 `taskWorktree` first. A worktree record left by an earlier Task with the same
-id is not projected.
+id is not projected. The optional `limit` query parameter accepts an integer
+from 1 through 100; invalid values return 400. It selects the most recently
+updated Tasks within the Project before work-chat, memory, summary and worktree
+enrichment. Omitting `limit` returns the complete list. The canonical store
+read remains a full read; this limit bounds enrichment and response rows.
 
 ## Pull request facts for the Task board
 
@@ -1129,7 +1133,8 @@ personal-runtime routes; hosted tenancy composes no Task room.
 
 - `GET /api/tasks/:taskId/room/memory` returns `station.task-memory/v1`: the
   current `summary` (absent until the first write), every key's newest record
-  version in any state, and the limits.
+  version in any state, and the limits. Hosts that accept conditional answers
+  also return `supportsAnswerVersionCheck: true`.
 - `GET /api/tasks/:taskId/room/memory/summary/revisions?limit=1..100` returns
   the newest summary revisions and the total.
 - `PUT /api/tasks/:taskId/room/memory/summary` takes `{text, baseRevision}`.
@@ -1137,7 +1142,16 @@ personal-runtime routes; hosted tenancy composes no Task room.
   the `current` revision; over 4,000 characters is `400`
   (`task_summary_too_long`).
 - `POST /api/tasks/:taskId/room/memory/records` takes `{kind, key, action?,
-  text?, importance?, reason?}`. An invalid key is `400`
+  text?, importance?, reason?, keepInBrief?, expectedVersion?}`. A person
+  can bind an answer to the question version they read with `expectedVersion`.
+  If another writer replaces that open question first, Station returns
+  `409 task_question_version_changed` and preserves the replacement as open.
+  Clients omit the version when the memory read does not advertise support.
+  Older callers may omit the version. On this personal route, an
+  `answer` with `keepInBrief: true` retains that version for new Task sessions
+  and engine handoffs. With the Task answer handoff preview off, the request
+  returns `404 feature_preview_disabled` with `previewId: "task-answer-handoff"`
+  and the Feature previews `settingsPath`. An invalid key is `400`
   (`task_record_key_invalid`); a live-record cap, a missing record or a state
   that does not allow the action is `409`.
   A recorded answer also queues one message for the Task's lead Session
@@ -1587,7 +1601,10 @@ the same operation ID conflicts. `GET /api/orchestration/session-groups/:groupId
 reads the group projection for the creating credential. A disabled preview or
 unavailable group returns 404. A credential that becomes stale during creation
 cannot authorize the durable write. The projection contains group and member
-state without exposing the captured Task prompts.
+state without exposing the captured Task prompts. `GET /api/orchestration/session-groups`
+lists only groups created by the current credential. Results are ordered by
+group ID and capped at 16 groups and 256 KiB per response. If `hasMore` is true,
+pass `nextGroupId` as `afterGroupId` to read the next page.
 
 `POST /api/orchestration/session-groups/:groupId/run` runs ready members
 through local Task dispatch. Station checks the creating credential, the
@@ -1605,6 +1622,20 @@ current. Exact group stops require the current provider Session.
 Deferred interrupts and owned cascades use their separate Session owners.
 Missing acceptance or stop evidence remains unconfirmed. Paired callers need
 `orchestration:read` for inspection and `orchestration:operate` for mutations.
+
+`POST /api/orchestration/session-groups/:groupId/sync` requires the group's
+owning credential and the `orchestration:operate` pairing scope. Supply
+`operationId`, `runId`, `content`, and `deadlineAt`. The folded content must
+fit within 128 KiB of UTF-8 inside the 256 KiB request. For a new operation,
+the deadline must be within 30 minutes and every member must have completed
+its exact initial turn. Station checks each retained Session and runtime
+before reserving an attempt. Replaying a matching operation observes its
+receipt without another send.
+
+The sync response includes `contextSync`. On group GET and list requests,
+pass `includeContextSync=1` to inspect a receipt. Older clients can continue
+reading the original group view. A receipt identifies observed completion
+and does not grant native, portable, or financial authority.
 
 ## Personal Task room agent requests
 
@@ -3535,6 +3566,27 @@ separate identities.
 `GET /api/connections` returns `{success: true, data: connections}` with connection
 secrets redacted. Current Agent App rows use `kind: "agent"`; `runtime` is retained
 as a write-schema compatibility spelling, not the current row kind.
+
+Engine connection responses return the saved environment variable names in
+`config.envConfigured`. `GET /config/app` and its update response use the same
+field under `agentConnections.<engine>.config`. A save may send those names
+back to retain their saved values. Entries supplied in `config.env` replace
+the corresponding values, including an empty string to mask an inherited
+variable. Omit a name from both fields to remove it. While a save retains any
+value via `envConfigured`, it may keep unchanged environment entries or remove
+entries. Adding or changing an entry, changing the engine type, or changing the
+proxy, configuration home, effective app-home selection, or a sign-in home
+selector in the environment requires supplying
+every environment value to keep. A configured name Station cannot recover
+refuses the save. Changes to the sign-in namespace require engine sign-in
+permission on both write routes. The settings files store the values.
+
+Saved ACP connection responses use `argsConfigured` and
+`interactiveArgsConfigured` when arguments are set. For updates, an omitted or
+empty `args` array keeps saved arguments. Send a nonempty array to replace them
+or set `argsClearRequested: true` to clear them. A change to the command or
+working directory requires replacement or explicit clearing when arguments are
+set.
 
 ### Guided ACP engine setup
 
@@ -9013,7 +9065,13 @@ Task-associated review requests. A supplied `projectId` is compared with the
 authorized current Project. `omittedRequests`, `requestsUnavailable`, and
 per-request `omittedFindings` disclose bounds and partial reads. Each request
 includes at most eight findings. Checkout availability, uncommitted changes,
-revision freshness and reviewer outcomes are separate; none is a gate verdict.
+revision freshness and reviewer outcomes are separate. When present,
+`workspace.writers` lists up to five active writer chats in the exact checkout
+folder that the caller can read, each with a `conversationId` and `title`.
+Each request's `requirementsFreshness` compares the original submission's Task
+requirements with the current title, goal, authorized plan, standing decisions
+and retained answers. It reads `unchanged`, `changed`, or `unavailable` when
+either snapshot is missing. Older servers can omit these fields.
 
 `POST /api/tasks/:taskId/review/code` accepts `requestId`, `projectId`,
 `projectCreatedAt`, `taskCreatedAt`, `baseSha`, `headSha` and

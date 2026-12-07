@@ -384,6 +384,12 @@
     var(--ease-standard) infinite;
 }
 
+.main-content[inert][aria-hidden="true"]
+  .inbox-row__status[data-tone="attention"]
+  .inbox-row__status-glyph {
+  animation: none;
+}
+
 @keyframes inbox-row-attention-pulse {
   0%,
   100% {

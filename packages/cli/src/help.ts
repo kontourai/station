@@ -899,6 +899,32 @@ const VERBS: Record<string, VerbSpec> = {
       'Requires an interactive terminal. For scripting use sessions/approvals/chat.',
     ],
   },
+  group: {
+    group: 'Core Workspace',
+    summary: 'Create, inspect, and supervise personal Station Session groups',
+    targets: true,
+    usage: [
+      'station group session-create --file=<group.json> [--json]',
+      'station group session-list [--after=<group>] [--include-context-sync] [--json]',
+      'station group session-get <group> [--include-context-sync] [--json]',
+      'station group session-run|session-cancel <group> [--json]',
+      'station group session-sync <group> --file=<sync.json> [--json]',
+    ],
+    actions: [
+      'session-create',
+      'session-list',
+      'session-get',
+      'session-run',
+      'session-cancel',
+      'session-sync',
+    ],
+    detail: [
+      'Requires the Session groups preview on a personal Station.',
+      'session-create records the plan. session-run and session-sync can spend provider credits.',
+      'Ctrl-C requests interruption. It does not establish provider termination.',
+      'Commands print terminal-safe JSON. Use session-get to inspect retained state.',
+    ],
+  },
   delegate: {
     group: 'Core Workspace',
     summary: 'Delegate tasks or continue conversations',

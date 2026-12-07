@@ -470,6 +470,26 @@ Station does not deliver it (`not-delivered`); older hosts omit it.
 only for an integration whose `trustReview` this host returned. It
 invalidates the integrations queries.
 
+## Session-group preview
+
+`createCliSessionGroup`, `getCliSessionGroup`, `listCliSessionGroups`,
+`runCliSessionGroup` and `cancelCliSessionGroup` are exported from
+`@kontourai/station-sdk/client`. To continue listing the groups owned by the
+current credential, pass the returned `nextGroupId` as `afterGroupId` when
+`hasMore` is true.
+The client checks the Station's `cliSessionGroups` capability before sending
+a group request. The personal Station must also have the preview enabled.
+`parseCliSessionGroupInput` validates a local plan before creation.
+Use [the group projection](api.md#personal-session-group-preview) to inspect
+the original member identities, dispatch limit, and observed completion.
+`syncCliSessionGroup` submits folded context to completed retained members
+and checks the returned operation and run IDs. Request
+`includeContextSync: true` to inspect the latest receipt with
+`getCliSessionGroup` or `listCliSessionGroups`. A matching sync operation may
+be replayed to observe its own receipt without another send.
+Use `parseCliSessionGroupSyncInput` to validate a local sync plan before
+sending it.
+
 ## Integration capability status and Task write-back
 
 The SDK root exports `fetchIntegrationStatus(apiBase, options?)` and
@@ -636,6 +656,10 @@ ACP connection and probe status can report `slow` after one deadline miss
 while the engine was still running. `deadlineMissStreak` counts consecutive
 misses. `lastProbeDurationMs` measures the latest check before process cleanup
 and is absent until a check has run.
+
+`updateACPConnection(id, updates)` keeps saved launch arguments if `args` is
+absent or empty. A nonempty array replaces them, and
+`argsClearRequested: true` clears them.
 
 An ACP connection can report `stationApprovalRequests: true` when the host
 supports applying chat approval modes to the engine's ACP permission requests.
@@ -1545,6 +1569,10 @@ Use this when you need provider readiness, editable provider config, or provider
 
 #### `useEngineConnectionsQuery()`
 
+The returned `config.envConfigured` lists saved environment variable names.
+Send the desired list on an update to keep those saved values and use `config.env`
+for replacements.
+
 Returns engine connection rows from `GET /api/connections/agents`, under
 `['connections', 'engines']`. The previously documented `useRuntimeConnectionsQuery` name is
 not a current export.
@@ -2069,10 +2097,13 @@ content and recorded metadata; changed content refuses continuation instead of
 splicing revisions. Missing Agent identity is optional, never a default Agent.
 The read-only inspector does not adopt, resume, fork, or send to a Session.
 
-The palette's explicit **Search Tasks and messages** mode consumes local
-Task/message results and this exact inspector. Command/legacy remote search is
-preserved as a separate mode; only the selected mode dispatches search queries.
-This is a local tracer, not completion of the broader multi-source search issue.
+With the **Global find** preview enabled, the header, command shortcut and
+Project Search use the same palette. Shell matches appear immediately.
+Task and message matches use the scoped query below. Selecting a message
+revalidates its locator and opens the exact inspector. **Messages → Search
+connected Stations** switches to the existing connected message search.
+With the preview off, **Search Tasks and messages** opens the local work search
+from the command palette.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected
 React wrapper. A host-captured `ApiRequestScope` is required: no scope means no
@@ -5177,6 +5208,11 @@ content, while retaining the observed HTTP status (usually 200).
 - `useTasksQuery` accepts `TaskDestinationQueryConfig` for a scoped Keep
   destination picker. `TaskDestinationRequestError` identifies a rejected
   destination read; both are exported from the SDK root and query barrel.
+  Pass `limit: 4` in the query config or `fetchTasks` input to request only the
+  four most recently updated Tasks. The optional integer limit accepts 1–100,
+  applies after Project scope and before list enrichment, and has its own
+  cache entry. Omitting it preserves the complete list. Older hosts may ignore
+  the limit, so consumers showing a fixed number of rows still slice locally.
   It returns `TaskListRecord[]`: a `TaskRecord` plus `openQuestionCount`
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical

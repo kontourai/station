@@ -245,6 +245,7 @@ import {
   AttachmentInputUnsupportedError,
   ClientTurnInFlightError,
   ClientTurnInputConflictError,
+  PersonAuthoredTurnRequiredError,
   ProviderTurnEndedError,
   SendTurnRefusedError,
   SessionStartRefusedError,
@@ -414,6 +415,7 @@ import {
 import {
   TASK_BRIEF_MAX_CHARS,
   TASK_BRIEF_VERSION,
+  type TaskBriefSnapshot,
 } from '../projects/task-brief.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
@@ -2572,7 +2574,7 @@ export class OrchestrationService {
     );
   }
 
-  // UNWIRED(#91): a group host must own the durable attempt and authorize its Session.
+  // The group host owns the durable attempt and authorizes its Session.
   async assertRetainedSessionSyncAvailable(
     threadId: string,
     context: Parameters<OrchestrationService['dispatchWithReceipt']>[1],
@@ -2854,6 +2856,14 @@ export class OrchestrationService {
   private taskSourceVerifier?: (sessionId: string) => Promise<void>;
   bindTaskSourceVerifier(verifier: (sessionId: string) => Promise<void>): void {
     this.taskSourceVerifier = verifier;
+  }
+  private taskHandoffBriefReader?: (
+    sessionId: string,
+  ) => Promise<TaskBriefSnapshot | undefined>;
+  bindTaskHandoffBriefReader(
+    reader: NonNullable<OrchestrationService['taskHandoffBriefReader']>,
+  ): void {
+    this.taskHandoffBriefReader = reader;
   }
   private retainedTaskStateVerifier?: (
     sessionId: string,
@@ -10169,6 +10179,14 @@ export class OrchestrationService {
             startInput,
             startInput.resumeCursor === undefined ? 'start' : 'resume',
           );
+          // An engine that takes only a person's own words starts only from a
+          // person's own chat: never a delegation, task dispatch, schedule,
+          // automation or review start.
+          if (
+            adapter.metadata.turnAuthorship === 'person-only' &&
+            internal?.personChatStart !== true
+          )
+            throw new PersonAuthoredTurnRequiredError();
           await this.assertAdapterReady(adapter, connectionId);
           startInput = await this.modelLaunch.validateConnectedCliModelSelector(
             adapter,
@@ -10985,6 +11003,32 @@ export class OrchestrationService {
       );
     }
 
+    // An engine that takes only a person's own words: a send or steer the
+    // admitting route did not mark person-authored never reaches it.
+    if (command.type === 'sendTurn' || command.type === 'steerTurn') {
+      const provider =
+        this.commandProvider(command) ??
+        this.sessionReadModel.get(commandThreadId)?.provider;
+      const target = provider
+        ? this.options.adapterRegistry.get(provider)
+        : undefined;
+      if (
+        target?.metadata?.turnAuthorship === 'person-only' &&
+        internal?.personAuthored !== true
+      ) {
+        const refused = new PersonAuthoredTurnRequiredError();
+        const rejectedReceipt = { ...receipt, status: 'rejected' as const };
+        this.persistReceipt(rejectedReceipt, 'authorization');
+        throw new OrchestrationCommandDispatchError(
+          refused.message,
+          rejectedReceipt,
+          undefined,
+          'persisted',
+          false,
+          refused.code,
+        );
+      }
+    }
     if (this.quarantinedThreads.has(commandThreadId)) {
       const rejectedReceipt = { ...receipt, status: 'rejected' as const };
       this.persistReceipt(rejectedReceipt, 'authorization');
@@ -11199,7 +11243,7 @@ export class OrchestrationService {
           // Epic #4003: a Session dispatched for a Task gets its Task brief
           // the same way, on the same genuine first turn, on every engine:
           // after any authored prompt, before ordinary ambient context.
-          const pendingBrief = engineEvents
+          let pendingBrief = engineEvents
             ? pendingTaskBrief(engineEvents)
             : undefined;
           // Station's own first-turn context, on every engine whose adapter
@@ -11241,6 +11285,20 @@ export class OrchestrationService {
                 submittedInput.threadId,
               )?.predecessorSessionId
             : undefined;
+          if (
+            predecessorId &&
+            this.taskHandoffBriefReader &&
+            this.readTaskRoomExecutionBinding(submittedInput.threadId) &&
+            this.options.eventStore?.conversationContextBoundaryForSuccessor(
+              submittedInput.threadId,
+            )?.seed?.kind !== 'task-state'
+          ) {
+            const refreshed = await this.taskHandoffBriefReader(
+              submittedInput.threadId,
+            );
+            if (refreshed)
+              pendingBrief = { ...refreshed, retainedByBoundary: false };
+          }
           const recoveryNote =
             (genuineFirstTurn
               ? this.predecessorMemoryExhaustionNote(submittedInput.threadId)
@@ -11315,6 +11373,22 @@ export class OrchestrationService {
           let turnInput = stripReservedCapabilityMetadata(
             composeAmbientSendTurnInput(turnInputWithFirstTurnPrompt),
           );
+          // The person's own text rides the turn as `personText`: set from the
+          // admitting route's decision (`personAuthored`), never from a body,
+          // and taken before Station composed its context into `input`. Only
+          // an engine that takes nothing else (`turnAuthorship: 'person-only'`)
+          // receives it; every other engine never sees the field.
+          {
+            const { personText: _ignored, ...withoutPersonText } = turnInput;
+            turnInput =
+              internal?.personAuthored === true &&
+              adapter.metadata.turnAuthorship === 'person-only'
+                ? {
+                    ...withoutPersonText,
+                    personText: turnInputWithFirstTurnPrompt.input,
+                  }
+                : withoutPersonText;
+          }
           if (internal?.reviewIsolation) {
             turnInput = {
               ...turnInput,
@@ -17343,7 +17417,7 @@ export class OrchestrationService {
     return grant.ownerId;
   }
 
-  captureAcpHtmlReplyPublisher(
+  captureHtmlReplyPublisher(
     sessionId: string,
   ):
     | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
@@ -17352,7 +17426,7 @@ export class OrchestrationService {
     const adapterId =
       this.sessionAdapters.get(sessionId)?.provider ??
       this.options.eventStore?.readSessionByThread(sessionId)?.provider;
-    if (adapterId !== 'acp') return undefined;
+    if (adapterId !== 'acp' && adapterId !== 'codex') return undefined;
     const turn = this.activeStationControlTurn(sessionId);
     const store = this.options.eventStore;
     const start = store?.latestOwnTurnStarted(sessionId)?.payload;
@@ -17381,7 +17455,7 @@ export class OrchestrationService {
             {
               eventId: reference.pageId,
               method: 'tool.completed',
-              provider: 'acp',
+              provider: adapterId,
               threadId: sessionId,
               turnId: turn.turnId,
               ...(start.invocationId

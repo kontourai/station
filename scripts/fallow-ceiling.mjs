@@ -44,7 +44,7 @@ export function headroom(recorded) {
 
 /** The `fallow dead-code --format json` report this script understands. */
 export const REPORT_KIND = 'dead-code';
-export const REPORT_SCHEMA_VERSION = 10;
+export const REPORT_SCHEMA_VERSION = 11;
 /**
  * The summary folds these finding arrays into one `unused_dependencies`
  * count; every other summary count names the array of the same key.

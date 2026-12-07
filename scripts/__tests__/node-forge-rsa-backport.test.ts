@@ -33,6 +33,7 @@ function bundle(file: string): ForgeApi {
   const window: { forge?: ForgeApi } = {};
   runInNewContext(readFileSync(join(root, file), 'utf8'), {
     window,
+    navigator,
     jQuery: null,
     setTimeout,
     clearTimeout,

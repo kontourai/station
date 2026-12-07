@@ -115,9 +115,9 @@ node-forge 1.4.0 patch backporting the element-count check from
 the installed bytes by a `remediations` record in the
 [advisory ledger](../../scripts/dependency-advisory-exceptions.json).
 
-The workspace override now selects the official node-forge 1.4.3 release, and
+The workspace moved to the official node-forge 1.4.3 release and removed
 the patch, its `patchedDependencies` entry, its secret-scan allowlist and the
-`remediations` record are removed. Release 1.4.1 contains upstream commit
+`remediations` record. The lockfile now resolves 1.4.4. Release 1.4.1 contains upstream commit
 `2bce9d477a2f` ("Require canonical DigestInfo in RSA PKCS#1 v1.5 verify"),
 which re-encodes the DigestInfo and requires a byte-identical canonical DER
 value with or without the NULL parameter, also rejecting the nested-element

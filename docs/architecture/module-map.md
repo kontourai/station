@@ -873,8 +873,7 @@ live in `src-server/services/search/unified-search-service.ts`. Initial local
 Adapters map the existing authority-filtered Session message index and the
 personal-mode TaskGraph list. The Task Adapter is deliberately not eligible for
 hosted composition until a tenant-bound Task store exists. The runtime/API/SDK
-slice below adds read-only transport and the palette's separate Workspace-search
-mode. File scans, output/receipt providers, and a published Console adapter are
+slice below adds read-only transport for the palette’s Task and message results. File scans, output/receipt providers, and a published Console adapter are
 not part of this composition. Focused behavioral evidence lives in
 `src-server/services/search/__tests__/`. **Do not reintroduce:** a universal
 resource graph, sibling-repository scraping, provider-supplied owner stamping,
@@ -891,8 +890,12 @@ binds one explicit-lifecycle reader to that owner's canonical file. Its fixed
 worker operation reuses TaskGraph validation, ordering, and JsonFileStore's
 missing-primary `.previous` recovery; corrupt primary data never falls back.
 The worker accepts files up to 8 MiB (with a bounded one-byte overflow probe;
-oversize is unavailable, not empty), scans the
-existing bounded Task window, and transfers only a bounded provider page.
+oversize is unavailable, not empty). Project and Task filters select the
+scope before the 1,000-Task content window. An exact query-ID match is selected
+from the whole authorized file before that window and ranks above title and
+message matches. Description snippets center on the match when one exists.
+A larger scope still reports a partial window; only a bounded provider page
+crosses the port.
 One request may execute per reader; there is no queue. The runtime warms both
 workers at composition and awaits the readers needed by each operation before
 starting its read deadlines. Readiness is bounded by the worker's own deadline;
@@ -916,7 +919,9 @@ live in `transcript-search-queries.ts`, reused by EventStore and a read-only
 worker. The worker never constructs EventStore, migrates a database, or receives
 a branded SessionReadAuthority. Missing databases/schema and oversized read
 facts are unavailable, never empty/ownerless success. Candidate content is
-bounded before leaving SQLite; only excerpts/identities cross the worker port.
+bounded before leaving SQLite; excerpts, identities and the current authorized
+conversation title cross the worker port. A missing or oversized title falls
+back to the message role label; it does not invent a conversation name.
 For ACP completions without a final output field, the index and exact reader
 use the text deltas recorded before that completion in the same execution Session
 and turn. Existing indexes recover those replies in bounded backfill windows.
@@ -991,9 +996,10 @@ storage. Retry constructs a fresh Orchestration reader; old wrappers and old
 async authorizers remain stopped and cannot borrow its worker. No broad provider
 shutdown or source replacement is inferred from a failed search cleanup.
 
-**Exact-message inspector (#1436).** The palette has an explicit local
-Workspace-search mode, separate from existing command/remote-message search;
-the inactive search mode sends no queries. A lazy read-only inspector consumes
+**Exact-message inspector (#1436).** The Global find preview combines local work results with
+the shell’s command registry. Connected message search remains an explicit
+choice. With the preview off, the command palette offers local Workspace
+search as a separate mode. A lazy read-only inspector consumes
 `POST /api/search/read-message` through the public SDK with captured authority.
 The same isolated transcript owner selects prompt/output text from the exact
 canonical event, bounded in SQL before JavaScript materialization. Search-index
@@ -2490,6 +2496,19 @@ ownership, or an implicit change to completed-session behavior.
 
 ## SessionCommandModule
 
+The dormant [Ensemble preparation owner](../../src-server/services/orchestration/ensemble-presets.ts)
+reads the selected preset and holds its file identity and caller binding
+through local inventory resolution. It assembles member briefs with
+observed Agent, Engine, and model bindings. Catalog validation of authored
+model options, authentication in the selected context, and launch
+admission have separate owners.
+
+The dormant [Ensemble preset inspector](../../src-server/services/orchestration/ensemble-inspection.ts)
+uses the same holder to project authorized roster and model declarations.
+It returns the exact source digest and checks the original file identity
+before handing out the observation. Member briefs and private source details
+stay with the preparation owner.
+
 The [CLI Session group owner](../../src-server/services/orchestration/cli-session-group.ts)
 is reachable through the personal Station's **Session groups** preview. It
 captures the plan before acquiring the storage lock and reserves each member
@@ -2502,13 +2521,15 @@ closes admission at creation. The allowance counts reserved member starts.
 Dollar, token, and physical-attempt caps are unavailable in this preview.
 
 The [retained activation owner](../../src-server/services/orchestration/orchestration-service.ts)
-remains dormant. It admits one reserved turn in a persistent personal Claude
-Session, waits for the previous process exit, and resumes the same native
-conversation with wildcard tool denial. The adapter qualifies the launched
-runtime before accepting the turn. The owner reads the exact terminal event
-and requires confirmed release before returning its receipt. An uncertain
-activation remains fenced until explicit teardown. Group reservation,
-acknowledgment, and the HTTP, SDK, and CLI callers remain separate work in #91.
+serves context sync through the personal Station's Session groups preview.
+The group journal reserves one operation and checks each completed member
+before admitting an attempt. The retained owner waits for the previous process
+exit and resumes the same persistent personal Claude Session with wildcard
+tool denial. The adapter qualifies the launched runtime before accepting the
+turn. The owner reads the exact terminal event and requires confirmed release
+before returning its receipt. An uncertain activation remains fenced until
+explicit teardown. A matching group operation can read its stored receipt
+without another send.
 The [service tests](../../src-server/services/orchestration/__tests__/retained-session-sync.test.ts)
 exercise restricted activation, authority withdrawal, and exit custody.
 
@@ -3484,6 +3505,9 @@ polls an active task only while a client has read it lately, storing a
 bounded window of its messages under `<home>/remote-task-engines/tasks/`, and
 [`remote-task-engine-routes.ts`](../../src-server/routes/remote-task-engines/remote-task-engine-routes.ts)
 serves them under `/remote-task-engines`.
+[`remote-task-adapter.ts`](../../src-server/providers/adapters/remote-task-adapter.ts)
+is the same work as a chat: the `remote-task` engine, whose model picker lists
+the ready connections, polling only inside an open turn.
 
 [Exact-set tests](../../src-shared/__tests__/extension-notification-bindings.test.ts),
 ACP mapper tests and UI handler tests check lookup and current handling.

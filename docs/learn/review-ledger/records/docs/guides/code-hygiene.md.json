@@ -40,7 +40,11 @@
 
     "src-ui/src/components/notifications/NoticeAction.tsx",
 
-    "src-ui/src/styles/control-recipes.css"
+    "src-ui/src/styles/control-recipes.css",
+
+    "package.json#/devDependencies/oxlint",
+
+    "package.json#/dependencies/@kontourai~1veritas"
   ],
 
   "checks": []

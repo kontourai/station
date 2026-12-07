@@ -145,6 +145,51 @@ describe('PUT /config/app with a managed policy', () => {
     });
   });
 
+  test('a round trip of redacted managed engine settings leaves the stored values alone', async () => {
+    const s = await station({
+      agentConnections: {
+        codex: { config: { env: { TOKEN: 'local-value' } } },
+      },
+    });
+    installManagedAppSettings(
+      policy({
+        agentConnections: {
+          value: { codex: { config: { env: { TOKEN: 'managed-value' } } } },
+          locked: true,
+        },
+      }),
+    );
+    const before = s.raw();
+    const read = await s.routes.request('/config/app');
+    expect(read.status).toBe(200);
+    const { data } = (await read.json()) as ConfigBody;
+    expect(data.agentConnections).toEqual({
+      codex: { config: { envConfigured: ['TOKEN'] } },
+    });
+    const save = await s.routes.request(
+      '/config/app',
+      put({ agentConnections: data.agentConnections }),
+    );
+    expect(save.status).toBe(200);
+    expect(((await save.json()) as ConfigBody).data.agentConnections).toEqual(
+      data.agentConnections,
+    );
+    expect(s.raw()).toBe(before);
+    const changed = await s.routes.request(
+      '/config/app',
+      put({
+        agentConnections: {
+          codex: { config: { env: { TOKEN: 'attempted-replacement' } } },
+        },
+      }),
+    );
+    expect(changed.status).toBe(403);
+    expect(await changed.json()).toMatchObject({
+      code: 'managed_setting_locked',
+    });
+    expect(s.raw()).toBe(before);
+  });
+
   test('a locked Station name is refused as managed, not as an operator question, and the stored name stays', async () => {
     const s = await station({ stationName: 'Studio Mac' });
     installManagedAppSettings(

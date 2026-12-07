@@ -1,0 +1,7 @@
+{
+  "revision": "c310678035b868afb642fbf482f2b7c29367b043",
+
+  "notes": [
+    {"path":"docs/privacy-policy.md","note":"Compared the importer and package changes for the Changesets release tooling update. The five direct updates are root dev dependencies. The lockfile changes do not alter the application data inventory, runtime publishers, or their destinations.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

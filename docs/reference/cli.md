@@ -947,6 +947,8 @@ failure it prints a notice and shows the local home's file instead, with the
 installed managed policy's locks and defaults applied and the same managed
 note (`config get --offline` reads it this way directly); that is not a
 reading of the unavailable target Station's configuration.
+Every read mode shows the names of saved engine environment variables in
+`envConfigured` and keeps their values private.
 
 A mistyped action is a failure, not a listing: `station config sett` exits
 non-zero and names the valid actions.
@@ -2653,6 +2655,10 @@ station acp connections delete <id> [--api-base=<url>]
 station acp connections reconnect <id> [--api-base=<url>]
 ```
 
+For `connections update`, omit `args` or send an empty array to retain saved
+launch arguments. Send a nonempty array to replace them or include
+`"argsClearRequested": true` in the JSON to clear them.
+
 `commands`/`command-options` read the ACP provider's slash-command list via
 `GET /api/orchestration/providers/acp/commands` — a provider-keyed route
 (one ACP adapter aggregates every ACP connection), not a per-agent-slug
@@ -2671,6 +2677,30 @@ station voice delete-session <id> [--api-base=<url>]
 ```
 
 ---
+
+### `group`
+
+The **Session groups** preview on a personal Station supports the following commands.
+
+```sh
+station group session-create --file=group.json
+station group session-list [--after=<group>] [--include-context-sync]
+station group session-get <group> [--include-context-sync]
+station group session-run <group>
+station group session-cancel <group>
+station group session-sync <group> --file=sync.json
+```
+
+Create reads a bounded local JSON file and records the plan under its operation
+ID. Run dispatches ready Tasks through Station and can spend provider credits.
+Ctrl-C requests interruption. Inspect retained state with `session-get`.
+Cancellation closes admission and requests a stop for confirmed initial turns.
+Sync reads a bounded JSON file containing the operation ID, run ID, folded
+context, and deadline. It can spend provider credits on completed retained
+members. Ctrl-C ends the caller's wait. Use `--include-context-sync` with
+`session-get` or `session-list` to inspect the retained receipt.
+See the [Session-group API](api.md#personal-session-group-preview) for the
+plan and authorization rules.
 
 ## Application Lifecycle
 
