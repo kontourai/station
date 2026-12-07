@@ -1,6 +1,9 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { Fragment, type ReactNode } from 'react';
+import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
+import type { AgentSummary } from '../../types';
 import {
   runtimeCatalogSourceLabel,
   runtimeCatalogVisibleModels,
@@ -38,6 +41,7 @@ export function EngineDetails({
   engineOn,
   signInOwner,
   version,
+  usedBy = [],
 }: {
   connection: AgentConnectionView;
   engineOn: boolean;
@@ -45,11 +49,12 @@ export function EngineDetails({
   signInOwner: string;
   /** The version the engine reports; absent when it reports none. */
   version?: string | undefined;
+  usedBy?: readonly AgentSummary[];
 }) {
   const defaultId = useNewChatDefaultEngineId();
   const models = runtimeCatalogVisibleModels(connection).length;
   const source = connection.runtimeCatalog?.source ?? 'none';
-  const rows: Array<[string, string]> = [
+  const rows: Array<[string, ReactNode]> = [
     ...(version ? ([['Version', version]] as Array<[string, string]>) : []),
     ['Sign-in', signInOwner],
     [
@@ -61,6 +66,19 @@ export function EngineDetails({
           : 'Listed when on',
     ],
     ['Last check', lastCheck(connection)],
+    [
+      'Used by',
+      usedBy.length === 0
+        ? 'No agents'
+        : usedBy.map((agent, index) => (
+            <Fragment key={agent.slug}>
+              {index > 0 && ', '}
+              <InlineLink to={`/agents/${encodeURIComponent(agent.slug)}`}>
+                {agent.name}
+              </InlineLink>
+            </Fragment>
+          )),
+    ],
     ...(defaultId === connection.id
       ? ([['Default for', 'New chats']] as Array<[string, string]>)
       : []),

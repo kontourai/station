@@ -157,6 +157,7 @@
 }
 
 .customize-card__title a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
@@ -318,31 +319,6 @@
 }
 
 /* The two notes at the foot read as one block. */
-.customize-landing__notes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.customize-landing__note {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.customize-landing__note a {
-  /* Positioned, so a sentence that wraps beneath it cannot take its last pixel
-     row and column: an in-flow inline link in a wrapped paragraph loses them
-     to the paragraph (measured in Chromium). */
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  /* A way in on a phone, so it gets the touch floor there, in both
-     directions: a one-word link is narrower than the floor by itself. */
-  min-block-size: var(--touch-target-min, 0px);
-  min-inline-size: var(--touch-target-min, 0px);
-}
-
 /* A card's Pin sits in its top-right corner (`navigation-08` change 5). */
 .customize-card__pin-wrap {
   position: relative;

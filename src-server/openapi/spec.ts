@@ -59,6 +59,24 @@ const agentCatalogResponseSchema = z.object({
   data: z.array(enrichedAgentSchema),
 });
 
+const engineInventoryResponseSchema = z
+  .object({
+    success: z.literal(true),
+    data: z.array(
+      z
+        .object({
+          addedBy: z
+            .literal('station')
+            .optional()
+            .describe(
+              'Absent for an explicit Add or an older Station that did not record who added it.',
+            ),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+
 const FIRST_PASS_PATHS: Record<
   string,
   Partial<Record<HttpMethod, Operation>>
@@ -88,6 +106,14 @@ const FIRST_PASS_PATHS: Record<
       requestBodySchema: agentCreateSchema,
       summary: 'Create an agent',
       tags: ['agents'],
+    },
+  },
+  '/api/connections/agents': {
+    get: {
+      operationId: 'listEngineConnections',
+      responseBodySchema: engineInventoryResponseSchema,
+      summary: 'List added engine connections',
+      tags: ['connections'],
     },
   },
   '/agents/{slug}': {
@@ -569,6 +595,7 @@ function collectSchemas() {
     AppConfigUpdate: appConfigUpdateSchema,
     AgentCreate: agentCreateSchema,
     AgentCatalogResponse: agentCatalogResponseSchema,
+    EngineInventoryResponse: engineInventoryResponseSchema,
     AgentUpdate: agentUpdateSchema,
     Integration: integrationSchema,
     IntegrationUpdate: integrationUpdateSchema,
@@ -602,6 +629,7 @@ function schemaRef(schema: unknown) {
     [appConfigUpdateSchema, 'AppConfigUpdate'],
     [agentCreateSchema, 'AgentCreate'],
     [agentCatalogResponseSchema, 'AgentCatalogResponse'],
+    [engineInventoryResponseSchema, 'EngineInventoryResponse'],
     [agentUpdateSchema, 'AgentUpdate'],
     [integrationSchema, 'Integration'],
     [integrationUpdateSchema, 'IntegrationUpdate'],

@@ -109,7 +109,7 @@ export type ProviderReadiness =
   /** An ambient credential chain, configured outside Station entirely. */
   | 'Credentials required'
   | 'Found, not connected'
-  /** A catalogue engine whose command was not found on the host. */
+  /** An engine whose program was not found on the host. */
   | 'Not installed'
   /**
    * The endpoint answered but exposes no usable model catalogue. Reachability
@@ -151,6 +151,7 @@ interface ProviderCatalogInputBase {
   enabled: boolean;
   status: string;
   acpProbeStatus?: { status: 'slow' | 'unavailable'; reason?: string };
+  addedBy?: 'station';
   href: string;
   prerequisites?: Prerequisite[];
   /** Provider-specific setup copy when no stronger readiness applies. */
@@ -233,12 +234,14 @@ function normalizeBrand(input: ProviderCatalogInput): string {
 }
 
 /**
- * What an unmet prerequisite is asking the user to DO. Four remedies, because
- * the four are performed in four different places: a sign-in runs the engine's
- * own login, a key is pasted into this page, an ambient credential chain is
- * configured outside Station entirely, and setup is everything else.
+ * The action that satisfies an unmet prerequisite.
  */
-type PrerequisiteRemedy = 'sign-in' | 'api-key' | 'credentials' | 'setup';
+type PrerequisiteRemedy =
+  | 'install'
+  | 'sign-in'
+  | 'api-key'
+  | 'credentials'
+  | 'setup';
 
 /**
  * Matched against `id` and `name` only, never `description`. Descriptions are
@@ -253,6 +256,7 @@ type PrerequisiteRemedy = 'sign-in' | 'api-key' | 'credentials' | 'setup';
 export function prerequisiteRemedy(
   prerequisite: Prerequisite,
 ): PrerequisiteRemedy {
+  if (prerequisite.id.endsWith('-cli')) return 'install';
   const subject = `${prerequisite.id} ${prerequisite.name}`;
   if (/api[\s-]?key/i.test(subject)) return 'api-key';
   if (/log[\s-]?in|sign[\s-]?in|auth/i.test(subject)) return 'sign-in';
@@ -297,8 +301,12 @@ export function blockingPrerequisite(
   // its prerequisites in dependency order -- a contract nothing enforces.
   return (
     unmet.find(
+      (prerequisite) => prerequisiteRemedy(prerequisite) === 'install',
+    ) ??
+    unmet.find(
       (prerequisite) => prerequisiteRemedy(prerequisite) === 'setup',
-    ) ?? unmet[0]
+    ) ??
+    unmet[0]
   );
 }
 
@@ -363,6 +371,11 @@ const REMEDY_PRESENTATION: Record<
   PrerequisiteRemedy,
   { readiness: ProviderReadiness; actionLabel: string; fallbackDetail: string }
 > = {
+  install: {
+    readiness: 'Not installed',
+    actionLabel: 'Install',
+    fallbackDetail: "Its program isn't on this computer.",
+  },
   'sign-in': {
     readiness: 'Sign in required',
     actionLabel: 'Sign in',
@@ -403,7 +416,18 @@ export function resolveProviderPresentation(
 
   const blocker = blockingPrerequisite(prerequisites);
   if (blocker) {
-    const presentation = REMEDY_PRESENTATION[prerequisiteRemedy(blocker)];
+    const remedy = prerequisiteRemedy(blocker);
+    if (remedy === 'install' && blocker.status === 'error') {
+      return {
+        brand,
+        readiness: 'Check failed',
+        tone: 'error',
+        detail:
+          blocker.description?.trim() || 'The engine did not answer its check.',
+        actionLabel: 'Check connection',
+      };
+    }
+    const presentation = REMEDY_PRESENTATION[remedy];
     return {
       brand,
       readiness: presentation.readiness,

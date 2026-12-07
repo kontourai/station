@@ -504,12 +504,17 @@ export function createAgentRoutes(
     validate(agentMaterializeEngineSchema),
     async (c) => {
       try {
-        const { engineId } = getBody(c) as { engineId: string };
+        const { engineId, explicitAdd } = getBody(c) as {
+          engineId: string;
+          explicitAdd?: boolean;
+        };
         const mutation = await captureConfigurationMutation(
           applyAgentConfigurationMutation,
           (beginMutation) => {
             beginMutation();
-            return agentService.materializeEngineAgent(engineId);
+            return explicitAdd
+              ? agentService.materializeEngineAgent(engineId, { explicitAdd })
+              : agentService.materializeEngineAgent(engineId);
           },
           {
             resolveAgentSlug: (result) => result.slug,

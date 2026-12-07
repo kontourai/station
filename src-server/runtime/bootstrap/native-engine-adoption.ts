@@ -1,8 +1,8 @@
 /**
  * Automatic adoption of detected native engines (archive#1575).
  *
- * A machine with the claude/codex/muse CLI installed gets its engine connection and
- * same-ID default Agent created without a trip through the Providers UI.
+ * An installed Claude Code, Codex or Muse with a locally detectable sign-in
+ * gets an engine connection and a same-ID default Agent.
  * Detection is retried on a short backoff because CLI probes race server
  * startup under load — the original defect was a one-shot bootstrap that
  * left `engineConnections: []` forever when detection lost the race.
@@ -13,6 +13,7 @@
  * agents squatting the id.
  */
 
+import { existsSync } from 'node:fs';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   adoptNativeEngineConnection,
@@ -22,6 +23,13 @@ import {
   type NativeEngineAdoptionOutcome,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { detectClaudeAuthState } from '../../providers/auth/claude-auth.js';
+import {
+  defaultCodexGlobalConfigDir,
+  detectCodexAuthState,
+} from '../../providers/auth/codex-auth.js';
+import { museCredentialState } from '../../providers/auth/muse-auth.js';
+import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import {
   type CliDetectionOptions,
   detectCliOnPath,
@@ -33,6 +41,28 @@ export const NATIVE_ENGINE_CANDIDATES = [
   { id: 'codex', cli: 'codex' },
   { id: 'muse', cli: 'muse' },
 ] as const;
+
+async function nativeEngineSignedIn(
+  id: (typeof NATIVE_ENGINE_CANDIDATES)[number]['id'],
+  env: NodeJS.ProcessEnv,
+): Promise<boolean> {
+  if (!engineAllowedByManagedPolicy(id)) return false;
+  switch (id) {
+    case 'claude':
+      return (
+        (await detectClaudeAuthState(env, undefined, undefined, {
+          fileOnly: true,
+        })) === 'authenticated'
+      );
+    case 'codex':
+      return (
+        (await detectCodexAuthState(defaultCodexGlobalConfigDir(env))) ===
+        'authenticated'
+      );
+    case 'muse':
+      return museCredentialState(env, existsSync) === 'authenticated';
+  }
+}
 
 /**
  * A native engine behind a Feature Preview. It is adopted only through
@@ -328,10 +358,18 @@ export async function adoptDetectedNativeEngines(
           outcomes[candidate.id] = 'absent';
           continue;
         }
+        const requireExplicitAdd =
+          !('allowed' in candidate) &&
+          !(await nativeEngineSignedIn(candidate.id, deps.env ?? process.env));
+        if (deps.signal?.aborted) {
+          outcomes[candidate.id] = 'interrupted';
+          break;
+        }
         const outcome = await adoptNativeEngineConnection(
           deps.configLoader,
           candidate.id,
           deps.signal,
+          requireExplicitAdd,
         );
         outcomes[candidate.id] = outcome;
         unresolved.delete(candidate.id);

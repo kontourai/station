@@ -1,5 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  adoptNativeEngineConnection,
+  loadOrCreateAgentRegistry,
+  registerEngineConnection,
+  unregisterEngineConnection,
+} from '../../../domain/agent-registry.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
@@ -91,7 +99,68 @@ function createMockConnectionService() {
   };
 }
 
+const makeTempHome = trackTempDirs();
+
 describe('Connection Routes', () => {
+  test('projects a registered missing native engine and remembers its removal', async () => {
+    const loader = new ConfigLoader({
+      projectHomeDir: makeTempHome('station-engine-origin-'),
+    });
+    await adoptNativeEngineConnection(loader, 'muse');
+    await registerEngineConnection(loader, 'codex');
+    const load = vi.fn(() => loadOrCreateAgentRegistry(loader));
+    const adapters = ['codex', 'muse'].map((id) => ({
+      provider: id,
+      metadata: { displayName: id, capabilities: ['agent-runtime'] },
+      getPrerequisites: async () => [
+        {
+          id: `${id}-cli`,
+          name: id,
+          description: id,
+          category: 'required',
+          status: id === 'muse' ? 'missing' : 'installed',
+        },
+      ],
+    }));
+    const service = createConnectionServiceForTest(
+      { listProviderConnections: () => [] },
+      () => adapters,
+      async () => [],
+      () => ({}),
+      () => loader.loadAppConfig(),
+      (updates: never) => loader.updateAppConfig(updates),
+      undefined,
+      undefined,
+      [],
+      (mutate: never) => loader.mutateAppConfig(mutate),
+      {
+        load,
+        register: (id: string) => registerEngineConnection(loader, id),
+        unregister: (id: string) => unregisterEngineConnection(loader, id),
+      },
+    );
+    const app = createConnectionRoutes(service);
+    const rows = (await json(await app.request('/agents'))).data;
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row: { id: string }) => row.id === 'muse')).toMatchObject(
+      {
+        addedBy: 'station',
+        setup: { state: 'configured', detected: false },
+      },
+    );
+    expect(
+      rows.find((row: { id: string }) => row.id === 'codex'),
+    ).not.toHaveProperty('addedBy');
+    expect(load).toHaveBeenCalledTimes(1);
+
+    const removed = await app.request('/muse', { method: 'DELETE' });
+    expect(removed.status).toBe(200);
+    expect(await loadOrCreateAgentRegistry(loader)).toMatchObject({
+      declinedEngineConnections: ['muse'],
+    });
+    expect(await adoptNativeEngineConnection(loader, 'muse')).toBe('declined');
+  });
+
   test('GET /:id resolves the public Agent Apps identity used by an unverifiable-engine CTA', async () => {
     const service = createMockConnectionService();
     const publicCodexConnection = {

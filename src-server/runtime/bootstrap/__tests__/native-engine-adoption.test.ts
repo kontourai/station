@@ -1,21 +1,30 @@
 // @vitest-environment node
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
+  adoptNativeEngineConnection,
   loadOrCreateAgentRegistry,
   materializeStationAgent,
   registerEngineConnection,
+  unregisterEngineConnection,
   withoutReservedStationBinding,
 } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import {
   ADOPTION_PROBE_TIMEOUT_MS,
-  adoptDetectedNativeEngines,
   NATIVE_ENGINE_CANDIDATES,
+  adoptDetectedNativeEngines as runAdoption,
   SUPPRESS_NATIVE_ENGINE_ADOPTION_ENV,
 } from '../native-engine-adoption.js';
 
@@ -31,6 +40,37 @@ afterEach(() => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+const tempAuthHome = trackTempDirs();
+
+function adoptDetectedNativeEngines(
+  options: Parameters<typeof runAdoption>[0],
+  signedIn = true,
+) {
+  const home = tempAuthHome('station-native-adoption-auth-');
+  const env = {
+    ...options.env,
+    CLAUDE_CONFIG_DIR: join(home, 'claude'),
+    CODEX_HOME: join(home, 'codex'),
+    XDG_CONFIG_HOME: join(home, 'config'),
+  };
+  if (signedIn) {
+    mkdirSync(env.CLAUDE_CONFIG_DIR);
+    mkdirSync(env.CODEX_HOME);
+    const museHome = join(env.XDG_CONFIG_HOME, 'muse');
+    mkdirSync(museHome, { recursive: true });
+    writeFileSync(
+      join(env.CLAUDE_CONFIG_DIR, '.credentials.json'),
+      '{"claudeAiOauth":{"accessToken":"fixture"}}',
+    );
+    writeFileSync(
+      join(env.CODEX_HOME, 'auth.json'),
+      '{"tokens":{"access_token":"fixture"}}',
+    );
+    writeFileSync(join(museHome, 'auth.json'), '{}');
+  }
+  return runAdoption({ ...options, env });
+}
 
 const silentLogger = { info: vi.fn(), warn: vi.fn() };
 
@@ -88,7 +128,44 @@ async function seedLegacyStationRecord(
 }
 
 describe('adoptDetectedNativeEngines (#1575)', () => {
-  it('adopts every detected CLI into the registry', async () => {
+  it('offers a detected signed-out CLI without adopting it', async () => {
+    const loader = createLoader();
+    const summary = await adoptDetectedNativeEngines(
+      {
+        configLoader: loader,
+        logger: silentLogger,
+        detect: async (command) => command === 'codex',
+        delaysMs: [0],
+      },
+      false,
+    );
+    expect(summary.outcomes.codex).toBe('found');
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [],
+    );
+    expect((await loader.listAgents()).map(({ slug }) => slug)).not.toContain(
+      'codex',
+    );
+  });
+
+  it('does not readopt an installed and signed-in engine the person removed', async () => {
+    const loader = createLoader();
+    await adoptNativeEngineConnection(loader, 'muse');
+    await unregisterEngineConnection(loader, 'muse');
+    const summary = await adoptDetectedNativeEngines({
+      configLoader: loader,
+      logger: silentLogger,
+      detect: async (command) => command === 'muse',
+      delaysMs: [0],
+    });
+    expect(summary.outcomes.muse).toBe('declined');
+    expect(await loadOrCreateAgentRegistry(loader)).toMatchObject({
+      engineConnections: [],
+      declinedEngineConnections: ['muse'],
+    });
+  });
+
+  it('adopts every detected and signed-in CLI into the registry', async () => {
     const loader = createLoader();
     const detect = vi.fn(async (_cli: string) => true);
     const summary = await adoptDetectedNativeEngines({
@@ -111,11 +188,12 @@ describe('adoptDetectedNativeEngines (#1575)', () => {
       muse: 'adopted',
     });
     const registry = await loadOrCreateAgentRegistry(loader);
-    expect(registry.engineConnections.map((c) => c.id).sort()).toEqual([
-      'claude',
-      'codex',
-      'muse',
-    ]);
+    expect(registry.engineConnections).toEqual(
+      ['claude', 'codex', 'muse'].map((id) => ({
+        id,
+        source: { kind: 'native', addedBy: 'station' },
+      })),
+    );
     expect(
       registry.defaultAgents.filter((a) => a.kind === 'engine-connection'),
     ).toHaveLength(3);
@@ -155,6 +233,11 @@ describe('adoptDetectedNativeEngines (#1575)', () => {
     });
 
     expect(summary.outcomes.claude).toBe('exists');
+    expect(
+      (await loadOrCreateAgentRegistry(loader)).engineConnections.find(
+        ({ id }) => id === 'claude',
+      )?.source,
+    ).toEqual({ kind: 'native' });
     // …and 'exists' still materializes, so a home whose connection was
     // registered before this branch existed still gains its Agent.
     await expect(loader.loadAgent('claude')).resolves.toMatchObject({

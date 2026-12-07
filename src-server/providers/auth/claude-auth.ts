@@ -124,6 +124,7 @@ export async function detectClaudeAuthState(
    * file-only answer.
    */
   probe?: ClaudeAuthStatusProbe,
+  { fileOnly = false }: { fileOnly?: boolean } = {},
 ): Promise<CliAuthState> {
   // #4515: a disallowed engine's credentials are not read.
   if (!engineAllowedByManagedPolicy('claude')) return 'unknown';
@@ -143,7 +144,7 @@ export async function detectClaudeAuthState(
     storageOverride === undefined
       ? configDir
       : (storageOverride || join(home, '.claude')).normalize('NFC');
-  if (platform() === 'darwin') {
+  if (!fileOnly && platform() === 'darwin') {
     const secure = await secureAuthState(
       env,
       storageDir,

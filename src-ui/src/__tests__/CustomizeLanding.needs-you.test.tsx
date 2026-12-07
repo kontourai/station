@@ -21,6 +21,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -62,6 +63,7 @@ const state = vi.hoisted(() => ({
   reconnectEngine: vi.fn(),
   testProvider: vi.fn(),
   reconnectTool: vi.fn(),
+  saveEngine: vi.fn(),
 }));
 const navigate = vi.hoisted(() => vi.fn());
 const setDockState = vi.hoisted(() => vi.fn());
@@ -89,6 +91,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: { agentConnections: state.catalog, modelConnections: [] },
     isLoading: false,
   }),
+  useSaveAgentConnectionMutation: () => ({ mutateAsync: state.saveEngine }),
+  useUpdateACPConnectionMutation: () => ({ mutateAsync: vi.fn() }),
   useReconnectACPConnectionMutation: () => ({
     mutate: state.reconnectEngine,
     isPending: state.checking.engine,
@@ -475,6 +479,93 @@ describe('a fresh Station', () => {
     expect(markedCards()).toEqual([]);
     // Nor does the quiet sidebar's Customize row carry a dot.
     expect(screen.getByRole('button', { name: 'Customize' })).toBeTruthy();
+    expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
+  });
+});
+
+describe('resting engine setup and turning off an engine', () => {
+  test.each([
+    { blocker: 'cli', addedBy: undefined, label: 'Not installed' },
+    { blocker: 'auth', addedBy: 'station', label: 'Sign in required' },
+  ])(
+    'no attention for the resting engine state $label',
+    ({ blocker, addedBy }) => {
+      const muse = engine('muse', 'Muse Code');
+      state.engines = [
+        {
+          ...muse,
+          status: 'missing_prerequisites',
+          setup: {
+            state: 'configured',
+            detected: blocker !== 'cli',
+            configured: true,
+          },
+          addedBy,
+          prerequisites: muse.prerequisites.map((item) =>
+            item.id === `muse-${blocker}`
+              ? { ...item, status: 'missing' }
+              : item,
+          ),
+        },
+      ];
+      render(
+        <>
+          <CustomizeLanding />
+          <QuietFooter />
+        </>,
+      );
+      expect(screen.queryByRole('heading', { name: /needs you$/ })).toBeNull();
+      expect(screen.queryByText(/^\d+ needs you$/)).toBeNull();
+      expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
+    },
+  );
+
+  test('Turn off saves the engine and clears the banner, card chip and sidebar dot after the read updates', async () => {
+    const codex = engine('codex', 'Codex');
+    state.engines = [
+      {
+        ...codex,
+        status: 'missing_prerequisites',
+        setup: { state: 'configured', detected: true, configured: true },
+        prerequisites: codex.prerequisites.map((item) =>
+          item.id === 'codex-auth' ? { ...item, status: 'missing' } : item,
+        ),
+      },
+    ];
+    state.saveEngine
+      .mockReset()
+      .mockResolvedValue({ ...codex, enabled: false });
+    const page = (
+      <>
+        <CustomizeLanding />
+        <QuietFooter />
+      </>
+    );
+    const { rerender } = render(page);
+    expect(
+      screen.getByRole('heading', { name: '1 thing needs you' }),
+    ).toBeTruthy();
+    expect(document.querySelector('.sidebar__quiet-dot')).not.toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off, Codex needs sign-in' }),
+    );
+    await waitFor(() =>
+      expect(state.saveEngine).toHaveBeenCalledExactlyOnceWith({
+        connection: expect.objectContaining({ id: 'codex', enabled: false }),
+        isNew: false,
+      }),
+    );
+    state.engines = [{ ...codex, enabled: false, status: 'disabled' }];
+    rerender(
+      <>
+        <CustomizeLanding />
+        <QuietFooter />
+      </>,
+    );
+    expect(
+      screen.queryByRole('heading', { name: '1 thing needs you' }),
+    ).toBeNull();
+    expect(screen.queryByText('1 needs you')).toBeNull();
     expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
   });
 });

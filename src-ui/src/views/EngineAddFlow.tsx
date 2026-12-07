@@ -3,6 +3,7 @@ import { engineId as toEngineId } from '@kontourai/station-contracts/agent-ident
 import type { AgentConnectionView as AgentConnectionViewData } from '@kontourai/station-contracts/tool';
 import {
   useConnectAndMaterializeEngineMutation,
+  useMaterializeEngineAgentMutation,
   useSaveAgentConnectionMutation,
 } from '@kontourai/station-sdk';
 import { Field, Input } from '@kontourai/ui/react';
@@ -83,8 +84,12 @@ function nativePresentation(connection: AgentConnectionViewData) {
 
 /** A native engine Station can add now: found on this computer. */
 function isFoundNative(connection: AgentConnectionViewData): boolean {
-  const readiness = nativePresentation(connection).readiness;
-  return readiness === 'Ready' || readiness === 'Found, not connected';
+  return (
+    connection.setup.detected ||
+    connection.prerequisites.some(
+      (row) => row.id.endsWith('-cli') && row.status === 'installed',
+    )
+  );
 }
 
 /** What a row says about an engine's sign-in: its own, when the entry names one. */
@@ -145,10 +150,31 @@ function EngineAddCatalog({
     retry: () => void;
   } | null>(null);
   const hostName = useDevicePresentation()?.hostName;
+  const claimNative = useMaterializeEngineAgentMutation();
   const saveNative = useSaveAgentConnectionMutation({
     onSuccess: (saved: AgentConnectionViewData) => {
-      setAddingId(null);
-      onOpenEngine(saved.id);
+      const open = () => {
+        setAddingId(null);
+        onOpenEngine(saved.id);
+      };
+      if (!saved.addedBy) {
+        open();
+        return;
+      }
+      claimNative.mutate(
+        { engineId: saved.id, explicitAdd: true },
+        {
+          onSuccess: open,
+          onError: (error) => {
+            setAddingId(null);
+            setAddError({
+              id: saved.id,
+              words: describeStationFailure(error).body,
+              retry: () => addFoundNative(saved),
+            });
+          },
+        },
+      );
     },
     onError: (error: Error, submitted) => {
       setAddingId(null);
@@ -559,10 +585,27 @@ function NativeEngineSetup({
   const [saved, setSaved] = useState<AgentConnectionViewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const startChat = useStartChatWithEngine();
+  const claimNative = useMaterializeEngineAgentMutation();
   const save = useSaveAgentConnectionMutation({
     onSuccess: (result: AgentConnectionViewData) => {
-      setSaved(result);
-      setStage('result');
+      const finish = () => {
+        setSaved(result);
+        setStage('result');
+      };
+      if (!result.addedBy) {
+        finish();
+        return;
+      }
+      claimNative.mutate(
+        { engineId: result.id, explicitAdd: true },
+        {
+          onSuccess: finish,
+          onError: (error) => {
+            setError(describeStationFailure(error).body);
+            setStage('error');
+          },
+        },
+      );
     },
     onError: (mutationError: Error) => {
       setError(describeStationFailure(mutationError).body);
