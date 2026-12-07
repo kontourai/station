@@ -57,6 +57,13 @@ function claimChip(claims: readonly WorkClaimView[]): InboxRowChip | undefined {
   return { kind: 'claim', label, title };
 }
 
+/** The row facts chips read; a row with no lifecycle reads as live. */
+type InboxRowChipFacts = Pick<
+  HomeWorkItem,
+  'environmentLabel' | 'receivedAgentMessage'
+> &
+  Partial<Pick<HomeWorkItem, 'lifecycleLabel'>>;
+
 /**
  * Who sent the latest input, named, while it still needs a look: the work it
  * started is live, or it finished and the person has not read the result.
@@ -65,7 +72,7 @@ function claimChip(claims: readonly WorkClaimView[]): InboxRowChip | undefined {
  * that another agent once messaged only cost a line.
  */
 function agentMessageChip(
-  item: Pick<HomeWorkItem, 'receivedAgentMessage' | 'lifecycleLabel'>,
+  item: InboxRowChipFacts,
   unread: boolean | undefined,
 ): InboxRowChip | undefined {
   if (!item.receivedAgentMessage) return undefined;
@@ -79,10 +86,7 @@ function agentMessageChip(
 }
 
 export function inboxRowChips(
-  item: Pick<
-    HomeWorkItem,
-    'environmentLabel' | 'receivedAgentMessage' | 'lifecycleLabel'
-  >,
+  item: InboxRowChipFacts,
   local: {
     isWoken?: boolean;
     stationLabel?: string;
