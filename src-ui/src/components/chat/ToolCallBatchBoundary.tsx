@@ -13,6 +13,10 @@ import {
   isToolCallAwaitingApproval,
 } from './tool-call-labels';
 import type { ToolCallLike, ToolCallRun } from './tool-call-runs';
+import { useRunWithObservedRunningCalls } from './useObservedRunningToolCalls';
+
+/** The batch's own limit (`ToolCallBatch`'s `MAX_LIVE_CALL_ROWS`). */
+const MAX_RUNNING_ROWS = 2;
 
 type AnyToolCallBatch = ComponentType<ToolCallBatchProps<ToolCallLike>>;
 
@@ -90,8 +94,9 @@ function runRows<P extends ToolCallLike>(
  * chunk never arrived (a stale or failed import) read as a long uncondensed
  * list instead of the one-line summary the batch draws. Same anatomy and
  * classes as the batch's summary row; the counts need nothing from the chunk.
- * A call waiting on a grant stays drawn below it so its Allow/Deny is never
- * hidden, and opening the line shows the rows (and retries a failed load).
+ * As in the batch, a call waiting on a grant (its Allow/Deny) and the calls
+ * running now (at most two, then "+N more") stay drawn below it. Opening the
+ * line shows every row (and retries a failed load).
  */
 function CondensedRun<P extends ToolCallLike>({
   run,
@@ -107,10 +112,13 @@ function CondensedRun<P extends ToolCallLike>({
   open: boolean;
   onToggle: () => void;
 }) {
+  // The live record, as the batch reads it: a settled call still running.
+  const observed = useRunWithObservedRunningCalls(run);
+  const running = observed.calls.filter(({ part }) => isToolCallActive(part));
   const reasoning = (run.interludes ?? []).filter(
     ({ part }) => part.type === 'reasoning',
   ).length;
-  const active = run.calls.some(({ part }) => isToolCallActive(part));
+  const active = running.length > 0;
   const label = [
     plural(run.calls.length, 'tool call', 'tool calls'),
     ...(reasoning > 0
@@ -136,9 +144,11 @@ function CondensedRun<P extends ToolCallLike>({
           ›
         </span>
       </button>
-      {open
-        ? runRows(run, renderCall, renderInterlude)
-        : run.calls
+      {open ? (
+        runRows(observed, renderCall, renderInterlude)
+      ) : (
+        <>
+          {observed.calls
             .filter(({ part }) => isToolCallAwaitingApproval(part))
             .map(({ part, index }) => (
               <div
@@ -148,6 +158,16 @@ function CondensedRun<P extends ToolCallLike>({
                 {renderCall(part, index, true)}
               </div>
             ))}
+          {running
+            .slice(0, MAX_RUNNING_ROWS)
+            .map(({ part, index }) => renderCall(part, index))}
+          {running.length > MAX_RUNNING_ROWS && (
+            <div className="tool-call-batch__child tool-call-batch__child--more">
+              {`+${running.length - MAX_RUNNING_ROWS} more`}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
