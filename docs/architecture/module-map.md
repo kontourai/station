@@ -2167,7 +2167,8 @@ candidate event in the window, and one lookup per turn's end: at most
 lineage is read, whatever the Session's history.
 
 **Archived events.** The read covers the events in the live table.
-`ConversationRetention` moves a conversation's events to the archive only
+`ConversationRetention` (behind the `conversation-retention` Feature Preview)
+moves a conversation's events to the archive only
 after every Session of the conversation has been idle for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, default 30, least 1:
 [`oldEnough`](../../src-server/services/orchestration/conversation-retention.ts)).

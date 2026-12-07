@@ -7569,8 +7569,9 @@ event examined; when `limit` stops it, the last row returned. `more` is `true`
 while the record has events past the returned cursor: ask again at once.
 
 **Archived events.** The feed covers the events still in the live record.
-Station's retention moves a conversation's events to an archive only when the
-whole conversation has had no activity for the retention period
+Station's retention (itself behind the `conversation-retention` Feature
+Preview) moves a conversation's events to an archive only when the whole
+conversation has had no activity for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, 30 days by default, never less than
 one day). A milestone whose Session was archived before you read it is not
 returned. When a Session is reopened its events are restored at their
