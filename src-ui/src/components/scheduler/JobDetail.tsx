@@ -25,6 +25,7 @@ import { PageSection } from '../PageSection';
 import {
   Empty,
   ErrorState,
+  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
@@ -277,15 +278,28 @@ export function JobDetail({
     </PageSection>
   ) : null;
 
-  const historyNotice = historyFailure ? (
-    <ReadFailure
-      thing="run history"
-      failure={historyFailure}
-      onRetry={() => void runsQuery.refetch()}
-    />
-  ) : runsQuery.isPending ? (
-    <SkeletonBlock count={3} label="Loading run history" />
-  ) : null;
+  // Runs held from an earlier answer keep their place under the one held note
+  // ("From 4:52 PM · Refresh", or "Offline · from 4:52 PM"); the failure row is
+  // only for a read with nothing to show.
+  const historyNotice =
+    reversedRuns.length > 0 ? (
+      <HeldReadNote
+        since={runsQuery.dataUpdatedAt}
+        failed={Boolean(historyFailure)}
+        retrying={historyFailure?.retrying ?? false}
+        onRefresh={
+          historyFailure?.retryable ? () => void runsQuery.refetch() : undefined
+        }
+      />
+    ) : historyFailure ? (
+      <ReadFailure
+        thing="run history"
+        failure={historyFailure}
+        onRetry={() => void runsQuery.refetch()}
+      />
+    ) : runsQuery.isPending ? (
+      <SkeletonBlock count={3} label="Loading run history" />
+    ) : null;
 
   const notice = showHistoryNotice ? historyNotice : null;
   if (!reversedRuns.length)

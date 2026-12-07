@@ -22,6 +22,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
 import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store';
 import { useToast } from '../contexts/ToastContext';
+import { useOnline } from '../hooks/useOnline';
 import {
   useDeleteJob,
   useRunsQuery,
@@ -87,6 +88,7 @@ export function ScheduleView() {
     refetch: refetchStatus,
     isFetching: fetchingStatus,
   } = useSchedulerStatus();
+  const online = useOnline();
   const runsQuery = useRunsQuery();
   const { data: runs = [], isPending: runsLoading } = runsQuery;
   const runsFailure = useRetainedReadFailure(runsQuery, { held: true });
@@ -295,6 +297,42 @@ export function ScheduleView() {
   const providers = Object.values(status?.providers ?? {});
   const rowIssues = status?.providers['built-in']?.rowIssues ?? [];
 
+  // Runs are on this page when a link names a run whose automation is gone:
+  // the Scheduled run section lists it from the cached run history.
+  const runsOnPage = Boolean(exactRun) && !matchedDeepLinkedJob;
+  const runsHeldFailed = runsOnPage && Boolean(runsFailure?.held);
+  // One held note for the whole page, whichever of its reads failed or while
+  // offline. It sits under the list's title, so a failed jobs read and a failed
+  // runs read never say it twice.
+  // Offline, every held read is as old as the oldest of them.
+  const heldTimes = [
+    ...(refreshFailed || !runsHeldFailed ? [jobsUpdatedAt] : []),
+    ...(runsHeldFailed || (!online && runsOnPage)
+      ? [runsQuery.dataUpdatedAt ?? 0]
+      : []),
+  ].filter((time) => time > 0);
+  const heldNote = (
+    <HeldReadNote
+      since={heldTimes.length ? Math.min(...heldTimes) : 0}
+      failed={Boolean(refreshFailed) || runsHeldFailed}
+      retrying={
+        fetchingJobs ||
+        fetchingStatus ||
+        (runsHeldFailed && Boolean(runsQuery.isFetching))
+      }
+      onRefresh={
+        (!refreshFailed ||
+          readFailureRetryable(jobsFailure ?? statusFailure)) &&
+        (!runsHeldFailed || runsFailure?.retryable)
+          ? () => {
+              if (refreshFailed || !runsHeldFailed) void refreshReads();
+              if (runsHeldFailed) void runsQuery.refetch();
+            }
+          : undefined
+      }
+    />
+  );
+
   return (
     <div className="schedule">
       {/* The header, its eyebrow and its first-run anchor are the frame's
@@ -317,19 +355,9 @@ export function ScheduleView() {
         <SkeletonBlock count={4} label="Loading automations" />
       ) : (
         <>
-          {/* The held note is the one answer for a refresh that failed (and
-              for being offline); the status notice speaks only when the list
-              itself read fine. */}
-          <HeldReadNote
-            since={jobsUpdatedAt}
-            failed={Boolean(refreshFailed)}
-            retrying={fetchingJobs || fetchingStatus}
-            onRefresh={
-              readFailureRetryable(jobsFailure ?? statusFailure)
-                ? () => void refreshReads()
-                : undefined
-            }
-          />
+          {/* The held note (under the list's title, below) is the one answer
+              for a refresh that failed, and for being offline; the status
+              notice speaks only when the list itself read fine. */}
           <SchedulerNotice
             statusError={statusError && !refreshFailed}
             providers={providers}
@@ -355,7 +383,7 @@ export function ScheduleView() {
           )}
           {runError && <p role="alert">{runError}</p>}
 
-          {runTarget && runsFailure ? (
+          {runTarget && runsFailure && !runsOnPage ? (
             <ReadFailure
               thing="run history"
               failure={runsFailure}
@@ -377,22 +405,26 @@ export function ScheduleView() {
                 name={exactRun.sourceId ?? qualifiedRun?.jobName ?? ''}
                 providerId={exactRun.providerId}
                 autoOpenRun={runTarget}
+                showHistoryNotice={false}
               />
             </section>
           )}
 
           {jobs.length === 0 ? (
-            !exactRun && (
-              <ScheduleEmptyState
-                onSelectTemplate={(template) => {
-                  if (authority)
-                    schedulerJobDialogStore.open({
-                      authority,
-                      prefill: template,
-                    });
-                }}
-              />
-            )
+            <>
+              {heldNote}
+              {!exactRun && (
+                <ScheduleEmptyState
+                  onSelectTemplate={(template) => {
+                    if (authority)
+                      schedulerJobDialogStore.open({
+                        authority,
+                        prefill: template,
+                      });
+                  }}
+                />
+              )}
+            </>
           ) : (
             <>
               <PageSection
@@ -406,6 +438,7 @@ export function ScheduleView() {
                 className="automations-section"
                 actions={<OutcomeLegend jobs={jobs} />}
               >
+                {heldNote}
                 {filtering && (
                   <div className="schedule__filter">
                     <TableFilter

@@ -193,7 +193,9 @@ test('the Runs card keeps pending, refused and empty reads apart, and retries in
 });
 
 // A chat automation's log and a file-output automation's run table: the card
-// says one thing, once, above the strip, for both.
+// says one thing, once, above the strip, for both. Runs held from an earlier
+// answer are the held note's ("From {time} · Refresh"); "Couldn't load run
+// history" and its Retry are only for a read with nothing to show (above).
 test.each([
   ['a chat automation', job, 'list'],
   [
@@ -202,7 +204,7 @@ test.each([
     'table',
   ],
 ] as const)(
-  'a failed refresh of %s keeps the cached runs and shows one failure with a Retry above the strip',
+  'a failed refresh of %s keeps the cached runs under one held note, From {time} · Refresh, above the strip',
   async (_kind, automation, shape) => {
     const authority = {
       apiBase: 'https://station.test',
@@ -293,22 +295,27 @@ test.each([
           ? screen.getByRole('table')
           : screen.getByRole('list', { name: 'Runs' });
       await waitFor(() => expect(cachedRuns()).toBeTruthy());
-      expect(screen.queryByText("Couldn't refresh run history")).toBeNull();
-      // A refresh is refused: the cached run stays, and so does the failure.
+      expect(document.querySelector('.held-read-note')).toBeNull();
+      // A refresh is refused: the cached run stays, under the one held note.
       await act(async () => {
         await client.refetchQueries().catch(() => {});
       });
       await waitFor(() => expect(runReads).toBe(2));
+      const notice = (await waitFor(() => {
+        const found = document.querySelector('.held-read-note');
+        expect(found).toBeTruthy();
+        return found;
+      })) as Element;
+      expect(notice.textContent).toMatch(/^From .+·Refresh$/);
+      // The held note is the only voice: no "Couldn't refresh run history"
+      // row, no danger badge, and no second Retry.
       expect(
-        await screen.findByText("Couldn't refresh run history"),
-      ).toBeTruthy();
-      // One notice, not one from the card and another from the table.
-      expect(screen.getAllByText("Couldn't refresh run history")).toHaveLength(
-        1,
-      );
-      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
-      // The cached runs stay, and the notice is above the strip that sits above them.
-      const notice = screen.getByText("Couldn't refresh run history");
+        screen.queryByText(/couldn.t (refresh|load) run history/i),
+      ).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
+      // The cached runs stay, and the note is above the strip that sits above them.
       const strip = document.querySelector(
         '.automation-page__strip',
       ) as Element;
@@ -320,14 +327,14 @@ test.each([
         strip.compareDocumentPosition(cachedRuns()) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      const retry = screen.getByRole('button', { name: 'Retry' });
+      const refresh = screen.getByRole('button', { name: 'Refresh' });
       await user.tab();
-      expect(document.activeElement).toBe(retry);
-      // Retry reads again, in place, and the failure clears on the answer.
+      expect(document.activeElement).toBe(refresh);
+      // Refresh reads again, in place, and the note clears on the answer.
       await user.keyboard('{Enter}');
       await waitFor(() => expect(runReads).toBe(3));
       await waitFor(() =>
-        expect(screen.queryByText("Couldn't refresh run history")).toBeNull(),
+        expect(document.querySelector('.held-read-note')).toBeNull(),
       );
       expect(cachedRuns()).toBeTruthy();
       expect(unexpected).toEqual([]);
