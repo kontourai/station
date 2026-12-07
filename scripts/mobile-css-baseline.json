@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 102,
+  "pageLocalMediaQueryCeiling": 109,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -44,6 +44,14 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/chat-dock/ChatWorkspaceHeader.css": {
+      "count": 5,
+      "reason": "Four dock-width queries fold the header's file label, maximize control, status label and Chats button in order while reserving room for the title. A coarse-pointer query raises the composite header's control floor to 44px even in a dock using the desktop layout."
+    },
+    "src-ui/src/components/chat/MessageActionBar.css": {
+      "count": 2,
+      "reason": "One fine-pointer hover query reveals transcript actions on row hover or focus without reflow. One coarse-pointer query gives those always-visible actions a 44px hit box independent of the dock layout."
     },
     "src-ui/src/components/home/HomeSlotNarrow.css": {
       "count": 1,
