@@ -199,9 +199,7 @@ describe('station milestones', () => {
     async (interval) => {
       await expect(
         run(['--project=a', '--follow', `--interval=${interval}`]),
-      ).rejects.toThrow(
-        /--interval is a number of seconds from 1 to 3600\./u,
-      );
+      ).rejects.toThrow(/--interval is a number of seconds from 1 to 3600\./u);
       expect(requests).toEqual([]);
     },
   );
