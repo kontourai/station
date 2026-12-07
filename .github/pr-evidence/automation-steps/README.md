@@ -1,4 +1,4 @@
-# Automation steps: the question on the Task, and steps in Settings
+# Automation steps: a run that waits for a person, on a running Station
 
 Retention: kept as the rendered evidence for #5869 part 1 (the
 `automation-steps` preview). Superseding captures may replace this directory
@@ -6,36 +6,43 @@ after review.
 
 Captured in Chromium from the running app on an isolated Station (its own
 home, instance `tf-auto`, server port 4360, UI port 6360) built from this
-branch. Every engine was turned off first and no engine or GitHub request was
-made: the source the rule sits on was created disabled and never enabled, so
-nothing was polled.
+branch. Every engine connection was off. The only model provider was the
+free scripted model on loopback, saved as an Ollama provider, and the rule's
+Agent runs on Station's own engine with that provider. No repository was
+contacted.
 
-What is real and what is injected:
+What is real and what is not:
 
-- **Settings rules list**: real. The source and both rules were created
-  through `POST /automations/sources` and `POST /automations/rules` with the
-  `automation-steps` preview on; the list is the server's own read.
-- **Task surfaces**: the Task is real (created through `POST /api/tasks`).
-  Its `automation` block and the open step question in Task memory are
-  injected into the two reads in the browser, because a rule cannot fire on
-  this instance without polling GitHub. These images show how the surfaces
-  render, not a live stepped run.
-- **The refusal**: real. Pressing "Open it" sent
-  `POST /automations/runs/<id>/answer` to the server, which answered that no
-  such run exists.
+- **Everything on screen is the server's own read.** The rule was written
+  through `POST /automations/rules`, its Task and Session were started by
+  the Station's automation runtime, the question was written by the runtime
+  when step one ended, and the answer was given by pressing the button in
+  the browser.
+- **The event is a fixture.** A rule fires on a live Station only through
+  the GitHub poller. A recorded `workflow_run` fixture, renamed to a
+  placeholder repository, was handed to the intake function the poller calls
+  for each delivery. Nothing was fetched.
+- **The model is scripted.** It answers every request with fixed text, at no
+  cost. Its request log is what the counts in the pull request come from.
 
-All 17 PNGs were opened at native size. They are cropped to the surface.
+All 22 PNGs were opened at native size. Each is cropped to its surface.
 
 | Surface | 390 light | 390 dark | 1440 light | 1440 dark |
 | --- | --- | --- | --- | --- |
+| Home, the waiting Task under Needs you | [PNG](needs-you-row-390-light.png) | [PNG](needs-you-row-390-dark.png) | [PNG](needs-you-row-1440-light.png) | [PNG](needs-you-row-1440-dark.png) |
 | Task Overview, "Needs your answer" | [PNG](task-overview-390-light.png) | [PNG](task-overview-390-dark.png) | [PNG](task-overview-1440-light.png) | [PNG](task-overview-1440-dark.png) |
-| Task Plan, open question | [PNG](task-plan-390-light.png) | [PNG](task-plan-390-dark.png) | [PNG](task-plan-1440-light.png) | [PNG](task-plan-1440-dark.png) |
-| Task Details, "Started by automation" | [PNG](task-details-390-light.png) | [PNG](task-details-390-dark.png) | [PNG](task-details-1440-light.png) | [PNG](task-details-1440-dark.png) |
-| Settings, rules with steps | [PNG](settings-rules-390-light.png) | [PNG](settings-rules-390-dark.png) | [PNG](settings-rules-1440-light.png) | [PNG](settings-rules-1440-dark.png) |
+| Task Plan, the open question | [PNG](task-plan-390-light.png) | [PNG](task-plan-390-dark.png) | [PNG](task-plan-1440-light.png) | [PNG](task-plan-1440-dark.png) |
+| Task Details, "Started by automation", waiting | [PNG](task-details-390-light.png) | [PNG](task-details-390-dark.png) | [PNG](task-details-1440-light.png) | [PNG](task-details-1440-dark.png) |
+| Settings, the rule and its steps | [PNG](settings-rules-390-light.png) | [PNG](settings-rules-390-dark.png) | [PNG](settings-rules-1440-light.png) | [PNG](settings-rules-1440-dark.png) |
 
-A refused answer on Overview: [PNG](task-overview-refused-1440-light.png).
+Task Details after **Draft it** was pressed and step two ran:
+[light](task-details-answered-1440-light.png),
+[dark](task-details-answered-1440-dark.png).
 
 The 390 Task Details captures are tall region screenshots; the fixed chat
 dock covers the region's lower part at the viewport edge. No pre-feature
 baseline was captured: with the preview off these surfaces render as on
 `main` (no stepped run can exist), which the component tests assert.
+
+Not captured: the proposal card (it needs an agent's tool call, and no agent
+with tools ran on this instance).
