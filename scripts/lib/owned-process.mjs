@@ -635,14 +635,30 @@ export function executeOwnedCommand(
     },
     runtime,
   );
-  let wrapperExited = false;
-  execution.child.once('exit', () => {
-    wrapperExited = true;
+  // Node can omit 'close' after IPC disconnects. Wait for both exit and
+  // disconnect before falling back, since COMPLETE can arrive after exit.
+  const disconnectedExit = deferred();
+  let wrapperExit;
+  let wrapperDisconnected = false;
+  const finishDisconnectedExit = () => {
+    if (wrapperExit && wrapperDisconnected)
+      disconnectedExit.resolve(wrapperExit);
+  };
+  execution.child.once('disconnect', () => {
+    wrapperDisconnected = true;
+    finishDisconnectedExit();
+  });
+  execution.child.once('exit', (status, signal) => {
+    wrapperExit = { status, signal };
+    finishDisconnectedExit();
   });
   // Observe pipes as soon as the launcher spawn returns, but reserve the EOF
   // allowance for trailing output after command or launcher completion.
   const outputEOF = observeOwnedOutputEOF(execution.child);
-  const launcherCompletion = execution.completion;
+  const launcherCompletion = Promise.race([
+    execution.completion,
+    disconnectedExit.promise,
+  ]);
   const completion = Promise.race([
     innerCompletion,
     launcherCompletion.then((launcher) => ({
@@ -741,7 +757,7 @@ export function executeOwnedCommand(
     // Windows can publish exit without close after IPC disconnect. Job proof
     // still owns descendants and output; exit proves only the wrapper ended.
     isAlive: () =>
-      !(treeSettlement.proven && wrapperExited) && execution.isAlive(),
+      !(treeSettlement.proven && wrapperExit) && execution.isAlive(),
     completionRequiresCleanup: true,
     terminate: () => settleTree(false),
     forceTerminate: () => settleTree(true),
