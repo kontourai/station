@@ -91,6 +91,25 @@ function unwrapExpression(node) {
 
 const OTHER_DECLARATION = Object.freeze({ other: true });
 
+/**
+ * What a destructuring declaration binds `name` to: the member of an object
+ * pattern (`const { Button } = UI`, `const { Button: Action } = UI`) when it is
+ * a plain one, and any other binding (a nested pattern, a rest, an array) is
+ * just some other declaration.
+ */
+function patternBinding(declaration, name) {
+  const pattern = declaration.name;
+  if (ts.isObjectBindingPattern(pattern))
+    for (const element of pattern.elements)
+      if (
+        !element.dotDotDotToken &&
+        ts.isIdentifier(element.name) &&
+        element.name.text === name
+      )
+        return { other: true, binding: element, declaration };
+  return OTHER_DECLARATION;
+}
+
 /** A `var` list: it is not block-scoped, so it belongs to the function. */
 function isVarList(list) {
   return (list.flags & ts.NodeFlags.BlockScoped) === 0;
@@ -113,7 +132,7 @@ function hoistedVar(root, name) {
             return;
           }
         } else if (boundNames(declaration.name).includes(name)) {
-          found = OTHER_DECLARATION;
+          found = patternBinding(declaration, name);
           return;
         }
       }
@@ -147,7 +166,7 @@ function declarationIn(scope, name) {
       if (ts.isIdentifier(declaration.name)) {
         if (declaration.name.text === name) return declaration;
       } else if (boundNames(declaration.name).includes(name))
-        return OTHER_DECLARATION;
+        return patternBinding(declaration, name);
     }
     return undefined;
   };
@@ -164,8 +183,12 @@ function declarationIn(scope, name) {
         const found = fromList(statement.declarationList);
         if (found) return found;
       } else if (
-        (ts.isFunctionDeclaration(statement) ||
-          ts.isClassDeclaration(statement)) &&
+        ts.isFunctionDeclaration(statement) &&
+        statement.name?.text === name
+      )
+        return { other: true, component: statement };
+      else if (
+        ts.isClassDeclaration(statement) &&
         statement.name?.text === name
       )
         return OTHER_DECLARATION;
@@ -261,14 +284,17 @@ function createResolver() {
         };
       }
       if (ts.isImportSpecifier(found)) {
+        // The imported symbol and its module say what it is; the local name
+        // does not (`import { Field as Button }` is a Field).
         const imported = (found.propertyName ?? found.name).text;
-        const kit = KIT_MODULE.test(
-          found.parent.parent.parent.moduleSpecifier.text,
-        );
-        const own = spelled(name);
+        const module = found.parent.parent.parent.moduleSpecifier.text;
+        const kit = KIT_MODULE.test(module);
         return {
-          badge: kit && KIT_STATE_BADGE.test(imported) ? imported : own.badge,
-          button: BUTTON_TAG.test(imported) || own.button,
+          badge:
+            kit && KIT_STATE_BADGE.test(imported)
+              ? imported
+              : spelled(name).badge,
+          button: BUTTON_TAG.test(imported) && BUTTON_MODULE.test(module),
           namespace: undefined,
         };
       }
@@ -279,9 +305,36 @@ function createResolver() {
           button: BUTTON_MODULE.test(found.defaultImportFrom),
           namespace: undefined,
         };
-      if (ts.isVariableDeclaration(found) && found.initializer) {
+      if (found.binding) {
+        // `const { Button } = UI`: the member of a namespace, read as `UI.Button`.
+        if (seen.has(found.declaration)) return NOT_A_COMPONENT;
+        seen.add(found.declaration);
+        const source = found.declaration.initializer
+          ? unwrapExpression(found.declaration.initializer)
+          : undefined;
+        const member = found.binding.propertyName ?? found.binding.name;
+        if (source && ts.isIdentifier(source) && ts.isIdentifier(member))
+          return resolveMember(
+            source.text,
+            member.text,
+            found.declaration,
+            seen,
+          );
+        return NOT_A_COMPONENT;
+      }
+      if (found.component) {
+        // A local component is the shared Button when it passes its props on
+        // to one.
+        if (seen.has(found.component)) return NOT_A_COMPONENT;
+        seen.add(found.component);
+        return forwardsButton(found.component, seen)
+          ? { badge: undefined, button: true, namespace: undefined }
+          : NOT_A_COMPONENT;
+      }
+      if (ts.isVariableDeclaration(found)) {
         if (seen.has(found)) return NOT_A_COMPONENT;
         seen.add(found);
+        if (!found.initializer) return resolveAssigned(found, name, seen);
         const target = unwrapExpression(found.initializer);
         if (ts.isIdentifier(target))
           return resolveName(target.text, found, seen);
@@ -296,6 +349,10 @@ function createResolver() {
             found,
             seen,
           );
+        if (ts.isArrowFunction(target) || ts.isFunctionExpression(target))
+          return forwardsButton(target, seen)
+            ? { badge: undefined, button: true, namespace: undefined }
+            : NOT_A_COMPONENT;
       }
       // Declared here as something else (a parameter, a destructured binding,
       // a local function or class, a variable of another kind): it is not the
@@ -313,18 +370,98 @@ function createResolver() {
       namespace: undefined,
     };
   };
+  /**
+   * What `name` is when its declaration has no value (`var Action;`) and the
+   * code assigns it later (`Action = Button`): any value it can hold counts.
+   */
+  const resolveAssigned = (declaration, name, seen) => {
+    const list = declaration.parent;
+    let root = list.parent;
+    if (isVarList(list))
+      while (root.parent && !ts.isFunctionLike(root) && !ts.isSourceFile(root))
+        root = root.parent;
+    else root = root.parent ?? root;
+    const result = { badge: undefined, button: false, namespace: undefined };
+    const walk = (node) => {
+      if (node !== root && ts.isFunctionLike(node) && declarationIn(node, name))
+        return;
+      if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isIdentifier(node.left) &&
+        node.left.text === name
+      ) {
+        const value = unwrapExpression(node.right);
+        let assigned = NOT_A_COMPONENT;
+        if (ts.isIdentifier(value))
+          assigned = resolveName(value.text, node, seen);
+        else if (
+          ts.isPropertyAccessExpression(value) &&
+          ts.isIdentifier(value.expression) &&
+          ts.isIdentifier(value.name)
+        )
+          assigned = resolveMember(
+            value.expression.text,
+            value.name.text,
+            node,
+            seen,
+          );
+        result.button ||= assigned.button;
+        result.badge ??= assigned.badge;
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(root);
+    return result;
+  };
   /** What the tag of a JSX element names, resolved where the element is. */
-  return (opening) => {
+  const resolveOpening = (opening, seen = new Set()) => {
     const tag = opening.tagName;
-    if (ts.isIdentifier(tag)) return resolveName(tag.text, opening);
+    if (ts.isIdentifier(tag)) return resolveName(tag.text, opening, seen);
     if (
       ts.isPropertyAccessExpression(tag) &&
       ts.isIdentifier(tag.expression) &&
       ts.isIdentifier(tag.name)
     )
-      return resolveMember(tag.expression.text, tag.name.text, opening);
+      return resolveMember(tag.expression.text, tag.name.text, opening, seen);
     return { badge: undefined, button: false, namespace: undefined };
   };
+  /**
+   * Whether a component passes its props on to the shared Button: it renders
+   * one with the props it was given spread onto it (`<Button {...props} />`,
+   * or the rest of a destructured parameter).
+   */
+  const forwardsButton = (component, seen) => {
+    const parameter = component.parameters[0]?.name;
+    const passed = new Set();
+    if (parameter && ts.isIdentifier(parameter)) passed.add(parameter.text);
+    else if (parameter && ts.isObjectBindingPattern(parameter))
+      for (const element of parameter.elements)
+        if (element.dotDotDotToken && ts.isIdentifier(element.name))
+          passed.add(element.name.text);
+    if (passed.size === 0 || !component.body) return false;
+    let forwards = false;
+    const walk = (node) => {
+      if (forwards) return;
+      if (
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        node.attributes.properties.some(
+          (attribute) =>
+            ts.isJsxSpreadAttribute(attribute) &&
+            ts.isIdentifier(attribute.expression) &&
+            passed.has(attribute.expression.text),
+        ) &&
+        resolveOpening(node, seen).button
+      ) {
+        forwards = true;
+        return;
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(component.body);
+    return forwards;
+  };
+  return resolveOpening;
 }
 
 /**

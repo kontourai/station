@@ -211,9 +211,14 @@ composite widget controls are separate interaction patterns. In the shell a
 state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 `Button` has four variants (`primary`, `secondary`, `ghost`, `danger`) in two
 sizes; `lint:component-style` reads those components through renamed imports,
-namespace imports (of a module that owns a `Button`, or the kit for badges)
-and one-hop aliases (`const Action = Button`, `const Action = UI . Button`).
-An alias resolves in the scope it is written in. The nearest enclosing block,
+namespace imports (of a module that owns a `Button`, or the kit for badges),
+one-hop aliases (`const Action = Button`, `const Action = UI . Button`), a
+member taken from a namespace (`const { Button } = UI`), a variable declared
+bare and assigned later (`var Action; Action = Button`) and a local component
+that spreads its props onto the shared `Button` (`function Button(props) {
+return <SharedButton {...props} /> }`). A named import is read by the symbol it
+imports and the module it comes from, never by the local name: `import { Field
+as Button }` is a Field. An alias resolves in the scope it is written in. The nearest enclosing block,
 function or file that declares the name wins, so an alias in one function never
 reaches a same-named parameter or variable in another, and an inner `const`,
 `let`, import or parameter hides an outer alias. A `var` belongs to its function, so it hides an outer alias for the whole

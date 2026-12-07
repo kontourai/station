@@ -508,6 +508,155 @@ const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
     ])
       expect(inspectComponentStyle(file, source), source).toEqual([]);
   });
+  it('resolves a named import by its imported symbol and module, not by the local name', () => {
+    const file = 'src-ui/src/example.tsx';
+    // `Field as Button` is a Field, whatever it is called here.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Field as Button } from '../forms/Field';
+const row = <Button variant="link" size="lg" />;`,
+      ),
+    ).toEqual([]);
+    // `Button` from a module that does not own one is not the shared Button.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from 'some-other-ui';
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([]);
+    // The shared Button under another name still is.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button as Action } from '../components/Button';
+const row = <Action variant="link" />;`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+  });
+  it('follows a variable that is declared bare and assigned the shared Button later', () => {
+    const file = 'src-ui/src/example.tsx';
+    const assigned = (body: string) =>
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function Row({ ok }: { ok: boolean }) {
+${body}
+}`,
+      );
+    expect(
+      assigned(`  var Action;
+  Action = Button;
+  return <Action variant="link" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    // The `var` is the function's, so the assignment may sit in a nested block.
+    expect(
+      assigned(`  if (ok) {
+    var Action;
+  }
+  Action = Button;
+  return <Action size="lg" />;`),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A value that is not the shared Button, and a same-named variable in
+    // another function, are not it.
+    expect(
+      assigned(`  var Action;
+  Action = Local;
+  return <Action variant="link" />;`),
+    ).toEqual([]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+export function A() {
+  var Action;
+  Action = Button;
+  return <Action size="sm" />;
+}
+export function B() {
+  var Action;
+  Action = Local;
+  return <Action variant="link" />;
+}`,
+      ),
+    ).toEqual([]);
+  });
+  it('reads a local component that passes its props to the shared Button as the Button', () => {
+    const file = 'src-ui/src/example.tsx';
+    const forwarded = (declaration: string, use: string) =>
+      inspectComponentStyle(
+        file,
+        `import { Button as SharedButton } from '../components/Button';
+${declaration}
+export const row = ${use};`,
+      );
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton {...props} />;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      forwarded(
+        `const Button = ({ label, ...rest }: Props) => (
+  <SharedButton {...rest}>{label}</SharedButton>
+);`,
+        '<Button size="lg" />',
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // One that does not forward its props, or renders something else, is not.
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <SharedButton size="sm">{props.label}</SharedButton>;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
+    expect(
+      forwarded(
+        `function Button(props: Props) {
+  return <button {...props} />;
+}`,
+        '<Button variant="link" />',
+      ),
+    ).toEqual([]);
+  });
+  it("reads a Button destructured from a namespace import as that namespace's Button", () => {
+    const file = 'src-ui/src/example.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components';
+const { Button } = UI;
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as UI from '../components';
+export function Row() {
+  const { Button: Action } = UI;
+  return <Action size="lg" />;
+}`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A namespace that does not own a Button, and a member that is not one.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import * as Forms from '../forms';
+import * as UI from '../components';
+const { Button } = Forms;
+const { Field: Action } = UI;
+const row = <><Button variant="link" /><Action size="lg" /></>;`,
+      ),
+    ).toEqual([]);
+  });
   describe('as a child process against a disposable repository', () => {
     const makeTempDir = trackTempDirs({ lifetime: 'test' });
     const runGate = (
