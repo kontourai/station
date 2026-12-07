@@ -376,56 +376,108 @@ describe('a side chat leaves its parent untouched', () => {
     }
   });
 
-  // A saved snapshot that is not valid JSON belongs to one fork. Reading the
-  // marker must never turn it into a failure of the page, the cap or a draft.
-  test('a malformed saved snapshot is read as no marker, and breaks no read of its siblings, the cap or a draft', () => {
+  const damage = (db: DatabaseSync, target: string) =>
+    db
+      .prepare(
+        'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
+      )
+      .run('{private-context-canary', target);
+
+  // A saved snapshot that is not valid JSON belongs to one fork. The marker is a
+  // column of the row, so it never depends on the snapshot: damage cannot turn
+  // a side chat into an ordinary fork, free a place under the cap, or fail a read.
+  test('a damaged snapshot of an ordinary or a marked sibling breaks no read of the others, and a marked one is still listed as one', () => {
     const { store, db } = fixture();
     try {
       publish(store, snapshotFor('side-ok', 'side-chat'));
+      publish(
+        store,
+        snapshotFor('side-bad', 'side-chat', '2026-01-02T00:00:00.000Z'),
+      );
       publish(store, snapshotFor('ordinary-bad', undefined));
-      db.prepare(
-        'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
-      ).run('{private-context-canary', 'ordinary-bad');
+      damage(db, 'side-bad');
+      damage(db, 'ordinary-bad');
 
-      // The page read: the side chat and the ordinary fork's event are both
-      // still there, and nothing throws.
       const read = store.readConversationForkProvenanceBatch([
         PARENT,
         'side-ok',
+        'side-bad',
         'ordinary-bad',
       ]);
       expect(
         read.get(PARENT)?.forkedTo.map((fork) => fork.targetConversationId),
-      ).toEqual(['ordinary-bad', 'side-ok']);
-      expect(read.get('side-ok')?.forkedFrom).toMatchObject({
+      ).toEqual(['ordinary-bad', 'side-ok', 'side-bad']);
+      // The marked sibling is still marked, with the facts of its row; the two
+      // optional facts that live only in its damaged snapshot are left out.
+      expect(read.get('side-bad')?.forkedFrom).toMatchObject({
         relation: 'side-chat',
+        continuation: 'replay-seed',
+      });
+      expect(read.get('side-bad')?.forkedFrom).not.toHaveProperty(
+        'branchPointTurnId',
+      );
+      expect(read.get('side-ok')?.forkedFrom).toMatchObject({
+        branchPointTurnId: 'turn-1',
       });
       expect(read.get('ordinary-bad')?.forkedFrom).not.toHaveProperty(
         'relation',
       );
-      // A draft read and a delivery read of the malformed row do not throw.
-      expect(() => store.conversationDraftFacts('ordinary-bad')).not.toThrow();
-      expect(
-        store.conversationDraftFacts('ordinary-bad').hasCopiedHistory,
-      ).toBe(true);
-      // The cap counts the parent's rows, the malformed one among them.
+      expect(read.get('side-ok')?.forkedFrom).toMatchObject({
+        relation: 'side-chat',
+      });
+      // Draft facts of both damaged rows read as they do for a healthy fork.
+      for (const damaged of ['side-bad', 'ordinary-bad'])
+        expect(store.conversationDraftFacts(damaged).hasCopiedHistory).toBe(
+          true,
+        );
+      // A new side chat is still admitted: the damaged marked one is counted.
       expect(() =>
         publish(
           store,
-          snapshotFor('side-next', 'side-chat', '2026-01-02T00:00:00.000Z'),
+          snapshotFor('side-next', 'side-chat', '2026-01-03T00:00:00.000Z'),
         ),
       ).not.toThrow();
-      expect(
-        store
-          .readConversationForkProvenance(PARENT)
-          .forkedTo.filter((fork) => fork.relation === 'side-chat')
-          .map((fork) => fork.targetConversationId),
-      ).toEqual(['side-ok', 'side-next']);
     } finally {
       db.close();
       store.close();
     }
   });
+
+  test('at 50 side chats a damaged marked snapshot still holds its place: the 51st marked fork is refused', () => {
+    const { store, db } = fixture();
+    try {
+      for (let index = 0; index < 50; index += 1)
+        publish(
+          store,
+          snapshotFor(
+            `side-${String(index).padStart(2, '0')}`,
+            'side-chat',
+            new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+          ),
+        );
+      damage(db, 'side-07');
+      expect(() =>
+        store.reserveConversationForkContext(
+          snapshotFor('side-51', 'side-chat', '2026-02-01T00:00:00.000Z'),
+        ),
+      ).toThrow(/most side chats/);
+      expect(
+        store
+          .readConversationForkProvenance(PARENT)
+          .forkedTo.filter((fork) => fork.relation === 'side-chat'),
+      ).toHaveLength(50);
+      // An ordinary fork is not counted against it.
+      expect(() =>
+        publish(
+          store,
+          snapshotFor('ordinary-after', undefined, '2026-02-02T00:00:00.000Z'),
+        ),
+      ).not.toThrow();
+    } finally {
+      db.close();
+      store.close();
+    }
+  }, 120_000);
 
   test('a side chat is saved exactly as an ordinary fork is: the stored title is Fork of, with nothing side-chat-specific in it', () => {
     const side = snapshotFor('side-title', 'side-chat');

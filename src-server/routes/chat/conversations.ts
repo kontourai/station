@@ -1432,6 +1432,16 @@ export function createConversationRoutes(
             ? sourceRecord.metadata.projectSlug
             : undefined);
         const targetProjectSlug = requestedProjectSlug ?? sourceProjectSlug;
+        // A side chat stays in its chat's Project. Said after the source has
+        // been read and authorized as this caller, so it tells nothing the
+        // ordinary source read does not.
+        if (relation && targetProjectSlug !== sourceProjectSlug)
+          return forkRefusal(
+            c,
+            409,
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject,
+            'A side chat stays in its chat’s Project.',
+          );
         const ownedTargetProject =
           typeof resolvedTarget === 'object'
             ? resolvedTarget.project

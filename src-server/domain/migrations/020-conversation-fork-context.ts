@@ -18,8 +18,4 @@ CREATE TABLE IF NOT EXISTS orchestration_conversation_fork_context (
   created_at TEXT NOT NULL,
   UNIQUE(owner_user_id, tenant_key, source_conversation_id, idempotency_key)
 );
--- A side chat is listed under its source by reading these rows, not by an event
--- on the source's stream (#5865), so the source id is looked up directly.
-CREATE INDEX IF NOT EXISTS idx_fork_context_source
-  ON orchestration_conversation_fork_context(source_conversation_id);
 `;

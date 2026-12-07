@@ -208,6 +208,7 @@ import {
   WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION,
 } from '../../domain/migrations/029-worktree-output-settlements.js';
 import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-usage-projection-cache.js';
+import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -554,15 +555,6 @@ class EventAppendTransactionLostError extends Error {
 const SQLITE_BUSY_TIMEOUT_MS = 5_000;
 /** The most side chats one conversation may have (#5865). */
 const SIDE_CHATS_PER_CONVERSATION_MAX = 50;
-/**
- * SQL for a saved fork snapshot's field `path` (#5865). A snapshot that is not
- * valid JSON reads as no value instead of throwing, so one damaged row never
- * fails a read of its siblings, the cap, or a draft. `CASE` evaluates its guard
- * before the extraction; `AND` does not promise to.
- */
-function snapshotFieldSql(path: string, column = 'snapshot_json'): string {
-  return `CASE WHEN json_valid(${column}) THEN json_extract(${column}, '${path}') END`;
-}
 
 // The polling projection and writer cleanup must classify exactly the same rows.
 const SESSION_TURN_TERMINAL_RETIREMENT_PREDICATE = `state NOT IN ('lifecycle', 'settled') AND purpose != 'task-dispatch'
@@ -3314,6 +3306,7 @@ export class EventStore {
       this.db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
       this.db.exec(CONVERSATION_START_CONTEXT_MIGRATION);
       this.db.exec(CONVERSATION_FORK_CONTEXT_MIGRATION);
+      ensureConversationForkContextRelationColumn(this.db);
       this.db.exec(CONVERSATION_NATIVE_FORK_EFFECT_MIGRATION);
       this.db.exec(CONVERSATION_HANDOFF_MIGRATION);
       this.db.exec(NATIVE_SESSION_OWNERSHIP_MIGRATION);
@@ -6517,7 +6510,7 @@ export class EventStore {
       .prepare(
         `SELECT 1 AS present FROM orchestration_conversation_fork_context
          WHERE target_conversation_id = ? AND state = 'ready' AND context_digest = ?
-           AND ${snapshotFieldSql('$.relation')} = 'side-chat'`,
+           AND relation = 'side-chat'`,
       )
       .get(targetId, contextDigest);
     return sideChat ? 'replay' : 'absent';
@@ -7444,7 +7437,7 @@ export class EventStore {
           .prepare(
             `SELECT COUNT(*) AS held FROM orchestration_conversation_fork_context
              WHERE source_conversation_id = ? AND state IN ('prepared', 'ready')
-               AND ${snapshotFieldSql('$.relation')} = 'side-chat'`,
+               AND relation = 'side-chat'`,
           )
           .get(snapshot.sourceConversationId) as { held: number };
         if (held.held >= SIDE_CHATS_PER_CONVERSATION_MAX)
@@ -7457,8 +7450,8 @@ export class EventStore {
         .prepare(`INSERT INTO orchestration_conversation_fork_context (
         target_conversation_id, fork_event_id, source_conversation_id, source_agent, target_agent,
         owner_user_id, tenant_key, project_slug, requested_project_slug, requested_branch_point_turn_id,
-        idempotency_key, context_digest, state, snapshot_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?)`)
+        idempotency_key, context_digest, state, snapshot_json, created_at, relation
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?, ?)`)
         .run(
           snapshot.targetConversationId,
           snapshot.forkEventId,
@@ -7474,6 +7467,7 @@ export class EventStore {
           snapshot.digest,
           JSON.stringify(snapshot),
           snapshot.createdAt,
+          snapshot.relation ?? null,
         );
       const reference = this.conversationForkContextReference(
         snapshot.targetConversationId,
@@ -7682,13 +7676,12 @@ export class EventStore {
     const sideChats = this.db
       .prepare(
         `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
-                ${snapshotFieldSql('$.branchPointTurnId')} AS branch_point,
-                ${snapshotFieldSql('$.sourceSessionId')} AS source_session
+                snapshot_json
          FROM orchestration_conversation_fork_context
          WHERE state = 'ready'
            AND (source_conversation_id IN (${placeholders})
              OR target_conversation_id IN (${placeholders}))
-           AND ${snapshotFieldSql('$.relation')} = 'side-chat'
+           AND relation = 'side-chat'
          ORDER BY created_at ASC, target_conversation_id ASC`,
       )
       .all(...ids, ...ids) as Array<{
@@ -7696,8 +7689,7 @@ export class EventStore {
       target_conversation_id: string;
       target_agent: string;
       created_at: string;
-      branch_point: string | null;
-      source_session: string | null;
+      snapshot_json: string | null;
     }>;
     const listedPerSource = new Map<string, number>();
     for (const row of sideChats) {
@@ -7705,13 +7697,31 @@ export class EventStore {
       const listed = listedPerSource.get(row.source_conversation_id) ?? 0;
       if (listed >= SIDE_CHATS_PER_CONVERSATION_MAX) continue;
       listedPerSource.set(row.source_conversation_id, listed + 1);
+      // Two optional facts of the row's own snapshot. A snapshot that is not
+      // valid JSON is read as having neither: it is still a side chat.
+      let branchPoint: unknown;
+      let sourceSession: unknown;
+      try {
+        const saved = JSON.parse(row.snapshot_json ?? 'null') as Record<
+          string,
+          unknown
+        > | null;
+        branchPoint = saved?.branchPointTurnId;
+        sourceSession = saved?.sourceSessionId;
+      } catch {
+        // Damaged: listed without them.
+      }
       facts.push({
         sourceConversationId: row.source_conversation_id,
         targetConversationId: row.target_conversation_id,
         targetAgent: row.target_agent,
         forkedAt: row.created_at,
-        ...(row.branch_point ? { branchPointTurnId: row.branch_point } : {}),
-        ...(row.source_session ? { sourceSessionId: row.source_session } : {}),
+        ...(typeof branchPoint === 'string' && branchPoint
+          ? { branchPointTurnId: branchPoint }
+          : {}),
+        ...(typeof sourceSession === 'string' && sourceSession
+          ? { sourceSessionId: sourceSession }
+          : {}),
         continuation: 'replay-seed' as const,
         relation: 'side-chat' as const,
       });
@@ -15037,7 +15047,7 @@ export class EventStore {
                SELECT 1 FROM orchestration_conversation_fork_context ctx
                WHERE ctx.target_conversation_id = asked.conversation_id
                  AND ctx.state = 'ready'
-                 AND ${snapshotFieldSql('$.relation', 'ctx.snapshot_json')} = 'side-chat'
+                 AND ctx.relation = 'side-chat'
              ) AS has_copied_history
            FROM asked`,
         )

@@ -1665,7 +1665,7 @@ describe('scripted fork delivery and canonical history qualification', () => {
 
   // Finding 8: the existing damaged-context case, with a side chat beside it.
   test.each([false, true])(
-    'a fork whose saved context is damaged does not fail the inventory page, with a side chat beside it (preview on: %s)',
+    'a damaged ordinary fork and a damaged side chat do not fail the inventory page (preview on: %s)',
     async (enabled) => {
       const f = await fixture('codex', {
         relation: 'side-chat',
@@ -1675,11 +1675,12 @@ describe('scripted fork delivery and canonical history qualification', () => {
       const damaged = (
         (await made.json()) as { data: { conversationId: string } }
       ).data.conversationId;
-      f.store['db']
-        .prepare(
-          'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
-        )
-        .run('{private-context-canary', damaged);
+      for (const target of [damaged, f.conversationId])
+        f.store['db']
+          .prepare(
+            'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
+          )
+          .run('{private-context-canary', target);
       f.sideChats.enabled = enabled;
       const page = await f.globalRoutes.request('/?limit=50');
       expect(page.status, await page.clone().text()).toBe(200);
@@ -1700,6 +1701,75 @@ describe('scripted fork delivery and canonical history qualification', () => {
         ?.forkedFrom;
       if (enabled) expect(forkedFrom).toMatchObject({ relation: 'side-chat' });
       else expect(forkedFrom).not.toHaveProperty('relation');
+    },
+  );
+
+  // A side chat stays in its source's Project.
+  test('a side chat into another Project than its source’s is refused 409 with a fixed code and saves nothing, while the ordinary fork is not refused for that', async () => {
+    const f = await fixture('codex', { sideChats: { enabled: true } });
+    const marked = await forkRequest(f, {
+      relation: 'side-chat',
+      targetProjectSlug: 'another-project',
+      idempotencyKey: 'side-elsewhere',
+    });
+    expect(marked.status, await marked.clone().text()).toBe(409);
+    await expect(marked.json()).resolves.toMatchObject({
+      success: false,
+      code: 'conversation_fork_side_chat_other_project',
+    });
+    expect(
+      f.store.conversationForkContextForRequest(
+        PARENT,
+        'side-elsewhere',
+        OWNER,
+        undefined,
+      ),
+    ).toBeUndefined();
+    // The ordinary fork to the same Project is main's: not this refusal.
+    const ordinary = await forkRequest(f, {
+      targetProjectSlug: 'another-project',
+      idempotencyKey: 'plain-elsewhere',
+    });
+    expect(await ordinary.clone().text()).not.toContain(
+      'conversation_fork_side_chat_other_project',
+    );
+  });
+
+  // Reading a damaged fork itself is main's behaviour, marker or not.
+  test.each([false, true])(
+    'a damaged fork that is itself requested is answered as main answers it, a side chat like an ordinary fork (preview on: %s)',
+    async (enabled) => {
+      const f = await fixture('codex', {
+        relation: 'side-chat',
+        sideChats: { enabled: true },
+      });
+      const made = await forkRequest(f, { idempotencyKey: 'damaged-itself' });
+      const ordinaryId = (
+        (await made.json()) as { data: { conversationId: string } }
+      ).data.conversationId;
+      for (const target of [ordinaryId, f.conversationId])
+        f.store['db']
+          .prepare(
+            'UPDATE orchestration_conversation_fork_context SET snapshot_json = ? WHERE target_conversation_id = ?',
+          )
+          .run('{private-context-canary', target);
+      f.sideChats.enabled = enabled;
+      const answer = async (id: string) => {
+        const response = await f.globalRoutes.request(
+          `/${encodeURIComponent(id)}`,
+        );
+        const body = (await response.json()) as Record<string, unknown>;
+        return {
+          status: response.status,
+          code: body.code,
+          success: body.success,
+        };
+      };
+      const ordinary = await answer(ordinaryId);
+      const side = await answer(f.conversationId);
+      // Whatever main answers for a damaged ordinary fork, a damaged side chat
+      // is answered the same way: the marker changes nothing about it.
+      expect(side).toEqual(ordinary);
     },
   );
 });

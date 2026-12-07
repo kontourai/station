@@ -2018,6 +2018,8 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   sideChatOfSideChat: 'conversation_fork_side_chat_of_side_chat',
   /** The conversation already has the most side chats it may have (409). */
   sideChatLimit: 'conversation_fork_side_chat_limit',
+  /** A side chat names a Project other than its source's (409). */
+  sideChatOtherProject: 'conversation_fork_side_chat_other_project',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];
