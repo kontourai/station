@@ -700,7 +700,9 @@ describe('dashed empty-state frame exceptions', () => {
       [frame('src-ui/src/views/Other.css', '.other__empty')],
       [exception],
     );
-    expect(r.unlisted.map((f) => f.snippet)).toEqual(['.other__empty']);
+    expect(r.unlisted.map((f: { snippet: string }) => f.snippet)).toEqual([
+      '.other__empty',
+    ]);
     // The exception no longer matches anything, so it must be removed too.
     expect(r.stale).toEqual([exception]);
   });
@@ -713,7 +715,7 @@ describe('dashed empty-state frame exceptions', () => {
       ],
       [exception],
     );
-    expect(r.unlisted.map((f) => f.snippet)).toEqual([
+    expect(r.unlisted.map((f: { snippet: string }) => f.snippet)).toEqual([
       '.project-page__another-empty',
     ]);
   });

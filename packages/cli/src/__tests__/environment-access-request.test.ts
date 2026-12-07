@@ -326,7 +326,7 @@ describe('environment access pairing', () => {
       status: 409,
     });
     const run = async (
-      exchange: ReturnType<typeof vi.fn>,
+      exchange: Parameters<typeof pairing>[1],
       options: { timeoutSeconds?: number; clock?: () => number } = {},
     ) => {
       const dependencies = pairing(credentialStore(), exchange);
