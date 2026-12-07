@@ -1,7 +1,11 @@
 import { useEffect } from 'react';
 
-/** The surface every Station dialog and sheet draws (`ResponsiveDialogSurface`). */
-const OVERLAY = '.responsive-surface-overlay';
+/**
+ * The surface every Station dialog and sheet draws (`ResponsiveDialogSurface`).
+ * A closed one stays in the tree, hidden and `aria-hidden`, so only an open one
+ * counts.
+ */
+const OVERLAY = '.responsive-surface-overlay:not([aria-hidden="true"])';
 
 /** Frames to wait for a closing dialog to leave; a stuck one ends the wait. */
 const MAX_FRAMES_FOR_DIALOG = 300;
