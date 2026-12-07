@@ -522,6 +522,38 @@ test('an inbox row for a stored conversation with no open chat opens its transcr
   await expect(inbox).toBeVisible();
 });
 
+test('a desktop Inbox click opens the chat without requesting its metadata preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockChatShell(page);
+  await installMockOrchestrationSse(page);
+  await storeConversation(page);
+  await mockStoredTurnDirectory(page);
+  const inventoryRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname === `/api/orchestration/sessions/${THREAD_ID}/inventory` &&
+      url.searchParams.get('scope') === 'whole-session'
+    )
+      inventoryRequests.push(request.url());
+  });
+
+  await page.goto('/?dock=open&maximize=true');
+  const dock = page.locator('#chat-dock');
+  const inbox = dock.getByRole('complementary', { name: 'Chats', exact: true });
+  const row = inbox.getByRole('button', { name: /^Station session\b/i });
+  await row.click();
+  await page.mouse.move(0, 0);
+  await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('chat'))
+    .toBe(THREAD_ID);
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  expect(inventoryRequests).toEqual([]);
+});
+
 test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
   page,
 }, testInfo) => {
@@ -580,6 +612,15 @@ test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
   await expect(card).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
+  await page.mouse.move(0, 0);
+  await inbox.getByRole('searchbox', { name: 'Search chats' }).focus();
+  for (let tab = 0; tab < 12; tab++) {
+    await page.keyboard.press('Tab');
+    if (await row.evaluate((element) => element === document.activeElement))
+      break;
+  }
+  await expect(row).toBeFocused();
+  await expect(card).toBeVisible();
 });
 
 test('This chat opens on the roomier side of the actual dock header', async ({
