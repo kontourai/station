@@ -85,9 +85,7 @@ export function AutomationWhen({
       {paused ? (
         <p className="automation-page__muted">
           No runs while paused.
-          {resumes
-            ? ` Resumes with the next ${new Date(resumes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`
-            : ''}
+          {resumes ? ` Resumes with the next ${runInstant(resumes)}.` : ''}
         </p>
       ) : finished || upcoming.length === 0 ? null : (
         <ol className="automation-page__next" aria-label="Next runs">
@@ -100,12 +98,7 @@ export function AutomationWhen({
                   month: 'short',
                 })}
               </span>
-              <span className="automation-page__muted">
-                {new Date(time).toLocaleTimeString(undefined, {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
-              </span>
+              <span className="automation-page__muted">{runInstant(time)}</span>
             </li>
           ))}
         </ol>
