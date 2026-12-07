@@ -15417,7 +15417,7 @@ If a stable instance is running, this launch will focus its window and exit.",
     let builder = desktop_companion::with_desktop_menu(builder);
 
     #[cfg(not(mobile))]
-    let desktop_invoke_handler = tauri::generate_handler![
+    let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
         desktop_companion::station_desktop_quit,
         desktop_companion::station_desktop_open_devtools,
         #[cfg(target_os = "windows")]
