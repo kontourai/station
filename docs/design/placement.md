@@ -99,17 +99,21 @@ different owners.
 │ │             │ │ whose pane host is a tree:     │ │ tabs [activity]│ │
 │ │             │ │   split ─┬─ tabs [files]       │ │                │ │
 │ │             │ │          └─ tabs [diff, chat]  │ │                │ │
-│ │             │ ├ bottom region ─────────────────┤ │                │ │
-│ │             │ │ pane host: tabs [chat]         │ │                │ │
 │ └─────────────┘ └────────────────────────────────┘ └────────────────┘ │
+│ ┌ bottom region ───────────────────────────────────────────────────┐ │
+│ │ pane host: tabs [chat]                                            │ │
+│ └───────────────────────────────────────────────────────────────────┘ │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-The left and right regions run the full height of the dock area; the bottom
-region sits in the centre column under `main`, between them, so a side region
-never shows behind it. A maximized region still takes the whole dock area.
-
-Every resizable column uses one edge, `ResizeEdge` (`src-ui/src/components/ResizeEdge.tsx`): a named vertical separator the pointer drags and the arrow keys nudge (16px, 64px with Shift; Home and End jump to the bounds; double-click restores the default). The side regions persist their width in the region's size, the project sidebar and the dock's Chats column in the device settings `projectSidebarWidth` and `chatInboxWidth` (`null` keeps the stylesheet's default), each written once per gesture. The sidebar keeps its collapse to a rail, which has no edge.
+With the [Chat workspace preview](../user/settings.md#feature-previews)
+enabled, the side regions use the full dock area height and the bottom region
+sits beneath the centre column. When space runs short, the side regions fold
+to icon rails to leave about 480px for the centre. A maximized region can
+still take the whole dock area. The bottom Chat dock defaults to half the
+height below the app toolbar. Resize controls keep their saved sizes within
+the space available. A vertical separator uses 16px arrow steps, and
+double-click restores its default. The app toolbar stays above the workspace.
 
 **Layer 1: shell regions.** The shell owns four fixed slots: `main`, `left`,
 `right`, `bottom` (`REGION_IDS`, `src-ui/src/regions/region-model.ts`). Each
@@ -2156,15 +2160,37 @@ crowded and that nothing said what belonged in it. The rule:
 
 | In the bar | Where it went instead |
 | --- | --- |
-| Identity, one line: the title as the chat switcher's button (below), then one status chip: the engine the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)), the model the composer's picker names, and the chat's state when the "This chat" chip is not showing it. The chip gives up its words before the title truncates and shows nothing, not an empty pill, when it has no room. | Route: the composer's model picker names it. |
-| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Running rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the chat switcher's (below); the unread pill: the toggle. |
-| The chat switcher (2026-12-06): the title opens a popover that is the dock's own Chats list (search, working, needs you, recent) with "All chats…" (the Open chat… picker and its chord) and Refresh chats under it. Choosing a row does what choosing it in the Chats column does. | "Open chat…" and "Refresh chats" rows of the More menu. |
-| The changed-files chip (`±N`), only while the chat has changes: it toggles the same Changed files panel as the More menu's row. The server reports file counts, not line counts, so it shows files. | — |
-| One New chat, icon-only, always in the bar: the Chats column has none of its own. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
-| One overflow (⋯), under headings and rules (`groupDockMoreActions`, 2026-12-06): **This chat** (Changed files and Task context as checked toggles, Browse turns, History, New Task from this, Save to Project…, coordinator, Chat inventory, Background tasks, then the Copy rows and where the chat came from as a disabled note); **Dock**, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`): Move to …, Add pane…; then Chat settings. The phone's Actions sheet renders the same list, `buildChatActions` (`chatHeaderActions.ts`), with the rows only it needs (New chat, This chat's status, Chats, Browse all conversations, Open project, Conversation stats, Full screen, Switch to a pane, Clear project scope) tagged `surface: 'phone'`; there is no second builder. What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). | Region Move and "+" buttons: rows of that menu while a pane absorbs them; other panes keep them. Maximize and Hide stay buttons in the bar. The Chat settings gear: a row of the menu. |
+| Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
+| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Running rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
+| Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
+| A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (New Task from this, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
-| The "This chat" chip (its state word opens the card's sheet), only while the card is folded away. | — |
+| The "This chat" chip, only while the card is folded away. | — |
 | — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Conversation stats row. |
+
+### Chat workspace preview
+
+The preview uses one header across the dock, the full-screen chat and phones.
+On desktop, the Chats button and title open the chat switcher. On phones, Back
+opens the grouped Chats list. The status opens **This chat**, where you can
+see the workspace, branch, model, approvals, work and usage. The Changes
+button shows the visible conversation's changed-file count and opens its
+file list.
+
+The title area keeps at least 40% of the header. As the header narrows, the
+file count gets shorter, Maximize moves into More, the status text becomes
+a dot, and Changes and the Chats button move into More. The title remains
+available to open the switcher. The region header is the drag handle. More
+opens as a menu on desktop and a sheet on phones.
+
+The run strip appears below the header during a turn. Stop takes the Send
+position, and Queue submits the next message when the running chat can accept
+one. Latest returns to the bottom of the transcript. Message actions appear
+on hover or focus on desktop and remain visible on touch. Event replay is
+in More under Developer when Developer tools are enabled.
+
+The preview is off by default. Turn it on in **Settings → Advanced → Feature
+previews → Chat workspace**.
 
 A control earns a place in the bar when it is about the chat on screen or is
 the dock's primary verb, and it is used often enough that a menu would cost
