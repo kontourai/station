@@ -230,8 +230,11 @@ device only (`scope: 'device'` in the
 [device-settings registry](../../packages/contracts/src/device-settings.ts)): no
 account file and no server state, so an older server is unaffected.
 
-- **Text size** is a percentage of the type scale (`textSize`, 85 to 130, the
-  page offers 90, 100, 110 and 125). It is applied as `--st-font-scale` on
+- **Text size** is a percentage of the type scale (`textSize`, a whole number
+  from 85 to 130; the page offers 90, 100, 110 and 125). Any other stored value,
+  such as a hand-edited 112.4 or 400, is 100%: the registry refuses it, and
+  `resolveTextSize` and the startup script apply the same rule, so the page does
+  not paint one size and then settle on another. It is applied as `--st-font-scale` on
   the root, a multiplier every size role reads: `--st-meta` is
   `calc(12px * var(--st-font-scale))`, and `--st-body` reads `--k-text-sm`,
   which is the density's base size times the same multiplier. The kit's own
@@ -239,10 +242,23 @@ account file and no server state, so an older server is unaffected.
   too, because kit components read those directly. Density and Text size
   compose: Compact at 125% is 12.5px times 1.25. `--st-field-floor` (16px,
   the size under which iOS zooms a focused field) is the one size that does
-  not scale. Spacing in `rem` and `px` does not scale either; only text does. A chat font size a person
-  set in px reaches the message through `scaledPx`
+  not scale, and every phone field rule is `max(var(--st-field-floor), <role>)`,
+  so a field is never under 16px at any Text size or density; the composer is
+  `max(var(--st-field-floor), <chat size>)`. Spacing in `rem` and `px` does not
+  scale either; only text does. A chat font size a person set in px reaches
+  the message through `scaledPx`
   ([font-preferences.ts](../../src-ui/src/lib/font-preferences.ts)), so it
-  scales too.
+  scales too, and so does the Appearance studio's own body size
+  ([visual-css.ts](../../src-ui/src/lib/custom-appearance/visual-css.ts)): it
+  sets `--st-body` and `--k-text-md` (and the transcript) to that size times
+  the Text size, and nothing else.
+
+  The #4403 floors (labels at 12px, metadata at 11px) are the design at the
+  default size. At the smallest offered step, 90%, the roles scale with it
+  (labels 9.9px, meta 10.8px, body 11.7px): a smaller size is the person's own
+  request, so the floors are not enforced under a chosen scale. The test that
+  holds the default floors is
+  [minimum-text-size.test.ts](../../src-ui/src/__tests__/minimum-text-size.test.ts).
 - **Interface font** and **Code font** (`interfaceFont`, `codeFont`) are a
   preset id (`default`, a stack of fonts every device has) or `custom:` and a
   family name. They are applied as `--st-font-ui` and `--st-font-mono`, which
@@ -266,6 +282,10 @@ following the settings store. Evidence:
 [text-size-fonts.browser.test.tsx](../../src-ui/src/__tests__/text-size-fonts.browser.test.tsx)
 measures computed sizes and families on a chat message, a sidebar row, a page
 title and code, with Compact on and off, and runs the real startup script;
+[text-size-surfaces.browser.test.tsx](../../src-ui/src/__tests__/text-size-surfaces.browser.test.tsx)
+mounts the production composer, a chat message row and the shared Button at
+390px across 90% and 125% with Compact, and asserts every phone field is at
+least 16px;
 [font-preferences.test.ts](../../src-ui/src/lib/__tests__/font-preferences.test.ts)
 covers the sanitizer.
 
@@ -397,8 +417,10 @@ does; `npm run lint:component-style` already refuses new readers. New CSS reads
 counts literal weights, radii and shadows (also inside a `var()` fallback and a
 `font` shorthand); neither count may rise. Sizes and families are stricter,
 because a literal one ignores the Text size, Interface font and Code font
-settings: a `px`, `rem` or viewport `font-size` (in a stylesheet, or inline in
-`.ts` and `.tsx`), and a `font-family` that is not a family token (`--k-font-ui` or
+settings: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`,
+`larger`), viewport-only math (`calc(2vw + 1vh)`; `clamp(var(--st-hero), 4vw, …)`
+is fine, because a role bounds it), in a stylesheet or inline in `.ts` and
+`.tsx` (style objects, CSS strings, `el.style.*` and `setProperty`), and a `font-family` that is not a family token (`--k-font-ui` or
 `--k-font-mono`; the older `--font-sans` and `--font-mono` are accepted where
 they already are), fail with no baseline, and `--update` never records one. An
 `em` or `%` size follows its parent's role, so it is counted in the baseline

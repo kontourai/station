@@ -12,7 +12,10 @@ sit under **Text**. They are saved on this device only, never on your account or
 this Station, because a font installed here may not be installed elsewhere.
 
 - **Text size** scales text across Station, in either density, and also the
-  chat text size you set. Spacing does not change.
+  chat text size you set. Spacing does not change. On a phone, text fields stay
+  at 16px or larger at every size, so the browser does not zoom the page when
+  you tap one. At 90% the smallest labels are about 10px: that is the size you
+  chose.
 - **Interface font** is Station's own, **System**, **Humanist**, **Serif**, or
   **Custom…**. **Code font** is Station's own, **System**, **Courier**, or
   **Custom…**.
