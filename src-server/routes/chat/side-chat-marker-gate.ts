@@ -51,8 +51,11 @@ export function gateSideChatMarker<
   },
 >(store: S, enabled: () => boolean) {
   return {
-    readConversationForkProvenance(conversationId: string) {
-      const includeSideChats = enabled();
+    readConversationForkProvenance(
+      conversationId: string,
+      options?: ForkProvenanceReadOptions,
+    ) {
+      const includeSideChats = enabled() && options?.includeSideChats !== false;
       const facts = store.readConversationForkProvenance(conversationId, {
         includeSideChats,
       });
@@ -60,8 +63,12 @@ export function gateSideChatMarker<
     },
     readConversationForkProvenanceBatch:
       store.readConversationForkProvenanceBatch
-        ? (conversationIds: readonly string[]) => {
-            const includeSideChats = enabled();
+        ? (
+            conversationIds: readonly string[],
+            options?: ForkProvenanceReadOptions,
+          ) => {
+            const includeSideChats =
+              enabled() && options?.includeSideChats !== false;
             const found = store.readConversationForkProvenanceBatch?.(
               conversationIds,
               { includeSideChats },

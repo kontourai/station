@@ -1423,6 +1423,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // unknown, and the chat has neither a way back nor a side chat row.
   const sideChatRelation = useSideChatRelation({
     enabled: sideChatsEnabled && hostConversation,
+    previewOn: sideChatsEnabled,
     apiBase,
     conversationId: activeSession?.conversationId,
   });

@@ -77,6 +77,19 @@ describe('the side chat marker on fork provenance reads', () => {
     ]);
   });
 
+  test('a caller that asks for no side chats gets none, whatever the preview says', () => {
+    asked.length = 0;
+    const gated = gateSideChatMarker(store, () => true);
+    gated.readConversationForkProvenance('child', { includeSideChats: false });
+    gated.readConversationForkProvenanceBatch?.(['child'], {
+      includeSideChats: false,
+    });
+    expect(asked).toEqual([
+      { includeSideChats: false },
+      { includeSideChats: false },
+    ]);
+  });
+
   test('the choice is read at each call', () => {
     let on = true;
     asked.length = 0;

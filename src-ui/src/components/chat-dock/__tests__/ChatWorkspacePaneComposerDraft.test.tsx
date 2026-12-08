@@ -504,13 +504,14 @@ function RouteScopedChatPane() {
 }
 
 /** The ambient placement: docked inside the real shell that owns the binding. */
-function renderDockedPane() {
+function renderDockedPane(client?: QueryClient) {
   renderInProviders(
     <DockShell>
       {(shellChrome) => (
         <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
       )}
     </DockShell>,
+    client,
   );
 }
 
@@ -528,10 +529,13 @@ function CaptureRelations() {
 
 /** The pane's QueryClient, so a test can see what it invalidates. */
 let paneQueryClient: QueryClient | undefined;
-function renderInProviders(pane: ReactNode) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function renderInProviders(pane: ReactNode, client?: QueryClient) {
+  // A pane mounted again for the same page keeps the page's query client.
+  const queryClient =
+    client ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
   paneQueryClient = queryClient;
   render(
     <QueryClientProvider client={queryClient}>
@@ -3419,7 +3423,7 @@ describe('side chats', () => {
   });
 
   /** The side chat as a cold reopen leaves it: its tab, and no inventory loaded. */
-  function reopenedSideChat() {
+  function reopenedSideChat(client?: QueryClient) {
     activeChatsStore.initChat('side-tab', {
       agentSlug: 'assistant',
       agentName: 'Assistant',
@@ -3447,7 +3451,7 @@ describe('side chats', () => {
       },
     ];
     navigationStore.navigate('/', { dock: 'open', chat: 'side-tab' });
-    renderDockedPane();
+    renderDockedPane(client);
   }
   const rowState = () =>
     screen.getByTestId('active-chat-body').getAttribute('data-side-chat-row');
@@ -3614,6 +3618,63 @@ describe('side chats', () => {
     );
     // Asked again, not answered: neither the old answer's row nor a missing way
     // back is shown.
+    expect(rowState()).toBe('none');
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    await act(async () => {
+      answerNow(pointRead(SIDE));
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Back to Pulse chat' }),
+    ).toBeTruthy();
+    expect(rowState()).toBe('none');
+  });
+
+  // The change is seen by one pane; the next pane for the same page comes later.
+  test('a pane mounted after the preview was turned on again does not reuse an answer cached before it', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    const asked = vi.fn();
+    let answerNow!: (value: unknown) => void;
+    const strippedAnswer = {
+      ...(pointRead(SIDE) as object),
+      forkProvenance: { forkedTo: [] },
+    };
+    sideChats.lookup = (id) => {
+      asked(id);
+      if (id !== SIDE) return pointRead(id);
+      return asked.mock.calls.filter(([read]) => read === SIDE).length === 1
+        ? strippedAnswer
+        : new Promise((resolve) => {
+            answerNow = resolve;
+          });
+    };
+    reopenedSideChat();
+    await act(async () => {});
+    await waitFor(() => expect(rowState()).toBe('offered'), {
+      timeout: 10_000,
+    });
+    const page = paneQueryClient as QueryClient;
+
+    // The first pane sees the preview go off and on, and asks again; that
+    // answer is still on its way when the pane goes away.
+    await turnPreviewOff();
+    await turnPreviewOn();
+    await waitFor(() =>
+      expect(asked.mock.calls.filter(([read]) => read === SIDE)).toHaveLength(
+        2,
+      ),
+    );
+    cleanup();
+    await flushHistory();
+
+    // A new pane for the same chat under the same page's query client.
+    reopenedSideChat(page);
+    await act(async () => {});
+    await screen.findByTestId('active-chat-body', undefined, {
+      timeout: 10_000,
+    });
+    // It does not take the old answer: the chat is unknown, not an ordinary
+    // one offered a side chat, and it has no way back yet.
     expect(rowState()).toBe('none');
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
     await act(async () => {

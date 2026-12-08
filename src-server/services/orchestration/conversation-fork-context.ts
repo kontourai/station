@@ -698,8 +698,9 @@ export class ConversationForkContextModule {
     const reference = this.reference(id, scope);
     if (reference === undefined) {
       if (
-        store?.readConversationForkProvenance(id).forkedFrom?.continuation ===
-        'replay-seed'
+        // A side chat always has a saved context, so it never reaches here.
+        store?.readConversationForkProvenance(id, { includeSideChats: false })
+          .forkedFrom?.continuation === 'replay-seed'
       )
         throw new ConversationForkContextError(
           'This legacy fork has no verified saved context. Create a new fork explicitly.',

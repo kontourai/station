@@ -1376,8 +1376,9 @@ export function createConversationRoutes(
         // tells a caller nothing the ordinary source read does not.
         if (
           relation &&
-          eventStore.readConversationForkProvenance(sourceConversationId)
-            .forkedFrom?.relation === 'side-chat'
+          eventStore.readConversationForkProvenance(sourceConversationId, {
+            includeSideChats: true,
+          }).forkedFrom?.relation === 'side-chat'
         )
           return forkRefusal(
             c,
@@ -1522,7 +1523,10 @@ export function createConversationRoutes(
             .slice(0, 24)}`;
           if (
             eventStore
-              .readConversationForkProvenance(sourceConversationId)
+              // A legacy fork is an event of the source: no side chat is one.
+              .readConversationForkProvenance(sourceConversationId, {
+                includeSideChats: false,
+              })
               .forkedTo.some((fork) => fork.targetConversationId === legacyId)
           )
             throw new ConversationForkContextError(
@@ -2977,6 +2981,12 @@ async function readConversationInventoryPage(
   }: ConversationInventoryDeps,
   authority: SessionReadAuthority,
   query: { limit: number; cursor?: string },
+  /**
+   * Whether the page's fork facts include side chats. Absent: the store's own
+   * answer (the gated store applies the preview). The read-marker versions pass
+   * `false`: they use no fork fact, so they never look at side chats.
+   */
+  forkFacts?: { includeSideChats?: boolean },
 ): Promise<{
   items: ConversationListItem[];
   hasMore: boolean;
@@ -3009,11 +3019,12 @@ async function readConversationInventoryPage(
     .slice(0, query.limit);
   const provenanceById = eventStore?.readConversationForkProvenanceBatch?.(
     combined.map((item) => item.id),
+    forkFacts,
   );
   const items = combined.map((item): ConversationListItem => {
     const forkProvenance =
       provenanceById?.get(item.id) ??
-      eventStore?.readConversationForkProvenance(item.id);
+      eventStore?.readConversationForkProvenance(item.id, forkFacts);
     return {
       ...item,
       referenceEligibility: hosted
@@ -3161,9 +3172,13 @@ export function createAgentConversationVersionSource(
       const result = new Map<string, AgentConversationVersion>();
       if (conversationIds.length === 0) return result;
       const authority = deps.authorityFor(request);
-      const page = await readConversationInventoryPage(deps, authority, {
-        limit: 100,
-      });
+      // A version uses no fork fact: ask for none of the side chats'.
+      const page = await readConversationInventoryPage(
+        deps,
+        authority,
+        { limit: 100 },
+        { includeSideChats: false },
+      );
       const wanted = new Set(conversationIds);
       const found: AgentConversationVersionItem[] = page.items.filter((item) =>
         wanted.has(item.id),
@@ -3296,7 +3311,7 @@ export function createGlobalConversationRoutes(
   >,
   /**
    * The Side chats preview. Fork provenance carries the side chat marker only
-   * while it is on; absent, or off, a side chat reads as an ordinary fork.
+   * while it is on; absent, or off, these reads do not look at side chats.
    */
   sideChatsPreview?: FeaturePreviewSelector,
 ) {
