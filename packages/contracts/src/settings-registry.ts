@@ -824,10 +824,10 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'modelConnectionFallbacks',
     scope: 'station',
     descriptor: { kind: 'composite' },
-    label: 'Model Connection fallbacks',
-    help: 'Choose the order of fallback connections for each primary connection.',
+    label: 'Provider fallback order',
+    help: 'Choose the providers to try after a retryable refusal.',
     description:
-      'An operator’s ordered list of Model Connections for the Provider failover preview.',
+      'Ordered fallback providers for each primary provider in the Provider failover preview.',
     userFacing: false,
   }),
   defineSetting({
