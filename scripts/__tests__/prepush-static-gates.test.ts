@@ -96,7 +96,7 @@ describe('scope decision', () => {
     const decision = decideStaticGateScope({
       baseSha: 'abc123',
       // Neither is text the vocabulary gate scans, nor a shared input.
-      changedPaths: ['docs/assets/diagram.png', 'pnpm-lock.yaml'],
+      changedPaths: ['docs/assets/diagram.png', 'docs/assets/diagram.webp'],
     });
     expect(decision.run).toBe(false);
     expect(decision.gates).toEqual([]);
