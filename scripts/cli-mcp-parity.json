@@ -20,6 +20,12 @@
       "cli": ["config get"],
       "tools": ["get_config"]
     },
+    "project-worktrees": {
+      "route": "GET /api/projects/:slug/worktrees",
+      "cli": ["sessions list"],
+      "tools": ["list_project_activity"],
+      "note": "The existing reads cover recorded chat work. The Project settings read adds a repository inventory for the Station owner and joins the chat's discard state."
+    },
     "storage report": {
       "route": "GET /api/diagnostics/storage",
       "cli": ["storage"],

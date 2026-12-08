@@ -14,9 +14,19 @@ import type {
   useIntegrationsQuery,
   useKnowledgeRootsQuery,
 } from '@kontourai/station-sdk';
-import { StationHttpError } from '@kontourai/station-sdk/client';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  StationHttpError,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdkMocks = vi.hoisted(() => ({
   project: undefined as ProjectConfig | undefined,
@@ -466,14 +476,31 @@ const CATALOGLESS_MODEL_CONNECTION = {
   config: {},
 };
 
-function renderProjectSettings(section?: string) {
+function renderProjectSettings(section?: string, readWorktrees = false) {
   if (section)
     window.history.replaceState(
       {},
       '',
       `/projects/demo/settings?section=${section}`,
     );
-  return render(<ProjectSettingsView slug="demo" />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (!readWorktrees) {
+    const key = [
+      'project-worktrees',
+      'http://localhost:3141',
+      'project-settings-test-authority',
+      'demo',
+    ];
+    client.setQueryDefaults(key, { staleTime: Infinity });
+    client.setQueryData(key, { kept: [], unrecorded: [] });
+  }
+  return render(<ProjectSettingsView slug="demo" />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 function inputValue(input: Element | null) {
@@ -2070,5 +2097,125 @@ describe('Pull requests section (#5066)', () => {
       maxFixAttempts: 5,
     });
     expect(sdkMocks.refetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Kept worktrees in Chat workspace', () => {
+  beforeEach(() => {
+    sdkMocks.project = projectFixture;
+    sdkMocks.isLoading = false;
+    sdkMocks.isError = false;
+    navigationMocks.navigate.mockClear();
+    setClientCredentialResolver(() => ({
+      origin: 'http://localhost:3141',
+      requestAuthority: {
+        apiBase: 'http://localhost:3141',
+        authorityKey: 'project-settings-test-authority',
+        isCurrent: () => true,
+      },
+    }));
+  });
+  afterEach(() => {
+    setClientCredentialResolver(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  test('shows chat activity and the read-only checkout and removes a discarded chat from the list', async () => {
+    const row = {
+      conversationId: 'kept-chat',
+      title: 'Plan the release',
+      branch: 'chat/release-plan',
+      path: '/workspace/release-plan',
+      lastActivityAt: new Date().toISOString(),
+      turnRunning: true,
+      folderPresent: true,
+      discardPending: false,
+    };
+    let kept = [row];
+    const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const path = new URL(input).pathname;
+        if (path === '/api/projects/demo/worktrees') {
+          return Response.json({
+            success: true,
+            data: {
+              kept,
+              unrecorded: [
+                { branch: 'external', path: '/workspace/other checkout' },
+              ],
+            },
+          });
+        }
+        if (
+          path === '/api/orchestration/sessions/kept-chat/worktree-settlement'
+        ) {
+          if (init?.method === 'POST') {
+            kept = [];
+            return Response.json({
+              success: true,
+              data: { settlement: { state: 'settled' } },
+            });
+          }
+          return Response.json({
+            success: true,
+            data: {
+              worktree,
+              settlement: null,
+              inspection: {
+                state: 'present',
+                head: 'a'.repeat(40),
+                uncommittedChanges: false,
+                ignoredFiles: 0,
+                commitsNotOnBase: false,
+                baseBranch: 'main',
+                turnRunning: false,
+                branchCheckedOutElsewhere: false,
+              },
+            },
+          });
+        }
+        throw new Error('Unexpected request ' + path);
+      }),
+    );
+    renderProjectSettings('thread-execution', true);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Kept worktrees 1' }),
+    ).toBeTruthy();
+    expect(screen.getByText('chat/release-plan')).toBeTruthy();
+    expect(screen.getByText('Running')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
+    expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
+      chat: 'kept-chat',
+      dock: 'open',
+    });
+    const unrecorded = screen.getByRole('region', {
+      name: "Not from this Station's chats",
+    });
+    expect(
+      within(unrecorded).getByText(
+        "git worktree remove -- '/workspace/other checkout'",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(unrecorded).queryByRole('button', { name: /Discard/i }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Discard this chat’s worktree?',
+    });
+    const confirm = await within(dialog).findByRole('button', {
+      name: 'Discard worktree',
+    });
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    fireEvent.click(confirm);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Kept worktrees 0' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Plan the release')).toBeNull();
+    expect(screen.getByText('No kept chat worktrees.')).toBeTruthy();
   });
 });

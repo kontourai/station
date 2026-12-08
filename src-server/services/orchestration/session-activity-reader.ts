@@ -34,17 +34,32 @@ export const isRemoteActivitySession = (session: {
  */
 export function recordedActivityWorktree(
   metadata: Record<string, unknown> | undefined,
-): { path: string; branch: string } | undefined {
+):
+  | {
+      path: string;
+      branch: string;
+      repoPath?: string;
+      owner?: unknown;
+    }
+  | undefined {
   for (const key of ['worktree', 'workspaceIsolation']) {
     const value = metadata?.[key];
     if (!value || typeof value !== 'object') continue;
-    const { mode, path, branch } = value as Record<string, unknown>;
+    const { mode, path, branch, repoPath, owner } = value as Record<
+      string,
+      unknown
+    >;
     if (
       mode === 'worktree' &&
       typeof path === 'string' &&
       typeof branch === 'string'
     )
-      return { path, branch };
+      return {
+        path,
+        branch,
+        ...(typeof repoPath === 'string' ? { repoPath } : {}),
+        ...(owner !== undefined ? { owner } : {}),
+      };
   }
   return undefined;
 }
@@ -219,16 +234,17 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
     return byRow;
   };
 
+  const titleOf = (session: OrchestrationSessionSummary) =>
+    deps.eventStore.conversationTitle([
+      session.conversationId ?? session.threadId,
+      session.threadId,
+    ]) ?? session.displayTitle;
+
   const listRow = (
     viewer: ActivityListViewer,
     { session, at }: ReturnType<typeof activityRows>[number],
     claims: readonly WorkClaimRecord[] | undefined,
   ) => {
-    const title =
-      deps.eventStore.conversationTitle([
-        session.conversationId ?? session.threadId,
-        session.threadId,
-      ]) ?? session.displayTitle;
     const worktree = recordedActivityWorktree(
       deps.orchestrationService.firstStartedMetadataOfThread(session.threadId),
     );
@@ -238,11 +254,13 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
       ...(session.conversationId
         ? { conversationId: session.conversationId }
         : {}),
-      ...sessionActivityIdentity(session, title),
+      ...sessionActivityIdentity(session, titleOf(session)),
       turnRunning: session.hasActiveTurn === true,
       lastActivityAt: at,
       ...(session.cwd ? { workingDirectory: session.cwd } : {}),
-      ...(worktree ? { worktree } : {}),
+      ...(worktree
+        ? { worktree: { path: worktree.path, branch: worktree.branch } }
+        : {}),
       ...(isSelf ? { self: true as const } : {}),
       ...(claims && claims.length > 0
         ? { claims: claims.map(activityClaim) }
@@ -251,6 +269,40 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
   };
 
   return {
+    async projectWorktrees(input: {
+      slug: string;
+      authority: SessionReadAuthority;
+      threadIds: readonly string[];
+      canReadOwner(conversationId: string): boolean;
+    }) {
+      const sessions = await deps.orchestrationService.listSessionReadModel(
+        input.authority,
+        { purpose: 'project-activity', threadIds: input.threadIds },
+      );
+      return activityRows(sessions).flatMap(({ session, at }) => {
+        if (session.projectSlug !== input.slug) return [];
+        const conversationId = session.conversationId ?? session.threadId;
+        if (!input.canReadOwner(conversationId)) return [];
+        const worktree = recordedActivityWorktree(
+          deps.orchestrationService.firstStartedMetadataOfThread(
+            conversationId,
+          ),
+        );
+        if (!worktree || worktree.owner !== undefined) return [];
+        return [
+          {
+            conversationId,
+            title: titleOf(session) ?? 'Untitled chat',
+            path: worktree.path,
+            branch: worktree.branch,
+            repoPath: worktree.repoPath,
+            lastActivityAt: at,
+            turnRunning: session.hasActiveTurn === true,
+          },
+        ];
+      });
+    },
+
     async page(input: {
       authority: SessionReadAuthority;
       viewer: ActivityListViewer;

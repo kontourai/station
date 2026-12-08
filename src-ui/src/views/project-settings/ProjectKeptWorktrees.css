@@ -1,0 +1,16 @@
+.project-kept-worktrees {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-kept-worktrees :is(h3, h4) {
+  margin-block: var(--k-space-3) var(--k-space-2);
+}
+
+.project-kept-worktrees .page-row__status {
+  flex-wrap: wrap;
+}
+
+.project-kept-worktrees__row-actions .page-row__link {
+  min-block-size: 44px;
+}

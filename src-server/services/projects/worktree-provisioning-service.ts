@@ -40,6 +40,7 @@ import {
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
+import { parseWorktreeList } from './worktree-list-porcelain.js';
 
 const logger = createLogger({ name: 'worktree-provisioning' });
 
@@ -666,6 +667,10 @@ function assertContainedPath(
   ) {
     throw new Error(`Invalid worktree ${label}: ${child}`);
   }
+}
+
+function canonicalWorktreeEntry<T extends { path: string }>(entry: T): T {
+  return { ...entry, path: canonicalizePath(entry.path) };
 }
 
 function canonicalizePath(path: string): string {
@@ -1958,10 +1963,11 @@ export class WorktreeProvisioningService {
       'worktree',
       'list',
       '--porcelain',
+      '-z',
     ]);
-    const onBranch = parseWorktreeList(registered.stdout).filter(
-      (entry) => entry.branch === metadata.branch,
-    );
+    const onBranch = parseWorktreeList(registered.stdout)
+      .map(canonicalWorktreeEntry)
+      .filter((entry) => entry.branch === metadata.branch);
     return {
       registered: onBranch.some((entry) => entry.path === expectedPath),
       elsewhere: onBranch.some(
@@ -2042,11 +2048,14 @@ export class WorktreeProvisioningService {
       assertWorktreePathPolicy({ repoRoot, worktreeBaseDir, worktreePath });
       const registered = parseWorktreeList(
         (
-          await this.git.run([...repo, 'worktree', 'list', '--porcelain'], {
-            env,
-          })
+          await this.git.run(
+            [...repo, 'worktree', 'list', '--porcelain', '-z'],
+            {
+              env,
+            },
+          )
         ).stdout,
-      );
+      ).map(canonicalWorktreeEntry);
       const expectedPath = canonicalizePath(worktreePath);
       const own = registered.filter((entry) => entry.branch === branch);
       const checkedOutElsewhere = own.some(
@@ -2291,32 +2300,6 @@ export class WorktreeProvisioningService {
       await repository.dispose();
     }
   }
-}
-
-function parseWorktreeList(
-  output: string,
-): Array<{ path: string; branch?: string; prunable: boolean }> {
-  const entries: Array<{ path: string; branch?: string; prunable: boolean }> =
-    [];
-  for (const block of output.trim().split('\n\n').filter(Boolean)) {
-    const values = new Map(
-      block.split('\n').map((line) => {
-        const [key, ...rest] = line.split(' ');
-        return [key, rest.join(' ')];
-      }),
-    );
-    const path = values.get('worktree');
-    const branch = values.get('branch')?.replace(/^refs\/heads\//, '');
-    // `prunable`: git itself reports the checkout's folder gone. A locked
-    // registration is never reported prunable, even with its folder gone.
-    if (path)
-      entries.push({
-        path: canonicalizePath(path),
-        branch,
-        prunable: values.has('prunable'),
-      });
-  }
-  return entries;
 }
 
 /**

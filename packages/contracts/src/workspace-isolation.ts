@@ -226,6 +226,21 @@ export interface SessionWorktreeFacts {
   createdAt: string;
 }
 
+/** Open chat worktrees, followed by linked checkouts with no Station chat record. */
+export interface ProjectWorktreesRead {
+  kept: Array<{
+    conversationId: string;
+    title: string;
+    path: string;
+    branch: string;
+    lastActivityAt: string;
+    turnRunning: boolean;
+    folderPresent: boolean;
+    discardPending: boolean;
+  }>;
+  unrecorded: Array<{ path: string; branch: string | null }>;
+}
+
 /**
  * What discarding a Session's worktree would lose, read now. It records and
  * removes nothing; a discard is judged again when it is asked for.

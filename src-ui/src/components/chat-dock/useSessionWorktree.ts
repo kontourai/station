@@ -7,25 +7,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
-/**
- * The worktree a chat holds, what became of it, and the one write on it
- * (#5990). `inspecting` also reads from Git what a discard would lose: asked
- * for only while a person is deciding, because it spawns Git.
- */
-export function useSessionWorktree(
-  conversationId: string,
-  { inspecting = false } = {},
-) {
+function useWorktreeRequest(conversationId: string) {
   const scope = useHostRequestAuthorityScope();
-  const queryClient = useQueryClient();
-  const key = [
-    'session-worktree',
-    scope?.apiBase,
-    scope?.authorityKey,
-    conversationId,
-  ];
-  const enabled = !!scope?.isCurrent() && !!conversationId;
-  const facts = useQuery({
+  return {
+    scope,
+    key: [
+      'session-worktree',
+      scope?.apiBase,
+      scope?.authorityKey,
+      conversationId,
+    ],
+    enabled: !!scope?.isCurrent() && !!conversationId,
+  };
+}
+
+export function useSessionWorktreeFacts(conversationId: string) {
+  const { scope, key, enabled } = useWorktreeRequest(conversationId);
+  return useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
       getSessionWorktreeSettlement(scope!.apiBase, conversationId, {
@@ -35,6 +33,14 @@ export function useSessionWorktree(
     enabled,
     retry: false,
   });
+}
+
+export function useSessionWorktree(
+  conversationId: string,
+  inspecting: boolean,
+) {
+  const { scope, key, enabled } = useWorktreeRequest(conversationId);
+  const queryClient = useQueryClient();
   const inspection = useQuery({
     queryKey: [...key, 'inspection'],
     queryFn: ({ signal }) =>
@@ -76,12 +82,18 @@ export function useSessionWorktree(
     },
     // Whatever the answer, the row reads what Station has now. The folder is
     // gone after a discard, so what was read from it is stale too.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: key }),
+        queryClient.invalidateQueries({
+          queryKey: ['project-worktrees', scope?.apiBase, scope?.authorityKey],
+        }),
+      ]);
+    },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['git-status'] }),
   });
   return {
-    facts,
     inspection,
     discard,
     /** A person changed their mind: the next decision is a new request. */

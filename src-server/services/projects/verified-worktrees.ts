@@ -2,7 +2,11 @@ import { lstat, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { execGit } from '../../utils/git-exec.js';
 import { readSmallRegularFile } from './git-directory-confinement.js';
-import { resolveProjectRepositoryForRead } from './git-read-repository.js';
+import {
+  type ProjectRepositoryForRead,
+  resolveProjectRepositoryForRead,
+} from './git-read-repository.js';
+import { parseWorktreeList } from './worktree-list-porcelain.js';
 
 /** Enough for any real set of session worktrees; bounds a hostile one. */
 const WORKTREE_LIST_LIMIT = 256;
@@ -32,39 +36,46 @@ export async function listVerifiedWorktrees(
   projectRoot: string,
   timeoutMs: number,
 ): Promise<readonly string[]> {
-  let common: string;
-  let listing: string;
   try {
     const repository = await resolveProjectRepositoryForRead(
       projectRoot,
       projectRoot,
       { timeoutMs },
     );
-    if (!repository.ok) return [];
-    const opts = {
-      cwd: repository.top,
-      encoding: 'utf-8' as const,
-      timeout: timeoutMs,
-      maxBuffer: 1024 * 1024,
-    };
-    // The common directory the check validated, not one asked for again.
-    common = repository.commonDir;
-    listing = (
-      await execGit(
-        [...repository.repoArgs, 'worktree', 'list', '--porcelain'],
-        opts,
-      )
-    ).stdout;
-    if (!(await repository.unchanged())) return [];
+    return repository.ok
+      ? (await readVerifiedWorktrees(repository, timeoutMs)).map(
+          ({ path }) => path,
+        )
+      : [];
   } catch {
     return [];
   }
-  const verified: string[] = [];
-  for (const line of listing.split('\n')) {
-    if (!line.startsWith('worktree ')) continue;
+}
+
+/** A verified Git registration, with the main checkout marked by Git's order. */
+export async function readVerifiedWorktrees(
+  repository: Extract<ProjectRepositoryForRead, { ok: true }>,
+  timeoutMs: number,
+): Promise<Array<{ path: string; branch: string | null; main: boolean }>> {
+  const { stdout } = await execGit(
+    [...repository.repoArgs, 'worktree', 'list', '--porcelain', '-z'],
+    {
+      cwd: repository.top,
+      encoding: 'utf-8',
+      timeout: timeoutMs,
+      maxBuffer: 1024 * 1024,
+    },
+  );
+  if (!(await repository.unchanged()))
+    throw new Error('Project repository changed while listing worktrees');
+
+  const verified = [];
+  for (const [index, entry] of parseWorktreeList(stdout).entries()) {
     if (verified.length >= WORKTREE_LIST_LIMIT) break;
-    const checkout = await leadsBackTo(line.slice('worktree '.length), common);
-    if (checkout) verified.push(checkout);
+    if (entry.prunable) continue;
+    const path = await leadsBackTo(entry.path, repository.commonDir);
+    if (path)
+      verified.push({ path, branch: entry.branch ?? null, main: index === 0 });
   }
   return verified;
 }

@@ -1740,6 +1740,10 @@ worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
 program, the row says so and you can discard again.
 
+You can also open **Project settings → Chat workspace → Kept worktrees** to
+open a chat or discard its worktree. Checkouts with no Station chat record
+have a Git command you can copy.
+
 A conversation keeps its Project after its worktree is removed. If its Project
 is deleted while other Projects remain, it moves to **No project**. A conversation inside a git submodule
 of a worktree outside the Project folder also lands in **No project**: Station

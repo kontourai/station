@@ -123,6 +123,24 @@ The transcript is never edited. See
 
 ## Worktree output settlement
 
+### Kept Project worktrees
+
+`GET /api/projects/:slug/worktrees` uses Project and Session read authority.
+A paired device needs `orchestration:read`. The response is
+`{success: true, data: {kept, unrecorded}}`.
+
+- `kept` contains `conversationId`, `title`, `branch`, `path`,
+  `lastActivityAt`, `turnRunning`, `folderPresent`, and `discardPending`.
+  It is newest first. Stopped Sessions still appear while their worktrees are
+  kept. Task-owned worktrees and settled worktrees are excluded.
+- `unrecorded` contains `path` and a nullable `branch` for linked checkouts
+  that have no Station chat record. Only the owner of a personal Station
+  receives these rows. The repository's main checkout is excluded.
+
+Use the Session settlement route to inspect or discard a recorded worktree.
+
+### Session worktree settlement
+
 `GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
 `{success:true, data:{settlement, worktree}}`: the one
 [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),

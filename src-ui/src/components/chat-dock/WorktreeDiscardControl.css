@@ -1,0 +1,10 @@
+.worktree-discard__losses {
+  margin: 0;
+  padding-inline-start: var(--k-space-4);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.worktree-discard__actions-trigger {
+  min-block-size: 44px;
+}

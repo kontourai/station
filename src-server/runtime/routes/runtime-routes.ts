@@ -674,6 +674,7 @@ import {
 import { createProjectMemoryRoutes } from '../../routes/projects/project-memory-routes.js';
 import { createProjectS3SourceRoutes } from '../../routes/projects/project-s3-source-routes.js';
 import { createProjectWorkingConfigurationRoutes } from '../../routes/projects/project-working-configuration-routes.js';
+import { createProjectWorktreeRoutes } from '../../routes/projects/project-worktree-routes.js';
 import {
   createProjectCatalogueReader,
   createProjectRoutes,
@@ -1003,6 +1004,7 @@ import type { FileTreeService } from '../../services/projects/file-tree-service.
 import type { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectBindingsStore } from '../../services/projects/project-binding-store.js';
 import { ProjectContributionService } from '../../services/projects/project-contribution-service.js';
+import { createProjectKeptWorktreeReader } from '../../services/projects/project-kept-worktrees.js';
 import { localProjectIdFor } from '../../services/projects/project-local-id.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { ProjectResourceResolver } from '../../services/projects/project-resource-resolver.js';
@@ -3060,6 +3062,7 @@ export function configureRuntimeRoutes(
   for (const path of [
     '/api/orchestration/sessions/:threadId/goal',
     '/api/orchestration/sessions/:threadId/worktree-settlement',
+    '/api/projects/:slug/worktrees',
     '/integrations/:serverId/ui/:toolName/initial-result',
     '/tool-approval/:approvalId',
     '/api/shares',
@@ -12282,6 +12285,40 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );
+  const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
+  if (context.orchestrationEventStore && projectWorktreeSettlements) {
+    context.app.route(
+      '/api/projects',
+      createProjectWorktreeRoutes({
+        project: (slug) => {
+          try {
+            const { id, workingDirectory } =
+              context.storageAdapter.getProject(slug);
+            return {
+              id,
+              slug,
+              workingDirectory:
+                workingDirectory && expandTilde(workingDirectory),
+            };
+          } catch {
+            return undefined;
+          }
+        },
+        authority: conversationReadAuthorityForRequest,
+        current: isRequestPrincipalCurrent,
+        canReadUnrecorded: (request) =>
+          conversationReadAuthorityForRequest(request).mode === 'personal' &&
+          principalHasOwnerAuthority(
+            getRuntimeAuthenticatedRequestPrincipal(request),
+          ),
+        readWorktrees: createProjectKeptWorktreeReader({
+          orchestrationService: context.orchestrationService,
+          eventStore: context.orchestrationEventStore,
+          settlements: projectWorktreeSettlements,
+        }),
+      }),
+    );
+  }
   context.app.get('/api/projects/:slug/conversations', () => {
     // The legacy file-memory inventory has no authoritative Project binding.
     // Project admission alone cannot make those records safe to return.

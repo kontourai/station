@@ -235,8 +235,15 @@ A discard whose removal failed leaves its pending record; the row shows it as
 unfinished and a second discard completes or replaces it. The worktree belongs to the conversation's first
 Session; a later Session's exit leaves it alone, and any Session of the
 conversation names it for settlement. After a discard the conversation cannot
-continue (`continuation_workspace_worktree_gone`). Nothing lists a Project's
-kept worktrees yet. An ephemeral start
+continue (`continuation_workspace_worktree_gone`).
+
+Project settings lists kept worktrees under **Chat workspace**. The list
+reads activity from the chat's current Session and worktree ownership from
+its first Session. It uses one Git worktree listing per repository. The
+Station owner can also see linked checkouts with no Station chat record.
+Their rows offer a copyable Git command and have no discard action.
+
+An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup
 policy. A delegation and a Task state their own policy where they provision.
 

@@ -912,3 +912,56 @@ test.describe('Project forms', () => {
     await expect(page).toHaveURL(/\/projects\/tmp$/);
   });
 });
+
+test('kept worktree actions fit the phone viewport and reach the touch target floor', async ({
+  page,
+}) => {
+  await seedProjectFormRoutes(page);
+  await page.route('**/api/projects/demo/worktrees', async (route) => {
+    await route.fulfill(
+      json({
+        success: true,
+        data: {
+          kept: [
+            {
+              conversationId: 'worktree-chat',
+              title: 'Review the release',
+              path: '/repo/chat',
+              branch: 'chat/' + 'long-branch-'.repeat(10),
+              lastActivityAt: '2026-07-20T00:00:00.000Z',
+              turnRunning: true,
+              folderPresent: true,
+              discardPending: false,
+            },
+          ],
+          unrecorded: [
+            {
+              path: LONG_WORKING_DIRECTORIES['one unbroken segment'],
+              branch: 'manual',
+            },
+          ],
+        },
+      }),
+    );
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects/demo/edit?section=thread-execution');
+  const list = page.getByRole('region', { name: 'Kept worktrees 1' });
+  await expect(list).toBeVisible();
+  for (const name of [
+    'Review the release',
+    'Discard worktree',
+    'Copy command',
+  ]) {
+    const action = list.getByRole('button', { name, exact: true });
+    await expect(action).toBeVisible();
+    const box = await action.boundingBox();
+    expect(box?.height, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(box?.width, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  }
+  expect(
+    await list.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+});

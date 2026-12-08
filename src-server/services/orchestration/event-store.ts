@@ -8711,6 +8711,25 @@ export class EventStore {
     return rows.map((row) => row.thread_id);
   }
 
+  /** Exclude recorded checkouts even if their chat is outside the reader's scope. */
+  listRecordedWorktreePaths(): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT
+          json_extract(payload, '$.metadata.worktree.path') AS worktree,
+          json_extract(payload, '$.metadata.workspaceIsolation.path') AS isolation
+        FROM orchestration_events
+        WHERE method IN ('session.started', 'session.configured')
+          AND json_valid(payload)
+          AND (json_extract(payload, '$.metadata.worktree.mode') = 'worktree'
+            OR json_extract(payload, '$.metadata.workspaceIsolation.mode') = 'worktree')`,
+      )
+      .all() as Array<{ worktree: unknown; isolation: unknown }>;
+    return rows.flatMap(({ worktree, isolation }) =>
+      [worktree, isolation].filter((path) => typeof path === 'string'),
+    );
+  }
+
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
   *iterateOwnedActiveWorkCandidates(
     ownerId: string,

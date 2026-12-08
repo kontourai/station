@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -29,10 +30,12 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestration/worktree-output-settlement.js';
+import { createProjectWorktreeRoutes } from '../../../routes/projects/project-worktree-routes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { runAsStationServer } from '../../../security/station-server-scope.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
+import { createProjectKeptWorktreeReader } from '../../../services/projects/project-kept-worktrees.js';
 import { executeExecutionTargetMessage } from '../../../tools/station-control-delegation.js';
 import { StationRuntime } from '../station-runtime.js';
 
@@ -215,6 +218,24 @@ describe('Project worktrees through the chat route', () => {
         current: () => true,
       }),
     );
+    app.route(
+      '/api/projects',
+      createProjectWorktreeRoutes({
+        project: (slug) =>
+          slug === 'example'
+            ? { id: 'project-example', slug, workingDirectory: project.repo }
+            : undefined,
+        current: () => true,
+        authority: () =>
+          sessionReadAuthorityFromRequest(owner, undefined, undefined),
+        canReadUnrecorded: () => true,
+        readWorktrees: createProjectKeptWorktreeReader({
+          orchestrationService: service,
+          eventStore: store!,
+          settlements: runtime['worktreeOutputSettlements']!,
+        }),
+      }),
+    );
     const settlement = (sessionId: string, body?: object) =>
       app.request(
         `/api/orchestration/sessions/${sessionId}/worktree-settlement${body ? '' : '?inspect=1'}`,
@@ -254,7 +275,7 @@ describe('Project worktrees through the chat route', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-    return { runtime, service, adapter, store, send, command, settlement };
+    return { runtime, service, adapter, store, send, command, settlement, app };
   }
 
   async function sendAndFinish(
@@ -374,6 +395,72 @@ describe('Project worktrees through the chat route', () => {
     expect(station.adapter.starts).toHaveLength(2);
     expect(station.adapter.starts[1]?.cwd).toBe(cwd);
     expect(existsSync(join(cwd, 'notes.txt'))).toBe(true);
+  });
+
+  test('lists kept chat worktrees across Stop and discard and shows only linked, unrecorded checkouts', async () => {
+    const project = projectFixture();
+    const station = chatStation(project);
+    const first = await sendAndFinish(station, 'first-chat', 'first', 1);
+    await sendAndFinish(station, 'second-chat', 'second', 2);
+    const [firstStart, secondStart] = station.adapter.starts;
+    const firstPath = firstStart!.cwd!;
+    const secondPath = secondStart!.cwd!;
+    const firstBranch = git(firstPath, 'branch', '--show-current');
+    const secondBranch = git(secondPath, 'branch', '--show-current');
+    const manualPath = join(project.repo, '..', 'manual worktree');
+    git(project.repo, 'worktree', 'add', '-b', 'manual', manualPath);
+    const list = async () => {
+      const response = await station.app.request(
+        '/api/projects/example/worktrees',
+      );
+      expect(response.status, await response.clone().text()).toBe(200);
+      return (await response.json()).data;
+    };
+    const firstRow = expect.objectContaining({
+      conversationId: 'first-chat',
+      path: firstPath,
+      branch: firstBranch,
+      title: expect.any(String),
+      lastActivityAt: expect.any(String),
+      turnRunning: false,
+      folderPresent: true,
+      discardPending: false,
+    });
+    const secondRow = expect.objectContaining({
+      conversationId: 'second-chat',
+      path: secondPath,
+      branch: secondBranch,
+      folderPresent: true,
+    });
+    expect(await list()).toEqual({
+      kept: [secondRow, firstRow],
+      unrecorded: [{ path: manualPath, branch: 'manual' }],
+    });
+
+    const stopped = await station.command({
+      type: 'stopSession',
+      threadId: first,
+    });
+    expect(stopped.status, await stopped.clone().text()).toBe(200);
+    expect((await list()).kept).toEqual(
+      expect.arrayContaining([firstRow, secondRow]),
+    );
+
+    const discarded = await station.settlement(first, {
+      requestKey: 'project-list-discard',
+      outcome: 'discarded',
+      expectedHead: git(firstPath, 'rev-parse', 'HEAD'),
+    });
+    expect(discarded.status, await discarded.clone().text()).toBe(201);
+    expect((await list()).kept).toEqual([secondRow]);
+
+    rmSync(secondPath, { recursive: true });
+    expect((await list()).kept).toEqual([
+      expect.objectContaining({
+        conversationId: 'second-chat',
+        folderPresent: false,
+      }),
+    ]);
   });
 
   // #5990: the worktree belongs to the chat's first Session. A person names
