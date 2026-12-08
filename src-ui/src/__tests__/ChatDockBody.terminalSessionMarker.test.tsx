@@ -1129,8 +1129,9 @@ describe('ChatDockBody marker actions follow callerAccess', () => {
       expect(
         await actionsFor(WORKSPACE, caller, /This chat can’t continue/),
       ).toEqual(expected);
-      // Its hint is "New chat.": shown only to a caller allowed one.
-      expect(Boolean(screen.queryByText('Start a new chat.'))).toBe(
+      // LazyMarkdown's loadingProjection can render the hint and the rest
+      // of the message in one text node.
+      expect(Boolean(screen.queryByText(/Start a new chat\./))).toBe(
         expected.length > 0,
       );
     },
