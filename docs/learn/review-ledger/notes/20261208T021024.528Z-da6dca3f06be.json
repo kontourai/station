@@ -1,0 +1,7 @@
+{
+  "revision": "d605526b7b441c57fb3f38d7515a3bd25eebca82",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Replaced the #5961 claim that Kiro has no completed status with the observed started/completed shape (kiro-cli 3.8.2 probe on #5963): progress line while started, durable kiro-acp marker on completed, summary never shown, clear stays ephemeral, v3 sends neither.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}
