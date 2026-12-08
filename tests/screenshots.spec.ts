@@ -11,7 +11,9 @@ import {
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-workspace';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
@@ -878,6 +880,7 @@ function fulfillScheduleJobsEmptyFixture(route: Route): Promise<void> {
    reinstating the cross-screen route leak this fixes (#573). */
 async function seedScheduleScreenshotApi(
   page: Page,
+  fulfillJobs = fulfillScheduleJobsEmptyFixture,
 ): Promise<() => Promise<void>> {
   const cleanups = [
     await withRoute(
@@ -893,7 +896,7 @@ async function seedScheduleScreenshotApi(
     ),
     await withRoute(page, '**/scheduler/status', fulfillScheduleStatusFixture),
     await withRoute(page, '**/scheduler/stats', fulfillScheduleStatsFixture),
-    await withRoute(page, '**/scheduler/jobs', fulfillScheduleJobsEmptyFixture),
+    await withRoute(page, '**/scheduler/jobs', fulfillJobs),
   ];
   return async () => {
     for (const cleanup of cleanups.reverse()) await cleanup();
@@ -7373,6 +7376,43 @@ const SCREENS: Screen[] = [
         cleanup = await seedScheduleScreenshotApi(page);
       },
       afterGoto: () => cleanup(),
+    } satisfies Screen;
+  })(),
+  (() => {
+    const { schedule } = createSampleWorkspaceSeed().firstRun;
+    const job = {
+      name: schedule.id,
+      displayName: `${schedule.title} (${schedule.sampleLabel.toLowerCase()})`,
+      provider: 'built-in',
+      prompt: schedule.description,
+      schedule: schedule.schedule,
+      enabled: schedule.enabled,
+      isSample: schedule.isSample,
+      sampleLabel: schedule.sampleLabel,
+    } satisfies SchedulerJob &
+      Pick<typeof schedule, 'isSample' | 'sampleLabel'>;
+    let cleanup: () => Promise<void>;
+    return {
+      name: 'sample-workspace-automation',
+      title: 'Sample workspace — Automation',
+      path: '/automations',
+      viewport: DESKTOP,
+      beforeGoto: async (page) => {
+        cleanup = await seedScheduleScreenshotApi(page, (route) =>
+          route.fulfill({ json: { success: true, data: [job] } }),
+        );
+      },
+      afterGoto: async (page) => {
+        try {
+          const row = page.getByTestId(`job-row-${job.name}`);
+          await expect(
+            row.getByRole('link', { name: job.displayName }),
+          ).toBeVisible();
+          await expect(row.getByText('Paused', { exact: true })).toBeVisible();
+        } finally {
+          await cleanup();
+        }
+      },
     } satisfies Screen;
   })(),
   {
