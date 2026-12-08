@@ -6895,6 +6895,16 @@ export function createOrchestrationRoutes(
     }
     const diffTurn = c.req.query('diff');
     if (diffTurn !== undefined) {
+      const identity = mutationIdentity(c);
+      const canReadDiff = () =>
+        deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+        orchestrationService.canUserMutateSession(
+          threadId,
+          identity.userId,
+          identity.tenant,
+        );
+      if (!canReadDiff())
+        return c.json({ success: false, error: 'Session not found' }, 404);
       if (!deps.readTurnCheckpointDiff)
         return c.json(
           { success: false, error: 'Turn diff is unavailable' },
@@ -6908,6 +6918,7 @@ export function createOrchestrationRoutes(
           turnId: diffTurn,
         });
         if (
+          !canReadDiff() ||
           !orchestrationService.canUserReadSession(
             threadId,
             readAuthorityFor(c),

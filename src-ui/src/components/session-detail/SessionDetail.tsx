@@ -25,6 +25,7 @@ import { elidedHistoryNoticeText } from '../../utils/elidedHistory';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonBlock } from '../state';
 import { AttachedSessionDetail } from './AttachedSessionDetail';
@@ -409,6 +410,7 @@ function WorkspaceCollisionNotice({
   threadId: string;
   scope: ApiRequestScope;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const previews = useFeaturePreviewsQuery(apiBase, undefined, scope);
   const enabled =
     previews.data?.some(
@@ -449,17 +451,22 @@ function WorkspaceCollisionNotice({
   ].sort();
   if (!overlappingPaths.length) return null;
   return (
-    <details>
-      <summary>
+    <div>
+      <DisclosureToggle
+        expanded={expanded}
+        onToggle={() => setExpanded((open) => !open)}
+      >
         <StatusChip tone="caution">Overlapping file changes</StatusChip>
-      </summary>
-      <ul>
-        {overlappingPaths.map((path) => (
-          <li key={path}>
-            <code>{path}</code>
-          </li>
-        ))}
-      </ul>
-    </details>
+      </DisclosureToggle>
+      {expanded && (
+        <ul>
+          {overlappingPaths.map((path) => (
+            <li key={path}>
+              <code>{path}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

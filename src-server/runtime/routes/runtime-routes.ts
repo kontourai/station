@@ -13692,13 +13692,8 @@ export function configureRuntimeRoutes(
       },
       {
         enabled: () => context.providerFailoverEnabled?.() === true,
-        connectionIds: () =>
-          new Set(
-            context.providerService
-              .listProviderConnections()
-              .filter((connection) => connection.capabilities.includes('llm'))
-              .map((connection) => connection.id),
-          ),
+        listConnections: () =>
+          context.providerService.listProviderConnections(),
       },
     ),
   );

@@ -38,6 +38,7 @@ import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { readProjectOverrides } from '@kontourai/station-contracts/project-settings-overrides';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { routeWrittenKeyRefusal } from '@kontourai/station-contracts/settings-registry';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import { mergeAppConfigUpdate } from '../../domain/config-loader-app.js';
@@ -391,7 +392,10 @@ export function createConfigRoutes(
   readDelegationGrants?: (request: Request) => readonly unknown[] | undefined,
   modelFailover?: {
     enabled: () => boolean;
-    connectionIds: () => ReadonlySet<string>;
+    listConnections: () => readonly Pick<
+      ProviderConnectionConfig,
+      'id' | 'capabilities'
+    >[];
   },
 ) {
   const app = new Hono();
@@ -1271,7 +1275,12 @@ export function createConfigRoutes(
                 modelConnectionFallbacks: fallbacks,
               });
               if (problem) throw new Error(problem);
-              const ids = modelFailover.connectionIds();
+              const ids = new Set(
+                modelFailover
+                  .listConnections()
+                  .filter(({ capabilities }) => capabilities.includes('llm'))
+                  .map(({ id }) => id),
+              );
               if (
                 Object.entries(fallbacks ?? {}).some(
                   ([primary, alternatives]) =>
