@@ -31,6 +31,7 @@ import {
   renderGithubOutputs,
 } from '../classify-ci-change.mjs';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
+import { toPosixPath } from '../lib/posix-path.mjs';
 import { runWorkflowShell } from './fixtures/workflow-shell.js';
 
 function withFixtureCleanup(root: string, run: () => void): void {
@@ -933,7 +934,10 @@ describe('iOS builds native inputs before landing and the rest of the UI after',
   // the imports of every non-test src-ui source, following workspace
   // packages (all of their non-test sources) and relative paths that leave
   // src-ui, transitively.
-  test('every root the UI bundle can import builds after landing at least', () => {
+  // This filesystem walk has taken over 10 minutes on a busy Windows host.
+  test('every root the UI bundle can import builds after landing at least', {
+    timeout: 900_000,
+  }, () => {
     const { files, packageDirs, unresolved, aliasTargets } =
       uiBundleImportClosure();
     // The aliases come from evaluating vite.config.ts; prove they were read.
@@ -1228,7 +1232,8 @@ function iosJobExecutionClosure() {
         }
       ).scripts?.[match[2]];
       if (!script) throw new Error(`npm script ${match[2]} missing in ${dir}`);
-      if (dir !== repoRoot) packageDirs.add(relative(repoRoot, dir));
+      if (dir !== repoRoot)
+        packageDirs.add(toPosixPath(relative(repoRoot, dir)));
       expand(script, dir);
     }
     for (const match of command.matchAll(/\bnode (\S+\.(?:mjs|js|ts))\b/g))
