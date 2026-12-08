@@ -210,9 +210,7 @@ describe('Allowed addresses', () => {
     render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.query.refetch).toHaveBeenCalled();
-    expect(
-      screen.getByText("Couldn't load allowed addresses"),
-    ).toBeTruthy();
+    expect(screen.getByText("Couldn't load allowed addresses")).toBeTruthy();
   });
 
   describe('Opus’s 2.5 fixes', () => {
@@ -346,9 +344,7 @@ describe('Allowed addresses', () => {
       state.query.isError = true;
       state.query.error = new TypeError('Failed to fetch');
       render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
-      expect(
-        screen.getByText("Couldn't load allowed addresses"),
-      ).toBeTruthy();
+      expect(screen.getByText("Couldn't load allowed addresses")).toBeTruthy();
       expect(screen.queryByText(/Manage device access/)).toBeNull();
       expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     });
