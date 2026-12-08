@@ -21,6 +21,7 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
+import { ContextCacheInspector } from './ContextCacheInspector';
 import { ContextCompactionControl } from './ContextCompactionControl';
 import {
   type EngineMcpReconnect,
@@ -40,6 +41,7 @@ import {
 interface ConversationStatsModalProps {
   context?: { apiBase: string; conversationId: string };
   stats: ConversationStatsSnapshot | null;
+  showContextCache?: boolean;
   isVisible: boolean;
   isLoading: boolean;
   /**
@@ -182,6 +184,7 @@ function TokenRows({
 export function ConversationStatsModal({
   context,
   stats,
+  showContextCache,
   isVisible,
   isLoading,
   error,
@@ -655,7 +658,10 @@ export function ConversationStatsModal({
         <div>No stats available</div>
       )}
       {context && (!target?.station || target.station.routeKind === 'host') && (
-        <ContextCompactionControl {...context} />
+        <>
+          {showContextCache && <ContextCacheInspector {...context} />}
+          <ContextCompactionControl {...context} />
+        </>
       )}
     </ResponsiveDialogSurface>
   );
