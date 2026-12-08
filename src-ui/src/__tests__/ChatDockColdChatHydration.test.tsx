@@ -37,7 +37,6 @@ import {
 } from '../components/chat-dock/ChatDock';
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
 import { DockShell } from '../components/chat-dock/DockShell';
-import { withoutDialogStamps } from '../components/dialog-history';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
   NavigationProvider,
@@ -48,6 +47,10 @@ import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { ChatSession } from '../types';
 import { RegionPaneHost } from '../workspace-panes/RegionPaneHost';
 import { subscribeRequiredSlotFailures } from '../workspace-panes/requiredSlotRecovery';
+import {
+  entryState,
+  reportHistoryPositions,
+} from './fixtures/history-traversals';
 
 const renderFault = vi.hoisted(() => ({ enabled: false }));
 /** The conversation the dock showed before a deep link asked for another. */
@@ -553,27 +556,31 @@ test('starting a draft from Chats keeps the new reader at its own URL', async ()
 });
 
 test('phone Chats Back returns to the existing list entry and Forward reopens its chat', async () => {
-  mountExistingRouteChat({ mobile: true });
-  const back = await screen.findByRole('button', { name: 'Back to Chats' });
-  const selectedIndex = navigationStore.getHistoryIndex();
-  expect(navigationStore.adjacentLocation(-1)?.pathname).toBe('/chats');
-  fireEvent.click(back);
-  await waitFor(() => {
-    expect(navigationStore.getSnapshot().pathname).toBe('/chats');
-    expect(navigationStore.getHistoryIndex()).toBe(selectedIndex - 1);
-  });
-  const listState = withoutDialogStamps(window.history.state);
-  act(() => window.history.forward());
-  await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toBe(
-      '/chats/conversation-original',
-    ),
-  );
-  act(() => window.history.back());
-  await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toBe('/chats'),
-  );
-  expect(withoutDialogStamps(window.history.state)).toEqual(listState);
+  const history = reportHistoryPositions();
+  try {
+    mountExistingRouteChat({ mobile: true });
+    const back = await screen.findByRole('button', { name: 'Back to Chats' });
+    const chatPosition = history.position();
+    fireEvent.click(back);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/chats');
+      expect(history.position()).toBe(chatPosition - 1);
+    });
+    const listState = entryState(window.history.state);
+    act(() => window.history.forward());
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/chats/conversation-original');
+      expect(history.position()).toBe(chatPosition);
+    });
+    act(() => window.history.back());
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/chats');
+      expect(history.position()).toBe(chatPosition - 1);
+    });
+    expect(entryState(window.history.state)).toEqual(listState);
+  } finally {
+    history.stop();
+  }
 });
 
 test('the Chats inspector opens Changes and clears the prior chip on a failed route lookup', async () => {
