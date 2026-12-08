@@ -387,7 +387,7 @@ function SessionDetailContent({
           {historyNotices}
           {session.hasActiveTurn &&
             session.projectSlug &&
-            authority?.isCurrent() && (
+            authority?.isCurrent?.() && (
               <WorkspaceCollisionNotice
                 apiBase={apiBase}
                 threadId={session.threadId}
