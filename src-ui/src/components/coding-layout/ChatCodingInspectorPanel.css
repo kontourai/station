@@ -9,6 +9,7 @@
 }
 
 .chat-inspector--overlay {
+  flex: none;
   border-inline-start: 0;
 }
 
