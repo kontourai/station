@@ -542,7 +542,14 @@ function AutomationProposalCard({
         <dt>Watches</dt>
         <dd>{description.watches}</dd>
         <dt>Opens</dt>
-        <dd>{description.opens}</dd>
+        <dd>
+          {description.opens}
+          {description.opensSteps ? (
+            // #5869: Station's sentence about the steps and the wait shows
+            // only while the steps preview is on, as the step list does.
+            <WhenAutomationSteps> {description.opensSteps}</WhenAutomationSteps>
+          ) : null}
+        </dd>
         <dt>Wakes</dt>
         <dd>{description.wakes}</dd>
         <dt>Authority</dt>

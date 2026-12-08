@@ -24,6 +24,7 @@ import {
   automationIntentMessage,
   automationMandate,
   automationRevocationMessage,
+  automationRunIsStepped,
   automationStepChoice,
   automationStepMessage,
   automationSteps,
@@ -374,7 +375,7 @@ class AutomationActionsRuntime implements AutomationActions {
               // current one, on an engine that may run a rule in steps.
               const refusal = this.stepTurnRefusal(intent);
               if (refusal) return { allowed: false, reason: refusal };
-              stepped = automationSteps(intent) !== undefined;
+              stepped = automationRunIsStepped(intent);
             } catch {
               return {
                 allowed: false,
@@ -541,7 +542,7 @@ class AutomationActionsRuntime implements AutomationActions {
     // #5869: a stepped run in flight stops when its preview is turned off.
     // One not yet started is held instead (see `tick`), as the actions
     // preview holds a pending intent.
-    const stepped = automationSteps(intent) !== undefined;
+    const stepped = automationRunIsStepped(intent);
     if (stepped && intent.state !== 'pending' && !this.stepsEnabled())
       return { kind: 'revoked', cause: 'steps-preview-disabled' };
     const listed = this.listProjects();
@@ -688,7 +689,7 @@ class AutomationActionsRuntime implements AutomationActions {
   private sessionPin(intent: AutomationActionIntent): {
     expectedInboxSessionId?: string;
   } {
-    return automationSteps(intent) && intent.sessionId
+    return automationRunIsStepped(intent) && intent.sessionId
       ? { expectedInboxSessionId: intent.sessionId }
       : {};
   }
@@ -889,7 +890,7 @@ class AutomationActionsRuntime implements AutomationActions {
         this.options.ledger().episode(intent.episodeKey) !== undefined &&
         // #5869: a stepped run's entry carries the run's own Session and
         // is placed only while that is the conversation's current one.
-        (!automationSteps(intent) ||
+        (!automationRunIsStepped(intent) ||
           (input.payload.expectedInboxSessionId === intent.sessionId &&
             this.sessionCurrent(intent) &&
             automationStepsIntact(intent)))
@@ -923,7 +924,7 @@ class AutomationActionsRuntime implements AutomationActions {
     const intent = this.options.ledger().readIntent(intentId);
     if (!nativeIntent(intent) || intent.sessionId !== input.threadId)
       throw new Error('Automation execution binding changed.');
-    const stepped = automationSteps(intent) !== undefined;
+    const stepped = automationRunIsStepped(intent);
     if (stepped && !this.sessionCurrent(intent)) {
       this.failStep(
         intent,
@@ -1039,7 +1040,7 @@ class AutomationActionsRuntime implements AutomationActions {
         // #5869: with the steps preview off a stored stepped rule loads but
         // does not start; its intent is held, as the actions preview holds
         // one, and is not refused.
-        if (automationSteps(intent) && !this.stepsEnabled()) continue;
+        if (automationRunIsStepped(intent) && !this.stepsEnabled()) continue;
         const authority = this.authority(intent);
         if (authority.kind !== 'current') {
           const projectMissing =
@@ -1307,7 +1308,7 @@ class AutomationActionsRuntime implements AutomationActions {
     | { kind: 'deferred' }
   > {
     const stated = intent.action.approvalMode;
-    if (automationSteps(intent)) {
+    if (automationRunIsStepped(intent)) {
       // #5869: a rule in steps starts only on an engine whose adapter
       // declares a ground for it, resolved now, on this Station.
       if (stated !== undefined)
@@ -1505,7 +1506,7 @@ class AutomationActionsRuntime implements AutomationActions {
           current.episode?.recurringTaskId === configuredTaskId &&
           // #5869: a stepped action starts only while its preview is on,
           // checked again here and at the provider-start boundary.
-          (!automationSteps(candidate) || this.stepsEnabled())
+          (!automationRunIsStepped(candidate) || this.stepsEnabled())
         );
       };
       if (!bindingCurrent(intent)) {
@@ -1836,7 +1837,7 @@ class AutomationActionsRuntime implements AutomationActions {
       // current Session is no longer the run's.
       if (
         entry.state === 'refused' &&
-        automationSteps(intent) &&
+        automationRunIsStepped(intent) &&
         (intent.state === 'queued' || intent.state === 'running') &&
         (entry.reasonCode === 'conversation_binding_changed' ||
           !this.sessionCurrent(intent))
@@ -1864,7 +1865,7 @@ class AutomationActionsRuntime implements AutomationActions {
     // indeterminate and the step is never sent again.
     if (
       entry?.state === 'unconfirmed' &&
-      automationSteps(intent) &&
+      automationRunIsStepped(intent) &&
       (intent.state === 'queued' || intent.state === 'running')
     ) {
       ledger.updateIntent(
@@ -1971,7 +1972,7 @@ class AutomationActionsRuntime implements AutomationActions {
       if (
         terminal.method === 'runtime.error' &&
         terminal.code === STEP_ENGINE_UNSUPPORTED_CODE &&
-        automationSteps(intent)
+        automationRunIsStepped(intent)
       ) {
         this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
         return;
@@ -2206,7 +2207,9 @@ class AutomationActionsRuntime implements AutomationActions {
     const intent = intentId
       ? this.options.existingLedger()?.readIntent(intentId)
       : undefined;
-    return nativeIntent(intent) && automationSteps(intent) ? intent : undefined;
+    return nativeIntent(intent) && automationRunIsStepped(intent)
+      ? intent
+      : undefined;
   }
 
   /**
@@ -2227,6 +2230,14 @@ class AutomationActionsRuntime implements AutomationActions {
       );
     }
     if (!intent) return undefined;
+    // The same rule final admission applies: a stepped run whose stored
+    // steps are not its rule's, a missing list included, is answered by
+    // nothing. Saying "not a stepped run" here would hand its turn to the
+    // adapter's own default client.
+    if (!automationStepsIntact(intent))
+      throw new SteppedEngineRefusedError(
+        'the steps stored with its run are not the steps its rule states',
+      );
     if (!intent.stepEngine)
       throw new SteppedEngineRefusedError(
         'its run recorded no engine to answer from',
@@ -2246,7 +2257,9 @@ class AutomationActionsRuntime implements AutomationActions {
    * be sent.
    */
   private stepTurnRefusal(intent: AutomationActionIntent): string | undefined {
-    if (!automationSteps(intent) || !intent.sessionId) return undefined;
+    // Stepped status is decided before the mandate is trusted: the engine
+    // record or the rule's own steps say so even when the mandate does not.
+    if (!automationRunIsStepped(intent) || !intent.sessionId) return undefined;
     if (!automationStepsIntact(intent)) {
       this.failStep(intent, STEP_MANDATE_REASON, STEP_MANDATE_MESSAGE);
       return `${STEP_MANDATE_MESSAGE} Nothing was sent.`;
@@ -2322,7 +2335,7 @@ class AutomationActionsRuntime implements AutomationActions {
     const intent = ledger.readIntent(intentId);
     if (
       !nativeIntent(intent) ||
-      !automationSteps(intent) ||
+      !automationRunIsStepped(intent) ||
       intent.state !== 'indeterminate' ||
       intent.slotReleasedAt ||
       Date.now() - intent.updatedAt < INDETERMINATE_QUIET_MS ||
@@ -2673,7 +2686,18 @@ class AutomationActionsRuntime implements AutomationActions {
       return;
     }
     if (!this.options.inbox()) return;
-    const resumed = ledger.resumeStep(intent.intentId, Date.now());
+    // The checks above took time. The ledger rechecks this wait and its
+    // ceiling in the transaction that would queue the step.
+    const resumed = ledger.resumeStep(intent.intentId, Date.now(), wait.id);
+    if (resumed.kind === 'expired') {
+      await this.endWaiting(intent, {
+        state: 'failed',
+        reason: STEP_WAIT_CEILING_REASON,
+        message: STEP_WAIT_HELD_MESSAGE,
+        blocked: true,
+      });
+      return;
+    }
     if (resumed.kind !== 'resumed') return;
     this.waiting.delete(intent.intentId);
     this.arm(resumed.intent);

@@ -167,7 +167,7 @@ export function registerAutomationProposalTools(
           .max(AUTOMATION_EXECUTION_LIMITS.maxSteps)
           .optional()
           .describe(
-            'Optional ordered steps (needs the Automation steps preview on this Station). Every step but the last needs ask: the Task stops there and a person chooses; only a continue choice starts the next step. The last step has no ask. budget.maxTurns must be at least the number of steps.',
+            'Optional ordered steps. Only with the Automation steps preview on at this Station: while it is off, a proposal that names steps is refused. Every step but the last needs ask: the Task stops there and a person chooses; only a continue choice starts the next step. The last step has no ask. budget.maxTurns must be at least the number of steps.',
           ),
       }),
       rateLimit: z.object({

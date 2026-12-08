@@ -1736,11 +1736,36 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     ).toEqual(STEPS);
     // Station's sentence says how many steps and that only an answer
     // continues; nothing the agent wrote is inside it.
-    expect(proposed.body.data.description.opens).toContain(
+    expect(proposed.body.data.description.opensSteps).toContain(
       'The Task runs in 2 steps',
     );
-    expect(proposed.body.data.description.opens).toContain(
+    expect(proposed.body.data.description.opensSteps).toContain(
       'Only your answer starts the next step.',
+    );
+    // That sentence is apart from what the rule opens, which reads exactly
+    // as the same rule without steps: a card can leave the first out.
+    const plain = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule({ sourceId, name: 'The same rule without steps' }),
+    );
+    expect(plain.status, JSON.stringify(plain.body)).toBe(200);
+    expect(plain.body.data.description.opensSteps).toBeUndefined();
+    expect(proposed.body.data.description.opens).toBe(
+      plain.body.data.description.opens,
+    );
+    expect(proposed.body.data.description.opens).not.toMatch(/step|wait/i);
+    // A rule in steps has no approval mode and nothing to act with.
+    expect(proposed.body.data.description.authority).toMatch(
+      /^Answers in text and cannot use tools: it has no approval mode/,
+    );
+    expect(proposed.body.data.description.authority).not.toMatch(
+      /before acting/,
+    );
+    expect(plain.body.data.description.authority).toMatch(
+      /^Asks before acting \(approval mode ask\)/,
     );
     expect(JSON.stringify(proposed.body.data.description)).not.toContain(
       'Open a pull request with the fix?',

@@ -207,6 +207,38 @@ describe('AutomationLedger step transitions', () => {
     },
   );
 
+  test('a resume rechecks, in its own transaction, the wait it was asked about and that wait’s seven days: a replaced or expired wait queues nothing', () => {
+    const first = waiting('expiring');
+    expect(
+      ledger.answerStep(
+        first.intentId,
+        { waitId: first.wait!.id, choiceId: 'yes', principalId: 'operator-1' },
+        tick(),
+      ).kind,
+    ).toBe('answered');
+    const answered = ledger.readIntent(first.intentId)!;
+    // Asked about another wait than the open one.
+    expect(ledger.resumeStep(first.intentId, tick(), 'another-wait')).toEqual({
+      kind: 'stale',
+    });
+    // The answer was in time; the resume is not.
+    const expiry =
+      Date.parse(first.wait!.openedAt) +
+      AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs;
+    expect(ledger.resumeStep(first.intentId, expiry, first.wait!.id)).toEqual({
+      kind: 'expired',
+    });
+    expect(ledger.resumeStep(first.intentId, expiry)).toEqual({
+      kind: 'expired',
+    });
+    // Nothing was queued or changed: the run still waits, answered.
+    expect(ledger.readIntent(first.intentId)).toEqual(answered);
+    // One millisecond earlier it is resumed.
+    expect(
+      ledger.resumeStep(first.intentId, expiry - 1, first.wait!.id).kind,
+    ).toBe('resumed');
+  });
+
   test('unanswered waits never crowd pending work out of the scan', () => {
     for (let index = 0; index < 205; index += 1) waiting(`w${index}`);
     // A new action without steps, retained after all of them.

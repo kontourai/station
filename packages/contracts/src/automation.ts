@@ -1157,6 +1157,13 @@ export type AutomationProposalDescription = Readonly<{
   title: string;
   watches: string;
   opens: string;
+  /**
+   * #5869: for a rule in steps, Station's sentence about the steps and the
+   * wait, kept apart from `opens` so a surface shows it only while the
+   * `automation-steps` preview is on. `opens` alone is what the same rule
+   * without steps would say.
+   */
+  opensSteps?: string;
   wakes: string;
   authority: string;
   startsAs: string;

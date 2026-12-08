@@ -449,8 +449,16 @@ export type ResumeStepOutcome =
       kind: 'busy';
       reason: 'concurrency-limit' | 'rule-active-limit';
     }>
-  /** Not waiting with a recorded `continue`: nothing was changed. */
-  | Readonly<{ kind: 'stale' }>;
+  /**
+   * Not waiting with a recorded `continue`, or waiting at another wait than
+   * the one named: nothing was changed.
+   */
+  | Readonly<{ kind: 'stale' }>
+  /**
+   * The wait passed its ceiling before this resume: nothing was changed,
+   * and the caller ends the run as an expired wait.
+   */
+  | Readonly<{ kind: 'expired' }>;
 
 type TaskObservation = {
   closedEpisodeId?: string | null;
@@ -606,9 +614,11 @@ export interface AutomationLedger {
    * #5869: moves a waiting run with a recorded `continue` to its next step
    * (`queued`), under the global and per-rule concurrency limits a start
    * takes. The wall deadline moves later by the time waited, so waiting is
-   * not working time.
+   * not working time. Inside the same transaction it rechecks the wait it
+   * is asked about (`waitId`, when given) and that wait's ceiling: an
+   * answer given in time does not let a later resume queue a turn.
    */
-  resumeStep(intentId: string, now: number): ResumeStepOutcome;
+  resumeStep(intentId: string, now: number, waitId?: string): ResumeStepOutcome;
   /**
    * #5869: ends a waiting run (a `stop` choice, the wait ceiling, a
    * revocation, a takeover, an engine that may no longer run it). Applies only while
@@ -1644,7 +1654,11 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
-  resumeStep(intentId: string, now: number): ResumeStepOutcome {
+  resumeStep(
+    intentId: string,
+    now: number,
+    waitId?: string,
+  ): ResumeStepOutcome {
     return this.transaction(() => {
       this.reconcileDeadClaims(now);
       const current = this.readIntent(intentId);
@@ -1652,6 +1666,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       if (
         current?.state !== 'waiting' ||
         !current.wait ||
+        (waitId !== undefined && current.wait.id !== waitId) ||
         !answer ||
         current.personTakeoverAt ||
         current.revocation ||
@@ -1659,6 +1674,13 @@ class SqliteAutomationLedger implements AutomationLedger {
           ?.next !== 'continue'
       )
         return { kind: 'stale' };
+      // The ceiling counts from when the wait opened. Whatever was checked
+      // before this transaction may have taken time.
+      if (
+        now - Date.parse(current.wait.openedAt) >=
+        AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
+      )
+        return { kind: 'expired' };
       // The limits a start takes: a resumed step is running work again.
       const count = (sql: string, ...args: unknown[]) =>
         (this.db.prepare(sql).get(...args) as { count: number }).count;

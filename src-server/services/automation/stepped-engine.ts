@@ -226,29 +226,44 @@ export function createSteppedEngine(deps: {
   /** The adapter that answers from a saved provider of `type`. */
   const serving = (type: string) =>
     deps.engines().find((engine) => engine.modelProviderTypes?.includes(type));
-  const unchanged = (engine: AutomationStepEngine): boolean => {
+  /**
+   * Whether `saved`, one read of the provider row, is still what `engine`
+   * recorded. Every caller reads the row once and judges that one value.
+   */
+  const stillThe = (
+    engine: AutomationStepEngine,
+    saved: SavedModelProvider | undefined,
+  ): saved is SavedModelProvider => {
     const declared = deps
       .engines()
       .find((candidate) => candidate.provider === engine.provider);
-    if (!declared) return false;
-    if (!engine.modelProviderId)
-      // Bound to no saved provider: only an adapter that needs none.
-      return !declared.modelProviderTypes;
-    const saved = deps.savedModelProvider(engine.modelProviderId);
     return (
+      !!declared &&
       !!saved &&
       saved.enabled &&
       saved.digest === engine.modelProviderDigest &&
       declared.modelProviderTypes?.includes(saved.type) === true
     );
   };
+  const unchanged = (engine: AutomationStepEngine): boolean => {
+    if (!engine.modelProviderId) {
+      // Bound to no saved provider: only an adapter that needs none.
+      const declared = deps
+        .engines()
+        .find((candidate) => candidate.provider === engine.provider);
+      return !!declared && !declared.modelProviderTypes;
+    }
+    return stillThe(engine, deps.savedModelProvider(engine.modelProviderId));
+  };
   return {
     unchanged,
     async modelProvider(engine, agentId) {
       if (!engine.modelProviderId) return undefined;
-      const llm = unchanged(engine)
-        ? deps.savedModelProvider(engine.modelProviderId)?.client()
-        : undefined;
+      // One read: the row whose digest is checked is the row the client is
+      // built from. A provider saved again between two reads could
+      // otherwise hand the Session a client the digest never vouched for.
+      const saved = deps.savedModelProvider(engine.modelProviderId);
+      const llm = stillThe(engine, saved) ? saved.client() : undefined;
       if (!llm || !engine.modelId)
         throw new SteppedEngineRefusedError(
           'the model provider it started on was changed, turned off or removed',

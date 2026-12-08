@@ -312,6 +312,34 @@ export function automationSteps(
     : undefined;
 }
 
+/** The step list an action states, or nothing. */
+function statedSteps(
+  action: AutomationActionIntent['action'] | undefined,
+): readonly AutomationStep[] | undefined {
+  return action?.kind === 'dispatch-task' && action.steps?.length
+    ? action.steps
+    : undefined;
+}
+
+/**
+ * #5869: whether a run is a stepped run. Any one of three says so: the
+ * engine record written before its Session existed (`stepEngine`), steps on
+ * its rule's action, or steps on the mandate captured at start. Whether a
+ * run is fenced as a stepped run is decided from this and never from the
+ * mandate alone, so a stored mandate that lost its step list cannot make a
+ * stepped run read as an ordinary one. `automationSteps` stays the list
+ * the prompts quote; `automationStepsIntact` says whether it may be used.
+ */
+export function automationRunIsStepped(
+  intent: Pick<AutomationActionIntent, 'action' | 'mandate' | 'stepEngine'>,
+): boolean {
+  return (
+    intent.stepEngine !== undefined ||
+    statedSteps(intent.action) !== undefined ||
+    statedSteps(intent.mandate?.action) !== undefined
+  );
+}
+
 /**
  * #5869: whether the steps this run acts on are exactly the steps its rule
  * states. The prompts, the question and what each choice means are read
@@ -319,19 +347,24 @@ export function automationSteps(
  * check compares `intent.action`. Editing a rule's steps revokes its runs,
  * so the two lists are equal for every intent Station wrote: same ids,
  * instructions, questions, choices and order. An intent where they differ
- * is damaged. Its run fails `step_mandate_damaged` and nothing is asked or
- * sent. The automation runtime asks this wherever it reads a decoded
- * stepped intent; other mandate fields may differ through amendments.
+ * is damaged, and for a stepped run (`automationRunIsStepped`) a missing
+ * list is a difference: on the action, or on a captured mandate. Its run
+ * fails `step_mandate_damaged` and nothing is asked or sent. The automation
+ * runtime asks this wherever it reads a decoded stepped intent; other
+ * mandate fields may differ through amendments.
  */
 export function automationStepsIntact(
-  intent: Pick<AutomationActionIntent, 'action' | 'mandate'>,
+  intent: Pick<AutomationActionIntent, 'action' | 'mandate'> &
+    Partial<Pick<AutomationActionIntent, 'stepEngine'>>,
 ): boolean {
-  const stated =
-    intent.action.kind === 'dispatch-task' ? intent.action.steps : undefined;
-  const mandate = intent.mandate?.action;
-  if (!mandate) return true;
-  const captured = mandate.kind === 'dispatch-task' ? mandate.steps : undefined;
-  return canonical(captured ?? null) === canonical(stated ?? null);
+  if (!automationRunIsStepped(intent)) return true;
+  const stated = statedSteps(intent.action);
+  if (!stated) return false;
+  // Not captured yet: the run has not started.
+  if (!intent.mandate) return true;
+  return (
+    canonical(statedSteps(intent.mandate.action) ?? null) === canonical(stated)
+  );
 }
 
 /** A step's own text, with the fixed line that says where it ends. */

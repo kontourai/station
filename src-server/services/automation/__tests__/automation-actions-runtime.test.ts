@@ -6105,6 +6105,55 @@ test.each([
   },
 );
 
+test('with the steps preview off and no rule in steps: 200 older pending runs of one rule and a newer run of another both start in one tick (the oldest pending run of every rule is read first)', async () => {
+  const w = await world({ ruleModes: ['live', 'live'] });
+  const [first, second] = w.rules.map(
+    (rule) =>
+      w.ledger.listActionIntents().find(({ ruleId }) => ruleId === rule.id)!,
+  );
+  // What was retained at setup is out of the way.
+  for (const { intentId } of [first!, second!])
+    w.ledger.updateIntent(
+      intentId,
+      { state: 'refused', reason: 'test_setup' },
+      Date.now(),
+    );
+  const backlog: string[] = [];
+  for (let index = 0; index < 200; index += 1)
+    backlog.push(insertIntent(w, first!, `backlog-${index}`).intentId);
+  // Newer than every one of them, by the ledger's own millisecond clock.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const newer = insertIntent(w, second!, 'newer', second!.ruleId);
+  // A scan in the order runs arrived would fill with the first rule's
+  // backlog and never read the second rule's run.
+  expect(
+    w.ledger
+      .listActionIntents({ actionKind: 'dispatch-task', steppedPending: false })
+      .slice(0, 2)
+      .map(({ ruleId }) => ruleId),
+  ).toEqual([first!.ruleId, second!.ruleId]);
+  await w.previews.setEnabled('automation-steps', false);
+  await w.previews.setEnabled('github-automation-actions', true);
+  await w.runtime.tick();
+  const startedFor = (ruleId: string) =>
+    w.adapter.sends.some(
+      ({ principal }) =>
+        principal?.kind === 'automation-rule' && principal.ruleId === ruleId,
+    );
+  await vi.waitFor(() => {
+    expect(startedFor(second!.ruleId)).toBe(true);
+    expect(startedFor(first!.ruleId)).toBe(true);
+  });
+  expect(w.ledger.readIntent(newer.intentId)?.state).toMatch(/queued|running/);
+  // The first rule's oldest run took the other slot; the rest still wait.
+  expect(w.ledger.readIntent(backlog[0]!)?.state).toMatch(/queued|running/);
+  expect(
+    backlog.filter(
+      (intentId) => w.ledger.readIntent(intentId)?.state === 'pending',
+    ),
+  ).toHaveLength(199);
+});
+
 // --- Round 3: a rule in steps runs only on an engine that declares it may ---
 
 const blockedReason = (w: World, intent: AutomationActionIntent) =>
@@ -6426,6 +6475,102 @@ test.each([
     expect(send).not.toHaveBeenCalled();
   },
 );
+
+test('a first-step dispatch held after its admission: the stored mandate loses its step list, the provider send is never called and the run fails step_mandate_damaged', async () => {
+  const gate = handoffGate();
+  const w = await steppedWorld({ turnPreparation: gate.preparation });
+  const send = vi.spyOn(w.adapter, 'sendTurn');
+  gate.hold();
+  await w.previews.setEnabled('github-automation-actions', true);
+  const { intentId } = w.ledger.listActionIntents()[0]!;
+  await w.runtime.tick();
+  // Step one's dispatch passed its first admission and waits before the
+  // provider is called.
+  await vi.waitFor(() => expect(gate.entered).toHaveBeenCalled(), {
+    timeout: 15_000,
+  });
+  const held = w.ledger.readIntent(intentId)!;
+  expect(held.stepEngine).toBeDefined();
+  expect((held.mandate!.action as NativeAction).steps).toHaveLength(2);
+  expect(send).not.toHaveBeenCalled();
+  // Only the mandate's step list is removed. The intent still decodes, and
+  // read from its mandate alone it no longer looks like a stepped run.
+  rewriteStoredIntent(w, intentId, (body) => {
+    delete body.mandate.action.steps;
+  });
+  const damaged = w.ledger.readIntent(intentId)!;
+  expect((damaged.mandate!.action as NativeAction).steps).toBeUndefined();
+  expect((damaged.action as NativeAction).steps).toHaveLength(2);
+  expect(damaged.stepEngine).toEqual(held.stepEngine);
+  gate.release();
+  await failedWith(w, held, 'step_mandate_damaged');
+  expect(send).not.toHaveBeenCalled();
+  expect(w.adapter.sends).toEqual([]);
+  await w.runtime.tick();
+  expect(send).not.toHaveBeenCalled();
+});
+
+test.each([
+  [
+    'its mandate lost its step list',
+    (body: Record<string, any>) => {
+      delete body.mandate.action.steps;
+    },
+  ],
+  [
+    'its mandate and its action lost their step lists and only the engine record is left',
+    (body: Record<string, any>) => {
+      delete body.mandate.action.steps;
+      delete body.action.steps;
+    },
+  ],
+] as const)(
+  'the adapter’s Session resolver still knows a stepped run when %s, and answers nothing for it',
+  async (_name, change) => {
+    const w = await steppedWorld(SAVED_PROVIDER);
+    const started = await running(w);
+    // What the adapters are handed: the runtime's resolver for a Session.
+    const resolver = w.runtime as unknown as {
+      steppedModelProvider(sessionId: string): Promise<unknown>;
+    };
+    expect(
+      await resolver.steppedModelProvider(started.sessionId!),
+    ).toMatchObject({ modelId: 'model-a' });
+    rewriteStoredIntent(w, started.intentId, change);
+    // Not "no stepped run here", which would let the adapter answer from
+    // its own default client: a refusal.
+    await expect(
+      resolver.steppedModelProvider(started.sessionId!),
+    ).rejects.toThrow(/not the steps its rule states/);
+  },
+);
+
+test('a Continue answered just before the wait’s seven days, whose engine check ends just after them, sends nothing: the run ends as an expired wait', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  const forward = clockForward();
+  forward(AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs - MINUTE);
+  // The engine check takes two minutes, across the ceiling.
+  vi.spyOn(
+    w.runtime as unknown as { stepEngineStill(): Promise<boolean> },
+    'stepEngineStill',
+  ).mockImplementation(async () => {
+    forward(2 * MINUTE);
+    return true;
+  });
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  expect(settled(w, intent)).toMatchObject({
+    state: 'failed',
+    reason: 'step_wait_ceiling',
+  });
+  expect(w.ledger.readIntent(intent.intentId)?.stepIndex ?? 0).toBe(0);
+  // The person's choice is kept with the settled run.
+  expect(w.ledger.readIntent(intent.intentId)?.stepAnswers).toMatchObject([
+    { stepIndex: 0, choiceId: 'yes' },
+  ]);
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
 
 /**
  * #5869: an Agent on Station's own engine, with a model from a provider a

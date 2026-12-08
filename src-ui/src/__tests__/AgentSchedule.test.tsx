@@ -470,6 +470,14 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     expect(region.textContent).toBe(LONG_INSTRUCTIONS);
   });
 
+  const OPENS_WITHOUT_STEPS =
+    'A Task in Project A (local-project-a) for a matching run, at most 2 per hour.';
+  const OPENS_STEPS =
+    "The Task runs in 2 steps: after each step but the last it asks you the agent's question below and waits up to 7 days. Only your answer starts the next step.";
+  /** The card's "Opens" fact, as a person reads it. */
+  const opensText = () =>
+    screen.getByText('Opens').nextElementSibling?.textContent;
+
   test('a proposed rule’s steps are shown with what the agent wrote; a rule without steps shows none (#5869)', async () => {
     schedule = {
       ...schedule,
@@ -496,6 +504,15 @@ describe('an Automation proposal waits for the person (#4830)', () => {
               ],
             },
           },
+          // As the server describes a rule in steps: what the rule opens,
+          // and its own sentence about the steps and the wait.
+          description: {
+            ...ruleProposal.description,
+            opens: OPENS_WITHOUT_STEPS,
+            opensSteps: OPENS_STEPS,
+            authority:
+              'Answers in text and cannot use tools: it has no approval mode and never has full access.',
+          },
         },
       ],
     };
@@ -505,6 +522,8 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     const written = await screen.findByRole('region', {
       name: 'Written by the agent',
     });
+    // Station's sentence about the steps follows what the rule opens.
+    expect(opensText()).toBe(`${OPENS_WITHOUT_STEPS} ${OPENS_STEPS}`);
     const steps = within(written).getByTestId('automation-step-list');
     expect(
       within(steps)
@@ -526,6 +545,12 @@ describe('an Automation proposal waits for the person (#4830)', () => {
       });
       expect(screen.queryByTestId('automation-step-list')).toBeNull();
       expect(within(card).queryByText('Steps')).toBeNull();
+      // Nor does Station's own description say anything of steps or of a
+      // wait: it reads as the card of the same rule without steps.
+      expect(opensText()).toBe(OPENS_WITHOUT_STEPS);
+      expect(document.body.textContent).not.toMatch(
+        /runs in 2 steps|Only your answer starts the next step/,
+      );
       off.unmount();
     } finally {
       previewFlags.on = new Set(['automation-steps']);
