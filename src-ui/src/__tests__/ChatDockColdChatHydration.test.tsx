@@ -18,6 +18,7 @@
  * stubbed.
  */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -147,7 +148,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
   useCreateChatSession: () => () => {
     const created = {
       id: 'session-fresh',
-      agentSlug: 'claude',
+      agentSlug: agentId('claude'),
       title: 'Fresh chat',
       messages: [],
       attachments: [],
@@ -468,7 +469,7 @@ describe('a warm deep link while another conversation is shown', () => {
     shown.session = {
       id: 'session-prev',
       conversationId: 'conversation-prev',
-      agentSlug: 'claude',
+      agentSlug: agentId('claude'),
       agentName: 'Claude',
       title: 'PREVIOUS THREAD',
       source: 'manual',
@@ -509,10 +510,10 @@ function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
   preview.enabled = true;
   shown.mobile = mobile;
   shown.changes = changes;
-  shown.session = {
+  const session: Partial<ChatSession> = {
     id: 'session-original',
     conversationId: 'conversation-original',
-    agentSlug: 'claude',
+    agentSlug: agentId('claude'),
     agentName: 'Claude',
     title: 'Original chat',
     projectSlug: 'project',
@@ -520,7 +521,8 @@ function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
     attachments: [],
     queuedMessages: [],
   };
-  shown.sessions = [shown.session];
+  shown.session = session;
+  shown.sessions = [session];
   navigationStore.navigate('/chats');
   navigationStore.navigate('/chats/conversation-original');
   mountChat(true);

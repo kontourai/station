@@ -818,8 +818,8 @@ export function ChatInputArea({
         runSetupClose.current?.();
       restoreModelDraft();
     }
-    if (chatWorkspace) onModelSelect(model, true);
-    else onModelSelect(model);
+    if (chatWorkspace) onModelSelect?.(model, true);
+    else onModelSelect?.(model);
   };
   const resetModel = () => {
     if (isMobile && currentExecutionAgentId) runSetupClose.current?.();

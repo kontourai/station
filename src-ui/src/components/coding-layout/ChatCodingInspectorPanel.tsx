@@ -191,12 +191,14 @@ function ChatInspectorTerminal({
       />
     );
 
-  const shell = sessions.data.findLast(
-    (session) =>
-      (session.status === 'running' || session.status === 'starting') &&
-      session.kind !== 'command' &&
-      (!session.launch || session.launch.kind === 'shell'),
-  );
+  const shell = sessions.data
+    .filter(
+      (session) =>
+        (session.status === 'running' || session.status === 'starting') &&
+        session.kind !== 'command' &&
+        (!session.launch || session.launch.kind === 'shell'),
+    )
+    .at(-1);
   return (
     <TerminalPanel
       projectSlug={projectSlug}
