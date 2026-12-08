@@ -1471,6 +1471,13 @@ An install carries the approval a preview produced (station#4288). `POST
 is staged, so preview first — it is the only thing that reports the
 `contentDigest` the install has to name.
 
+A contributed Agent whose `agent.json` names no `execution.agentConnectionId`
+runs on Station's own engine. With the `plugin-agent-engine-choice` Feature
+Preview on, the install instead records an engine for it as the person's
+choice: the one Station's default Agent uses, or one picked in the preview
+(`agentEngines`; see [install](../reference/api.md#install-plugin)). Authors
+need not, and cannot portably, name a connection id.
+
 Echo the preview's `grantRevision` for the parent and each dependency approval,
 as the [CLI installer](../../packages/cli/src/commands/install.ts) does. These
 are opaque revisions, not values the client invents: they bind the decision to
