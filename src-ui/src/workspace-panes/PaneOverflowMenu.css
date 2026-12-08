@@ -29,7 +29,7 @@
 
 .pane-menu__heading {
   color: var(--k-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 600;
   padding: var(--k-space-1) var(--k-space-3) 0;
 }
@@ -41,7 +41,7 @@
 .pane-menu__hint {
   color: var(--k-text-muted);
   font-family: var(--k-font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin-left: var(--k-space-3);
 }
 

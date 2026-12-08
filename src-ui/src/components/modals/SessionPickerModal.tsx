@@ -99,7 +99,7 @@ export function SessionPickerModal({
         return (
           <div
             style={{
-              fontSize: '12px',
+              fontSize: 'var(--st-meta)',
               color: 'var(--text-muted)',
               display: 'flex',
               gap: '12px',

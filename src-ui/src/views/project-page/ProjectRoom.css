@@ -81,7 +81,7 @@
 }
 
 .project-room__faces > .task-room-avatar {
-  font-size: calc(var(--k-text-xs) - 2px);
+  font-size: calc(var(--st-label) * 0.8);
 }
 
 .project-room__names {

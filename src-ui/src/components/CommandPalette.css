@@ -86,7 +86,7 @@
   outline: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .command-palette__search-field .command-palette__input:focus-visible {
@@ -139,7 +139,7 @@
   border-radius: var(--k-radius-sm);
   cursor: pointer;
   color: var(--text-primary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 /* The palette rests on the panel, so the active row uses the panel's own hover

@@ -57,9 +57,16 @@ test('trust controls fit and remain usable in both themes and widths', async () 
         ).toBe(
           await page
             .locator('.integration-trust-history')
-            .evaluate((element) =>
-              getComputedStyle(element).getPropertyValue('--k-text-md').trim(),
-            ),
+            .evaluate((element) => {
+              // `--k-text-md` is a calc() now (it follows the Text size), so
+              // measure what it resolves to rather than reading its text.
+              const probe = document.createElement('span');
+              probe.style.fontSize = 'var(--k-text-md)';
+              element.append(probe);
+              const size = getComputedStyle(probe).fontSize;
+              probe.remove();
+              return size;
+            }),
         );
         expect(
           await page.evaluate(

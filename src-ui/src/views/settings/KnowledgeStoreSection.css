@@ -17,7 +17,7 @@
 }
 
 .knowledge-store-section__icon {
-  font-size: 1.5rem;
+  font-size: var(--st-title);
   line-height: 1;
 }
 

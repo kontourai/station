@@ -15,7 +15,7 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   line-height: 1;
 }
 

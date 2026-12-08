@@ -15,7 +15,7 @@
 }
 
 .plugin-draft-pane__title {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: var(--weight-semibold);
   margin: 0;
 }
