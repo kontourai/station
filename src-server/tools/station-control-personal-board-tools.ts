@@ -40,7 +40,7 @@ export function registerPersonalBoardTools(server: StationControlToolRegistry) {
     'Read a Personal Board’s saved definition, pending proposal and revision. Set inspectSurface for accepted section kinds, widths, item limits and link rules plus validation issues in the saved definition or draft. Supply expectedRevision to check for a stale draft. Supply candidate to dry-run validation without saving, with or without a Board slug. Read before proposing an edit and preserve sections the person did not ask to change.',
     {
       slug: z.string().min(1).optional(),
-      inspectSurface: z.literal(true).optional(),
+      inspectSurface: z.boolean().optional(),
       expectedRevision: z.string().length(64).optional(),
       candidate: z.unknown().optional(),
     },

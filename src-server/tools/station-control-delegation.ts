@@ -7577,6 +7577,7 @@ export async function executeExecutionTargetMessage(
     // derives its own from the credential that reaches it.
     const {
       automaticBackground: _automaticBackground,
+      clientObservation: _clientObservation,
       fullAccessGrant: _fullAccessGrant,
       // #2873: this Station's own scope decision; never forwarded.
       dispatchCwdAdmission: _dispatchCwdAdmission,

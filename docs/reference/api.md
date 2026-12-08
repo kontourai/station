@@ -6957,6 +6957,7 @@ and route. A malformed snapshot or one exceeding 16 KiB of serialized UTF-8
 JSON returns 400 with `invalid_client_observation`. The snapshot accompanies
 the model input as untrusted context and is recorded on `turn.started`; ordinary
 read and execution authorization still applies. Other turns ignore this field.
+Retrying with the same `clientTurnId` requires the original snapshot.
 Observation-bearing sends use live foreground dispatch, so a busy reply may
 need to be resent after the current turn finishes.
 
