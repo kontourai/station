@@ -11111,6 +11111,13 @@ export function configureRuntimeRoutes(
   );
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
+  // #6000: adding an installed plugin's pane as a person's own app.
+  const paneAppsPreview = context.featurePreviews.bind({
+    id: 'pane-apps',
+    label: 'Plugin apps',
+    description:
+      'Add a plugin screen that needs no project to your apps in the sidebar.',
+  });
   context.app.route(
     '/api/me',
     createPersonalLayoutRoutes(ownedLayoutStore(context.storageAdapter), {
@@ -11177,6 +11184,10 @@ export function configureRuntimeRoutes(
       // plugin this person cannot see answer with the same causeless
       // placeholder instead of "not installed or registered".
       canSeePlugin: canSeePluginForRequest,
+      listPluginPanes: () =>
+        layoutCatalog.listPluginWorkspacePaneContributions(),
+      paneAppsEnabled: () =>
+        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
     }),
   );
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
