@@ -16,6 +16,13 @@ const DIALOG_BENEATH_KEY = '__stationDialogBeneath';
  * person leaving the layer. The value is the registration's token.
  */
 const DIALOG_FRAGMENT_KEY = '__stationDialogFragment';
+/**
+ * Written on a layer's own entry once its layer has closed and a traversal has
+ * landed on it (#5965), in place of the layer's marker: the entry then says for
+ * itself that it is dead, on every later visit, and a layer opened later under
+ * the same id cannot take it for its own. Only written where the browser
+ * reports where entries sit (see `skipClosedEntry`).
+ */
 const DIALOG_CLOSED_KEY = '__stationDialogClosed';
 
 /**
@@ -56,7 +63,13 @@ interface DialogHistoryEntry {
   cleanupToken?: object;
   published: boolean;
   adoptLiveEntry: boolean;
-  position?: number;
+  /**
+   * The browser's key for this layer's own entry, where it gives one (the
+   * Navigation API). A key stays with its entry; the position it stands for is
+   * looked up when it is needed and never kept, because a browser at its entry
+   * limit drops the oldest entry on a push and every position falls by one.
+   */
+  entryKey?: string;
   /**
    * The URL this dialog's layer was pushed at, which is also the URL the entry
    * underneath still carries. Ordinary cleanup may only fold the layer away by
@@ -123,7 +136,8 @@ const orphanedMarkers = new Set<string>();
 const MAX_ORPHANED_MARKERS = 64;
 let listening = false;
 let suppressNextPop = false;
-let lastHistoryPosition: number | undefined;
+/** The entry a traversal is leaving, by the browser's key (see `entryKey`). */
+let departedKey: string | undefined;
 /**
  * The layer a removed host left live, still the current entry and still at the
  * URL the entry beneath carries — see the cleanup's removed-host branch. Only
@@ -141,9 +155,15 @@ function markOrphaned(id: string) {
   }
 }
 
+/** An entry's state when it is one this app could have written. */
+function plainState(state: unknown): Record<string, unknown> | null {
+  return state && typeof state === 'object' && !Array.isArray(state)
+    ? (state as Record<string, unknown>)
+    : null;
+}
+
 function stampOf(state: unknown, key: string): string | null {
-  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
-  const stamp = (state as Record<string, unknown>)[key];
+  const stamp = plainState(state)?.[key];
   return typeof stamp === 'string' ? stamp : null;
 }
 
@@ -151,9 +171,18 @@ function markerFromState(state: unknown): string | null {
   return stampOf(state, DIALOG_HISTORY_KEY);
 }
 
-function historyPosition(): number | undefined {
-  const index = window.navigation?.currentEntry?.index;
-  return typeof index === 'number' && index >= 0 ? index : undefined;
+function currentEntryKey(): string | undefined {
+  const key = window.navigation?.currentEntry?.key;
+  return typeof key === 'string' && key ? key : undefined;
+}
+
+/** Where the entry with this key sits now, when the browser can say. */
+function positionOfEntry(key: string | undefined): number | undefined {
+  if (key === undefined) return undefined;
+  const index = window.navigation
+    ?.entries?.()
+    .findIndex((entry) => entry.key === key);
+  return index !== undefined && index >= 0 ? index : undefined;
 }
 
 /** Whether the entry beneath got its stamp. */
@@ -164,14 +193,11 @@ function pushDialogEntry(id: string, token: string): boolean {
     // before this layer might not either. Stamping the entry beneath gives it
     // some, so a state-less entry the browser makes later cannot be mistaken
     // for it, whatever address it sits at.
-    const beneath = window.history.state;
+    // An entry a layer opens over is a live page again, whatever it was.
+    const { [DIALOG_CLOSED_KEY]: _closed, ...beneath } =
+      plainState(window.history.state) ?? {};
     window.history.replaceState(
-      {
-        ...(beneath && typeof beneath === 'object' && !Array.isArray(beneath)
-          ? beneath
-          : {}),
-        [DIALOG_BENEATH_KEY]: token,
-      },
+      { ...beneath, [DIALOG_BENEATH_KEY]: token },
       '',
       window.location.href,
     );
@@ -179,14 +205,20 @@ function pushDialogEntry(id: string, token: string): boolean {
   } catch {
     // The layer is then told apart by address, as before.
   }
-  const current = window.history.state;
-  const state: Record<string, unknown> =
-    current && typeof current === 'object' && !Array.isArray(current)
-      ? { ...current, [DIALOG_HISTORY_KEY]: id }
-      : { [DIALOG_HISTORY_KEY]: id };
+  const state = withoutLayerMarker(window.history.state);
   delete state[DIALOG_CLOSED_KEY];
-  window.history.pushState(state, '', window.location.href);
+  window.history.pushState(
+    { ...state, [DIALOG_HISTORY_KEY]: id },
+    '',
+    window.location.href,
+  );
   return stamped;
+}
+
+/** The state of an entry without the marker that makes it a layer's own. */
+function withoutLayerMarker(state: unknown): Record<string, unknown> {
+  const { [DIALOG_HISTORY_KEY]: _marker, ...kept } = plainState(state) ?? {};
+  return kept;
 }
 
 /**
@@ -204,8 +236,7 @@ function pushDialogEntry(id: string, token: string): boolean {
 function collapseDialogLayer() {
   // `markerFromState` matched, so the live state is an object carrying this
   // layer's id; that is all it derives, and all this needs.
-  const kept = { ...(window.history.state as Record<string, unknown>) };
-  delete kept[DIALOG_HISTORY_KEY];
+  const kept = withoutLayerMarker(window.history.state);
   delete kept[DIALOG_BENEATH_KEY];
   const adoption = adoptCollapsedEntry?.(kept);
   window.history.replaceState(
@@ -254,8 +285,8 @@ function publishDialogEntry(entry: DialogHistoryEntry) {
     entry.adoptLiveEntry && markerFromState(window.history.state) === entry.id;
   if (!onLiveEntry && !adoptStrandedLayer(entry.id))
     entry.stamped = pushDialogEntry(entry.id, entry.token);
-  entry.position = historyPosition();
-  lastHistoryPosition = entry.position;
+  entry.entryKey = currentEntryKey();
+  departedKey = entry.entryKey;
   entry.published = true;
   orphanedMarkers.delete(entry.id);
 }
@@ -287,26 +318,52 @@ function flushPendingEntries() {
   }
 }
 
-function skipClosedEntry(from: number | undefined, to: number | undefined) {
+/**
+ * Leaves an entry whose layer has closed, and says whether it did (#5965).
+ *
+ * A layer that closes while its own entry is not the live one (a page chosen
+ * from it, or its own control after a fragment change) leaves that entry
+ * behind, at the address of the page beneath. Nothing is shown for it, so a
+ * traversal that lands on it is carried on.
+ *
+ * Where the browser reports where entries sit, the first landing writes the
+ * closed state on the entry itself, and every landing carries on in the
+ * direction of travel: forward when the traversal came from below and an entry
+ * follows, back otherwise. Back and Forward then both pass it, every time.
+ *
+ * Where it does not, the direction of a traversal cannot be known, and an
+ * entry that sent every visit back would leave Forward unable to pass it. So
+ * the entry is skipped back once, by the orphaned marker alone, and is an
+ * ordinary entry afterwards: Forward stops on it once, at the address of the
+ * page beneath.
+ */
+function skipClosedEntry(
+  departed: number | undefined,
+  landed: number | undefined,
+) {
   const state = window.history.state;
-  if (state?.[DIALOG_CLOSED_KEY] !== true) {
+  if (plainState(state)?.[DIALOG_CLOSED_KEY] !== true) {
     const marker = markerFromState(state);
     if (!marker || !orphanedMarkers.has(marker)) return false;
-    const { [DIALOG_HISTORY_KEY]: _, ...kept } = state as Record<
-      string,
-      unknown
-    >;
+    if (landed === undefined) {
+      orphanedMarkers.delete(marker);
+      window.history.back();
+      return true;
+    }
     try {
-      window.history.replaceState({ ...kept, [DIALOG_CLOSED_KEY]: true }, '');
+      window.history.replaceState(
+        { ...withoutLayerMarker(state), [DIALOG_CLOSED_KEY]: true },
+        '',
+      );
       orphanedMarkers.delete(marker);
     } catch {
       // Keep the orphan eligible for a retry if the history write is rejected.
     }
   }
   if (
-    from !== undefined &&
-    to !== undefined &&
-    from < to &&
+    departed !== undefined &&
+    landed !== undefined &&
+    departed < landed &&
     window.navigation?.canGoForward
   ) {
     window.history.forward();
@@ -361,13 +418,26 @@ function landedOnFragmentEntry(layer: DialogHistoryEntry) {
   );
 }
 
+/**
+ * The layers a trusted traversal has left behind, lowest first (#5965): those
+ * whose own entry sits above the entry it landed on, and every layer stacked
+ * on them. Known only where the browser reports where entries sit; a layer
+ * whose entry it can no longer place (dropped at the entry limit) is judged by
+ * what the landed entry carries, as everywhere else.
+ */
+function layersLeftBehind(landed: number | undefined): DialogHistoryEntry[] {
+  if (landed === undefined) return [];
+  const lowest = entries.findIndex((entry) => {
+    const own = positionOfEntry(entry.entryKey);
+    return own !== undefined && landed < own;
+  });
+  return lowest < 0 ? [] : entries.slice(lowest);
+}
+
 function handlePopState(event: PopStateEvent) {
-  const position = historyPosition();
-  if (event.isTrusted) {
-    const departed = lastHistoryPosition;
-    lastHistoryPosition = position;
-    if (skipClosedEntry(departed, position)) return;
-  }
+  const departed = positionOfEntry(departedKey);
+  departedKey = currentEntryKey();
+  const landed = positionOfEntry(departedKey);
 
   if (suppressNextPop) {
     // NavigationStore also emits popstate after a push. Only the browser's
@@ -376,20 +446,20 @@ function handlePopState(event: PopStateEvent) {
       cancelInvalidPendingEntries();
       return;
     }
+    if (skipClosedEntry(departed, landed)) return;
     suppressNextPop = false;
     flushPendingEntries();
     return;
   }
 
+  if (skipClosedEntry(departed, landed)) return;
+
   const top = entries.at(-1);
-  if (!top) return;
-  const beforeLayer =
-    event.isTrusted &&
-    position !== undefined &&
-    top.position !== undefined &&
-    position < top.position;
-  if (!beforeLayer && markerFromState(window.history.state) === top.id) return;
-  if (event.isTrusted && !beforeLayer && landedOnFragmentEntry(top)) {
+  // The layer's own entry, or another that carries its marker (a transcript
+  // link keeps the phone reader's): the layer stays, wherever that entry sits.
+  if (!top || markerFromState(window.history.state) === top.id) return;
+  const left = event.isTrusted ? layersLeftBehind(landed) : [];
+  if (left.length === 0 && event.isTrusted && landedOnFragmentEntry(top)) {
     // Remember it: the app may give it state later (a query rewrite), and
     // Back or Forward onto it must still read as a fragment entry.
     if (window.history.state == null) {
@@ -405,7 +475,11 @@ function handlePopState(event: PopStateEvent) {
     }
     return;
   }
-  const closing = event.isTrusted ? [top] : [...entries].reverse();
+  const closing = !event.isTrusted
+    ? [...entries].reverse()
+    : left.length > 0
+      ? left.reverse()
+      : [top];
   for (const entry of closing) {
     const index = entries.indexOf(entry);
     if (index < 0) continue;
@@ -417,11 +491,10 @@ function handlePopState(event: PopStateEvent) {
 
 function ensureListener() {
   if (listening) return;
-  // Pushes can move the live entry without popstate. Read the departure
-  // position before the browser changes the current entry for a traversal.
+  // A push can move the live entry without a popstate. Where the browser
+  // announces a traversal before it happens, read the entry it leaves then.
   window.navigation?.addEventListener?.('navigate', (event) => {
-    if (event.navigationType === 'traverse')
-      lastHistoryPosition = historyPosition();
+    if (event.navigationType === 'traverse') departedKey = currentEntryKey();
   });
   window.addEventListener('popstate', handlePopState);
   listening = true;
