@@ -386,8 +386,9 @@ shown explicitly instead of an empty review list.
 Open **Verification evidence** in Overview to inspect a kept Flow gate or
 an independent review. The drawer shows what ran, the recorded commits when
 available, and the scope of the result. A kept gate shows its original verdict
-and flags stale or unavailable evidence separately. To follow a
-route-back to its run, enable **Flow delivery** in Developer tools. A review
+and flags stale, superseded or revoked evidence and evidence Station could
+not check. To follow a route-back to its run, enable **Flow delivery** in
+Developer tools. A review
 with any unfinished reviewer stays incomplete even when it has zero
 findings. Use **Copy review ID** to share the exact review reference.
 

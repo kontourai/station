@@ -2919,6 +2919,12 @@ describe('TaskWorkspaceView', () => {
     const gateDetails = within(strip).getByRole('region', {
       name: /Original verdict.*Flow gate passed.*Evidence needs review/,
     });
+    const originalVerdict = within(gateDetails).getByRole('region', {
+      name: 'Flow gate verdict: pass',
+    });
+    expect(originalVerdict.classList.contains('flow-gate-card--pass')).toBe(
+      false,
+    );
     expect(
       within(gateDetails).getByText(/The evaluation was current/),
     ).toBeTruthy();

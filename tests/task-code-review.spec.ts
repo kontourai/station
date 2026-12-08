@@ -212,10 +212,10 @@ async function capture(
           exact: true,
         });
     await expect(panel).toBeVisible();
-    if (inspectIncomplete)
-      await panel
-        .getByRole('button', { name: /Review incomplete/ })
-        .press('Enter');
+    const review = inspectIncomplete
+      ? panel.getByRole('button', { name: /Review incomplete/ })
+      : undefined;
+    await review?.press('Enter');
     await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -265,6 +265,7 @@ async function capture(
         );
       }
     }
+    await review?.press('Enter');
   }
 }
 
@@ -449,6 +450,7 @@ test('controlled review transport loss never automatically starts another review
   await f.panel
     .getByRole('button', { name: 'Refresh code review', exact: true })
     .click();
+  await review.press('Enter');
   await expect(
     drawer.getByText('Same committed revision', { exact: false }),
   ).toBeVisible();
