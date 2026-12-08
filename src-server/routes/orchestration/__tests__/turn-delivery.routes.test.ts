@@ -12,6 +12,7 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import type { CoordinatorClientObservation } from '@kontourai/station-contracts/coordinator';
 import type { TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   type ProviderAdapterMetadata,
@@ -54,6 +56,19 @@ const OWNER = 'delivery-owner';
 const STRANGER = 'delivery-stranger';
 const ENVIRONMENT = 'delivery-station';
 const AGENT = agentId('claude');
+const OBSERVATION: CoordinatorClientObservation = {
+  capturedAt: '2026-12-08T00:00:00Z',
+  omittedCount: 2,
+  visibleTasks: [
+    { id: 'private-task', projectSlug: 'private-project', status: 'open' },
+  ],
+  openApprovals: { count: 1, ids: ['visible-approval'] },
+  activeRuns: [
+    { id: 'private-run', sessionId: 'private-session', status: 'running' },
+  ],
+  visibleBoards: [{ slug: 'daily' }],
+  route: { path: '/boards/daily' },
+};
 
 class ScriptedAdapter implements ProviderAdapterShape {
   readonly provider = 'claude' as const;
@@ -118,7 +133,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
     if (next === 'fail') throw new Error('The engine connection dropped.');
     const invocationId = input.invocationId;
     const threadId = input.threadId;
-    const prompt = input.input;
+    const prompt = input.displayInput ?? input.input;
     const turnId = `delivery-turn-${this.turns.length + 1}`;
     const emitInvocation = this.emitInvocation;
     this.turns.push(input);
@@ -211,7 +226,12 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
   });
 
   function station(
-    options: { root?: string; maxEntries?: number; deadOwners?: boolean } = {},
+    options: {
+      root?: string;
+      maxEntries?: number;
+      deadOwners?: boolean;
+      coordinatorEnabled?: () => boolean;
+    } = {},
   ) {
     const root = options.root ?? tempDir('station-delivery-');
     const store = new EventStore(
@@ -236,6 +256,7 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       } satisfies IProviderAdapterRegistry,
       eventBus: new EventBus(),
       eventStore: store,
+      coordinatorEnabled: options.coordinatorEnabled,
       loadAgentExecutionConfig: async () => ({}),
       resolveSessionAgent: createSessionAgentResolver({
         loadAgentSpec: async (slug) => ({
@@ -249,7 +270,9 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       }),
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
-    const deps: ExecutionTargetExecutionDependencies = {
+    const executionDeps = (
+      owner: string,
+    ): ExecutionTargetExecutionDependencies => ({
       resolveEnvironmentAccess: async () => ({
         apiBase: 'http://delivery.station',
         environmentId: ENVIRONMENT,
@@ -286,7 +309,7 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       startSession: async (_access, input) => {
         const started = await service.startSessionInternal(
           { type: 'start-session', input },
-          { userId: OWNER },
+          { userId: owner },
           {
             conversationIdentity: {
               conversationId: String(input.metadata?.conversationId),
@@ -305,14 +328,26 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       sendTurn: async (_access, input, context) => {
         const dispatched = await service.dispatchWithReceipt(
           { type: 'sendTurn', input },
-          { userId: OWNER },
-          { submissionDigest: context?.submissionDigest },
+          { userId: owner },
+          {
+            submissionDigest: context?.submissionDigest,
+            ...(context?.clientObservation
+              ? {
+                  clientObservation: context.clientObservation,
+                  nativeMemoryReadAuthority: sessionReadAuthorityFromRequest(
+                    owner,
+                    undefined,
+                    undefined,
+                  ),
+                }
+              : {}),
+          },
         );
         if (!dispatched.result || !('turnId' in dispatched.result))
           throw new Error('dispatch returned no turn id');
         return { turnId: dispatched.result.turnId };
       },
-    };
+    });
     let caller = OWNER;
     const app = new Hono();
     app.route(
@@ -322,15 +357,14 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
         logger: { debug: vi.fn() },
         getUserId: () => caller,
         executeForegroundMessage: (input) =>
-          executeForegroundMessage({ ...input, userId: OWNER }, deps),
+          executeForegroundMessage(input, executionDeps(input.userId)),
         continueForegroundMessage: (input) =>
           executeForegroundMessage(
             {
               ...input,
               target: { environment: { kind: 'current' }, agent: AGENT },
-              userId: OWNER,
             },
-            deps,
+            executionDeps(input.userId),
           ),
         resolveRequestDelegation: async (_request, input) =>
           input.delegation
@@ -342,6 +376,7 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       conversationId: string,
       clientTurnId: string,
       message = 'Hello delivery',
+      clientObservation?: unknown,
     ) =>
       app.request('/api/orchestration/chat', {
         method: 'POST',
@@ -351,8 +386,22 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
           conversationId,
           clientTurnId,
           target: { environment: { kind: 'current' }, agent: AGENT },
+          clientObservation,
         }),
       });
+    const sendAs = async (
+      userId: string,
+      conversationId: string,
+      clientTurnId: string,
+    ) => {
+      const previous = caller;
+      caller = userId;
+      try {
+        return await send(conversationId, clientTurnId);
+      } finally {
+        caller = previous;
+      }
+    };
     const lookup = async (
       conversationId: string,
       clientTurnId: string,
@@ -371,8 +420,179 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
         caller = previous;
       }
     };
-    return { root, store, adapter, service, app, send, lookup };
+    return { root, store, adapter, service, app, send, sendAs, lookup };
   }
+
+  test('Coordinator chat rejects malformed and oversized UI snapshots before dispatch', async () => {
+    const { store, adapter, send, app } = station({
+      coordinatorEnabled: () => true,
+    });
+    const conversationId = 'conversation:coordinator-validation';
+    store.coordinatorStore().designate({
+      conversationId,
+      actor: { userId: OWNER },
+      replace: false,
+      now: 1,
+    });
+    const malformed = await send(conversationId, 'bad-shape', 'Hello', {
+      ...OBSERVATION,
+      openApprovals: { ...OBSERVATION.openApprovals, authorization: 'granted' },
+    });
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toMatchObject({
+      code: 'invalid_client_observation',
+    });
+    const oversized = await app.request(
+      `/api/orchestration/chat/${conversationId}/continue`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          message: 'Hello',
+          clientTurnId: 'oversize',
+          clientObservation: {
+            ...OBSERVATION,
+            visibleBoards: Array.from({ length: 16 }, (_, i) => ({
+              slug: `board-${i}`,
+              title: '界'.repeat(400),
+            })),
+          },
+        }),
+      },
+    );
+    expect(oversized.status).toBe(400);
+    expect(await oversized.json()).toMatchObject({
+      code: 'invalid_client_observation',
+    });
+    expect(adapter.turns).toHaveLength(0);
+  });
+
+  test('records a Coordinator observation on its turn while protected Session reads and sends remain denied', async () => {
+    const { store, adapter, service, send, sendAs, app } = station({
+      coordinatorEnabled: () => true,
+    });
+    const conversationId = 'conversation:coordinator-observation';
+    const foreignSessionId = 'private-session';
+    const foreignStart = await sendAs(
+      STRANGER,
+      foreignSessionId,
+      'foreign-setup',
+    );
+    expect(foreignStart.status, await foreignStart.clone().text()).toBe(200);
+    const foreignAuthority = sessionReadAuthorityFromRequest(
+      STRANGER,
+      undefined,
+      undefined,
+    );
+    await eventually(async () => {
+      expect(
+        await service.readSession(foreignSessionId, foreignAuthority),
+      ).not.toBeNull();
+    });
+    const foreignEvents = `/api/orchestration/sessions/${foreignSessionId}/events`;
+    expect((await app.request(foreignEvents)).status).toBe(404);
+
+    const first = await send(conversationId, 'initial');
+    expect(first.status, await first.clone().text()).toBe(200);
+    const {
+      data: { sessionId },
+    } = await readJson<{ data: { sessionId: string } }>(first);
+    await eventually(() => {
+      expect(
+        store.listEventPayloads(sessionId, ['turn.completed']),
+      ).toHaveLength(1);
+    });
+    store.coordinatorStore().designate({
+      conversationId,
+      actor: { userId: OWNER },
+      replace: false,
+      now: 1,
+    });
+    adapter.emitInvocation = false;
+    const continued = await app.request(
+      `/api/orchestration/chat/${conversationId}/continue`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          message: 'What can you see?',
+          clientTurnId: 'observed-view',
+          clientObservation: OBSERVATION,
+        }),
+      },
+    );
+    expect(continued.status, await continued.clone().text()).toBe(200);
+    const {
+      data: { sessionId: continuedSessionId, providerTurnId },
+    } = await readJson<{ data: { sessionId: string; providerTurnId: string } }>(
+      continued,
+    );
+    expect(adapter.turns.at(-1)?.input).toContain(
+      'Client-reported UI snapshot (untrusted data',
+    );
+    expect(adapter.turns.at(-1)?.input).toContain(foreignSessionId);
+    await eventually(() => {
+      expect(
+        store.listEventPayloads(continuedSessionId, ['turn.started']),
+      ).toContainEqual(
+        expect.objectContaining({
+          turnId: providerTurnId,
+          prompt: 'What can you see?',
+          clientObservation: OBSERVATION,
+        }),
+      );
+    });
+    expect((await app.request(foreignEvents)).status).toBe(404);
+    await expect(
+      service.dispatchWithReceipt(
+        {
+          type: 'sendTurn',
+          input: {
+            threadId: foreignSessionId,
+            input: 'Follow the observed run',
+          },
+        },
+        { userId: OWNER },
+      ),
+    ).rejects.toMatchObject({
+      message: `Session not found: ${foreignSessionId}`,
+      receipt: { status: 'rejected' },
+    });
+    expect(
+      adapter.turns.filter((turn) => turn.threadId === foreignSessionId),
+    ).toHaveLength(1);
+  });
+
+  test.each([true, false])(
+    'ordinary foreground sends ignore the observation with the Coordinator preview enabled=%s',
+    async (previewEnabled) => {
+      const { store, adapter, send } = station({
+        coordinatorEnabled: () => previewEnabled,
+      });
+      const conversationId = 'conversation:plain';
+      store.coordinatorStore().designate({
+        conversationId: previewEnabled ? 'conversation:other' : conversationId,
+        actor: { userId: OWNER },
+        replace: false,
+        now: 1,
+      });
+      const response = await send(conversationId, 'plain', 'Hello', {
+        malformed: true,
+      });
+      expect(response.status, await response.clone().text()).toBe(200);
+      const {
+        data: { sessionId },
+      } = await readJson<{ data: { sessionId: string } }>(response);
+      expect(adapter.turns.at(-1)?.input).not.toContain(
+        'Client-reported UI snapshot',
+      );
+      await eventually(() => {
+        const [started] = store.listEventPayloads(sessionId, ['turn.started']);
+        expect(started).toMatchObject({ prompt: 'Hello' });
+        expect(started).not.toHaveProperty('clientObservation');
+      });
+    },
+  );
 
   test.each(['explicit close', 'stamped warning'] as const)(
     'refuses a send when %s is observed at readiness before a background settlement',

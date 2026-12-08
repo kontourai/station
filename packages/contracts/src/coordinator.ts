@@ -12,6 +12,51 @@
  * delivered again within `COORDINATOR_WAKE_DEDUPE_WINDOW_MS`.
  */
 
+export const COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES = 16 * 1024;
+
+/** A client-reported UI view. Identifiers here confer no authority. */
+export interface CoordinatorClientObservation {
+  readonly capturedAt: string;
+  readonly omittedCount: number;
+  readonly visibleTasks: readonly {
+    readonly id: string;
+    readonly projectSlug?: string;
+    readonly title?: string;
+    readonly status: string;
+  }[];
+  readonly openApprovals: {
+    readonly count: number;
+    readonly ids: readonly string[];
+  };
+  readonly activeRuns: readonly {
+    readonly id: string;
+    readonly sessionId?: string;
+    readonly projectSlug?: string;
+    readonly status: string;
+  }[];
+  readonly visibleBoards: readonly {
+    readonly slug: string;
+    readonly title?: string;
+  }[];
+  readonly route: {
+    readonly path: string;
+    readonly projectSlug?: string;
+  };
+}
+
+export interface CoordinatorForegroundTurnContext {
+  readonly clientObservation?: CoordinatorClientObservation;
+}
+
+export function coordinatorObservationFits(
+  observation: CoordinatorClientObservation,
+): boolean {
+  return (
+    new TextEncoder().encode(JSON.stringify(observation)).byteLength <=
+    COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES
+  );
+}
+
 /** A bounded coordinator-maintained note about one readable conversation. */
 export const COORDINATOR_PICTURE_MAX_ITEMS = 30;
 /** Finished entries are shown for seven days after their last update. */

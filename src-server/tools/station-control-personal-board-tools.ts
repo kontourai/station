@@ -1,9 +1,13 @@
+import { PERSONAL_BOARD_SURFACE } from '@kontourai/station-contracts/personal-board';
 import {
   getPersonalBoard,
   listPersonalLayouts,
   proposePersonalBoard,
 } from '@kontourai/station-sdk/client';
-import { personalBoardSlugSchema } from '@kontourai/station-sdk/personal-board';
+import {
+  inspectPersonalBoardDefinition,
+  personalBoardSlugSchema,
+} from '@kontourai/station-sdk/personal-board';
 import {
   fromJsonSchema,
   type JsonSchemaType,
@@ -33,18 +37,56 @@ export function registerPersonalBoardTools(server: StationControlToolRegistry) {
   );
   server.tool(
     'get_personal_board',
-    'Read a Personal Board’s saved definition, pending proposal and revision. Read before proposing an edit; preserve sections the person did not ask to change.',
-    { slug: z.string().min(1) },
-    async ({ slug }) =>
-      jsonToolResult(
-        await toToolEnvelope(
-          getPersonalBoard(
-            resolveControlApiBase(),
-            slug,
-            controlRequestOptions(),
-          ),
-        ),
-      ),
+    'Read a Personal Board’s saved definition, pending proposal and revision. Set inspectSurface for accepted section kinds, widths, item limits and link rules plus validation issues in the saved definition or draft. Supply expectedRevision to check for a stale draft. Supply candidate to dry-run validation without saving, with or without a Board slug. Read before proposing an edit and preserve sections the person did not ask to change.',
+    {
+      slug: z.string().min(1).optional(),
+      inspectSurface: z.literal(true).optional(),
+      expectedRevision: z.string().length(64).optional(),
+      candidate: z.unknown().optional(),
+    },
+    async ({ slug, inspectSurface, expectedRevision, candidate }) => {
+      const dryRun =
+        candidate === undefined
+          ? undefined
+          : inspectPersonalBoardDefinition(candidate);
+      const candidateDiagnostics = dryRun && {
+        valid: dryRun.definition !== null,
+        issues: dryRun.issues,
+      };
+      if (!slug) {
+        if (expectedRevision !== undefined || (!inspectSurface && !dryRun))
+          return jsonToolResult({
+            success: false,
+            error:
+              'Supply a Board slug for a revision check or read, or request surface rules or candidate validation.',
+          });
+        return jsonToolResult({
+          success: true,
+          data: {
+            surface: PERSONAL_BOARD_SURFACE,
+            candidate: candidateDiagnostics,
+          },
+        });
+      }
+      const result = await toToolEnvelope(
+        getPersonalBoard(resolveControlApiBase(), slug, {
+          ...controlRequestOptions(),
+          inspectSurface:
+            inspectSurface || expectedRevision !== undefined || dryRun
+              ? true
+              : undefined,
+          expectedRevision,
+        }),
+      );
+      return jsonToolResult(
+        result.success && candidateDiagnostics
+          ? {
+              ...result,
+              data: { ...result.data, candidate: candidateDiagnostics },
+            }
+          : result,
+      );
+    },
   );
   const proposalInput = personalBoardProposalSchema.extend({
     slug: personalBoardSlugSchema,

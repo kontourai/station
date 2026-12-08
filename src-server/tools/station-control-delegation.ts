@@ -7470,6 +7470,7 @@ export async function executeExecutionTargetMessage(
       'attachments',
       'expectedInputRequest',
       'skillExperience',
+      'clientObservation',
     ]);
   const capturedProject = admission?.project;
   const capturedAgent = admission?.agentSpec;
@@ -7488,6 +7489,7 @@ export async function executeExecutionTargetMessage(
       input.attachments?.length ||
       input.resolveAttachments ||
       input.ambientContext ||
+      input.clientObservation ||
       input.delegation ||
       input.automaticBackground ||
       input.ephemeral ||
@@ -8318,6 +8320,9 @@ export async function executeExecutionTargetMessage(
             dispatchContext,
             {
               nativeMemoryReadAuthority: readAuthority,
+              ...(context?.clientObservation
+                ? { clientObservation: context.clientObservation }
+                : {}),
               ...(input.taskRoomInvocationAdmission
                 ? {
                     receiverExecutionAdmission:
@@ -8593,6 +8598,7 @@ export async function continueExecutionTargetMessage(
       'attachments',
       'expectedInputRequest',
       'skillExperience',
+      'clientObservation',
     ]);
   const readAuthority = readAuthorityForInput(input);
   const selectedTarget = await resolveTarget(

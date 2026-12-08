@@ -32,6 +32,12 @@ import type {
   ConversationContextBoundaryProjection,
   ConversationContextBoundaryRequest,
 } from '@kontourai/station-contracts/conversation-context-boundary';
+import {
+  COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES,
+  type CoordinatorClientObservation,
+  type CoordinatorForegroundTurnContext,
+  coordinatorObservationFits,
+} from '@kontourai/station-contracts/coordinator';
 import type {
   CliSessionGroupListPage,
   CliSessionGroupView,
@@ -1146,6 +1152,77 @@ export const foregroundMessageObjectSchema = z.object({
   personalApprovalDefault: z.enum(['ask', 'auto', 'never']).optional(),
 });
 
+const observationId = z.string().min(1).max(512);
+const observationTitle = z.string().max(512).optional();
+const observationStatus = z.string().min(1).max(80);
+const observationCount = z.number().int().nonnegative().safe();
+const observationItemsMax = COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES;
+const clientObservationSchema = z
+  .object({
+    capturedAt: z.string().max(40).datetime({ offset: true }),
+    omittedCount: observationCount,
+    visibleTasks: z
+      .array(
+        z
+          .object({
+            id: observationId,
+            projectSlug: observationId.optional(),
+            title: observationTitle,
+            status: observationStatus,
+          })
+          .strict(),
+      )
+      .max(observationItemsMax),
+    openApprovals: z
+      .object({
+        count: observationCount,
+        ids: z.array(observationId).max(observationItemsMax),
+      })
+      .strict(),
+    activeRuns: z
+      .array(
+        z
+          .object({
+            id: observationId,
+            sessionId: observationId.optional(),
+            projectSlug: observationId.optional(),
+            status: observationStatus,
+          })
+          .strict(),
+      )
+      .max(observationItemsMax),
+    visibleBoards: z
+      .array(
+        z
+          .object({
+            slug: observationId,
+            title: observationTitle,
+          })
+          .strict(),
+      )
+      .max(observationItemsMax),
+    route: z
+      .object({
+        path: z.string().min(1).max(2048).startsWith('/'),
+        projectSlug: observationId.optional(),
+      })
+      .strict(),
+  })
+  .strict()
+  .refine(
+    ({ openApprovals }) => openApprovals.ids.length <= openApprovals.count,
+  )
+  .refine(coordinatorObservationFits);
+
+class InvalidClientObservation extends Error {
+  readonly code = 'invalid_client_observation';
+  constructor() {
+    super(
+      'clientObservation must be a valid Coordinator UI snapshot of at most 16 KiB.',
+    );
+  }
+}
+
 /**
  * #3568: the follow-up a `/chat` send hands to its conversation's inbox when
  * the conversation is busy, or undefined when this send cannot be held there.
@@ -1272,7 +1349,10 @@ function requireForegroundBody(
 // takes `whenBusy`. An older Station strips the unknown key and refuses a busy
 // send as it always did, so the client keeps holding the message.
 export const foregroundMessageSchema = foregroundMessageObjectSchema
-  .extend({ whenBusy: z.literal('queue').optional() })
+  .extend({
+    whenBusy: z.literal('queue').optional(),
+    clientObservation: z.unknown().optional(),
+  })
   .superRefine(requireForegroundBody);
 const delegatedForegroundMessageSchema = foregroundMessageObjectSchema
   .extend({
@@ -1293,6 +1373,7 @@ export const continueForegroundMessageSchema = foregroundMessageObjectSchema
     conversationId: true,
   })
   .extend({
+    clientObservation: z.unknown().optional(),
     // A continuation is remote-capable. Never silently strip a current-host
     // reference: that would hide a cross-host byte dispatch from the caller.
     attachmentRefs: z.never().optional(),
@@ -1573,7 +1654,7 @@ interface DelegateTaskRequest {
   delegationAttemptCaller?: { readonly deviceId: string };
 }
 
-interface ForegroundMessageRequest {
+interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
   /** #4827: see `ForegroundMessageInput.personAuthored`. */
   personAuthored?: true;
   skillExperience?: SkillExperienceStartInputV1;
@@ -1623,7 +1704,8 @@ interface ForegroundMessageRequest {
   personalApprovalDefault?: ApprovalMode;
 }
 
-interface ContinueForegroundMessageRequest {
+interface ContinueForegroundMessageRequest
+  extends CoordinatorForegroundTurnContext {
   conversationId: string;
   /** #3568: stops only a same-key retry's join wait (`ForegroundMessageInput.joinWaitSignal`). */
   joinWaitSignal?: AbortSignal;
@@ -2674,6 +2756,26 @@ export function createOrchestrationRoutes(
       getTenantRequestContext(c.req.raw),
       deps.hostedTenantRegistry,
     );
+  const readClientObservation = (
+    c: Context,
+    raw: unknown,
+    conversationId: string | undefined,
+  ): CoordinatorClientObservation | undefined => {
+    if (raw === undefined || !conversationId || requestMayBeAnAgent(c.req.raw))
+      return undefined;
+    const authority = readAuthorityFor(c);
+    if (
+      authority.mode !== 'personal' ||
+      !orchestrationService.isCoordinatorForPerson(
+        conversationId,
+        authority.userId,
+      )
+    )
+      return undefined;
+    const parsed = clientObservationSchema.safeParse(raw);
+    if (!parsed.success) throw new InvalidClientObservation();
+    return parsed.data;
+  };
   const mutationIdentity = (c: PrincipalResolutionContext) => {
     const { userId } = resolveActorPrincipal(deps, c);
     const tenant = getTenantRequestContext(c.req.raw);
@@ -3121,12 +3223,14 @@ export function createOrchestrationRoutes(
       const {
         delegation: claimedDelegation,
         delegationAttestation,
+        clientObservation: rawObservation,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        clientObservation?: unknown;
       };
       if (!body.clientTurnId)
         return c.json(
@@ -3271,6 +3375,10 @@ export function createOrchestrationRoutes(
 
       const { principal, userId, ownerAttribution, fullAccessGrant } =
         resolveDispatchActor(deps, c);
+      const clientObservation =
+        route.composer && resolvedTarget.environment.kind === 'current'
+          ? readClientObservation(c, rawObservation, body.conversationId)
+          : undefined;
       const keyHeld = await inboxKeyHeldRefusal(
         c,
         body.conversationId,
@@ -3360,6 +3468,7 @@ export function createOrchestrationRoutes(
       let stagedBinding: AttachmentTurnBinding | undefined;
       const foregroundRequest = {
         ...body,
+        ...(clientObservation ? { clientObservation } : {}),
         ...(verifiedMcpPromptOrigin
           ? { mcpPromptOrigin: verifiedMcpPromptOrigin }
           : {}),
@@ -3473,20 +3582,21 @@ export function createOrchestrationRoutes(
       // whose body names exactly the binding the inbox will continue through,
       // and whom placement would accept (`submit` refuses anyone else); any
       // other send goes on to the dispatch, which answers it as before.
-      const followUp = deps.threadInbox
-        ? inboxFollowUpOf(body, {
-            delegated: Boolean(claimedDelegation || delegation),
-            remote: resolvedTarget.environment.kind !== 'current',
-            filesQueueable: Boolean(
-              deps.storeQueuedAttachment &&
-                (!stagedAttachments?.length ||
-                  (principal &&
-                    deps.hydrateStagedAttachments &&
-                    deps.acceptStagedAttachments &&
-                    deps.releaseStagedAttachments)),
-            ),
-          })
-        : undefined;
+      const followUp =
+        deps.threadInbox && !clientObservation
+          ? inboxFollowUpOf(body, {
+              delegated: Boolean(claimedDelegation || delegation),
+              remote: resolvedTarget.environment.kind !== 'current',
+              filesQueueable: Boolean(
+                deps.storeQueuedAttachment &&
+                  (!stagedAttachments?.length ||
+                    (principal &&
+                      deps.hydrateStagedAttachments &&
+                      deps.acceptStagedAttachments &&
+                      deps.releaseStagedAttachments)),
+              ),
+            })
+          : undefined;
       const followUpBinding =
         followUp &&
         (await orchestrationService.hasReadableSession(
@@ -4652,7 +4762,13 @@ export function createOrchestrationRoutes(
         );
       }
       try {
-        const body = getBody(c);
+        const {
+          clientObservation: rawObservation,
+          environment,
+          attachments,
+          ...body
+        } = getBody(c) as z.infer<typeof continueForegroundMessageSchema>;
+        const conversationId = param(c, 'conversationId');
         if (!body.clientTurnId)
           return c.json(
             {
@@ -4664,11 +4780,8 @@ export function createOrchestrationRoutes(
           );
         if (
           deps.resolveInboundDeviceKind?.(c) === 'delegation' &&
-          (body.environment?.kind !== 'current' ||
-            !(await delegationConversationIsLocal(
-              c,
-              param(c, 'conversationId'),
-            )))
+          (environment?.kind !== 'current' ||
+            !(await delegationConversationIsLocal(c, conversationId)))
         )
           return c.json(
             { success: false, error: 'Receiver-local conversation required' },
@@ -4709,41 +4822,48 @@ export function createOrchestrationRoutes(
           deps.stationControlDispatchScope,
           () => ({
             kind: 'conversation',
-            conversationId: param(c, 'conversationId'),
-            remote: namesAnotherStation(body.environment),
+            conversationId,
+            remote: namesAnotherStation(environment),
           }),
         );
         if (scopeRefused) return scopeRefused;
         const { principal, userId, ownerAttribution, fullAccessGrant } =
           resolveDispatchActor(deps, c);
+        const clientObservation = namesAnotherStation(environment)
+          ? undefined
+          : readClientObservation(c, rawObservation, conversationId);
         const keyHeld = await inboxKeyHeldRefusal(
           c,
-          param(c, 'conversationId'),
+          conversationId,
           body.clientTurnId,
           userId,
         );
         if (keyHeld) return keyHeld;
         const keyRefused = await inboxKeyDeliveryRefusal(
           c,
-          param(c, 'conversationId'),
+          conversationId,
           body.clientTurnId,
           userId,
         );
         if (keyRefused) return keyRefused;
         const data = await deps.continueForegroundMessage({
           ...body,
-          ...(body.environment
+          ...(attachments
+            ? { attachments: attachments as ChatAttachmentInput[] }
+            : {}),
+          ...(clientObservation ? { clientObservation } : {}),
+          ...(environment
             ? {
                 environment:
-                  body.environment.kind === 'saved'
+                  environment.kind === 'saved'
                     ? {
                         kind: 'saved' as const,
-                        id: environmentId(body.environment.id),
+                        id: environmentId(environment.id),
                       }
                     : { kind: 'current' as const },
               }
             : {}),
-          conversationId: param(c, 'conversationId'),
+          conversationId,
           userId,
           // archive#4075 stage 2 review round 1 (F1, HIGH): this is the
           // PRIMARY send path after session start (the composer's own

@@ -85,7 +85,9 @@ For example:
 > Projects, recent work, and a note reminding me to review the release.
 
 The Agent can list and read Personal Boards, then propose a new dashboard or a
-revision. It cannot apply that proposal through the authoring tools. An existing
+revision. It can use `get_personal_board` to inspect accepted section settings,
+check for a stale revision, or validate a candidate before saving a proposal.
+It cannot apply that proposal through the authoring tools. An existing
 saved Board stays visible until you choose **Review proposal**, inspect the
 preview, and choose **Apply Board**. You can edit the proposal before applying
 it, or dismiss it. A newly proposed Board is marked **(draft)** in the sidebar.
