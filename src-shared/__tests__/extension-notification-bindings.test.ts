@@ -221,6 +221,13 @@ describe('extension notification bindings', () => {
         observedAgainst: ['codex-adapter-transport'],
         evidence: 'station-session-source-emitter',
       },
+      {
+        namespace: 'kiro-acp',
+        type: 'context-compacted',
+        consumer: 'transcript.marker',
+        observedAgainst: ['acp-adapter-events'],
+        evidence: 'station-session-source-emitter',
+      },
       // Engine-extension rows whose consumer is implemented today: the
       // canonical-event consumers the ACP mapper publishes, and the
       // notifications Station accepts as host chrome.

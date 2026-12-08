@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"useInboxGroups change adds preview-gated PR matching to filtering; no dialog, layer, focus or viewport behavior changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/useInboxGroups.ts"]}
+  ]
+}

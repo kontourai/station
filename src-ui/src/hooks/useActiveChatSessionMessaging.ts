@@ -51,6 +51,8 @@ import { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import {
   type ChatMessage,
+  type EphemeralEnd,
+  ephemeralAfterSend,
   isTurnInFlight,
 } from '../contexts/active-chats-state';
 import {
@@ -287,9 +289,11 @@ function discardedMessageNotice(
   restored: boolean,
   text: string,
   composed = false,
-): { role: 'system'; content: string } {
+): { role: 'system'; endsWhen: EphemeralEnd; content: string } {
   return {
     role: 'system',
+    // Echoed text survives nowhere else, so it stays until dismissed.
+    endsWhen: composed || restored ? 'next-send' : 'dismissed',
     content: composed
       ? 'This message was discarded, so it was not sent.'
       : restored
@@ -540,6 +544,7 @@ export function useSendMessage(
           } satisfies OutboundDispatchTransportResult;
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: 'Connect to this chat’s account before sending.',
         });
         return false;
@@ -573,6 +578,7 @@ export function useSendMessage(
       ) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content:
             accountPreferences.status === 'error'
               ? 'Account preferences could not be loaded. Reload saved preferences in Settings before starting this chat.'
@@ -652,7 +658,11 @@ export function useSendMessage(
                         ),
                       )[0];
         if (refusal) {
-          addEphemeralMessage(sessionId, { role: 'system', content: refusal });
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            endsWhen: 'next-send',
+            content: refusal,
+          });
           options?.onAdmission?.('not-invoked');
           return false;
         }
@@ -678,6 +688,7 @@ export function useSendMessage(
         if (/^\/[^\s:]+:[^\s]+/.test(content)) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'turn-idle',
             content:
               'MCP prompts cannot be queued or steered during a turn. Send this prompt after the current turn finishes.',
           });
@@ -689,6 +700,7 @@ export function useSendMessage(
         ) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'turn-idle',
             content:
               'Messages with attachments cannot be queued during a turn yet. Your message is still in the composer; send it when the turn finishes.',
           });
@@ -732,6 +744,7 @@ export function useSendMessage(
       if (options?.requireSteer && !steerOpenTurn) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'dismissed',
           sendFailure: true,
           content:
             'The running turn can no longer be steered. Your draft is still in the composer.',
@@ -754,6 +767,7 @@ export function useSendMessage(
         if (typeof result === 'string' && result !== 'CLEAR') {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'next-send',
             content: `Slash command **${content}** was sent as user message`,
           });
           content = result;
@@ -767,6 +781,7 @@ export function useSendMessage(
             updateChat(sessionId, { input: submittedDraft });
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'turn-idle',
               content:
                 'MCP prompts cannot be sent as steering. Send this prompt after the current turn finishes.',
             });
@@ -791,6 +806,7 @@ export function useSendMessage(
         if (!claimState.conversationId) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content:
               'Open the conversation before steering. Your message is still in the composer.',
@@ -804,6 +820,7 @@ export function useSendMessage(
         ) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content: 'Verify your Station connection before steering.',
           });
@@ -944,6 +961,7 @@ export function useSendMessage(
               await liveSteer.unanswered();
               addEphemeralMessage(sessionId, {
                 role: 'system',
+                endsWhen: 'turn-idle',
                 content:
                   'Steering was not confirmed. Station will be checked before retrying.',
               });
@@ -953,6 +971,7 @@ export function useSendMessage(
           }
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content: failureMessage,
           });
@@ -1035,6 +1054,7 @@ export function useSendMessage(
         ) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'turn-idle',
             content:
               'A turn started while preparing this message. Send it after that turn finishes.',
           });
@@ -1096,7 +1116,16 @@ export function useSendMessage(
       let requestMade = false;
 
       if (!leaveComposer) clearInput(sessionId);
+      // The person sent again: a notice about what they did last (command
+      // output, a refused attempt, a confirmation) has been read and acted on.
+      // An outbox replay is not their send and leaves those notices alone.
+      const settledNotices = options?.dispatch
+        ? undefined
+        : ephemeralAfterSend(
+            activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+          );
       updateChat(sessionId, {
+        ...(settledNotices ? { ephemeralMessages: settledNotices } : {}),
         status: 'sending',
         // #2309: the optimistic window the server has not acknowledged yet.
         sendAwaitingTurnStart: true,
@@ -1225,6 +1254,7 @@ export function useSendMessage(
             }
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'next-send',
               content:
                 retiredAs === 'accepted'
                   ? 'This message was already delivered, so it was not sent again.'
@@ -1540,6 +1570,7 @@ export function useSendMessage(
         if (carriedApprovalPick && receipt.approvalMode?.recorded === false) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'next-send',
             content: supersededPickNote(receipt.approvalMode.approvalMode),
           });
         }
@@ -1681,6 +1712,7 @@ export function useSendMessage(
           clearStreamingMessage(sessionId);
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             content: `Visual skill start was not confirmed. Your selection is retained; inspect the conversation before trying again. ${describeStationFailure(error).body}`,
           });
           invalidate(['orchestration-sessions']);
@@ -1718,6 +1750,7 @@ export function useSendMessage(
           );
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content: FULL_ACCESS_REFUSAL_SUMMARY,
             fullAccessRefusal: {
@@ -1936,6 +1969,7 @@ export function useSendMessage(
                     )
                   : {
                       role: 'system',
+                      endsWhen: 'next-send',
                       content:
                         'This message was already delivered, so it was not sent again.',
                     },
@@ -1964,6 +1998,7 @@ export function useSendMessage(
           // the completion-notice comment above for why that matters.
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'retry-settled',
             queuedRetry: true,
             // archive#3686. Neither line asserts a network condition or a
             // moment of recovery, because this device observes neither.
@@ -2129,6 +2164,7 @@ export function useSendMessage(
         if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
         const failureMessage = {
           role: 'system' as const,
+          endsWhen: 'dismissed' as const,
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&

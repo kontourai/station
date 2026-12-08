@@ -699,7 +699,10 @@ describe('WorktreeProvisioningService', () => {
         providerKind: 'codex',
         isolation: { mode: 'worktree' },
       }),
-    ).rejects.toThrow(/dirty repository/);
+    ).rejects.toThrow(
+      // #5960: names what is uncommitted and what to do about it.
+      'Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (README.md). A new worktree starts from a commit and would not include them; commit or discard them, then start again.',
+    );
     expect(worktreeConflictPreventedTotal.add).toHaveBeenCalledWith(1, {
       detection_source: 'dirty_repo',
     });
@@ -707,6 +710,58 @@ describe('WorktreeProvisioningService', () => {
       outcome: 'failure',
       provider_kind: 'codex',
       reason: 'dirty_repo',
+    });
+  });
+
+  test('a dirty-repository refusal names at most three paths and counts the rest (#5960)', async () => {
+    const repoPath = createRepo();
+    writeFileSync(join(repoPath, 'README.md'), '# dirty\n');
+    for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.txt'])
+      writeFileSync(join(repoPath, name), 'new\n');
+    const service = new WorktreeProvisioningService();
+
+    await expect(
+      service.provision({
+        repoPath,
+        threadId: 'many-dirty-session',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree' },
+      }),
+    ).rejects.toThrow(
+      /has 5 uncommitted changes \(README\.md, a\.txt, b\.txt, and 2 more\)/,
+    );
+  });
+
+  test('excludeUncommittedSource provisions from the base commit and leaves the folder alone (#5960)', async () => {
+    const repoPath = createRepo();
+    const baseCommit = git(repoPath, ['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(repoPath, 'README.md'), '# another writer\n');
+    writeFileSync(join(repoPath, 'draft.txt'), 'in progress\n');
+    const service = new WorktreeProvisioningService();
+
+    const metadata = await service.provision({
+      repoPath,
+      threadId: 'isolated-writer',
+      providerKind: 'codex',
+      isolation: { mode: 'worktree' },
+      excludeUncommittedSource: true,
+    });
+
+    expect(metadata?.baseCommit).toBe(baseCommit);
+    expect(git(metadata!.path, ['rev-parse', 'HEAD']).trim()).toBe(baseCommit);
+    // The other writer's work is neither copied in nor disturbed.
+    expect(readFileSync(join(metadata!.path, 'README.md'), 'utf8')).toBe(
+      '# test\n',
+    );
+    expect(existsSync(join(metadata!.path, 'draft.txt'))).toBe(false);
+    expect(readFileSync(join(repoPath, 'README.md'), 'utf8')).toBe(
+      '# another writer\n',
+    );
+    expect(readFileSync(join(repoPath, 'draft.txt'), 'utf8')).toBe(
+      'in progress\n',
+    );
+    expect(worktreeConflictPreventedTotal.add).not.toHaveBeenCalledWith(1, {
+      detection_source: 'dirty_repo',
     });
   });
 

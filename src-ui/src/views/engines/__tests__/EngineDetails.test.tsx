@@ -2,7 +2,10 @@
  * @vitest-environment jsdom
  */
 
-import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -16,6 +19,10 @@ vi.mock('../../../hooks/useNewChatDefaultEngineId', () => ({
 
 import { createConnectionInspector } from '../../../../../src-server/services/connections/connection-inspector.js';
 import { EngineDetails } from '../EngineDetails';
+
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 
 function engine(overrides: Record<string, unknown> = {}) {
   return {
@@ -51,6 +58,21 @@ const evidence = (status: 'passed' | 'failed', at: string) => ({
 });
 
 describe('EngineDetails', () => {
+  test('links the Agents using this engine', () => {
+    render(
+      <EngineDetails
+        connection={engine()}
+        engineOn
+        signInOwner="On this computer"
+        usedBy={[{ slug: agentId('writer'), name: 'Writer' }]}
+      />,
+    );
+    expect(screen.getByText('Used by')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Writer' }).getAttribute('href'),
+    ).toBe('/agents/writer');
+  });
+
   beforeEach(() => {
     state.defaultId = undefined;
   });
@@ -66,6 +88,7 @@ describe('EngineDetails', () => {
       />,
     );
     expect(screen.getByText("Claude Code's own")).toBeTruthy();
+    expect(screen.getByText('No agents')).toBeTruthy();
     expect(screen.getByText('2 · live')).toBeTruthy();
     expect(screen.getByText(/^Passed /)).toBeTruthy();
     expect(screen.queryByText('Default for')).toBeNull();

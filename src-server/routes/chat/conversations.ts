@@ -499,11 +499,28 @@ const messageSearchQuerySchema = z.object({
   query: z.string().trim().min(2).max(256),
 });
 
+const fileHistoryCursorSchema = z.object({
+  source: z.literal('store'),
+  id: z.string().min(1),
+  updatedAt: z.string(),
+});
+
+function parseFileHistoryCursor(value: string) {
+  try {
+    return fileHistoryCursorSchema.parse(
+      JSON.parse(Buffer.from(value, 'base64url').toString('utf8')),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 async function _listPersonalFileConversationItems(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   userId: string,
   limit: number,
   lineage?: Pick<SessionMessageReader, 'successorConversationId'>,
+  page?: { after?: Pick<ConversationListItem, 'id' | 'updatedAt'> },
 ): Promise<{ items: ConversationListItem[]; hasMore: boolean }> {
   const pages = await Promise.all(
     [...memoryAdapters].map(async ([slug, adapter]) => {
@@ -513,23 +530,35 @@ async function _listPersonalFileConversationItems(
       const conversations: Awaited<
         ReturnType<FileMemoryAdapter['queryConversations']>
       > = [];
-      for (let offset = 0; conversations.length <= limit; ) {
-        const batch = await adapter.queryConversations({
+      const isRoot = (conversation: { id: string }) =>
+        lineage?.successorConversationId?.(conversation.id) === undefined;
+      if (page) {
+        const after = page.after;
+        const rows = await adapter.queryConversations({
           userId,
           resourceId: slug,
-          orderBy: 'updated_at',
-          orderDirection: 'DESC',
-          limit: limit + 1,
-          ...(offset > 0 ? { offset } : {}),
         });
-        conversations.push(
-          ...batch.filter(
-            (conversation) =>
-              lineage?.successorConversationId?.(conversation.id) === undefined,
-          ),
+        const eligible = rows.filter(
+          (conversation) =>
+            isRoot(conversation) &&
+            (!after || compareConversationRecency(conversation, after) > 0),
         );
-        if (batch.length <= limit) break;
-        offset += batch.length;
+        eligible.sort(compareConversationRecency);
+        conversations.push(...eligible.slice(0, limit + 1));
+      } else {
+        for (let offset = 0; conversations.length <= limit; ) {
+          const batch = await adapter.queryConversations({
+            userId,
+            resourceId: slug,
+            orderBy: 'updated_at',
+            orderDirection: 'DESC',
+            limit: limit + 1,
+            ...(offset > 0 ? { offset } : {}),
+          });
+          conversations.push(...batch.filter(isRoot));
+          if (batch.length <= limit) break;
+          offset += batch.length;
+        }
       }
       return {
         hasMore: conversations.length > limit,
@@ -584,15 +613,19 @@ async function _listPersonalFileConversationItems(
 }
 
 function compareConversationRecency(
-  left: ConversationListItem,
-  right: ConversationListItem,
+  left: Pick<ConversationListItem, 'id' | 'updatedAt'>,
+  right: Pick<ConversationListItem, 'id' | 'updatedAt'>,
 ): number {
   const leftTime = Date.parse(left.updatedAt);
   const rightTime = Date.parse(right.updatedAt);
   const byUpdatedAt =
     (Number.isNaN(rightTime) ? 0 : rightTime) -
     (Number.isNaN(leftTime) ? 0 : leftTime);
-  return byUpdatedAt || right.id.localeCompare(left.id);
+  return (
+    byUpdatedAt ||
+    right.id.localeCompare(left.id) ||
+    Number(right.id > left.id) - Number(right.id < left.id)
+  );
 }
 
 export function createConversationRoutes(
@@ -1842,7 +1875,7 @@ export function createConversationRoutes(
       const authority = authorityFor(c.req.raw);
       const hosted = isHostedSessionReadAuthority(authority);
       const pageQuery = conversationHistoryPageQuerySchema
-        .extend({ source: z.literal('runtime').optional() })
+        .extend({ source: z.enum(['runtime', 'store']).optional() })
         .safeParse({
           cursor: c.req.query('cursor'),
           limit: c.req.query('limit'),
@@ -1853,6 +1886,51 @@ export function createConversationRoutes(
           { success: false, error: 'Invalid conversation history page' },
           400,
         );
+      }
+      if (pageQuery.data.source === 'store') {
+        if (hosted) {
+          return c.json(
+            { success: false, error: 'File history is personal only' },
+            404,
+          );
+        }
+        const { cursor, limit } = pageQuery.data;
+        const after = cursor ? parseFileHistoryCursor(cursor) : undefined;
+        if (cursor && !after) {
+          return c.json(
+            { success: false, error: 'Invalid file history cursor' },
+            400,
+          );
+        }
+        const runtimeSlug = runtimeAgentKey(slug);
+        const adapter = getAdapter(runtimeSlug);
+        const page = adapter
+          ? await _listPersonalFileConversationItems(
+              new Map([[runtimeSlug, adapter]]),
+              authority.userId,
+              limit,
+              sessionMessageReader,
+              { after },
+            )
+          : { items: [], hasMore: false };
+        const last = page.items.at(-1);
+        const nextCursor =
+          page.hasMore && last
+            ? Buffer.from(
+                JSON.stringify({
+                  source: 'store',
+                  id: last.id,
+                  updatedAt: last.updatedAt,
+                }),
+              ).toString('base64url')
+            : undefined;
+        return c.json({
+          success: true,
+          data: {
+            ...page,
+            ...(nextCursor ? { nextCursor } : {}),
+          },
+        });
       }
       const runtimeOnly = hosted || pageQuery.data.source === 'runtime';
       if (!runtimeOnly && pageQuery.data.cursor) {

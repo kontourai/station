@@ -21,6 +21,7 @@ import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
+import { scaledPx } from '../../lib/font-preferences';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type {
   ComposerAttachmentStageSnapshot,
@@ -2095,7 +2096,7 @@ export function ChatInputArea({
             }}
             style={
               {
-                '--composer-font-size': `${fontSize}px`,
+                '--composer-font-size': scaledPx(fontSize),
                 resize: 'none',
                 minHeight: 0,
               } as React.CSSProperties

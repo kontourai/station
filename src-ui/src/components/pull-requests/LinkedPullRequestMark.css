@@ -1,0 +1,51 @@
+.linked-pr-mark {
+  /* Merged reads as purple, as on the forges; teal accent is too close to open. */
+  --linked-pr-merged: #8250df;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--k-text-muted);
+}
+
+.linked-pr-mark__glyph {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+}
+
+.linked-pr-mark[data-state="open"] .linked-pr-mark__glyph {
+  color: var(--k-positive);
+}
+.linked-pr-mark[data-state="draft"] .linked-pr-mark__glyph,
+.linked-pr-mark[data-state="unknown"] .linked-pr-mark__glyph {
+  color: var(--k-text-faint);
+}
+.linked-pr-mark[data-state="merged"] .linked-pr-mark__glyph {
+  color: var(--linked-pr-merged);
+}
+.linked-pr-mark[data-state="closed"] .linked-pr-mark__glyph {
+  color: var(--k-negative);
+}
+
+.linked-pr-mark__checks {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--k-caution);
+}
+.linked-pr-mark[data-checks="failing"] .linked-pr-mark__checks {
+  background: var(--k-negative);
+}
+.linked-pr-mark[data-checks="passing"] .linked-pr-mark__checks {
+  background: var(--k-positive);
+}
+
+.linked-pr-mark__extra {
+  color: var(--k-text-faint);
+}
+
+[data-theme="dark"] .linked-pr-mark {
+  --linked-pr-merged: #a475f9;
+}

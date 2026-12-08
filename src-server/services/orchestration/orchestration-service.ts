@@ -27,6 +27,11 @@ import {
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import {
+  type AutopilotGrant,
+  type AutopilotPosture,
+  autopilotPostureForGrant,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ChildWorkItem,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
@@ -2969,6 +2974,11 @@ export class OrchestrationService {
     string,
     NonNullable<SessionCommandInternalOptions['delegationLaunch']>
   >();
+  private autopilotGrantResolver?: (target: {
+    ownerPrincipalId?: string;
+    conversationId?: string;
+    ancestorConversationIds?: readonly string[];
+  }) => readonly AutopilotGrant[];
   private readonly sessionCommandImplementation: SessionCommandImplementation;
   readonly sessionQueries: SessionQueryModule;
   /** Authoritative inventory-to-session open state; routes do not restitch it. */
@@ -3517,6 +3527,7 @@ export class OrchestrationService {
       options.resolveStationDefaultWorkspaceIsolation;
     this.approvalPosture = new ApprovalPosture({
       store: options.eventStore,
+      autopilotActive: (threadId) => this.isAutopilotActiveFor(threadId),
       resolveStationDefault: options.resolveStationDefaultApprovalMode,
       // #2436: the Agent's own default, from the same execution-config read
       // the credential-profile pin uses (`loadAgentExecutionConfig`).
@@ -9700,6 +9711,35 @@ export class OrchestrationService {
             delegationLaunch?.grant.access === 'full-access' &&
             delegationLaunch.current() &&
             !managedCeilingRefuses('never');
+          const attestedStartDelegation =
+            internal?.delegationProvenance &&
+            (internal.delegationProvenance.provenance === 'caller-derived' ||
+              internal.delegationProvenance.provenance ===
+                'runtime-attested') &&
+            isDeepStrictEqual(
+              postureInput.metadata?.delegation,
+              internal.delegationProvenance.context,
+            )
+              ? internal.delegationProvenance.context
+              : undefined;
+          const startDispatchOrigin: TurnDispatchOrigin = isPersonChatStart(
+            postureInput,
+            context,
+            internal,
+          )
+            ? 'interactive'
+            : attestedStartDelegation
+              ? 'delegation'
+              : 'unknown';
+          const autopilotActive =
+            !managedCeilingRefuses('never') &&
+            this.isAutopilotActiveFor(postureInput.threadId, {
+              ...(context.userId ? { ownerPrincipalId: context.userId } : {}),
+              ...(attestedStartDelegation
+                ? { attestedDelegation: attestedStartDelegation }
+                : {}),
+              dispatchOrigin: startDispatchOrigin,
+            });
           const confinement = inheritedHost
             ? 'host'
             : this.approvalPosture.startConfinement(
@@ -9731,6 +9771,7 @@ export class OrchestrationService {
             threadId: postureInput.threadId,
             provider: adapter.provider,
             phase: 'start',
+            autopilotActive,
             ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
@@ -11480,10 +11521,19 @@ export class OrchestrationService {
               agentSlug: typeof agentSlug === 'string' ? agentSlug : undefined,
               prior: this.approvalPosture.appliedOf(turnInput.threadId),
             };
+            const turnDispatchOrigin = classifyTurnDispatchOrigin(
+              internal?.dispatchOrigin,
+              context?.clientOrigin,
+            );
+            const autopilotActive = this.isAutopilotActiveFor(
+              turnInput.threadId,
+              { dispatchOrigin: turnDispatchOrigin },
+            );
             const modelOptions = await this.approvalPosture.resolve({
               threadId: turnInput.threadId,
               provider: adapter.provider,
               phase: 'turn',
+              autopilotActive,
               acpControl: this.acpApprovalControlOfThread(
                 turnInput.threadId,
                 adapter.provider,
@@ -18092,6 +18142,278 @@ export class OrchestrationService {
    * `workspace`: the grant it recorded has been taken back. The operator's
    * stamps, and stamps with no recorded grantor, apply as written.
    */
+  setAutopilotGrantResolver(
+    resolver:
+      | ((target: {
+          ownerPrincipalId?: string;
+          conversationId?: string;
+          ancestorConversationIds?: readonly string[];
+        }) => readonly AutopilotGrant[])
+      | undefined,
+  ): void {
+    this.autopilotGrantResolver = resolver;
+  }
+
+  private readAttestedDelegationOfThread(
+    threadId: string,
+  ): Record<string, unknown> | undefined {
+    const store = this.options.eventStore;
+    if (!store) return undefined;
+    for (const event of [
+      store.firstEventByMethod(threadId, 'session.started'),
+      store.latestEventByMethod(threadId, 'session.started'),
+    ]) {
+      const metadata = (
+        event?.payload as { metadata?: Record<string, unknown> } | undefined
+      )?.metadata;
+      const provenance = metadata?.[DELEGATION_PROVENANCE_METADATA_KEY];
+      if (
+        (provenance === 'caller-derived' ||
+          provenance === 'runtime-attested') &&
+        metadata?.delegation &&
+        typeof metadata.delegation === 'object'
+      ) {
+        return metadata.delegation as Record<string, unknown>;
+      }
+    }
+    return undefined;
+  }
+
+  private autopilotLineageOf(
+    threadId: string,
+    attestedDelegation?: {
+      readonly rootConversationId?: string;
+      readonly parentConversationId?: string;
+      readonly parentSessionId?: string;
+    },
+  ): {
+    conversationId: string;
+    ancestorConversationIds: string[];
+    attestedAncestorSessionIds: string[];
+  } {
+    const conversationId =
+      this.options.eventStore?.conversationForSession(threadId)
+        ?.conversationId ?? threadId;
+    const ancestorConversationIds = new Set<string>();
+    const attestedAncestorSessionIds = new Set<string>();
+    const visited = new Set<string>([threadId]);
+    const queue: Array<{
+      id?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+    }> = [{ id: threadId, attestedDelegation }];
+    let steps = 0;
+    while (queue.length > 0 && steps < 16) {
+      steps += 1;
+      const current = queue.shift()!;
+      const attestedRecords: Array<{
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      }> = [];
+      if (current.attestedDelegation) {
+        attestedRecords.push(current.attestedDelegation);
+      }
+      if (current.id) {
+        const stored = this.readAttestedDelegationOfThread(current.id);
+        if (stored) attestedRecords.push(stored);
+        const lineage = this.options.eventStore?.conversationForSession(
+          current.id,
+        );
+        if (
+          lineage?.conversationId &&
+          lineage.conversationId !== conversationId
+        ) {
+          ancestorConversationIds.add(lineage.conversationId);
+        }
+        if (
+          lineage?.predecessorSessionId &&
+          !visited.has(lineage.predecessorSessionId)
+        ) {
+          visited.add(lineage.predecessorSessionId);
+          queue.push({ id: lineage.predecessorSessionId });
+        }
+      }
+      for (const d of attestedRecords) {
+        if (typeof d.rootConversationId === 'string' && d.rootConversationId) {
+          ancestorConversationIds.add(d.rootConversationId);
+        }
+        if (
+          typeof d.parentConversationId === 'string' &&
+          d.parentConversationId
+        ) {
+          ancestorConversationIds.add(d.parentConversationId);
+        }
+        if (typeof d.parentSessionId === 'string' && d.parentSessionId) {
+          attestedAncestorSessionIds.add(d.parentSessionId);
+          const parentConv = this.options.eventStore?.conversationForSession(
+            d.parentSessionId,
+          )?.conversationId;
+          if (parentConv) ancestorConversationIds.add(parentConv);
+          if (!visited.has(d.parentSessionId)) {
+            visited.add(d.parentSessionId);
+            queue.push({ id: d.parentSessionId });
+          }
+        }
+      }
+    }
+    attestedAncestorSessionIds.delete(threadId);
+    return {
+      conversationId,
+      ancestorConversationIds: [...ancestorConversationIds],
+      attestedAncestorSessionIds: [...attestedAncestorSessionIds],
+    };
+  }
+
+  private hasNonInteractiveAttestedAncestor(
+    attestedAncestorSessionIds: readonly string[],
+  ): boolean {
+    const store = this.options.eventStore;
+    if (!store) return false;
+    for (const ancestorId of attestedAncestorSessionIds) {
+      const facts = readSessionDispatchFacts(store, ancestorId);
+      const origin = facts.priorOrigin();
+      if (
+        facts.taskBound ||
+        origin === 'automation' ||
+        origin === 'task-dispatch'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isAutopilotDispatchEligible(
+    threadId: string,
+    attestedAncestorSessionIds: readonly string[],
+    options?: {
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): boolean {
+    const store = this.options.eventStore;
+    const facts = store ? readSessionDispatchFacts(store, threadId) : undefined;
+    const isAttestedDelegation = Boolean(
+      options?.attestedDelegation ||
+        facts?.delegatedChild ||
+        attestedAncestorSessionIds.length > 0,
+    );
+    const blockedByAncestor = this.hasNonInteractiveAttestedAncestor(
+      attestedAncestorSessionIds,
+    );
+
+    if (options?.dispatchOrigin !== undefined) {
+      if (options.dispatchOrigin === 'interactive') {
+        return !blockedByAncestor;
+      }
+      if (options.dispatchOrigin === 'delegation') {
+        return isAttestedDelegation && !blockedByAncestor;
+      }
+      return false;
+    }
+
+    if (!facts) return false;
+    const prior = facts.priorOrigin();
+    if (prior === 'automation' || prior === 'task-dispatch') {
+      return false;
+    }
+    if (prior === 'interactive') {
+      return !blockedByAncestor;
+    }
+    if (prior === 'delegation' || isAttestedDelegation) {
+      return isAttestedDelegation && !blockedByAncestor;
+    }
+    // `unknown` is rejected for execution/tool checks (fail closed); only the
+    // read-only banner posture query may display an armed grant before the
+    // first turn is sent on a non-Task-bound session.
+    return options?.allowPreFirstTurnDisplay === true && !facts.taskBound;
+  }
+
+  autopilotGrantsFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): readonly AutopilotGrant[] {
+    if (!this.autopilotGrantResolver || !threadId) return [];
+    if (managedCeilingRefuses('never')) return [];
+    const ownerPrincipalId =
+      options?.ownerPrincipalId ?? this.sessionRecordedOwnerId(threadId);
+    if (!ownerPrincipalId) return [];
+    const {
+      conversationId,
+      ancestorConversationIds,
+      attestedAncestorSessionIds,
+    } = this.autopilotLineageOf(threadId, options?.attestedDelegation);
+    if (
+      !this.isAutopilotDispatchEligible(
+        threadId,
+        attestedAncestorSessionIds,
+        options,
+      )
+    ) {
+      return [];
+    }
+    return this.autopilotGrantResolver({
+      ownerPrincipalId,
+      conversationId,
+      ancestorConversationIds,
+    });
+  }
+
+  autopilotGrantFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): AutopilotGrant | undefined {
+    return this.autopilotGrantsFor(threadId, options)[0];
+  }
+
+  isAutopilotActiveFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+    },
+  ): boolean {
+    return this.autopilotGrantsFor(threadId, options).length > 0;
+  }
+
+  autopilotPosture(threadId: string): AutopilotPosture {
+    return autopilotPostureForGrant(
+      this.autopilotGrantFor(threadId, { allowPreFirstTurnDisplay: true }),
+    );
+  }
+
   delegationGrantPosture(threadId: string) {
     const launch = this.activeDelegationGrants.get(threadId);
     if (!launch || !this.delegationParentActive(threadId)) return null;

@@ -48,7 +48,7 @@
 .project-page__modal-description {
   margin: 0 0 16px;
   color: var(--text-muted);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {

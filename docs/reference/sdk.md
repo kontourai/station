@@ -5405,6 +5405,13 @@ knowledgeQueries.namespaces(projectSlug)             // GET /api/projects/:slug/
 
 ---
 
+## Agent conversation inventory
+
+`listAgentConversationPage(apiBase, agentSlug, options)` accepts `source: 'runtime'`
+for indexed history and `source: 'store'` for personal file-backed history.
+Pass the returned `nextCursor` with the same source and Agent. When combining
+both sources, deduplicate by conversation ID. See [List Agent Conversations](api.md#list-agent-conversations).
+
 ## Conversation history windows
 
 Headless callers can import `getOrchestrationSessionDetailWindow` from

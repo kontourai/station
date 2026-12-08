@@ -40,6 +40,11 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
+**Text size**, **Interface font** and **Code font** are on the **Appearance**
+page, next to Density. They are saved on this device only, so a font you have
+installed here is not assumed on another device. See
+[Text size and fonts](appearance.md#text-size-and-fonts).
+
 **Default send mode** in Your account preferences sets how follow-ups are
 sent during a running turn on this Station. Queue is the default. Steer
 applies when the current turn and draft support it. You can change the mode
@@ -287,6 +292,7 @@ only when this Station's build can run it; if none is, the section says
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `visual-skills` | Visual skills | Offers installed visual skills in the start composer (**⋯ → Use a visual skill**) and the New Chat agent list. | Only the entry points are the preview: installing, validating and authoring visual skills work either way, and a chat already started with one keeps its skill view and any unsent next stage. Turning it off mid-draft stops New Chat showing or starting a chosen, unsent visual skill; turning it back on restores that choice. |
 | `delegation-grants` | Delegation grants | Manages operator grants for named delegations. | Grants can give children an additional checkout, network access, or full host access. |
+| `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the chat banner. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
 | `workload-budget-settings` | Workload budget settings | Shows a memory budget editor under **Settings → Advanced → Host options**: per-engine and total memory for engine workloads, beside the host's memory and where each value comes from. | Only the editor is the preview; budgets themselves are enforced either way. On a Linux Station service a lower budget kills memory-heavy commands sooner, and a total below current use is refused; an environment variable still overrides the saved value; elsewhere the values are only saved. Turning the preview off keeps saved values in force (save empty fields first to clear them). |
 | `project-sharing-setting` | Project sharing setting | Shows **Project sharing with local accounts** under **Settings → System**, where the Station operator turns on invitations with username and password accounts and picks the sign-in address. | Only the control is the preview. Applying restarts Station through its process supervisor. Turning the preview off keeps the saved choice in force; environment variables set by the deployment always win. See [deployment authentication](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#turn-it-on-from-settings). |
 | `project-coordination` | Project brief, memory and models | Starts every new Session in a Project with its goal, instructions and memory notes on every engine, and adds Brief, Memory, Models and effort, and Usage to Project settings ([details](#project-brief-memory-and-models)). | Adds the brief and memory index to each new Session's first turn, which costs tokens. Copies a Project's rules into its brief once. Turning it off stops adding them; saved briefs and notes remain. |
@@ -475,10 +481,10 @@ for requirements, limits and error recovery.
 the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
-Enabling it also reveals six independent previews: **Flow delivery preview**,
+Enabling it also reveals independent previews: **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
-**Station routes preview**, **Station updates preview**, and **Inbox row
-actions preview**. Each starts off
+**Station routes preview**, **Station updates preview**, **Inbox row
+actions preview**, and **Linked pull requests preview**. Each starts off
 and is saved on this device. The tools require both Developer tools and their
 own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
@@ -488,6 +494,16 @@ the Station-wide Feature previews above.
 `Shift+F10`) row menus, durable chat/session/task ID copy, a desktop Details
 metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
 shelf at the top of Chats (saved per authority on this browser).
+
+**Linked pull requests preview** shows a chat's linked pull request in Chats
+as a state icon and its number (open, draft, merged or closed, with a dot for
+failing, passing or pending checks, and `+N` when the chat links more than
+one). Hover the icon for the title, repository and state. In the Chats search
+box and in Search (**Chats** results), you can find a chat by a linked pull
+request's number (`5593` or `#5593`), `owner/repo#5593`, its GitHub or GitLab
+URL, or words from its title. Search covers the chats Station has already
+loaded into Chats and the Search chat list. A pull request whose status Station
+could not read is found by number but not by title.
 
 **Swipe actions preview** lets you swipe a conversation left in the inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.

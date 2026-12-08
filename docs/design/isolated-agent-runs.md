@@ -20,8 +20,11 @@ creating an owned Project worktree. Checkout uses that exact commit even if the
 ref moves afterwards. Resolution and checkout disable Git replacement objects,
 so a replace ref cannot silently substitute another commit's contents.
 Missing refs and non-commit objects refuse before the worktree directory or
-branch is created. Existing dirty-repository, configuration,
-path and ownership checks still apply.
+branch is created. Existing configuration, path and ownership checks still
+apply. A worktree start refuses a Project folder with uncommitted changes, and
+the refusal names up to three of them, because the new checkout would not
+include them. The one exception is a writer isolated from another writer,
+described under [Parallel Station writers](#parallel-station-writers).
 
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The
@@ -88,8 +91,12 @@ map from Project slug to policy. An absent entry means `isolate`.
 warning on both Sessions. `refuse` rejects the new start and records the
 reason on the active writer. `isolate` refuses when a worktree is unavailable,
 including when the folder is outside a Git repository. An isolated child sees
-“Own worktree: another agent is writing in this folder.” The start record and
-the affected Sessions retain the decision. Policies are readable via
+“Own worktree: another agent is writing in this folder. Its uncommitted
+changes there are not in this worktree.” The start record and the affected
+Sessions retain the decision. Uncommitted changes in the busy folder do not
+refuse this start: they are the other writer's work in progress, and the new
+worktree starts from the base commit without them
+([#5960](https://github.com/kontourai/station/issues/5960)). Policies are readable via
 `station config get projectParallelWriterPolicies` and Station Control's
 `get_config`.
 

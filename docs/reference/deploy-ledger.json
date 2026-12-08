@@ -1,5 +1,45 @@
 [
   {
+    "timestampUtc": "2026-12-07T23:25:52Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261207.47943010577",
+    "sha": "f34ab591758f2a51bdfb972c7a8aa705876ffd68",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47943010577",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261207.47943010577 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "78d1be016e5a3fe483e32f0f06f2d79f35a0a50c",
+      "groups": {
+        "feat": [
+          "[#5958](https://github.com/kontourai/station/pull/5958) feat(ui): failed-session bell rows lead with their next step",
+          "[#5950](https://github.com/kontourai/station/pull/5950) feat(ui): one type scale, with text size and font settings",
+          "[#5947](https://github.com/kontourai/station/pull/5947) feat(desktop): draw the Station frame on Windows",
+          "[#5956](https://github.com/kontourai/station/pull/5956) feat(inbox): show linked pull request state marks and find chats by pull request"
+        ],
+        "fix": [
+          "[#5961](https://github.com/kontourai/station/pull/5961) fix(ui): every ephemeral notice names what ends it",
+          "[#5959](https://github.com/kontourai/station/pull/5959) fix(inbox): name the agent-message sender and show it only while it needs a look",
+          "[#5953](https://github.com/kontourai/station/pull/5953) fix(ui): drop the queued-retry notice once Station accepts the message",
+          "[#5955](https://github.com/kontourai/station/pull/5955) fix(chat): keep a tool-call run on one line while its batch chunk loads or fails",
+          "[#5951](https://github.com/kontourai/station/pull/5951) fix(chat): restore linked reader history and show tool servers",
+          "[#5946](https://github.com/kontourai/station/pull/5946) fix(connections): hide saved engine launch secrets from connection reads",
+          "[#5952](https://github.com/kontourai/station/pull/5952) fix(android): no navigation-bar gap under the composer while the keyboard is open"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 11
+    }
+  },
+  {
     "timestampUtc": "2026-12-07T10:05:12Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261207",

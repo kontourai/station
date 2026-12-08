@@ -301,6 +301,7 @@ function publicEngineConnection(
   );
   if (
     registry &&
+    engineIdentity !== 'station' &&
     !registry.engineConnections.some((connection) => connection.id === publicId)
   ) {
     return undefined;
@@ -1725,6 +1726,14 @@ export class ConnectionService {
         model.capabilities.includes('llm') &&
         model.status === 'ready',
     );
+    const adoptedIds = new Set(
+      addedRegistry?.engineConnections
+        .filter(
+          ({ source }) =>
+            source?.kind === 'native' && source.addedBy === 'station',
+        )
+        .map(({ id }) => String(id)),
+    );
     const projected = runtimes.map((runtime) => {
       const engineRuntime =
         runtime.config.provider === 'station-agent'
@@ -1782,9 +1791,12 @@ export class ConnectionService {
         // while `codex` refused to start on "prerequisites missing: Codex
         // login" (2026-10-22).
       }
-      const projected = failure
+      const observed = failure
         ? applyRuntimeAuthenticationFailure(engineRuntime, failure)
         : engineRuntime;
+      const projected = adoptedIds.has(runtime.id)
+        ? { ...observed, addedBy: 'station' as const }
+        : observed;
       return this.withReadinessEvidence(
         projected,
         this.runtimeConnectionFingerprint(

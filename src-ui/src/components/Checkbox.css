@@ -57,7 +57,7 @@
 }
 
 .cb__label {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-primary);
 }
 

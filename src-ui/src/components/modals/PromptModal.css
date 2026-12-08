@@ -1,7 +1,7 @@
 .prompt-modal__label {
   display: block;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -11,7 +11,7 @@
   box-sizing: border-box;
   min-height: var(--touch-target-min, auto);
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: var(--st-body);
   font-family: var(--font-mono, monospace);
   color: var(--text-primary);
   background: var(--bg-input, var(--bg-secondary));
@@ -26,6 +26,6 @@
 
 .prompt-modal__error {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: var(--st-meta);
   color: var(--error-text);
 }

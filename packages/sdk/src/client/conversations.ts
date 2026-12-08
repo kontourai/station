@@ -207,7 +207,7 @@ export async function listAgentConversations(
 export async function listAgentConversationPage(
   apiBase: string,
   agentSlug: string,
-  opts?: ConversationInventoryOptions & { source?: 'runtime' },
+  opts?: ConversationInventoryOptions & { source?: 'runtime' | 'store' },
 ): Promise<ConversationInventoryPage> {
   const params = new URLSearchParams();
   if (opts?.source) params.set('source', opts.source);

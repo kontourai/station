@@ -43,7 +43,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 /* ── Failure State ── */
@@ -77,7 +77,7 @@
    optional"). Two dialogs, two label systems, one app. Matched to
    `.editor-label`, which is the treatment the reference dialog uses. */
 .schedule__field-label {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -111,7 +111,7 @@
 .schedule__field textarea,
 .schedule__field select {
   padding: 0.625rem 0.75rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-family: var(--font-mono);
   background: var(--bg-secondary);
   color: var(--text-primary);
@@ -161,7 +161,7 @@
   border-radius: 0.4375rem;
   background: transparent;
   color: var(--text-secondary);
-  font: 600 0.8rem var(--font-sans);
+  font: 600 var(--st-body) var(--font-sans);
   cursor: pointer;
   transition:
     color var(--motion-fast) var(--ease-standard),
@@ -198,7 +198,7 @@
 .schedule-mode-editor__sentence,
 .schedule-mode-editor__time-row > span:first-child {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 .schedule-mode-editor__number {
@@ -228,7 +228,7 @@
   border-radius: 50%;
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font: 600 0.75rem var(--font-sans);
+  font: 600 var(--st-meta) var(--font-sans);
   cursor: pointer;
   transition:
     color var(--motion-fast) var(--ease-standard),
@@ -298,7 +298,7 @@
   background: none;
   border: none;
   outline: none;
-  font-size: 1.75rem;
+  font-size: var(--st-hero);
   font-weight: 500;
   font-family: inherit;
   text-align: center;
@@ -364,7 +364,7 @@
   animation: cron-help-in var(--motion-fast) var(--ease-standard);
 }
 .cron-editor__error {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--error-text);
   font-weight: 500;
   text-align: center;
@@ -423,7 +423,7 @@
 
 .schedule__cron-human {
   width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--accent-primary);
   font-weight: 500;
   margin-bottom: 0.25rem;
@@ -439,7 +439,7 @@
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--st-label);
   border: 1px solid var(--border-primary);
 }
 
@@ -449,7 +449,7 @@
   .schedule__field input,
   .schedule__field textarea,
   .schedule__field select {
-    font-size: max(1rem, var(--k-text-md));
+    font-size: max(var(--st-field-floor), var(--st-prose));
   }
 
   .cron-editor__fields,
@@ -459,7 +459,7 @@
   }
 
   .cron-editor__input {
-    font-size: 1.25rem;
+    font-size: var(--st-title);
   }
 
   .schedule-mode-editor__tab,
@@ -514,7 +514,7 @@
   border-radius: 0.25rem;
   background: var(--bg-input);
   color: var(--text-primary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   box-sizing: border-box;
 }
 
@@ -557,7 +557,7 @@
 }
 
 .agent-picker__option-name {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -577,5 +577,5 @@
 
 .agent-picker__check {
   color: var(--accent-primary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }

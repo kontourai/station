@@ -29,6 +29,7 @@ import {
   createDefaultChatState,
   createEphemeralMessageState,
   defaultBackendMessages,
+  type EphemeralEnd,
   editQueuedMessageState,
   hydrateActiveChats,
   mergeChatUpdates,
@@ -38,6 +39,7 @@ import {
   removeQueuedMessageState,
   reorderQueuedMessageState,
   serializeActiveChats,
+  settleEphemeralMessages,
 } from './active-chats-state';
 
 import { backgroundTasksStore } from './background-tasks-store';
@@ -581,7 +583,8 @@ export class ActiveChatsStore {
       current,
       updates,
     );
-    const next = this.withKnownActivity(chat);
+    // A turn-bound notice goes with the turn state it described.
+    const next = settleEphemeralMessages(this.withKnownActivity(chat));
     this.chats[targetSessionId!] = next;
     if (
       next.conversationId !== current.conversationId ||
@@ -663,7 +666,8 @@ export class ActiveChatsStore {
     if (!chat) return;
     const next = createEphemeralMessageState(
       chat,
-      { role: 'system', content },
+      // Both callers echo text that survives nowhere else.
+      { role: 'system', content, endsWhen: 'dismissed' },
       this.now,
       this.randomId,
       chatBelongsToStation(chat) ? this.getBackendMessages : () => [],
@@ -772,6 +776,8 @@ export class ActiveChatsStore {
     message: {
       role: 'user' | 'assistant' | 'system';
       content: string;
+      /** What ends this notice (`EphemeralEnd`); every producer names one. */
+      endsWhen: EphemeralEnd;
       attachments?: any[];
       action?: {
         label: string;
@@ -783,6 +789,7 @@ export class ActiveChatsStore {
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
       queuedRetry?: boolean;
       childWorkKey?: string;
+      extensionStatus?: 'compaction' | 'clear';
       backgroundTaskNotice?: BackgroundTaskNotice;
     },
   ) {

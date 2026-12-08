@@ -115,13 +115,29 @@ describe('agent registry', () => {
     const registry = await loadOrCreateAgentRegistry(loader);
     expect(registry.engineConnections).toContainEqual({
       id: 'claude',
-      source: { kind: 'native' },
+      source: { kind: 'native', addedBy: 'station' },
     });
     expect(registry.defaultAgents).toContainEqual({
       id: 'claude',
       kind: 'engine-connection',
       engineConnectionId: 'claude',
     });
+  });
+
+  it('explicitly adding an adopted engine clears its origin while retaining its default Agent', async () => {
+    const loader = new ConfigLoader({ projectHomeDir: createHome() });
+    await adoptNativeEngineConnection(loader, 'codex');
+    const adopted = await loadOrCreateAgentRegistry(loader);
+    expect(adopted.engineConnections).toEqual([
+      { id: 'codex', source: { kind: 'native', addedBy: 'station' } },
+    ]);
+
+    await registerEngineConnection(loader, 'codex');
+    const claimed = await loadOrCreateAgentRegistry(loader);
+    expect(claimed.engineConnections).toEqual([
+      { id: 'codex', source: { kind: 'native' } },
+    ]);
+    expect(claimed.defaultAgents).toEqual(adopted.defaultAgents);
   });
 
   it('records a decline when a native engine is removed, and adoption honors it (#1575)', async () => {

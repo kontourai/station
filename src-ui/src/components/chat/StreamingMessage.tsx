@@ -7,6 +7,7 @@ import type {
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useStreamingContent } from '../../hooks/useStreamingContent';
 import { useStreamingHaptics } from '../../hooks/useStreamingHaptics';
+import { scaledPx } from '../../lib/font-preferences';
 import { retryActivityLabel } from '../../utils/chat-activity';
 import { openTurnStartedAtMs } from '../../utils/conversation-activity';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
@@ -253,7 +254,10 @@ function StreamingMessageWithApps({
           {agentIcon}
         </div>
       )}
-      <div className="message assistant" style={{ fontSize: `${fontSize}px` }}>
+      <div
+        className="message assistant"
+        style={{ fontSize: scaledPx(fontSize) }}
+      >
         {!isMobile && (
           <MessageAttribution
             agent={attributionAgent ?? null}
@@ -325,20 +329,12 @@ function StreamingMessageWithApps({
                 subagents,
               ];
             }
-            const inlineRows = [...run.calls, ...(run.interludes ?? [])]
-              .sort((a, b) => a.index - b.index)
-              .map(({ part, index }) =>
-                part.type === 'reasoning'
-                  ? renderInterlude(part, index)
-                  : renderToolCall(part, index),
-              );
             return [
               <ToolCallBatchBoundary
                 key={block.key}
                 run={run}
                 renderCall={renderToolCall}
                 renderInterlude={renderInterlude}
-                pending={inlineRows}
               />,
               subagents,
             ];
