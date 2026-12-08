@@ -18,7 +18,7 @@ import { OrchestrationService } from '../orchestration-service.js';
 const makeTempDir = trackTempDirs();
 const logger = createLogger({
   name: 'autopilot-posture-test',
-  level: 'silent',
+  level: 'error',
 });
 const OWNER = 'local-operator';
 
@@ -99,7 +99,7 @@ describe('ApprovalPosture with bounded Autopilot', () => {
     const posture = new ApprovalPosture({
       autopilotActive: () => active,
       resolveStationDefault: async () => 'ask',
-      resolveProjectDefault: async () => 'auto',
+      resolveProjectDefault: async () => 'auto' as const,
     });
 
     const started = await posture.resolve({
@@ -235,6 +235,7 @@ describe('OrchestrationService real Autopilot lineage, provenance, owner, and st
       adapterRegistry: emptyRegistry,
       eventBus: new EventBus(),
       eventStore,
+      logger,
     });
     service.setAutopilotGrantResolver((target) =>
       grantStore.activeGrantsFor(target),

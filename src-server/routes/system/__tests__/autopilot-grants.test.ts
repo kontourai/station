@@ -17,7 +17,7 @@ import { createAutopilotGrantRoutes } from '../autopilot-grants.js';
 const makeTempDir = trackTempDirs();
 const logger = createLogger({
   name: 'autopilot-grants-route-test',
-  level: 'silent',
+  level: 'error',
 });
 const OWNER = 'local-operator';
 

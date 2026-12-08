@@ -1,3 +1,4 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
@@ -9,7 +10,7 @@ import { createStagedPreToolPolicyEvaluator } from '../pre-tool-policy.js';
 
 const logger = createLogger({
   name: 'pre-tool-policy-autopilot-test',
-  level: 'silent',
+  level: 'error',
 });
 
 function setManagedMaxApprovalMode(mode: 'ask' | 'auto' | 'never' | null) {
@@ -32,7 +33,6 @@ function makeEvaluator(overrides: {
   autopilotActive?: boolean;
   configProtectionBlock?: boolean;
   untrusted?: 'allow' | 'ask' | 'deny';
-  delegatedBlocked?: boolean;
   guardianDecision?: 'allow' | 'deny' | 'defer';
 }) {
   return createStagedPreToolPolicyEvaluator({
@@ -56,7 +56,7 @@ function makeEvaluator(overrides: {
         } as never)
       : undefined,
     untrustedContentPermission: overrides.untrusted
-      ? () => overrides.untrusted
+      ? async () => overrides.untrusted
       : undefined,
     approvalGuardian: overrides.guardianDecision
       ? ({
@@ -73,8 +73,6 @@ function makeEvaluator(overrides: {
           }),
         } as never)
       : undefined,
-    delegatedToolBlocked: () => overrides.delegatedBlocked === true,
-    requestApproval: vi.fn().mockResolvedValue({ approved: false }),
   });
 }
 
@@ -89,22 +87,24 @@ describe('pre-tool-policy with bounded Autopilot', () => {
       untrusted: 'ask',
     });
 
-    // Interactive chat auto-allows routine askBeforeUse and untrusted:ask.
     const interactive = await evaluate(
-      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { toolCallId: 'tc-1', toolName: 'bash', toolArgs: { command: 'ls' } },
       { agentSlug: 'tester', conversationId: 'conv-1' },
       { interaction: 'managed', hasInteractiveApproval: true },
     );
     expect(interactive).toEqual({ behavior: 'allow' });
 
-    // Delegated child spawned from a covered chat tree also auto-allows.
     const delegatedChild = await evaluate(
-      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { toolCallId: 'tc-2', toolName: 'bash', toolArgs: { command: 'ls' } },
       {
         agentSlug: 'tester',
         conversationId: 'conv-child',
         delegation: {
+          mode: 'isolated-child',
           depth: 1,
+          maxDepth: 3,
+          parentAgentSlug: agentId('parent'),
+          rootAgentSlug: agentId('parent'),
           denyApprovals: true,
           rootConversationId: 'conv-1',
         },
@@ -113,9 +113,8 @@ describe('pre-tool-policy with bounded Autopilot', () => {
     );
     expect(delegatedChild).toEqual({ behavior: 'allow' });
 
-    // Unattended non-delegated run (scheduled job / webhook / /invoke) is NOT auto-allowed.
     const unattended = await evaluate(
-      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { toolCallId: 'tc-3', toolName: 'bash', toolArgs: { command: 'ls' } },
       { agentSlug: 'tester', conversationId: 'conv-cron' },
       { interaction: 'managed', hasInteractiveApproval: false },
     );
@@ -130,7 +129,11 @@ describe('pre-tool-policy with bounded Autopilot', () => {
     expect(
       (
         await guardianDeny(
-          { toolName: 'bash', toolArgs: { command: 'rm -rf /tmp/x' } },
+          {
+            toolCallId: 'tc-4',
+            toolName: 'bash',
+            toolArgs: { command: 'rm -rf /tmp/x' },
+          },
           { agentSlug: 'tester', conversationId: 'conv-1' },
           { interaction: 'managed', hasInteractiveApproval: true },
         )
@@ -145,6 +148,7 @@ describe('pre-tool-policy with bounded Autopilot', () => {
       (
         await configProtected(
           {
+            toolCallId: 'tc-5',
             toolName: 'write_file',
             toolArgs: { path: '~/.station/config.json' },
           },
@@ -160,12 +164,16 @@ describe('pre-tool-policy with bounded Autopilot', () => {
     expect(
       (
         await delegatedBlocked(
-          { toolName: 'delegate_task', toolArgs: {} },
+          { toolCallId: 'tc-6', toolName: 'delegate_task', toolArgs: {} },
           {
             agentSlug: 'tester',
             conversationId: 'conv-child',
             delegation: {
+              mode: 'isolated-child',
               depth: 1,
+              maxDepth: 3,
+              parentAgentSlug: agentId('parent'),
+              rootAgentSlug: agentId('parent'),
               denyApprovals: true,
               allowedTools: ['read_file'],
             },
@@ -182,7 +190,11 @@ describe('pre-tool-policy with bounded Autopilot', () => {
     expect(
       (
         await untrustedDenied(
-          { toolName: 'bash', toolArgs: { command: 'curl example.com' } },
+          {
+            toolCallId: 'tc-7',
+            toolName: 'bash',
+            toolArgs: { command: 'curl example.com' },
+          },
           { agentSlug: 'tester', conversationId: 'conv-1' },
           { interaction: 'managed', hasInteractiveApproval: true },
         )
@@ -192,6 +204,7 @@ describe('pre-tool-policy with bounded Autopilot', () => {
     const authorityChange = makeEvaluator({ autopilotActive: true });
     const authRes = await authorityChange(
       {
+        toolCallId: 'tc-8',
         toolName: 'station-control_update_config',
         toolArgs: { defaultApprovalMode: 'never' },
       },
@@ -205,13 +218,12 @@ describe('pre-tool-policy with bounded Autopilot', () => {
     setManagedMaxApprovalMode('auto');
     const evaluate = makeEvaluator({ autopilotActive: true });
     const res = await evaluate(
-      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { toolCallId: 'tc-9', toolName: 'bash', toolArgs: { command: 'ls' } },
       { agentSlug: 'tester', conversationId: 'conv-1' },
       { interaction: 'managed', hasInteractiveApproval: true },
     );
     expect(res.behavior).toBe('ask');
 
-    // Revoking Autopilot while guardian review is awaiting prevents allow.
     setManagedMaxApprovalMode(null);
     let active = true;
     const midRevoke = createStagedPreToolPolicyEvaluator({
@@ -237,10 +249,9 @@ describe('pre-tool-policy with bounded Autopilot', () => {
           return { decision: 'defer', reason: 'needs review' };
         }),
       } as never,
-      requestApproval: vi.fn().mockResolvedValue({ approved: false }),
     });
     const afterMidRevoke = await midRevoke(
-      { toolName: 'bash', toolArgs: { command: 'ls' } },
+      { toolCallId: 'tc-10', toolName: 'bash', toolArgs: { command: 'ls' } },
       { agentSlug: 'tester', conversationId: 'conv-1' },
       { interaction: 'managed', hasInteractiveApproval: true },
     );

@@ -18,7 +18,7 @@ import {
 } from '../managed-approval-ceiling.js';
 
 const makeTempDir = trackTempDirs();
-const logger = createLogger({ name: 'autopilot-grant-test', level: 'silent' });
+const logger = createLogger({ name: 'autopilot-grant-test', level: 'error' });
 const OWNER = 'local-operator';
 
 function grantsPath(home: string): string {

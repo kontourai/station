@@ -5181,10 +5181,12 @@ export function configureRuntimeRoutes(
       context.logger,
     );
     context.orchestrationService.setAutopilotGrantResolver((target) =>
-      autopilotPreview.select({
-        enabled: () => autopilotGrants.activeGrantsFor(target),
-        disabled: () => [],
-      }),
+      autopilotPreview
+        ? autopilotPreview.select({
+            enabled: () => autopilotGrants.activeGrantsFor(target),
+            disabled: () => [],
+          })
+        : [],
     );
     context.app.route(
       '/config/autopilot-grants',
