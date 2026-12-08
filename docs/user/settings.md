@@ -386,12 +386,10 @@ shown explicitly instead of an empty review list.
 Open **Verification evidence** in Overview to inspect a kept Flow gate or
 an independent review. The drawer shows what ran, the recorded commits when
 available, and the scope of the result. A kept gate shows its original verdict
-and the standing of the retained evidence as of its last check. To follow a
+and flags stale or unavailable evidence separately. To follow a
 route-back to its run, enable **Flow delivery** in Developer tools. A review
 with any unfinished reviewer stays incomplete even when it has zero
 findings. Use **Copy review ID** to share the exact review reference.
-The [verification coordinator](https://github.com/kontourai/station/blob/main/docs/reference/verification-receipts.md) keeps
-its workspace-digest receipts with its runs.
 
 With **Walkthroughs** also enabled, Browser clips made by the Task's bound
 agent appear under **Screens** with their commit and duration. With **Device

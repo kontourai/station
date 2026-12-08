@@ -2814,30 +2814,54 @@ describe('TaskWorkspaceView', () => {
       omittedRequests: 0,
       requestsUnavailable: false,
     };
+    const routeBack = {
+      ref: {
+        runId: 'run-a',
+        gateId: 'verify',
+        evaluationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      },
+      evaluatedAt: checkedAt,
+      validityAsOf: checkedAt,
+      originalVerdict: 'route-back',
+      currentStanding: 'superseded',
+      currentRun: { status: 'active', currentStep: 'fix' },
+      kind: 'initial',
+      trigger: 'ordinary',
+      selectedEvidence: [],
+      routeBack: {
+        selectedRoute: 'fix',
+        reason: 'Resolve the failing check.',
+      },
+      validityScope: 'retained-immutable-bundle',
+      externalRevocation: 'not-observed',
+    } satisfies Extract<
+      FlowGateEvaluationProjection,
+      { kept: true }
+    >['evaluation'];
     keptGateEvaluations = [
+      { referenceId: 'gate-a', kept: true, evaluation: routeBack },
       {
-        referenceId: 'gate-a',
+        referenceId: 'gate-b',
         kept: true,
         evaluation: {
+          ...routeBack,
           ref: {
-            runId: 'run-a',
-            gateId: 'verify',
-            evaluationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            runId: 'run-b',
+            gateId: 'integration',
+            evaluationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
           },
-          evaluatedAt: checkedAt,
-          validityAsOf: checkedAt,
-          originalVerdict: 'route-back',
-          currentStanding: 'superseded',
-          currentRun: { status: 'active', currentStep: 'fix' },
-          kind: 'initial',
-          trigger: 'ordinary',
-          selectedEvidence: [],
-          routeBack: {
-            selectedRoute: 'fix',
-            reason: 'Resolve the failing check.',
-          },
-          validityScope: 'retained-immutable-bundle',
-          externalRevocation: 'not-observed',
+          originalVerdict: 'pass',
+          currentStanding: 'current',
+          routeBack: undefined,
+          selectedEvidence: [
+            {
+              evidenceId: 'integration-report',
+              standing: 'missing',
+              freshness: 'stale',
+              revocationCodes: ['revoked'],
+              authority: 'unavailable',
+            },
+          ],
         },
       },
       { state: 'unavailable' },
@@ -2871,7 +2895,7 @@ describe('TaskWorkspaceView', () => {
     const review = within(strip).getByRole('button', {
       name: /Review incomplete/,
     });
-    expect(within(strip).queryByText(/clean|passed/i)).toBeNull();
+    expect(review.textContent).not.toMatch(/clean|passed/i);
     fireEvent.click(review);
     const drawer = within(strip).getByRole('region', {
       name: /Review incomplete/,
@@ -2886,6 +2910,20 @@ describe('TaskWorkspaceView', () => {
     expect(within(drawer).queryByText(/All reviewers finished/)).toBeNull();
     expect(
       within(drawer).getByRole('button', { name: 'Copy review ID' }),
+    ).toBeTruthy();
+
+    const historicalPass = within(strip).getByRole('button', {
+      name: /Original verdict.*Flow gate passed.*Evidence needs review/,
+    });
+    fireEvent.click(historicalPass);
+    const gateDetails = within(strip).getByRole('region', {
+      name: /Original verdict.*Flow gate passed.*Evidence needs review/,
+    });
+    expect(
+      within(gateDetails).getByText(/The evaluation was current/),
+    ).toBeTruthy();
+    expect(
+      within(gateDetails).getByText(/missing.*stale.*unavailable.*revoked/),
     ).toBeTruthy();
 
     const gate = within(strip).getByRole('button', {

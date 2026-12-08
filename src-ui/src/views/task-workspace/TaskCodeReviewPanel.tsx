@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { reviewRequirementsMessage } from '../../components/review/reviewEvidenceCopy';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -25,7 +26,7 @@ import './TaskCodeReviewPanel.css';
 
 const stateLabels = {
   running: 'Running',
-  completed: 'Review receipt unavailable',
+  completed: 'Review details unavailable',
   rejected: 'Request rejected',
   indeterminate: 'Outcome unknown',
   'not-verified': 'Not verified',
@@ -439,6 +440,7 @@ export function TaskCodeReviewPanel({
 }
 
 function ReviewEntry({ entry }: { entry: TaskCodeReviewEntry }) {
+  const requirements = reviewRequirementsMessage(entry.requirementsFreshness);
   return (
     <article className="task-code-review__entry">
       <StatusSummary
@@ -451,12 +453,7 @@ function ReviewEntry({ entry }: { entry: TaskCodeReviewEntry }) {
       <p className="task-code-review__note">
         Requested {new Date(entry.startedAt).toLocaleString()}
       </p>
-      {entry.requirementsFreshness === 'changed' && (
-        <p>Task requirements changed after review was requested.</p>
-      )}
-      {(entry.requirementsFreshness ?? 'unavailable') === 'unavailable' && (
-        <p>Task requirements could not be compared with this review.</p>
-      )}
+      {requirements && <p>{requirements}</p>}
       {entry.failureReason && <p>{entry.failureReason}</p>}
     </article>
   );

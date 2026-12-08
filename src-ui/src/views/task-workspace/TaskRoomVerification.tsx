@@ -6,7 +6,10 @@ import { useTaskFlowGateEvaluationsQuery } from '@kontourai/station-sdk/flow-gat
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { ReviewEvidenceDetails } from '../../components/review/IndependentReviewReceiptDetail';
-import { hasUnfinishedReviewers } from '../../components/review/reviewEvidenceCopy';
+import {
+  isReviewEvidenceIncomplete,
+  reviewRequirementsMessage,
+} from '../../components/review/reviewEvidenceCopy';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import {
@@ -74,7 +77,16 @@ export function TaskRoomVerification({
       currentStanding,
       evaluatedAt,
       validityAsOf,
+      exceptionId,
+      selectedEvidence,
     } = record.evaluation;
+    const evidenceNeedsReview = selectedEvidence.some(
+      (evidence) =>
+        evidence.standing !== 'current' ||
+        evidence.freshness !== 'recorded' ||
+        evidence.revocationCodes.length > 0 ||
+        evidence.authority === 'unavailable',
+    );
     return flowGateProofCheck({
       id: record.referenceId,
       verdict: {
@@ -86,6 +98,8 @@ export function TaskRoomVerification({
         attempt: routeBack?.attempt,
         maxAttempts: routeBack?.maxAttempts,
       },
+      historical: true,
+      recordedExceptionId: exceptionId,
       recorded: (
         <p>
           Evaluated{' '}
@@ -94,13 +108,20 @@ export function TaskRoomVerification({
           </time>
         </p>
       ),
-      standing: currentStanding !== 'current' && (
-        <StatusChip tone="caution">{currentStanding}</StatusChip>
+      standing: (
+        <>
+          {currentStanding !== 'current' && (
+            <StatusChip tone="caution">{currentStanding}</StatusChip>
+          )}
+          {evidenceNeedsReview && (
+            <StatusChip tone="caution">Evidence needs review</StatusChip>
+          )}
+        </>
       ),
       limits: (
         <>
           <p>
-            Retained evidence was {currentStanding} as of{' '}
+            The evaluation was {currentStanding} as of{' '}
             <time dateTime={validityAsOf}>
               {new Date(validityAsOf).toLocaleString()}
             </time>
@@ -109,6 +130,19 @@ export function TaskRoomVerification({
           <p>
             This verdict applies to the evidence selected for that evaluation.
           </p>
+          {selectedEvidence.length > 0 && (
+            <ul aria-label="Selected evidence">
+              {selectedEvidence.map((evidence, index) => (
+                <li key={index}>
+                  <bdi>{evidence.evidenceId}</bdi> · {evidence.standing} ·{' '}
+                  Freshness {evidence.freshness} · Authorization{' '}
+                  {evidence.authority}
+                  {evidence.revocationCodes.length > 0 &&
+                    ` · ${evidence.revocationCodes.join(', ')}`}
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       ),
       onInspect: flowEnabled
@@ -167,7 +201,8 @@ function reviewProofCheck(
   entry: TaskCodeReviewEntry,
   receiptId: string,
 ): VerificationProofCheck {
-  const incomplete = hasUnfinishedReviewers(entry.reviewers);
+  const incomplete = isReviewEvidenceIncomplete(entry.reviewers);
+  const requirements = reviewRequirementsMessage(entry.requirementsFreshness);
   const findings = entry.findings.length + entry.omittedFindings;
   return {
     id: receiptId,
@@ -207,12 +242,7 @@ function reviewProofCheck(
     ),
     proof: (
       <>
-        {entry.requirementsFreshness === 'changed' && (
-          <p>Task requirements changed after review was requested.</p>
-        )}
-        {(entry.requirementsFreshness ?? 'unavailable') === 'unavailable' && (
-          <p>Task requirements could not be compared with this review.</p>
-        )}
+        {requirements && <p>{requirements}</p>}
         {entry.failureReason && <p>{entry.failureReason}</p>}
         <ReviewEvidenceDetails
           reviewers={entry.reviewers}

@@ -11,23 +11,34 @@ const VERDICT_TITLES: Record<FlowGateVerdictInfo['verdict'], string> = {
   'not-evaluated': 'No gate evaluation',
 };
 
-export function describeFlowGateVerdict(verdict: FlowGateVerdictInfo) {
+export function describeFlowGateVerdict(
+  verdict: FlowGateVerdictInfo,
+  historical = false,
+) {
   const observed = isUnevaluatedFlowGateObservation(verdict)
     ? 'not-evaluated'
     : verdict.verdict;
-  return { observed, title: VERDICT_TITLES[observed] };
+  const title = VERDICT_TITLES[observed];
+  return {
+    observed,
+    title: historical ? `Original verdict · ${title}` : title,
+  };
 }
 
 interface FlowGateVerdictCardProps {
   verdict: FlowGateVerdictInfo;
   onCopy?: (text: string) => void;
+  historical?: boolean;
+  recordedExceptionId?: string;
 }
 
 export function FlowGateVerdictCard({
   verdict,
   onCopy,
+  historical,
+  recordedExceptionId,
 }: FlowGateVerdictCardProps) {
-  const { observed, title } = describeFlowGateVerdict(verdict);
+  const { observed, title } = describeFlowGateVerdict(verdict, historical);
   const summary =
     observed === 'not-evaluated' && verdict.verdict === 'pass'
       ? 'No gate outcome was recorded.'
@@ -41,7 +52,11 @@ export function FlowGateVerdictCard({
 
   return (
     <section
-      className={`flow-gate-card flow-gate-card--${observed}`}
+      className={
+        historical && observed === 'pass'
+          ? 'flow-gate-card'
+          : `flow-gate-card flow-gate-card--${observed}`
+      }
       aria-label={`Flow gate verdict: ${observed}`}
     >
       <div className="flow-gate-card__header">
@@ -68,10 +83,16 @@ export function FlowGateVerdictCard({
         </>
       )}
 
-      {verdict.verdict === 'block' && (
+      {recordedExceptionId ? (
         <p className="flow-gate-card__exception">
-          A human-accepted exception is required to proceed.
+          Recorded exception <code>{recordedExceptionId}</code>
         </p>
+      ) : (
+        verdict.verdict === 'block' && (
+          <p className="flow-gate-card__exception">
+            A human-accepted exception is required to proceed.
+          </p>
+        )
       )}
 
       {verdict.verdict === 'wait' &&

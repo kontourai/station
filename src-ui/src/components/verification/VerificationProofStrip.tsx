@@ -131,6 +131,8 @@ export function flowGateProofCheck({
   id,
   verdict,
   recorded,
+  historical,
+  recordedExceptionId,
   standing,
   code,
   limits,
@@ -140,13 +142,15 @@ export function flowGateProofCheck({
   id: string;
   verdict: FlowGateVerdictInfo;
   recorded?: ReactNode;
+  historical?: boolean;
+  recordedExceptionId?: string;
   standing?: ReactNode;
   code?: ReactNode;
   limits?: ReactNode;
   onCopy?: (text: string) => void;
   onInspect?: () => void;
 }): VerificationProofCheck {
-  const { observed, title } = describeFlowGateVerdict(verdict);
+  const { observed, title } = describeFlowGateVerdict(verdict, historical);
   return {
     id,
     label: (
@@ -167,7 +171,12 @@ export function flowGateProofCheck({
     code: code ?? <VerificationCodeProvenance />,
     proof: (
       <>
-        <FlowGateVerdictCard verdict={verdict} onCopy={onCopy} />
+        <FlowGateVerdictCard
+          verdict={verdict}
+          onCopy={onCopy}
+          historical={historical}
+          recordedExceptionId={recordedExceptionId}
+        />
         {limits}
       </>
     ),

@@ -3,7 +3,7 @@ import type {
   ReviewFinding,
 } from '@kontourai/station-contracts/review-evidence';
 import { useEffect, useRef } from 'react';
-import { hasUnfinishedReviewers } from './reviewEvidenceCopy';
+import { isReviewEvidenceIncomplete } from './reviewEvidenceCopy';
 import './review-detail.css';
 
 export function IndependentReviewReceiptDetail({
@@ -66,51 +66,49 @@ export function ReviewEvidenceDetails({
   findings: readonly ReviewFinding[];
   omittedFindings?: number;
 }) {
-  const incomplete = hasUnfinishedReviewers(reviewers);
   return (
     <>
       <p>Findings are advisory. They don't approve or block a gate.</p>
       <section aria-label="Reviewer execution status">
         <h4>Reviewer execution</h4>
-        <ul>
-          {reviewers.map((reviewer, index) => (
-            <li key={index}>
-              {reviewer.name}: {reviewer.status}
-              {reviewer.failureReason ? ` — ${reviewer.failureReason}` : ''}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {findings.length + omittedFindings === 0 ? (
-        incomplete ? (
-          <p>
-            Not every reviewer finished, so no findings doesn't mean a clean
-            review.
-          </p>
+        {reviewers.length ? (
+          <ul>
+            {reviewers.map((reviewer, index) => (
+              <li key={index}>
+                {reviewer.name}: {reviewer.status}
+                {reviewer.failureReason ? ` — ${reviewer.failureReason}` : ''}
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p>All reviewers finished with no findings.</p>
-        )
-      ) : (
-        findings.map((finding) => (
-          <article
-            className="review-comment-detail__body"
-            key={finding.findingId}
-          >
-            <h4>{finding.summary}</h4>
-            <p>
-              {finding.location.file}:{finding.location.line} ·{' '}
-              {finding.severity} · {finding.confidence} confidence ·{' '}
-              {finding.basis}
-            </p>
-            <p>
-              <strong>Trigger:</strong> {finding.scenario.stateOrInput}
-            </p>
-            <p>
-              <strong>Wrong outcome:</strong> {finding.scenario.wrongOutcome}
-            </p>
-          </article>
-        ))
+          <p>Reviewer execution is unavailable.</p>
+        )}
+      </section>
+      {findings.length + omittedFindings === 0 && reviewers.length > 0 && (
+        <p>
+          {isReviewEvidenceIncomplete(reviewers)
+            ? "Not every reviewer finished, so no findings doesn't mean a clean review."
+            : 'All reviewers finished with no findings.'}
+        </p>
       )}
+      {findings.map((finding) => (
+        <article
+          className="review-comment-detail__body"
+          key={finding.findingId}
+        >
+          <h4>{finding.summary}</h4>
+          <p>
+            {finding.location.file}:{finding.location.line} · {finding.severity}{' '}
+            · {finding.confidence} confidence · {finding.basis}
+          </p>
+          <p>
+            <strong>Trigger:</strong> {finding.scenario.stateOrInput}
+          </p>
+          <p>
+            <strong>Wrong outcome:</strong> {finding.scenario.wrongOutcome}
+          </p>
+        </article>
+      ))}
       {omittedFindings > 0 && (
         <p>{omittedFindings} additional findings are not shown.</p>
       )}

@@ -147,3 +147,23 @@ test('keyboard switches between exact check details and invokes the matching act
   await user.keyboard('{Enter}');
   expect(onInspect).toHaveBeenCalledOnce();
 });
+
+test('a recorded exception leaves the original block visible and identifies its exception', () => {
+  render(
+    <VerificationProofStrip
+      checks={[
+        flowGateProofCheck({
+          id: 'gate',
+          verdict: { runId: 'run', verdict: 'block' },
+          historical: true,
+          recordedExceptionId: 'exception-a',
+        }),
+      ]}
+    />,
+  );
+  const name = /Original verdict.*Flow gate blocked completion/;
+  fireEvent.click(screen.getByRole('button', { name }));
+  const drawer = screen.getByRole('region', { name });
+  expect(within(drawer).getByText('exception-a')).toBeTruthy();
+  expect(within(drawer).queryByText(/exception is required/)).toBeNull();
+});

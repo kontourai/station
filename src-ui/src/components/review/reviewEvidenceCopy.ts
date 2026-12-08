@@ -1,10 +1,23 @@
 import type { ReviewEvidenceUnavailableReason } from '@kontourai/station-contracts/review-evidence';
+import type { TaskCodeReviewEntry } from '@kontourai/station-contracts/task-review';
 import type { SurveyFlowReviewUnavailableReason } from '@kontourai/station-sdk';
 
-export function hasUnfinishedReviewers(
+export function isReviewEvidenceIncomplete(
   reviewers: readonly { status: string }[],
 ) {
-  return reviewers.some((reviewer) => reviewer.status !== 'completed');
+  return (
+    reviewers.length === 0 ||
+    reviewers.some((reviewer) => reviewer.status !== 'completed')
+  );
+}
+
+export function reviewRequirementsMessage(
+  freshness: TaskCodeReviewEntry['requirementsFreshness'],
+) {
+  if (freshness === 'changed')
+    return 'Task requirements changed after review was requested.';
+  if (freshness !== 'unchanged')
+    return 'Task requirements could not be compared with this review.';
 }
 
 /**
