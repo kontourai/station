@@ -165,7 +165,7 @@ function TokenRows({
       )}
       {promptSideTotal !== undefined && (
         <StatRow
-          label="Prompt total"
+          label="Input total"
           value={promptSideTotal.toLocaleString()}
         />
       )}

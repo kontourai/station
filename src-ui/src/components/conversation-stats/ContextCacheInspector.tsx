@@ -80,7 +80,7 @@ export function ContextCacheInspector({
             min={0}
             max={100}
             value={Math.min(100, share)}
-            aria-label="Prompt context used"
+            aria-label="Context window used"
           />
           <span>{share}%</span>
         </div>
@@ -88,7 +88,7 @@ export function ContextCacheInspector({
       {prompt ? (
         <dl className="context-cache-rows">
           <div>
-            <dt>Prompt tokens</dt>
+            <dt>Input tokens</dt>
             <dd>{formatMeasuredTokens(prompt.inputTokens)}</dd>
           </div>
           <div>
@@ -115,7 +115,7 @@ export function ContextCacheInspector({
       )}
       {prompt?.estimatedTokens && (
         <>
-          <h4>Estimated prompt tokens</h4>
+          <h4>Estimated input tokens</h4>
           <dl className="context-cache-rows">
             {(
               Object.keys(labels) as Array<
