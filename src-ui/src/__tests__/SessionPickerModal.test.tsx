@@ -47,7 +47,7 @@ describe('SessionPickerModal', () => {
           model: 'gpt-5-codex',
           createdAt: '2026-08-02T12:00:00.000Z',
           updatedAt: '2026-08-02T12:01:00.000Z',
-          messageCount: 2,
+          messageCount: 1,
           mutable: false,
         },
       ],
@@ -68,7 +68,7 @@ describe('SessionPickerModal', () => {
 
     expect(screen.getByText('Codex Beta history')).toBeTruthy();
     expect(screen.getByText('Codex · Beta Project')).toBeTruthy();
-    expect(screen.getByText('2 messages')).toBeTruthy();
+    expect(screen.getByText('1 message')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Codex Beta history/ }));
 
     expect(onSelect).toHaveBeenCalledWith(

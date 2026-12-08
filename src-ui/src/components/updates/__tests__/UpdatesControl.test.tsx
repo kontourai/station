@@ -25,6 +25,7 @@ import {
   desktopUpdateFixture,
   installFakeNativeUpdater,
 } from '../../desktop-update/__tests__/fakeNativeUpdater';
+import { withoutDialogStamps } from '../../dialog-history';
 import { UpdatesControl } from '../UpdatesControl';
 import {
   clearUpdateNotice,
@@ -209,6 +210,18 @@ afterEach(async () => {
   }
 });
 
+/**
+ * A history entry's state as this suite compares it. The stamp a dialog layer
+ * leaves on the entry it opened over belongs to the history owner (#5876) and
+ * is not part of the entry's identity here; an entry left with nothing else
+ * reads as one with no state.
+ */
+function entryState(state: unknown): unknown {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return state;
+  const rest = withoutDialogStamps(state as Record<string, unknown>);
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
 async function closeUpdates(
   historyBeforeOpen: unknown,
   via: 'Close Updates' | 'browser Back' = 'Close Updates',
@@ -222,7 +235,9 @@ async function closeUpdates(
     );
   }
   await waitFor(() => {
-    expect(window.history.state).toEqual(historyBeforeOpen);
+    expect(entryState(window.history.state)).toEqual(
+      entryState(historyBeforeOpen),
+    );
     expect(screen.queryByRole('dialog', { name: 'Updates' })).toBeNull();
   });
 }

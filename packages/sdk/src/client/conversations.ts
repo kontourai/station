@@ -333,10 +333,15 @@ export async function acknowledgeConversation(
  * Personal explicit resolution. A 404 means this host does not offer the
  * preview. `hidden` (third-party Session thread id to when it was hidden) is
  * absent from a host that cannot hide third-party Sessions.
+ *
+ * `autoSettled` is, per chat, when the host settled it because its pull
+ * requests merged (the `settle-when-done` preview). That settlement stands
+ * while the value equals the chat's `settled` time.
  */
 export interface ConversationWorkState {
   settled: Record<string, string>;
   hidden?: Record<string, string>;
+  autoSettled?: Record<string, string>;
 }
 export async function getConversationWorkState(
   apiBase: string,

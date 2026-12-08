@@ -32,12 +32,21 @@ export function useSettledConversation(
   if (settledAt === undefined || !conversationId) return undefined;
   return {
     settledAt,
+    /**
+     * #5105: the Station settled it because its pull requests merged. True
+     * only while that settlement stands: once the person reopens the chat
+     * and settles it again, the two times differ.
+     */
+    automatic: state.autoSettled?.[conversationId] === settledAt,
     pending: state.change.isPending,
     reopen: () => state.change.mutate({ conversationId, settled: false }),
   };
 }
 
-/** The end of a settled conversation's transcript: when, and Reopen. */
+/**
+ * The end of a settled conversation's transcript: when, and Reopen. A chat
+ * the Station settled because its pull requests merged says so.
+ */
 export function SettledConversationFooter({
   conversationId,
 }: {
@@ -48,9 +57,11 @@ export function SettledConversationFooter({
   const at = Date.parse(settled.settledAt);
   return (
     <div className="settled-conversation-footer">
-      <span
-        title={Number.isFinite(at) ? absoluteTime(at) : undefined}
-      >{`Settled ${relativeTimeAgoFromIso(settled.settledAt)}`}</span>
+      <span title={Number.isFinite(at) ? absoluteTime(at) : undefined}>
+        {`Settled ${relativeTimeAgoFromIso(settled.settledAt)}${
+          settled.automatic ? ' when its pull requests merged' : ''
+        }`}
+      </span>
       <span aria-hidden="true">·</span>
       <Button
         variant="ghost"

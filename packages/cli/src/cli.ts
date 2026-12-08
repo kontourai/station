@@ -421,6 +421,7 @@ const CORE_COMMANDS = [
   'agents',
   'sessions',
   'activity',
+  'milestones',
   'approvals',
   'operate',
   'delegate',

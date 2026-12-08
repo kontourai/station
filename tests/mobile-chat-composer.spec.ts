@@ -44,6 +44,7 @@ import { chooseChatRegionRow } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { STATION_CHIP_NAME } from './helpers/station-chrome';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { setVisualViewport } from './helpers/visual-viewport';
 
@@ -3465,6 +3466,64 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(
     page.getByRole('dialog', { name: /chat settings/i }),
+  ).toBeVisible();
+});
+
+test('Chat workspace opens the collapsed desktop dock and exposes Chats, settings and side resize', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockChatShell(page);
+  await enableChatWorkspacePreview(page);
+  await openComposer(page, true);
+  const dock = page.locator('#chat-dock');
+  const more = dock.getByRole('button', { name: 'More', exact: true });
+
+  await dock.getByRole('button', { name: 'Hide chat', exact: true }).click();
+  await expect(dock).toHaveClass(/is-collapsed/);
+  await more.press('Enter');
+  await expect(dock).not.toHaveClass(/is-collapsed/);
+  await page.getByRole('menuitem', { name: 'Chat settings' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Chat settings' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await more.click();
+  await page.getByRole('menuitemradio', { name: 'Move to right' }).click();
+  await expect(dock).toHaveClass(/chat-dock--right/);
+  await expect(
+    dock.getByRole('separator', { name: 'Resize chat dock' }),
+  ).toBeVisible();
+  const chats = dock.getByRole('button', { name: 'Chats', exact: true });
+  const switcher = page.getByRole('region', { name: 'Switch chat' });
+  await chats.click();
+  await expect(
+    switcher.getByRole('button', { name: /^All chats…/ }),
+  ).toBeVisible();
+  await chats.click();
+  await expect(switcher).toBeHidden();
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Chats', exact: true }).click();
+  await expect(switcher).toBeVisible();
+});
+
+test('Chat workspace phone More opens Details from its sheet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockChatShell(page);
+  await enableChatWorkspacePreview(page);
+  await openComposer(page, true);
+  await page
+    .getByTestId('chat-dock-mobile-header')
+    .getByRole('button', { name: 'More', exact: true })
+    .click();
+  const details = page.getByRole('menuitem', { name: 'Details', exact: true });
+  await expect(details).toHaveText('Details');
+  await details.click();
+  await expect(
+    page.getByRole('dialog', { name: 'This chat', exact: true }),
   ).toBeVisible();
 });
 

@@ -51,6 +51,15 @@
 /* One rule line, before the destructive rows. `.menu-surface` deliberately has
    no per-row dividers so that the one division carrying meaning is not lost
    among six that do not; this is that one division. */
+/* The name of a run of rows ("This chat", "Dock"): a label, not a row. */
+.action-overflow__heading {
+  padding: var(--k-space-1) var(--k-space-2);
+  color: var(--k-text-faint);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .action-overflow__separator {
   width: 100%;
   height: 0;
@@ -130,4 +139,75 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+.action-overflow__sheet-rows {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.action-overflow__sheet-rows .menu-row {
+  min-block-size: 44px;
+}
+
+.action-overflow__choices {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.action-overflow__check,
+.action-overflow__switch,
+.action-overflow__choice-buttons {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.action-overflow__check {
+  width: 16px;
+  height: 16px;
+  color: var(--k-action, var(--k-brand));
+}
+
+.action-overflow__switch {
+  position: relative;
+  width: 26px;
+  height: 16px;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line);
+}
+
+.action-overflow__switch[data-checked="true"] {
+  background: var(--k-action, var(--k-brand));
+}
+
+.action-overflow__switch::before {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  inset-inline-start: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--k-bg);
+}
+
+.action-overflow__switch[data-checked="true"]::before {
+  inset-inline-start: 12px;
+}
+
+.action-overflow__choice-buttons {
+  display: flex;
+  align-items: center;
+}
+
+.action-overflow__choice-buttons > button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--k-text-muted);
+}
+
+.action-overflow__choice-buttons > button[aria-checked="true"] {
+  color: var(--k-action, var(--k-brand));
+  background: var(--k-panel);
 }
