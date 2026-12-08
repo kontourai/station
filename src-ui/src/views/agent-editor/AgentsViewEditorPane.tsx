@@ -497,8 +497,8 @@ export function AgentsViewEditorPane({
           {isPlugin && locked && (
             <div className="editor__lock-banner">
               <span>
-                <LockGlyph /> This agent is managed by a plugin. Edits will be
-                overwritten on plugin updates.
+                <LockGlyph /> Managed by a plugin. Updates keep your engine,
+                model and approvals, and replace other edits.
               </span>
               <button
                 type="button"
