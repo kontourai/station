@@ -149,6 +149,12 @@
 }
 
 /* ── Friendly schedule modes ── */
+/* The schedule stacks a choice, its fields and a summary: they need more air
+   than a label needs from its control. */
+.schedule__field--schedule > .schedule-mode-editor__tabs ~ * {
+  margin-block-start: var(--k-space-2);
+}
+
 .schedule-mode-editor__tabs {
   display: grid;
   grid-auto-flow: column;
@@ -164,6 +170,8 @@
 
 .schedule-mode-editor__tab {
   min-height: 38px;
+  padding-inline: var(--k-space-1);
+  white-space: nowrap;
   border: 0;
   border-radius: 0.4375rem;
   background: transparent;
@@ -215,7 +223,7 @@
 .schedule-mode-editor__days {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -258,6 +266,9 @@
 
 .schedule-mode-editor__time-row input[type="time"] {
   inline-size: auto;
+}
+.schedule-mode-editor__time-row input[type="number"] {
+  inline-size: 6rem;
 }
 
 /* Why Create is disabled, at the start of the footer's action row. */
@@ -470,9 +481,18 @@
   .schedule-mode-editor__tab {
     min-height: 44px;
   }
+  /* Seven 44px circles do not fit a phone sheet's width: the row becomes
+     seven equal columns, each a 44px-tall pill whose gap completes the 44px
+     spacing between targets. */
+  .schedule-mode-editor__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--k-space-1);
+  }
   .schedule-mode-editor__day {
-    inline-size: 44px;
+    inline-size: auto;
     block-size: 44px;
+    border-radius: 999px;
   }
 
   /* Agent picker is a primary form control — meet the 44px tap target */

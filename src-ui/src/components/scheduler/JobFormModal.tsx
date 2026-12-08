@@ -185,7 +185,9 @@ export function JobFormModal({
         ? { kind: 'cron', expr: init.cron }
         : weekdayMorningSchedule()));
   const initialInterval = splitEveryMs(
-    initialSchedule.kind === 'every' ? initialSchedule.everyMs : 60_000,
+    // A new interval starts at hourly: every minute is rarely what anyone
+    // means, and it is the costliest default to leave unnoticed.
+    initialSchedule.kind === 'every' ? initialSchedule.everyMs : 3_600_000,
   );
 
   const [form, setForm] = useState<{
@@ -967,7 +969,7 @@ export function JobFormModal({
           </label>
         )}
         <div className="schedule__form-divider" />
-        <div className="schedule__field">
+        <div className="schedule__field schedule__field--schedule">
           <span className="schedule__field-label" id="schedule-repeats-label">
             Repeats
           </span>
