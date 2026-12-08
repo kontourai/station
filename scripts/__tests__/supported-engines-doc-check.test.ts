@@ -1,4 +1,8 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   engineDocProblems,
   enginesDocPath,
@@ -134,5 +138,55 @@ describe('supported engines doc check', () => {
     expect(() =>
       state({ [enginesDocPath]: '# Supported engines\n\nNo table here.\n' }),
     ).toThrow(/missing "## Built-in engines" section/);
+  });
+});
+
+const repoRoot = resolve(import.meta.dirname, '../..');
+const script = join(repoRoot, 'scripts/supported-engines-doc-check.mjs');
+const makeTempDir = trackTempDirs();
+
+function runCheck(directory: string) {
+  const result = spawnSyncBounded(process.execPath, [script, directory], {
+    cwd: directory,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 30_000,
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+function writeFixture(files: Record<string, string>) {
+  const directory = makeTempDir('station-engines-doc-');
+  for (const [path, content] of Object.entries(files)) {
+    const file = join(directory, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+  return directory;
+}
+
+describe('supported engines doc check CLI', () => {
+  test('accepts this repository', () => {
+    const result = runCheck(repoRoot);
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).toMatch(
+      /Supported engines docs match \d+ built-in engine/,
+    );
+  });
+
+  test('rejects a page that drops a catalogue engine', () => {
+    const directory = writeFixture({
+      'src-server/providers/llm/builtin-acp-engines.ts': catalogue('X Agent'),
+      'src-server/runtime/bootstrap/native-engine-adoption.ts': adoption,
+      'packages/contracts/src/engine-display.ts': display(),
+      [enginesDocPath]: page(['Claude Code']),
+    });
+    const result = runCheck(directory);
+    expect(result.status, result.output).toBe(1);
+    expect(result.output).toContain(
+      `Supported engines docs check FAILED: Missing engine row 'X Agent' in ${enginesDocPath}`,
+    );
   });
 });
