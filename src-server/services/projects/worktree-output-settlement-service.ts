@@ -6,6 +6,7 @@ import {
 } from '@kontourai/monument';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type {
+  WorktreeDiscardInspection,
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
   WorktreeOutputSettlementRefusal,
@@ -127,7 +128,12 @@ const DISCARD_REFUSAL: Record<
 function requestDigest(request: WorktreeOutputSettlementRequest): string {
   const canonical =
     request.outcome === 'discarded'
-      ? [request.outcome, request.acceptUncommittedLoss === true]
+      ? [
+          request.outcome,
+          request.acceptUncommittedLoss === true,
+          // Only when sent, so a request without it keeps the digest it had.
+          ...(request.expectedHead ? [request.expectedHead] : []),
+        ]
       : request.outcome === 'kept'
         ? [request.outcome]
         : [
@@ -255,6 +261,37 @@ export class WorktreeOutputSettlementService {
 
   settle(input: SettleInput): Promise<WorktreeOutputSettlementResult> {
     return this.queue.run(input.sessionId, () => this.settleNow(input));
+  }
+
+  /**
+   * #5990: what a discard would lose, for the person about to confirm one.
+   * The same reads a discard is judged on; nothing is recorded or removed.
+   */
+  async inspectForDiscard(input: {
+    sessionId: string;
+    metadata: WorktreeSessionMetadata;
+  }): Promise<WorktreeDiscardInspection> {
+    const inspection = await this.deps.worktrees.inspectSessionWorktree(
+      input.metadata,
+      input.sessionId,
+    );
+    if (inspection.kind === 'missing') return { state: 'missing' };
+    if (inspection.kind === 'refused')
+      return { state: 'unreadable', detail: inspection.detail };
+    const containment = await this.deps.worktrees.baseContainment(
+      input.metadata,
+      inspection.head,
+    );
+    const compared =
+      containment.kind === 'contained' || containment.kind === 'not-contained';
+    return {
+      state: 'present',
+      head: inspection.head,
+      uncommittedChanges: inspection.dirty,
+      commitsNotOnBase: compared ? containment.kind === 'not-contained' : null,
+      baseBranch: compared ? containment.baseBranch : null,
+      turnRunning: this.deps.isWorkspaceBusy?.(input.metadata.path) === true,
+    };
   }
 
   /**
@@ -425,6 +462,14 @@ export class WorktreeOutputSettlementService {
       return refused(
         'branch-checked-out-elsewhere',
         `Branch ${input.metadata.branch} is checked out in another checkout; nothing was removed.`,
+      );
+    if (
+      request.expectedHead !== undefined &&
+      request.expectedHead !== inspection.head
+    )
+      return refused(
+        'branch-moved',
+        `Branch ${input.metadata.branch} has a commit that was not there when this discard was confirmed; nothing was removed.`,
       );
     const accept = request.acceptUncommittedLoss === true;
     if (inspection.dirty && !accept)

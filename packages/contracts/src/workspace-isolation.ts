@@ -199,6 +199,12 @@ export type WorktreeOutputSettlementRequest =
       outcome: 'discarded';
       /** Required to discard a worktree with uncommitted or untracked changes. */
       acceptUncommittedLoss?: boolean;
+      /**
+       * The branch head the person was shown (`WorktreeDiscardInspection`).
+       * A branch that has gained a commit since is refused (`branch-moved`),
+       * so a commit made while the confirmation was open is not lost.
+       */
+      expectedHead?: string;
     }
   | { requestKey: string; outcome: 'kept' }
   | {
@@ -210,6 +216,33 @@ export type WorktreeOutputSettlementRequest =
         repository: { owner: string; name: string };
         ref: string;
       };
+    };
+
+/** The worktree a conversation holds, as the Session that owns it recorded it. */
+export interface SessionWorktreeFacts {
+  path: string;
+  branch: string;
+  baseRef: string;
+  createdAt: string;
+}
+
+/**
+ * What discarding a Session's worktree would lose, read now. It records and
+ * removes nothing; a discard is judged again when it is asked for.
+ */
+export type WorktreeDiscardInspection =
+  | { state: 'missing' }
+  | { state: 'unreadable'; detail: string }
+  | {
+      state: 'present';
+      /** The branch head; send it back as `expectedHead`. */
+      head: string;
+      uncommittedChanges: boolean;
+      /** `null` when the base names no branch Station can compare with. */
+      commitsNotOnBase: boolean | null;
+      baseBranch: string | null;
+      /** A discard is refused (`session-running`) while this is true. */
+      turnRunning: boolean;
     };
 
 /**

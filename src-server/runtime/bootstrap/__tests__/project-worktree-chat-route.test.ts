@@ -2,7 +2,8 @@
  * #5957: an ordinary chat in a Project whose mode is worktree, through the
  * real chat route, the real foreground execution, the real provisioning
  * service and a real repository. Two chats get two worktrees; a reply and a
- * restart stay in the first chat's worktree, and a stopped chat keeps it.
+ * restart stay in the first chat's worktree, a stopped chat keeps it, and a
+ * person discards it (#5990) through any Session of the chat.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -27,6 +28,7 @@ import {
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
+import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestration/worktree-output-settlement.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { runAsStationServer } from '../../../security/station-server-scope.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -203,6 +205,27 @@ describe('Project worktrees through the chat route', () => {
           ),
       }),
     );
+    app.route(
+      '/api/orchestration',
+      createWorktreeOutputSettlementRoutes({
+        orchestration: service,
+        settlements: () => runtime['worktreeOutputSettlements'],
+        authority: () =>
+          sessionReadAuthorityFromRequest(owner, undefined, undefined),
+        current: () => true,
+      }),
+    );
+    const settlement = (sessionId: string, body?: object) =>
+      app.request(
+        `/api/orchestration/sessions/${sessionId}/worktree-settlement${body ? '' : '?inspect=1'}`,
+        body
+          ? {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            }
+          : undefined,
+      );
     const send = (conversationId: string, clientTurnId: string) =>
       app.request('/api/orchestration/chat', {
         method: 'POST',
@@ -231,7 +254,7 @@ describe('Project worktrees through the chat route', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-    return { runtime, service, adapter, store, send, command };
+    return { runtime, service, adapter, store, send, command, settlement };
   }
 
   async function sendAndFinish(
@@ -351,5 +374,120 @@ describe('Project worktrees through the chat route', () => {
     expect(station.adapter.starts).toHaveLength(2);
     expect(station.adapter.starts[1]?.cwd).toBe(cwd);
     expect(existsSync(join(cwd, 'notes.txt'))).toBe(true);
+  });
+
+  // #5990: the worktree belongs to the chat's first Session. A person names
+  // it through the Session the chat is on now, sees what a discard would
+  // lose, and discards it.
+  test("a person discards a chat's kept worktree through a later Session, seeing what is lost first", async () => {
+    const project = projectFixture();
+    const station = chatStation(project);
+    const first = await sendAndFinish(station, 'discard-chat', 'first', 1);
+    const cwd = station.adapter.starts[0]?.cwd;
+    if (!cwd) throw new Error('Missing engine folder');
+    const branch = git(cwd, 'symbolic-ref', '--short', 'HEAD');
+    const base = git(cwd, 'rev-parse', 'HEAD');
+    writeFileSync(join(cwd, 'notes.txt'), 'not committed\n');
+    writeFileSync(join(cwd, 'kept.txt'), 'committed on the chat branch\n');
+    git(cwd, 'add', 'kept.txt');
+    git(cwd, 'commit', '--quiet', '--no-gpg-sign', '-m', 'work in the chat');
+    const head = git(cwd, 'rev-parse', 'HEAD');
+
+    const stop = async (threadId: string) => {
+      const stopped = await station.command({ type: 'stopSession', threadId });
+      expect(stopped.status, await stopped.clone().text()).toBe(200);
+      await vi.waitFor(
+        () =>
+          expect(
+            station.store.latestEventByMethod(threadId, 'session.exited'),
+          ).toBeTruthy(),
+        { timeout: 10_000 },
+      );
+      await Promise.all(station.runtime['sessionExitFinalizations']);
+    };
+    await stop(first);
+    // The chat goes on in a later Session, in the same folder.
+    const later = await sendAndFinish(station, 'discard-chat', 'second', 2);
+    expect(later).not.toBe(first);
+    expect(station.adapter.starts[1]?.cwd).toBe(cwd);
+
+    // That Session's exit is not a decision about the worktree, and not a
+    // fault: nothing is finalized and nothing is logged.
+    const settlementService = station.runtime['worktreeOutputSettlements'];
+    if (!settlementService) throw new Error('Missing settlement service');
+    const finalized = vi.spyOn(settlementService, 'finalizeSessionExit');
+    const warned = vi.spyOn(station.runtime['logger'], 'warn');
+    await stop(later);
+    expect(finalized).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalledWith(
+      'Failed to finalize worktree on session exit',
+      expect.anything(),
+    );
+    expect(existsSync(cwd)).toBe(true);
+
+    const read = await station.settlement(later);
+    expect(read.status, await read.clone().text()).toBe(200);
+    expect((await read.json()).data).toEqual({
+      settlement: null,
+      worktree: expect.objectContaining({ path: cwd, branch }),
+      inspection: {
+        state: 'present',
+        head,
+        uncommittedChanges: true,
+        commitsNotOnBase: true,
+        baseBranch: 'main',
+        turnRunning: false,
+      },
+    });
+
+    // Not without accepting the loss of what is not committed.
+    const refused = await station.settlement(later, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+      expectedHead: head,
+    });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).code).toBe('uncommitted-changes');
+    // Not on a head the person was not shown.
+    const moved = await station.settlement(later, {
+      requestKey: 'discard-2',
+      outcome: 'discarded',
+      acceptUncommittedLoss: true,
+      expectedHead: base,
+    });
+    expect(moved.status).toBe(409);
+    expect((await moved.json()).code).toBe('branch-moved');
+    expect(readFileSync(join(cwd, 'notes.txt'), 'utf8')).toBe(
+      'not committed\n',
+    );
+    expect(git(project.repo, 'rev-parse', 'refs/heads/' + branch)).toBe(head);
+
+    const discarded = await station.settlement(later, {
+      requestKey: 'discard-3',
+      outcome: 'discarded',
+      acceptUncommittedLoss: true,
+      expectedHead: head,
+    });
+    expect(discarded.status, await discarded.clone().text()).toBe(201);
+    expect(existsSync(cwd)).toBe(false);
+    expect(git(project.repo, 'branch', '--list', branch)).toBe('');
+    // Recorded under the Session that owns the worktree.
+    expect(
+      station.store.worktreeOutputSettlementStore().read(first)?.record,
+    ).toMatchObject({
+      state: 'settled',
+      outcome: 'discarded',
+      headCommit: head,
+    });
+    const after = await station.settlement(later);
+    expect((await after.json()).data).toMatchObject({
+      settlement: { outcome: 'discarded' },
+      worktree: { branch },
+    });
+
+    // The chat cannot go on in a folder that is gone, and says so.
+    const next = await station.send('discard-chat', 'after-discard');
+    expect(next.status).not.toBe(200);
+    expect(await next.text()).toContain('continuation_workspace_worktree_gone');
   });
 });

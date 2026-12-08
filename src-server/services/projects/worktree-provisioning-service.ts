@@ -450,26 +450,35 @@ function assertWorktreeMetadataTaskBinding(
   assertWorktreeNameBinding(metadata, taskWorktreeOwnerKey(taskId));
 }
 
+/** Whether a worktree's branch and folder carry the name made for `threadId`. */
+function worktreeNamedFor(
+  metadata: Pick<WorktreeSessionMetadata, 'branch' | 'path'>,
+  threadId: string,
+): boolean {
+  const expectedSuffix = worktreeSessionSegment(threadId);
+  return (
+    Boolean(expectedSuffix) &&
+    metadata.branch.split('/').at(-1) === expectedSuffix &&
+    basename(canonicalizePath(metadata.path)) === expectedSuffix
+  );
+}
+
 function assertWorktreeNameBinding(
   metadata: WorktreeSessionMetadata,
   threadId: string,
 ): void {
-  const expectedSuffix = worktreeSessionSegment(threadId);
-  const branchSuffix = metadata.branch.split('/').at(-1);
-  if (
-    !expectedSuffix ||
-    branchSuffix !== expectedSuffix ||
-    basename(canonicalizePath(metadata.path)) !== expectedSuffix
-  ) {
+  if (!worktreeNamedFor(metadata, threadId))
     throw new Error('Worktree cleanup metadata is not bound to its session');
-  }
 }
 
 /**
  * The worktree a Session's exit finalizes: the one its own `session.started`
  * record names and that Session owns. #4507: a Task-owned worktree outlives
  * its Sessions and is finalized when the Task finishes, so none is returned
- * for it.
+ * for it. Nor for a later Session of a conversation (#5990): its start record
+ * carries the conversation's worktree, which is named for and owned by the
+ * conversation's first Session, so it is not this Session's to finalize or
+ * settle.
  */
 export function sessionExitWorktreeMetadata(
   events: unknown[],
@@ -505,11 +514,9 @@ export function sessionExitWorktreeMetadata(
       typeof candidate.preserveOnFailure === 'boolean' &&
       typeof candidate.createdAt === 'string'
     ) {
-      assertWorktreeMetadataSessionBinding(
-        candidate as WorktreeSessionMetadata,
-        sessionId,
-      );
-      return candidate as WorktreeSessionMetadata;
+      return worktreeNamedFor(candidate as WorktreeSessionMetadata, sessionId)
+        ? (candidate as WorktreeSessionMetadata)
+        : undefined;
     }
   }
   return undefined;

@@ -2,15 +2,23 @@
  * #4771: what became of a worktree Session's output, mounted under
  * `/api/orchestration`.
  *
- * `GET` reads the Session's record (or `null`) with Session read authority.
- * `POST` settles it once: a person with Session mutation authority names the
+ * `GET` reads the Session's record (or `null`) with Session read authority,
+ * and the worktree its conversation holds (or `null`); `?inspect=1` adds what
+ * a discard would lose now. `POST` settles it once: a person with Session mutation authority names the
  * outcome and a request key, and nothing else. Who settled it is the
  * request's authenticated principal; a body that names an actor is refused.
  * Agent callers are refused, as for every person-only Session control.
+ *
+ * #5990: a conversation's worktree belongs to its first Session, whose id is
+ * the conversation's. Any Session of the conversation names it here: a later
+ * Session's id resolves to that owner, and the caller needs authority over
+ * both.
  */
 
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import type {
+  SessionWorktreeFacts,
+  WorktreeDiscardInspection,
   WorktreeOutputSettlementRefusal,
   WorktreeOutputSettlementRequest,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -43,6 +51,10 @@ const settlementRequestSchema = z.discriminatedUnion('outcome', [
       requestKey,
       outcome: z.literal('discarded'),
       acceptUncommittedLoss: z.boolean().optional(),
+      expectedHead: z
+        .string()
+        .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
+        .optional(),
     })
     .strict(),
   z.object({ requestKey, outcome: z.literal('kept') }).strict(),
@@ -84,7 +96,10 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
 export function createWorktreeOutputSettlementRoutes(deps: {
   orchestration: Pick<
     OrchestrationService,
-    'canUserReadSession' | 'canUserMutateSession' | 'readSession'
+    | 'canUserReadSession'
+    | 'canUserMutateSession'
+    | 'readSession'
+    | 'successorConversationId'
   >;
   /** Read per request: absent when this Station has no orchestration store. */
   settlements: () => WorktreeOutputSettlementService | undefined;
@@ -106,45 +121,80 @@ export function createWorktreeOutputSettlementRoutes(deps: {
     getRuntimeAuthenticatedRequestPrincipal(request)?.kind === 'credential' &&
     !isNonPersonCaller(request);
 
-  app.get(path, (c) => {
+  /** The Session that owns the worktree of `id`'s conversation. */
+  const ownerOf = (id: string) =>
+    deps.orchestration.successorConversationId(id) ?? id;
+  const ownWorktree = async (
+    owner: string,
+    authority: SessionReadAuthority,
+  ) => {
+    const detail = await deps.orchestration.readSession(owner, authority, {
+      eventMethods: ['session.started'],
+    });
+    return detail && sessionWorktreeForSettlement(detail.events, owner);
+  };
+
+  app.get(path, async (c) => {
     const id = c.req.param('threadId');
+    const owner = ownerOf(id);
+    const authority = deps.authority(c.req.raw);
     if (
       !deps.current(c.req.raw) ||
-      !deps.orchestration.canUserReadSession(id, deps.authority(c.req.raw))
+      ![id, owner].every((session) =>
+        deps.orchestration.canUserReadSession(session, authority),
+      )
     )
       return notFound(c);
     const settlements = deps.settlements();
     if (!settlements) return unavailable(c);
+    const settlement = settlements.read(owner) ?? null;
+    const found = await ownWorktree(owner, authority);
+    const metadata = found?.kind === 'session' ? found.metadata : undefined;
+    const worktree: SessionWorktreeFacts | null = metadata
+      ? {
+          path: metadata.path,
+          branch: metadata.branch,
+          baseRef: metadata.baseRef,
+          createdAt: metadata.createdAt,
+        }
+      : null;
+    // Git is read only when asked for, and only for a worktree still open
+    // to a decision.
+    const inspection: WorktreeDiscardInspection | undefined =
+      metadata && !settlement && c.req.query('inspect') === '1'
+        ? await settlements.inspectForDiscard({ sessionId: owner, metadata })
+        : undefined;
     return c.json(
-      { success: true, data: { settlement: settlements.read(id) ?? null } },
+      {
+        success: true,
+        data: { settlement, worktree, ...(inspection ? { inspection } : {}) },
+      },
       200,
       NO_STORE,
     );
   });
 
   app.post(path, async (c) => {
-    const id = c.req.param('threadId');
+    const requested = c.req.param('threadId');
+    const id = ownerOf(requested);
     const authority = deps.authority(c.req.raw);
-    if (
-      !deps.current(c.req.raw) ||
-      !person(c.req.raw) ||
-      !deps.orchestration.canUserMutateSession(
-        id,
-        authority.userId,
-        authority.tenantExecutionContext,
-      )
-    )
+    const mayMutate = () =>
+      [requested, id].every((session) =>
+        deps.orchestration.canUserMutateSession(
+          session,
+          authority.userId,
+          authority.tenantExecutionContext,
+        ),
+      );
+    if (!deps.current(c.req.raw) || !person(c.req.raw) || !mayMutate())
       return notFound(c);
     const parsed = await readSettlementRequest(c.req.raw);
     if ('error' in parsed)
       return c.json({ success: false, error: parsed.error }, 400, NO_STORE);
     const settlements = deps.settlements();
     if (!settlements) return unavailable(c);
-    const detail = await deps.orchestration.readSession(id, authority, {
-      eventMethods: ['session.started'],
-    });
-    if (!detail) return notFound(c);
-    const worktree = sessionWorktreeForSettlement(detail.events, id);
+    const worktree = await ownWorktree(id, authority);
+    if (!worktree) return notFound(c);
     if (worktree.kind !== 'session')
       return refusal(
         c,
@@ -160,13 +210,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
       metadata: worktree.metadata,
       actor: { kind: 'person', id: authority.userId },
       request: parsed.request,
-      stillAuthorized: () =>
-        deps.current(c.req.raw) &&
-        deps.orchestration.canUserMutateSession(
-          id,
-          authority.userId,
-          authority.tenantExecutionContext,
-        ),
+      stillAuthorized: () => deps.current(c.req.raw) && mayMutate(),
     });
     if (result.kind === 'refused')
       return refusal(c, result.reason, result.detail, result.settlement);
