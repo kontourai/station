@@ -58,6 +58,8 @@ export const PREPUSH_STATIC_GATES = Object.freeze([
   'mobile-css-ratchet',
   'coding-composition-inventory-gate',
   'noun-consistency-gate',
+  'check-provider-protocol-schemas',
+  'architecture-ratchet',
   // 'rename-inventory' retired at the 2026-08-28 public reset: a denylist in
   // a public repo publishes its own denylist. The competitor-name policy
   // lives in docs/cape.md; no replacement name gate by design.
@@ -130,6 +132,8 @@ export const STATIC_GATE_INPUT_PREFIXES = Object.freeze([
   'scripts/',
   'schemas/agent-plugins/',
   'docs/ui/',
+  'docs/architecture/modules/',
+  'config/protocol-schemas/',
 ]);
 
 /**
@@ -141,6 +145,8 @@ export const STATIC_GATE_INPUT_PREFIXES = Object.freeze([
  */
 const STATIC_GATE_INPUT_FILES = Object.freeze([
   'package.json',
+  'pnpm-lock.yaml',
+  'docs/architecture/module-map.md',
   'biome.json',
   'src-desktop/tauri.conf.json',
 ]);

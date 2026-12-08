@@ -1,0 +1,7 @@
+{
+  "revision": "fa5b88fbc997cd81477153baf6af14d69aa96c69",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"InstalledPluginInventory: dot-directory skip extracted to isStationPluginStorageEntry and reused by the plugin prompt-file scan; 'hidden staging directories remain absent' and the rest of the section stay accurate.","inputs":["docs/architecture/module-map.md","src-server/services/plugins/installed-plugin-inventory.ts"]}
+  ]
+}
