@@ -345,3 +345,11 @@
   font-size: var(--k-text-sm);
   font-weight: 600;
 }
+
+/* What a discard of the chat's worktree loses, one line each. */
+.session-context-card__losses {
+  margin: 0;
+  padding-inline-start: var(--k-space-4);
+  color: var(--text-secondary);
+  font-size: var(--k-text-sm);
+}

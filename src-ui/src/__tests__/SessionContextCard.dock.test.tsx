@@ -52,6 +52,11 @@ const fixture = vi.hoisted(() => ({
   besideTranscript: 0,
   authority: undefined as unknown,
   pullRequests: [] as unknown[],
+  // What Station answers about the chat's worktree, what a discard would
+  // lose, and every discard asked for.
+  worktree: { settlement: null, worktree: null } as Record<string, unknown>,
+  worktreeInspection: undefined as unknown,
+  discards: [] as unknown[],
   // The card chunk's state: `ready` renders the real card; `loading`
   // suspends forever (a chunk still in flight); `failed` throws (a chunk
   // that did not load).
@@ -103,6 +108,30 @@ vi.mock(
     }),
   }),
 );
+
+vi.mock('@kontourai/station-sdk/worktree-settlement', () => ({
+  getSessionWorktreeSettlement: async (
+    _apiBase: string,
+    _sessionId: string,
+    options?: { inspect?: boolean },
+  ) => ({
+    ...fixture.worktree,
+    ...(options?.inspect ? { inspection: fixture.worktreeInspection } : {}),
+  }),
+  discardSessionWorktree: async (
+    _apiBase: string,
+    sessionId: string,
+    request: unknown,
+  ) => {
+    fixture.discards.push({ sessionId, request });
+    const settlement = {
+      outcome: 'discarded',
+      settledAt: new Date().toISOString(),
+    };
+    fixture.worktree = { ...fixture.worktree, settlement };
+    return { settlement };
+  },
+}));
 
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
@@ -1132,6 +1161,117 @@ describe('linked pull requests', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(card()!.textContent).not.toContain('Pull requests');
+  });
+});
+
+// #5990: a chat in a worktree Project keeps its worktree until a person
+// discards it, here.
+describe('the chat’s own worktree', () => {
+  const kept = {
+    settlement: null,
+    worktree: {
+      path: '/work/demo-worktrees/thread-1',
+      branch: 'station/session/thread-1',
+      baseRef: 'HEAD',
+      createdAt: '2026-12-01T00:00:00.000Z',
+    },
+  };
+  const present = {
+    state: 'present',
+    head: 'a'.repeat(40),
+    uncommittedChanges: true,
+    commitsNotOnBase: true,
+    baseBranch: 'main',
+    turnRunning: false,
+  };
+  afterEach(() => {
+    fixture.worktree = { settlement: null, worktree: null };
+    fixture.worktreeInspection = undefined;
+    fixture.discards = [];
+  });
+  const worktreeRow = async () => {
+    renderDock();
+    await waitFor(() => expect(card()!.textContent).toContain('Worktree'));
+    return within(card()!);
+  };
+
+  test('a chat with no worktree of its own has no row', async () => {
+    fixture.authority = AUTHORITY;
+    renderDock();
+    await waitFor(() => expect(card()).not.toBeNull());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(card()!.textContent).not.toContain('Worktree');
+  });
+
+  test('Discard says what is lost, then sends the head shown and the loss accepted', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = present;
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Discard this chat’s worktree?',
+    });
+    expect(dialog.textContent).toContain('station/session/thread-1');
+    await within(dialog).findByText('Changes that are not committed');
+    within(dialog).getByText('Commits that are not on main');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Discard worktree and changes',
+      }),
+    );
+    await waitFor(() => expect(fixture.discards).toHaveLength(1));
+    expect(fixture.discards[0]).toMatchObject({
+      request: { expectedHead: 'a'.repeat(40), acceptUncommittedLoss: true },
+    });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(card()!.textContent).toContain('Discarded'));
+    expect(
+      within(card()!).queryByRole('button', { name: 'Discard' }),
+    ).toBeNull();
+  });
+
+  test('a worktree with nothing to lose says so and asks for no acceptance', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = {
+      ...present,
+      uncommittedChanges: false,
+      commitsNotOnBase: false,
+    };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await within(dialog).findByText(
+      'Nothing is lost: every commit is on main.',
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Discard worktree' }),
+    );
+    await waitFor(() => expect(fixture.discards).toHaveLength(1));
+    expect(
+      (fixture.discards[0] as { request: object }).request,
+    ).not.toHaveProperty('acceptUncommittedLoss');
+  });
+
+  test('a running turn blocks the discard and says why', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = { ...present, turnRunning: true };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await within(dialog).findByText(
+      'A turn is running here. Wait for it to finish.',
+    );
+    const confirm = within(dialog).getByRole('button', {
+      name: /^Discard worktree/,
+    }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(fixture.discards).toHaveLength(0);
   });
 });
 

@@ -344,7 +344,7 @@ describe('worktree output settlement route (#4771)', () => {
       const response = await f.app.request(
         '/sessions/later/worktree-settlement?inspect=1',
       );
-      expect((await response.json()).data.inspection).toBeUndefined();
+      expect(await response.json()).not.toHaveProperty('data.inspection');
       expect(f.inspectForDiscard).not.toHaveBeenCalled();
     });
 

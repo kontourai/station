@@ -427,7 +427,7 @@ describe('Project worktrees through the chat route', () => {
 
     const read = await station.settlement(later);
     expect(read.status, await read.clone().text()).toBe(200);
-    expect((await read.json()).data).toEqual({
+    expect(await read.json()).toHaveProperty('data', {
       settlement: null,
       worktree: expect.objectContaining({ path: cwd, branch }),
       inspection: {
@@ -447,7 +447,7 @@ describe('Project worktrees through the chat route', () => {
       expectedHead: head,
     });
     expect(refused.status).toBe(409);
-    expect((await refused.json()).code).toBe('uncommitted-changes');
+    expect(await refused.json()).toMatchObject({ code: 'uncommitted-changes' });
     // Not on a head the person was not shown.
     const moved = await station.settlement(later, {
       requestKey: 'discard-2',
@@ -456,7 +456,7 @@ describe('Project worktrees through the chat route', () => {
       expectedHead: base,
     });
     expect(moved.status).toBe(409);
-    expect((await moved.json()).code).toBe('branch-moved');
+    expect(await moved.json()).toMatchObject({ code: 'branch-moved' });
     expect(readFileSync(join(cwd, 'notes.txt'), 'utf8')).toBe(
       'not committed\n',
     );
@@ -480,9 +480,8 @@ describe('Project worktrees through the chat route', () => {
       headCommit: head,
     });
     const after = await station.settlement(later);
-    expect((await after.json()).data).toMatchObject({
-      settlement: { outcome: 'discarded' },
-      worktree: { branch },
+    expect(await after.json()).toMatchObject({
+      data: { settlement: { outcome: 'discarded' }, worktree: { branch } },
     });
 
     // The chat cannot go on in a folder that is gone, and says so.

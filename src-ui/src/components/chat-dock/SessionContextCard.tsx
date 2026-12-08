@@ -1,20 +1,27 @@
+import type { WorktreeDiscardInspection } from '@kontourai/station-contracts/workspace-isolation';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import {
   type CSSProperties,
   memo,
   type ReactNode,
   useLayoutEffect,
+  useState,
 } from 'react';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   formatDateTime,
   relativeTimeAgoFromIso,
 } from '../../utils/relativeTime';
 import type { WorkStatusTone } from '../../views/home/work-status';
+import { Button } from '../Button';
 import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
+import { LoadingDots } from '../LoadingDots';
+import { ConfirmModal } from '../modals/ConfirmModal';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
+import { useSessionWorktree } from './useSessionWorktree';
 import './SessionContextCard.css';
 
 /**
@@ -197,6 +204,137 @@ function PullRequestsRow({
   );
 }
 
+/** What became of a chat's worktree, in the row's own words. */
+const WORKTREE_OUTCOME = {
+  discarded: 'Discarded',
+  kept: 'Merged into its base',
+  released: 'In a pull request',
+  'cleaned-up-without-decision': 'Removed when its Session ended',
+} as const;
+
+/** What a discard loses, and whether it can go ahead. */
+function discardLosses(inspection: WorktreeDiscardInspection | undefined): {
+  lines: string[];
+  blocked: boolean;
+} {
+  if (!inspection) return { lines: [], blocked: true };
+  if (inspection.state === 'missing')
+    return {
+      lines: ['The folder or its branch is already gone.'],
+      blocked: true,
+    };
+  if (inspection.state === 'unreadable')
+    return { lines: [inspection.detail], blocked: true };
+  if (inspection.turnRunning)
+    return {
+      lines: ['A turn is running here. Wait for it to finish.'],
+      blocked: true,
+    };
+  const lines = [
+    ...(inspection.uncommittedChanges
+      ? ['Changes that are not committed']
+      : []),
+    ...(inspection.commitsNotOnBase === true
+      ? [`Commits that are not on ${inspection.baseBranch}`]
+      : inspection.commitsNotOnBase === null
+        ? ['Commits on this branch, which has no base branch to compare with']
+        : []),
+  ];
+  return {
+    lines:
+      lines.length > 0
+        ? lines
+        : [`Nothing is lost: every commit is on ${inspection.baseBranch}.`],
+    blocked: false,
+  };
+}
+
+/**
+ * The worktree Station made for this chat (#5990): kept until a person
+ * discards it, here. Shown only for a chat that holds one. The dialog is not
+ * run through the rows' `wrap`: it opens over the sheet, which stays.
+ */
+function WorktreeRow({ conversationId }: { conversationId: string }) {
+  const [deciding, setDeciding] = useState(false);
+  const { facts, inspection, discard, forget } = useSessionWorktree(
+    conversationId,
+    { inspecting: deciding },
+  );
+  const now = useCoarseNow(undefined, {
+    enabled: Boolean(facts.data?.settlement?.settledAt),
+  });
+  const worktree = facts.data?.worktree;
+  if (!worktree) return null;
+  const settlement = facts.data?.settlement;
+  const settledAgo = relativeTimeAgoFromIso(settlement?.settledAt, now);
+  const read = inspection.data?.inspection;
+  const losses = discardLosses(read);
+  const present = read?.state === 'present' ? read : undefined;
+  const close = () => {
+    setDeciding(false);
+    forget();
+  };
+  return (
+    <Row label="Worktree">
+      {settlement ? (
+        <span className="session-context-card__secondary">
+          {WORKTREE_OUTCOME[settlement.outcome]}
+          {settledAgo ? ` · ${settledAgo}` : ''}
+        </span>
+      ) : (
+        <>
+          <span className="session-context-card__secondary">
+            Kept for this chat
+          </span>
+          <Button variant="ghost" onClick={() => setDeciding(true)}>
+            Discard
+          </Button>
+        </>
+      )}
+      <ConfirmModal
+        isOpen={deciding}
+        variant="danger"
+        title="Discard this chat’s worktree?"
+        message={`Station removes the folder and the branch ${worktree.branch}, and this chat cannot continue.`}
+        details={
+          inspection.isPending ? (
+            <LoadingDots />
+          ) : inspection.isError ? (
+            <p className="editor-error">
+              {userFacingErrorMessage(inspection.error)}
+            </p>
+          ) : (
+            <ul className="session-context-card__losses">
+              {losses.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )
+        }
+        confirmLabel={
+          present?.uncommittedChanges
+            ? 'Discard worktree and changes'
+            : 'Discard worktree'
+        }
+        confirmDisabled={losses.blocked}
+        pending={discard.isPending}
+        error={discard.error ? userFacingErrorMessage(discard.error) : null}
+        onCancel={close}
+        onConfirm={() => {
+          if (!present) return;
+          discard.mutate(
+            {
+              expectedHead: present.head,
+              acceptUncommittedLoss: present.uncommittedChanges,
+            },
+            { onSuccess: close },
+          );
+        }}
+      />
+    </Row>
+  );
+}
+
 /**
  * The rows, shared by the inline card and the sheet. `wrap` runs before a
  * row's action: the sheet closes itself first, so the surface the row opens
@@ -320,6 +458,9 @@ export function SessionContextRows({
               {gitStatus.behind > 0 ? ` · ${gitStatus.behind} behind` : ''}
             </span>
           </Row>
+        ) : null}
+        {conversationId ? (
+          <WorktreeRow conversationId={conversationId} />
         ) : null}
         {details?.agentModel && (
           <Row label="Agent and model">
