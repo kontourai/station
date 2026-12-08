@@ -119,6 +119,10 @@ import {
   COMMAND_NOT_GRANTED_CODE,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
+import {
+  EngineProxyConfigurationError,
+  EngineProxyFormatError,
+} from '../../services/connections/engine-proxy-routing.js';
 import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
@@ -1741,6 +1745,22 @@ export function createConfigRoutes(
         );
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404);
+      // An engine pointed at a proxy that cannot carry it, or that does not
+      // answer its format: the refusal is the route's own fixed sentence, and
+      // nothing was saved.
+      if (
+        error instanceof EngineProxyFormatError ||
+        error instanceof EngineProxyConfigurationError
+      )
+        return c.json(
+          {
+            success: false,
+            error: errorMessage(error),
+            code: error.code,
+            persisted: false,
+          },
+          400,
+        );
       logger.error('Failed to update app config', { error });
       // A choice that carries receipts answers a failure of its own with a
       // fixed sentence and a stable code, never the underlying message.

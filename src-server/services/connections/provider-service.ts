@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import {
+  AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+  classifyManagedModelBinding,
+} from '@kontourai/station-contracts/managed-model-binding';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
@@ -9,7 +12,9 @@ import { resolveExactModelSelector } from '../../providers/llm/model-catalog.js'
 import type { ILLMProvider } from '../../providers/llm/model-provider-types.js';
 import { providerOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
+import { boundConnectionUnusableMessage } from './bound-connection-usability.js';
 import { LaunchabilityRevision } from './launchability-revision.js';
+import { settleCredentialRevision } from './provider-format-evidence.js';
 
 const logger = createLogger({ name: 'provider-service' });
 
@@ -93,10 +98,57 @@ export class ProviderService {
     config: ProviderConnectionConfig,
   ): Promise<void> {
     this.synchronizeProviderConnectionsFingerprint();
-    await this.storageAdapter.saveProviderConnection(config);
+    // The credential revision moves with the key whichever writer saves it, so
+    // answers taken under the old key can never describe the new one.
+    const previous = this.storageAdapter
+      .listProviderConnections()
+      .find((candidate) => candidate.id === config.id);
+    await this.storageAdapter.saveProviderConnection(
+      config.type === 'openai-compat'
+        ? {
+            ...config,
+            config: settleCredentialRevision(previous?.config, config.config),
+          }
+        : config,
+    );
     this.providerConnectionsFingerprint = this.currentProviderFingerprint();
     this.launchabilityRevision.commit();
     providerOps.add(1, { op: 'register', type: config.type });
+  }
+
+  /**
+   * Change one stored provider as it is stored once the provider file's lock is
+   * held. `update` sees that fresh record, never one read before the wait, and
+   * returns what to store or `undefined` to store nothing. Resolves to whether
+   * a record was written.
+   */
+  async updateProviderConnection(
+    id: string,
+    update: (
+      current: ProviderConnectionConfig | undefined,
+    ) => ProviderConnectionConfig | undefined,
+  ): Promise<boolean> {
+    this.synchronizeProviderConnectionsFingerprint();
+    let type = 'unknown';
+    const written = await this.storageAdapter.updateProviderConnection(
+      id,
+      (current) => {
+        const next = update(current);
+        if (!next) return undefined;
+        type = next.type;
+        return next.type === 'openai-compat'
+          ? {
+              ...next,
+              config: settleCredentialRevision(current?.config, next.config),
+            }
+          : next;
+      },
+    );
+    if (!written) return false;
+    this.providerConnectionsFingerprint = this.currentProviderFingerprint();
+    this.launchabilityRevision.commit();
+    providerOps.add(1, { op: 'register', type });
+    return true;
   }
 
   getLaunchabilityRevision(): number {
@@ -241,6 +293,17 @@ export class ProviderService {
      * conversation overrides`.
      */
     allowModelOnlyFallback?: boolean;
+    /**
+     * The Agent's own `execution.modelConnectionId`, read by the caller from
+     * the Agent's saved record (never from a request). Applies to the
+     * model-only relay turn above, where nothing else names a connection:
+     * the Agent's binding is used, ahead of the Project's and Station's
+     * defaults, as `docs/guides/connections.md` says and as readiness
+     * (`classifyManagedModelBinding`) already assumes. A binding that cannot
+     * be used is refused, never replaced by a default: that would run the
+     * turn on a different paid connection than the one the Agent was bound to.
+     */
+    agentModelConnectionId?: string;
   }): Promise<{ providerId: string; model: string }> {
     const conversationProviderId = opts.conversationProviderId?.trim() ?? '';
     const conversationModel = opts.conversationModel?.trim() ?? '';
@@ -259,7 +322,9 @@ export class ProviderService {
     }
 
     if (modelOnlyFallback) {
-      const providerId = await this.resolveDefaultProviderId(opts.projectSlug);
+      const providerId =
+        this.resolveAgentBoundProviderId(opts.agentModelConnectionId) ??
+        (await this.resolveDefaultProviderId(opts.projectSlug));
       if (!providerId) {
         throw new Error(
           `An application default LLM provider must be configured to apply the model override '${conversationModel}'.`,
@@ -351,6 +416,40 @@ export class ProviderService {
         fallbackModel,
       ),
     };
+  }
+
+  /**
+   * The connection an Agent is bound to, or `undefined` when it names none (the
+   * caller then applies the default chain). The decision is
+   * `classifyManagedModelBinding`'s, the same one readiness reads, so the two
+   * cannot disagree about which connection the Agent means.
+   *
+   * A binding that does not resolve is refused in words that name it. It never
+   * falls through to a default: the Agent was bound to one paid connection on
+   * purpose, and the turn must not quietly run on another.
+   */
+  private resolveAgentBoundProviderId(
+    declaredConnectionId: string | undefined,
+  ): string | undefined {
+    const declared = declaredConnectionId?.trim();
+    if (!declared) return undefined;
+    const connections = this.storageAdapter.listProviderConnections();
+    const binding = classifyManagedModelBinding({
+      declaredConnectionId: declared,
+      connections,
+    });
+    const connection = connections.find(
+      (candidate) => candidate.id === declared,
+    );
+    const label = connection?.name?.trim() || declared;
+    if (binding.kind !== 'resolved' || !connection) {
+      throw new Error(
+        `This Agent is set to use the provider '${label}', but that provider isn't available. Turn it on, or choose another provider for the Agent.`,
+      );
+    }
+    const unusable = boundConnectionUnusableMessage(connection);
+    if (unusable) throw new Error(unusable);
+    return binding.connectionId;
   }
 
   /**

@@ -552,7 +552,7 @@ for all of it (full device access: Standard, `coding:exec` and
 account-bound access request asks for Read-only; the server caps older or
 overbroad account-bound access requests to Read-only as well.
 
-Every approval surface (the **Paired devices** inbox, **Needs attention**, and
+Every approval surface (the **Devices with access** inbox, **Needs attention**, and
 `station environment access approve --scope=<scope,…>`) lists what the request
 asks for, summarized ("asks for full device access"), and approves it as asked
 unless the approver narrows it under **Limit access** (or with `--scope`). In
@@ -718,7 +718,7 @@ as the field's starting value the next time (#2228).
 Scan the code with the phone camera to open the selected
 installed Station channel, then redeem the invitation. Creating it approves
 the selected access; no second approval is needed. For Station’s in-app scanner, select **Scanner inside Station** under **More options**.
-**Paired devices → Connect a device** also opens the invitation panel. The step
+**Devices with access → Connect a device** also opens the invitation panel. The step
 ends with **Done**, and says new devices appear in **Devices with access** once
 approved; on a phone it is a full-height sheet.
 The selected client channel controls both the app-opening QR and any published
@@ -766,9 +766,27 @@ device/environment metadata and stores that credential in a host-only,
 persistent `HttpOnly` `SameSite=Strict` cookie. Closing and reopening the phone
 browser can therefore retain the pairing while that cookie remains present,
 valid and unrevoked. Cross-origin and native exchanges support bearer delivery;
-Station's native host captures and holds it outside the WebView.
+Station's native host captures and holds it outside the WebView. A page on an
+address the operator only added to the Station's allowed list is always given
+the bearer in the response, never a cookie: the Station refuses cookie delivery
+there, and the client asks again for the bearer. The exchange also tells the
+device what it may use now (`access`: the grant capped by its person's group,
+and whether it holds owner-device standing) and the Station's name.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
+
+The typed-code form asks the Station about this page's address before it
+spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
+yes or no with no name). The Name this device field appears once the address is
+accepted; a Station too old to answer is not refused. A browser page asks for
+access only from the Station's own address: from another address the dialog
+offers the way there and sends nothing. After a code, a scanned link or an
+approved request, the connect screen's `onPairingSucceeded` is told the
+device's name, granted scope, address and that `access` receipt, and
+`describeConnectedAccess` says what the device may do from them: only what the
+known scope proves, so a device with just its grant is told no more than the
+grant bounds. The compatibility handshake that follows carries the device's own
+bearer, because a Station answers a page on an added address only with it.
 
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
@@ -799,7 +817,7 @@ not recall data already delivered or guarantee cancellation of effects already
 dispatched. Paired credentials without owner-device standing cannot create
 pairing offers. An explicitly promoted
 `access:devices` Device can list, change scopes, revoke and remove revoked
-records using the same authenticated principal in the Paired devices panel.
+records using the same authenticated principal in the Devices with access panel.
 Only the operator can grant or remove `access:devices`; a person-bound holder
 also needs the Admin group ceiling, and account-bound guest route restrictions
 remain independent. Other scopes, including `approval:full-access`, do not

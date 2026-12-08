@@ -23,7 +23,7 @@ describe('runStartupMigrations', () => {
     }
   });
 
-  test('renames the built-in vectordb connection to Station Built-In', async () => {
+  test('renames the built-in vectordb connection to Station built-in', async () => {
     tempDir = mkdtempSync(join(tmpdir(), 'migration-test-'));
     const storageAdapter = new FileStorageAdapter(tempDir);
     await storageAdapter.saveProviderConnection({
@@ -42,7 +42,7 @@ describe('runStartupMigrations', () => {
       providers.find((connection) => connection.id === 'lancedb-builtin'),
     ).toEqual(
       expect.objectContaining({
-        name: 'Station Built-In',
+        name: 'Station built-in',
       }),
     );
   });

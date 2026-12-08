@@ -1135,7 +1135,7 @@ describe('Connect Station grant composition', () => {
       screen.queryByRole('button', { name: 'Approve device transport' }),
     ).toBeNull();
   });
-  test('a real refused cross-origin Device request retains its refusal and offers a usable alternative without saving a grant', async () => {
+  test('a browser page never sends a cross-origin Device request: it points to the Station’s own address, saves no grant, and says it is saved there', async () => {
     localStorage.clear();
     wire.joinPanel.mockImplementation(wire.actualJoinPanel!);
     const transport = vi.mocked(fetch);
@@ -1143,8 +1143,6 @@ describe('Connect Station grant composition', () => {
       const url = new URL(String(input));
       if (url.pathname === '/.well-known/station/v1')
         return Response.json({ environmentId: 'remote-station' });
-      if (url.pathname === '/.well-known/station/v1/pairing/access-request')
-        return Response.json({ error: 'origin_forbidden' }, { status: 403 });
       throw new Error(`Unexpected request ${url.pathname}`);
     });
     mount(false);
@@ -1152,26 +1150,24 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Request selected access' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    await screen.findByText(
-      'This Station does not allow access requests from this app address.',
-    );
+    expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
     expect(
-      screen.getByRole('complementary', { name: 'Browser Device pairing' })
-        .textContent,
-    ).toContain('If access requests are refused in this browser');
+      screen.getByText('No code? Ask from the Station’s own address'),
+    ).toBeTruthy();
     expect(
-      screen.getByRole('link', {
-        name: 'open the destination directly in another tab',
-      }),
+      screen.getByRole('link', { name: 'Open destination.test' }),
     ).toHaveProperty('href', 'https://destination.test/');
     expect(
-      transport.mock.calls.some(
-        ([url, init]) =>
-          String(url).endsWith('/pairing/access-request') &&
-          init?.method === 'POST',
+      screen.getByText(
+        'It opens in a new tab and is saved there, not in Stations you can open here. Use a code to add it here.',
       ),
-    ).toBe(true);
+    ).toBeTruthy();
+    // Nothing was sent: the device knew before it asked.
+    expect(
+      transport.mock.calls.some(([url]) =>
+        String(url).endsWith('/pairing/access-request'),
+      ),
+    ).toBe(false);
     expect(wire.start).not.toHaveBeenCalled();
     expect(wire.commit).not.toHaveBeenCalled();
     expect(wire.credential).not.toHaveBeenCalled();

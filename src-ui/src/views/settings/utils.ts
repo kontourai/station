@@ -19,7 +19,7 @@ import { matchingSettingsRows } from './settings-search';
  * `settings-search.ts`'s registry-driven index (APP_SETTINGS_REGISTRY +
  * DEVICE_SETTINGS_REGISTRY labels/descriptions) — see that module. A small
  * manual term list survives ONLY for leaf sections with no registry entries
- * of their own (My knowledge store, host runtime, keyboard shortcuts).
+ * of their own (Your knowledge, host runtime, keyboard shortcuts).
  */
 export function getSettingsValidation(config: AppConfig): {
   errors: Record<string, string>;

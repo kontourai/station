@@ -86,11 +86,15 @@ export function DeveloperView({
       <SectionNavigation
         label="Developer sections"
         pickerLabel="Developer section"
-        items={tabs.map(({ id, label }) => ({
-          key: id,
-          label,
-          href: `/developer/${id}`,
-        }))}
+        items={tabs
+          // Memory is hidden for the first release: it has no tab of its own,
+          // and its address still opens it for the link that names it.
+          .filter(({ id }) => id !== 'memory' || active === 'memory')
+          .map(({ id, label }) => ({
+            key: id,
+            label,
+            href: `/developer/${id}`,
+          }))}
         activeKey={active}
         onNavigate={(key) => navigate(`/developer/${key}`)}
       />

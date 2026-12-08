@@ -639,8 +639,9 @@ Select a suggestion to check its identity, then request access. Finding a
 Station does not grant access or switch your selected Station; saving Device
 access to another Station keeps your current connection.
 
-On the computer running Station, **Settings → Pairing → Discover this Station
-nearby** makes its name and local address visible to nearby devices. It starts
+On the computer running Station, **Let nearby devices find this Station**, on
+the Station page under Devices with access, makes its name and local address
+visible to nearby devices. It starts
 off and only the computer's local operator can change it. The status below the
 switch says whether publication succeeded; enabling it does not change your
 network or firewall. Connecting still needs your approval. See

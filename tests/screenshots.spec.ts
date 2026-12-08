@@ -377,7 +377,7 @@ function fulfillGalleryConnectionsFixture(route: Route): Promise<void> {
           id: 'lancedb-builtin',
           kind: 'model',
           type: 'lancedb',
-          name: 'Station Built-In',
+          name: 'Station built-in',
           enabled: true,
           capabilities: ['vectordb'],
           // Existing Knowledge fixtures use this obviously fictional path;
@@ -682,9 +682,13 @@ async function assertReducedMotion(
 /**
  * The Customize list (`views/customize/CustomizeNav.tsx`, via
  * `useConnectionSectionSignals`) renders a live count on its items, including
- * Tools (`useIntegrationsQuery`, `GET /integrations`), the Knowledge dot
- * (`useGlobalKnowledgeStatusQuery`, `GET /api/knowledge/status`), and Skills
- * (`useSkillsQuery`, `GET /api/system/skills`). Before this list replaced the
+ * Tools (`useIntegrationsQuery`, `GET /integrations`) and Skills
+ * (`useSkillsQuery`, `GET /api/system/skills`). The list no longer reads the
+ * knowledge status: only the pages that draw it do (the Customize landing's
+ * Knowledge card, the Providers page's search-model use, and the Knowledge
+ * page itself; `useGlobalKnowledgeStatusQuery`, `GET /api/knowledge/status`),
+ * so a screen waits for that response only when it is one of them. Waiting for
+ * a request a screen never makes pays the whole 15s on every run. Before this list replaced the
  * Connections section rail, the same race was measured on Computers
  * (`GET /api/environments/ssh`), which the list no longer counts. None of the three is mocked (unlike
  * Models/Engines/sessions/action-operations above): each settles to a real,
@@ -704,7 +708,10 @@ async function assertReducedMotion(
  * tests/agents-editor-roundtrip.spec.ts): arming it after `page.goto` could
  * miss a response that completes before the listener attaches.
  */
-function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
+function armConnectionsHubBadgeSettle(
+  page: Page,
+  { knowledgeStatus }: { knowledgeStatus: boolean },
+): () => Promise<void> {
   // A silent timeout here would be worse than no guard at all: it would
   // still pay the full 15s wait on every one of the five hub screens, but
   // give zero signal that the guard has stopped doing anything (e.g. after
@@ -726,20 +733,23 @@ function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
       );
       return undefined;
     });
-  const knowledgeStatusSettled = page
-    .waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.endsWith('/api/knowledge/status'),
-      { timeout: 15_000 },
-    )
-    .catch(() => {
-      console.warn(
-        '[screenshots.spec] armConnectionsHubBadgeSettle: no */api/knowledge/status ' +
-          'response observed within 15s — the badge-settle guard did not fire ' +
-          '(endpoint renamed/moved?). Proceeding without it.',
-      );
-      return undefined;
-    });
+  const knowledgeStatusSettled = knowledgeStatus
+    ? page
+        .waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname.endsWith('/api/knowledge/status'),
+          { timeout: 15_000 },
+        )
+        .catch(() => {
+          console.warn(
+            '[screenshots.spec] armConnectionsHubBadgeSettle: no GET */api/knowledge/status ' +
+              'response observed within 15s — the badge-settle guard did not fire ' +
+              '(endpoint renamed/moved?). Proceeding without it.',
+          );
+          return undefined;
+        })
+    : Promise.resolve(undefined);
   // The Customize list also counts Skills, which nothing above waits for.
   const skillsSettled = page
     .waitForResponse(
@@ -780,14 +790,13 @@ function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
  * then-unarmed Computers count). Returns a fresh `{ beforeGoto, afterGoto }`
  * pair per call so each screen gets its own independent arm/await slot.
  */
-function connectionsHubBadgeSettleHooks(): Pick<
-  Screen,
-  'beforeGoto' | 'afterGoto'
-> {
+function connectionsHubBadgeSettleHooks(reads: {
+  knowledgeStatus: boolean;
+}): Pick<Screen, 'beforeGoto' | 'afterGoto'> {
   let settle: () => Promise<void> = async () => {};
   return {
     beforeGoto: (page) => {
-      settle = armConnectionsHubBadgeSettle(page);
+      settle = armConnectionsHubBadgeSettle(page, reads);
       return Promise.resolve();
     },
     afterGoto: () => settle(),
@@ -7139,6 +7148,11 @@ const SCREENS: Screen[] = [
             },
           },
         };
+        const cleanupAddressCheck = await withRoute(
+          page,
+          `${receiverOrigin}/.well-known/station/v1/pairing/address-status`,
+          (route) => route.fulfill({ json: { accepts: true } }),
+        );
         const cleanup = await withRoute(
           page,
           `${receiverOrigin}/.well-known/station/v1`,
@@ -7155,8 +7169,17 @@ const SCREENS: Screen[] = [
             .getByRole('button', { name: 'Connect a Station', exact: true })
             .click();
           await dialog
-            .getByRole('textbox', { name: 'Station address', exact: true })
+            .getByRole('button', { name: 'Pairing code', exact: true })
+            .click();
+          await dialog
+            .getByRole('textbox', {
+              name: 'Station address for a short code',
+              exact: true,
+            })
             .fill(receiverOrigin);
+          await dialog
+            .getByRole('textbox', { name: 'Pairing code', exact: true })
+            .fill('ABCDEF');
           await dialog
             .getByRole('button', { name: 'Continue', exact: true })
             .click();
@@ -7184,8 +7207,8 @@ const SCREENS: Screen[] = [
           const consent = dialog.getByRole('checkbox', {
             name: 'Allow an unencrypted connection',
           });
-          const requestAccess = dialog.getByRole('button', {
-            name: 'Request access',
+          const connect = dialog.getByRole('button', {
+            name: 'Connect',
             exact: true,
           });
           // The consent and its disabled button end the dialog body, so the
@@ -7198,10 +7221,11 @@ const SCREENS: Screen[] = [
             .evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
           await expect(consent).not.toBeChecked();
           await expect(consent).toBeInViewport({ ratio: 1 });
-          await expect(requestAccess).toBeDisabled();
-          await expect(requestAccess).toBeInViewport({ ratio: 1 });
+          await expect(connect).toBeDisabled();
+          await expect(connect).toBeInViewport({ ratio: 1 });
         } finally {
           await cleanup();
+          await cleanupAddressCheck();
         }
       },
     },
@@ -7291,35 +7315,35 @@ const SCREENS: Screen[] = [
     title: 'Customize',
     path: '/customize',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
   {
     name: 'connections-models',
     title: 'Customize — Providers',
     path: '/customize/providers',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
   {
     name: 'connections-agent-apps',
     title: 'Customize — Engines',
     path: '/customize/engines',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: false }),
   },
   {
     name: 'connections-tools',
     title: 'Customize — Tools',
     path: '/customize/tools',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: false }),
   },
   {
     name: 'connections-knowledge',
     title: 'Customize — Knowledge',
     path: '/customize/knowledge',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
 
   // #2065 retired the `review` capture with the global `/review-queue` page it
@@ -8034,7 +8058,7 @@ const SCREENS: Screen[] = [
           });
           await expect(details).toBeVisible({ timeout: 15_000 });
           await expect(
-            details.getByRole('button', { name: 'Pair again' }),
+            details.getByRole('button', { name: 'Connect again' }),
           ).toBeVisible();
           await expect(
             details.getByRole('button', { name: 'Remove connection' }),
@@ -8908,7 +8932,7 @@ const SCREENS: Screen[] = [
     title: 'Mobile — Customize',
     path: '/customize',
     viewport: MOBILE,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
   {
     name: 'mobile-agent-editor',

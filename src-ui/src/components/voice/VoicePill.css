@@ -53,6 +53,23 @@
   transform: scale(1.05);
 }
 
+/* Voice is closed from this address: the control stays so the reason has a
+   place to be asked for, and reads as unavailable until it is. */
+.voice-pill[aria-disabled="true"] {
+  border-color: var(--k-line);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.voice-pill[aria-disabled="true"]:hover {
+  filter: none;
+  transform: none;
+}
+
+.voice-pill[aria-disabled="true"] .voice-pill__icon {
+  color: var(--k-text-faint);
+}
+
 .voice-pill--listening {
   border-color: var(--health-success);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -160,6 +177,15 @@
 
 .voice-pill__transcript--visible {
   opacity: 1;
+}
+
+/* The reason a closed control gives is a sentence, so it wraps instead of
+   trailing off, and stays inside the page's width on a phone. */
+.voice-pill__transcript--reason {
+  width: max-content;
+  max-width: min(300px, calc(100vw - 2rem));
+  white-space: normal;
+  text-align: left;
 }
 
 .voice-pill__mute {

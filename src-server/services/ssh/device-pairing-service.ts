@@ -44,6 +44,7 @@ import {
   webPushRegistrationFingerprintInput,
 } from '@kontourai/station-contracts';
 import {
+  DEVICE_PAIRING_OFFER_TTL_MS,
   deviceRequestedExtraScopes,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
@@ -100,7 +101,6 @@ const REGISTRY_FILE = 'paired-devices.json';
 const PRIVATE_FILE_MODE = 0o600;
 const MAX_RELAY_CREDENTIAL_ALIAS_TTL_MS = 30 * 24 * 60 * 60_000;
 const MAX_RELAY_CREDENTIAL_ALIASES_PER_DEVICE = 8;
-const DEFAULT_OFFER_TTL_MS = 5 * 60_000;
 const DEFAULT_MAX_ACTIVE_OFFERS = 256;
 const DEFAULT_MAX_ACTIVE_CREDENTIALS_PER_VERIFIED_IDENTITY = 5;
 const DEFAULT_MAX_ACTIVE_CREDENTIALS_WITHOUT_VERIFIED_IDENTITY = 16;
@@ -572,7 +572,7 @@ export class DevicePairingError extends Error {
     super(
       code === 'identity_credential_quota_reached' ||
         code === 'unattributed_credential_quota_reached'
-        ? 'Credential grant quota reached. Open Paired Devices in the connection manager to review last-used grants and revoke stale ones.'
+        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.'
         : code,
     );
     this.name = 'DevicePairingError';
@@ -1355,7 +1355,7 @@ export class DevicePairingService {
     );
     this.#environmentId = options.environmentId;
     this.#now = options.now ?? Date.now;
-    this.#offerTtlMs = options.offerTtlMs ?? DEFAULT_OFFER_TTL_MS;
+    this.#offerTtlMs = options.offerTtlMs ?? DEVICE_PAIRING_OFFER_TTL_MS;
     this.#maxActiveOffers =
       options.maxActiveOffers ?? DEFAULT_MAX_ACTIVE_OFFERS;
     if (!Number.isInteger(this.#maxActiveOffers) || this.#maxActiveOffers < 1) {

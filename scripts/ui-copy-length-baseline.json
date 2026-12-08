@@ -338,10 +338,6 @@
       "long-copy:text:p": 1,
       "multi-sentence:text:p": 1
     },
-    "src-ui/src/views/settings/LanDiscoveryControl.tsx": {
-      "long-copy:text:div": 1,
-      "multi-sentence:text:div": 1
-    },
     "src-ui/src/views/settings/PairingSection.tsx": {
       "multi-sentence:text:div": 1
     },

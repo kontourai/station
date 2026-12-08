@@ -81,7 +81,12 @@ function isLoopbackEndpoint(url: string): boolean {
 
 // Guardrailed by proof:repo-governance.
 export function ConnectionBannerSource() {
-  const { activeConnection, apiBase, removeConnection } = useConnections();
+  const {
+    activeConnection,
+    apiBase,
+    getConnectionCredential,
+    removeConnection,
+  } = useConnections();
   const activeStationName = useActiveStationName();
   const { isDesktop } = usePlatformProfile();
   const { status, reason, failureStreak, blocked, recheck } =
@@ -281,7 +286,18 @@ export function ConnectionBannerSource() {
 
   const { data: compat } = useQuery({
     queryKey: ['host-compatibility', apiBase],
-    queryFn: ({ signal }) => checkHostCompatibility(apiBase, signal),
+    queryFn: ({ signal }) =>
+      checkHostCompatibility(
+        apiBase,
+        signal,
+        undefined,
+        undefined,
+        // A Station answers a page on an address it only added to its list
+        // solely when the request carries this device's own bearer.
+        activeConnection
+          ? getConnectionCredential(activeConnection.id)
+          : undefined,
+      ),
     enabled: showCompat,
     retry: false,
     staleTime: 60_000,
@@ -340,7 +356,7 @@ export function ConnectionBannerSource() {
               // help. It stays as the secondary, because a host that has since
               // been re-approved out of band recovers on a probe.
               {
-                label: 'Pair again',
+                label: 'Connect again',
                 onClick: () => openConnectionsModal({ mode: 'request-access' }),
               },
               {
@@ -362,7 +378,7 @@ export function ConnectionBannerSource() {
               // Identity changes require pairing or an explicit, cancellable removal.
               (() => {
                 const pairAgain = {
-                  label: 'Pair again',
+                  label: 'Connect again',
                   onClick: () =>
                     openConnectionsModal({ mode: 'request-access' }),
                 };

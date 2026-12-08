@@ -982,10 +982,11 @@ export class StationRuntime {
         guard.credentialProfileRef,
         guard.expectedCredential,
       );
-    return engineProxyLaunch(
+    // A route that arrives from the stored file with no passing check for its
+    // current configuration is asked once here, before the engine is started.
+    return this.connectionService.checkedEngineProxyLaunch(
       'claude',
       config.agentConnections?.claude?.config,
-      this.providerService.listProviderConnections(),
     );
   };
   private claudeAdapter = new ClaudeAdapter({
@@ -1186,10 +1187,9 @@ export class StationRuntime {
           guard.credentialProfileRef,
           guard.expectedCredential,
         );
-      return engineProxyLaunch(
+      return this.connectionService.checkedEngineProxyLaunch(
         'codex',
         config.agentConnections?.codex?.config,
-        this.providerService.listProviderConnections(),
       );
     },
     // archive#1195: the wire-safe substitution for the built-in

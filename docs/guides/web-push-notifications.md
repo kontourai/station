@@ -295,7 +295,7 @@ need their separate platform journeys.
    a promise that delivery must occur.
 5. Tap it and verify the emitted Session/work destination or `/notifications`
    fallback. Record navigation failure rather than treating it as impossible.
-6. Open the connection manager's **Paired devices** panel and revoke that device.
+6. Open the connection manager's **Devices with access** panel and remove that device.
    Trigger a new identifiable event afterward; distinguish it from older queued
    or in-flight pushes. Confirm the host no longer lists a subscription for the
    revoked device.

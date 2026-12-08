@@ -100,9 +100,12 @@ import {
   isProjectMemberPluginScaffold,
 } from '../runtime-routes.js';
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../runtime-route-support.js')>();
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
   return {
+    ...actual,
     configureRuntimeSupportServices: () => ({
       schedulerService: runtimeSupportStub,
       notificationService: runtimeSupportStub,
@@ -2138,7 +2141,7 @@ describe('project guest administration over the production composition', () => {
     const handle = (
       await readJson<{ data: { requestId: string; state: string } }>(response)
     ).data;
-    expect(handle.state).toBe('started');
+    expect(handle.state, JSON.stringify(handle)).toBe('started');
     expect(handle).not.toHaveProperty('sessionId');
     expect(handle).not.toHaveProperty('executionCorrelationId');
     expect(h.start).toHaveBeenCalledTimes(1);
