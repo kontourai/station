@@ -7016,7 +7016,11 @@ fourth argument, `poll`, turns the polling off and keeps the one read, as the en
 does for an engine that is turned off),
 `useEngineSignInMutation` (start by method id, or cancel) and
 `useEngineCredentialMutation` (set a key value or clear it; the value is never
-read back). For an engine Station signs in itself, the view carries
+read back). Engines with reviewed CLI account actions can return
+`operation: 'sign-out'` on a method and its attempt. Use the same mutation with
+the method id. The client opts in to account-action responses on the existing
+routes, so older clients keep the sign-in-only view. For an engine Station
+signs in itself, the view carries
 `hostAuth`, and `useEngineHostAuthLoginQuery` (polls every 2 seconds while the
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
 (start with a `HostAuthLoginRequest`, or cancel),

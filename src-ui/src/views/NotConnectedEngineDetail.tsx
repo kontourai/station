@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { managedRuntimeInstallIdOf } from '@kontourai/station-contracts/managed-engine-install';
 import { useDeleteACPConnectionMutation } from '@kontourai/station-sdk';
 import { useMemo, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
@@ -13,6 +14,7 @@ import {
 import { Button } from '../components/Button';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { EngineSignInDisclosure } from '../components/engine-sign-in/EngineSignInDisclosure';
+import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { WarningGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
@@ -91,6 +93,7 @@ export function NotConnectedEngineDetail({
   onRemoved: () => void;
 }) {
   const { connection, custom } = engine;
+  const managed = Boolean(managedRuntimeInstallIdOf(connection.command));
   const slow = connection.status === 'slow';
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
@@ -152,44 +155,46 @@ export function NotConnectedEngineDetail({
         <div className="page-columns__main">
           {/* The verdict is the page's filled callout, as on a connected
               engine that is failing. Retry check is in the header. */}
-          <PageCallout
-            calloutId="engine-not-connected"
-            tone={slow ? 'warning' : 'error'}
-            filled
-            icon={<WarningGlyph />}
-            titleAs="h2"
-            title={slow ? ACP_SLOW_LABEL : 'Not connected'}
-            ariaLabel={`${connection.name} is not connected`}
-            action={
-              <TroubleshootAction
-                size="sm"
-                request={{
-                  code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
-                  message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
-                }}
-              />
-            }
-          >
-            <div>
-              {slow
-                ? ACP_SLOW_DETAIL
-                : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
-            </div>
-            {connection.lastError ? (
+          {!managed && (
+            <PageCallout
+              calloutId="engine-not-connected"
+              tone={slow ? 'warning' : 'error'}
+              filled
+              icon={<WarningGlyph />}
+              titleAs="h2"
+              title={slow ? ACP_SLOW_LABEL : 'Not connected'}
+              ariaLabel={`${connection.name} is not connected`}
+              action={
+                <TroubleshootAction
+                  size="sm"
+                  request={{
+                    code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
+                    message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
+                  }}
+                />
+              }
+            >
               <div>
-                {describeEngineProbeFailure(
-                  connection.lastError,
-                  connection.name,
-                )}
+                {slow
+                  ? ACP_SLOW_DETAIL
+                  : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
               </div>
-            ) : null}
-          </PageCallout>
+              {connection.lastError ? (
+                <div>
+                  {describeEngineProbeFailure(
+                    connection.lastError,
+                    connection.name,
+                  )}
+                </div>
+              ) : null}
+            </PageCallout>
+          )}
           {removeError ? (
             <p className="editor-error" role="alert">
               {removeError}
             </p>
           ) : null}
-          {connection.installerId ? (
+          {!managed && connection.installerId ? (
             <PageSection title="Install" headingAs="h2">
               <EngineInstallTerminal
                 id={connection.installerId}
@@ -198,13 +203,20 @@ export function NotConnectedEngineDetail({
               />
             </PageSection>
           ) : null}
-          <PageSection title="Sign-in" headingAs="h2">
-            <EngineSignInDisclosure
+          {managed ? (
+            <EngineSignInPanel
               connectionId={connection.id}
-              engineName={connection.name}
               onSignedIn={() => onRepairingChange('recheck')}
             />
-          </PageSection>
+          ) : (
+            <PageSection title="Sign-in" headingAs="h2">
+              <EngineSignInDisclosure
+                connectionId={connection.id}
+                engineName={connection.name}
+                onSignedIn={() => onRepairingChange('recheck')}
+              />
+            </PageSection>
+          )}
         </div>
       </div>
       <ConfirmModal

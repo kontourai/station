@@ -76,7 +76,9 @@ test('a sign-in this client sees finish re-reads the engine connections without 
         success: true,
         data: [claudeConnection(signedIn)],
       });
-    if (url.endsWith('/acp/connections/claude/sign-in/attempt'))
+    if (
+      url.endsWith('/acp/connections/claude/sign-in/attempt?accountActions=1')
+    )
       return Response.json({ success: true, data: attempt(attemptState) });
     return Response.json(
       { success: false, error: `unexpected ${url}` },
@@ -167,7 +169,7 @@ function view(state: 'authenticated' | 'unauthenticated') {
 
 test('a sign-in check that answers authenticated re-reads the engine connections', async () => {
   const stationState = station({
-    '/acp/connections/claude/sign-in/check': () =>
+    '/acp/connections/claude/sign-in/check?accountActions=1': () =>
       view(stationState.signedIn ? 'authenticated' : 'unauthenticated'),
   });
   const hook = renderHook(
