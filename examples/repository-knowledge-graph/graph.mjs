@@ -2,15 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import Markdown from 'react-markdown';
-import {
-  extractModules,
-  validateCatalog,
-} from '../../scripts/lib/documentation-model.mjs';
+import { validateCatalog } from '../../scripts/lib/documentation-model.mjs';
 import { renderLearningDocument } from '../../scripts/lib/learning-markdown.mjs';
 import { createLearningSourceReader } from '../../scripts/lib/learning-source-reader.mjs';
+import {
+  MODULE_MAP_INDEX,
+  readModuleMap,
+} from '../../scripts/lib/module-map.mjs';
 import {
   bindingDigest,
   bindingFile,
@@ -30,11 +28,8 @@ export const GRAPH_LIMITS = Object.freeze({
   inputBytes: 4 * 1024 * 1024,
   outputBytes: 12 * 1024 * 1024,
 });
-const INPUTS = [
-  'docs/learn/atlas.json',
-  'docs/architecture/module-map.md',
-  REVIEW_LEDGER_INDEX,
-];
+const ATLAS = 'docs/learn/atlas.json';
+const INPUTS = [ATLAS, MODULE_MAP_INDEX, REVIEW_LEDGER_INDEX];
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const compare = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 const allowed = (path) =>
@@ -44,33 +39,6 @@ const allowed = (path) =>
 const isTest = (path) =>
   /(?:__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$)/.test(path);
 const safeExcerpt = (value) => value.replaceAll('[[', '&#91;[').slice(0, 1600);
-
-function moduleSections(source) {
-  const headings = [];
-  const text = (node) => node.value ?? (node.children ?? []).map(text).join('');
-  const capture = () => (tree) => {
-    for (const node of tree.children) {
-      if (node.type === 'heading' && node.depth === 2)
-        headings.push({
-          title: text(node),
-          start: node.position.start.offset,
-          end: node.position.end.offset,
-        });
-    }
-  };
-  renderToStaticMarkup(
-    createElement(Markdown, { remarkPlugins: [capture] }, source),
-  );
-  const sections = new Map(
-    headings.map((heading, index) => [
-      heading.title,
-      source.slice(heading.end, headings[index + 1]?.start ?? source.length),
-    ]),
-  );
-  if (sections.size !== headings.length)
-    throw new Error('Duplicate module-map section.');
-  return sections;
-}
 
 function git(root, args) {
   const env = Object.fromEntries(
@@ -140,14 +108,12 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
     });
     return bytes.toString('utf8');
   };
-  const [atlasText, moduleText, ledgerText] = INPUTS.map((path) =>
-    read(path, true),
-  );
-  const atlas = JSON.parse(atlasText);
+  const atlas = JSON.parse(read(ATLAS, true));
+  const ledger = JSON.parse(read(REVIEW_LEDGER_INDEX, true));
   if (
     atlas.version !== 1 ||
     !Array.isArray(atlas.groups) ||
-    ![REVIEW_LEDGER_VERSION, 3].includes(JSON.parse(ledgerText).version)
+    ![REVIEW_LEDGER_VERSION, 3].includes(ledger.version)
   )
     throw new Error('Unsupported atlas or review ledger.');
   // One record file per document (scripts/lib/review-ledger-store.mjs); each
@@ -164,15 +130,9 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
     }
     return reviewCache.get(path);
   };
-  const modules = atlas.groups.flatMap((group) => group.modules ?? []);
-  if (
-    !modules.length ||
-    modules.some((name) => typeof name !== 'string') ||
-    new Set(modules).size !== modules.length
-  )
-    throw new Error('Atlas module identities must be unique.');
-  const sections = moduleSections(moduleText);
-  validateCatalog(atlas, extractModules(moduleText), tracked);
+  const { modules, sources } = readModuleMap(root, (path) => read(path, true));
+  validateCatalog(atlas, modules, tracked);
+  const sections = new Map(modules.map((module) => [module.title, module]));
   const nodes = new Map();
   const edges = new Map();
   const documents = new Set();
@@ -215,14 +175,13 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
     });
   };
   const fileSet = new Set([...tracked].filter((path) => path.endsWith('.md')));
-  const moduleDocument = fileNode(INPUTS[1]);
-  const allHeadings = renderLearningDocument(
-    moduleText,
-    INPUTS[1],
-    fileSet,
-    revision,
-    tracked,
-  ).headings;
+  fileNode(MODULE_MAP_INDEX);
+  const headings = new Map(
+    [...sources].map(([path, source]) => [
+      path,
+      renderLearningDocument(source, path, fileSet, revision, tracked).headings,
+    ]),
+  );
   for (const group of atlas.groups) {
     const groupKey = add(`group:${group.id}`, {
       kind: 'subsystem',
@@ -234,27 +193,25 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
       if (target) edge(groupKey, target, 'reading-path');
     }
     for (const name of group.modules ?? []) {
-      const body = sections.get(name);
-      if (body === undefined)
-        throw new Error(`Atlas module has no canonical section: ${name}`);
-      const heading = allHeadings.find(
-        (item) => item.level === 2 && item.title === name,
-      );
+      const { body, path } = sections.get(name);
+      const heading = headings
+        .get(path)
+        .find((item) => item.level === 2 && item.title === name);
       if (!heading) throw new Error(`Module heading was not rendered: ${name}`);
       const key = add(`module:${name}`, {
         kind: 'module',
         title: name,
-        path: INPUTS[1],
+        path,
         fragment: heading.id,
         purpose: safeExcerpt(body.trim().split('\n\n')[0]),
         rationale:
           'Historical reason for addition is unknown unless established by the linked canonical decisions. The excerpt states documented purpose, not inferred intent.',
       });
       edge(groupKey, key, 'contains-module');
-      edge(key, moduleDocument, 'documented-in');
+      edge(key, fileNode(path), 'documented-in');
       const rendered = renderLearningDocument(
         body,
-        INPUTS[1],
+        path,
         fileSet,
         revision,
         tracked,

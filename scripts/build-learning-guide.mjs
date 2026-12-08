@@ -14,7 +14,7 @@ import {
   freshnessRequirement,
   resolveDocumentationFreshness,
 } from './lib/documentation-freshness.mjs';
-import { extractModules, validateCatalog } from './lib/documentation-model.mjs';
+import { validateCatalog } from './lib/documentation-model.mjs';
 import { compileDocumentationReviews } from './lib/documentation-review.mjs';
 import { publishImmutableSnapshot } from './lib/immutable-snapshot.mjs';
 import { renderLearningDocument } from './lib/learning-markdown.mjs';
@@ -24,6 +24,7 @@ import {
 } from './lib/learning-media.mjs';
 import { createLearningSourceReader } from './lib/learning-source-reader.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { readModuleMap } from './lib/module-map.mjs';
 import { bindingFile } from './lib/review-binding.mjs';
 import { readReviewState } from './lib/review-ledger-store.mjs';
 
@@ -33,7 +34,6 @@ export {
 } from './lib/learning-markdown.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const moduleMap = 'docs/architecture/module-map.md';
 
 function git(args, cwd = root) {
   return execFileSyncBounded('git', args, {
@@ -102,7 +102,7 @@ export async function buildLearningGuide({
   const sourceFiles = new Set(tracked);
   // Review hashes, rendering, and published evidence must use the same read.
   const capturedSources = new Map();
-  async function captureSource(file) {
+  function captureSource(file) {
     if (!sourceFiles.has(file))
       throw new Error(`Untracked source snapshot: ${file}`);
     if (!capturedSources.has(file))
@@ -137,8 +137,8 @@ export async function buildLearningGuide({
   const catalog = JSON.parse(
     (await captureSource('docs/learn/atlas.json')).toString('utf8'),
   );
-  const modules = extractModules(
-    (await captureSource(moduleMap)).toString('utf8'),
+  const { modules } = readModuleMap(inputRoot, (file) =>
+    captureSource(file).toString('utf8'),
   );
   validateCatalog(catalog, modules, files);
   const documents = [];
@@ -223,7 +223,7 @@ export async function buildLearningGuide({
   const renderedModules = modules.map(({ text, ...module }) => {
     const { html, headings } = renderLearningDocument(
       text,
-      moduleMap,
+      module.path,
       files,
       revision,
       sourceFiles,
@@ -295,7 +295,9 @@ export async function buildLearningGuide({
         .digest('hex'),
     };
   });
-  const owner = snapshots.find((doc) => doc.path === moduleMap);
+  const snapshotDigests = new Map(
+    snapshots.map(({ path, snapshotDigest }) => [path, snapshotDigest]),
+  );
   const data = {
     revision,
     dirty: Boolean(git(['status', '--porcelain'], inputRoot)),
@@ -306,7 +308,7 @@ export async function buildLearningGuide({
       return {
         ...snapshot,
         snapshotDigest: createHash('sha256')
-          .update(JSON.stringify([snapshot, owner.snapshotDigest]))
+          .update(JSON.stringify([snapshot, snapshotDigests.get(module.path)]))
           .digest('hex'),
       };
     }),
