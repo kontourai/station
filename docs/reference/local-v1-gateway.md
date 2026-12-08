@@ -44,7 +44,7 @@ installed a trusted Python language server can use this entry.
 ```json
 [
   {
-    "workspaceRoot": "/home/operator/project",
+    "workspaceRoot": "/srv/station-workspaces/project",
     "extensions": [".py"],
     "languageId": "python",
     "command": "/opt/language-servers/bin/pylsp",
