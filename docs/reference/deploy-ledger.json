@@ -1,5 +1,153 @@
 [
   {
+    "timestampUtc": "2026-12-08T09:50:36Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261208",
+    "sha": "e459d27c6c14a63674a4ae6248903bb927f5c153",
+    "artifactBuiltAt": "2026-12-08T08:41:39.548Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48021128450",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48021128450)"
+    ],
+    "changelog": {
+      "previousSha": "78d1be016e5a3fe483e32f0f06f2d79f35a0a50c",
+      "groups": {
+        "feat": [
+          "[#5954](https://github.com/kontourai/station/pull/5954) feat(chat): preview a chat workspace header, menu and dock layout",
+          "[#5975](https://github.com/kontourai/station/pull/5975) feat(orchestration): a stateless milestone feed for the operator, behind a preview (#5868)",
+          "[#5978](https://github.com/kontourai/station/pull/5978) feat(inbox): settle a chat when the last of its pull requests is seen to merge, behind a preview (#5105)",
+          "[#5945](https://github.com/kontourai/station/pull/5945) feat(engines): simplify setup, attention, and management",
+          "[#5962](https://github.com/kontourai/station/pull/5962) feat(security): add bounded Autopilot grants behind autopilot-mode preview (Slice 1)",
+          "[#5958](https://github.com/kontourai/station/pull/5958) feat(ui): failed-session bell rows lead with their next step",
+          "[#5950](https://github.com/kontourai/station/pull/5950) feat(ui): one type scale, with text size and font settings",
+          "[#5947](https://github.com/kontourai/station/pull/5947) feat(desktop): draw the Station frame on Windows",
+          "[#5956](https://github.com/kontourai/station/pull/5956) feat(inbox): show linked pull request state marks and find chats by pull request"
+        ],
+        "fix": [
+          "[#5980](https://github.com/kontourai/station/pull/5980) fix(scripts): settle Windows commands after launcher disconnect",
+          "[#5971](https://github.com/kontourai/station/pull/5971) fix(ui): keep an open New chat draft or dialog when only the address fragment changes (#5876)",
+          "[#5970](https://github.com/kontourai/station/pull/5970) fix(acp): draw finished Kiro compactions as a durable transcript marker",
+          "[#5966](https://github.com/kontourai/station/pull/5966) fix(inbox): page personal file-backed conversations",
+          "[#5967](https://github.com/kontourai/station/pull/5967) fix(delegation): isolate a second writer from a dirty busy folder instead of refusing",
+          "[#5961](https://github.com/kontourai/station/pull/5961) fix(ui): every ephemeral notice names what ends it",
+          "[#5959](https://github.com/kontourai/station/pull/5959) fix(inbox): name the agent-message sender and show it only while it needs a look",
+          "[#5953](https://github.com/kontourai/station/pull/5953) fix(ui): drop the queued-retry notice once Station accepts the message",
+          "[#5955](https://github.com/kontourai/station/pull/5955) fix(chat): keep a tool-call run on one line while its batch chunk loads or fails",
+          "[#5951](https://github.com/kontourai/station/pull/5951) fix(chat): restore linked reader history and show tool servers",
+          "[#5946](https://github.com/kontourai/station/pull/5946) fix(connections): hide saved engine launch secrets from connection reads",
+          "[#5952](https://github.com/kontourai/station/pull/5952) fix(android): no navigation-bar gap under the composer while the keyboard is open"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5972](https://github.com/kontourai/station/pull/5972) docs(first-run): walk from install to a phone reply, and publish the engine list",
+          "[#5969](https://github.com/kontourai/station/pull/5969) docs(marketing): lead the README with the work and gather limits after install"
+        ],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 23
+    }
+  },
+  {
+    "timestampUtc": "2026-12-08T09:50:36Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261208",
+    "sha": "e459d27c6c14a63674a4ae6248903bb927f5c153",
+    "artifactBuiltAt": "2026-12-08T08:41:30.927Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48021128450",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48021128450)"
+    ],
+    "changelog": {
+      "previousSha": "78d1be016e5a3fe483e32f0f06f2d79f35a0a50c",
+      "groups": {
+        "feat": [
+          "[#5954](https://github.com/kontourai/station/pull/5954) feat(chat): preview a chat workspace header, menu and dock layout",
+          "[#5975](https://github.com/kontourai/station/pull/5975) feat(orchestration): a stateless milestone feed for the operator, behind a preview (#5868)",
+          "[#5978](https://github.com/kontourai/station/pull/5978) feat(inbox): settle a chat when the last of its pull requests is seen to merge, behind a preview (#5105)",
+          "[#5945](https://github.com/kontourai/station/pull/5945) feat(engines): simplify setup, attention, and management",
+          "[#5962](https://github.com/kontourai/station/pull/5962) feat(security): add bounded Autopilot grants behind autopilot-mode preview (Slice 1)",
+          "[#5958](https://github.com/kontourai/station/pull/5958) feat(ui): failed-session bell rows lead with their next step",
+          "[#5950](https://github.com/kontourai/station/pull/5950) feat(ui): one type scale, with text size and font settings",
+          "[#5947](https://github.com/kontourai/station/pull/5947) feat(desktop): draw the Station frame on Windows",
+          "[#5956](https://github.com/kontourai/station/pull/5956) feat(inbox): show linked pull request state marks and find chats by pull request"
+        ],
+        "fix": [
+          "[#5980](https://github.com/kontourai/station/pull/5980) fix(scripts): settle Windows commands after launcher disconnect",
+          "[#5971](https://github.com/kontourai/station/pull/5971) fix(ui): keep an open New chat draft or dialog when only the address fragment changes (#5876)",
+          "[#5970](https://github.com/kontourai/station/pull/5970) fix(acp): draw finished Kiro compactions as a durable transcript marker",
+          "[#5966](https://github.com/kontourai/station/pull/5966) fix(inbox): page personal file-backed conversations",
+          "[#5967](https://github.com/kontourai/station/pull/5967) fix(delegation): isolate a second writer from a dirty busy folder instead of refusing",
+          "[#5961](https://github.com/kontourai/station/pull/5961) fix(ui): every ephemeral notice names what ends it",
+          "[#5959](https://github.com/kontourai/station/pull/5959) fix(inbox): name the agent-message sender and show it only while it needs a look",
+          "[#5953](https://github.com/kontourai/station/pull/5953) fix(ui): drop the queued-retry notice once Station accepts the message",
+          "[#5955](https://github.com/kontourai/station/pull/5955) fix(chat): keep a tool-call run on one line while its batch chunk loads or fails",
+          "[#5951](https://github.com/kontourai/station/pull/5951) fix(chat): restore linked reader history and show tool servers",
+          "[#5946](https://github.com/kontourai/station/pull/5946) fix(connections): hide saved engine launch secrets from connection reads",
+          "[#5952](https://github.com/kontourai/station/pull/5952) fix(android): no navigation-bar gap under the composer while the keyboard is open"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5972](https://github.com/kontourai/station/pull/5972) docs(first-run): walk from install to a phone reply, and publish the engine list",
+          "[#5969](https://github.com/kontourai/station/pull/5969) docs(marketing): lead the README with the work and gather limits after install"
+        ],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 23
+    }
+  },
+  {
+    "timestampUtc": "2026-12-08T08:44:31Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261208.48021128450",
+    "sha": "e459d27c6c14a63674a4ae6248903bb927f5c153",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48021128450",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261208.48021128450 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "f34ab591758f2a51bdfb972c7a8aa705876ffd68",
+      "groups": {
+        "feat": [
+          "[#5954](https://github.com/kontourai/station/pull/5954) feat(chat): preview a chat workspace header, menu and dock layout",
+          "[#5975](https://github.com/kontourai/station/pull/5975) feat(orchestration): a stateless milestone feed for the operator, behind a preview (#5868)",
+          "[#5978](https://github.com/kontourai/station/pull/5978) feat(inbox): settle a chat when the last of its pull requests is seen to merge, behind a preview (#5105)",
+          "[#5945](https://github.com/kontourai/station/pull/5945) feat(engines): simplify setup, attention, and management",
+          "[#5962](https://github.com/kontourai/station/pull/5962) feat(security): add bounded Autopilot grants behind autopilot-mode preview (Slice 1)"
+        ],
+        "fix": [
+          "[#5980](https://github.com/kontourai/station/pull/5980) fix(scripts): settle Windows commands after launcher disconnect",
+          "[#5971](https://github.com/kontourai/station/pull/5971) fix(ui): keep an open New chat draft or dialog when only the address fragment changes (#5876)",
+          "[#5970](https://github.com/kontourai/station/pull/5970) fix(acp): draw finished Kiro compactions as a durable transcript marker",
+          "[#5966](https://github.com/kontourai/station/pull/5966) fix(inbox): page personal file-backed conversations",
+          "[#5967](https://github.com/kontourai/station/pull/5967) fix(delegation): isolate a second writer from a dirty busy folder instead of refusing"
+        ],
+        "ci": [],
+        "docs": [
+          "[#5972](https://github.com/kontourai/station/pull/5972) docs(first-run): walk from install to a phone reply, and publish the engine list",
+          "[#5969](https://github.com/kontourai/station/pull/5969) docs(marketing): lead the README with the work and gather limits after install"
+        ],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 12
+    }
+  },
+  {
     "timestampUtc": "2026-12-07T23:25:52Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261207.47943010577",
