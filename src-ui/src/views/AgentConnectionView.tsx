@@ -4,6 +4,8 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import {
   appHomeActive,
+  engineProgramCommand,
+  hasConfigurableEngineProgram,
   sanitizeConnectionConfigHome,
 } from '@kontourai/station-contracts/connection';
 import type {
@@ -103,6 +105,7 @@ import { EngineAccountsRunOut } from './engines/EngineAccountsRunOut';
 import { EngineDetails } from './engines/EngineDetails';
 import { EngineModels } from './engines/EngineModels';
 import { EnginePrerequisites } from './engines/EnginePrerequisites';
+import { EngineProgramPathField } from './engines/EngineProgramPathField';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
@@ -360,7 +363,7 @@ export function AgentConnectionView({
     section: 'models' | 'advanced' | 'provider',
     patch: Partial<Pick<ConnectionConfig, 'name' | 'config'>>,
   ) {
-    if (!form || controlsDisabled || pageCommitPending.current) return;
+    if (!form || controlsDisabled || pageCommitPending.current) return false;
     pageCommitPending.current = true;
     const { id } = form;
     setCommit(null);
@@ -393,12 +396,14 @@ export function AgentConnectionView({
         queryClient.setQueryData(['connections', id], saved);
       }
       setCommit({ id, section });
+      return true;
     } catch (error) {
       if ((error as { code?: string }).code === 'use_engine_route') {
         setRouteRefusedId(id);
       } else {
         setCommit({ id, section, error });
       }
+      return false;
     } finally {
       pageCommitPending.current = false;
     }
@@ -551,8 +556,19 @@ export function AgentConnectionView({
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedChoice, setAdvancedChoice] = useState<{
+    id: string;
+    open: boolean;
+  } | null>(null);
+  const advancedOpen =
+    advancedChoice?.id === form?.id
+      ? advancedChoice?.open === true
+      : health?.label === 'Program not found';
   const advancedId = useId();
+  const programCommand =
+    form && hasConfigurableEngineProgram(form.type)
+      ? engineProgramCommand(form.type)
+      : null;
   // Claude Code, Codex and Muse have accounts of their own to show, unless the
   // engine goes through a saved provider's key instead.
   const accountEngine: 'claude' | 'codex' | 'muse' | undefined =
@@ -776,7 +792,7 @@ export function AgentConnectionView({
                   engineName={form.name}
                   engine={form.type}
                   saving={controlsDisabled}
-                  onChange={(config) => void saveField('provider', { config })}
+                  onChange={(config) => saveField('provider', { config })}
                   feedback={commitFeedback('provider')}
                 />
               )}
@@ -809,7 +825,8 @@ export function AgentConnectionView({
               )}
               {/* Install sits under Sign-in: while the program is missing it holds the page's fix. Once installed it folds to "What the installer printed". */}
               {(form.type === 'claude' || form.type === 'codex') &&
-              !form.config.proxyConnectionId ? (
+              !form.config.proxyConnectionId &&
+              health?.label !== 'Program not found' ? (
                 <NativeEngineInstall
                   pageLevel
                   engineId={connectionEngineId(form) ?? form.type}
@@ -852,7 +869,9 @@ export function AgentConnectionView({
               <div className="page-disclosure">
                 <DisclosureToggle
                   expanded={advancedOpen}
-                  onToggle={() => setAdvancedOpen((value) => !value)}
+                  onToggle={() =>
+                    setAdvancedChoice({ id: form.id, open: !advancedOpen })
+                  }
                   controls={advancedId}
                 >
                   Advanced
@@ -891,6 +910,27 @@ export function AgentConnectionView({
                         }}
                       />
                     </div>
+                    {programCommand && (
+                      <EngineProgramPathField
+                        key={`${form.id}:${form.config.binaryPath ?? ''}`}
+                        binaryPath={form.config.binaryPath}
+                        program={form.prerequisites?.find(
+                          (item) => item.id === `${programCommand}-cli`,
+                        )}
+                        managed={Boolean(
+                          selectedManagedState?.pin?.fields.includes(
+                            'binaryPath',
+                          ),
+                        )}
+                        hasSavedEnvironment={Boolean(
+                          form.config.envConfigured?.length,
+                        )}
+                        disabled={controlsDisabled}
+                        onSave={(config) =>
+                          void saveField('advanced', { config })
+                        }
+                      />
+                    )}
                     {form.type === 'claude' && (
                       <ClaudeSkillsMaterializationField
                         selectedSkillIds={

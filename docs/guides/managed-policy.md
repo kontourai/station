@@ -623,7 +623,7 @@ Station launches are started.
 
 | Key | Rules |
 | --- | --- |
-| `allowed` | The engines that may run: any of `claude`, `codex`, `muse`, `acp` (every ACP connection), `station-agent` (Station's own agent) and `remote-task` (chats on a remote task engine; `remoteTasks` still names which vendors). Leave it out to allow every engine. An engine a plugin adds is never on the list, so an allow list turns plugin engines off. |
+| `allowed` | The engines that may run: any of `claude`, `codex`, `muse`, `copilot-sdk`, `acp` (every ACP connection), `station-agent` (Station's own agent) and `remote-task` (chats on a remote task engine; `remoteTasks` still names which vendors). Leave it out to allow every engine. An engine a plugin adds is never on the list, so an allow list turns plugin engines off. |
 | `acpRegistryAgents` | `false` stops ACP connections added from the public ACP registry from running and from being added. A custom ACP connection is still allowed while `acp` is. `true` is refused. |
 | `engineHostAuth` | `"off"` stops Station giving any engine an access token from its own engine sign-in store (Kiro without kiro-cli asks for one). Engines that keep their own sign-in, such as kiro-cli, are unaffected. `"allowed"`, or leaving it out, lets it. Also off whenever `acp` is not allowed. |
 | `remoteTasks` | The remote task engines that may be used: any of `devin`, `github-copilot` and `cursor`. A remote task runs on the vendor's machines, so prompts and repository code leave the computer. Unlike every other key here, leaving it out restricts: on a machine with a policy, a vendor this list does not name is off. Without any policy, the Feature Preview and each connection's acknowledgement decide. See [remote task engines](../decisions/remote-task-engines.md). |
@@ -688,16 +688,14 @@ fills only what the user left unset:
 
 | | `locked: true` | `locked: false` |
 | --- | --- | --- |
-| `binaryPath` | Always the program run. | Claude, Codex and Muse: used, because the user names no program. ACP: the connection's own command is used. |
-| `launchArgs` | Claude, Codex and Muse: added after Station's own arguments. ACP: replace the connection's arguments. | Claude, Codex and Muse: added after Station's own arguments. ACP: used only when the connection has none. |
+| `binaryPath` | Always the program run. | Claude, Codex, Muse and Copilot SDK: wins over the connection path and automatic discovery. ACP: the connection's own command is used. |
+| `launchArgs` | Claude, Codex, Muse and Copilot SDK: added after Station's own arguments. ACP: replace the connection's arguments. | Claude, Codex, Muse and Copilot SDK: added after Station's own arguments. ACP: used only when the connection has none. |
 | `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Runs through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
 
 The pins apply to every launch of the engine that runs it: chats, Claude's
 model discovery, ACP availability probes and sign-in, and the OpenCode model
 listing. Claude's version and sign-in checks run the pinned program. The
-Customize › Engines installed check for Claude, Codex and Muse still looks the
-program up by name, so with only the pinned program installed it can report
-the engine as missing even though chats run. A Claude
+Customize › Engines program check uses the same pin as launch. A Claude
 launch that would not run the pinned program (for example because the path is
 missing, so the Agent SDK would fall back to its bundled copy) is refused
 rather than started. While an engine's entry is locked, a plugin cannot

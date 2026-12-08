@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
+import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -12,10 +19,15 @@ import {
 } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
+import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
+import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../../services/connections/device-code-login.js';
+import { createLogger } from '../../../utils/logger.js';
+import { createConfigRoutes } from '../../system/config.js';
 import { createConnectionRoutes } from '../connections.js';
 
 const makeTempDir = trackTempDirs();
@@ -212,7 +224,7 @@ describe('Connection Routes', () => {
             unregisterEngineConnection(loader, id),
         },
       );
-      const app = createConnectionRoutes(service);
+      const app = withOperatorPrincipal(createConnectionRoutes(service));
       const absent = await app.request('/codex');
       expect(absent.status, await absent.text()).toBe(404);
       const unregistered = await app.request('/codex', {
@@ -339,6 +351,300 @@ describe('Connection Routes', () => {
       loader.dispose();
     }
   });
+
+  test.each(['/api/connections/codex', '/config/app'])(
+    '%s protects kept environment values and gates executable settings',
+    async (path) => {
+      const home = makeTempDir('station-engine-launch-route-');
+      const loader = new ConfigLoader({
+        projectHomeDir: home,
+        watchFiles: false,
+      });
+      const readDisk = () =>
+        JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8'))
+          .agentConnections.codex.config;
+      const program = join(home, 'selected-program.exe');
+      const kept = 'fixture-original-key';
+      const added = 'fixture-added-key';
+      const replaced = 'fixture-replaced-key';
+      const edited = 'fixture-routing-value';
+      const routing = 'https://example.invalid';
+      const originalEnv = {
+        ENGINE_TOKEN: kept,
+        ANTHROPIC_BASE_URL: routing,
+        RETIRED: '',
+      };
+      const logger = createLogger({ name: 'engine-launch-route-test' });
+      const log = [
+        vi.spyOn(logger, 'info'),
+        vi.spyOn(logger, 'warn'),
+        vi.spyOn(logger, 'error'),
+      ];
+      const service = createConnectionServiceForTest(
+        {
+          listProviderConnections: () => [],
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(async () => true),
+        },
+        () => [new CodexAdapter()],
+        async () => [],
+        () => ({ connections: [] }),
+        () => loader.loadAppConfig(),
+        (updates: Parameters<ConfigLoader['updateAppConfig']>[0]) =>
+          loader.updateAppConfig(updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        {
+          load: () => loadOrCreateAgentRegistry(loader),
+          register: (id: ReturnType<typeof engineConnectionId>) =>
+            registerEngineConnection(loader, id),
+          unregister: (id: ReturnType<typeof engineConnectionId>) =>
+            unregisterEngineConnection(loader, id),
+        },
+      );
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        const grant = c.req.header('x-fixture-grant');
+        if (grant === 'device' || grant === 'exec') {
+          setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+            kind: 'credential',
+            credential: 'paired',
+            authority: undefined,
+            deviceId: 'paired',
+            deviceKind: 'device',
+            source: 'bearer',
+          });
+          setGrantedPairingScope(
+            c,
+            grant === 'exec'
+              ? 'orchestration:read orchestration:operate coding:exec'
+              : 'orchestration:read orchestration:operate',
+          );
+        }
+        await next();
+      });
+      app.route('/api/connections', createConnectionRoutes(service));
+      app.route('/config', createConfigRoutes(loader, logger));
+      const routes = withOperatorPrincipal(app);
+      const send = async (
+        config: Record<string, unknown>,
+        grant = 'operator',
+        status = 200,
+        label = '',
+        kind = 'agent',
+      ) => {
+        const response = await routes.request(path, {
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            'x-fixture-grant': grant,
+          },
+          body: JSON.stringify(
+            path === '/config/app'
+              ? { agentConnections: { codex: { enabled: false, config } } }
+              : {
+                  id: 'codex',
+                  kind,
+                  type: 'codex',
+                  name: 'Codex',
+                  enabled: false,
+                  description: '',
+                  capabilities: ['agent-runtime'],
+                  config,
+                },
+          ),
+        });
+        const result = await json(response);
+        expect(response.status, label || JSON.stringify(result)).toBe(status);
+        for (const value of [kept, added, replaced, edited, routing])
+          expect(JSON.stringify(result)).not.toContain(value);
+        if (status !== 200) return result;
+        const view =
+          path === '/config/app'
+            ? result.data.agentConnections.codex.config
+            : result.data.config;
+        expect(view).not.toHaveProperty('env');
+        return view;
+      };
+      try {
+        await loadOrCreateAgentRegistry(loader);
+        await loader.updateAppConfig({
+          agentConnections: {
+            codex: { enabled: false, config: { env: originalEnv } },
+          },
+        });
+        await registerEngineConnection(loader, engineConnectionId('codex'));
+        const envConfigured = Object.keys(originalEnv);
+        for (const name of [
+          'NODE_OPTIONS',
+          'ANTHROPIC_BASE_URL',
+          'OPENAI_BASE_URL',
+          'HOME',
+          'XDG_CONFIG_HOME',
+          'APPDATA',
+          'HTTPS_PROXY',
+          'NODE_EXTRA_CA_CERTS',
+          'CURL_CA_BUNDLE',
+          'CLAUDE_CODE_USE_BEDROCK',
+          'PATH',
+          'BASH_ENV',
+          'GOOGLE_APPLICATION_CREDENTIALS_FILE',
+          'ANTHROPIC_CUSTOM_HEADERS',
+          'HTTPS_PROXY_TOKEN',
+          'NODE_OPTIONS_KEY',
+          'BASE_URL_SECRET',
+          'https_proxy_token',
+          'Node_Options_Key',
+          'NОDE_OPTIONS_KEY',
+          'OPENAI_API_KEY ',
+          ' OPENAI_API_KEY',
+          'OPENAI_API_KEY\n',
+        ]) {
+          const refused = await send(
+            { envConfigured, env: { [name]: edited } },
+            'operator',
+            400,
+            name,
+          );
+          expect(refused.error).toMatch(/Enter the environment values again/);
+          expect(readDisk().env, name).toEqual(originalEnv);
+        }
+
+        const denied = await send(
+          { binaryPath: program, envConfigured },
+          'device',
+          403,
+        );
+        expect(denied.code).toBe('command-not-granted');
+        const envDenied = await send(
+          { envConfigured, env: { NODE_OPTIONS: edited } },
+          'device',
+          403,
+        );
+        expect(envDenied.code).toBe('command-not-granted');
+        if (path === '/api/connections/codex') {
+          const legacy = await send(
+            { binaryPath: program, envConfigured },
+            'device',
+            403,
+            'authorize the legacy runtime kind',
+            'runtime',
+          );
+          expect(legacy.code).toBe('command-not-granted');
+        }
+        expect(readDisk().env).toEqual(originalEnv);
+        expect(readDisk()).not.toHaveProperty('binaryPath');
+
+        const addition = await send(
+          {
+            envConfigured,
+            env: { OPENAI_API_KEY: added },
+          },
+          'device',
+          200,
+          'add credential with values kept',
+        );
+        expect(addition.envConfigured).toEqual(
+          expect.arrayContaining([...envConfigured, 'OPENAI_API_KEY']),
+        );
+        expect(readDisk().env).toEqual({
+          ...originalEnv,
+          OPENAI_API_KEY: added,
+        });
+        await send(
+          {
+            envConfigured: [...envConfigured, 'OPENAI_API_KEY'],
+            env: { OPENAI_API_KEY: replaced },
+          },
+          'device',
+          200,
+          'replace credential with values kept',
+        );
+        expect(readDisk().env).toEqual({
+          ...originalEnv,
+          OPENAI_API_KEY: replaced,
+        });
+        await send({ envConfigured }, 'device');
+        expect(readDisk().env).toEqual(originalEnv);
+
+        const removal = await send(
+          { envConfigured: ['ENGINE_TOKEN', 'RETIRED'] },
+          'operator',
+          400,
+          'remove a routing variable while keeping saved values',
+        );
+        expect(removal.error).toMatch(/Enter the environment values again/);
+        expect(readDisk().env).toEqual(originalEnv);
+        await send({ env: { ENGINE_TOKEN: kept, RETIRED: '' } }, 'exec');
+        expect(readDisk().env).toEqual({ ENGINE_TOKEN: kept, RETIRED: '' });
+        await send({ envConfigured: ['ENGINE_TOKEN'] }, 'device');
+        expect(readDisk().env).toEqual({ ENGINE_TOKEN: kept });
+
+        const retained = await send(
+          { binaryPath: program, envConfigured: ['ENGINE_TOKEN'] },
+          'exec',
+          400,
+          'change program path while keeping saved values',
+        );
+        expect(retained.error).toMatch(/Enter the environment values again/);
+        expect(readDisk().env).toEqual({ ENGINE_TOKEN: kept });
+        expect(readDisk()).not.toHaveProperty('binaryPath');
+        const invalid = await send({ binaryPath: 'relative' }, 'exec', 400);
+        expect(invalid.error).toMatch(/Enter the full path/);
+
+        const managed = parseManagedPolicyDocument({
+          schemaVersion: 1,
+          organization: 'Acme',
+          limits: {
+            engines: {
+              instances: { codex: { locked: false, binaryPath: program } },
+            },
+          },
+        });
+        if (!managed.ok) throw new Error(JSON.stringify(managed.problems));
+        installManagedEngineLimits({
+          document: managed.document,
+          summary: summarizeManagedPolicy(managed.document),
+        });
+        const locked = await send({ binaryPath: program }, 'exec', 403);
+        expect(locked.code).toBe('managed_setting_locked');
+        expect(readDisk()).not.toHaveProperty('binaryPath');
+        installManagedEngineLimits(null);
+
+        const change = await send(
+          { binaryPath: program, envConfigured: [] },
+          'exec',
+        );
+        expect(change.binaryPath).toBe(program);
+        expect(readDisk()).not.toHaveProperty('env');
+        const clearDenied = await send({}, 'device', 403);
+        expect(clearDenied.code).toBe('command-not-granted');
+        expect(readDisk().binaryPath).toBe(program);
+        await send(
+          { env: { ENGINE_TOKEN: kept, NODE_OPTIONS: edited } },
+          'exec',
+        );
+        expect(readDisk().env).toEqual({
+          ENGINE_TOKEN: kept,
+          NODE_OPTIONS: edited,
+        });
+        expect(readDisk()).not.toHaveProperty('binaryPath');
+        for (const value of [kept, added, replaced, edited, routing])
+          expect(
+            inspect(
+              log.flatMap((spy) => spy.mock.calls),
+              { depth: 12 },
+            ),
+          ).not.toContain(value);
+      } finally {
+        installManagedEngineLimits(null);
+        loader.dispose();
+      }
+    },
+  );
   test('GET /:id resolves the public Agent Apps identity used by an unverifiable-engine CTA', async () => {
     const service = createMockConnectionService();
     const publicCodexConnection = {
@@ -696,11 +1002,13 @@ describe('Connection Routes', () => {
         config: {},
       });
       const saved = service.saveConnection;
-      const app = createConnectionRoutes(service as any, {
-        applyConfigurationMutation: async (operation: any) =>
-          operation(() => undefined),
-        maySignIn: () => options.mayChoose,
-      });
+      const app = withOperatorPrincipal(
+        createConnectionRoutes(service as any, {
+          applyConfigurationMutation: async (operation: any) =>
+            operation(() => undefined),
+          maySignIn: () => options.mayChoose,
+        }),
+      );
       const put = (config: Record<string, unknown>) =>
         app.request('/claude', {
           method: 'PUT',

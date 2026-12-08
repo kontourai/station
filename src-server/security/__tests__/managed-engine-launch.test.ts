@@ -4,7 +4,7 @@
  * script that records the arguments and environment it was started with,
  * so an assertion reads what the child actually received.
  */
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import {
   parseManagedPolicyDocument,
@@ -44,12 +44,21 @@ function install(engines: unknown) {
 }
 
 /** An executable that writes `{ argv, env }` beside itself, then exits 0. */
-function recordingEngine(): { binary: string; read: () => Recorded } {
+function recordingEngine(windowsShim = false): {
+  binary: string;
+  read: () => Recorded;
+} {
   const dir = makeTempDir('station-managed-engine-');
-  const binary = join(dir, 'engine');
   const out = join(dir, 'launch.json');
+  const windows = windowsShim && process.platform === 'win32';
+  const binary = join(dir, windows ? 'engine.cmd' : 'engine');
+  const entry = windows ? join(dir, 'node_modules', 'engine.js') : binary;
+  if (windows) {
+    mkdirSync(dirname(entry), { recursive: true });
+    writeFileSync(binary, '"%_prog%" "%dp0%\\node_modules\\engine.js" %*');
+  }
   writeFileSync(
-    binary,
+    entry,
     `#!${process.execPath}\n` +
       `require('node:fs').writeFileSync(${JSON.stringify(out)}, JSON.stringify({ argv: process.argv.slice(2), env: process.env }));\n`,
     { mode: 0o755 },
@@ -74,6 +83,42 @@ function exited(child: {
 }
 
 describe('pinned launch fields reach the engine child', () => {
+  test('Codex and Muse launch the chosen program when no policy pins it', async () => {
+    const codex = recordingEngine(true);
+    const exec = recordingEngine(true);
+    const serve = recordingEngine(true);
+    const codexChild = spawnCodexProcess(
+      undefined,
+      undefined,
+      undefined,
+      codex.binary,
+    );
+    await exited(codexChild);
+    expect(codex.read().argv).toEqual(['app-server']);
+    const execChild = createMuseProcess(
+      ['exec'],
+      undefined,
+      undefined,
+      undefined,
+      exec.binary,
+    );
+    await exited(execChild.process as never);
+    execChild.release?.();
+    expect(exec.read().argv).toEqual(['exec']);
+    const serveChild = createMuseServeHost(
+      { disableSandbox: false },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      serve.binary,
+    );
+    await exited(serveChild.process as never);
+    serveChild.release?.();
+    expect(serve.read().argv).toEqual(['serve']);
+  });
+
   test('Codex: the pinned binary, arguments after app-server, and environment', async () => {
     const engine = recordingEngine();
     install({
@@ -89,6 +134,8 @@ describe('pinned launch fields reach the engine child', () => {
     const child = spawnCodexProcess(
       { OPENAI_BASE_URL: 'https://user.example.com' },
       ['-c', 'mcp_servers.x.command="y"'],
+      undefined,
+      '/fixture-user-codex',
     );
     await exited(child);
     const recorded = engine.read();
@@ -115,7 +162,13 @@ describe('pinned launch fields reach the engine child', () => {
         },
       },
     });
-    const exec = createMuseProcess(['exec', '--json', 'hello']);
+    const exec = createMuseProcess(
+      ['exec', '--json', 'hello'],
+      undefined,
+      undefined,
+      undefined,
+      '/fixture-user-muse',
+    );
     await exited(exec.process as never);
     exec.release?.();
     let recorded = engine.read();

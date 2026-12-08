@@ -1893,6 +1893,11 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
   Choosing a command, or code Station will run, takes the same authority,
   decided by the same check (`refusesWorkingDirectoryChoice`), with its own
   code, `command-not-granted`, and nothing saved or run. It covers exactly:
+  - `PUT /api/connections/:id` and `PUT /config/app` for a native engine's
+    program setting, edits to environment variables whose names do more than
+    supply credentials, and removal of variables that affect routing or
+    execution. A save that changes the launch target or execution environment
+    also requires the caller to re-enter the values they want to keep.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are

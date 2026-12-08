@@ -10,7 +10,6 @@ import { type ReactNode, useId, useState } from 'react';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
-import { StatusChip } from '../../components/StatusChip';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   deriveConnectionHealth,
@@ -18,6 +17,7 @@ import {
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
 import { subscriptionName } from '../providers/provider-rows';
+import { EngineEnvironment } from './EngineEnvironment';
 import './EngineRunsThrough.css';
 
 type AccountEngine = 'claude' | 'codex' | 'muse';
@@ -43,7 +43,7 @@ export function EngineRunsThrough({
   engine: AccountEngine | undefined;
   /** #4520: the managed policy owns the launch environment; not applied. */
   managedLocked?: boolean;
-  onChange: (config: Record<string, unknown>) => void;
+  onChange: (config: Record<string, unknown>) => Promise<boolean>;
   saving: boolean;
   feedback: ReactNode;
 }) {
@@ -87,7 +87,7 @@ export function EngineRunsThrough({
 
   function chooseProvider(value: string) {
     if (value === 'custom') return;
-    onChange({
+    void onChange({
       proxyConnectionId: value || undefined,
       envConfigured: undefined,
       configHome: undefined,
@@ -185,19 +185,16 @@ export function EngineRunsThrough({
             : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
         </p>
       )}
-      {envNames.length > 0 && (
-        <ul
-          aria-label="Engine environment variables"
-          className="engine-runs-through__note"
-        >
-          {envNames.map((name) => (
-            <li key={name}>
-              <code>{name}</code> <StatusChip>Set</StatusChip>
-            </li>
-          ))}
-        </ul>
+      {!selected && (engine === 'claude' || engine === 'codex') && (
+        <EngineEnvironment
+          key={connection.id}
+          names={envNames}
+          disabled={saving || apply.isPending}
+          managed={managedLocked}
+          onSave={onChange}
+        />
       )}
-      {hasSavedEnv && selected && (
+      {hasSavedEnv && (
         <p className="engine-runs-through__note">
           Changing providers clears this engine's saved environment variables.
         </p>

@@ -12636,6 +12636,75 @@ echo '{"loggedIn":true}'
       });
     });
 
+    test('passes an explicitly chosen older program to the SDK instead of the bundle', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      mockRunCliCommand.mockResolvedValue(versionResult('2.1.200'));
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        readBundledVersion: () => '2.1.224',
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-selected-claude',
+        cwd: '/workspace/project',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(findBinary).toHaveBeenCalledExactlyOnceWith(selected);
+      expect(mockQuery.mock.calls[0][0].options).toMatchObject({
+        pathToClaudeCodeExecutable: selected,
+      });
+      await adapter.stopSession('thread-selected-claude');
+    });
+
+    test.each(['missing', 'not executable', 'relative'])(
+      'refuses a %s selected program before invoking the SDK',
+      async (state) => {
+        const selected =
+          state === 'relative'
+            ? 'relative'
+            : join(tmpdir(), 'claude-unusable.exe');
+        const findBinary = vi.fn(async (command: string) =>
+          command !== selected || state === 'not executable'
+            ? join(tmpdir(), 'available-claude.exe')
+            : null,
+        );
+        if (state === 'not executable')
+          mockRunCliCommand.mockResolvedValue({
+            stdout: '',
+            stderr: '',
+            code: 126,
+          });
+        const adapter = new ClaudeAdapter({
+          getConnectionLaunch: async () => ({
+            binaryPath: selected,
+            env: undefined,
+            args: [],
+          }),
+          findBinary,
+          readBundledVersion: () => '2.1.224',
+        });
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-broken-claude',
+            cwd: '/workspace/project',
+            modelId: 'claude-sonnet-4-6',
+          }),
+        ).rejects.toThrow(/program set for this engine could not run/i);
+        expect(mockQuery).not.toHaveBeenCalled();
+        expect(findBinary).not.toHaveBeenCalledWith('claude');
+      },
+    );
+
     test('passes the resolved executable to the adopted-session spawn', async () => {
       mockFindCliBinaryAsync.mockResolvedValue(INSTALLED);
       mockForkSession.mockResolvedValue({ sessionId: 'vendor-child' });

@@ -321,6 +321,7 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFileSystemBrowseQuery: () => ({ data: undefined }),
   // The account overview names the host from the scope it reads accounts on.
   useDevicePresentation: () => devicePresentation,
   splitACPArgs: (value: string) => value.split(' ').filter(Boolean),
@@ -3060,6 +3061,7 @@ describe('AgentConnectionView', () => {
       const config = {
         envConfigured: ['DEMO_TOKEN', 'EMPTY_MASK'],
         configHome: '/fixture-config',
+        binaryPath: '/fixture-program',
       };
       connectionQueryData = {
         ...DEFAULT_AGENT_CONNECTIONS[0],
@@ -3106,6 +3108,149 @@ describe('AgentConnectionView', () => {
       ]) {
         expect(screen.queryByText(label, { exact: true })).toBeNull();
       }
+    });
+
+    test('Program saves on blur and confirms clearing saved environment variables', async () => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN'] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      expect(screen.getByText('Automatic')).toBeTruthy();
+      const input = screen.getByLabelText('Program');
+      fireEvent.change(input, { target: { value: '/opt/codex' } });
+      fireEvent.blur(input);
+      const confirm = await screen.findByRole('button', {
+        name: 'Change program',
+      });
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(confirm);
+      expect(save.mock.lastCall?.[0].connection.config).toEqual({
+        binaryPath: '/opt/codex',
+        envConfigured: [],
+      });
+    });
+
+    test('Environment replaces a credential while preserving the other saved names', async () => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN', 'OPENAI_API_KEY'] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Replace OPENAI_API_KEY' }),
+      );
+      const input = screen.getByLabelText('OPENAI_API_KEY', {
+        selector: 'input',
+      });
+      expect(input.getAttribute('type')).toBe('password');
+      fireEvent.change(input, { target: { value: 'fixture-key' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+      expect(save.mock.lastCall?.[0].connection.config).toEqual({
+        env: { OPENAI_API_KEY: 'fixture-key' },
+        envConfigured: ['DEMO_TOKEN'],
+      });
+    });
+
+    test.each([
+      ['OPENAI_API_KEY', false],
+      ['NODE_OPTIONS', true],
+    ])(
+      'Environment adds %s with the correct retention flow',
+      async (name, reenter) => {
+        connectionQueryData = {
+          ...DEFAULT_AGENT_CONNECTIONS[0],
+          config: { envConfigured: ['DEMO_TOKEN'] },
+        };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="codex"
+            onNavigate={vi.fn()}
+          />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Add variable' }));
+        fireEvent.change(screen.getByLabelText('Name', { selector: 'input' }), {
+          target: { value: name },
+        });
+        fireEvent.change(
+          screen.getByLabelText('Value', { selector: 'input' }),
+          {
+            target: { value: 'fixture-new-value' },
+          },
+        );
+        if (reenter) {
+          expect(
+            screen.getByRole('heading', { name: 'Re-enter values' }),
+          ).toBeTruthy();
+          expect(
+            screen
+              .getByRole('button', { name: /^Save$/ })
+              .hasAttribute('disabled'),
+          ).toBe(true);
+          fireEvent.change(
+            screen.getByLabelText('DEMO_TOKEN', { selector: 'input' }),
+            {
+              target: { value: 'fixture-reentered-value' },
+            },
+          );
+        }
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: reenter ? /^Save$/ : /^Add$/,
+          }),
+        );
+        const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
+        expect(sent.connection.config).toEqual(
+          reenter
+            ? {
+                env: {
+                  DEMO_TOKEN: 'fixture-reentered-value',
+                  [name]: 'fixture-new-value',
+                },
+              }
+            : {
+                env: { [name]: 'fixture-new-value' },
+                envConfigured: ['DEMO_TOKEN'],
+              },
+        );
+      },
+    );
+
+    test.each([
+      ['OPENAI_API_KEY', false],
+      ['ANTHROPIC_BASE_URL', true],
+    ])('Environment confirms removal of %s', async (name, reenter) => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN', name] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${name}` }));
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /^Remove$/ }));
+      if (reenter) {
+        expect(save).not.toHaveBeenCalled();
+        fireEvent.change(
+          screen.getByLabelText('DEMO_TOKEN', { selector: 'input' }),
+          {
+            target: { value: 'fixture-reentered-value' },
+          },
+        );
+        fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+      }
+      const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
+      expect(sent.connection.config).toEqual(
+        reenter
+          ? { env: { DEMO_TOKEN: 'fixture-reentered-value' } }
+          : { envConfigured: ['DEMO_TOKEN'] },
+      );
     });
 
     test('B10: with a proxy the route line comes first, then the warning for every chat; Details names the proxy key', async () => {
@@ -4286,6 +4431,48 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
     expect(detailStatus().tile).toBe('Not allowed');
+  });
+
+  test('a program pin and locked environment make the engine controls read-only', async () => {
+    managedPolicy.summary = {
+      organization: 'Acme',
+      supportUrl: null,
+      lockedSettings: [],
+      limits: {},
+      engines: {
+        allowed: null,
+        acpRegistryAgents: true,
+        pinned: [
+          {
+            engine: 'codex',
+            locked: true,
+            fields: ['binaryPath', 'environment'],
+            environmentNames: ['OPENAI_API_KEY'],
+          },
+        ],
+      },
+    };
+    const codex = {
+      ...DEFAULT_AGENT_CONNECTIONS[0],
+      config: { engineId: 'codex', envConfigured: ['DEMO_TOKEN'] },
+    };
+    agentConnections = [codex, DEFAULT_AGENT_CONNECTIONS[1]];
+    connectionQueryData = codex;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    await openAdvanced();
+    expect(screen.getByLabelText('Program').hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(
+      screen.getByText('Set by your organization', { exact: true }),
+    ).toBeTruthy();
+    expect(screen.getByText('DEMO_TOKEN')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Replace DEMO_TOKEN' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add variable' })).toBeNull();
   });
 
   // Retry check repairs a failed check; it cannot lift a policy refusal.

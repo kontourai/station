@@ -37,6 +37,7 @@ import {
   configurationActivationPayload,
   configurationMutationStatus,
 } from '../system/configuration-activation.js';
+import { engineLaunchWriteRefusal } from './engine-launch-write.js';
 import {
   redactConnectionSecrets,
   restoreConnectionSecrets,
@@ -426,6 +427,15 @@ export function createConnectionRoutes(
               includeModelCatalog: false,
               includeCommands: false,
             });
+            if (body.kind !== 'model') {
+              const refused = engineLaunchWriteRefusal(
+                c,
+                existing?.kind === 'agent' ? existing.type : id,
+                body.config,
+                existing?.kind === 'agent' ? existing.config : undefined,
+              );
+              if (refused) return { refused };
+            }
             const restored = restoreConnectionSecrets(
               { ...body, id },
               existing,
