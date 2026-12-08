@@ -15,13 +15,16 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
+import { WindowsCaption } from '../../../platform/native/WindowsCaption';
 import type { NavigationView } from '../../../types';
 import { getHeaderBreadcrumb } from '../utils';
 
 const css = [
   '../../../index.css',
+  '../../../platform/native/WindowsCaption.css',
   '../../control-surfaces.css',
   '../Header.css',
   '../LayoutSwitcher.css',
@@ -173,4 +176,149 @@ test("a project route's crumb stays a desktop affordance", async () => {
   expect((await crumb(markup, 390, 'dark', 'project-crumb')).crumbShown).toBe(
     false,
   );
+});
+
+test('reserves the Windows caption area in the header that sits at the top right', async () => {
+  const { container } = render(
+    <div className="app">
+      <div className="app__main">
+        <Header currentView={PANE} onNavigate={() => undefined} />
+        <section
+          className="chat-dock chat-dock--right is-collapsed"
+          data-region="right"
+        >
+          <div className="chat-dock__header">
+            <button type="button">Dock action</button>
+          </div>
+        </section>
+      </div>
+    </div>,
+  );
+  const caption = renderToStaticMarkup(<WindowsCaption />);
+  for (const [width, ratio, theme] of [
+    [1440, 1, 'light'],
+    [1440, 1.5, 'dark'],
+    [800, 1.5, 'dark'],
+    [390, 1, 'light'],
+    [390, 1.5, 'dark'],
+  ] as const) {
+    const page = await browser.newPage({
+      viewport: { width, height: 480 },
+      deviceScaleFactor: ratio,
+    });
+    try {
+      await page.setContent(
+        `<!doctype html><html data-theme="${theme}" data-platform="native-windows"><head><style>${css}</style></head>` +
+          `<body style="margin:0">${caption}${container.innerHTML}</body></html>`,
+      );
+      const close = page.getByRole('button', { name: 'Close' });
+      const closeBox = await close.boundingBox();
+      expect(closeBox?.width).toBe(46);
+      expect((closeBox?.x ?? 0) + 46).toBe(width);
+      const captionStart = (closeBox?.x ?? 0) - 92;
+      const toolbar = page.locator('.app-toolbar');
+      const dragStrip = page.locator('.windows-caption-drag-strip');
+      expect(await dragStrip.isVisible()).toBe(false);
+      if (width === 800) {
+        await page.locator('.app__main').evaluate((element) => {
+          element.style.marginInlineStart = '216px';
+        });
+        const search = toolbar.getByRole('button', {
+          name: 'Search or jump to…',
+        });
+        expect(await search.isVisible()).toBe(true);
+        expect(
+          await search.locator('.app-toolbar__palette-entry-label').isVisible(),
+        ).toBe(false);
+      }
+      const lastToolbarAction = toolbar.getByRole('button').last();
+      const toolbarRight = await lastToolbarAction.evaluate(
+        (element) => element.getBoundingClientRect().right,
+      );
+      expect(toolbarRight).toBeLessThanOrEqual(captionStart);
+      expect(
+        await toolbar.evaluate((element) =>
+          parseFloat(getComputedStyle(element).paddingRight),
+        ),
+      ).toBeGreaterThan(138);
+
+      if (width > 769) {
+        const dock = page.locator('[data-region="right"]');
+        await dock.evaluate((element) =>
+          element.classList.remove('is-collapsed'),
+        );
+        const dockHeader = page.locator('.chat-dock__header');
+        const dockBounds = await dockHeader.boundingBox();
+        expect(dockBounds?.y).toBe(0);
+        expect((dockBounds?.x ?? 0) + (dockBounds?.width ?? 0)).toBe(width);
+        expect(
+          await dockHeader.evaluate((element) =>
+            parseFloat(getComputedStyle(element).paddingRight),
+          ),
+        ).toBeGreaterThan(138);
+        expect(
+          await toolbar.evaluate(
+            (element) => element.getBoundingClientRect().right,
+          ),
+        ).toBeLessThan(captionStart);
+        if (width === 800) {
+          const dockLeft = await dock.evaluate(
+            (element) => element.getBoundingClientRect().left,
+          );
+          const actionRight = await lastToolbarAction.evaluate(
+            (element) => element.getBoundingClientRect().right,
+          );
+          expect(actionRight).toBeLessThan(dockLeft);
+        }
+      }
+
+      const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+      if (evidence) {
+        await page.screenshot({
+          path: `${evidence}/windows-caption-${width}-${theme}.png`,
+        });
+      }
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test('Windows startup owns a drag region until the toolbar mounts', async () => {
+  const caption = renderToStaticMarkup(<WindowsCaption />);
+  const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
+  try {
+    await page.setContent(
+      `<!doctype html><html data-platform="native-windows"><head><style>${css}</style></head>` +
+        `<body>${caption}<main><p>Preparing this device</p></main></body></html>`,
+    );
+    const strip = page.locator('.windows-caption-drag-strip');
+    const stripBounds = await strip.boundingBox();
+    const closeBounds = await page
+      .getByRole('button', { name: 'Close' })
+      .boundingBox();
+    expect(stripBounds).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 800,
+      height: closeBounds?.height,
+    });
+    expect(
+      await page.evaluate(() =>
+        document
+          .elementFromPoint(100, 12)
+          ?.hasAttribute('data-tauri-drag-region'),
+      ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(() =>
+        document
+          .elementFromPoint(780, 12)
+          ?.closest('button')
+          ?.getAttribute('aria-label'),
+      ),
+    ).toBe('Close');
+  } finally {
+    await page.close();
+  }
 });

@@ -189,7 +189,7 @@
   color: var(--text-muted);
   cursor: grab;
   display: flex;
-  font-size: 1rem;
+  font-size: var(--st-heading);
   height: 44px;
   justify-content: center;
   min-width: 44px;
@@ -219,7 +219,7 @@
 
 .float-over-chat__notice {
   flex-basis: 100%;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -333,7 +333,7 @@
 }
 
 .float-over-chat__narrow-text {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -350,7 +350,7 @@
   background: var(--bg-secondary);
   color: var(--text-secondary);
   display: flex;
-  font-size: 13px;
+  font-size: var(--st-body);
   height: 100%;
   justify-content: center;
   margin: 0;
@@ -374,7 +374,7 @@
 
 .float-over-chat__notice-text {
   flex: 1 1 200px;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 

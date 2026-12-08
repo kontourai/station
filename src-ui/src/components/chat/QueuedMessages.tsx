@@ -531,7 +531,7 @@ export function QueuedMessages({
               border: '1px solid var(--accent-primary)',
               borderRadius: '3px',
               padding: '2px 6px',
-              fontSize: '13px',
+              fontSize: 'var(--st-body)',
               color: 'var(--text-primary)',
               outline: 'none',
             }}

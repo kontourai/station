@@ -26,9 +26,10 @@ export function customAppearanceVisualCss(
     );
   }
   if (fontSize !== undefined) {
-    const size = `${fontSize}px !important`;
+    // The person's own body size, still scaled by the device's Text size.
+    const size = `calc(${fontSize}px * var(--st-font-scale, 1)) !important`;
     rules.push(`
-      :root { --text-base: ${size}; --text-md: ${size}; --k-text-md: ${size}; }
+      :root { --st-body: ${size}; --k-text-md: ${size}; }
       [data-surface="transcript"] { font-size: ${size}; }
     `);
   }

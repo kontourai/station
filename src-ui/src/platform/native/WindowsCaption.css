@@ -1,0 +1,125 @@
+:root:has(.windows-caption) {
+  --windows-caption-button-width: 46px;
+  --windows-caption-close-hover: #c42b1c;
+  --titlebar-inset-right: calc(3 * var(--windows-caption-button-width));
+}
+
+:root:has(.windows-caption) .app-toolbar {
+  container-type: inline-size;
+  gap: var(--k-space-2);
+  padding-right: calc(
+    max(var(--app-toolbar-gutter, 14px), var(--safe-right)) +
+    var(--titlebar-inset-right, 0px)
+  );
+}
+
+.windows-caption {
+  position: fixed;
+  inset: 0 0 auto auto;
+  z-index: var(--layer-system);
+  display: flex;
+  width: var(--titlebar-inset-right);
+  height: var(--app-toolbar-total-height);
+  color: var(--k-text);
+}
+
+.windows-caption > button {
+  display: grid;
+  place-items: center;
+  flex: 1 0 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.windows-caption > button:focus-visible {
+  outline-offset: -2px !important;
+}
+
+.windows-caption > button:is(:hover, [data-native-pointer="hover"]) {
+  background: var(--k-panel-raised);
+}
+
+.windows-caption > button:is(:active, [data-native-pointer="pressed"]) {
+  background: var(--k-line);
+}
+
+.windows-caption > .windows-caption__close:hover {
+  background: var(--windows-caption-close-hover);
+  color: var(--st-on-danger-fill);
+}
+
+.windows-caption > .windows-caption__close:active {
+  background: color-mix(
+    in srgb,
+    var(--windows-caption-close-hover) 78%,
+    var(--k-panel)
+  );
+  color: var(--st-on-danger-fill);
+}
+
+.windows-caption-drag-strip {
+  display: none;
+}
+
+:root:has(.windows-caption):not(:has(.app-toolbar, .windows-preview-titlebar))
+  .windows-caption-drag-strip {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--layer-system);
+  display: block;
+  height: var(--app-toolbar-total-height);
+  background: var(--k-panel);
+}
+
+:root:has(.windows-caption) .app__main--pane-pop-out {
+  padding-top: var(--app-toolbar-total-height);
+}
+
+/* DockShell renders narrow and coarse-pointer layouts as the bottom region. */
+:root:has(.windows-caption)
+  .app__main:has(> [data-region="right"]:not(.is-collapsed)):not(
+    :has(> .chat-dock.is-maximized)
+  ) {
+  --region-right-track: min(
+    var(--region-right-size, 400px),
+    max(280px, 100% - 300px)
+  );
+}
+
+[data-platform="native-windows"]
+  .app__main:has(> [data-region="right"]:not(.is-collapsed)):not(
+    :has(> .chat-dock.is-maximized)
+  )
+  > .app-toolbar {
+  grid-column: 1 / 3;
+  --titlebar-inset-right: 0px;
+}
+
+[data-platform="native-windows"]
+  .app__main:not(:has(> .chat-dock.is-maximized))
+  > [data-region="right"]:not(.is-collapsed) {
+  grid-row: 1 / 3;
+}
+
+[data-platform="native-windows"]
+  .app__main:not(:has(> .chat-dock.is-maximized))
+  > [data-region="right"]:not(.is-collapsed)
+  .chat-dock__header {
+  min-height: var(--app-toolbar-total-height);
+  padding-right: calc(var(--k-space-3) + var(--titlebar-inset-right, 0px));
+}
+
+.windows-preview-titlebar {
+  display: flex;
+  align-items: center;
+  height: 100vh;
+  padding: 0 var(--titlebar-inset-right) 0 var(--k-space-3);
+  background: var(--k-panel);
+  color: var(--k-text);
+}
+
+.windows-preview-titlebar > .windows-caption {
+  height: 100vh;
+}

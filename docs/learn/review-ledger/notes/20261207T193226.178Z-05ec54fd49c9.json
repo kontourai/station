@@ -1,0 +1,7 @@
+{
+  "revision": "513334f6540c2a95cbc17c1084de324acb6e1a0d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"New Ephemeral notices section: endsWhen kinds table matches EphemeralEnd in active-chats-state.ts, store settlement in updateChat, next-send clearing at the send chokepoint (not on dispatch replay), slash output stamped next-send in dispatch.ts, #4400 send-failure behavior unchanged, Kiro progress lines per extensionHandlers.ts. Earlier queued-retry text unchanged and still true.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/active-chats-store.test.ts","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

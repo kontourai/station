@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Inbox PR chip section updated for the device preview: glyph and #N mark, tooltip and accessible name, and the shared PR matcher used by inbox search and Search Chats rows. ChatDockInboxPanel.css only adds preview chip spacing with canonical tokens; other inbox claims unaffected.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat-dock/ChatDockInboxPanel.css","src-ui/src/components/chat-dock/useInboxGroups.ts"]}
+  ]
+}

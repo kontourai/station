@@ -214,6 +214,7 @@ export function useChatDockKeyboardShortcuts({
         if (outcome.kind === 'not-running') return;
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: describeStopTurnOutcome(outcome),
         });
       });

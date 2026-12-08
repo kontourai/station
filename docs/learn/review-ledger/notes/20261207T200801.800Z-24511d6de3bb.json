@@ -1,0 +1,7 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Added ./autopilot contract export for bounded Autopilot grants; existing contract exports and package rules are unchanged.","inputs":["packages/contracts/package.json"]}
+  ]
+}

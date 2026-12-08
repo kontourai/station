@@ -154,9 +154,6 @@ vi.mock('../../../contexts/AnalyticsContext', () => ({
 vi.mock('../../../contexts/ConversationsContext', () => ({
   ConversationsProvider: Through,
 }));
-vi.mock('../../../contexts/KeyboardShortcutsContext', () => ({
-  KeyboardShortcutsProvider: Through,
-}));
 vi.mock('../../../contexts/MessageContextContext', () => ({
   MessageContextContext: Through,
 }));

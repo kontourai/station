@@ -1222,6 +1222,36 @@ without the directory retain the explicitly labelled loaded-window map.
 
 History replay has its own timeline and shows no rail.
 
+### Ephemeral notices
+
+An ephemeral notice is a system line the browser adds to a chat. It is not part
+of the conversation record, so a reload or opening another conversation drops
+it. A notice describes one moment or one condition, so each one names what ends
+it (`EphemeralEnd`, `endsWhen`), and the type checker refuses a notice that
+names nothing:
+
+| Ends when | Used for | Examples |
+| --- | --- | --- |
+| The next send (`next-send`) | The result of something the person just did | Command output and refusals, Stop outcomes, "Model selected", "Approval mode set", a message not sent again because it was already delivered |
+| No turn is running (`turn-idle`) | Advice about the running turn | "Send it after the turn finishes", MCP prompts and attachments that cannot be queued during a turn, steering confirmations and held steers |
+| The turn starts (`turn-started`) | Waiting for the turn to start | "Wait for the turn to start before using Send now" |
+| Nothing waits to send (`retry-settled`) | The queued-retry notice | "Send wasn't confirmed — queued to retry automatically" |
+| Dismissal (`dismissed`) | A failure to read and act on, or text kept nowhere else | Send failures, a full-access refusal, a dropped queued message with its text, background task results, Station's session-posture warnings, an MCP sign-in link |
+
+The chat store removes `turn-idle` and `turn-started` notices on the update
+that ends their condition. A send the person makes removes `next-send`
+notices; an outbox replay is not their send and removes none. Every slash
+command's output is `next-send`. A send failure stays readable after a later
+send, without its Retry (#4400).
+
+Kiro reports compaction and history clearing as progress
+(`_kiro.dev/compaction/status`, `_kiro.dev/clear/status`). The chat keeps one
+line for each and every report replaces it. A report whose status is
+`in_progress` reads **Compacting context…** or **Clearing history…**, never
+as done. These lines are still ephemeral: Kiro documents no completed status,
+so Station cannot draw a durable transcript marker for them the way it does
+for Codex and Grok compactions.
+
 ## 1. The principle: if an agent can't drive it, it's broken
 
 Station's thesis is agents doing real work with receipts. That obligates Station's own UI
@@ -1740,6 +1770,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   sheet on a phone) so the short dock cannot clip it: focus moves to **Keep
   it**, and Keep it, Escape or a tap outside returns focus to **Discard…**.
   Confirming from any of these places removes the queued turn and its notice.
+  The notice also goes as soon as Station accepts the message, even while the
+  turn it started is still running, so it never offers Discard for a message
+  that was delivered.
   With composer priority, the chip strip drops to one scrolling row before
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
@@ -1927,7 +1960,11 @@ linked pull request chips and observed worktree diff counts. The PR chip opens
 the selected pull request beside Chat. If several are linked, it opens a chooser.
 The pull request picker below search and scope filters or sorts Chats by observed state.
 Filtering includes only matching observations. Closing a PR opened from a row
-returns focus to that row.
+returns focus to that row. With the device Linked pull requests preview on, the
+chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
+its tooltip and accessible name, and inbox search and Search's Chats rows also
+match a linked pull request's number, `owner/repo#N`, URL or observed title
+through one shared matcher (`linked-pull-request-search.ts`).
 Mark done offers a
 transient Undo toast, which **Undo last action** (⌘Z / Ctrl+Z, rebindable)
 also reaches while the toast is shown. Native editor and terminal undo retain

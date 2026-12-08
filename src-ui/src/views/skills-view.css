@@ -24,7 +24,7 @@
 .skill-detail__source-note {
   margin: 0.5rem 0 0;
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: 1.5;
 }
 
@@ -92,7 +92,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   font-family: var(--font-mono);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   line-height: 1.6;
   color: var(--text-secondary);
   background: var(--bg-tertiary);
@@ -107,7 +107,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 @media (max-width: 768px) {

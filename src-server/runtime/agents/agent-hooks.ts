@@ -65,6 +65,8 @@ import {
 export interface AgentHooksDeps {
   /** #5066: refusals for a watching Task's agent. */
   pullRequestWatchPolicy?: PullRequestWatchPolicy;
+  /** Whether an active Autopilot grant covers this invocation. */
+  autopilotActive?: (invocation: InvocationContext) => boolean;
   /** Exact model-step context measurement; never an invocation billing total. */
   observeModelContext?: NonNullable<IAgentHooks['afterModelGeneration']>;
   projectToolPolicy?: (
@@ -176,6 +178,7 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
   const evaluatePreToolPolicy = createStagedPreToolPolicyEvaluator({
     spec: deps.spec,
     pullRequestWatchPolicy: deps.pullRequestWatchPolicy,
+    autopilotActive: deps.autopilotActive,
     projectToolPolicy: deps.projectToolPolicy,
     agentPolicyService: deps.agentPolicyService,
     approvalGuardian: deps.approvalGuardian,

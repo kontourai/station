@@ -12,7 +12,7 @@
 }
 .conversation-pr-links h3 {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 .conversation-pr-links__tools {
   display: flex;
@@ -39,7 +39,7 @@
 }
 .conversation-pr-links__note {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
