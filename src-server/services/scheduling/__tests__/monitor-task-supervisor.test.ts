@@ -196,6 +196,36 @@ describe('MonitorTaskTurnSupervisor', () => {
     expect(f.interrupt).toHaveBeenCalledWith('session-1', 'limit');
   });
 
+  test('the turn cap does not depend on token telemetry: turns that reported no usage still count', () => {
+    const f = fixture();
+    arm(f, { maxTurns: 2 });
+    for (const turnId of ['turn-1', 'turn-2']) {
+      expect(f.supervisor.limitReached('session-1')).toBe(false);
+      expect(f.admission()({ threadId: 'session-1' })).toEqual({
+        allowed: true,
+      });
+      f.publish(event('session-1', 'turn.started', turnId));
+      // No `token-usage.updated` for either turn.
+      f.publish(event('session-1', 'turn.completed', turnId));
+    }
+    expect(f.supervisor.limitReached('session-1')).toBe(true);
+    expect(f.admission()({ threadId: 'session-1' })).toEqual({
+      allowed: false,
+      reason: 'External monitor execution limit reached',
+    });
+    expect(f.interrupt).toHaveBeenCalledWith('session-1', 'limit');
+  });
+
+  test('without token telemetry only the token limit goes unjudged: one turn under a cap of two is still admitted', () => {
+    const f = fixture();
+    arm(f, { maxTurns: 2, maxTokens: 1 });
+    f.publish(event('session-1', 'turn.started', 'turn-1'));
+    f.publish(event('session-1', 'turn.completed', 'turn-1'));
+    expect(f.supervisor.limitReached('session-1')).toBe(false);
+    expect(f.admission()({ threadId: 'session-1' })).toEqual({ allowed: true });
+    expect(f.interrupt).not.toHaveBeenCalled();
+  });
+
   test('refuses a successor when the observed Task token total reached its fence', () => {
     const f = fixture();
     arm(f, { maxTokens: 3 });

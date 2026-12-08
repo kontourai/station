@@ -268,6 +268,11 @@ import {
 } from '../../providers/provider-session-identity.js';
 import { AsyncEventQueueConsumerConflictError } from '../../providers/sessions/async-event-queue.js';
 import { assertProviderChatAttachments } from '../../providers/sessions/chat-attachments.js';
+import {
+  runSteppedTurn,
+  type SteppedAutomationGround,
+  type SteppedModelProviderResolver,
+} from '../../providers/stepped-automation.js';
 import { withTenantExecutionContext } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import {
   createAuthorizedTurnCorrelation,
@@ -1713,7 +1718,17 @@ export type OrchestrationTurnAdmission = (input: {
    * resume), which an observer must treat as not a person's turn.
    */
   dispatchOrigin?: TurnDispatchOrigin;
-}) => { allowed: true } | { allowed: false; reason: string };
+}) =>
+  | {
+      allowed: true;
+      /**
+       * #5869: the turn belongs to a stepped automation run. The service
+       * then calls the adapter under the ground that adapter declares
+       * (`runSteppedTurn`), and refuses an adapter that declares none.
+       */
+      steppedAutomation?: true;
+    }
+  | { allowed: false; reason: string };
 
 /**
  * archive#685 choke point: compose ambient, model-facing context into the turn's
@@ -3364,6 +3379,8 @@ export class OrchestrationService {
   /** Threads whose missing configuration has already been logged for monitoring. */
   private readonly monitoringUnconfiguredThreads = new Set<string>();
   private readonly turnAdmissions = new Set<OrchestrationTurnAdmission>();
+  /** #5869: see `configureSteppedModelProviders`. */
+  private steppedModelConnectionId?: (threadId: string) => string | undefined;
   private started = false;
   /**
    * #2540: threads whose engine this service is parking. Their engine's
@@ -7376,6 +7393,7 @@ export class OrchestrationService {
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ): Promise<{
     sessionId: string;
@@ -10227,6 +10245,8 @@ export class OrchestrationService {
             adapter,
             startInput,
             startInput.resumeCursor === undefined ? 'start' : 'resume',
+            undefined,
+            this.modelLaunchFor(adapter, startInput.threadId),
           );
           // An engine that takes only a person's own words starts only from a
           // person's own chat: never a delegation, task dispatch, schedule,
@@ -10236,7 +10256,11 @@ export class OrchestrationService {
             internal?.personChatStart !== true
           )
             throw new PersonAuthoredTurnRequiredError();
-          await this.assertAdapterReady(adapter, connectionId);
+          await this.assertAdapterReady(
+            adapter,
+            connectionId,
+            startInput.threadId,
+          );
           startInput = await this.modelLaunch.validateConnectedCliModelSelector(
             adapter,
             startInput,
@@ -10788,10 +10812,11 @@ export class OrchestrationService {
     return () => this.turnAdmissions.delete(admission);
   }
 
+  /** Returns whether an admission marked the turn a stepped automation's. */
   private assertTurnAdmitted(
     threadId: string,
     dispatchOrigin?: TurnDispatchOrigin,
-  ): void {
+  ): boolean {
     const delegationLaunch = this.activeDelegationGrants.get(threadId);
     if (delegationLaunch && !delegationLaunch.current()) {
       throw new SendTurnRefusedError(
@@ -10802,13 +10827,115 @@ export class OrchestrationService {
     assertInheritedDelegationToolPolicy(
       this.firstStartedMetadataOfThread(threadId)?.delegation,
     );
+    let stepped = false;
     for (const admission of this.turnAdmissions) {
       const result = admission({
         threadId,
         ...(dispatchOrigin ? { dispatchOrigin } : {}),
       });
       if (!result.allowed) throw new Error(result.reason);
+      if (result.steppedAutomation) stepped = true;
     }
+    return stepped;
+  }
+
+  /**
+   * The one call to an adapter for a turn. A stepped automation's turn runs
+   * under the ground its adapter declares, so that ground's own guard holds
+   * for this exact call; an adapter that declares none never receives it.
+   */
+  private sendTurnToAdapter(
+    adapter: ProviderAdapterShape,
+    turnInput: ProviderSendTurnInput,
+    steppedAutomation: boolean,
+  ): Promise<ProviderTurnStartResult> {
+    if (!steppedAutomation) return adapter.sendTurn(turnInput);
+    const ground = adapter.metadata.steppedAutomation?.ground;
+    if (!ground)
+      throw new SendTurnRefusedError(
+        'This engine may not run an automation in steps. Nothing was sent.',
+        'conflict',
+      );
+    return runSteppedTurn(ground, () => adapter.sendTurn(turnInput));
+  }
+
+  /**
+   * #5869: the engines that may run an automation rule in steps, read from
+   * each adapter's own declaration (`metadata.steppedAutomation`). Admission
+   * and the text a person is shown both come from here; no engine is named
+   * anywhere else.
+   */
+  steppedAutomationEngines(): {
+    provider: EngineId;
+    displayName: string;
+    ground: SteppedAutomationGround;
+    modelProviderTypes?: readonly string[];
+  }[] {
+    return this.options.adapterRegistry.list().flatMap((adapter) =>
+      adapter.metadata.steppedAutomation
+        ? [
+            {
+              provider: adapter.provider,
+              displayName: adapter.metadata.displayName,
+              ground: adapter.metadata.steppedAutomation.ground,
+              ...(adapter.metadata.steppedAutomation.modelProviderTypes
+                ? {
+                    modelProviderTypes:
+                      adapter.metadata.steppedAutomation.modelProviderTypes,
+                  }
+                : {}),
+            },
+          ]
+        : [],
+    );
+  }
+
+  /**
+   * #5869: hands every adapter that answers from a saved model provider the
+   * one resolver that says which provider a Session's stepped run is bound
+   * to. Called once, when the automation runtime is composed.
+   */
+  configureSteppedModelProviders(
+    resolver: SteppedModelProviderResolver,
+    /** The saved provider's id for a Session, read without waiting. */
+    modelConnectionId: (threadId: string) => string | undefined,
+  ): void {
+    this.steppedModelConnectionId = modelConnectionId;
+    for (const adapter of this.options.adapterRegistry.list())
+      if (adapter.metadata.steppedAutomation?.modelProviderTypes)
+        adapter.configureSteppedModelProvider?.(resolver);
+  }
+
+  /** The engine adapter `threadId` runs on, from the stored Session. */
+  sessionEngineProvider(threadId: string): string | undefined {
+    return (
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider
+    );
+  }
+
+  /** The name a person knows `provider`'s engine by, if it is known here. */
+  engineDisplayName(provider: string): string | undefined {
+    return this.options.adapterRegistry
+      .list()
+      .find((adapter) => adapter.provider === provider)?.metadata.displayName;
+  }
+
+  /**
+   * The ground the engine `threadId` runs on declares for stepped rules,
+   * from the stored Session. Undefined when the Session or its engine is
+   * not known here, or its adapter declares none.
+   */
+  sessionSteppedAutomationGround(
+    threadId: string,
+  ): SteppedAutomationGround | undefined {
+    const provider =
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider;
+    return provider
+      ? this.options.adapterRegistry.get(provider)?.metadata.steppedAutomation
+          ?.ground
+      : undefined;
   }
 
   /**
@@ -11463,6 +11590,7 @@ export class OrchestrationService {
             turnInput.modelId,
             'turn',
             retainedModelId,
+            this.modelLaunchFor(adapter, turnInput.threadId),
           );
           turnInput = {
             ...turnInput,
@@ -12110,10 +12238,11 @@ export class OrchestrationService {
                               turnInput.threadId,
                               turnInput.clientTurnId ?? '',
                             );
-                            this.assertTurnAdmitted(
-                              turnInput.threadId,
-                              dispatchOrigin,
-                            );
+                            const steppedAutomationTurn =
+                              this.assertTurnAdmitted(
+                                turnInput.threadId,
+                                dispatchOrigin,
+                              );
                             this.assertForkContextAtProviderTurn(
                               turnInput,
                               context,
@@ -12176,6 +12305,7 @@ export class OrchestrationService {
                             setWorkloadTurnActive(turnInput.threadId, true);
                             providerInvoked = true;
                             const privateText =
+                              !steppedAutomationTurn &&
                               privateBrief?.isCurrent() &&
                               this.sessionRecordedOwnerId(
                                 turnInput.threadId,
@@ -12194,6 +12324,12 @@ export class OrchestrationService {
                                     turnInput.displayInput ?? turnInput.input,
                                 }
                               : turnInput;
+                            const sendAdapterTurn = () =>
+                              this.sendTurnToAdapter(
+                                adapter,
+                                engineInput,
+                                steppedAutomationTurn,
+                              );
                             // #2377 slice D: the turn never inherits a
                             // dispatch route's server scope.
                             const send = () =>
@@ -12201,9 +12337,9 @@ export class OrchestrationService {
                                 nativeForeground
                                   ? runWithNativeForegroundRelay(
                                       nativeForeground,
-                                      () => adapter.sendTurn(engineInput),
+                                      sendAdapterTurn,
                                     )
-                                  : adapter.sendTurn(engineInput),
+                                  : sendAdapterTurn(),
                               );
                             return adapter.provider === 'station-agent' &&
                               turnCorrelation &&
@@ -16771,10 +16907,19 @@ export class OrchestrationService {
   private async readPrerequisites(
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    threadId?: string,
   ): Promise<Prerequisite[]> {
     if (!adapter.getPrerequisites) return [];
     try {
-      return await adapter.getPrerequisites({ connectionId });
+      return await adapter.getPrerequisites({
+        connectionId,
+        // #5869: only an adapter that can answer from a saved model
+        // provider is told which Session is starting; every other adapter
+        // is asked exactly as before.
+        ...(threadId && adapter.metadata.steppedAutomation?.modelProviderTypes
+          ? { threadId }
+          : {}),
+      });
     } catch (error) {
       this.options.logger.warn('Failed to read adapter prerequisites', {
         provider: adapter.provider,
@@ -16787,11 +16932,17 @@ export class OrchestrationService {
   private async assertAdapterReady(
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    /** #5869: the Session being started, for an adapter that reads it. */
+    threadId?: string,
   ): Promise<void> {
     // #4520: every engine start (new, recovered or child work) passes here;
     // an engine the managed policy does not allow starts nothing.
     assertEngineAllowedByManagedPolicy(adapter.provider);
-    const prerequisites = await this.readPrerequisites(adapter, connectionId);
+    const prerequisites = await this.readPrerequisites(
+      adapter,
+      connectionId,
+      threadId,
+    );
     const readiness = resolveRuntimeAdapterReadiness({
       adapter,
       engineId: engineIdForAdapter(adapter),
@@ -18609,7 +18760,31 @@ export class OrchestrationService {
       input,
       lifecycle,
       retainedModelId,
+      this.modelLaunchFor(adapter, input.threadId),
     );
+  }
+
+  /**
+   * #5869: what `adapter` declares for model launch, for this Session. An
+   * adapter that answers from a saved model provider resolves a Session's
+   * model against that provider, so the launch plan names it as the model
+   * connection. Every other adapter, and every Session bound to no saved
+   * provider, gets exactly what the adapter declares.
+   */
+  private modelLaunchFor(
+    adapter: ProviderAdapterShape,
+    threadId: string,
+  ): ProviderAdapterShape['metadata']['modelLaunch'] {
+    const declared = adapter.metadata.modelLaunch;
+    if (!declared || !adapter.metadata.steppedAutomation?.modelProviderTypes)
+      return declared;
+    let modelConnectionId: string | undefined;
+    try {
+      modelConnectionId = this.steppedModelConnectionId?.(threadId);
+    } catch {
+      modelConnectionId = undefined;
+    }
+    return modelConnectionId ? { ...declared, modelConnectionId } : declared;
   }
 
   private warnBestEffort(
@@ -19954,8 +20129,8 @@ export class OrchestrationService {
         );
       },
       eventStore: this.options.eventStore,
-      assertAdapterReady: (adapter, connectionId) =>
-        this.assertAdapterReady(adapter, connectionId),
+      assertAdapterReady: (adapter, connectionId, threadId) =>
+        this.assertAdapterReady(adapter, connectionId, threadId),
       trackStartedSession: (session, adapter) =>
         this.trackSession(session, adapter),
       logger: this.options.logger,
@@ -20657,7 +20832,11 @@ export class OrchestrationService {
         setWorkloadTurnActive(threadId, true);
         try {
           const result = await runEngineOutsideStationServerScope(() =>
-            adapter.sendTurn(stored.capture.adapterInput),
+            this.sendTurnToAdapter(
+              adapter,
+              stored.capture.adapterInput,
+              this.assertTurnAdmitted(threadId),
+            ),
           );
           if (
             owned.claim.accepted(result.turnId, new Date().toISOString())

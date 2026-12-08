@@ -69,6 +69,7 @@ import {
   type ConversationHistoryReadService,
   deduplicateConversationItems,
 } from './conversation-history-read-service.js';
+import { ConversationSameSessionRequiredError } from './conversation-same-session.js';
 import {
   ConversationStartContextError,
   readConversationStartSeedCarrier,
@@ -463,6 +464,12 @@ export class ConversationLineage {
    * cannot create sibling children from one predecessor. A trusted native
    * cursor is reused when present; otherwise the next turn carries a bounded
    * provider-neutral transcript seed rather than silently forgetting turn 1.
+   *
+   * `sameSessionOnly` (#5869, a stepped automation's turns): the turn runs
+   * in the current Session as itself, or not at all. Wherever this would
+   * start a Session (a reserved child, or a successor it would reserve), it
+   * throws `ConversationSameSessionRequiredError` instead, before reserving
+   * or retiring anything.
    */
   async resolveConversationContinuation(
     conversationId: string,
@@ -472,6 +479,7 @@ export class ConversationLineage {
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ): Promise<{
     sessionId: string;
@@ -502,6 +510,10 @@ export class ConversationLineage {
     const resumeSupported = this.deps.resumeCursorSupport?.(requested);
     const detail = await this.deps.readSession(current.sessionId, authority);
     if (!detail) {
+      // The tail is a reserved child that never started: taking the turn
+      // there would start a Session.
+      if (requested.sameSessionOnly)
+        throw new ConversationSameSessionRequiredError();
       // A handoff-reserved child must be launched by its selected target, not
       // by an ordinary continuation racing after the reservation. Once that
       // child exists, it is a normal current Session and may continue.
@@ -617,6 +629,9 @@ export class ConversationLineage {
       observeConversationContinuation('current_open');
       return { sessionId: current.sessionId, startRequired: false };
     }
+    // Decided here, before the reservation below and before any launch.
+    if (requested.sameSessionOnly)
+      throw new ConversationSameSessionRequiredError();
     if (
       bindingEndedWithEngineLive(detail.session, this.deps.engineStillRunning)
     )

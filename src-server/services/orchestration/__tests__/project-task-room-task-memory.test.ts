@@ -111,6 +111,8 @@ async function setup(options: { memory?: boolean } = {}) {
     runtime,
     bind,
     memory,
+    /** The store itself, for what only the automation runtime may write. */
+    memoryStore: store.taskMemoryStore(),
     get task() {
       return task;
     },
@@ -258,6 +260,90 @@ describe('Task memory authority through the Task room', () => {
       records: [{ key: 'ship', answer: 'Yes.' }],
       history: { total: 1 },
     });
+  });
+
+  test('neither the lead Session nor a person may write an automation run’s own question; a question that only looks like one is theirs (#5869)', async () => {
+    const room = await setup();
+    await room.bind(LEAD);
+    const request = new Request('http://station');
+    const key = 'automation-step-1-bbbbbbbbbbbb';
+    const refused = {
+      kind: 'refused',
+      refusal: { kind: 'automation-question' },
+    };
+    // A question under such a key that no run wrote is an ordinary question.
+    expect(
+      await room.runtime.writeTaskRecordForSession({
+        sessionId: LEAD,
+        write: { kind: 'question', key: 'automation-step-1', text: 'Which?' },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    expect(
+      await room.runtime.writeTaskRecordForPerson({
+        taskId: 'task-1',
+        request,
+        write: {
+          kind: 'question',
+          key: 'automation-step-1',
+          action: 'answer',
+          text: 'This.',
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded', record: { state: 'answered' } });
+    // The automation runtime's own question exists and is open.
+    expect(
+      room.memoryStore.writeAutomationQuestion({
+        projectId: room.task.projectId,
+        taskId: 'task-1',
+        taskCreatedAt: room.task.createdAt,
+        author: { kind: 'session', sessionId: LEAD },
+        key,
+        mark: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+        write: { text: 'Continue?' },
+      }).kind,
+    ).toBe('recorded');
+    // Answering, retiring or re-asking it through the ordinary paths is
+    // refused for both.
+    for (const write of [
+      { kind: 'question', key, action: 'answer', text: 'Yes.' },
+      { kind: 'question', key, action: 'retire', reason: 'Not needed.' },
+      { kind: 'question', key, text: 'Continue now?' },
+    ] as const) {
+      expect(
+        await room.runtime.writeTaskRecordForSession({
+          sessionId: LEAD,
+          write,
+        }),
+      ).toEqual(refused);
+      expect(
+        await room.runtime.writeTaskRecordForPerson({
+          taskId: 'task-1',
+          request,
+          write,
+        }),
+      ).toEqual(refused);
+    }
+    // A write that carries the mark itself is an ordinary write: the field
+    // is not read, and the record is not marked.
+    expect(
+      await room.runtime.writeTaskRecordForSession({
+        sessionId: LEAD,
+        write: {
+          kind: 'question',
+          key: 'forged',
+          text: 'Mine?',
+          ...({
+            automation: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+          } as object),
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    expect(
+      room.memory().records.find((record) => record.key === 'forged'),
+    ).not.toHaveProperty('automation');
+    expect(
+      room.memory().records.find((record) => record.key === key),
+    ).toMatchObject({ state: 'open', version: 1 });
   });
 });
 

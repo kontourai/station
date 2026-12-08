@@ -1334,6 +1334,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station automation deliveries [--limit=<1-200>]',
       'station automation episodes [--limit=<1-200>]',
       'station automation retry-episode <rule-id> <episode-id>',
+      'station automation answer-step <run-id> <wait-id> <choice-id>',
       'station automation sources',
       'station automation source-create --data=<json>|--file=<path>',
       'station automation source-enable <source-id> [--expected-fingerprint=<sha256>]',
@@ -1354,6 +1355,9 @@ const VERBS: Record<string, VerbSpec> = {
       'in observe mode. enable/source-enable/rule-update read the current',
       'configuration fingerprint unless you pin one. retry-episode gives an',
       'exhausted episode exactly one more attempt under the current rule.',
+      'answer-step records your choice at a waiting run’s question; the Task',
+      'shows the run id, the question’s wait id and the choices (Automation',
+      'steps preview). An answer naming an earlier question is refused.',
     ],
   },
   runs: {

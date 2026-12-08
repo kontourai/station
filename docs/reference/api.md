@@ -6759,7 +6759,17 @@ verified caller's own conversation:
 A proposal answers `{id, state: 'open', description}` and creates nothing.
 The `description` holds only Station's own sentences. The agent's name,
 conditions, instructions and reason stay in the proposal's `source` or
-`rule` and `rationale`, and the card shows them apart, whole.
+`rule` and `rationale`, and the card shows them apart, whole. For a rule in
+steps, Station's sentences about the steps and the wait
+(`description.opensSteps`) and about text-only execution
+(`description.authoritySteps`, shown in place of `description.authority`)
+are their own fields; `opens` and `authority` read as they do for the same
+rule without steps. With the `automation-steps` preview off, the schedule
+read and `list_automation_proposals` leave both fields out, so the
+description is the one the same rule without steps gets. The proposal's
+`rule` is the stored rule and is returned as stored, `action.steps`
+included, with the preview on or off: a client that writes the rule back
+must not lose its steps.
 It is refused with one of these codes:
 
 - 403 `automation_proposal_unattended`: the inferred calling turn (the
@@ -7001,6 +7011,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `DELETE /automations/rules/:target` | A `dispatch-task` rule. |
 | `GET /automations/episodes?limit=<1-200>` | `{episodes, actionsUnavailable?}`: unclosed episodes, newest first, without their internal key (an open one whose start failed before its Agent carries `startFailed`, and `startFailure` when the Agent cannot take the rule's approval mode); `actionsUnavailable` (`{reason, since}`) while no automation Task can start. |
 | `POST /automations/episodes/:ruleId:episodeId/retry` | One more attempt for an exhausted episode, or an open one marked `startFailed`; `{ruleId, episodeId, retry}`. |
+| `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (`automation-steps` preview); `{runId, waitId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the
 `github-automation-observations` Feature Preview (404
@@ -7011,6 +7022,37 @@ refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
 `no-intent`, `stale`, `policy-unavailable` or `task-live` (the Task a failed
 start created is still live; cancel it first). See
 [Operator surface](../design/automations.md#operator-surface).
+
+A `dispatch-task` rule's `action.steps` is accepted only while the
+`automation-steps` Feature Preview is on; off, it is refused with 400 like
+any unknown field. The `runId` an answer names is
+`automation.steps.runId` on the Task (`GET /api/tasks/:taskId`), which also
+carries the open `question` with its `waitId`, `choices` and `expiresAt`,
+and `answers`: every recorded choice (step, choice id and label, who, when),
+kept after the run settles. An answer must name the open question's
+`waitId`: choice ids repeat between questions, the wait id does not. An
+answer is refused with 404 `automation_not_found` (no such run) or
+`feature_preview_disabled`; 400 `automation_step_wait_required` (no
+`waitId`) or `unknown-choice`; or 409 `automation_step_wait_stale` (the
+`waitId` is not the open question's, for example a retry of an earlier
+answer), `not-waiting`, `taken-over`, `already-answered`, `expired` or
+`unavailable`. A refused answer changes nothing. A repeat of the recorded
+choice for the same wait, while it is still being applied, succeeds. A
+recorded `continue` does not promise the next step. The run ends instead,
+with the reason on its intent (`step_engine_unsupported`,
+`step_session_ended`, `step_mandate_damaged`, `step_budget_exhausted` or
+`step_wait_ceiling`), when the step cannot be sent to the same Session on an
+engine that may run steps, or that engine is no longer the one the run
+started on. A rule with `steps` is written only for an Agent that runs on
+Station's own engine with a model from a provider a text-only adapter
+answers from (Ollama, Amazon Bedrock); any other is refused with 400
+`automation_step_engine_unsupported` and a sentence saying what a rule in
+steps needs. A rule with `steps` that states `approvalMode` is refused with
+400 `automation_step_approval_mode_stated`, said first. A
+stepped run that was not started because too many are open reads
+`suppressed · step-wait-limit` in `GET /automations/deliveries` and
+`startFailure: step-wait-limit` on its episode. See
+[Steps](../design/automations.md#steps).
 
 ### Open File with System Handler
 

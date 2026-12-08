@@ -126,6 +126,37 @@ const dispatchActionSchema = z
   })
   .strict();
 
+/**
+ * #5869: the steps an agent may propose. Parsed loosely here; the
+ * configuration validator decides what a rule's steps may be, as it does
+ * for a person's.
+ */
+const stepSchema = z
+  .object({
+    id: z.string(),
+    instructions: z.string().min(1),
+    ask: z
+      .object({
+        question: z.string().min(1),
+        choices: z.array(
+          z
+            .object({
+              id: z.string(),
+              label: z.string().min(1),
+              next: z.enum(['continue', 'stop']),
+            })
+            .strict(),
+        ),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+/** Read only while the `automation-steps` preview is on. */
+const steppedDispatchActionSchema = dispatchActionSchema
+  .extend({ steps: z.array(stepSchema).optional() })
+  .strict();
+
 const ruleBodySchema = z
   .object({
     name,
@@ -221,6 +252,11 @@ export interface AutomationProposalPlanContext {
   projectName?(projectId: string): string | undefined;
   /** The proposing chat had read untrusted content (#3483). */
   readonly untrusted: boolean;
+  /**
+   * #5869: the `automation-steps` preview is on. Off or absent, a proposed
+   * action's `steps` is refused as any unknown field is.
+   */
+  readonly stepsEnabled?: boolean;
 }
 
 export type AutomationProposalPlan =
@@ -412,7 +448,12 @@ export async function planRuleProposal(
       'automation_proposal_exceeds_authority',
       'A proposed rule may only start a Task (dispatch-task). Isolated repair and publishing are set up by a person.',
     );
-  const action = dispatchActionSchema.safeParse(input.action);
+  // `steps` is read only while its preview is on: off, it is an unknown
+  // field of a strict object and is refused like one.
+  const stepped = context.stepsEnabled
+    ? steppedDispatchActionSchema.safeParse(input.action)
+    : undefined;
+  const action = stepped ?? dispatchActionSchema.safeParse(input.action);
   if (!action.success)
     return refuse(
       'automation_proposal_invalid',
@@ -479,6 +520,9 @@ export async function planRuleProposal(
       instructions: action.data.instructions,
       ...(action.data.approvalMode ? { approvalMode: 'ask' as const } : {}),
       budget: action.data.budget,
+      ...(stepped?.success && stepped.data.steps
+        ? { steps: stepped.data.steps }
+        : {}),
     },
     rateLimit: input.rateLimit,
   };
@@ -598,6 +642,27 @@ function describeSourceProposal(
   };
 }
 
+/**
+ * #5869: a proposal as a surface is handed it. With the `automation-steps`
+ * preview off, a proposed rule in steps is described exactly as the same
+ * rule without steps: Station's sentences about the steps, the wait and
+ * text-only execution are left out. Its stored `rule`, steps included, is
+ * returned as stored, so a client that writes the rule back does not lose
+ * them. With the preview on, and for any other proposal, nothing changes.
+ */
+export function automationProposalForSurface<T extends AutomationProposal>(
+  proposal: T,
+  stepsEnabled: boolean,
+): T {
+  if (stepsEnabled) return proposal;
+  const {
+    opensSteps: _opensSteps,
+    authoritySteps: _authoritySteps,
+    ...description
+  } = proposal.description;
+  return { ...proposal, description };
+}
+
 function describeRuleProposal(
   rule: AutomationRuleProposalInput,
   source: { repository: string; pending: boolean } | undefined,
@@ -610,12 +675,29 @@ function describeRuleProposal(
   const episode = rule.episode
     ? ` Matching runs that share ${rule.episode.keyFields.length} key field${rule.episode.keyFields.length === 1 ? '' : 's'} are one episode: at most ${rule.episode.maxAttempts} attempt${rule.episode.maxAttempts === 1 ? '' : 's'} until ${rule.episode.closeOn ? 'a run matches its close conditions' : 'a person retries it'}.`
     : '';
+  // #5869: Station's own sentence about the steps; the agent's step text is
+  // shown apart, as its instructions are. It is its own field, not part of
+  // `opens`: a card shows it only while the steps preview is on.
+  const steps = action.steps?.length
+    ? `The Task runs in ${action.steps.length} steps: after each step but the last it asks you the agent's question below and waits up to ${AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs / 86_400_000} days. Only your answer starts the next step.`
+    : undefined;
+  const limits = `Each run is limited to ${action.budget.maxTurns} turns, ${action.budget.maxTokens.toLocaleString('en-US')} tokens and ${hours(action.budget.maxWallRuntimeMs)}. It cannot merge, publish, or change automations or grants.`;
   return {
     title: 'Open a Task when a matching GitHub run arrives',
     watches: `Completed GitHub Actions runs ${from}, when every condition the agent wrote below matches.`,
     opens: `A Task in ${projectLabel(context, action.projectId)} for a matching run, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`,
+    ...(steps ? { opensSteps: steps } : {}),
     wakes: `Agent ${action.agentId} in ${projectLabel(context, action.projectId)}, with the agent's instructions below.`,
-    authority: `Asks before acting (approval mode ask) and never has full access. Each run is limited to ${action.budget.maxTurns} turns, ${action.budget.maxTokens.toLocaleString('en-US')} tokens and ${hours(action.budget.maxWallRuntimeMs)}. It cannot merge, publish, or change automations or grants.`,
+    // #5869: a rule in steps states no approval mode and its Agent has
+    // nothing to act with. That sentence is its own field, shown in place
+    // of `authority` only while the steps preview is on; `authority` is
+    // what the same rule without steps says.
+    authority: `Asks before acting (approval mode ask) and never has full access. ${limits}`,
+    ...(steps
+      ? {
+          authoritySteps: `Answers in text and cannot use tools: it has no approval mode and never has full access. ${limits}`,
+        }
+      : {}),
     startsAs:
       'Created observing: it records what it would have done for each matching run but never starts a Task.',
     ifEnabled:
