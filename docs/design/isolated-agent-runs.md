@@ -220,6 +220,18 @@ crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
 holds another repository; a preserve policy leaves it untouched.
 
+**A conversation's own worktree.** A conversation that starts in a Project
+whose mode is worktree is provisioned with the preserve policy. This covers
+every conversation that can be opened again: a person's chat, a scheduled
+chat, and one an agent or a channel started. A Session exit is not a decision
+about the work in it: the worktree, its branch and any change that was not
+committed stay, and the conversation's next message runs in the same folder.
+Station never removes it by itself. The one removal is a person's `discarded`
+settlement, which today is an API call with no control in the app; deleting
+the conversation leaves the worktree and branch in place. An ephemeral start
+(a webhook delivery) is hidden and never continued, so it keeps the cleanup
+policy. A delegation and a Task state their own policy where they provision.
+
 **Scope and limits.** Task-owned worktrees ([#4507](task-dispatcher.md#workspace-isolation))
 are shared by a Task's Sessions and are refused here (`task-owned-worktree`).
 Station does not apply output onto a base that has moved, and records

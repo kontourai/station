@@ -329,3 +329,4 @@ prove that its routes or providers have been loaded.
 - Use [plugins.md](./plugins.md) for the full manifest reference.
 - Use [examples/demo-layout](../../examples/demo-layout/README.md) for a starter workspace example.
 - Use [examples/enterprise-layout](../../examples/enterprise-layout/README.md) when you need a larger multi-panel plugin to copy from.
+- Use [kontourai/drops](https://github.com/kontourai/drops) for a plugin whose Agent and pane share its own MCP server, with scheduled steps and tests for each part. See [Calling your plugin's own MCP server](plugins.md#calling-your-plugins-own-mcp-server).

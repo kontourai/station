@@ -2268,6 +2268,12 @@ PUT /agents/:slug
 Updates use the same HTTP `202` `configurationActivation` receipt described
 under Create Agent when persistence completes before runtime activation.
 
+On a plugin-owned Agent, a changed engine selection, `model`, approval default
+or tool grant is recorded outside the plugin's Agent directory, and the
+response and later reads show it; a plugin update keeps it. Other fields are
+the plugin's and an update replaces them; see
+[Agent configuration](../guides/agent-configuration.md#mcp-tool-configuration).
+
 
 ---
 

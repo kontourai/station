@@ -1,0 +1,37 @@
+{
+  "revision": "39cb5e2d11f4e288b623d4cf476acd6d627b999b",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Verified the Shared package still publishes explicit TypeScript leaves, keeps the compatibility root and refers stable domain contracts to Contracts. The sample workspace is an additive browser-safe Shared leaf.","inputs":["docs/architecture.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the native relay link codec path in Shared’s export map and the closed relay-link handoff described here. The new sample export leaves the codec entry and native handoff intact.","inputs":["docs/design/native-capabilities.md"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked that the sender codec still resolves to Shared’s native-relay-link source and that the sample export supplies no native enrollment or credential handling.","inputs":["docs/design/native-relay-enrollment.md"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Compared the published package name, engine range, included source and explicit build helper against the guide’s Node 24 and build import instructions. The sample entry uses the existing source distribution.","inputs":["docs/guides/build-your-first-plugin.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the Shared manifest and its package/engine, source distribution, dependency and build boundaries. This change adds a TypeScript export with existing contract imports and leaves the dependency graph intact.","inputs":["docs/guides/dependency-security.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared Shared’s name, export map and source packaging to the explicit visual-viewport import used in the responsive guide. The new leaf is unrelated to viewport geometry.","inputs":["docs/guides/responsive-ui.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked that the existing native-relay-link entry still resolves to the codec used by the public route and broker handoff. The sample workspace introduces no broker or relay dependency.","inputs":["docs/guides/self-hosted-broker.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked that Shared retains the same published package identity, source distribution and existing export resolutions. The new sample leaf does not participate in Station’s theme adoption.","inputs":["docs/guides/theming.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the Shared package boundary and explicit helper export map against the documented contract versus implementation ownership. The new leaf constructs fictional data and imports its domain types from Contracts.","inputs":["docs/patterns/backend.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the parsers, build and git imports keep their existing source entries and runtime boundaries. The new explicit sample leaf has browser-safe imports and leaves those recipes intact.","inputs":["docs/patterns/frontend.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified that Connect’s native-relay-link compatibility export still resolves to the published Shared codec and that adding the sample leaf changes neither path.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the native relay link publication path and domain ownership against the Shared export map. The sample module uses existing Contracts types and leaves the native codec entry intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the documented SDK route to the Shared native-relay-link codec still resolves to the same source after adding the independent sample workspace subpath.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Verified the documented subpath resolves to the canonical seed factory. Checked passed-date and current-clock behavior, linked sample records and markers, the wired first-run projection, and the entry point available to capture and demo adapters. Existing package exports and dependencies retain their prior resolutions.","inputs":["docs/reference/shared.md","packages/shared/package.json#/exports","packages/shared/src/sample-workspace/index.ts","src-ui/src/components/first-run/unpaired-sample.ts"]},
+
+    {"path":"packages/shared/README.md","note":"Verified Shared’s published source files, explicit subpaths, compatibility root and Node 24 engine declaration. The sample workspace entry is an additive source export under src.","inputs":["packages/shared/README.md","packages/shared/package.json#/exports"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the fixture’s cited native-relay-link export against Shared’s manifest. This sample leaf does not participate in the native relay fixture or its qualification evidence.","inputs":["tests/tauri-shell/native-fresh-relay-fixture.md"]}
+  ]
+}

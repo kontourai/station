@@ -1,0 +1,7 @@
+{
+  "revision": "4bde8642ae293452c2f59d3d62ec3b4229fc5373",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Cites docs/reference/api.md; the only api.md change is a plugin-owned Agent note under PUT /agents/:slug, which this document does not rely on. No prose change needed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

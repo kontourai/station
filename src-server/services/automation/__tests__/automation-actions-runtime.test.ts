@@ -6060,18 +6060,19 @@ test.each([
     await w.previews.setEnabled('automation-steps', steps);
     await w.previews.setEnabled('github-automation-actions', true);
     await w.runtime.tick();
-    await vi.waitFor(() =>
+    // A run is claimed before its engine send and reads queued after it.
+    await vi.waitFor(() => {
       expect(
         w.adapter.sends.some(
           ({ principal }) =>
             principal?.kind === 'automation-rule' &&
             principal.ruleId === plain!.ruleId,
         ),
-      ).toBe(true),
-    );
-    expect(w.ledger.readIntent(ordinary.intentId)?.state).toMatch(
-      /queued|running/,
-    );
+      ).toBe(true);
+      expect(w.ledger.readIntent(ordinary.intentId)?.state).toMatch(
+        /queued|running/,
+      );
+    });
     // With the preview off not one stepped intent started or was refused.
     if (!steps) {
       expect(new Set(steppedStates())).toEqual(new Set(['pending']));
@@ -6108,20 +6109,32 @@ test('with the steps preview off and no rule in steps: 200 older pending runs of
       { state: 'refused', reason: 'test_setup' },
       Date.now(),
     );
+  // All recorded in one millisecond, as a fast host records them: the
+  // ledger then orders them by id, not by when this test inserted them.
   const backlog: string[] = [];
-  for (let index = 0; index < 200; index += 1)
-    backlog.push(insertIntent(w, first!, `backlog-${index}`).intentId);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  try {
+    for (let index = 0; index < 200; index += 1)
+      backlog.push(insertIntent(w, first!, `backlog-${index}`).intentId);
+  } finally {
+    clock.mockRestore();
+  }
   // Newer than every one of them, by the ledger's own millisecond clock.
   await new Promise((resolve) => setTimeout(resolve, 5));
   const newer = insertIntent(w, second!, 'newer', second!.ruleId);
   // A scan in the order runs arrived would fill with the first rule's
-  // backlog and never read the second rule's run.
-  expect(
-    w.ledger
-      .listActionIntents({ actionKind: 'dispatch-task', steppedPending: false })
-      .slice(0, 2)
-      .map(({ ruleId }) => ruleId),
-  ).toEqual([first!.ruleId, second!.ruleId]);
+  // backlog and never read the second rule's run. Which backlog run is the
+  // first rule's oldest is the ledger's to say: runs recorded in the same
+  // millisecond are ordered by their id, not by when this test inserted them.
+  const [oldestOfFirst, oldestOfSecond] = w.ledger
+    .listActionIntents({ actionKind: 'dispatch-task', steppedPending: false })
+    .slice(0, 2);
+  expect([oldestOfFirst?.ruleId, oldestOfSecond?.ruleId]).toEqual([
+    first!.ruleId,
+    second!.ruleId,
+  ]);
+  expect(backlog).toContain(oldestOfFirst?.intentId);
+  expect(oldestOfSecond?.intentId).toBe(newer.intentId);
   await w.previews.setEnabled('automation-steps', false);
   await w.previews.setEnabled('github-automation-actions', true);
   await w.runtime.tick();
@@ -6130,13 +6143,20 @@ test('with the steps preview off and no rule in steps: 200 older pending runs of
       ({ principal }) =>
         principal?.kind === 'automation-rule' && principal.ruleId === ruleId,
     );
+  // A run is claimed before its engine send and reads queued after it, so
+  // the states are waited for with the sends.
   await vi.waitFor(() => {
     expect(startedFor(second!.ruleId)).toBe(true);
     expect(startedFor(first!.ruleId)).toBe(true);
+    expect(w.ledger.readIntent(newer.intentId)?.state).toMatch(
+      /queued|running/,
+    );
+    // The first rule's oldest run took the other slot.
+    expect(w.ledger.readIntent(oldestOfFirst!.intentId)?.state).toMatch(
+      /queued|running/,
+    );
   });
-  expect(w.ledger.readIntent(newer.intentId)?.state).toMatch(/queued|running/);
-  // The first rule's oldest run took the other slot; the rest still wait.
-  expect(w.ledger.readIntent(backlog[0]!)?.state).toMatch(/queued|running/);
+  // The rest still wait.
   expect(
     backlog.filter(
       (intentId) => w.ledger.readIntent(intentId)?.state === 'pending',

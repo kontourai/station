@@ -315,8 +315,10 @@ SHA, or a manual dispatch) as an advisory, non-required check; run
 `npx -y github:kontourai/corpus#<sha> check` locally for faster
 feedback.
 
-The learning atlas and Station Docs MCP share the concept catalog and module
-map. The [shipped manual](../reference/station-docs.md) owns the MCP's introductory
+The learning atlas and Station Docs MCP share the concept catalog and the
+[subsystem module maps](../architecture/module-map.md). Add each subsystem map
+to that index. Place module descriptions under level-two headings and assign
+those headings in the learning atlas catalog. The [shipped manual](../reference/station-docs.md) owns the MCP's introductory
 and authoring topics. Run `npm run docs:mcp:generate` when those inputs change;
 do not hand-edit `src-server/tools/station-docs-content.ts`. It is one Corpus
 docs bundle, validated with Corpus's bundle shape check, which list, get, and

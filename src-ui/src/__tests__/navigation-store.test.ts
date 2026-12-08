@@ -346,6 +346,7 @@ describe('navigationStore dialog history isolation', () => {
       {
         __stationDialogBeneath: 'new-chat#1',
         __stationDialogFragment: 'new-chat#1',
+        __stationDialogClosed: true,
         keep: 'this',
       },
       '',
@@ -357,6 +358,7 @@ describe('navigationStore dialog history isolation', () => {
     expect(window.location.pathname).toBe('/customize/providers');
     expect(window.history.state.__stationDialogBeneath).toBeUndefined();
     expect(window.history.state.__stationDialogFragment).toBeUndefined();
+    expect(window.history.state.__stationDialogClosed).toBeUndefined();
     expect(window.history.state.keep).toBe('this');
   });
 

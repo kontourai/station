@@ -1,0 +1,21 @@
+{
+  "revision": "9535ba068b78d96e612cff9e4613e0ad64182808",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the revised showcase against the Task Room and the coordinator contract. The Task table names recorded gate and review evidence, and the contributor paragraph identifies commit and workspace-digest receipt reuse as Station repository verification.","inputs":["README.md","src-ui/src/views/task-workspace/TaskRoomVerification.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Task review instructions against the retained Flow projection and Task review history. The drawer shows separate gate and selected-evidence standing, a recorded exception when supplied, and exact commit and reviewer evidence. The settings guide describes the Task's own records and preview controls.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx","src-ui/src/views/task-workspace/TaskRoomVerification.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified the edited settings guide still uses the existing Task review toggle and describes the Flow console switch. The preview wiring and bounded-agent tools configuration remain as documented.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the edited settings guide still uses the existing Task review toggle and describes the Flow console switch. The preview wiring and bounded-agent tools configuration remain as documented.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that the shared requirements wording and the missing-review-details label preserve distinctions between checkout freshness, application context and recorded reviewer outcomes. Existing review admission, retry and recovery paths remain in the Code review panel.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that the shared requirements wording and the missing-review-details label preserve distinctions between checkout freshness, application context and recorded reviewer outcomes. Existing review admission, retry and recovery paths remain in the Code review panel.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the expanded Task fixture. It now distinguishes current evaluation identity from stale and revoked selected evidence. The Task room request and navigation checks cited by the guides remain in place.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the expanded Task fixture. It now distinguishes current evaluation identity from stale and revoked selected evidence. The Task room request and navigation checks cited by the guides remain in place.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}
