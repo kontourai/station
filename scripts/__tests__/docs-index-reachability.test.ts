@@ -29,7 +29,6 @@ import {
 } from '../lib/documentation-freshness.mjs';
 import {
   documentSections,
-  extractModules,
   validateCatalog,
 } from '../lib/documentation-model.mjs';
 import {
@@ -37,6 +36,7 @@ import {
   evaluateDocumentationReview,
 } from '../lib/documentation-review.mjs';
 import { publishImmutableSnapshot } from '../lib/immutable-snapshot.mjs';
+import { MODULE_MAP_INDEX, readModuleMap } from '../lib/module-map.mjs';
 import { readReviewState } from '../lib/review-ledger-store.mjs';
 import {
   forbidAmbientFreshnessMode,
@@ -544,7 +544,9 @@ describe('learning atlas', () => {
   it('refuses leaf and ancestor symlinks before publishing captured Markdown, source, or reader assets', async () => {
     const directory = makeTempDir('station-reader-confinement-');
     const root = join(directory, 'repo');
-    await fs.mkdir(join(root, 'docs/architecture'), { recursive: true });
+    await fs.mkdir(join(root, 'docs/architecture/modules'), {
+      recursive: true,
+    });
     await fs.mkdir(join(root, 'docs/learn'), { recursive: true });
     await fs.mkdir(join(root, 'evidence'), { recursive: true });
     await fs.mkdir(join(directory, 'outside'), { recursive: true });
@@ -564,8 +566,12 @@ describe('learning atlas', () => {
     await fs.writeFile(join(directory, 'outside/source.ts'), outside);
     await fs.writeFile(join(directory, 'outside/index.html'), outside);
     await fs.writeFile(
-      join(root, 'docs/architecture/module-map.md'),
-      '## Fixture module\n',
+      join(root, MODULE_MAP_INDEX),
+      '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+    );
+    await fs.writeFile(
+      join(root, 'docs/architecture/modules/fixture.md'),
+      '# Fixture\n\n## Fixture module\n',
     );
     await fs.writeFile(
       join(root, 'docs/learn/atlas.json'),
@@ -687,7 +693,9 @@ describe('learning atlas', () => {
   it('fails the real generator on a removed local heading and passes after restoring its committed bytes', async () => {
     const root = makeTempDir('station-anchor-generator-');
     await fs.mkdir(join(root, 'docs/learn'), { recursive: true });
-    await fs.mkdir(join(root, 'docs/architecture'), { recursive: true });
+    await fs.mkdir(join(root, 'docs/architecture/modules'), {
+      recursive: true,
+    });
     const target = '# **Target** `API`\n\n<a id="stable"></a>\n';
     await fs.writeFile(join(root, 'target.md'), target);
     await fs.writeFile(
@@ -705,8 +713,12 @@ describe('learning atlas', () => {
       ].join('\n\n'),
     );
     await fs.writeFile(
-      join(root, 'docs/architecture/module-map.md'),
-      '## Fixture module\n',
+      join(root, MODULE_MAP_INDEX),
+      '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+    );
+    await fs.writeFile(
+      join(root, 'docs/architecture/modules/fixture.md'),
+      '# Fixture\n\n## Fixture module\n',
     );
     writeReviewLedger(root, []);
     await fs.writeFile(
@@ -968,7 +980,11 @@ describe('learning atlas', () => {
     const topics = compileStationDocs(
       '## Start\n\nAn automation runs work on its own.',
       catalog,
-      '## StartBoundary\n\nAccepts or refuses a start.',
+      readModuleMap((file) =>
+        file === MODULE_MAP_INDEX
+          ? '# Module map\n\n- [Fixture](modules/fixture.md)\n'
+          : '## StartBoundary\n\nAccepts or refuses a start.',
+      ).modules,
       atlas,
     );
     // The fields generate-station-docs.mjs reads from the real corpus.json.
@@ -1064,7 +1080,11 @@ describe('learning atlas', () => {
         },
       ],
     };
-    const modules = '## StartBoundary\n\nAccepts or refuses a start.';
+    const { modules } = readModuleMap((file) =>
+      file === MODULE_MAP_INDEX
+        ? '# Module map\n\n- [Fixture](modules/fixture.md)\n'
+        : '## StartBoundary\n\nAccepts or refuses a start.',
+    );
     expect(() =>
       compileStationDocs('# Manual', catalog, modules, atlas),
     ).toThrow('Missing shipped-documentation section');
@@ -1091,9 +1111,7 @@ describe('learning atlas', () => {
   });
   it('assigns every actual module exactly once and keeps its reading documents tracked', () => {
     const catalog = JSON.parse(readFileSync('docs/learn/atlas.json', 'utf8'));
-    const modules = extractModules(
-      readFileSync('docs/architecture/module-map.md', 'utf8'),
-    );
+    const { modules } = readModuleMap((path) => readFileSync(path, 'utf8'));
     const files = new Set(tracked(['*.md', '*.mdx', '*.markdown']));
     expect(() => validateCatalog(catalog, modules, files)).not.toThrow();
     expect(() =>

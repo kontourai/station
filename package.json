@@ -99,6 +99,8 @@
     "ui-css-slop:ratchet": "node scripts/ui-css-slop.mjs",
     "random-uuid:guard": "node scripts/random-uuid-guard.mjs",
     "test-temp-dir:ratchet": "node scripts/test-temp-dir-ratchet.mjs",
+    "architecture:ratchet": "node scripts/architecture-ratchet.mjs",
+    "providers:protocol:check": "node scripts/check-provider-protocol-schemas.mjs",
     "windows-hide:ratchet": "node scripts/windows-hide-ratchet.mjs",
     "dialog-surface-class:guard": "node scripts/dialog-surface-class-guard.mjs",
     "knowledge-kit-import:gate": "node scripts/knowledge-kit-import-gate.mjs",

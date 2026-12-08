@@ -104,7 +104,11 @@ function fixture() {
   write('docs/reference/station-docs.md', '# Manual\n\n## Start\nRead this.\n');
   write(
     'docs/architecture/module-map.md',
-    '# Modules\n\n## Owner\nOwns the behavior.\n',
+    '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+  );
+  write(
+    'docs/architecture/modules/fixture.md',
+    '# Fixture\n\n## Owner\nOwns the behavior.\n',
   );
   write(
     'docs/learn/mcp-topics.json',

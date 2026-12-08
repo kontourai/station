@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,11 +8,11 @@ import { biomeCommand } from './lib/biome-cli.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import {
   documentSections,
-  extractModules,
   headingId,
   validateCatalog,
 } from './lib/documentation-model.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { readModuleMap } from './lib/module-map.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = 'src-server/tools/station-docs-content.ts';
@@ -19,13 +20,11 @@ const FORMAT_TIMEOUT_MS = 15_000;
 
 /**
  * The sources compileStationDocs reads, in its argument order. Callers that
- * need only the topics (documentation-impact.mjs maps changed sources to topic
- * ids) read these and nothing else.
+ * need only the topics also read the paths resolved by the module map loader.
  */
 export const STATION_DOCS_TOPIC_INPUT_PATHS = Object.freeze([
   'docs/reference/station-docs.md',
   'docs/learn/mcp-topics.json',
-  'docs/architecture/module-map.md',
   'docs/learn/atlas.json',
 ]);
 
@@ -37,7 +36,7 @@ export const STATION_DOCS_INPUT_PATHS = Object.freeze([
   'corpus.json',
 ]);
 
-export function compileStationDocs(manual, catalog, moduleSource, atlas) {
+export function compileStationDocs(manual, catalog, modules, atlas) {
   if (
     catalog?.version !== 1 ||
     !Array.isArray(catalog.topics) ||
@@ -67,7 +66,6 @@ export function compileStationDocs(manual, catalog, moduleSource, atlas) {
     throw new Error(
       `Uncatalogued shipped sections: ${[...bodies.keys()].join(', ')}`,
     );
-  const modules = extractModules(moduleSource);
   validateCatalog(
     atlas,
     modules,
@@ -98,7 +96,7 @@ export function compileStationDocs(manual, catalog, moduleSource, atlas) {
         body: `Shipped architecture reference. Source and test links describe evidence to inspect; they do not establish live state or that those tests have been executed for this installation.\n\n${module.text.trim()}`,
         tags: ['architecture', group.id, title],
         parentId,
-        sourcePath: 'docs/architecture/module-map.md',
+        sourcePath: module.path,
         sourceAnchor: module.id,
       });
     }
@@ -128,7 +126,10 @@ export function compileStationDocs(manual, catalog, moduleSource, atlas) {
 
 async function readInputs() {
   const read = (file) => readFile(path.join(root, file), 'utf8');
-  const [[manual, catalog, modules, atlas], manifest] = await Promise.all([
+  const { modules } = readModuleMap((file) =>
+    readFileSync(path.join(root, file), 'utf8'),
+  );
+  const [[manual, catalog, atlas], manifest] = await Promise.all([
     Promise.all(STATION_DOCS_TOPIC_INPUT_PATHS.map(read)),
     read('corpus.json'),
   ]);

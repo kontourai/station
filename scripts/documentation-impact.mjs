@@ -14,6 +14,7 @@ import {
   isLearningSourcePath,
 } from './lib/learning-source-reader.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { isModuleMapPath, readModuleMap } from './lib/module-map.mjs';
 import { bindingFile, isBindingPath } from './lib/review-binding.mjs';
 import {
   LEGACY_REVIEW_LEDGER,
@@ -121,8 +122,8 @@ export function documentationImpact({ changedPaths, ledgers, topics }) {
   const mcpTopics = topics
     .filter((topic) => affected.has(topic.sourcePath))
     .map(({ id, sourcePath }) => ({ id, sourcePath }));
-  const regenerateMcp = STATION_DOCS_INPUT_PATHS.some((path) =>
-    affected.has(path),
+  const regenerateMcp = [...affected].some(
+    (path) => STATION_DOCS_INPUT_PATHS.includes(path) || isModuleMapPath(path),
   );
   return {
     version: 1,
@@ -229,8 +230,8 @@ function readImpactFromLedgers(root, changedPaths, ledgers) {
   const read = (path) => readFileSync(resolve(root, path), 'utf8');
   // Only the topic sources: impact maps changed files to topic ids and never
   // needs the bundle, so it does not read corpus.json.
-  const [manual, catalog, modules, atlas] =
-    STATION_DOCS_TOPIC_INPUT_PATHS.map(read);
+  const [manual, catalog, atlas] = STATION_DOCS_TOPIC_INPUT_PATHS.map(read);
+  const { modules } = readModuleMap(read);
   const topics = compileStationDocs(
     manual,
     JSON.parse(catalog),
