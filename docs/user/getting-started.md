@@ -1073,7 +1073,8 @@ With **Open and Settled inbox** enabled in Feature previews, unfinished
 conversations stay **Open** after an Agent finishes a turn. Choose **Mark
 done** when the conversation's work is done, or **Reopen** to bring it back. Closed
 Tasks follow their existing close-on-merge setting; standalone linked PRs do
-not settle a conversation automatically. Sending a message reopens a settled
+not settle a conversation automatically, unless the
+[Settle when merged](settings.md#settle-when-merged) preview is on. Sending a message reopens a settled
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and

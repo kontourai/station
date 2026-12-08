@@ -204,6 +204,25 @@ admission and returns 404 for an unreadable Session. A host without `hidden` in
 its GET cannot hide Sessions. Deleting a conversation removes every person's
 settled and hidden record for it.
 
+With the `settle-when-done` Feature Preview and `conversation-resolution`
+both on, on a self-hosted Station, the GET also returns
+`autoSettled:{[conversationId]:timestamp}`: when the Station settled each
+conversation because its pull requests merged. That settlement stands while
+the value equals the conversation's `settled` time. The Station settles a
+conversation recorded as its operator's when its pull request poller sees a
+pull request change to merged (stored as not merged, then stored as merged)
+whose claim that conversation holds, if every pull request linked to the
+conversation is then recorded merged and the conversation is quiet. A pull
+request first read when it was already merged settles nothing. The preview is
+read once, in the poll that first stores the merge, after that poll's
+feedback is delivered: off at that read, the merge is never acted on later.
+It makes no forge request of its own. Reopening is the ordinary
+`PUT /api/conversations/:id/work-state`; that write, and a settle made with
+it, also removes the conversation's entry from `autoSettled`, so a
+conversation a person settles is never listed there. With the preview off the field is
+absent and every route here answers as described above. A hosted Station does
+not offer the preview.
+
 State is personal and durable across devices. Settlement changes neither
 provider execution nor history, and is separate from dismissal and deletion.
 The host clears it whether or not the preview is on: a person's own message

@@ -7611,6 +7611,10 @@ a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.
+`ConversationWorkState.autoSettled` is, per chat, when the host settled it
+because its pull requests merged (the `settle-when-done` preview); that
+settlement stands while the value equals the chat's `settled` time. It is
+absent with the preview off.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
 existing Session digest under `session-cli-reads`; it returns `null` when that
