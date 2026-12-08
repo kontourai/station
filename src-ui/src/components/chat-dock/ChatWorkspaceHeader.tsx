@@ -32,8 +32,8 @@ import {
   TargetGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
-import type { ChatWorkspaceAction } from './chatHeaderActions';
 import { useChildChatTrail } from './ChildChatNavigationContext';
+import type { ChatWorkspaceAction } from './chatHeaderActions';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {

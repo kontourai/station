@@ -680,6 +680,58 @@ test("the chat workspace header names an open subagent as its parent chat's chil
   expect(
     within(trail).getByRole('button', { name: 'Parent chat' }),
   ).toBeTruthy();
+  const styles = [
+    'src-ui/src/index.css',
+    ...[
+      ...createUiModuleGraph().closure(
+        [
+          'src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx',
+          'src-ui/src/components/chat-dock/ChildChatNavigation.tsx',
+        ],
+        { followDynamic: false },
+      ),
+    ].filter((path) => path.endsWith('.css')),
+  ]
+    .map((path) => resolveCssImports(resolve(path)))
+    .join('\n');
+  assertNoImportsSurvive(styles);
+  const output = resolve('test-results/chat-workspace-child-header');
+  mkdirSync(output, { recursive: true });
+  const markup = header().outerHTML;
+  const browser = await chromium.launch();
+  try {
+    for (const width of [1440, 720]) {
+      for (const theme of ['dark', 'light']) {
+        const page = await browser.newPage({
+          viewport: { width, height: 120 },
+        });
+        await page.setContent(
+          `<!doctype html><html data-theme="${theme}"><head><style>${styles}</style></head><body style="margin:0"><div style="display:flex">${markup}</div></body></html>`,
+        );
+        const geometry = await page.evaluate(() => {
+          const bar = document.querySelector('.chat-workspace-header');
+          const current = document.querySelector(
+            '.child-chat-trail [aria-current="page"]',
+          );
+          return {
+            width: document.documentElement.scrollWidth,
+            bar: bar?.getBoundingClientRect().height ?? 0,
+            current: current?.getBoundingClientRect().width ?? 0,
+          };
+        });
+        expect(geometry.width).toBeLessThanOrEqual(width);
+        // One row: the trail sits at the bar's own hit size.
+        expect(geometry.bar).toBeLessThanOrEqual(48);
+        expect(geometry.current).toBeGreaterThan(40);
+        await page.screenshot({
+          path: `${output}/header-${width}-${theme}.png`,
+        });
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
   // The parent's title switcher, status and changes describe the chat underneath.
   expect(
     within(header()).queryByRole('button', { name: /^Switch chat/ }),
