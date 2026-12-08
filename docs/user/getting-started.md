@@ -818,6 +818,59 @@ of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
 
+### Open a side chat
+
+With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
+can ask about the work in a chat without adding to that chat. Choose **Open a
+side chat** in the composer's **+** menu. Station opens an empty side chat with
+the same Agent, in the same Project (a side chat never goes to another
+Project), and you ask your question there. There is no slash
+command for it yet: typing `/side` is handled exactly as it is with the preview
+off.
+
+A side chat is a fork of the chat at its last finished reply, made the way
+**Fork from here** makes one, so it knows what that chat said up to then. It is
+saved as an ordinary fork is, with an ordinary fork's title (**Fork of …**). It
+does not see a reply still being written, and it needs one finished reply to
+start from. When the chat's messages are on screen and none is finished, the
+menu row is disabled and says **No finished reply yet**. For a chat whose
+messages the dock has not loaded (an older one reopened) the row may be offered,
+and Station decides: it forks at the latest finished reply, and says so when
+there is none. Your first message there re-reads the chat's text, which costs about as
+much as that chat's history; a very long chat is read in part, so a side chat
+can miss its oldest messages. Opening the side chat appends nothing to the chat
+you asked from, and does not touch its messages, title, times or archive state.
+Station writes no fact about it to that chat either, so deleting an unsent side
+chat leaves nothing of it there. A side chat is not offered inside a side chat,
+which cannot have one of its own, and not in a chat until Station has said
+whether it is one. A chat has at most 50 side chats.
+
+The side chat takes the chat's place on screen. **Back to …** in its header
+returns to the chat it was asked from (on a phone, **Back to parent chat** in
+the chat's **⋯** sheet). It is there when you reopen an older side chat from a
+link too, whether or not its chat is in the lists you have loaded.
+
+In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
+row, as an ordinary fork is, in the lane its own work puts it in. Only History
+nests it: there it is listed under **Side chats** on its chat's row and left out
+of the top level. A side chat in another Project than the one History is
+scoped to has no entry, as its row would not be listed. Closing a side chat
+closes its tab, exactly as closing any fork's tab does, and it stays listed with
+its chat. A side chat with nothing sent in it stays listed until you delete it,
+like any unsent fork, and Home does not list it until something is sent in it.
+To delete a side chat with nothing sent in it, choose the **×** beside its
+entry under **Side chats** in History. It asks the same question and deletes the
+same way as the **×** on any History row; the chat it was asked from is not
+changed, and its entry leaves the list. **Clear all** in History deletes such a
+side chat with the rest, as it would with the preview off. Once something has
+been sent in a side chat it has run, and no chat that has run can be deleted, so
+its entry has no **×**, as the row of a fork that has run has none. What someone
+who reads a side chat can see of its chat is what a reader of any fork can see of
+its source. Turning the preview off keeps a side chat's **Fork of …** title but
+lists it as an ordinary chat: Station's lists show no line saying which chat it
+came from, and its chat does not list it. Turning the preview on brings both
+back; none is deleted.
+
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind
 conversation to here**. After you confirm, the agent no longer sees that message

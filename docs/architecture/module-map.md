@@ -2447,6 +2447,42 @@ and cuts it at the branch-point turn. Its size is read from SQL first (event cou
 stored bytes, out-of-line content included), after authorization, and a history
 past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
 2 MB bound and only their text past it.
+A fork request may mark the fork as a side chat of its source
+(`relation: 'side-chat'`, behind the `side-chats` Feature Preview, on a
+person's own request, into the source's own Project): the saved context and the
+fork provenance carry the marker, and nothing is appended to the source's
+stream. A request naming another Project is refused 409
+(`sideChatOtherProject`) after the source has been read and authorized.
+The marker is a `relation` column of the saved context row (migration 031, which
+adds `relation` and `branch_point_turn_id`), written in the reservation's own
+statement. `readConversationForkProvenanceBatch`
+reads a side chat from that row (indexed by source), so the source's `forkedTo`
+list does not depend on any event of the source, and survives its archive. A
+source lists at most 50 side chats, counted from the column inside the
+reservation, so no snapshot can free a place. Rows saved by earlier development
+builds, before the column, read as ordinary forks and are not migrated (nothing
+has shipped). The conversation list rows and the
+conversation point read return the marker beside fork provenance only while the
+preview is on (`gateSideChatMarker`); `read_conversation` and every other read
+never carry it. With the preview off the gate asks the store not to look at side
+chats (`includeSideChats: false`), so those two reads run `main`'s statements
+and a side chat has no fork facts in them. The read-marker version source asks
+for no side chats whatever the preview says (a version uses no fork fact), as do
+the legacy fork lookup and the legacy replay-seed check; the nested-side-chat
+refusal asks for them, and `read_conversation` (the reference read) takes the
+store's default, which includes them, so it names a side chat's parent and branch
+turn with the preview on or off, without the marker or `sourceSessionId`. The
+saved title is an ordinary fork's
+(`Fork of …`). A source's
+ordinary facts are listed in stream order whether or not it has side chats; the
+side chats follow, in creation order, and a deleted unsent side chat leaves no
+fact. A side chat's list fact is made of its row's own columns (`relation`, and
+`branch_point_turn_id`, written in the same reservation): no inventory read
+loads a fork's snapshot, and a damaged snapshot cannot change what is listed,
+counted or marked or break a read of another conversation. The fact does not
+carry the answering Session. Reading the damaged fork itself is
+`main`'s behaviour for any fork, marker or not: the point read answers as it
+always did for a fork whose saved context is unavailable.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion

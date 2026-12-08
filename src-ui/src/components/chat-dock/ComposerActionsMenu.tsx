@@ -6,6 +6,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { type SideChatMenuAction, SideChatMenuRow } from './SideChatMenuRow';
 
 export interface ComposerActionsMenuProps {
   /**
@@ -41,6 +42,11 @@ export interface ComposerActionsMenuProps {
   onOpenContextReset?: () => void;
   contextBoundaryStatus?: string;
   onOpenConversationReference?: () => void;
+  /**
+   * Side chats preview: this chat's side chat action, as one row (see
+   * `SideChatMenuRow`). Absent while the preview is off.
+   */
+  sideChat?: SideChatMenuAction;
 }
 
 /**
@@ -72,6 +78,7 @@ export function ComposerActionsMenu({
   onOpenContextReset,
   contextBoundaryStatus,
   onOpenConversationReference,
+  sideChat,
   commandLauncherShortcut: registeredShortcut,
 }: ComposerActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -182,6 +189,10 @@ export function ComposerActionsMenu({
     );
 
   const conversationRows: ReactNode[] = [];
+  if (sideChat)
+    conversationRows.push(
+      <SideChatMenuRow key="side-chat" action={sideChat} run={run} />,
+    );
   if (onOpenHandoff)
     conversationRows.push(
       <button

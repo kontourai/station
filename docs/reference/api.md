@@ -3130,7 +3130,43 @@ for a JSON body within the size limit carries a `code` from
 (`@kontourai/station-contracts/orchestration`), a Station Control scope code,
 `conversation_lineage_too_long`, or `conversation-context-unavailable` for a
 saved fork context that needs reconciling. A body that is not JSON (400) or is
-too large (413) gets the shared validation envelope without a code. A
+too large (413) gets the shared validation envelope without a code. A fork
+body may carry `relation: "side-chat"` to record the fork as a side chat of its
+source, in the source's own Project: the saved context and the fork provenance
+then carry it, and the answer repeats it. A target Project other than the
+source's is refused 409 `conversation_fork_side_chat_other_project`, after the
+source has been read as the caller. A side chat is an ordinary fork with that marker. It is recorded on
+the side chat itself: nothing is appended to the source's stream, so the
+source's events, history time and archive state stay as they were, and its
+`forkedTo` list is read from its side chats' records. The marker is accepted
+only while the `side-chats` Feature Preview is on and only on a person's own
+request: off, that request is refused 404 with `feature_preview_disabled` before
+anything is read or saved, and an agent credential that sends it is refused 403
+`conversation_fork_caller_unresolved`; a fork without the marker is unaffected
+for every caller. A source that is itself a side chat is refused 409
+`conversation_fork_side_chat_of_side_chat`, after the source has been read as the
+caller; a conversation with 50 side chats refuses the next 409
+`conversation_fork_side_chat_limit`. Fork provenance carries the marker on the
+conversation list rows and in the conversation point read, and only while the
+preview is on; `read_conversation` and every other read return an ordinary
+fork's provenance and never the marker. With the preview off those two reads do
+not look at side chats at all: a side chat has no fork facts in them and its
+source lists none, as on a Station without the feature, so it reads as a chat
+with nothing saying where it came from. `read_conversation`'s provenance still
+names a side chat's parent and branch turn with the preview on or off (never the
+marker or a `sourceSessionId`), and the read-marker versions use no fork fact.
+A side chat is saved under an ordinary
+fork's title (`Fork of …`). The point read of a side chat is the read a client
+asks what a conversation is: with the preview on it carries the marker and the
+parent's id. A side chat's fact carries `branchPointTurnId`, saved as a column of
+its row, and no `sourceSessionId`; an inventory read never loads a fork's saved
+snapshot. A damaged saved context breaks no read of another conversation and
+does not change whether a side chat is listed, counted or marked; reading the
+damaged fork itself answers 409 as it does for any damaged fork, marker or not.
+It never wrote a fact to its source, so deleting an unsent one leaves none there,
+while an ordinary fork's fact stays as it always did, in the same order. One `idempotencyKey` names either an ordinary fork or
+a side chat, never both
+(`conversation_fork_idempotency_conflict`). A
 successor's own record
 is never listed as a conversation of its own, and conversation message search
 reports its hits under the conversation it continues. A conversation whose

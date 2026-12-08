@@ -1,0 +1,15 @@
+{
+  "revision": "bb79a068d24c8cafc3a845403632f10399abe98d",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Read the delta since the reviews recorded at 436b97f948: the sentence on what a read says about a side chat with the preview off now says the list and point reads carry no fork facts for it, and that the reference read still names its parent and branch turn but never the marker or the source Session. Searched docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md for side chats, fork facts or the reference read: no match (its one use of 'fork' is about duplicating run-listing logic). Nothing on that page changes.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the delta since the reviews recorded at 436b97f948: the conversation list and point read sections now say a side chat's list fact does not carry the source Session, that its branch turn comes from its own row, and what each read returns with the preview off. Searched docs/design/terminal.md and docs/guides/integrating-station.md for side chats, fork provenance or those reads: no match (terminal.md's three uses of 'fork' are about POSIX process forks). Nothing on those pages changes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the delta since the reviews recorded at 436b97f948: the conversation list and point read sections now say a side chat's list fact does not carry the source Session, that its branch turn comes from its own row, and what each read returns with the preview off. Searched docs/design/terminal.md and docs/guides/integrating-station.md for side chats, fork provenance or those reads: no match (terminal.md's three uses of 'fork' are about POSIX process forks). Nothing on those pages changes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the delta since the reviews recorded at 436b97f948: the side chat helpers are shown with the package-root signatures a caller uses, and the optional fork fact fields are described as the API reference now does. Searched docs/guides/integrating-station.md and packages/sdk/AGENTS.md for side chats, fork provenance or those helpers: no match. Nothing on those pages changes.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Read the delta since the reviews recorded at 436b97f948: the side chat helpers are shown with the package-root signatures a caller uses, and the optional fork fact fields are described as the API reference now does. Searched docs/guides/integrating-station.md and packages/sdk/AGENTS.md for side chats, fork provenance or those helpers: no match. Nothing on those pages changes.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

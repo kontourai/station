@@ -604,6 +604,29 @@ is separate. Missing or unavailable provenance means unknown. Parent references
 do not grant read access. See the [Session API](session-api.md) for continuity
 and authorization limits. This export requires a published version containing it.
 
+`forkConversation(sourceAgent, sourceConversationId, targetAgent, options?)`, as
+the package root exports it (it resolves the Station itself; the React-free
+`/client` entry's version takes a leading `apiBase`), accepts
+`options.relation: 'side-chat'` to record the fork as a side chat of
+its source, and its result then carries `relation`. A host accepts the marker
+only while its `side-chats` Feature Preview is on and only on a person's own
+request, and refuses it otherwise (an older host refuses the unknown field), so
+gate on the preview before sending it. A side chat of a side chat and a 51st on
+one conversation are refused with
+`CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat` and `.sideChatLimit`, and
+a side chat into another Project than its source's with `.sideChatOtherProject`.
+`fetchConversationById(conversationId, apiBase?)` returns the conversation's
+`forkProvenance`, so a client can ask what a conversation is and which chat it
+came from. The marker comes back as `relation` on a conversation list row and in
+the conversation point read, and only while the preview is on; with it off a
+side chat has no fork facts in either read, and its source lists none.
+`read_conversation` and every other read never carry the marker (its provenance
+still names a side chat's parent with the preview off). A side chat's
+fact, in a list or a point read, carries the turn it branched from
+(`branchPointTurnId`) but not the answering Session (`sourceSessionId`); no
+reader of a side chat's fact uses it, and an inventory read never loads a fork's
+saved snapshot.
+
 `listWorkClaims(apiBase, options?)` reads the active work claims of the
 Sessions the requester may read (`GET /api/orchestration/work-claims`, a
 person's read; agents read claims through Station Control). Each entry is a
