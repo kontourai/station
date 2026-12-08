@@ -821,6 +821,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: {},
   }),
   defineSetting({
+    key: 'modelConnectionFallbacks',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Model Connection fallbacks',
+    help: 'Choose the order of fallback connections for each primary connection.',
+    description:
+      'An operator’s ordered list of Model Connections for the Provider failover preview.',
+    userFacing: false,
+  }),
+  defineSetting({
     key: 'providerAllowanceReceipts',
     scope: 'station',
     descriptor: { kind: 'composite' },

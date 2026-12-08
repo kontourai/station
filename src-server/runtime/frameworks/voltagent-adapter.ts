@@ -1606,6 +1606,8 @@ export class VoltAgentFramework {
     if (dispatchModel) return dispatchModel;
     const model = await createVoltAgentManagedModel({
       providerConnection: binding.providerConnection,
+      modelConnectionFailover:
+        config.dispatchEvidenceSource?.modelConnectionFailover,
       modelId: binding.modelId,
       spec,
       appConfig: config.appConfig,

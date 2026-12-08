@@ -2,7 +2,10 @@ import {
   type AdoptedSessionResult,
   type OrchestrationSessionSummary,
   OrchestrationSessionsContext,
+  useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client/http';
+import { readSessionWorkspaceCollisions } from '@kontourai/station-sdk/client/orchestration';
 import { resolveConversationOpen } from '@kontourai/station-sdk/conversation-open';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -20,6 +23,7 @@ import { elidedHistoryNoticeText } from '../../utils/elidedHistory';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
+import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonBlock } from '../state';
 import { AttachedSessionDetail } from './AttachedSessionDetail';
 import {
@@ -379,8 +383,81 @@ function SessionDetailContent({
         <>
           {accessNotice}
           {historyNotices}
+          {session.hasActiveTurn &&
+            session.projectSlug &&
+            authority?.isCurrent() && (
+              <WorkspaceCollisionNotice
+                apiBase={apiBase}
+                threadId={session.threadId}
+                scope={authority}
+              />
+            )}
         </>
       }
     />
+  );
+}
+
+function WorkspaceCollisionNotice({
+  apiBase,
+  threadId,
+  scope,
+}: {
+  apiBase: string;
+  threadId: string;
+  scope: ApiRequestScope;
+}) {
+  const previews = useFeaturePreviewsQuery(apiBase, undefined, scope);
+  const enabled =
+    previews.data?.some(
+      (preview) => preview.id === 'parallel-worktree' && preview.enabled,
+    ) === true;
+  const collisions = useQuery({
+    queryKey: [
+      'session-workspace-file-collisions',
+      apiBase,
+      scope.authorityKey,
+      threadId,
+    ],
+    enabled,
+    queryFn: ({ signal }) =>
+      readSessionWorkspaceCollisions(apiBase, threadId, {
+        requestScope: scope,
+        signal,
+        redirect: 'error',
+      }),
+  });
+  if (!enabled) return null;
+  if (collisions.isError)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn’t check for overlapping files"
+        action={
+          <Button size="sm" onClick={() => void collisions.refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  const overlappingPaths = [
+    ...new Set(
+      collisions.data?.workspaceFileCollisions.flatMap(({ paths }) => paths),
+    ),
+  ].sort();
+  if (!overlappingPaths.length) return null;
+  return (
+    <details>
+      <summary>
+        <StatusChip tone="caution">Overlapping file changes</StatusChip>
+      </summary>
+      <ul>
+        {overlappingPaths.map((path) => (
+          <li key={path}>
+            <code>{path}</code>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

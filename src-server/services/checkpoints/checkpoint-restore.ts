@@ -25,6 +25,7 @@ const RESTORE_PREVIEW_TTL_MS = 5 * 60_000;
 const RESTORE_PREVIEW_PATH_LIMIT = 200;
 const RESTORE_PREVIEW_LIMIT = 128;
 const RESTORE_PREVIEW_OWNER_LIMIT = 16;
+const TURN_PATCH_MAX_BYTES = 512 * 1024;
 export const RESTORE_LOCK_TIMEOUT_MS = 15 * 60_000;
 type AcquireRestoreLock = typeof acquireFileMutationLockAsync;
 
@@ -41,6 +42,7 @@ type CheckpointRestoreEvent = {
   previewId: string;
   previousTreeSha: string;
   recoveryRef: string;
+  undoTurn?: true;
 };
 
 type CheckpointRestoreReceipt = CheckpointRestoreEvent & {
@@ -54,6 +56,7 @@ export type CheckpointRestorePreview = {
   threadId: string;
   turnId: string;
   phase: TurnCheckpointPhase;
+  undoTurn?: true;
   checkpointId: string;
   repoRoot: string;
   targetTreeSha: string;
@@ -93,13 +96,17 @@ export class CheckpointRestoreService {
   async preview(input: {
     threadId: string;
     turnId: string;
-    phase: TurnCheckpointPhase;
+    phase: TurnCheckpointPhase | 'undo';
     ownerKey: string;
   }): Promise<CheckpointRestorePreview> {
     this.prunePreviews(input.ownerKey);
-    const target = await this.resolveTarget(input);
+    const phase = input.phase === 'undo' ? 'baseline' : input.phase;
+    const undoTurn = input.phase === 'undo';
+    const target = await this.resolveTarget({ ...input, phase });
     await assertRepositoryConfigRunnable(target.repoRoot);
     const currentTreeSha = await snapshotWorkingTree(target.repoRoot);
+    if (undoTurn)
+      await this.assertTurnCanBeUndone(input, target.repoRoot, currentTreeSha);
     const paths = await changedPaths(
       target.repoRoot,
       currentTreeSha,
@@ -108,6 +115,8 @@ export class CheckpointRestoreService {
     const preview: StoredPreview = {
       previewId: randomUUID(),
       ...input,
+      phase,
+      ...(undoTurn ? { undoTurn: true } : {}),
       checkpointId: target.checkpointId,
       repoRoot: target.repoRoot,
       targetTreeSha: target.treeSha,
@@ -120,6 +129,39 @@ export class CheckpointRestoreService {
     this.previews.set(preview.previewId, preview);
     const { ownerKey: _ownerKey, ...publicPreview } = preview;
     return publicPreview;
+  }
+
+  async readTurnDiff(input: {
+    threadId: string;
+    turnId: string;
+  }): Promise<string> {
+    const [baseline, settle] = await Promise.all([
+      this.resolveTarget({ ...input, phase: 'baseline' }),
+      this.resolveTarget({ ...input, phase: 'settle' }),
+    ]);
+    if (baseline.repoRoot !== settle.repoRoot)
+      throw new CheckpointRestoreError('checkpoint_identity_mismatch');
+    return inOwnRepository(baseline.repoRoot, async (repository) => {
+      const { stdout } = await execGit(
+        [
+          ...repository.repoArgs,
+          'diff',
+          '--no-ext-diff',
+          '--no-textconv',
+          '--find-renames',
+          '--end-of-options',
+          baseline.commitSha,
+          settle.commitSha,
+        ],
+        {
+          cwd: repository.top,
+          encoding: 'utf-8',
+          timeout: RESTORE_GIT_TIMEOUT_MS,
+          maxBuffer: TURN_PATCH_MAX_BYTES,
+        },
+      );
+      return stdout;
+    });
   }
 
   async restore(input: {
@@ -153,7 +195,7 @@ export class CheckpointRestoreService {
       .map((event) => structuredClone(event));
   }
 
-  workspaceForPreview(previewId: string, ownerKey: string): string {
+  restoreBinding(previewId: string, ownerKey: string) {
     const preview = this.previews.get(previewId);
     if (
       !preview ||
@@ -161,7 +203,7 @@ export class CheckpointRestoreService {
       Date.parse(preview.expiresAt) <= Date.now()
     )
       throw new CheckpointRestoreError('preview_invalid');
-    return preview.repoRoot;
+    return { repoRoot: preview.repoRoot, undoTurn: preview.undoTurn === true };
   }
 
   private async restoreExclusive(input: {
@@ -202,6 +244,8 @@ export class CheckpointRestoreService {
     const currentTree = await snapshotWorkingTree(preview.repoRoot);
     if (currentTree !== preview.currentTreeSha)
       throw new CheckpointRestoreError('workspace_changed');
+    if (preview.undoTurn)
+      await this.assertTurnCanBeUndone(preview, preview.repoRoot, currentTree);
     if (input.isAuthorized?.() === false)
       throw new CheckpointRestoreError('authorization_changed');
     const recoveryRef = `refs/station/restore-recovery/${input.previewId}`;
@@ -240,11 +284,24 @@ export class CheckpointRestoreService {
       previewId: preview.previewId,
       previousTreeSha: currentTree,
       recoveryRef,
+      ...(preview.undoTurn ? { undoTurn: true } : {}),
     };
     const document = this.audit.read();
     document.events.push(event);
     this.audit.write(document);
     return { ...event, restored: currentTree !== preview.targetTreeSha };
+  }
+
+  private async assertTurnCanBeUndone(
+    input: { threadId: string; turnId: string },
+    repoRoot: string,
+    currentTree: string,
+  ): Promise<void> {
+    const settle = await this.resolveTarget({ ...input, phase: 'settle' });
+    if (settle.repoRoot !== repoRoot)
+      throw new CheckpointRestoreError('checkpoint_identity_mismatch');
+    if (settle.treeSha !== currentTree)
+      throw new CheckpointRestoreError('workspace_changed');
   }
 
   private async resolveTarget(input: {
