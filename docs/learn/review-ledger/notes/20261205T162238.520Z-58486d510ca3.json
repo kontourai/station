@@ -1,0 +1,93 @@
+{
+  "revision": "b95232d96cfe4542bf56bb045e09acecdc236662",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Read against the glossary edit: it adds the Knowledge status page and retires the names Knowledge infrastructure and My knowledge store. This map names contexts and owners and uses neither name. Nothing here changes.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Read against the glossary edit (Knowledge is one status page; Your knowledge is the Settings name). This page uses neither retired name and does not describe the Knowledge page. Nothing here changes.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Read against the knowledge guide edit (a directory scan follows .gitignore, skips dot-folders and re-reads a changed file). The decision concerns canonical stores and a derived index; scan behavior is not part of it. Nothing here changes.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read the Knowledge provider row against the changes: KnowledgeService still gets its vector and embedding resolvers from bootstrap, and scanDirectories gained two injected reads (listDocuments, updateDocument) that call the service's own methods. The Settings card rename and the Developer tab list change no abstraction named here.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md","src-server/services/knowledge/knowledge-service.ts","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched this map for the changed files: the knowledge service, documents and scan utils, the Settings knowledge card and DeveloperView. Its entries describe module roles and owners, which are unchanged (scanDirectories still owns the scan, uploadKnowledgeDocument still owns upload). Nothing here changes.","inputs":["docs/architecture/module-map.md","src-server/services/knowledge/knowledge-documents.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx","src-ui/src/views/settings/utils.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read against the testing guide edit, which only says which Customize screens wait for the knowledge status in the Gallery guard. This context names no screen or request. Nothing here changes.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Edited: the section list now says Memory is reachable only by its own address and absent from the section list for the first release. Read the rest (route allowlist, redirects, shortcuts) against DeveloperView: the allowlist still includes memory, so the address still resolves.","inputs":["docs/design/developer-surface.md","src-ui/src/views/DeveloperView.tsx"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Read against KnowledgeSection and the Settings card: only copy changed (the pre-index sentence no longer claims a project's documents predate knowledge stores, and the card is named Your knowledge). The foundation's model of roots, stores and the index is untouched.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/project-settings/KnowledgeSection.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Cites tests/screenshots.spec.ts. The change makes the Customize badge-settle guard wait for the knowledge status only on the screens that read it. The page's motion claims (reduced-motion handling, no volatile marker) are unaffected. Nothing here changes.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Edited the one present-tense mention: Past conversations in Knowledge sits in the Your knowledge card. The S5 passage that proposes the three Knowledge names is the historical plan and is left as written; the glossary now holds the names.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Lists the personal-knowledge-store row under its catalog id, which is unchanged; only its title became Your knowledge. This triage is a dated assessment of each row's value, so the old title in the row is left as the record of what was assessed.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Added a dated amendment under the KnowledgeConnectionView deviation: the view is now one status page inside the Customize frame, so the two-fixed-cards description is history. The single-page reasoning is unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Edited: the Connections entry now defines Knowledge as one status page with nothing to add, Project knowledge and Your knowledge, the Advanced store, and lists Knowledge infrastructure and My knowledge store as retired names. The rest of the entry is unchanged and still matches the Customize items.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Cites the testing guide only for general verification routes. The testing guide edit is one sentence about which Customize screens wait for which request. Nothing here changes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the Knowledge bullet to say it is one status page with nothing to add, with its links and the Advanced store. Re-read the Customize routes table: /customize/knowledge and its redirects are unchanged. The e2e specs changed only for the removed add button and section rail.","inputs":["docs/guides/connections.md","src-ui/src/views/CustomizeSectionFrame.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Connections row still lists connections-crud and connections-sections for the same purposes. Their Knowledge steps changed (no add button, the data directory behind Advanced); the settings and mobile-layout specs changed one link name. Coverage claims are unchanged. The official runner refuses Windows, so none were run here.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/android/mobile-layout.spec.ts","tests/connect-reconnect-banner.spec.ts","tests/connections-crud.spec.ts","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites the SDK reference, whose scan-result paragraph now names updated, ignored, unreadableFolders and limited. This guide shows no scan result shape. Nothing here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Cites src-ui/src/views/settings/utils.ts for the Settings card list. Only a comment naming the card changed. Nothing here changes.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/views/settings/utils.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Edited the scan passages: a rescan reads again a file whose content changed and counts added, refreshed, unchanged, skipped and left out; Index directory follows .gitignore files at and below the scanned folder, skips dot-folders, and caps files, entries examined and depth. Checked each stated bound against knowledge-scan-utils.ts and knowledge-filesystem.ts, and the Settings names (Your knowledge) against settings-catalog.ts.","inputs":["docs/guides/knowledge.md","src-server/services/knowledge/knowledge-service.ts","src-ui/src/__tests__/KnowledgeStoreSection.test.tsx","src-ui/src/views/project-settings/KnowledgeSection.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md for host naming. The edit to connections.md is the Knowledge bullet only; nothing about hosts, devices or authority changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Cites ProjectPage.css. The change there is overflow-wrap on the scan dialog's hint. This guide does not describe the scan dialog. Nothing here changes.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Edited the badge-settle passage: the Customize list's counts come from integrations and skills, the knowledge status feeds the landing, Providers and Knowledge screens, and a screen waits only for requests it makes. Checked against armConnectionsHubBadgeSettle and the per-screen hooks in screenshots.spec.ts.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Cites the noun gate. Two retired names (Knowledge infrastructure, My knowledge store) were added to its list. This guide states the rules for retiring a word, which are unchanged, and does not list the retired words.","inputs":["docs/guides/ui-copy.md","scripts/noun-consistency-gate.mjs"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Cites ProjectPage.css, connections-crud and CustomizeSectionFrame. The Connections scene's captions already say the captures predate the Customize page. The Knowledge frames in the captures show the retired page and are historical; no caption describes the scan dialog or an add button. Nothing here changes.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/CustomizeSectionFrame.tsx","src-ui/src/views/ProjectPage.css","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Cites the SDK query-domain file where GlobalKnowledgeStatus gained three optional stats fields. The patterns here (query owners, no raw fetch) are unchanged: the status is still read through useGlobalKnowledgeStatusQuery.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"A dated campaign plan citing settings-catalog.ts. The personal-knowledge-store row title changed to Your knowledge; the plan's scope and findings are history and are left as written.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cites connections-crud and CustomizeSectionFrame. The knowledge step of that spec now opens Advanced first, and the frame no longer draws an add button for Knowledge. This reference covers the agent smoke check and neither. Nothing here changes.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/CustomizeSectionFrame.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Cites the SDK query-domain file. GlobalKnowledgeStatus.stats gained optional indexedProjectCount, lastIndexedAt and lastIndexedProjectName, and the scan result gained fields. Searched this reference for the knowledge status and scan routes: it does not describe their response bodies. Nothing here changes.","inputs":["docs/reference/api.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Edited the knowledgeStores row: the Settings path now reads Settings, Your knowledge, Past conversations in Knowledge. The setting's key, default and behavior are unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited useKnowledgeScanMutation: the result counts indexed, updated, alreadyIndexed, skipped, ignored, unreadableFolders and limited, checked against KnowledgeScanCounts. GlobalKnowledgeStatus gained three optional stats fields, which this reference does not list.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Edited the personal scope sentence to name the Your knowledge row. Deep-link ids (personal-knowledge-store) and the registry artifact were regenerated and are unchanged apart from the title.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Cites the Settings knowledge and config sections and the screenshots spec. Only a card name in comments and one guard changed. The activation, precedence and queue claims here are unaffected.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Cites KnowledgeSection. Only its pre-index sentence and the scan result text changed. Searched this page for those sentences and for Index directory: it quotes none. Nothing here changes.","inputs":["docs/user/concepts.md","src-ui/src/views/project-settings/KnowledgeSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the inspect-a-learning-source steps: Developer's Memory has no entry in its list for the first release, so the step names its address, /developer/memory. The rest of the page is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/user/settings.md","note":"Cites settings-pages.ts and settings-catalog.ts. The knowledge page and its card are now titled Your knowledge. Searched this page for the old titles: it names neither. Nothing here changes.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Cites KnowledgeStoreSection. Its card is now titled Your knowledge. Searched the README for the old title and for the Settings path: it names neither. Nothing here changes.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Cites the SDK reference, whose scan paragraph was edited. The rules here (reference routing, no app-internal imports, cache and waiting-caller observations) are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Cites the testing guide, which changed one sentence about the Gallery's badge-settle guard. The rules here (deterministic gates, resource classification, owned processes) are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Cites the testing guide, which changed one sentence about the Gallery's badge-settle guard. Nothing here changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Cites the testing guide, which changed one sentence about the Gallery's badge-settle guard. Nothing here changes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Cites the testing guide, which changed one sentence about the Gallery's badge-settle guard. The fixture and spec rules here are unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The scan dialog's hint gained overflow-wrap and its warning copy changed. This capture shows a project with a task and no scan dialog, so its pixels do not change.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Captured before the Customize page; its caption says so. The change here is the Knowledge page and its spec steps, which this Providers capture does not show.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/CustomizeSectionFrame.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Captured before the Customize page and its caption says so. The Knowledge frame it shows is the retired page, kept as history; the add button the new page drops is not in the capture.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/CustomizeSectionFrame.tsx","tests/connections-crud.spec.ts"]}
+  ]
+}

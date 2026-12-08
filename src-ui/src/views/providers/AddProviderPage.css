@@ -82,6 +82,45 @@
   gap: var(--k-space-3);
 }
 
+/* What the server speaks: three choices, each a tile the size of a touch target. */
+.add-provider__format {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* The legend is a field label (the kit's `.field__label`), like Address. */
+.add-provider__format-title {
+  padding: 0;
+  margin-block-end: var(--k-space-2);
+}
+.add-provider__format .choice-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.add-provider__format .choice-tile::before {
+  margin-block-start: var(--k-space-1);
+}
+.add-provider__format .choice-tile:has(> input:checked) {
+  border-color: var(--k-action);
+}
+.add-provider__format .choice-tile > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+.add-provider__format .choice-tile small {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 /* The primary action stays in reach: on a phone it sits above the chat dock. */
 .add-provider__actions {
   position: sticky;
@@ -98,6 +137,8 @@
   .add-provider__actions {
   bottom: 0;
 }
+/* The touch floor on a phone; the control height everywhere else. The floor
+   must never fall back to 0: it would beat the button's own `min-height`. */
 .add-provider__actions > button {
-  min-block-size: var(--touch-target-min, 0px);
+  min-block-size: var(--touch-target-min, var(--st-control-h));
 }

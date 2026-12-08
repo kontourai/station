@@ -61,6 +61,11 @@ export interface ProviderCheckAuthority {
   getModelConnectionCheck(
     id: string,
   ): { status: string; reason?: string } | null;
+  /** Refuses an edit that leaves an engine's proxy not answering its format. */
+  assertRoutedProviderEditAnswers?(
+    previous: ProviderConnectionConfig | undefined,
+    next: ProviderConnectionConfig,
+  ): Promise<void>;
 }
 
 export function createProviderRoutes(
@@ -209,6 +214,14 @@ export function createProviderRoutes(
         );
         if (isDeepStrictEqual(existing, connection)) {
           return { kind: 'unchanged', connection } as const;
+        }
+        // An engine routed through this provider keeps being answered in its
+        // format, or the edit is refused before anything is written.
+        if (options.connectionService?.assertRoutedProviderEditAnswers) {
+          await options.connectionService.assertRoutedProviderEditAnswers(
+            existing,
+            connection,
+          );
         }
         beginMutation();
         writeBegan = true;

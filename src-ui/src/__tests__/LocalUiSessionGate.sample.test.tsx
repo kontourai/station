@@ -1,9 +1,8 @@
 /** @vitest-environment jsdom */
 
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { firstRunStore } from '../components/first-run/first-run-store';
 import { LocalUiSessionGate } from '../components/LocalUiSessionGate';
 import { resetLocalUiBootstrapForTests } from '../lib/local-ui-bootstrap';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
@@ -25,12 +24,12 @@ function ProtectedDataProbe({ onMount }: { onMount: () => void }) {
 
 afterEach(() => {
   resetLocalUiBootstrapForTests();
-  firstRunStore.reset();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe('LocalUiSessionGate unpaired sample (station#2652)', () => {
-  test('opens the sample tour without mounting protected providers or pairing', async () => {
+describe('LocalUiSessionGate unpaired browser', () => {
+  test('offers pairing without a sample or protected application data', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(new Response('{}', { status: 401 }));
@@ -43,37 +42,15 @@ describe('LocalUiSessionGate unpaired sample (station#2652)', () => {
       </LocalUiSessionGate>,
     );
 
-    fireEvent.click(
-      await screen.findByRole(
-        'button',
-        { name: 'Explore a sample workspace' },
-        { timeout: 5000 },
-      ),
-    );
-
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
+    expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeTruthy();
     expect(
-      await screen.findByTestId(
-        'unpaired-sample-workspace',
-        {},
-        { timeout: 5000 },
-      ),
-    ).toBeTruthy();
+      screen.queryByRole('button', { name: 'look around a sample' }),
+    ).toBeNull();
     expect(protectedMount).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       'http://127.0.0.1:42693/api/system/identity',
     );
-
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Connect your Station' })[0],
-    );
-    expect(
-      await screen.findByRole(
-        'button',
-        { name: 'Explore a sample workspace' },
-        { timeout: 5000 },
-      ),
-    ).toBeTruthy();
-    expect(protectedMount).not.toHaveBeenCalled();
   });
 });

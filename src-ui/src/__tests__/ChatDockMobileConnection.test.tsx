@@ -73,10 +73,10 @@ describe('ChatDockMobileConnection', () => {
     const button = screen.getByTestId('chat-dock-mobile-connection');
     expect(button.dataset.connectionState).toBe('needs-credential');
     // Channel 1: a visible word. Survives a colour-blind reader.
-    expect(button.textContent).toContain('Pair');
+    expect(button.textContent).toContain('Connect');
     // Channel 2: the accessible name, which also names the action.
     expect(button.getAttribute('aria-label')).toBe(
-      'Pair this device again · Station',
+      'Connect this device again · Station',
     );
     // Channel 3: a different mark, not a recoloured dot.
     expect(button.querySelector('svg path')).not.toBeNull();
@@ -100,8 +100,8 @@ describe('ChatDockMobileConnection', () => {
 
     const button = screen.getByTestId('chat-dock-mobile-connection');
     expect(button.dataset.connectionState).toBe('needs-repair');
-    expect(button.textContent).toBe('Re-pair');
-    expect(button.textContent).not.toContain('Needs re-pairing');
+    expect(button.textContent).toBe('Changed');
+    expect(button.textContent).not.toContain('Station changed');
     expect(button.querySelector('svg path')).not.toBeNull();
     expect(button.className).toContain('chat-dock__mobile-conn--attention');
   });
@@ -262,13 +262,13 @@ describe('ChatDockMobileConnection', () => {
    * `aria-label` still uses — so today's three pairs hold only by
    * COINCIDENCE: each short word happens to be a case-insensitive
    * substring of its own long form ("Waiting" ⊂ "Awaiting approval",
-   * "Re-pair" ⊂ "Needs re-pairing", "Pair" ⊂ "Pair this device again").
+   * "Changed" ⊂ "Station changed", "Connect" ⊂ "Connect this device again").
    * Renaming a short word alone (e.g. "Waiting" → "Pending") would break
    * this silently without a test naming the contract explicitly.
    */
   it.each([
-    ['authentication-failed', 'Pair'],
-    ['identity-mismatch', 'Re-pair'],
+    ['authentication-failed', 'Connect'],
+    ['identity-mismatch', 'Changed'],
     ['awaiting-approval', 'Waiting'],
   ] as const)(
     'the visible label for reason %s is inside the accessible name (case-insensitively)',

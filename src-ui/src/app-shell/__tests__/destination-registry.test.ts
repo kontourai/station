@@ -32,6 +32,7 @@ describe('DestinationRegistry', () => {
         (destination) => destination.id,
       ),
     ).toEqual([
+      'home',
       'agents',
       'guidance-commands',
       'guidance-skills',
@@ -60,6 +61,7 @@ describe('DestinationRegistry', () => {
         (destination) => destination.id,
       ),
     ).toEqual([
+      'home',
       'agents',
       'guidance-commands',
       'guidance-skills',
@@ -82,6 +84,72 @@ describe('DestinationRegistry', () => {
       'settings-device',
       'profile',
     ]);
+  });
+
+  // navigation-22 2 and 3: Go to, listed against the registry and nothing
+  // else. The order is the design's; projects (30) and apps (40) are rows the
+  // palette adds from live data, so no destination may take their places.
+  test('Go to lists the design’s destinations in order, and no retired entry', () => {
+    const goTo = APP_DESTINATION_REGISTRY.getPalette(
+      new Set([DEVELOPER_TOOLS_FLAG]),
+    )
+      .filter((destination) => destination.palette?.goTo)
+      .sort((a, b) => a.palette!.goTo!.order - b.palette!.goTo!.order);
+
+    expect(goTo.map((destination) => destination.id)).toEqual([
+      'home',
+      'schedule',
+      'customize',
+      'agents',
+      'guidance-skills',
+      'engines',
+      'providers',
+      'tools',
+      'knowledge',
+      'station',
+      'plugins',
+      'settings',
+    ]);
+    expect(
+      goTo.map((destination) => destination.palette!.goTo!.order),
+    ).not.toEqual(expect.arrayContaining([30]));
+    expect(
+      goTo.map((destination) => destination.palette!.goTo!.order),
+    ).not.toEqual(expect.arrayContaining([40]));
+    // Retired or typed-only: none of these is a Go to row.
+    const ids = goTo.map((destination) => destination.id);
+    for (const retired of [
+      'registry',
+      'connections',
+      'computers',
+      'guidance-commands',
+      'notifications',
+      'feature-previews',
+      'developer',
+      'monitoring',
+      'appearance',
+      'profile',
+    ]) {
+      expect(ids, `${retired} is not a Go to row`).not.toContain(retired);
+    }
+    // The routes are the design's: Discover is Apps, Customize's items are
+    // its own pages, and the Station page is /station.
+    expect(
+      Object.fromEntries(
+        goTo.map((destination) => [destination.id, destination.route]),
+      ),
+    ).toMatchObject({
+      home: '/',
+      schedule: '/automations',
+      customize: '/customize',
+      engines: '/customize/engines',
+      providers: '/customize/providers',
+      tools: '/customize/tools',
+      knowledge: '/customize/knowledge',
+      station: '/station',
+      plugins: '/apps',
+      settings: '/settings',
+    });
   });
 
   // #2059 acceptance: "Every removed destination remains reachable from the

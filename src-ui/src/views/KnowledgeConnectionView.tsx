@@ -4,18 +4,29 @@ import {
   useSaveModelConnectionMutation,
   useTestVectorDbConnectionMutation,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { getPathForView } from '../app-shell/routing';
-import { CheckGlyph, CloseGlyph } from '../components/icons/Glyph';
+import { Button } from '../components/Button';
+import { DisclosureToggle } from '../components/DisclosureToggle';
+import { InlineLink } from '../components/InlineLink';
+import {
+  BrainGlyph,
+  CheckGlyph,
+  CloseGlyph,
+  FolderGlyph,
+} from '../components/icons/Glyph';
+import { PageGroup, PageGroupList } from '../components/PageGroup';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
-import { SectionNav } from '../components/SectionNav';
+import { StatusChip } from '../components/StatusChip';
 import { Empty, ErrorState, Skeleton } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
-import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { modelProviderDisplayLabel } from '../utils/modelProviderDisplay';
+import { plural } from '../utils/plural';
+import { relativeTimeAgoFromIso } from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   findModelConnectionById,
@@ -24,66 +35,52 @@ import {
 import './KnowledgeConnectionView.css';
 import './editor-layout.css';
 
-function IconDatabase() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <ellipse cx="12" cy="5" rx="9" ry="3" />
-      <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
-      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-    </svg>
-  );
+/** Where a person's own notes and memories are managed. */
+const YOUR_KNOWLEDGE_PATH =
+  '/settings?view=knowledge&highlight=personal-knowledge-store';
+
+/** Project links shown until the person asks for all of them. */
+const MAX_PROJECT_LINKS = 12;
+
+/** The addresses of one project's knowledge, where its files are chosen. */
+function projectKnowledgePath(slug: string): string {
+  return `${getPathForView({ type: 'project-edit', slug })}?section=knowledge`;
 }
 
-function IconGlobe() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <line x1="2" y1="12" x2="22" y2="12" />
-      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-    </svg>
-  );
-}
-
-export function KnowledgeConnectionView({
-  embedded = false,
-}: {
-  /**
-   * When embedded inside another route-owning view (the /developer Storage
-   * tab), skip this view's own page chrome (breadcrumb + DetailHeader) and its
-   * Escape/close binding so it does not double-render the header or hijack the
-   * host's route-level Escape fallback.
-   */
-  embedded?: boolean;
-} = {}) {
+/**
+ * Knowledge, as one status page: whether agents can search your files, the
+ * model that makes them searchable, what has been indexed and when, and where
+ * each kind of knowledge is set up. There is nothing to add here. The store
+ * the index lives in is a built-in default nobody changes, so it sits behind
+ * Advanced.
+ */
+export function KnowledgeConnectionView() {
   const { navigate } = useNavigation();
 
   const connectionsQuery = useConnectionsQuery();
   const statusQuery = useGlobalKnowledgeStatusQuery();
+  const projectsQuery = useScopedProjectsQuery();
   const connections = connectionsQuery.data ?? [];
   const status = statusQuery.data;
+  // A shared member's catalogue can hold views that carry no name to show.
+  const namedProjects = (
+    (projectsQuery.data ?? []) as ReadonlyArray<unknown>
+  ).filter(
+    (project): project is { slug: string; name: string } =>
+      typeof (project as { slug?: unknown })?.slug === 'string' &&
+      typeof (project as { name?: unknown })?.name === 'string',
+  );
+  const [allProjectsShown, setAllProjectsShown] = useState(false);
+  const projects = allProjectsShown
+    ? namedProjects
+    : namedProjects.slice(0, MAX_PROJECT_LINKS);
+  const hiddenProjectCount = namedProjects.length - projects.length;
 
-  const { vectorDb: fallbackVectorDb, embeddingProvider: fallbackEmbedding } =
-    getKnowledgeInventory(connections);
+  const {
+    vectorDb: fallbackVectorDb,
+    embeddingProvider: fallbackEmbedding,
+    blockedEmbedding,
+  } = getKnowledgeInventory(connections);
   const vectorDb =
     findModelConnectionById(connections, status?.vectorDb?.id) ??
     fallbackVectorDb;
@@ -91,6 +88,8 @@ export function KnowledgeConnectionView({
     findModelConnectionById(connections, status?.embedding?.id) ??
     fallbackEmbedding;
 
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const advancedId = useId();
   const [dataDir, setDataDir] = useState<string | null>(null);
   const editingDataDir =
     dataDir ?? ((vectorDb?.config.dataDir as string) || '');
@@ -117,315 +116,324 @@ export function KnowledgeConnectionView({
     },
   });
 
-  const stats = status?.stats;
-  /**
-   * CI-R5: the index result is the receipt, and a zero is the most important
-   * one to show — hiding the section until something had been indexed left
-   * the surrounding "knowledge is on" copy standing next to nothing a reader
-   * could check. Present whenever the server answered.
-   */
-  const hasUsage = Boolean(stats);
-  const knowledgeSections = hasUsage
-    ? (['vector-database', 'embedding-model', 'usage'] as const)
-    : (['vector-database', 'embedding-model'] as const);
-  const { activeSection, hrefForSection, navigateToSection } =
-    useSectionNavigation(knowledgeSections, 'vector-database');
   const dirty =
     dataDir !== null && dataDir !== (vectorDb?.config.dataDir as string);
   const { DiscardModal } = useUnsavedGuard(dirty);
-  useCloseShortcut(() => navigate('/customize'), !embedded);
+  useCloseShortcut(() => navigate('/customize'));
+
+  const searchOn = Boolean(status?.embedding?.enabled);
+  const stats = status?.stats;
+  const searchModel = embeddingProvider
+    ? typeof embeddingProvider.config.model === 'string' &&
+      embeddingProvider.config.model
+      ? embeddingProvider.config.model
+      : embeddingProvider.name
+    : null;
+  // Search is off because a model that could make embeddings cannot be used as
+  // saved: name it and send the person to fix it, instead of reading as if
+  // none was ever chosen.
+  const blocked = searchOn ? null : blockedEmbedding;
+  const changeSearchModelTarget = blocked ?? embeddingProvider;
+  const changeSearchModelPath = changeSearchModelTarget
+    ? getPathForView({
+        type: 'connections-model-edit',
+        id: changeSearchModelTarget.id,
+      })!
+    : getPathForView({ type: 'connections-models' })!;
+
+  const loading =
+    connectionsQuery.isLoading ||
+    statusQuery.isLoading ||
+    (!status && !statusQuery.isError);
+  const failed = connectionsQuery.isError || statusQuery.isError;
 
   return (
     <>
-      <div className="knowledge-view">
-        <p className="knowledge-view__cross-link">
-          Project knowledge is in each project's settings. Your own knowledge is
-          in Settings:{' '}
-          <button
-            type="button"
-            className="button button--link"
-            onClick={() =>
-              navigate('/settings', {
-                view: 'knowledge',
-                highlight: 'personal-knowledge-store',
-              })
-            }
-          >
-            Open Settings → My knowledge store
-          </button>
-        </p>
-
-        <SectionNav
-          aria-label="Knowledge sections"
-          items={knowledgeSections.map((id) => ({
-            key: id,
-            label:
-              id === 'vector-database'
-                ? 'Vector database'
-                : id === 'embedding-model'
-                  ? 'Embedding model'
-                  : 'Usage',
-            href: hrefForSection(id),
-          }))}
-          activeKey={activeSection}
-          onNavigate={navigateToSection}
-        />
-
-        {/* Vector Database */}
-        <PageSection
-          id="section-vector-database"
-          className="knowledge-view__section"
-          eyebrow="Knowledge storage"
-          title="Vector database"
-          description="Choose where Station stores indexed documents and semantic search data."
-        >
-          {connectionsQuery.isLoading || statusQuery.isLoading ? (
+      <div className="knowledge-status page-columns">
+        <div className="page-columns__main">
+          {loading ? (
             <Skeleton variant="block" />
-          ) : connectionsQuery.isError || statusQuery.isError ? (
+          ) : failed || !status ? (
             <ErrorState
               variant="compact"
-              title="Couldn't load vector database configuration."
+              title="Couldn't load Knowledge."
+              description="Station could not read whether search is on."
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    void connectionsQuery.refetch();
+                    void statusQuery.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
             />
-          ) : vectorDb ? (
-            <div className="knowledge-view__card">
-              <PageRow
-                className="knowledge-view__card-header"
-                label={
+          ) : (
+            <PageSection
+              className="knowledge-status__status"
+              headingAs="h2"
+              title={
+                <span className="knowledge-status__title">
+                  Agents can search your files
+                  <StatusChip tone={searchOn ? 'positive' : 'neutral'}>
+                    {searchOn ? 'On' : 'Off'}
+                  </StatusChip>
+                </span>
+              }
+              description={
+                searchOn
+                  ? 'Station turns project files and your saved notes into a search index agents can look things up in.'
+                  : blocked
+                    ? `No search model is ready, so search is off. ${blocked.name} can't be used until it's fixed.`
+                    : 'Search is off until Station has a model that can make search embeddings.'
+              }
+              actions={
+                <Button onClick={() => navigate(changeSearchModelPath)}>
+                  {searchOn
+                    ? 'Change search model'
+                    : blocked
+                      ? 'Fix search model'
+                      : 'Choose a search model'}
+                </Button>
+              }
+            >
+              <dl className="page-facts">
+                <dt>Search model</dt>
+                <dd>
+                  {blocked ? (
+                    <>
+                      {blocked.name}
+                      <span className="knowledge-status__quiet">
+                        {' · Not ready'}
+                      </span>
+                    </>
+                  ) : searchModel ? (
+                    <>
+                      {searchModel}
+                      {embeddingProvider && (
+                        <span className="knowledge-status__quiet">
+                          {' · '}
+                          {modelProviderDisplayLabel(embeddingProvider.type)}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    'None chosen'
+                  )}
+                </dd>
+                <dt>Indexed</dt>
+                <dd>
+                  {stats?.totalChunks ? (
+                    <>
+                      {`${stats.totalChunks.toLocaleString()} ${stats.totalChunks === 1 ? 'piece' : 'pieces'}`}
+                      {stats.indexedProjectCount !== undefined &&
+                        stats.indexedProjectCount > 0 && (
+                          <span className="knowledge-status__quiet">
+                            {' · from '}
+                            {plural(stats.indexedProjectCount, 'project')}
+                          </span>
+                        )}
+                    </>
+                  ) : (
+                    'Nothing yet'
+                  )}
+                </dd>
+                {stats?.lastIndexedAt && (
                   <>
-                    <span className="knowledge-view__card-icon">
-                      <IconDatabase />
-                    </span>
-                    <span className="knowledge-view__card-name">
-                      {vectorDb.name}
-                    </span>
+                    <dt>Last updated</dt>
+                    <dd>
+                      {relativeTimeAgoFromIso(stats.lastIndexedAt)}
+                      {stats.lastIndexedProjectName && (
+                        <span className="knowledge-status__quiet">
+                          {' · '}
+                          {stats.lastIndexedProjectName}
+                        </span>
+                      )}
+                    </dd>
                   </>
-                }
-                description={modelProviderDisplayLabel(vectorDb.type)}
-                status={
-                  <span
-                    className={`knowledge-view__status knowledge-view__status--${vectorDb.enabled ? 'enabled' : 'disabled'}`}
-                  >
-                    {vectorDb.enabled ? 'Enabled' : 'Disabled'}
-                  </span>
-                }
-              />
+                )}
+              </dl>
+            </PageSection>
+          )}
 
-              <div className="knowledge-view__field">
-                <label
-                  className="editor-label"
-                  htmlFor="knowledge-data-directory"
-                >
-                  Data Directory
-                </label>
-                <input
-                  id="knowledge-data-directory"
-                  className="editor-input"
-                  type="text"
-                  value={editingDataDir}
-                  onChange={(e) => setDataDir(e.target.value)}
-                />
-              </div>
-
-              <div className="knowledge-view__actions">
-                <button
-                  type="button"
-                  className="editor-btn editor-btn--primary"
-                  onClick={() => {
-                    if (!vectorDb) return;
-                    saveMutation.mutate({
-                      connection: {
-                        ...vectorDb,
-                        config: {
-                          ...vectorDb.config,
-                          dataDir: editingDataDir,
-                        },
-                      },
-                      isNew: false,
-                    });
-                  }}
-                  disabled={saveMutation.isPending || !dirty}
-                >
-                  {saveMutation.isPending ? 'Saving…' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  className="editor-btn"
-                  onClick={() => {
-                    if (!vectorDb) return;
-                    testMutation.mutate(vectorDb.id);
-                  }}
-                  disabled={testMutation.isPending}
-                >
-                  {testMutation.isPending ? 'Testing…' : 'Test connection'}
-                </button>
-                {testResult && (
-                  <span
-                    className={`knowledge-view__test-result knowledge-view__test-result--${testResult.healthy ? 'ok' : 'fail'}`}
-                  >
-                    {testResult.healthy ? (
-                      <>
-                        <CheckGlyph /> Healthy
-                      </>
-                    ) : (
-                      <>
-                        <CloseGlyph /> Connection failed
-                      </>
+          <PageGroup label="What gets searched">
+            <PageGroupList>
+              <PageRow
+                icon={<FolderGlyph />}
+                title="Project knowledge"
+                description="Files and rules each project chooses · set in each project"
+              >
+                {projects.length > 0 ? (
+                  <ul className="knowledge-status__projects">
+                    {projects.map((project) => (
+                      <li key={project.slug}>
+                        <InlineLink
+                          to={projectKnowledgePath(project.slug)}
+                          className="knowledge-status__link"
+                        >
+                          {project.name}
+                        </InlineLink>
+                      </li>
+                    ))}
+                    {hiddenProjectCount > 0 && (
+                      <li>
+                        <Button
+                          variant="ghost"
+                          tone="link"
+                          className="knowledge-status__link"
+                          onClick={() => setAllProjectsShown(true)}
+                        >
+                          {`Show all ${namedProjects.length}`}
+                        </Button>
+                      </li>
                     )}
-                  </span>
-                )}
-                {testError && (
-                  <span className="knowledge-view__test-result knowledge-view__test-result--fail">
-                    <CloseGlyph /> {testError}
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : status?.vectorDb ? (
-            /*
-             * CI-R6: this panel resolved only through `/api/connections`, and
-             * the built-in store (`lancedb-builtin`) is not a persisted
-             * connection record on a real home — so the section rendered as a
-             * blank bordered box while the server was reporting a working
-             * store. It now falls back to the same knowledge-status payload
-             * every other surface reads. Read-only on purpose: there is no
-             * connection record behind it to edit.
-             */
-            <div className="knowledge-view__card">
+                  </ul>
+                ) : null}
+              </PageRow>
               <PageRow
-                className="knowledge-view__card-header"
-                label={
-                  <>
-                    <span className="knowledge-view__card-icon">
-                      <IconDatabase />
-                    </span>
-                    <span className="knowledge-view__card-name">
-                      {status.vectorDb.name}
-                    </span>
-                  </>
-                }
-                description="Built-in vector store — Station manages it, so there is nothing to configure here."
-                status={
-                  <span
-                    className={`knowledge-view__status knowledge-view__status--${status.vectorDb.enabled ? 'enabled' : 'disabled'}`}
-                  >
-                    {status.vectorDb.enabled ? 'Enabled' : 'Disabled'}
-                  </span>
-                }
-              />
-            </div>
-          ) : (
-            <Empty
-              variant="compact"
-              label="No vector database configured"
-              description="Station needs somewhere to store indexed documents before knowledge can be recalled."
-              action={
-                <button
-                  type="button"
-                  className="knowledge-view__link"
-                  onClick={() => navigate('/settings?view=knowledge')}
-                >
-                  Add a knowledge source →
-                </button>
-              }
-            />
-          )}
-        </PageSection>
-
-        {/* Embedding Provider */}
-        <PageSection
-          id="section-embedding-model"
-          className="knowledge-view__section"
-          eyebrow="Semantic search"
-          title="Embedding model"
-          description="Select the model that turns project knowledge into searchable vectors."
-        >
-          {embeddingProvider ? (
-            <div className="knowledge-view__card">
-              <PageRow
-                className="knowledge-view__card-header"
-                label={
-                  <>
-                    <span className="knowledge-view__card-icon">
-                      <IconGlobe />
-                    </span>
-                    <span className="knowledge-view__card-name">
-                      {embeddingProvider.name}
-                    </span>
-                  </>
-                }
-                description={modelProviderDisplayLabel(embeddingProvider.type)}
+                icon={<BrainGlyph />}
+                title="Your knowledge"
+                description="Notes and memories that follow you across projects"
                 control={
-                  <button
-                    type="button"
-                    className="knowledge-view__link"
-                    onClick={() =>
-                      navigate(
-                        getPathForView({
-                          type: 'connections-model-edit',
-                          id: embeddingProvider.id,
-                        })!,
-                      )
-                    }
+                  <InlineLink
+                    to={YOUR_KNOWLEDGE_PATH}
+                    className="knowledge-status__link"
                   >
-                    Edit →
-                  </button>
+                    Open in Settings
+                  </InlineLink>
                 }
               />
-              <p className="knowledge-view__card-desc">
-                Provides embedding vectors for knowledge indexing and semantic
-                search
-              </p>
-            </div>
-          ) : (
-            <Empty
-              variant="compact"
-              label="No embedding model configured."
-              action={
-                <button
-                  type="button"
-                  className="knowledge-view__link"
-                  onClick={() =>
-                    navigate(getPathForView({ type: 'connections-models' })!)
-                  }
-                >
-                  Add one in Providers →
-                </button>
-              }
-            />
-          )}
-        </PageSection>
+            </PageGroupList>
+          </PageGroup>
 
-        {/* Stats */}
-        {hasUsage && stats && (
-          <PageSection
-            id="section-usage"
-            className="knowledge-view__section"
-            eyebrow="Index health"
-            title="Usage"
-            description="What this Station's knowledge index actually holds, counted by the server when this page loaded."
-          >
-            <div className="knowledge-view__stats">
-              <div className="knowledge-view__stat">
-                <span className="knowledge-view__stat-value">
-                  {stats.totalDocuments}
-                </span>
-                <span className="knowledge-view__stat-label">documents</span>
+          <div className="page-disclosure">
+            <DisclosureToggle
+              expanded={advancedOpen}
+              onToggle={() => setAdvancedOpen((value) => !value)}
+              controls={advancedId}
+            >
+              Advanced
+              <span className="knowledge-status__quiet">
+                {' · where the index is stored'}
+              </span>
+            </DisclosureToggle>
+            {advancedOpen && (
+              <div id={advancedId}>
+                {vectorDb ? (
+                  <div className="knowledge-view__card">
+                    <PageRow
+                      className="knowledge-view__card-header"
+                      title={vectorDb.name}
+                      description={modelProviderDisplayLabel(vectorDb.type)}
+                      status={
+                        <StatusChip
+                          tone={vectorDb.enabled ? 'positive' : 'neutral'}
+                        >
+                          {vectorDb.enabled ? 'Enabled' : 'Disabled'}
+                        </StatusChip>
+                      }
+                    />
+                    <div className="knowledge-view__field">
+                      <label
+                        className="editor-label"
+                        htmlFor="knowledge-data-directory"
+                      >
+                        Data directory
+                      </label>
+                      <input
+                        id="knowledge-data-directory"
+                        className="editor-input"
+                        type="text"
+                        value={editingDataDir}
+                        onChange={(e) => setDataDir(e.target.value)}
+                      />
+                    </div>
+                    <div className="knowledge-view__actions">
+                      <Button
+                        onClick={() =>
+                          saveMutation.mutate({
+                            connection: {
+                              ...vectorDb,
+                              config: {
+                                ...vectorDb.config,
+                                dataDir: editingDataDir,
+                              },
+                            },
+                            isNew: false,
+                          })
+                        }
+                        pending={saveMutation.isPending}
+                        disabled={!dirty}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => testMutation.mutate(vectorDb.id)}
+                        pending={testMutation.isPending}
+                      >
+                        Test connection
+                      </Button>
+                      {testResult && (
+                        <span
+                          className={`knowledge-view__test-result knowledge-view__test-result--${testResult.healthy ? 'ok' : 'fail'}`}
+                        >
+                          {testResult.healthy ? (
+                            <>
+                              <CheckGlyph /> Healthy
+                            </>
+                          ) : (
+                            <>
+                              <CloseGlyph /> Connection failed
+                            </>
+                          )}
+                        </span>
+                      )}
+                      {testError && (
+                        <span className="knowledge-view__test-result knowledge-view__test-result--fail">
+                          <CloseGlyph /> {testError}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : status?.vectorDb ? (
+                  /*
+                   * The built-in store is not a saved connection on a real
+                   * home, so this reads the status payload every other
+                   * surface reads. Read-only: no record sits behind it.
+                   */
+                  <PageRow
+                    title={status.vectorDb.name}
+                    description="Built-in vector store. Station manages it, so there is nothing to configure here."
+                    status={
+                      <StatusChip
+                        tone={status.vectorDb.enabled ? 'positive' : 'neutral'}
+                      >
+                        {status.vectorDb.enabled ? 'Enabled' : 'Disabled'}
+                      </StatusChip>
+                    }
+                  />
+                ) : (
+                  <Empty
+                    variant="compact"
+                    label="No vector database configured"
+                    description="Station needs somewhere to store the index before agents can search."
+                  />
+                )}
               </div>
-              <div className="knowledge-view__stat">
-                <span className="knowledge-view__stat-value">
-                  {stats.totalChunks.toLocaleString()}
-                </span>
-                <span className="knowledge-view__stat-label">chunks</span>
-              </div>
-              <div className="knowledge-view__stat">
-                <span className="knowledge-view__stat-value">
-                  {stats.projectCount}
-                </span>
-                <span className="knowledge-view__stat-label">projects</span>
-              </div>
-            </div>
+            )}
+          </div>
+        </div>
+        <aside className="page-columns__aside">
+          <PageSection title="If search is off" headingAs="h2">
+            <p className="knowledge-status__quiet-block">
+              Agents still work but cannot look things up. Turning it on needs a
+              model that makes embeddings, such as Ollama or OpenAI.
+            </p>
           </PageSection>
-        )}
+        </aside>
       </div>
       <DiscardModal />
     </>

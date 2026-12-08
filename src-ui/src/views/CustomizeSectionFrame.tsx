@@ -23,11 +23,14 @@ import {
 } from './connections-hub/connection-sections';
 import { OutsideClientsSection } from './connections-hub/OutsideClientsSection';
 
-/** Each item's header and add action. */
+/**
+ * Each item's header and add action. An item with nothing to add (Knowledge is
+ * a status page) has no `addLabel`, and the frame draws no add button for it.
+ */
 const SECTION_COPY: Readonly<
   Record<
     ConnectionSectionId,
-    { title: string; subtitle: string; addLabel: string }
+    { title: string; subtitle: string; addLabel?: string }
   >
 > = {
   engines: {
@@ -48,7 +51,6 @@ const SECTION_COPY: Readonly<
   knowledge: {
     title: 'Knowledge',
     subtitle: 'What agents can look up',
-    addLabel: 'Add knowledge source',
   },
 };
 
@@ -163,7 +165,6 @@ function CustomizeSectionFrameInner({
           : section.subtitle,
   });
   const add = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (sectionId === 'knowledge') return navigate('/settings?view=knowledge');
     mobileReturnFocus?.captureExternalReturnFocus(event.currentTarget);
     navigate(`${section.path}/new`);
   };
@@ -172,7 +173,7 @@ function CustomizeSectionFrameInner({
       <div className="pane-host customize-section-frame">
         {/* The same shared primary scale as every other page action on
           desktop; on a phone it floats instead of taking a row. */}
-        {!published && !creating && !detail && (
+        {!published && !creating && !detail && section.addLabel && (
           <PageCreateAction
             label={section.addLabel}
             onClick={add}

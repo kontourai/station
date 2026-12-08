@@ -652,6 +652,12 @@ test('a literal command, chat title and matched work precede a Settings keyword 
   );
   mount(undefined, undefined, {
     ...findShell,
+    ask: {
+      id: 'ask:station',
+      label: 'Ask Station about “cobalt”',
+      group: 'Ask',
+      run: vi.fn(),
+    },
     commands: [
       { id: 'action:cobalt', group: 'Commands', label: 'Cobalt', run: vi.fn() },
       {
@@ -677,6 +683,7 @@ test('a literal command, chat title and matched work precede a Settings keyword 
     task,
     message,
     settings,
+    results.getByRole('option', { name: 'Ask Station about “cobalt”' }),
   ]);
 });
 
@@ -692,7 +699,7 @@ test('a disabled global find option cannot run by click or Enter', async () => {
   mount(undefined, undefined, {
     ...findShell,
     runCommand,
-    commands: [{ ...findShell.commands[0], disabled: true }],
+    commands: [{ ...findShell.commands[0], group: 'Actions', disabled: true }],
   });
   const field = screen.getByRole('combobox', { name: 'Search' });
   fireEvent.change(field, { target: { value: '>cobalt' } });
@@ -752,16 +759,16 @@ test('older chats remain visible while the next inventory page loads in All and 
     await screen.findByRole('option', { name: /Cobalt chat 6/ }),
   ).toBeTruthy();
   fireEvent.change(input, { target: { value: '' } });
-  expect(
-    screen.getAllByRole('option', { name: /Recent chats.*Cobalt chat/ }),
-  ).toHaveLength(4);
+  expect(screen.getAllByRole('option', { name: /^Cobalt chat/ })).toHaveLength(
+    4,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Show all chats' }));
   expect(
     screen.getByRole('button', { name: 'Chats' }).getAttribute('aria-pressed'),
   ).toBe('true');
-  expect(
-    screen.getAllByRole('option', { name: /Recent chats.*Cobalt chat/ }),
-  ).toHaveLength(7);
+  expect(screen.getAllByRole('option', { name: /^Cobalt chat/ })).toHaveLength(
+    7,
+  );
   expect(screen.getByRole('option', { name: /Cobalt chat 6/ })).toBeTruthy();
 });
 
@@ -825,7 +832,7 @@ test.each([
     const input = screen.getByRole('combobox', { name: 'Search' });
     // The inventory has loaded: the chat is found by its own title first.
     fireEvent.change(input, { target: { value: 'tidy' } });
-    await screen.findByRole('option', { name: /Chats.*Tidy the CI config/ });
+    await screen.findByRole('option', { name: /Tidy the CI config.*Chats/ });
     fireEvent.change(input, { target: { value: query } });
     if (!found) {
       await waitFor(() =>
@@ -840,7 +847,7 @@ test.each([
       return;
     }
     const row = await screen.findByRole('option', {
-      name: /Linked pull request.*Tidy the CI config/,
+      name: /Tidy the CI config.*Linked pull request/,
     });
     expect(row.textContent).toContain('Dependabot GitHub Actions pins');
     expect(row.textContent).toContain('#5593');

@@ -78,7 +78,7 @@ Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
 on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
-operator may grant or remove `access:devices`. CLI and Paired devices UI use the
+operator may grant or remove `access:devices`. CLI and Devices with access UI use the
 same authenticated principal. See the [CLI reference](../../reference/cli.md#environment)
 and [threat model](../../security/remote-access-threat-model.md).
 

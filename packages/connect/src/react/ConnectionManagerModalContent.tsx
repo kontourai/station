@@ -55,6 +55,7 @@ import {
 } from './DevicePairingPanel';
 import { completeVerifiedPairing } from './pairingCompletion';
 import { useConnectionCandidates } from './useConnectionCandidates';
+import { usePairedDeviceCompletion } from './usePairedDeviceCompletion';
 import { useResponsiveVisualViewport } from './useResponsiveVisualViewport';
 import './ConnectionManagerModal.css';
 
@@ -133,6 +134,10 @@ export function ConnectionManagerModalContent({
   connectionLabel,
 }: ConnectionManagerModalContentProps) {
   const isPage = presentation === 'page';
+  // A scan attempt that found no camera on a device with the camera API. The
+  // title and the list's helper line follow it, so neither offers a scan that
+  // cannot happen. Lifted here because the title is this dialog's.
+  const [noCameraFound, setNoCameraFound] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement[] | null>(null);
@@ -611,7 +616,7 @@ export function ConnectionManagerModalContent({
 
   /** Resolves to false whenever compatibility cannot be affirmatively proved. */
   const passesCompatibility = useCallback(
-    async (url: string): Promise<boolean> => {
+    async (url: string, credential?: string): Promise<boolean> => {
       if (!checkCompatibility) {
         setCompatBlock(null);
         setSelectionError(
@@ -621,7 +626,9 @@ export function ConnectionManagerModalContent({
       }
       setCompatChecking(true);
       try {
-        const result = await checkCompatibility(url);
+        const result = credential
+          ? await checkCompatibility(url, undefined, credential)
+          : await checkCompatibility(url);
         if (result.blocking || result.verdict !== 'compatible') {
           if (result.verdict === 'unknown') {
             setCompatBlock(null);
@@ -756,39 +763,18 @@ export function ConnectionManagerModalContent({
           : undefined,
     });
 
+  const completePairedDevice = usePairedDeviceCompletion({
+    passesCompatibility,
+    onPairingSucceeded,
+  });
   const handlePaired = useCallback(
     async (result: PairingResult) => {
-      // The pairing exchange itself is untouched — this only decides whether
-      // the resulting host is worth saving. A blocked verdict leaves the user
-      // on the manager with the reason on screen instead of dropping them into
-      // a workspace that will misbehave; re-pairing after the update is the
-      // recovery, and it costs one screen.
-      if (!(await passesCompatibility(result.endpoint))) {
-        setPanel('list');
-        return;
-      }
-      const candidate = addConnection('Paired Station', result.endpoint);
-      const connectionId = await completeVerifiedPairing(
-        {
-          commitVerifiedPairing,
-          setActiveConnection,
-          setCredential,
-          markDeviceSession,
-          onPairingSucceeded,
-        },
-        {
-          connectionId: candidate.id,
-          name: candidate.name,
-          endpoint: result.endpoint,
-        },
-        result,
-      );
-      const connection =
-        reconcileHandshake(connectionId, {
-          environmentId: result.environmentId,
-          authentication: { scheme: 'bearer', protocolVersion: 1 },
-        }) ?? candidate;
+      // A blocked verdict leaves the user on the manager with the reason on
+      // screen instead of dropping them into a workspace that will misbehave;
+      // re-pairing after the update is the recovery, and it costs one screen.
+      const connection = await completePairedDevice(result);
       setPanel('list');
+      if (!connection) return;
       // The join panel already detected the confirmed credential (it only
       // calls onPaired once the exchange succeeds) — close the manager so
       // the app lands in the connected workspace instead of idling on the
@@ -796,17 +782,7 @@ export function ConnectionManagerModalContent({
       onCloseRef.current();
       void checkOne(connection);
     },
-    [
-      addConnection,
-      checkOne,
-      commitVerifiedPairing,
-      markDeviceSession,
-      onPairingSucceeded,
-      passesCompatibility,
-      reconcileHandshake,
-      setActiveConnection,
-      setCredential,
-    ],
+    [checkOne, completePairedDevice],
   );
 
   const handleRequestedAccess = useCallback(
@@ -818,7 +794,7 @@ export function ConnectionManagerModalContent({
       // lifecycle: on this path the connection was already saved+activated by
       // handleAdd, so a failure here only withholds the credential commit (the
       // CompatibilityNotice banner explains the still-saved connection).
-      if (!(await passesCompatibility(target.url))) {
+      if (!(await passesCompatibility(target.url, result.credential))) {
         setRequestAccessTarget(null);
         setPanel('list');
         return;
@@ -1012,6 +988,7 @@ export function ConnectionManagerModalContent({
               : undefined
           }
           onScanQr={() => go('pair-device')}
+          cameraFound={!noCameraFound}
           enterPairingCodeRef={pairingCodeTriggerRef}
           onEnterPairingCode={() => {
             restorePairingCodeFocusRef.current = true;
@@ -1066,7 +1043,11 @@ export function ConnectionManagerModalContent({
             }}
             onSetUp={(choices) => peerSetup?.onSetUp(choices)}
             onEnterCode={() => go('pair-code')}
-            onScanCode={hasCameraApi() ? () => go('pair-device') : undefined}
+            onScanCode={
+              hasCameraApi() && !noCameraFound
+                ? () => go('pair-device')
+                : undefined
+            }
           />
         </section>
       )}
@@ -1133,6 +1114,7 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-device' && (
         <JoinDevicePairingPanel
+          onCameraUnavailable={() => setNoCameraFound(true)}
           initialPairingPayload={initialPairingPayload}
           onReviewDismissed={onPairingReviewDismissed}
           hostAppName={hostAppName}
@@ -1207,7 +1189,7 @@ export function ConnectionManagerModalContent({
               onClick={() => go('devices')}
               className="station-connect-btn station-connect-btn--primary"
             >
-              Paired devices
+              Devices with access
             </button>
             <button
               type="button"
@@ -1308,7 +1290,7 @@ export function ConnectionManagerModalContent({
               id="station-connect-modal-title"
               className="station-connect-modal-title"
             >
-              {getConnectionManagerTitle(panel)}
+              {getConnectionManagerTitle(panel, !noCameraFound)}
             </h2>
             {/*
              * station#4513: this subtitle and the footer's
