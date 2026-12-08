@@ -789,10 +789,7 @@ describe('an engine proxy route and `station config set` (Sol 2)', () => {
     const composites = APP_SETTINGS_REGISTRY.filter(
       (setting) => setting.descriptor.kind === 'composite',
     ).map((setting) => setting.key as string);
-    // Sixteen at this point. firstRun and newChatDefault have their own write
-    // routes, and the CLI offers the allowance receipts only through the
-    // operator page, so none of those three is a value to parse here.
-    expect(composites).toHaveLength(16);
+    expect(composites).toHaveLength(17);
     const { configSet } = await import('../commands/config.js');
 
     for (const key of composites) {
