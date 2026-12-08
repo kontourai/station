@@ -158,10 +158,14 @@ export function createWorktreeOutputSettlementRoutes(deps: {
           createdAt: metadata.createdAt,
         }
       : null;
-    // Git is read only when asked for, and only for a worktree still open
-    // to a decision.
+    // Git is read only when a person asks (it is their decision to make, and
+    // the read spawns Git), and only for a worktree still open to a
+    // decision: none recorded, or a discard that did not finish.
     const inspection: WorktreeDiscardInspection | undefined =
-      metadata && !settlement && c.req.query('inspect') === '1'
+      metadata &&
+      settlement?.state !== 'settled' &&
+      c.req.query('inspect') === '1' &&
+      person(c.req.raw)
         ? await settlements.inspectForDiscard({ sessionId: owner, metadata })
         : undefined;
     return c.json(
@@ -205,13 +209,28 @@ export function createWorktreeOutputSettlementRoutes(deps: {
           ? "This Session runs in its Task's worktree, which is settled with the Task."
           : 'This Session did not start in a worktree of its own.',
       );
-    const result = await settlements.settle({
-      sessionId: id,
-      metadata: worktree.metadata,
-      actor: { kind: 'person', id: authority.userId },
-      request: parsed.request,
-      stillAuthorized: () => deps.current(c.req.raw) && mayMutate(),
-    });
+    const result = await settlements
+      .settle({
+        sessionId: id,
+        metadata: worktree.metadata,
+        actor: { kind: 'person', id: authority.userId },
+        request: parsed.request,
+        stillAuthorized: () => deps.current(c.req.raw) && mayMutate(),
+      })
+      // Git could not do it (a file in the folder open in another program is
+      // the usual cause). A discard's intent stays recorded; the same or a
+      // new request completes it.
+      .catch(() => undefined);
+    if (!result)
+      return c.json(
+        {
+          success: false,
+          error:
+            'Station could not finish this. A file in the worktree may be open in another program; close it and try again.',
+        },
+        500,
+        NO_STORE,
+      );
     if (result.kind === 'refused')
       return refusal(c, result.reason, result.detail, result.settlement);
     return c.json(

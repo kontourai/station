@@ -31,8 +31,9 @@ import './SessionContextCard.css';
  * row's status line, the Background tasks count, the composer's pending
  * queue — and every action opens a surface that already exists. The card adds
  * no read of its own except the pull request links, which share the one
- * cache entry Chat details and the Coding pull requests panel read, and the
- * Scheduled section, which shares the chat's agent-schedule entry.
+ * cache entry Chat details and the Coding pull requests panel read, the
+ * Scheduled section, which shares the chat's agent-schedule entry, and the
+ * Worktree row, which reads whether the chat holds a worktree of its own.
  */
 export interface SessionContextCardProps {
   workspace: {
@@ -212,22 +213,33 @@ const WORKTREE_OUTCOME = {
   'cleaned-up-without-decision': 'Removed when its Session ended',
 } as const;
 
-/** What a discard loses, and whether it can go ahead. */
-function discardLosses(inspection: WorktreeDiscardInspection | undefined): {
-  lines: string[];
-  blocked: boolean;
-} {
+/**
+ * What a discard loses, and whether it can go ahead. `unfinished` is an
+ * earlier discard that did not complete: its folder may already be gone, and
+ * confirming again completes it.
+ */
+function discardLosses(
+  inspection: WorktreeDiscardInspection | undefined,
+  unfinished: boolean,
+): { lines: string[]; blocked: boolean } {
   if (!inspection) return { lines: [], blocked: true };
   if (inspection.state === 'missing')
     return {
       lines: ['The folder or its branch is already gone.'],
-      blocked: true,
+      blocked: !unfinished,
     };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (inspection.turnRunning)
     return {
       lines: ['A turn is running here. Wait for it to finish.'],
+      blocked: true,
+    };
+  if (inspection.branchCheckedOutElsewhere)
+    return {
+      lines: [
+        'Its branch is checked out in another folder. Switch that folder to another branch first.',
+      ],
       blocked: true,
     };
   const lines = [
@@ -239,12 +251,19 @@ function discardLosses(inspection: WorktreeDiscardInspection | undefined): {
       : inspection.commitsNotOnBase === null
         ? ['Commits on this branch, which has no base branch to compare with']
         : []),
+    ...(inspection.ignoredFiles > 0
+      ? [
+          `${inspection.ignoredFiles} ${inspection.ignoredFiles === 1 ? 'file' : 'files'} Git ignores, such as build output and local settings`,
+        ]
+      : []),
   ];
   return {
     lines:
       lines.length > 0
         ? lines
-        : [`Nothing is lost: every commit is on ${inspection.baseBranch}.`],
+        : [
+            `Nothing is lost: ${inspection.baseBranch ? `every commit is on ${inspection.baseBranch}` : 'the branch has no commits of its own'}, and the folder holds nothing else.`,
+          ],
     blocked: false,
   };
 }
@@ -266,9 +285,13 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
   const worktree = facts.data?.worktree;
   if (!worktree) return null;
   const settlement = facts.data?.settlement;
-  const settledAgo = relativeTimeAgoFromIso(settlement?.settledAt, now);
+  // Only a settled record is a decision. A pending one is a discard that
+  // did not finish (a file in the folder was open elsewhere): still open.
+  const settled = settlement?.state === 'settled' ? settlement : undefined;
+  const unfinished = settlement?.state === 'pending';
+  const settledAgo = relativeTimeAgoFromIso(settled?.settledAt, now);
   const read = inspection.data?.inspection;
-  const losses = discardLosses(read);
+  const losses = discardLosses(read, unfinished);
   const present = read?.state === 'present' ? read : undefined;
   const close = () => {
     setDeciding(false);
@@ -276,17 +299,21 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
   };
   return (
     <Row label="Worktree">
-      {settlement ? (
+      {settled ? (
         <span className="session-context-card__secondary">
-          {WORKTREE_OUTCOME[settlement.outcome]}
+          {WORKTREE_OUTCOME[settled.outcome]}
           {settledAgo ? ` · ${settledAgo}` : ''}
         </span>
       ) : (
         <>
           <span className="session-context-card__secondary">
-            Kept for this chat
+            {unfinished ? 'Discard did not finish' : 'Kept for this chat'}
           </span>
-          <Button variant="ghost" onClick={() => setDeciding(true)}>
+          <Button
+            variant="ghost"
+            aria-label="Discard worktree"
+            onClick={() => setDeciding(true)}
+          >
             Discard
           </Button>
         </>
@@ -320,16 +347,17 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
         pending={discard.isPending}
         error={discard.error ? userFacingErrorMessage(discard.error) : null}
         onCancel={close}
-        onConfirm={() => {
-          if (!present) return;
+        onConfirm={() =>
           discard.mutate(
-            {
-              expectedHead: present.head,
-              acceptUncommittedLoss: present.uncommittedChanges,
-            },
+            present
+              ? {
+                  expectedHead: present.head,
+                  acceptUncommittedLoss: present.uncommittedChanges,
+                }
+              : {},
             { onSuccess: close },
-          );
-        }}
+          )
+        }
       />
     </Row>
   );

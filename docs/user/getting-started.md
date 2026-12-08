@@ -1732,10 +1732,13 @@ when Station's accepted start receipt records a CLI caller.
 When a Project gives each chat its own worktree, Station keeps that worktree
 and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first lists what you would lose:
-changes that are not committed, and commits that are not on the branch the
-worktree started from. Discarding removes the folder and the branch, and the
-chat cannot continue afterwards. Station does not discard while a turn is
-running in the worktree.
+changes that are not committed, commits that are not on the branch the
+worktree started from, and files Git ignores, such as build output and local
+settings. Discarding removes the folder and the branch, and the chat cannot
+continue afterwards. Station does not discard while a turn is running in the
+worktree or while another folder has its branch checked out. If a discard
+cannot finish, for example because a file in the folder is open in another
+program, the row says so and you can discard again.
 
 A conversation keeps its Project after its worktree is removed. If its Project
 is deleted while other Projects remain, it moves to **No project**. A conversation inside a git submodule

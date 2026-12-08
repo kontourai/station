@@ -52,9 +52,10 @@ export function useSessionWorktree(
   // discard it started and does not ask for a second one.
   const requestKey = useRef<string | null>(null);
   const discard = useMutation({
+    // No head and no acceptance completes a discard that did not finish.
     mutationFn: (request: {
-      expectedHead: string;
-      acceptUncommittedLoss: boolean;
+      expectedHead?: string;
+      acceptUncommittedLoss?: boolean;
     }) => {
       requestKey.current ??= `discard-${crypto.randomUUID()}`;
       return discardSessionWorktree(
@@ -62,7 +63,9 @@ export function useSessionWorktree(
         conversationId,
         {
           requestKey: requestKey.current,
-          expectedHead: request.expectedHead,
+          ...(request.expectedHead
+            ? { expectedHead: request.expectedHead }
+            : {}),
           ...(request.acceptUncommittedLoss
             ? { acceptUncommittedLoss: true }
             : {}),
@@ -70,7 +73,11 @@ export function useSessionWorktree(
         { requestScope: scope! },
       );
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+    // Whatever the answer, the row reads what Station has now. The folder is
+    // gone after a discard, so what was read from it is stale too.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['git-status'] }),
   });
   return {
     facts,

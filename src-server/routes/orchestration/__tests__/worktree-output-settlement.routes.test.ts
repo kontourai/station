@@ -47,9 +47,11 @@ function fixture(
     state: 'present',
     head: 'b'.repeat(40),
     uncommittedChanges: true,
+    ignoredFiles: 2,
     commitsNotOnBase: true,
     baseBranch: 'main',
     turnRunning: false,
+    branchCheckedOutElsewhere: false,
   };
   const inspectForDiscard = vi.fn(async (_input: { sessionId: string }) => {
     return inspection;
@@ -338,6 +340,28 @@ describe('worktree output settlement route (#4771)', () => {
       );
     });
 
+    test('a discard that did not finish is still open to inspection', async () => {
+      const f = fixture();
+      f.read.mockReturnValue({ ...f.recorded, state: 'pending' });
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement?inspect=1',
+      );
+      expect(await response.json()).toMatchObject({
+        data: { settlement: { state: 'pending' }, inspection: f.inspection },
+      });
+    });
+
+    test('only a person is told what a discard would lose', async () => {
+      const f = fixture();
+      f.asAgent();
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement?inspect=1',
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).not.toHaveProperty('data.inspection');
+      expect(f.inspectForDiscard).not.toHaveBeenCalled();
+    });
+
     test('a settled worktree is not inspected again', async () => {
       const f = fixture();
       f.read.mockReturnValue(f.recorded);
@@ -396,6 +420,19 @@ describe('worktree output settlement route (#4771)', () => {
         expect(f.settle).not.toHaveBeenCalled();
       },
     );
+  });
+
+  test('a removal Git could not finish answers a plain error, not a bare failure', async () => {
+    const f = fixture();
+    f.settle.mockRejectedValue(new Error('git worktree remove failed: locked'));
+    const response = await post(f.app, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+    });
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toContain('open in another program');
+    expect(body.error).not.toContain('git worktree');
   });
 
   test('an expected head that is not a commit id is refused before any settlement', async () => {

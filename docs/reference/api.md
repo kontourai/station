@@ -128,12 +128,15 @@ The transcript is never edited. See
 [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
 or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
 createdAt}`), or `null` when it has none of its own. It uses Session read
-authority and the orchestration read scope. With `?inspect=1`, and while no
-settlement is recorded, `data.inspection` says what a discard would lose now
+authority and the orchestration read scope. With `?inspect=1`, for a person
+and while no settlement is settled (none, or a discard that did not finish),
+`data.inspection` says what a discard would lose now
 (`WorktreeDiscardInspection`): `missing`, `unreadable` with a detail, or
-`present` with the branch `head`, `uncommittedChanges`, `commitsNotOnBase`
-(`null` when the base names no branch to compare with), `baseBranch` and
-`turnRunning`. That read runs Git; the plain read does not.
+`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
+ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
+has commits and the base names no branch to compare with), `baseBranch`,
+`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
+time for a Session; the plain read does not.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later

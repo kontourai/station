@@ -183,6 +183,8 @@ export type SessionWorktreeInspection =
       kind: 'present';
       head: string;
       dirty: boolean;
+      /** Ignored paths `git status` listed; a removal deletes them too. */
+      ignoredEntries: number;
       /** Another checkout has the Session's branch checked out. */
       checkedOutElsewhere: boolean;
     }
@@ -1261,7 +1263,7 @@ export class WorktreeProvisioningService {
       return {
         kind: 'present',
         head: head.commit,
-        dirty: (await this.worktreeStatus(worktree)).dirty,
+        ...(await this.worktreeStatus(worktree)),
         checkedOutElsewhere: checkouts.elsewhere,
       };
     } finally {

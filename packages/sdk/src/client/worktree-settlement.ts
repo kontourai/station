@@ -3,12 +3,11 @@ import type {
   WorktreeDiscardInspection,
   WorktreeOutputSettlement,
 } from '@kontourai/station-contracts/workspace-isolation';
-import { envelopeError } from './api-error-message';
 import {
   type ClientRequestOptions,
   getJson,
   mutateJson,
-  readJsonBody,
+  readEnvelopeData,
 } from './http';
 
 /** What Station knows of the worktree a chat holds. */
@@ -21,13 +20,8 @@ export interface SessionWorktreeSettlementRead {
   inspection?: WorktreeDiscardInspection;
 }
 
-type Envelope<T> = { success?: boolean; data?: T; error?: string };
-async function read<T>(response: Response): Promise<T> {
-  const body = (await readJsonBody(response)) as Envelope<T> | undefined;
-  if (!response.ok || !body?.success || body.data === undefined)
-    throw envelopeError(response, body, 'Worktree unavailable');
-  return body.data;
-}
+const read = <T>(response: Response) =>
+  readEnvelopeData<T>(response, 'Worktree unavailable');
 const path = (apiBase: string, sessionId: string) => {
   if (!sessionId) throw new Error('Session identity is required');
   return `${apiBase}/api/orchestration/sessions/${encodeURIComponent(sessionId)}/worktree-settlement`;

@@ -228,9 +228,11 @@ about the work in it: the worktree, its branch and any change that was not
 committed stay, and the conversation's next message runs in the same folder.
 Station never removes it by itself. The one removal is a person's `discarded`
 settlement: the Worktree row in the chat's Details shows what a discard would
-lose (changes that are not committed, commits that are not on the base) and
-sends the branch head the person was shown, so a commit made while they
-decided is not lost. The worktree belongs to the conversation's first
+lose (changes that are not committed, commits that are not on the base, and
+ignored files, which a removal deletes without asking) and sends the branch
+head the person was shown, so a commit made while they decided is not lost.
+A discard whose removal failed leaves its pending record; the row shows it as
+unfinished and a second discard completes or replaces it. The worktree belongs to the conversation's first
 Session; a later Session's exit leaves it alone, and any Session of the
 conversation names it for settlement. After a discard the conversation cannot
 continue (`continuation_workspace_worktree_gone`). Nothing lists a Project's

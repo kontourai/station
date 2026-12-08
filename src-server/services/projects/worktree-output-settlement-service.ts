@@ -74,6 +74,8 @@ interface SettleInput {
   stillAuthorized: () => boolean;
 }
 
+type InspectInput = Pick<SettleInput, 'sessionId' | 'metadata'>;
+
 /** The request key every cleanup-policy record carries; one per Session. */
 const CLEANUP_REQUEST_KEY = 'cleanup-policy';
 
@@ -267,31 +269,46 @@ export class WorktreeOutputSettlementService {
    * #5990: what a discard would lose, for the person about to confirm one.
    * The same reads a discard is judged on; nothing is recorded or removed.
    */
-  async inspectForDiscard(input: {
-    sessionId: string;
-    metadata: WorktreeSessionMetadata;
-  }): Promise<WorktreeDiscardInspection> {
-    const inspection = await this.deps.worktrees.inspectSessionWorktree(
-      input.metadata,
-      input.sessionId,
-    );
-    if (inspection.kind === 'missing') return { state: 'missing' };
-    if (inspection.kind === 'refused')
-      return { state: 'unreadable', detail: inspection.detail };
-    const containment = await this.deps.worktrees.baseContainment(
-      input.metadata,
-      inspection.head,
-    );
-    const compared =
-      containment.kind === 'contained' || containment.kind === 'not-contained';
-    return {
-      state: 'present',
-      head: inspection.head,
-      uncommittedChanges: inspection.dirty,
-      commitsNotOnBase: compared ? containment.kind === 'not-contained' : null,
-      baseBranch: compared ? containment.baseBranch : null,
-      turnRunning: this.deps.isWorkspaceBusy?.(input.metadata.path) === true,
-    };
+  inspectForDiscard(input: InspectInput): Promise<WorktreeDiscardInspection> {
+    // In the Session's queue, so it never reads a folder a discard is removing.
+    return this.queue.run(input.sessionId, async () => {
+      const inspection = await this.inspect(input);
+      if (inspection.kind === 'refused') {
+        const refusal = inspection.result;
+        return refusal.kind === 'refused' &&
+          refusal.reason !== 'worktree-missing'
+          ? { state: 'unreadable', detail: refusal.detail }
+          : { state: 'missing' };
+      }
+      // A branch with no commit of its own has none to lose, whatever its
+      // base names.
+      const ownCommits = input.metadata.baseCommit !== inspection.head;
+      const containment = ownCommits
+        ? await this.deps.worktrees.baseContainment(
+            input.metadata,
+            inspection.head,
+          )
+        : undefined;
+      const compared =
+        containment?.kind === 'contained' ||
+        containment?.kind === 'not-contained'
+          ? containment
+          : undefined;
+      return {
+        state: 'present',
+        head: inspection.head,
+        uncommittedChanges: inspection.dirty,
+        ignoredFiles: inspection.ignoredEntries,
+        commitsNotOnBase: ownCommits
+          ? compared
+            ? compared.kind === 'not-contained'
+            : null
+          : false,
+        baseBranch: compared?.baseBranch ?? null,
+        turnRunning: this.deps.isWorkspaceBusy?.(input.metadata.path) === true,
+        branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
+      };
+    });
   }
 
   /**
@@ -650,7 +667,7 @@ export class WorktreeOutputSettlementService {
   }
 
   private async inspect(
-    input: SettleInput,
+    input: InspectInput,
   ): Promise<
     | Extract<SessionWorktreeInspection, { kind: 'present' }>
     | { kind: 'refused'; result: WorktreeOutputSettlementResult }

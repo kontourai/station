@@ -389,9 +389,12 @@ describe('Project worktrees through the chat route', () => {
     const base = git(cwd, 'rev-parse', 'HEAD');
     writeFileSync(join(cwd, 'notes.txt'), 'not committed\n');
     writeFileSync(join(cwd, 'kept.txt'), 'committed on the chat branch\n');
-    git(cwd, 'add', 'kept.txt');
+    writeFileSync(join(cwd, '.gitignore'), 'local.env\n');
+    git(cwd, 'add', 'kept.txt', '.gitignore');
     git(cwd, 'commit', '--quiet', '--no-gpg-sign', '-m', 'work in the chat');
     const head = git(cwd, 'rev-parse', 'HEAD');
+    // Ignored, so Git never calls it a change, and removed with the folder.
+    writeFileSync(join(cwd, 'local.env'), 'KEY=value\n');
 
     const stop = async (threadId: string) => {
       const stopped = await station.command({ type: 'stopSession', threadId });
@@ -417,7 +420,19 @@ describe('Project worktrees through the chat route', () => {
     if (!settlementService) throw new Error('Missing settlement service');
     const finalized = vi.spyOn(settlementService, 'finalizeSessionExit');
     const warned = vi.spyOn(station.runtime['logger'], 'warn');
+    // The exit handler's own read of the Session: proof it ran for this exit
+    // before anything is said about what it did not do.
+    const exitRead = vi.spyOn(station.store, 'listEventPayloads');
     await stop(later);
+    await vi.waitFor(() =>
+      expect(exitRead).toHaveBeenCalledWith(
+        later,
+        expect.arrayContaining(['session.stop-settled']),
+        false,
+        true,
+      ),
+    );
+    await Promise.all(station.runtime['sessionExitFinalizations']);
     expect(finalized).not.toHaveBeenCalled();
     expect(warned).not.toHaveBeenCalledWith(
       'Failed to finalize worktree on session exit',
@@ -434,9 +449,11 @@ describe('Project worktrees through the chat route', () => {
         state: 'present',
         head,
         uncommittedChanges: true,
+        ignoredFiles: 1,
         commitsNotOnBase: true,
         baseBranch: 'main',
         turnRunning: false,
+        branchCheckedOutElsewhere: false,
       },
     });
 

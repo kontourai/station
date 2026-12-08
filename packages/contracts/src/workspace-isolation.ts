@@ -238,11 +238,22 @@ export type WorktreeDiscardInspection =
       /** The branch head; send it back as `expectedHead`. */
       head: string;
       uncommittedChanges: boolean;
-      /** `null` when the base names no branch Station can compare with. */
+      /**
+       * Paths the repository ignores (build output, local settings). A
+       * discard removes them with the folder and asks for no acceptance.
+       */
+      ignoredFiles: number;
+      /**
+       * `false` when every commit is on the base branch, or the branch has
+       * none of its own. `null` when it has commits and the base names no
+       * branch Station can compare with.
+       */
       commitsNotOnBase: boolean | null;
       baseBranch: string | null;
       /** A discard is refused (`session-running`) while this is true. */
       turnRunning: boolean;
+      /** A discard is refused (`branch-checked-out-elsewhere`) while this is true. */
+      branchCheckedOutElsewhere: boolean;
     };
 
 /**
