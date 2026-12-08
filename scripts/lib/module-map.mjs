@@ -47,9 +47,9 @@ export function readModuleMap(
     sources.set(path, source);
     const sections = documentSections(source);
     if (!sections.length) throw new Error(`Missing module sections in ${path}`);
-    return sections.map(({ title, text }) => {
+    return sections.map(({ title, text, body }) => {
       const id = headingId(title);
-      return { title, id, path, document: `${path}#${id}`, text };
+      return { title, id, path, document: `${path}#${id}`, text, body };
     });
   });
   return { sources, modules };
