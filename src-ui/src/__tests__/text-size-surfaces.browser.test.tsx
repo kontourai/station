@@ -36,7 +36,7 @@ const controls: Plugin = {
     const modules: Record<string, string> = {
       useAgentSchedule: `export const useAgentSchedule=()=>({schedule:{wakeUps:[],jobProposals:[],automationProposals:[]},loaded:true,cancelWakeUp:{mutate(){}},approveWakeUp:{},declineWakeUp:{},declineProposal:{},approveProposal:{},confirmAutomationProposal:{},declineAutomationProposal:{}});`,
       DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
+        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"}); export const useDeviceSettingsActions = () => ({setDeviceSetting(){}});',
       KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
