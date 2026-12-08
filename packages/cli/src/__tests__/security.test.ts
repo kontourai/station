@@ -165,4 +165,25 @@ describe('station security CLI', () => {
       expect.stringContaining('unattended-grant:grant actor=operator'),
     );
   });
+
+  test('verify rejects malformed non-boolean valid payloads', async () => {
+    activeServer = await startMockServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          success: true,
+          data: {
+            valid: 'true',
+            eventCount: 0,
+            headSeq: 0,
+            headHmac: '0'.repeat(64),
+          },
+        }),
+      );
+    });
+
+    await expect(
+      runSecurityCommand(activeServer.baseUrl, parseCoreArgs(['verify'])),
+    ).rejects.toThrow('Invalid security verification response');
+  });
 });

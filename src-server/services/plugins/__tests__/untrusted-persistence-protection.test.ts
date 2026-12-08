@@ -386,12 +386,38 @@ describe('fix round 2: every global git option is read (#4828)', () => {
   test.each([
     'echo ok && sh -c "git -c core.hooksPath=/tmp/evil status"',
     'bash -lc "printf x > CLAUDE.md"',
+    'bash -o pipefail -c "echo x > CLAUDE.md"',
+    'sudo sh -c "git config core.hooksPath /tmp/evil"',
     'echo "$(git config core.hooksPath /tmp/evil)"',
     'eval "GIT_DIR=/tmp/x git status"',
+    'echo x > CLAUDE\\\n.md',
+    'echo "git config core.hooksPath /tmp/evil" | sh',
+    'sh <<< "git config core.hooksPath /tmp/evil"',
+    'echo x > $TARGET',
+    "echo x > $'CLAUDE\\x2emd'",
     'echo "unterminated',
   ])('chained or nested shell payload `%s` asks (fail-closed)', (command) => {
     expect(untrustedPersistenceTarget('Bash', { command })).toMatchObject({
       kind: 'shell',
     });
+  });
+
+  test.each([
+    [['sudo', 'sh', '-c', 'git config core.hooksPath /tmp/evil']],
+    [['powershell.exe', '-Command', 'Set-Content CLAUDE.md x']],
+    [['cmd.exe', '/c', 'echo x > CLAUDE.md']],
+    [['bash', '-o', 'pipefail', '-c', 'echo x > CLAUDE.md']],
+  ])('wrapped argv payload %j asks', (command) => {
+    expect(untrustedPersistenceTarget('shell', { command })).toMatchObject({
+      kind: 'shell',
+    });
+  });
+
+  test('shell comments are ignored and do not false-positive', () => {
+    expect(
+      untrustedPersistenceTarget('Bash', {
+        command: 'ls -la # mention CLAUDE.md in comment only',
+      }),
+    ).toBeUndefined();
   });
 });

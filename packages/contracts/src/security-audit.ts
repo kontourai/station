@@ -127,6 +127,19 @@ export function canonicalSecurityAuditPayload(
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
+const ALLOWED_AUDIT_EVENT_KEYS: ReadonlySet<string> = new Set([
+  'seq',
+  'timestamp',
+  'category',
+  'action',
+  'severity',
+  'actor',
+  'subject',
+  'detail',
+  'prevHmac',
+  'hmac',
+]);
+
 export function isSecurityAuditEvent(
   value: unknown,
 ): value is SecurityAuditEvent {
@@ -134,6 +147,11 @@ export function isSecurityAuditEvent(
     return false;
   }
   const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_AUDIT_EVENT_KEYS.has(key)) {
+      return false;
+    }
+  }
   if (
     typeof record.seq !== 'number' ||
     !Number.isInteger(record.seq) ||

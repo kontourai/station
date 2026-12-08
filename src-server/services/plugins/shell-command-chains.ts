@@ -4,11 +4,14 @@
  * Splits a shell command string (or argv array) into individual simple-command
  * word arrays across chain operators (`&&`, `||`, `;`, `|`, `&`, newlines),
  * extracts command-substitution payloads (`$(...)`, backticks), and
- * recursively unpacks shell wrapper payloads (`sh -c`, `bash -lc`, `eval`).
+ * recursively unpacks shell wrapper payloads (`sh -c`, `bash -o pipefail -c`,
+ * `cmd.exe /c`, `powershell -Command`, `eval`).
  *
  * Pure lexical analysis: never executes the command. Reports `unparseable`
- * when quotes, substitutions, or recursion depth exceed bounds so security
- * callers can fail closed.
+ * whenever quotes, substitutions, dynamic expansions (`$VAR`, `${...}`, `$'...'`),
+ * unextracted shell invocations (e.g. `echo ... | sh`, `sh <<< ...`,
+ * `find -exec sh`), or recursion depth prevent static resolution so security
+ * callers fail closed.
  */
 
 import path from 'node:path';
@@ -20,7 +23,7 @@ export interface ShellCommandChainResult {
 
 const DEFAULT_MAX_DEPTH = 4;
 
-const SHELL_INTERPRETERS: ReadonlySet<string> = new Set([
+const POSIX_SHELL_INTERPRETERS: ReadonlySet<string> = new Set([
   'sh',
   'bash',
   'zsh',
@@ -34,13 +37,41 @@ const SHELL_INTERPRETERS: ReadonlySet<string> = new Set([
   'zsh.exe',
 ]);
 
-const WRAPPER_PREFIX_COMMANDS: ReadonlySet<string> = new Set([
-  'env',
-  'command',
-  'exec',
-  'nohup',
-  'time',
+const WINDOWS_CMD_INTERPRETERS: ReadonlySet<string> = new Set([
+  'cmd',
+  'cmd.exe',
 ]);
+
+const POWERSHELL_INTERPRETERS: ReadonlySet<string> = new Set([
+  'powershell',
+  'powershell.exe',
+  'pwsh',
+  'pwsh.exe',
+]);
+
+const ALL_SHELL_INTERPRETERS: ReadonlySet<string> = new Set([
+  ...POSIX_SHELL_INTERPRETERS,
+  ...WINDOWS_CMD_INTERPRETERS,
+  ...POWERSHELL_INTERPRETERS,
+]);
+
+/** Prefix wrappers whose flags may consume a following value argument. */
+const WRAPPER_VALUE_FLAGS: Record<string, ReadonlySet<string>> = {
+  env: new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string']),
+  exec: new Set(['-a']),
+  sudo: new Set(['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U']),
+  doas: new Set(['-u', '-C']),
+  nice: new Set(['-n', '--adjustment']),
+  timeout: new Set(['-k', '-s', '--kill-after', '--signal']),
+  stdbuf: new Set(['-i', '-o', '-e', '--input', '--output', '--error']),
+  setsid: new Set([]),
+  command: new Set([]),
+  nohup: new Set([]),
+  time: new Set([]),
+  busybox: new Set([]),
+};
+
+const POSITIONAL_ARG_WRAPPERS: ReadonlySet<string> = new Set(['timeout']);
 
 function baseCommandName(word: string): string {
   return path.posix.basename(word.replaceAll('\\', '/')).toLowerCase();
@@ -52,11 +83,20 @@ function isEnvAssignment(word: string): boolean {
 
 /**
  * Inspect a parsed simple-command word list for nested shell payloads
- * (`sh -c "..."`, `bash -lc "..."`, `eval "..."`).
+ * (`sh -c "..."`, `bash -o pipefail -c "..."`, `cmd.exe /c "..."`,
+ * `powershell -Command "..."`, `eval "..."`).
+ *
+ * Also returns `unresolvedShell: true` when a shell interpreter or `eval`
+ * appears anywhere in the segment without a statically extracted payload
+ * (e.g. `echo ... | sh`, `sh <<< ...`, `find -exec sh ...`, `su -c ...`).
  */
-function extractNestedShellPayloads(segment: readonly string[]): string[] {
+function extractNestedShellPayloads(segment: readonly string[]): {
+  payloads: string[];
+  unresolvedShell: boolean;
+} {
   let index = 0;
-  // Skip leading env assignments and prefix wrappers (`env`, `command`, `exec`).
+  // Skip leading env assignments and known wrapper commands (`env`, `sudo`,
+  // `timeout 10`, `exec -a name`, `busybox`, etc.).
   while (index < segment.length) {
     const word = segment[index]!;
     if (isEnvAssignment(word)) {
@@ -64,46 +104,115 @@ function extractNestedShellPayloads(segment: readonly string[]): string[] {
       continue;
     }
     const base = baseCommandName(word);
-    if (WRAPPER_PREFIX_COMMANDS.has(base)) {
+    if (Object.hasOwn(WRAPPER_VALUE_FLAGS, base)) {
+      const valueFlags = WRAPPER_VALUE_FLAGS[base]!;
       index += 1;
-      // Skip short flags on `env` (e.g. `env -i`, `env -u VAR`).
-      while (index < segment.length && segment[index]!.startsWith('-')) {
-        const flag = segment[index]!;
-        index += flag === '-u' || flag === '--unset' ? 2 : 1;
+      while (index < segment.length) {
+        const arg = segment[index]!;
+        if (arg === '--') {
+          index += 1;
+          break;
+        }
+        if (arg.startsWith('-')) {
+          index += valueFlags.has(arg) ? 2 : 1;
+          continue;
+        }
+        if (base === 'env' && isEnvAssignment(arg)) {
+          index += 1;
+          continue;
+        }
+        break;
+      }
+      if (POSITIONAL_ARG_WRAPPERS.has(base) && index < segment.length) {
+        // e.g. `timeout 10 sh -c ...` — skip the duration positional argument.
+        index += 1;
       }
       continue;
     }
     break;
   }
 
-  if (index >= segment.length) return [];
-  const program = baseCommandName(segment[index]!);
-
-  if (program === 'eval') {
-    const rest = segment
-      .slice(index + 1)
-      .join(' ')
-      .trim();
-    return rest.length > 0 ? [rest] : [];
-  }
-
-  if (!SHELL_INTERPRETERS.has(program)) return [];
-
   const payloads: string[] = [];
-  for (let cursor = index + 1; cursor < segment.length; cursor += 1) {
-    const arg = segment[cursor]!;
-    if (arg === '--') break;
-    if (!arg.startsWith('-')) break;
-    // `-c` or combined short options such as `-lc`, `-ec`, `-xc`.
-    if (arg === '-c' || (/^-[a-zA-Z]+$/.test(arg) && arg.includes('c'))) {
-      const payload = segment[cursor + 1];
-      if (payload && payload.trim().length > 0) {
-        payloads.push(payload);
+  let extractedFromHead = false;
+
+  if (index < segment.length) {
+    const program = baseCommandName(segment[index]!);
+
+    if (program === 'eval') {
+      const rest = segment
+        .slice(index + 1)
+        .join(' ')
+        .trim();
+      if (rest.length > 0) {
+        payloads.push(rest);
+        extractedFromHead = true;
       }
-      break;
+    } else if (POSIX_SHELL_INTERPRETERS.has(program)) {
+      for (let cursor = index + 1; cursor < segment.length; cursor += 1) {
+        const arg = segment[cursor]!;
+        if (arg === '--') break;
+        if (!arg.startsWith('-') && !arg.startsWith('+')) break;
+        // `-o <opt>` / `+o <opt>` take a following option name before `-c`.
+        if (arg === '-o' || arg === '+o') {
+          cursor += 1;
+          continue;
+        }
+        if (arg === '-c' || (/^-[a-zA-Z]+$/.test(arg) && arg.includes('c'))) {
+          const payload = segment[cursor + 1];
+          if (payload && payload.trim().length > 0) {
+            payloads.push(payload);
+            extractedFromHead = true;
+          }
+          break;
+        }
+      }
+    } else if (WINDOWS_CMD_INTERPRETERS.has(program)) {
+      for (let cursor = index + 1; cursor < segment.length; cursor += 1) {
+        const lower = segment[cursor]!.toLowerCase();
+        if (lower === '/c' || lower === '/k') {
+          const rest = segment
+            .slice(cursor + 1)
+            .join(' ')
+            .trim();
+          if (rest.length > 0) {
+            payloads.push(rest);
+            extractedFromHead = true;
+          }
+          break;
+        }
+      }
+    } else if (POWERSHELL_INTERPRETERS.has(program)) {
+      for (let cursor = index + 1; cursor < segment.length; cursor += 1) {
+        const lower = segment[cursor]!.toLowerCase();
+        if (
+          lower === '-c' ||
+          lower === '-command' ||
+          lower === '/c' ||
+          lower === '/command'
+        ) {
+          const rest = segment
+            .slice(cursor + 1)
+            .join(' ')
+            .trim();
+          if (rest.length > 0) {
+            payloads.push(rest);
+            extractedFromHead = true;
+          }
+          break;
+        }
+      }
     }
   }
-  return payloads;
+
+  // Fail closed if any shell interpreter, `eval`, `su`, `xargs`, or `find -exec`
+  // invokes a shell without a statically extracted payload.
+  const hasShellToken = segment.some((word) => {
+    const base = baseCommandName(word);
+    return ALL_SHELL_INTERPRETERS.has(base) || base === 'eval' || base === 'su';
+  });
+  const unresolvedShell = hasShellToken && !extractedFromHead;
+
+  return { payloads, unresolvedShell };
 }
 
 /**
@@ -182,8 +291,13 @@ function parseChain(
     flushWord();
     if (currentSegment.length > 0) {
       segments.push(currentSegment);
-      for (const payload of extractNestedShellPayloads(currentSegment)) {
+      const { payloads, unresolvedShell } =
+        extractNestedShellPayloads(currentSegment);
+      for (const payload of payloads) {
         nestedPayloads.push(payload);
+      }
+      if (unresolvedShell) {
+        unparseable = true;
       }
       currentSegment = [];
     }
@@ -205,12 +319,27 @@ function parseChain(
       if (ch === '"') {
         quote = undefined;
       } else if (ch === '\\' && index + 1 < command.length) {
-        currentWord += command[++index];
+        const next = command[index + 1]!;
+        // Backslash-newline line continuation is removed by the shell.
+        if (next === '\n') {
+          index += 1;
+        } else if (next === '\r' && command[index + 2] === '\n') {
+          index += 2;
+        } else {
+          currentWord += command[++index];
+        }
       } else if (ch === '$' && command[index + 1] === '(') {
         const end = findMatchingCommandSubEnd(command, index + 1);
         if (end === -1) {
           unparseable = true;
           break;
+        }
+        // Substitution embedded inside a larger word can construct dynamic paths.
+        if (
+          currentWord.length > 0 ||
+          (end + 1 < command.length && !/[\s"';&|<>()]/.test(command[end + 1]!))
+        ) {
+          unparseable = true;
         }
         const inner = command.slice(index + 2, end).trim();
         if (inner.length > 0) nestedPayloads.push(inner);
@@ -221,9 +350,23 @@ function parseChain(
           unparseable = true;
           break;
         }
+        if (
+          currentWord.length > 0 ||
+          (end + 1 < command.length && !/[\s"';&|<>()]/.test(command[end + 1]!))
+        ) {
+          unparseable = true;
+        }
         const inner = command.slice(index + 1, end).trim();
         if (inner.length > 0) nestedPayloads.push(inner);
         index = end;
+      } else if (
+        ch === '$' &&
+        index + 1 < command.length &&
+        /[A-Za-z_{?*@#0-9]/.test(command[index + 1]!)
+      ) {
+        // Variable expansion inside double quotes cannot be resolved statically.
+        unparseable = true;
+        currentWord += ch;
       } else {
         currentWord += ch;
       }
@@ -231,12 +374,28 @@ function parseChain(
     }
 
     // Outside quotes.
+    if (ch === '#' && currentWord.length === 0) {
+      // Unquoted shell comment runs to end of line.
+      while (index < command.length && command[index] !== '\n') {
+        index += 1;
+      }
+      flushSegment();
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       quote = ch;
       continue;
     }
     if (ch === '\\' && index + 1 < command.length) {
-      currentWord += command[++index];
+      const next = command[index + 1]!;
+      // Backslash-newline line continuation is removed by the shell.
+      if (next === '\n') {
+        index += 1;
+      } else if (next === '\r' && command[index + 2] === '\n') {
+        index += 2;
+      } else {
+        currentWord += command[++index];
+      }
       continue;
     }
     if (ch === '$' && command[index + 1] === '(') {
@@ -245,10 +404,32 @@ function parseChain(
         unparseable = true;
         break;
       }
+      if (
+        currentWord.length > 0 ||
+        (end + 1 < command.length && !/[\s;&|<>()]/.test(command[end + 1]!))
+      ) {
+        unparseable = true;
+      }
       flushWord();
       const inner = command.slice(index + 2, end).trim();
       if (inner.length > 0) nestedPayloads.push(inner);
       index = end;
+      continue;
+    }
+    if (ch === '$' && command[index + 1] === "'") {
+      // ANSI-C quoting `$'...'` can encode arbitrary bytes (`\x2e`).
+      unparseable = true;
+      currentWord += ch;
+      continue;
+    }
+    if (
+      ch === '$' &&
+      index + 1 < command.length &&
+      /[A-Za-z_{?*@#0-9]/.test(command[index + 1]!)
+    ) {
+      // Dynamic variable expansion cannot be resolved statically.
+      unparseable = true;
+      currentWord += ch;
       continue;
     }
     if (ch === '`') {
@@ -256,6 +437,12 @@ function parseChain(
       if (end === -1) {
         unparseable = true;
         break;
+      }
+      if (
+        currentWord.length > 0 ||
+        (end + 1 < command.length && !/[\s;&|<>()]/.test(command[end + 1]!))
+      ) {
+        unparseable = true;
       }
       flushWord();
       const inner = command.slice(index + 1, end).trim();
@@ -303,7 +490,7 @@ function parseChain(
 
 /**
  * Split a shell command string or argv list into individual simple commands,
- * including commands hidden inside chains, substitutions, and `sh -c`/`eval`.
+ * including commands hidden inside chains, substitutions, and shell wrappers.
  */
 export function splitShellCommandChains(
   command: string | readonly string[],
@@ -319,12 +506,25 @@ export function splitShellCommandChains(
     return { segments: [], unparseable: false };
   }
   const segments: string[][] = [words];
-  let unparseable = false;
-  for (const payload of extractNestedShellPayloads(words)) {
+  const { payloads, unresolvedShell } = extractNestedShellPayloads(words);
+  let unparseable = unresolvedShell;
+  for (const payload of payloads) {
     const nested = parseChain(payload, 1, maxDepth);
     segments.push(...nested.segments);
     if (nested.unparseable) {
       unparseable = true;
+    }
+  }
+  // Also parse any argv element carrying embedded shell syntax (whitespace or
+  // operators) so wrapped argv forms (`sudo sh -c ...`, `cmd.exe /c ...`,
+  // `powershell.exe -Command ...`, `bash -o pipefail -c ...`) never slip past.
+  for (const word of words) {
+    if (/[\s;&|<>()`$]/.test(word)) {
+      const nested = parseChain(word, 1, maxDepth);
+      segments.push(...nested.segments);
+      if (nested.unparseable) {
+        unparseable = true;
+      }
     }
   }
   return { segments, unparseable };

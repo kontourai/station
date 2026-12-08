@@ -5,6 +5,7 @@
 
 import {
   clampSecurityAuditLimit,
+  isSecurityAuditEvent,
   type SecurityAuditEvent,
   type SecurityAuditVerificationResult,
   type SecurityPostureSummary,
@@ -17,29 +18,107 @@ import {
   requirePositional,
 } from './core-api.js';
 
-function unwrapEnvelope<T>(payload: unknown, endpoint: string): T {
+function unwrapEnvelope(payload: unknown, endpoint: string): unknown {
   if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
     const record = payload as Record<string, unknown>;
     if ('success' in record && 'data' in record) {
-      return record.data as T;
+      return record.data;
     }
-    return payload as T;
+    return payload;
   }
   if (Array.isArray(payload)) {
-    return payload as T;
+    return payload;
   }
-  throw new Error(`Unexpected response from ${endpoint}`);
+  throw new Error(
+    `Unexpected response from ${endpoint} (the target Station may be too old or incompatible).`,
+  );
+}
+
+/** Strip ASCII control characters before printing untrusted fields to a terminal. */
+function sanitizeTerminalText(text: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional terminal control-character neutralization
+  return text.replace(/[\u0000-\u001f\u007f]/g, ' ');
+}
+
+function parseVerificationResult(
+  raw: unknown,
+  endpoint: string,
+): SecurityAuditVerificationResult {
+  const data = unwrapEnvelope(raw, endpoint);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(
+      `Invalid security verification response from ${endpoint} (expected object).`,
+    );
+  }
+  const record = data as Record<string, unknown>;
+  if (
+    typeof record.valid !== 'boolean' ||
+    typeof record.eventCount !== 'number' ||
+    typeof record.headSeq !== 'number' ||
+    typeof record.headHmac !== 'string'
+  ) {
+    throw new Error(
+      `Invalid security verification response from ${endpoint}: missing required boolean/count/head fields.`,
+    );
+  }
+  return record as unknown as SecurityAuditVerificationResult;
+}
+
+function parsePostureResponse(
+  raw: unknown,
+  endpoint: string,
+): SecurityPostureSummary {
+  const data = unwrapEnvelope(raw, endpoint);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(
+      `Invalid security posture response from ${endpoint} (expected object).`,
+    );
+  }
+  const record = data as Record<string, unknown>;
+  const guardian = record.approvalGuardian as
+    | Record<string, unknown>
+    | undefined;
+  const unattended = record.unattendedGrants as
+    | Record<string, unknown>
+    | undefined;
+  if (
+    typeof record.observedAt !== 'string' ||
+    !guardian ||
+    typeof guardian.enabled !== 'boolean' ||
+    (guardian.mode !== 'review' && guardian.mode !== 'enforce') ||
+    !unattended ||
+    typeof unattended.available !== 'boolean'
+  ) {
+    throw new Error(
+      `Invalid security posture response from ${endpoint} (the target Station may be too old).`,
+    );
+  }
+  parseVerificationResult(record.auditLog, `${endpoint}#auditLog`);
+  return record as unknown as SecurityPostureSummary;
+}
+
+function parseAuditEventsResponse(
+  raw: unknown,
+  endpoint: string,
+): SecurityAuditEvent[] {
+  const data = unwrapEnvelope(raw, endpoint);
+  if (!Array.isArray(data) || !data.every(isSecurityAuditEvent)) {
+    throw new Error(
+      `Invalid security audit events response from ${endpoint} (expected array of SecurityAuditEvent).`,
+    );
+  }
+  return data;
 }
 
 function formatPostureHuman(posture: SecurityPostureSummary): string {
   const lines = [
-    `Security posture (observed ${posture.observedAt}):`,
+    `Security posture (observed ${sanitizeTerminalText(posture.observedAt)}):`,
     `  Managed approval ceiling: ${posture.managedApprovalCeiling ?? 'none'}`,
     `  Approval guardian: ${posture.approvalGuardian.enabled ? `enabled (${posture.approvalGuardian.mode})` : 'disabled'}`,
     posture.unattendedGrants.available
       ? `  Unattended grants: ${posture.unattendedGrants.activeCount ?? 0} active, ${posture.unattendedGrants.revokedCount ?? 0} revoked`
-      : `  Unattended grants: unavailable (${posture.unattendedGrants.error ?? 'unknown error'})`,
-    `  Security audit chain: ${posture.auditLog.valid ? `valid (${posture.auditLog.eventCount} events, head seq ${posture.auditLog.headSeq})` : `INVALID (${posture.auditLog.problem ?? 'unknown'}${posture.auditLog.failedLine ? ` at line ${posture.auditLog.failedLine}` : ''})`}`,
+      : `  Unattended grants: unavailable (${sanitizeTerminalText(posture.unattendedGrants.error ?? 'unknown error')})`,
+    `  Security audit chain: ${posture.auditLog.valid === true ? `valid (${posture.auditLog.eventCount} events, head seq ${posture.auditLog.headSeq})` : `INVALID (${sanitizeTerminalText(posture.auditLog.problem ?? 'unknown')}${posture.auditLog.failedLine ? ` at line ${posture.auditLog.failedLine}` : ''})`}`,
   ];
   if (posture.confinement) {
     lines.push(
@@ -47,7 +126,7 @@ function formatPostureHuman(posture: SecurityPostureSummary): string {
     );
     for (const engine of posture.confinement.engines) {
       lines.push(
-        `    - ${engine.engine}: ${engine.mechanism} (${engine.mechanismState}), network=${engine.restrictedNetwork?.state ?? 'unknown'}`,
+        `    - ${sanitizeTerminalText(engine.engine)}: ${sanitizeTerminalText(engine.mechanism)} (${sanitizeTerminalText(engine.mechanismState)}), network=${sanitizeTerminalText(engine.restrictedNetwork?.state ?? 'unknown')}`,
       );
     }
   } else {
@@ -57,26 +136,28 @@ function formatPostureHuman(posture: SecurityPostureSummary): string {
 }
 
 function formatVerifyHuman(result: SecurityAuditVerificationResult): string {
-  if (result.valid) {
-    return `Security audit log verified: ${result.eventCount} event(s), head seq ${result.headSeq}, head HMAC ${result.headHmac}`;
+  if (result.valid === true) {
+    return `Security audit log verified: ${result.eventCount} event(s), head seq ${result.headSeq}, head HMAC ${sanitizeTerminalText(result.headHmac)}`;
   }
   return [
-    `Security audit log verification FAILED: ${result.problem ?? 'unknown'}`,
+    `Security audit log verification FAILED: ${sanitizeTerminalText(result.problem ?? 'unknown')}`,
     ...(result.failedLine !== undefined
       ? [`  Failed line: ${result.failedLine}`]
       : []),
-    ...(result.detail ? [`  Detail: ${result.detail}`] : []),
+    ...(result.detail
+      ? [`  Detail: ${sanitizeTerminalText(result.detail)}`]
+      : []),
   ].join('\n');
 }
 
 function formatAuditEventsHuman(events: readonly SecurityAuditEvent[]): string {
   if (events.length === 0) {
-    return 'No security audit events recorded.';
+    return 'No verified security audit events recorded.';
   }
   return events
     .map(
       (event) =>
-        `#${event.seq} [${event.timestamp}] (${event.severity}) ${event.category}:${event.action} actor=${event.actor}${event.subject ? ` subject=${event.subject}` : ''}${event.detail ? ` — ${event.detail}` : ''}`,
+        `#${event.seq} [${sanitizeTerminalText(event.timestamp)}] (${event.severity}) ${event.category}:${sanitizeTerminalText(event.action)} actor=${sanitizeTerminalText(event.actor)}${event.subject ? ` subject=${sanitizeTerminalText(event.subject)}` : ''}${event.detail ? ` — ${sanitizeTerminalText(event.detail)}` : ''}`,
     )
     .join('\n');
 }
@@ -90,10 +171,7 @@ export async function runSecurityCommand(
 
   if (action === 'posture') {
     const raw = await requestJson(apiBase, '/api/security/posture');
-    const posture = unwrapEnvelope<SecurityPostureSummary>(
-      raw,
-      '/api/security/posture',
-    );
+    const posture = parsePostureResponse(raw, '/api/security/posture');
     if (jsonMode) {
       printJsonMode(posture, true);
       return;
@@ -104,7 +182,7 @@ export async function runSecurityCommand(
 
   if (action === 'verify') {
     const raw = await requestJson(apiBase, '/api/security/audit/verify');
-    const verification = unwrapEnvelope<SecurityAuditVerificationResult>(
+    const verification = parseVerificationResult(
       raw,
       '/api/security/audit/verify',
     );
@@ -113,7 +191,7 @@ export async function runSecurityCommand(
     } else {
       console.log(formatVerifyHuman(verification));
     }
-    if (!verification.valid) {
+    if (verification.valid !== true) {
       throw new Error(
         `Security audit chain verification failed (${verification.problem ?? 'unknown'}).`,
       );
@@ -128,10 +206,7 @@ export async function runSecurityCommand(
       apiBase,
       `/api/security/audit/events?limit=${limit}`,
     );
-    const events = unwrapEnvelope<SecurityAuditEvent[]>(
-      raw,
-      '/api/security/audit/events',
-    );
+    const events = parseAuditEventsResponse(raw, '/api/security/audit/events');
     if (jsonMode) {
       printJsonMode(events, true);
       return;

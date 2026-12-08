@@ -665,7 +665,15 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
   },
   // Live security posture and tamper-evident security audit log: operator-only
-  // (`access:manage` floor here plus `isOperatorInPersonNotAgent` in the handler).
+  // (`access:manage` floor across the whole family plus `isOperatorInPersonNotAgent`
+  // in the handler, so any future `/api/security/*` leaf fails closed).
+  {
+    id: '/api/security:operator-default',
+    method: '*',
+    prefix: '/api/security',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   {
     id: '/api/security/posture:operator-read',
     method: 'GET',

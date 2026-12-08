@@ -98,12 +98,13 @@ export function createUnattendedGrantRoutes(
   });
 
   app.post('/revoke', validate(unattendedGrantMutationSchema), async (c) => {
-    if (!requireOperator(c)) {
+    const revokedBy = requireOperator(c);
+    if (!revokedBy) {
       return c.json({ success: false, error: 'Authentication required' }, 401);
     }
     const body = getBody(c) as { principalKey: string; toolName: string };
     try {
-      await store.revokeGrant(body.principalKey, body.toolName);
+      await store.revokeGrant(body.principalKey, body.toolName, revokedBy);
       return c.json({ success: true });
     } catch (error) {
       if (error instanceof UnattendedGrantValidationError) {

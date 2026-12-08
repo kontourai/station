@@ -50,6 +50,7 @@ describe('security-audit contracts', () => {
     expect(isSecurityAuditEvent({ ...valid, seq: 0 })).toBe(false);
     expect(isSecurityAuditEvent({ ...valid, category: 'bogus' })).toBe(false);
     expect(isSecurityAuditEvent({ ...valid, hmac: 'not-hex' })).toBe(false);
+    expect(isSecurityAuditEvent({ ...valid, extra: 'forged' })).toBe(false);
     expect(isSecurityAuditEvent(null)).toBe(false);
   });
 

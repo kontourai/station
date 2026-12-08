@@ -176,4 +176,71 @@ describe('SecurityAuditLog', () => {
     expect(log.verifyChain().valid).toBe(true);
     expect(log.verifyChain().eventCount).toBe(3);
   });
+
+  test('detects log deletion, tail truncation, and unterminated trailing lines', async () => {
+    const home = makeTempDir('station-audit-truncate-');
+    const log = new SecurityAuditLog(home);
+    const e1 = await log.recordPrivilegeTransition({
+      category: 'unattended-grant',
+      action: 'grant-1',
+      actor: 'operator',
+    });
+    await log.recordPrivilegeTransition({
+      category: 'unattended-grant',
+      action: 'grant-2',
+      actor: 'operator',
+    });
+
+    const logPath = securityAuditLogPath(home);
+    const full = readFileSync(logPath, 'utf8');
+
+    // Tail truncation back to entry 1 is caught by the signed head checkpoint.
+    writeFileSync(logPath, `${JSON.stringify(e1)}\n`, 'utf8');
+    expect(log.verifyChain()).toMatchObject({
+      valid: false,
+      problem: 'chain-break',
+    });
+    expect(() => log.readRecentEvents(10)).toThrow(SecurityAuditWriteError);
+
+    // Full deletion of the log is caught by the signed head checkpoint.
+    unlinkSync(logPath);
+    expect(log.verifyChain()).toMatchObject({
+      valid: false,
+      problem: 'chain-break',
+    });
+
+    // Missing trailing newline is rejected before append.
+    writeFileSync(logPath, full.trimEnd(), { encoding: 'utf8', mode: 0o600 });
+    expect(log.verifyChain()).toMatchObject({
+      valid: false,
+      problem: 'corrupt-json',
+    });
+  });
+
+  test('serializes concurrent writes across separate SecurityAuditLog instances via file lock', async () => {
+    const home = makeTempDir('station-audit-multi-instance-');
+    const a = new SecurityAuditLog(home);
+    const b = new SecurityAuditLog(home);
+
+    const results = await Promise.all([
+      a.recordPrivilegeTransition({
+        category: 'approval',
+        action: 'instance-a-1',
+        actor: 'operator',
+      }),
+      b.recordPrivilegeTransition({
+        category: 'approval',
+        action: 'instance-b-1',
+        actor: 'operator',
+      }),
+      a.recordPrivilegeTransition({
+        category: 'approval',
+        action: 'instance-a-2',
+        actor: 'operator',
+      }),
+    ]);
+
+    expect(results.map((r) => r.seq).sort((x, y) => x - y)).toEqual([1, 2, 3]);
+    expect(a.verifyChain()).toMatchObject({ valid: true, eventCount: 3 });
+  });
 });

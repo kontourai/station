@@ -12024,13 +12024,10 @@ export function configureRuntimeRoutes(
       ...(context.readConfinementPreflight
         ? { confinementPreflight: context.readConfinementPreflight }
         : {}),
-      getApprovalGuardianState: async () => {
-        const liveConfig =
-          typeof context.configLoader.loadAppConfig === 'function'
-            ? await context.configLoader.loadAppConfig().catch(() => undefined)
-            : undefined;
-        const guardian =
-          liveConfig?.approvalGuardian ?? context.appConfig?.approvalGuardian;
+      // ApprovalGuardianService binds its configuration at runtime construction,
+      // so report the runtime's bound appConfig rather than an unapplied disk edit.
+      getApprovalGuardianState: () => {
+        const guardian = context.appConfig?.approvalGuardian;
         return {
           enabled: guardian?.enabled === true,
           mode: guardian?.mode === 'enforce' ? 'enforce' : 'review',

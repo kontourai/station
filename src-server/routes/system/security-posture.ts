@@ -71,14 +71,18 @@ export function createSecurityPostureRoutes(deps: SecurityPostureRouteDeps) {
   const app = new Hono();
   const now = deps.now ?? (() => new Date());
 
-  app.use('*', async (c, next) => {
-    c.header('Cache-Control', 'no-store');
+  const assertCurrentOperator = (request: Request): void => {
     if (
-      !isOperatorInPersonNotAgent(c.req.raw) ||
-      !deps.isRequestPrincipalCurrent(c.req.raw)
+      !isOperatorInPersonNotAgent(request) ||
+      !deps.isRequestPrincipalCurrent(request)
     ) {
       throw new SecurityRouteRefused();
     }
+  };
+
+  app.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    assertCurrentOperator(c.req.raw);
     await next();
   });
 
@@ -98,10 +102,14 @@ export function createSecurityPostureRoutes(deps: SecurityPostureRouteDeps) {
         confinement = null;
       }
     }
+    const approvalGuardian = await deps.getApprovalGuardianState();
+    // Recheck operator authority after awaited lookups so a revoked session or
+    // credential cannot receive posture details.
+    assertCurrentOperator(c.req.raw);
     const summary: SecurityPostureSummary = {
       observedAt: now().toISOString(),
       managedApprovalCeiling: managedApprovalCeilingInForce() ?? null,
-      approvalGuardian: await deps.getApprovalGuardianState(),
+      approvalGuardian,
       unattendedGrants: observeUnattendedGrants(deps.unattendedGrantStore),
       confinement,
       auditLog: deps.auditLog.verifyChain(),

@@ -2148,10 +2148,15 @@ station security audit [--limit=<n>] [--json] [--api-base=<url>]
 - `posture` reports the live managed approval ceiling, approval guardian
   state, active/revoked unattended grant counts, confinement preflight when
   reported by the host, and the current security audit chain verdict.
-- `verify` validates the entire security audit hash chain from genesis and
-  exits non-zero if tampering, missing keys, or sequence gaps are detected.
-- `audit` prints the most recent security audit entries (bounded to `1..200`,
-  default `50`).
+- `verify` validates the entire security audit hash chain from genesis against
+  its signed head checkpoint (`<STATION_HOME>/security/trust/audit-head.json`)
+  and exits non-zero if tampering, truncation, log deletion, missing keys, or
+  sequence gaps are detected. Under unconfined same-UID execution, processes
+  running as the operator share user filesystem access; OS confinement is the
+  boundary that masks `<STATION_HOME>/security/trust/`.
+- `audit` prints the most recent cryptographically verified security audit
+  entries (bounded to `1..200`, default `50`) and fails closed (HTTP 503) if
+  the log fails verification.
 
 ### `operate`
 

@@ -90,7 +90,7 @@ describe('security posture and audit routes', () => {
       activeCount: 1,
     });
     expect(posture.data.auditLog.valid).toBe(true);
-    expect(posture.data.auditLog.eventCount).toBe(1);
+    expect(posture.data.auditLog.eventCount).toBe(2);
 
     const eventsRes = await app.request('/api/security/audit/events?limit=10');
     expect(eventsRes.status).toBe(200);
@@ -98,13 +98,17 @@ describe('security posture and audit routes', () => {
       success: boolean;
       data: Array<{ category: string; action: string }>;
     };
-    expect(eventsBody.data).toHaveLength(1);
+    expect(eventsBody.data).toHaveLength(2);
     expect(eventsBody.data[0]).toMatchObject({
       category: 'unattended-grant',
-      action: 'grant',
+      action: 'grant-intent',
+    });
+    expect(eventsBody.data[1]).toMatchObject({
+      category: 'unattended-grant',
+      action: 'grant-committed',
     });
 
-    // Tamper with log and confirm /audit/verify detects it.
+    // Tamper with log and confirm /audit/verify detects it and /audit/events refuses to serve unverified records.
     const logPath = securityAuditLogPath(home);
     const raw = readFileSync(logPath, 'utf8');
     writeFileSync(logPath, raw.replace('read_file', 'write_file'), 'utf8');
@@ -116,5 +120,8 @@ describe('security posture and audit routes', () => {
     };
     expect(verifyBody.data.valid).toBe(false);
     expect(verifyBody.data.problem).toBe('hmac-mismatch');
+
+    const tamperedEventsRes = await app.request('/api/security/audit/events');
+    expect(tamperedEventsRes.status).toBe(503);
   });
 });

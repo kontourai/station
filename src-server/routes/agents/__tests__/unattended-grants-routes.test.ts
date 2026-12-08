@@ -422,6 +422,6 @@ describe('unattended grant route authentication floor (station#2037)', () => {
       '127.0.0.1',
     );
     expect(revoked.status).toBe(200);
-    expect(store.revokeGrant).toHaveBeenCalledWith(PRINCIPAL, TOOL);
+    expect(store.revokeGrant).toHaveBeenCalledWith(PRINCIPAL, TOOL, 'casey');
   });
 });
