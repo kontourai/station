@@ -26,18 +26,19 @@
             <h1 id="getting-started">Getting Started</h1>
 <p>Run Station on your computer and connect an agent such as Claude Code or Codex. This guide covers installation, your first chat and Project, connecting a phone, and keeping Station updated. To share a Project with someone, read the <a href="https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md">sharing setup and current limits</a>.</p>
 <h2 id="quickstart">Quickstart</h2>
-<ol>
-<li><a href="#install-nightly">Install Nightly</a> on the computer that will run Station. Open the app or use the single-use sign-in link printed by the installer.
-</li>
-<li>On Home, open the Agent control beside <strong>Start</strong> and choose an Agent that is ready. If Home offers <strong>Set up an agent engine</strong>, use that action to open <strong>Customize → Engines</strong>. For an existing Codex account, follow <a href="#first-chat-with-codex">First chat with Codex</a>.
-</li>
-<li>Try a small request such as “Give me three questions to check before I review a documentation change. Use no tools.” Choose <strong>Start</strong> to open a direct chat.
-</li>
-<li>Read the answer in the chat. If an approval or question appears, inspect it before responding. To inspect the recorded inputs, choose <strong>Basis</strong> on the answer. On a phone, open the answer’s <strong>⋯</strong> menu to find <strong>Basis</strong>.
-</li>
-<li>Keep talking in the same chat, create a Project for shared context, or track a deliverable in a Task. <a href="concepts.html#choose-a-project-task-or-direct-chat">Choose what fits</a>.
-</li>
-</ol>
+<p>This walkthrough goes from a fresh install to a Task you can answer from your phone. Each step links to the section that explains it in full.</p>
+<h3 id="1-install-and-open-station">1. Install and open Station</h3>
+<p><a href="#install-nightly">Install Nightly</a> on the computer that will run Station. Open the app or the single-use sign-in link the installer prints.</p>
+<h3 id="2-connect-an-agent">2. Connect an agent</h3>
+<p>On Home, Station lists the coding engines it found on this computer. Choose <strong>Add</strong> beside one you are signed in to, or <strong>Connect something else</strong> to see every engine. To run Station’s own agent on a local or hosted model, open <strong>Customize → Providers</strong> and choose <strong>Add provider</strong>. Startup can register supported CLIs and their default Agents; check their readiness before starting work. The <a href="https://github.com/kontourai/station/blob/main/docs/guides/connections.md#add-an-engine">Connections guide</a> lists the engines Station knows by name, and <a href="engines.html">Supported engines</a> describes each one. For an existing Codex account, follow <a href="#first-chat-with-codex">First chat with Codex</a>.</p>
+<h3 id="3-ask-something-small">3. Ask something small</h3>
+<p>Type a request such as “Give me three questions to check before I review a documentation change. Use no tools.” Choose <strong>Start</strong> to open a direct chat, then read the answer. If an approval or question appears, inspect it before responding. To inspect the recorded inputs, choose <strong>Basis</strong> on the answer. On a phone, open the answer’s <strong>⋯</strong> menu to find <strong>Basis</strong>.</p>
+<h3 id="4-open-a-project-and-create-a-task">4. Open a Project and create a Task</h3>
+<p>Choose <strong>New Project</strong> on Home. Pick <strong>A folder</strong> to use one already on the computer, or <strong>Clone from Git</strong> for a repository. Open the Project and choose <strong>New Task</strong>, describe the idea and choose <strong>Start</strong>. The agent proposes a title, a goal and a checklist; choose <strong>Create Task</strong> on the proposal. <a href="#start-your-first-task">Start Your First Task</a> explains what creating a Task does, and what it leaves to you.</p>
+<h3 id="5-ask-an-agent-inside-the-task">5. Ask an agent inside the Task</h3>
+<p>In the Task room, write a message, choose <strong>Ask an agent</strong> and pick an agent. Its answer arrives in the same room with the Task brief attached, and the <strong>Work chats</strong> tab shows each agent conversation.</p>
+<h3 id="6-answer-from-your-phone">6. Answer from your phone</h3>
+<p>Open the Station name at the top of the computer’s window and choose <strong>Connect a device</strong>. If the dialog offers a pairing code, scan it with the phone app. Otherwise open the Station’s address in the phone’s browser, choose <strong>Other ways to connect</strong>, then <strong>Enter Station address</strong> and <strong>Request access</strong>. Under <strong>Notifications</strong> on the computer, choose <strong>Review</strong> and approve the phone. Open the Task on the phone, write a reply and send it; the room on the computer shows it. <a href="#connect-your-phone">Connect your phone</a> has the address options and the approval steps.</p>
 <h3 id="how-a-turn-works">How a turn works</h3>
 <pre><code>
 Write a request and choose Start or Send
