@@ -84,16 +84,20 @@ function readOverrides(projectHomeDir: string): OverridesDocument {
   if (!existsSync(path)) return { version: 1, agents: {} };
   // A corrupt file is an error, not "no override": reading it as absent would
   // silently move the person's Agent back onto the plugin's engine.
-  const parsed = JSON.parse(readFileSync(path, 'utf-8')) as OverridesDocument;
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf-8'));
+  const stored =
+    isRecord(parsed) && isRecord(parsed.agents) ? parsed.agents : {};
   const agents: Record<string, OverrideEntry> = {};
-  for (const [slug, entry] of Object.entries(parsed?.agents ?? {})) {
-    if (
-      isRecord(entry) &&
-      typeof entry.plugin === 'string' &&
-      (entry.execution === undefined || isRecord(entry.execution)) &&
-      (entry.model === undefined || typeof entry.model === 'string')
-    )
-      agents[slug] = entry as unknown as OverrideEntry;
+  for (const [slug, entry] of Object.entries(stored)) {
+    if (!isRecord(entry) || typeof entry.plugin !== 'string') continue;
+    const { execution, model } = entry;
+    if (execution !== undefined && !isRecord(execution)) continue;
+    if (model !== undefined && typeof model !== 'string') continue;
+    agents[slug] = {
+      plugin: entry.plugin,
+      ...(execution ? { execution: engineSelectionOf(execution) } : {}),
+      ...(model !== undefined ? { model } : {}),
+    };
   }
   return { version: 1, agents };
 }
@@ -114,11 +118,12 @@ function writeOverrides(
 
 /** The engine selection fields `execution` sets, and nothing else. */
 export function engineSelectionOf(
-  execution: AgentExecutionConfig | null | undefined,
+  execution: AgentExecutionConfig | Record<string, unknown> | null | undefined,
 ): EngineSelection {
   const selection: Record<string, unknown> = {};
+  const source: Record<string, unknown> = { ...(execution ?? {}) };
   for (const field of ENGINE_SELECTION_FIELDS) {
-    const value = execution?.[field];
+    const value = source[field];
     if (value === undefined || value === null || value === '') continue;
     if (isRecord(value) && Object.keys(value).length === 0) continue;
     selection[field] = value;
