@@ -14,6 +14,7 @@ import {
   pairingScopePresetString,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
+import { normalizeMatchNumberEntry } from '@kontourai/station-contracts/pairing-copy';
 import * as fileLocks from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -1841,6 +1842,89 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     expect(mismatch.status).toBe(409);
     expect(await mismatch.json()).toEqual({ error: 'match_number_mismatch' });
     expect(() => h.pairing.exchange(pending)).toThrow('request_denied');
+  });
+
+  test('cancel on the match-number consent page leaves the pairing request pending', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const pending = h.pairing.requestAccess({
+      endpoint: APP,
+      scope: 'orchestration:read',
+      deviceName: 'Phone',
+      requesterPosition: 'unproven',
+    });
+    const review = await requestChange(
+      h,
+      signed,
+      'POST',
+      `/api/pairing/requests/${pending.requestId}/confirm`,
+      {},
+    );
+    const { nonce } = await reviewChange(h, signed, review.id);
+    const cancelled = await h.consent.request(`/consent/${review.id}/decide`, {
+      method: 'POST',
+      headers: { ...h.headers(), cookie: signed.cookie },
+      body: JSON.stringify({ decision: 'deny', nonce }),
+    });
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toEqual({ status: 'denied' });
+    expect(h.pairing.listRequests()).toMatchObject([
+      { requestId: pending.requestId, status: 'pending' },
+    ]);
+    expect(() => h.pairing.exchange(pending)).toThrow('request_not_confirmed');
+  });
+
+  test('the actual consent page normalizes the same displayed digits as the shared client field', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const pending = h.pairing.requestAccess({
+      endpoint: APP,
+      scope: 'orchestration:read',
+      deviceName: 'Phone',
+      requesterPosition: 'unproven',
+    });
+    const transaction = await requestChange(
+      h,
+      signed,
+      'POST',
+      `/api/pairing/requests/${pending.requestId}/confirm`,
+      {},
+    );
+    const { html } = await reviewChange(h, signed, transaction.id);
+    const script = html.match(
+      /<script type="module" nonce="[^"]+">([\s\S]*?)<\/script>/,
+    )![1];
+    let normalizeEntry: (() => void) | undefined;
+    const input = {
+      value: '',
+      removeAttribute() {},
+      addEventListener(name: string, handler: () => void) {
+        if (name === 'input') normalizeEntry = handler;
+      },
+    };
+    runInNewContext(script, {
+      document: {
+        getElementById: (id: string) =>
+          id === 'match-number' ? input : { textContent: '' },
+        createElement: () => ({ setAttribute() {} }),
+        querySelector: () => ({ addEventListener() {}, after() {} }),
+      },
+    });
+    expect(normalizeEntry).toBeTypeOf('function');
+    for (const raw of [
+      '007 120',
+      '482\u00a0913',
+      '482\u2009913',
+      '482-913',
+      '４８２９１３',
+      '4829137',
+    ]) {
+      input.value = raw;
+      normalizeEntry?.();
+      expect(input.value.replace(/ /g, '')).toBe(
+        normalizeMatchNumberEntry(raw),
+      );
+    }
   });
 
   test('an operator session can deny a pending request without a passkey, and the denied request is gone', async () => {

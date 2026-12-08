@@ -486,7 +486,10 @@ describe('pairing approve/deny auth tier over the real boundary (#765 D5)', () =
     // still makes the explicit decision.
     const operatorConfirm = await harness.request(
       `/api/pairing/requests/${pending.requestId}/confirm`,
-      harness.json({}, harness.operatorCredential),
+      harness.json(
+        { matchNumber: pending.matchNumber },
+        harness.operatorCredential,
+      ),
     );
     expect(operatorConfirm.status).toBe(200);
   });
@@ -531,7 +534,14 @@ describe('pairing approve/deny auth tier over the real boundary (#765 D5)', () =
     expect(items).toEqual([expect.objectContaining({ viewerCanDecide: true })]);
     const confirm = await harness.request(
       `/api/pairing/requests/${pending.requestId}/confirm`,
-      { ...cookieInit(paired.credential, 'POST'), body: '{}' },
+      {
+        ...cookieInit(paired.credential, 'POST'),
+        headers: {
+          ...cookieInit(paired.credential, 'POST').headers,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ matchNumber: pending.matchNumber }),
+      },
       '203.0.113.41',
     );
     expect(confirm.status).toBe(200);
@@ -580,7 +590,14 @@ describe('pairing approve/deny auth tier over the real boundary (#765 D5)', () =
     // the same middleware that refused the unpromoted tier above.
     const confirm = await harness.request(
       `/api/pairing/requests/${pending.requestId}/confirm`,
-      cookieInit(paired.credential, 'POST'),
+      {
+        ...cookieInit(paired.credential, 'POST'),
+        headers: {
+          ...cookieInit(paired.credential, 'POST').headers,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ matchNumber: pending.matchNumber }),
+      },
       '203.0.113.31',
     );
     expect(confirm.status).toBe(200);
@@ -643,6 +660,7 @@ describe('a request that asks for an elevated grant', () => {
         },
         body: JSON.stringify({
           scope: 'orchestration:read orchestration:operate terminal:operate',
+          matchNumber: pending.matchNumber,
         }),
       },
       '203.0.113.51',
@@ -663,6 +681,7 @@ describe('a request that asks for an elevated grant', () => {
         body: JSON.stringify({
           deviceName: 'Peer Station',
           kind: 'delegation',
+          showsMatchNumber: true,
         }),
       },
     );
@@ -711,7 +730,9 @@ describe('a request that asks for an elevated grant', () => {
       );
 
     const asked = await harness.deviceAccessRequest('Phone', WITH_FULL_ACCESS);
-    const keptAll = await confirm(asked.requestId, {});
+    const keptAll = await confirm(asked.requestId, {
+      matchNumber: asked.matchNumber,
+    });
     expect(keptAll.status).toBe(200);
     expect(await keptAll.json()).toMatchObject({ scope: WITH_FULL_ACCESS });
 
@@ -720,6 +741,7 @@ describe('a request that asks for an elevated grant', () => {
       WITH_FULL_ACCESS,
     );
     const trimmed = await confirm(trimmedRequest.requestId, {
+      matchNumber: trimmedRequest.matchNumber,
       scope: 'orchestration:read',
     });
     expect(trimmed.status).toBe(200);
@@ -730,6 +752,7 @@ describe('a request that asks for an elevated grant', () => {
       'orchestration:read',
     );
     const widened = await confirm(narrow.requestId, {
+      matchNumber: narrow.matchNumber,
       scope: 'orchestration:read coding:exec',
     });
     expect(widened.status).toBe(400);
@@ -768,10 +791,12 @@ test("the desktop home-proven local grant can invite and approve a phone, which 
       offerId: offer.offerId,
       proof: offer.challenge,
       deviceName: 'Phone',
+      showsMatchNumber: true,
     }),
   );
   expect(pendingResponse.status).toBe(202);
-  const pending = (await pendingResponse.json()) as DevicePairingRequest;
+  const pending =
+    (await pendingResponse.json()) as DevicePairingCodeRequestResponse;
   const authorization = { Authorization: `Bearer ${desktop.credential}` };
   expect(
     (await h.request('/api/pairing/requests', { headers: authorization }))
@@ -788,7 +813,7 @@ test("the desktop home-proven local grant can invite and approve a phone, which 
     (
       await h.request(
         `/api/pairing/requests/${pending.requestId}/confirm`,
-        h.json({}, desktop.credential),
+        h.json({ matchNumber: pending.matchNumber }, desktop.credential),
       )
     ).status,
   ).toBe(200);
@@ -877,7 +902,7 @@ test("the desktop home-proven local grant can invite and approve a phone, which 
   const approvedFullAccess = await h.request(
     `/api/pairing/requests/${requestedFullAccess.requestId}/confirm`,
     {
-      ...h.json({}),
+      ...h.json({ matchNumber: requestedFullAccess.matchNumber }),
       headers: { ...browserHeaders, 'Content-Type': 'application/json' },
     },
   );
@@ -1005,6 +1030,7 @@ describe('host browser cannot transfer protected promotion authority', () => {
         ).toBe('pending');
       }
       const narrowed = await h.browserPost(confirmPath, {
+        matchNumber: pending.matchNumber,
         scope: 'orchestration:read',
       });
       expect(narrowed.status).toBe(200);
@@ -1054,7 +1080,7 @@ describe('host browser cannot transfer protected promotion authority', () => {
       );
       const confirmed = await h.request(
         `/api/pairing/requests/${pending.requestId}/confirm`,
-        h.json({}, h.operatorCredential),
+        h.json({ matchNumber: pending.matchNumber }, h.operatorCredential),
       );
       expect(confirmed.status).toBe(200);
       expect(await confirmed.json()).toMatchObject({ scope });
@@ -1159,15 +1185,20 @@ test.each([
     const requested = await h.request(
       '/.well-known/station/v1/pairing/access-request',
       {
-        ...h.json({ deviceName: 'Peer Station', kind: 'delegation' }),
+        ...h.json({
+          deviceName: 'Peer Station',
+          kind: 'delegation',
+          showsMatchNumber: true,
+        }),
         headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
       },
     );
     expect(requested.status).toBe(202);
-    const pending = (await requested.json()) as {
+    const { matchNumber, ...pending } = (await requested.json()) as {
       requestId: string;
       offerId: string;
       proof: string;
+      matchNumber: string;
     };
     const confirmPath = `/api/pairing/requests/${pending.requestId}/confirm`;
     if (operation === 'request' || operation === 'deny') {
@@ -1184,7 +1215,12 @@ test.each([
       });
     }
     expect(
-      (await h.request(confirmPath, h.json({}, h.operatorCredential))).status,
+      (
+        await h.request(
+          confirmPath,
+          h.json({ matchNumber }, h.operatorCredential),
+        )
+      ).status,
     ).toBe(200);
     const exchanged = await h.request(
       '/.well-known/station/v1/pairing/exchange',
@@ -1343,6 +1379,7 @@ test('cancelled invitations cannot grant access and unsolicited requests cannot 
     {
       ...h.json({
         deviceName: 'Uninvited browser',
+        showsMatchNumber: true,
         scope: 'orchestration:read',
         approval: 'on-create',
       }),
@@ -1763,6 +1800,7 @@ describe('#3557 Station groups at the HTTP boundary', () => {
       request.requestId,
       { kind: 'presented-credential' },
       { principalId, kind: 'verified-ingress' },
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     return {
       principalId,
@@ -1781,7 +1819,14 @@ describe('#3557 Station groups at the HTTP boundary', () => {
     const confirm = () =>
       harness.request(
         `/api/pairing/requests/${pending.requestId}/confirm`,
-        { ...cookieInit(casey.credential, 'POST'), body: '{}' },
+        {
+          ...cookieInit(casey.credential, 'POST'),
+          headers: {
+            ...cookieInit(casey.credential, 'POST').headers,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ matchNumber: pending.matchNumber }),
+        },
         '203.0.113.61',
       );
     expect([401, 403]).toContain((await confirm()).status);
@@ -1950,6 +1995,7 @@ describe('#3557 personal access tokens at the HTTP boundary', () => {
       request.requestId,
       { kind: 'presented-credential' },
       { principalId, kind: 'verified-ingress' },
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     return {
       principalId,
@@ -2160,47 +2206,96 @@ describe('#3557 personal access tokens at the HTTP boundary', () => {
   });
 });
 
-test('no direct authority approves without the right number via the operator route', async () => {
-  const harness = await createHarness();
-  const pending = await harness.createPendingRequest('Matching test device');
-  expect(pending.matchNumber).toMatch(/^[0-9]{6}$/);
-  const offer = harness.security.devicePairing
-    .listRequests()
-    .find((request) => request.requestId === pending.requestId);
-  expect(offer).toBeDefined();
-  const confirm = (body: Record<string, unknown>) =>
-    harness.request(
-      `/api/pairing/requests/${pending.requestId}/confirm`,
-      harness.json(body, harness.operatorCredential),
+test.each(['operator', 'promoted device', 'local grant'] as const)(
+  'a %s can approve only with the right number',
+  async (role) => {
+    const h = await createHarness();
+    let credential = h.operatorCredential;
+    if (role === 'promoted device') {
+      const paired = await h.pairDevice('Approver');
+      h.security.devicePairing.setDeviceApprovalAuthority(
+        paired.device.id,
+        true,
+        { kind: 'presented-credential' },
+      );
+      credential = paired.credential;
+    } else if (role === 'local grant') {
+      const minted = await h.request(
+        '/.well-known/station/v1/pairing/local-grant',
+        h.json({ secret: h.localGrantSecret(), deviceName: 'Approver' }),
+        '127.0.0.1',
+      );
+      expect(minted.status).toBe(200);
+      credential = ((await minted.json()) as { credential: string }).credential;
+    }
+    const kept = await h.createPendingRequest('Matching device');
+    const turnedDown = await h.createPendingRequest('Other device');
+    expect(kept.matchNumber).toMatch(/^[0-9]{6}$/);
+    expect(turnedDown.matchNumber).toMatch(/^[0-9]{6}$/);
+    expect(kept.matchNumber).not.toBe(turnedDown.matchNumber);
+    const confirm = (requestId: string, body: Record<string, unknown>) =>
+      h.request(
+        `/api/pairing/requests/${requestId}/confirm`,
+        h.json(body, credential),
+      );
+    const exchange = (receipt: typeof kept, proof = receipt.proof) =>
+      h.request(
+        '/.well-known/station/v1/pairing/exchange',
+        h.json({
+          requestId: receipt.requestId,
+          offerId: receipt.offerId,
+          proof,
+        }),
+      );
+    for (const { body, error } of [
+      { body: {}, error: 'match_number_required' },
+      { body: { matchNumber: '12345' }, error: 'match_number_invalid' },
+    ]) {
+      const refused = await confirm(kept.requestId, body);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ error });
+      const pending = await exchange(kept);
+      expect(pending.status).toBe(409);
+      expect(await pending.json()).toEqual({ error: 'request_not_confirmed' });
+    }
+    const mismatch = await confirm(turnedDown.requestId, {
+      matchNumber: kept.matchNumber,
+    });
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toMatchObject({
+      error: 'match_number_mismatch',
+    });
+    const wrongProof = await exchange(turnedDown, 'another-proof');
+    expect(await wrongProof.json()).not.toHaveProperty('reason');
+    const denial = await exchange(turnedDown);
+    expect(denial.status).toBe(403);
+    expect(await denial.json()).toEqual({
+      error: 'request_denied',
+      reason: 'match_mismatch',
+    });
+    expect(
+      (
+        await confirm(turnedDown.requestId, {
+          matchNumber: turnedDown.matchNumber,
+        })
+      ).status,
+    ).toBe(409);
+    const records = h.audits.filter(
+      (audit) => audit.event === 'station.pairing.match_mismatch',
     );
-  const exchange = () =>
-    harness.request(
-      '/.well-known/station/v1/pairing/exchange',
-      harness.json({
-        offerId: pending.offerId,
-        requestId: pending.requestId,
-        proof: pending.proof,
-      }),
-    );
-  const missing = await confirm({});
-  expect(missing.status).toBe(400);
-  expect(await missing.json()).toMatchObject({
-    error: 'match_number_required',
-  });
-  const before = await exchange();
-  expect(before.status).toBe(409);
-  expect(await before.json()).toEqual({ error: 'request_not_confirmed' });
-  const malformed = await confirm({ matchNumber: '12345' });
-  expect(malformed.status).toBe(400);
-  expect(await malformed.json()).toMatchObject({
-    error: 'match_number_invalid',
-  });
-  expect(harness.security.devicePairing.listRequests()).toContainEqual(offer);
-  expect((await confirm({ matchNumber: pending.matchNumber })).status).toBe(
-    200,
-  );
-  expect((await exchange()).status).toBe(200);
-});
+    expect(records).toHaveLength(1);
+    expect(Object.keys(records[0]!).sort()).toEqual([
+      'approver',
+      'event',
+      'source',
+      'timestamp',
+    ]);
+    expect(
+      (await confirm(kept.requestId, { matchNumber: kept.matchNumber })).status,
+    ).toBe(200);
+    expect((await exchange(kept)).status).toBe(200);
+  },
+);
 
 test('the Station assigns the number on both request routes even when the requester sends one', async () => {
   const harness = await createHarness();
@@ -2285,4 +2380,114 @@ test('the Station assigns the number on both request routes even when the reques
     );
     expect(exchange.status).toBe(200);
   }
+});
+
+test('the tray endpoint can no longer approve, and still lists and denies the request', async () => {
+  const h = await createHarness();
+  const pending = await h.createPendingRequest('Tray review test device');
+  const tray = (action: 'list' | 'approve' | 'deny') =>
+    h.request(
+      '/.well-known/station/v1/pairing/local-access',
+      h.json({
+        secret: h.localGrantSecret(),
+        action,
+        ...(action === 'list' ? {} : { requestId: pending.requestId }),
+      }),
+      '127.0.0.1',
+    );
+  const refused = await tray('approve');
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({ error: 'review_in_station' });
+  const list = await tray('list');
+  expect(list.status).toBe(200);
+  expect(await list.json()).toMatchObject({
+    requests: [{ requestId: pending.requestId, status: 'pending' }],
+  });
+  const exchange = () =>
+    h.request(
+      '/.well-known/station/v1/pairing/exchange',
+      h.json({
+        offerId: pending.offerId,
+        requestId: pending.requestId,
+        proof: pending.proof,
+      }),
+    );
+  expect((await exchange()).status).toBe(409);
+  expect((await tray('deny')).status).toBe(200);
+  const denied = await exchange();
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toEqual({ error: 'request_denied' });
+});
+
+test('only a declared requester can claim a waiting offer, and an older requester can claim a preapproved one', async () => {
+  const h = await createHarness();
+  const createOffer = async (approval?: 'on-create') => {
+    const response = await h.request(
+      '/api/pairing/offers',
+      h.json(
+        {
+          endpoint: ORIGIN,
+          ...(approval ? { approval, scope: 'orchestration:read' } : {}),
+        },
+        h.operatorCredential,
+      ),
+    );
+    expect(response.status).toBe(201);
+    return (await response.json()) as DevicePairingOffer;
+  };
+  const waiting = await createOffer();
+  const claim = (
+    offer: DevicePairingOffer,
+    declaration: Record<string, unknown>,
+  ) =>
+    h.request(
+      '/.well-known/station/v1/pairing/request',
+      h.json({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Waiting device',
+        ...declaration,
+      }),
+    );
+  for (const declaration of [
+    {},
+    { showsMatchNumber: false },
+    { showsMatchNumber: 'true' },
+    { showsMatchNumber: 1 },
+  ]) {
+    const code = await claim(waiting, declaration);
+    expect(code.status).toBe(400);
+    expect(await code.json()).toMatchObject({ error: 'update_required' });
+    const access = await h.request(
+      '/.well-known/station/v1/pairing/access-request',
+      {
+        ...h.json({ deviceName: 'Waiting device', ...declaration }),
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+      },
+    );
+    expect(access.status).toBe(400);
+    expect(await access.json()).toMatchObject({ error: 'update_required' });
+    expect(h.security.devicePairing.listRequests()).toHaveLength(0);
+  }
+  const current = await claim(waiting, { showsMatchNumber: true });
+  expect(current.status).toBe(202);
+  expect(await current.json()).toMatchObject({
+    matchNumber: expect.stringMatching(/^[0-9]{6}$/),
+  });
+  const invitation = await createOffer('on-create');
+  const older = await claim(invitation, {});
+  expect(older.status).toBe(202);
+  const preapproved = (await older.json()) as DevicePairingCodeRequestResponse;
+  expect(preapproved).not.toHaveProperty('matchNumber');
+  const exchange = () =>
+    h.request(
+      '/.well-known/station/v1/pairing/exchange',
+      h.json({
+        requestId: preapproved.requestId,
+        offerId: invitation.offerId,
+        proof: invitation.challenge,
+      }),
+    );
+  expect((await exchange()).status).toBe(200);
+  expect((await exchange()).status).not.toBe(200);
 });
