@@ -57,6 +57,7 @@ const renderFault = vi.hoisted(() => ({ enabled: false }));
 const shown = vi.hoisted(() => ({
   session: null as Partial<ChatSession> | null,
   changes: false,
+  agentsLoaded: true,
   mobile: false,
   sessions: [] as Partial<ChatSession>[],
 }));
@@ -82,7 +83,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/AgentsContext', () => {
   const agents = [{ slug: 'claude', name: 'Claude' }];
-  return { useAgents: () => agents, useAgentsLoaded: () => true };
+  return { useAgents: () => agents, useAgentsLoaded: () => shown.agentsLoaded };
 });
 
 vi.mock('../contexts/ConfigContext', () => ({
@@ -306,6 +307,7 @@ beforeEach(() => {
   shown.session = null;
   shown.sessions = [];
   shown.changes = false;
+  shown.agentsLoaded = true;
   shown.mobile = false;
   preview.enabled = false;
   window.localStorage.clear();
@@ -599,6 +601,35 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(fetchConversationById).toHaveBeenCalledTimes(2));
   expect(window.location.pathname).toBe('/chats/missing-conversation');
+});
+
+test('Chats exits the opening state and offers Retry when the Agent catalog is unavailable', async () => {
+  shown.agentsLoaded = false;
+  preview.enabled = true;
+  const link = '/chats/conversation-cold';
+  let resolveLookup: (value: { id: string; agentSlug: string }) => void = () =>
+    undefined;
+  fetchConversationById.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveLookup = resolve;
+    }),
+  );
+  navigationStore.navigate(link);
+  mountChat(true);
+
+  const opening = await screen.findByRole('status', {
+    name: 'Opening conversation',
+  });
+  await act(async () => {
+    resolveLookup({ id: 'conversation-cold', agentSlug: 'claude' });
+  });
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(opening.isConnected).toBe(false);
+  expect(openConversationAction).not.toHaveBeenCalled();
+  fireEvent.click(retry);
+  await waitFor(() => expect(fetchConversationById).toHaveBeenCalledTimes(2));
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(window.location.pathname).toBe(link);
 });
 
 test.each([false, true])(

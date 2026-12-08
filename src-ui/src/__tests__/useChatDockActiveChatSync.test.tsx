@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatDockActiveChatSync } from '../components/chat-dock/useChatDockActiveChatSync';
@@ -59,41 +59,6 @@ describe('useChatDockActiveChatSync', () => {
     await waitFor(() => expect(result.current.pendingChat).toBeNull());
     expect(openConversation).toHaveBeenCalledOnce();
     expect(fetchConversationById).toHaveBeenCalledOnce();
-  });
-
-  it('settles a Chats link and lets Retry fetch again while the agent catalog is unavailable', async () => {
-    const openConversation = vi.fn().mockResolvedValue(false);
-    const { result } = renderHook(
-      () =>
-        useChatDockActiveChatSync({
-          activeChat: 'thread-1',
-          ownsRoute: true,
-          agentCatalogKey: '',
-          agentsLoaded: false,
-          apiBase: '/api',
-          sessions: [],
-          openConversation,
-          setActiveSessionId: vi.fn(),
-          updateParams,
-          showSurface,
-        }),
-      { wrapper: StrictMode },
-    );
-
-    await waitFor(() => expect(result.current.failedChat).toBe('thread-1'));
-    expect(result.current.pendingChat).toBeNull();
-    expect(fetchConversationById).toHaveBeenCalledTimes(1);
-    expect(updateParams).not.toHaveBeenCalled();
-    fetchConversationById.mockResolvedValueOnce({
-      id: 'thread-1',
-      agentSlug: 'claude',
-    });
-    openConversation.mockResolvedValueOnce(true);
-    act(() => result.current.retry());
-    await waitFor(() => expect(result.current.pendingChat).toBeNull());
-    expect(result.current.failedChat).toBeNull();
-    expect(fetchConversationById).toHaveBeenCalledTimes(2);
-    expect(openConversation).toHaveBeenCalledTimes(2);
   });
 
   it('retries a cold deep link when the agent-backed opener becomes ready', async () => {

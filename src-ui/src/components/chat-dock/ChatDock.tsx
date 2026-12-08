@@ -3638,9 +3638,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         options?.model,
         options?.conversationUpdatedAt,
         options?.acceptedModel,
-        options,
+        inChatsRoute ? { ...options, replaceChatHistory: true } : options,
       ),
-    [openConversationInScopedPane],
+    [inChatsRoute, openConversationInScopedPane],
   );
   useEffect(() => {
     const openNewChat = (event: Event) => {
@@ -3795,8 +3795,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     requestAuthority,
   ]);
 
+  const [routeOpen, setRouteOpen] = useState<{
+    chatId: string;
+    pending: boolean;
+  } | null>(null);
+  const [retryingRouteChat, setRetryingRouteChat] = useState(false);
+  const retryRouteChat = () => {
+    setRouteOpen(null);
+    setRetryingRouteChat(true);
+  };
   const beginColdReaderOpen = useCallback(() => {
     const request = beginReaderOpen();
+    const opening =
+      inChatsRoute && chatsRouteId
+        ? { chatId: chatsRouteId, pending: true }
+        : null;
+    if (opening) setRouteOpen(opening);
     return {
       current: request.current,
       isCurrent: request.dataCurrent,
@@ -3806,17 +3820,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         request.accept();
         return true;
       },
-      finish: request.finish,
+      finish: () => {
+        request.finish();
+        if (opening)
+          setRouteOpen((current) =>
+            current === opening ? { ...opening, pending: false } : current,
+          );
+      },
     };
-  }, [beginReaderOpen]);
-  // Sync activeChat (conversationId) from URL to local state
-  const {
-    pendingChat: openingChat,
-    failedChat,
-    retry: retryRouteChat,
-  } = useChatDockActiveChatSync({
-    activeChat,
-    ownsRoute: inChatsRoute,
+  }, [beginReaderOpen, chatsRouteId, inChatsRoute]);
+  const { pendingChat: openingChat } = useChatDockActiveChatSync({
+    activeChat: inChatsRoute && retryingRouteChat ? null : activeChat,
     agentCatalogKey: agents
       .map((agent) => agent.slug)
       .sort()
@@ -3827,9 +3841,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     openConversation: openColdConversationInScopedPane,
     beginOpen: beginColdReaderOpen,
     setActiveSessionId,
-    updateParams,
-    showSurface,
+    updateParams: inChatsRoute ? () => {} : updateParams,
+    showSurface: inChatsRoute ? () => {} : showSurface,
   });
+  // Give the shared sync one render with no pointer so Retry starts a fresh
+  // lookup without changing the URL.
+  useEffect(() => {
+    if (retryingRouteChat) setRetryingRouteChat(false);
+  }, [retryingRouteChat]);
+  const routeAttempt =
+    inChatsRoute && routeOpen?.chatId === chatsRouteId ? routeOpen : null;
   // The dock still holds the conversation it showed before; until the one
   // the URL names opens, cover it with the opening state.
   const requestedChat = inChatsRoute ? chatsRouteId : openingChat;
@@ -3841,7 +3862,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // named: the header, the inbox selection and the This Chat card. A draft
   // or an imported session in front of it keeps its own identity.
   const showOpeningIdentity =
-    coveringStaleChat && !showNewChatModal && !importedSessionId;
+    coveringStaleChat &&
+    (!inChatsRoute || routeAttempt?.pending === true) &&
+    !showNewChatModal &&
+    !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
@@ -6351,7 +6375,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             coveringStaleChat &&
                             !showNewChatModal &&
                             !importedSessionId ? (
-                              failedChat && failedChat === chatsRouteId ? (
+                              routeAttempt?.pending === false ? (
                                 <ErrorState
                                   variant="compact"
                                   title="Could not open chat"
@@ -6370,13 +6394,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     </>
                                   }
                                 />
-                              ) : (
+                              ) : showOpeningIdentity ? (
                                 <SkeletonBlock
                                   count={2}
                                   label={openingLabel}
                                   className="chat-dock__deep-link-opening"
                                 />
-                              )
+                              ) : null
                             ) : null}
                             {/* The chat the draft opened over stays mounted under it,
                       hidden and inert, so its form answers, reply text and

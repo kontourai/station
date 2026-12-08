@@ -1,5 +1,5 @@
 import { fetchConversationById } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { OpenConversationOptions } from '../../hooks/useChatDockActions';
 import {
   getNotificationOpenNotice,
@@ -14,7 +14,6 @@ type ConversationLookup = Awaited<ReturnType<typeof fetchConversationById>>;
 
 interface UseChatDockActiveChatSyncArgs {
   activeChat: string | null;
-  ownsRoute?: boolean;
   agentCatalogKey: string;
   updateParams: (params: Record<string, string | null>) => void;
   showSurface: (
@@ -47,7 +46,6 @@ interface UseChatDockActiveChatSyncArgs {
 
 export function useChatDockActiveChatSync({
   activeChat,
-  ownsRoute = false,
   agentCatalogKey,
   agentsLoaded,
   apiBase,
@@ -65,12 +63,9 @@ export function useChatDockActiveChatSync({
    * one opened).
    */
   pendingChat: string | null;
-  failedChat: string | null;
-  retry: () => void;
 } {
   const [lookupRetryGeneration, setLookupRetryGeneration] = useState(0);
   const [pendingChat, setPendingChat] = useState<string | null>(null);
-  const [failedChat, setFailedChat] = useState<string | null>(null);
   /**
    * The lookup in flight, shared by a second attempt for the same chat on
    * the same Station: the catalog loading mid-lookup re-runs the open, not
@@ -86,11 +81,6 @@ export function useChatDockActiveChatSync({
     attemptKeys: string[];
     readerCurrent?: () => boolean;
   } | null>(null);
-  const retry = useCallback(() => {
-    attemptRef.current = null;
-    setFailedChat(null);
-    setLookupRetryGeneration((generation) => generation + 1);
-  }, []);
   const requestGenerationRef = useRef(0);
   const openConversationRef = useRef(openConversation);
   const beginOpenRef = useRef(beginOpen);
@@ -149,35 +139,24 @@ export function useChatDockActiveChatSync({
     }
     const attempt = attemptRef.current;
     // A retry may renew transport work, never a superseded reader selection.
-    if (attempt.readerCurrent?.() === false) {
-      if (ownsRoute) {
-        setPendingChat(null);
-        setFailedChat(activeChat);
-      }
-      return;
-    }
+    if (attempt.readerCurrent?.() === false) return;
     // Loading and confirmed-empty catalogs share a key; include successful
     // load state so the latter gets its own attempt (#945).
     const attemptKey = `${agentsLoaded}:${agentCatalogKey}:${lookupRetryGeneration}`;
-    if (attempt.attemptKeys.includes(attemptKey)) return;
-    if (attempt.attemptKeys.length >= 2) {
-      if (ownsRoute) {
-        setPendingChat(null);
-        setFailedChat(activeChat);
-      }
+    if (
+      attempt.attemptKeys.includes(attemptKey) ||
+      attempt.attemptKeys.length >= 2
+    )
       return;
-    }
 
     // A cold URL can resolve before the agent catalog. Permit one retry only
     // when that catalog's actual contents (or loaded state) change; callback
     // identity changes must never create an unbounded reopen loop.
     attempt.attemptKeys.push(attemptKey);
-    setFailedChat(null);
     setPendingChat(activeChat);
     const requestGeneration = ++requestGenerationRef.current;
     let cancelled = false;
     let completed = false;
-    let openedRoute = false;
     const request = beginOpenRef.current?.();
     attempt.readerCurrent = request?.current;
     const releaseAttempt = () => {
@@ -204,8 +183,7 @@ export function useChatDockActiveChatSync({
      * (#1613, archive#795); this helper does not duplicate that rule.
      */
     const clearDeadChatPointer = () => {
-      if (ownsRoute) setFailedChat(activeChat);
-      else updateParamsRef.current({ chat: null, dock: null });
+      updateParamsRef.current({ chat: null, dock: null });
     };
     /**
      * A notification asked for this chat: say why it did not open instead
@@ -243,10 +221,6 @@ export function useChatDockActiveChatSync({
      * model's inbound sync applies the close, so Chat ended hidden.
      */
     const revealSessionInChat = () => {
-      if (ownsRoute) {
-        setFailedChat(activeChat);
-        return;
-      }
       updateParamsRef.current({ chat: null });
       showSurfaceRef.current('chat', { session: activeChat });
     };
@@ -306,7 +280,6 @@ export function useChatDockActiveChatSync({
                   model: conversation.model,
                   acceptedModel: conversation.acceptedModel,
                   revealDock: false,
-                  ...(ownsRoute ? { replaceChatHistory: true } : {}),
                   ...execution,
                 },
               )
@@ -316,7 +289,6 @@ export function useChatDockActiveChatSync({
                 {
                   projectSlug: conversation.projectSlug ?? undefined,
                   revealDock: false,
-                  ...(ownsRoute ? { replaceChatHistory: true } : {}),
                   ...execution,
                 },
               );
@@ -333,7 +305,6 @@ export function useChatDockActiveChatSync({
           revealSessionInChat();
         }
         if (opened !== false) takeNotificationChat(activeChat);
-        openedRoute = opened === true;
       } catch (error) {
         if (!isCurrent()) return;
         if (hydratedLocally()) return;
@@ -359,15 +330,8 @@ export function useChatDockActiveChatSync({
         // user just opened, while a persistent 404 still gives up on it.
         if (attempt.attemptKeys.length < 2) {
           retryTimer = setTimeout(() => {
-            if (isCurrent()) {
+            if (isCurrent())
               setLookupRetryGeneration((generation) => generation + 1);
-            } else if (
-              ownsRoute &&
-              requestGeneration === requestGenerationRef.current
-            ) {
-              setPendingChat(null);
-              setFailedChat(activeChat);
-            }
           }, 250);
           return;
         }
@@ -380,24 +344,14 @@ export function useChatDockActiveChatSync({
       } finally {
         if (!cancelled) {
           completed = true;
-          if (isCurrent() && retryTimer === undefined) {
-            setPendingChat(null);
-            if (ownsRoute && !openedRoute && !hydratedLocally())
-              setFailedChat(activeChat);
-          } else if (
+          if (isCurrent() && retryTimer === undefined) setPendingChat(null);
+          else if (
             requestGeneration === requestGenerationRef.current &&
             !hydratedLocally() &&
             request?.shouldRetry?.()
           ) {
             releaseAttempt();
             setLookupRetryGeneration((generation) => generation + 1);
-          } else if (
-            ownsRoute &&
-            retryTimer === undefined &&
-            requestGeneration === requestGenerationRef.current
-          ) {
-            setPendingChat(null);
-            if (!openedRoute && !hydratedLocally()) setFailedChat(activeChat);
           }
         }
         request?.finish();
@@ -416,8 +370,7 @@ export function useChatDockActiveChatSync({
     agentsLoaded,
     apiBase,
     lookupRetryGeneration,
-    ownsRoute,
   ]);
 
-  return { pendingChat, failedChat, retry };
+  return { pendingChat };
 }
