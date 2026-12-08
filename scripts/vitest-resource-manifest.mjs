@@ -839,6 +839,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // and its EXIT STATUS are proven, not just its pure decision functions.
   // Bounded single-shot children per case.
   'scripts/__tests__/test-temp-dir-ratchet.test.ts',
+  'scripts/__tests__/architecture-ratchet.test.ts',
   // #2176: its real-tree half, split out for the repo-scans job; same
   // `git ls-files`/child-process shape as the file above.
   'scripts/__tests__/test-temp-dir-ratchet.scan.test.ts',
