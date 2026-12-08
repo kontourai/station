@@ -105,13 +105,3 @@
 .chat-model-popover__agents button {
   min-block-size: var(--touch-target-min);
 }
-
-.chat-model-trigger__agent {
-  margin-inline-end: var(--k-space-1);
-}
-
-@container (max-width: 420px) {
-  .chat-model-trigger__agent {
-    display: none;
-  }
-}

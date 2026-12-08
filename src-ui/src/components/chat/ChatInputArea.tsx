@@ -2330,7 +2330,7 @@ export function ChatInputArea({
             {chatWorkspace && !childReply && (
               <ComposerChoice
                 ref={modelButtonRef}
-                className="chat-input__model-btn chat-model-trigger"
+                className="chat-input__model-btn"
                 icon={
                   effectiveModelInfo ? (
                     <ModelIcon model={effectiveModelInfo} />
@@ -2343,16 +2343,7 @@ export function ChatInputArea({
                 aria-expanded={modelPickerOpen}
                 aria-label={modelAccessibleLabel}
                 caption={null}
-                value={
-                  <>
-                    {agentLabel && (
-                      <span className="chat-model-trigger__agent">
-                        {agentLabel} ·
-                      </span>
-                    )}
-                    {modelLabel}
-                  </>
-                }
+                value={modelLabel}
                 valueClassName="chat-input__model-name"
               />
             )}

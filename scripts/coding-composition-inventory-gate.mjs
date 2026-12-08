@@ -129,6 +129,10 @@ const expectedDependencies = new Map(
     // chat handoff seam so the inventory remains explicit.
     'src-ui/src/components/chat/FileMentionAutocomplete.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':

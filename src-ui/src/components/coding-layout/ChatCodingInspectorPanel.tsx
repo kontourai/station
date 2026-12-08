@@ -90,7 +90,7 @@ export function CodingInspectorPanel({
               />
             </div>
           ) : !project ? (
-            <Empty variant="compact" label="No project folder for this chat" />
+            <Empty variant="compact" label="This chat has no project folder" />
           ) : key === 'changes' ? (
             <DiffPanel projectSlug={project.slug} workingDir={project.gitDir} />
           ) : filePath ? (
