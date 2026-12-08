@@ -474,6 +474,16 @@ export async function resolveExternalEngineReadiness(
               reason: 'disabled',
             };
           }
+          if (!publicEngineConnectionId && detected) {
+            return {
+              engineId,
+              name,
+              detected,
+              ready: false,
+              source: null,
+              reason: 'not_connected',
+            };
+          }
           if (adapterReadiness.ready) {
             return {
               engineId,

@@ -261,9 +261,7 @@ export function ACPConnectionSetupPanel({
             advancedOpen={state.advancedOpen}
             nameInputRef={nameInputRef}
             idLocked={editing}
-            hasSavedArgs={Boolean(
-              editConnection?.argsConfigured || editConnection?.args?.length,
-            )}
+            hasSavedArgs={Boolean(editConnection?.argsConfigured)}
             onClearArgs={() => dispatch({ type: 'clear-args' })}
             onDraftChange={(field, value) =>
               dispatch({ type: 'draft', field, value })

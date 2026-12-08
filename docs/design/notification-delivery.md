@@ -51,8 +51,10 @@ space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The bell groups **Needs attention** and **Activity** in equal-width tabs.
-Tap a notification to open its destination. **Mark done** clears a session
-failure from Needs attention. On phones, drag the shared handle to resize the
+Tap a notification to open its destination. A session failure leads with its
+next step: the cause's own recovery when Station knows one, otherwise
+**Open session**. **Mark done**, in the row menu and the swipe actions, clears
+it from Needs attention. On phones, drag the shared handle to resize the
 panel; with the **Swipe actions** preview, swipe a row to reveal the
 available management actions. The row menu offers the same snooze choices and
 dismiss action. Snoozing or dismissing a row leaves the panel open. Activity

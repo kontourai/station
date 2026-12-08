@@ -40,6 +40,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 | [StationOrchestrationInstructions](#stationorchestrationinstructions) | Compose the Station tool guidance an Agent receives from the tools its session is actually offered. | `src-server/runtime/agents/station-orchestration-instructions.ts` |
 | [SessionMessageDelivery](#sessionmessagedelivery) | Put one message into another Session once: start a turn, steer the running one, or answer busy. | `packages/monument/src/session-message-delivery.ts` |
 | [SessionDigest](#sessiondigest) | Account for a Session's turns from recorded events alone, in pages that never exceed a byte cap. | `src-server/services/orchestration/session-digest.ts` |
+| [MilestoneFeed](#milestonefeed) | Answer, at once from the durable event record, which of the Station's operator's own chats ended a turn or need a person, for that one reader. | `src-server/services/orchestration/milestone-feed.ts` |
 | [DestinationRegistry](#destinationregistry) | Project one immutable destination inventory into routing, navigation, commands, and badges. | `src-ui/src/app-shell/destination-registry.ts` |
 | [Keyboard shortcuts](#keyboard-shortcuts) | Register actions, resolve local bindings, and dispatch only under current input and modal conditions. | `src-ui/src/contexts/KeyboardShortcutsContext.tsx` |
 | [ColorThemes](#colorthemes) | Resolve a stored named palette and put it in force before first paint without changing Station's default. | `src-ui/src/lib/color-theme-catalog.ts` |
@@ -2114,6 +2115,125 @@ pin the bounds. Their presence is not an executed receipt against a real engine.
 See [agent configuration](../guides/self-configuring-agent.md#project-activity)
 for the tool-level behavior.
 
+## MilestoneFeed
+
+The Station's operator, following several of their own chats from a script or
+a terminal, should not have to ask each one to learn that a turn ended or that
+a chat needs a person.
+[MilestoneFeed](../../src-server/services/orchestration/milestone-feed.ts) is
+a read, not a subscription: each request is answered at once from the durable
+event record, and nothing is held between requests. There is no buffer, no
+waiter, no slot, no timer, no hook into the code that writes events and no
+state to lose in a restart. A follower is a client that asks again after a
+pause.
+
+**What a milestone is.** One stored Session event of a Session whose recorded
+owner is the operator, in the Project the request names (the Project the
+Session's own start record names, with no lineage or host-scope work):
+`turn.completed` (`turn.finished`, or `turn.stopped` when the engine reports
+it cancelled), `turn.aborted` (`turn.stopped`), `runtime.error` on a turn
+(`turn.failed`) and `request.opened` (`person.needed`). The turn kinds are the
+server's own terminal classification (`canonicalTerminalOutcome`) read as the
+Session digest reads it (`digestTurnOutcome`). Pull request feedback belongs
+to a conversation, not to one stored Session event, so it is not a milestone.
+A row is the kind, the Session and the time Station recorded the event, and
+nothing else: it names no conversation, because that is lineage work. Rows are
+never dropped and nothing is counted. The
+[contract](../../packages/contracts/src/milestone-feed.ts) states the shape.
+
+**One row per turn.** A turn is its first terminal event in store order. A
+Stop writes `turn.aborted` at once and the engine may later write
+`turn.completed` with `finishReason: cancelled`; the digest selects the last
+terminal event, which changes after a reader has been given a row, so the feed
+takes the first, which cannot. Whether a terminal event has an earlier one is
+looked for among the 200 events of the same Session and turn that immediately
+precede it, newest first, stopping at the first terminal one
+(`readMilestoneTurnEnd`, through the existing `idx_events_thread_turn_sequence`;
+no new index). **Limit:** a turn that records a second terminal event more than
+200 of its own events after its first would produce a second row. Station does
+not write turns that way. Only an event that would become a row (the operator's
+Session, in the Project) is looked up, never one skipped for owner or Project.
+
+**Cursor and bounded work.** A cursor is the event record's own position
+(`global_sequence`), tagged with the record's identity; one that this record
+cannot have produced is refused. One read examines at most 2,000 events after
+its cursor, through `idx_events_global_sequence`
+(`EventStore.scanMilestoneEvents`: an index-only range seek that stops after
+the bound, then a range seek bounded by the last event it saw, with the
+store's high-water mark read in the same read transaction). A window that is
+not full reached the end of the record, so the cursor moves to the high-water
+mark and `more` is false, even when the tail it passed was deleted. `more` is
+true while the record has events past the returned cursor. Worst case, in
+rows visited: 6 for the cursor and the Project's own record (the record's
+identity and head, the head again inside the window's read transaction), 2,000
+index entries for the window and 2,000 rows for its candidates, an owner lookup
+and up to two Project lookups for each distinct Session with a candidate in the
+window (3 x 2,000 at the extreme of 2,000 Sessions), and for each terminal
+event that could be a row, at most `limit` (100) of them in one request whether
+or not the lookback gives a row (the page ends before the next one, with
+`more`), one read of the event and a lookback of
+at most 200 index rows (100 x 201): at most
+6 + 2,000 + 2,000 + 6,000 + 20,100 = 30,106 rows, and a few hundred in
+practice. No lineage is read, whatever the Session's history.
+
+**Whose Sessions.** A Session is in a Project only when its own start record
+names the Project's id. A Session attached from outside Station records the
+Project's slug and no id, so it is not in the feed yet: it produces no row, and
+the cursor moves past it. Matching on the slug is not done, because a slug can
+be reused.
+
+**Archived events.** The read covers the events in the live table.
+`ConversationRetention` (behind the `conversation-retention` Feature Preview)
+moves a conversation's events to the archive only
+after every Session of the conversation has been idle for the retention period
+(`STATION_CONVERSATION_RETENTION_DAYS`, default 30, least 1:
+[`oldEnough`](../../src-server/services/orchestration/conversation-retention.ts)).
+A milestone in a Session archived before it is read is not returned; when the
+Session is reopened its events return at their old positions behind the
+cursor and are not returned either. The read neither fails nor repeats across
+an archived range.
+
+**Admission.** The [route](../../src-server/routes/orchestration/milestone-feed.ts)
+decides first and synchronously, before it reads the query or looks up the
+Project: the preview is on, the request is a person's own, it resolves (once,
+through the resolver every orchestration route uses) to the operator, and it
+has the owner's standing as the pairing records stand
+([standing](../../src-server/routes/orchestration/milestone-feed-authority.ts)).
+Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
+every response the handler produces is `no-store`. Nothing the route decides
+outlives the request, so a revoked device, a turned-off preview or a lost
+standing ends a follower at its next read. A hosted Station does not mount the
+route (one function, `servesMilestoneFeed`, decides it for the runtime
+composition and for the tests, from the host's tenant registry and whether
+hosted tenant execution is required); with the preview off the handler passes the request on and Station
+answers as for any unknown path under the prefix.
+
+Evidence: the
+[read tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
+write real events to a real `EventStore` and pin the kinds, who and which
+Project, one row per turn, the cursor, the limit, the examined-events bound
+(also past 2,000 unrelated events), the lookback bound (rows visited by a
+terminal event after 5,000 events of its own turn, through the real GET), an
+attached Session, a deleted tail, an archived range, a restart and the query
+plans; the
+[route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
+drive admission (with the real principal resolver and the real standing
+check), the headers of the handler's responses, the preview-off answer
+against an unknown path, and the SDK over HTTP; the
+[mounted matrix](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+drives the operator and the CLI over real session records and the bound
+through the real GET; a
+[tool-list test](../../src-server/tools/__tests__/station-control-no-milestone-feed.test.ts)
+pins that no Station Control tool reaches the feed. None of them is an
+executed receipt against a real engine.
+
+Not built: holding a request open until something happens, pull request
+feedback, scheduled runs, readers other than the operator, naming a
+conversation on a row, reading archived Sessions, Sessions attached from
+outside Station, a second terminal event of a turn more than 200 of its own
+events after the first, a Station Control tool for agents in Station, a stream,
+and hosted Stations.
+
 ## CoordinatorWakeDelivery
 
 A person's coordinator Session (#3628) learns when their work needs them,
@@ -2327,6 +2447,42 @@ and cuts it at the branch-point turn. Its size is read from SQL first (event cou
 stored bytes, out-of-line content included), after authorization, and a history
 past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
 2 MB bound and only their text past it.
+A fork request may mark the fork as a side chat of its source
+(`relation: 'side-chat'`, behind the `side-chats` Feature Preview, on a
+person's own request, into the source's own Project): the saved context and the
+fork provenance carry the marker, and nothing is appended to the source's
+stream. A request naming another Project is refused 409
+(`sideChatOtherProject`) after the source has been read and authorized.
+The marker is a `relation` column of the saved context row (migration 031, which
+adds `relation` and `branch_point_turn_id`), written in the reservation's own
+statement. `readConversationForkProvenanceBatch`
+reads a side chat from that row (indexed by source), so the source's `forkedTo`
+list does not depend on any event of the source, and survives its archive. A
+source lists at most 50 side chats, counted from the column inside the
+reservation, so no snapshot can free a place. Rows saved by earlier development
+builds, before the column, read as ordinary forks and are not migrated (nothing
+has shipped). The conversation list rows and the
+conversation point read return the marker beside fork provenance only while the
+preview is on (`gateSideChatMarker`); `read_conversation` and every other read
+never carry it. With the preview off the gate asks the store not to look at side
+chats (`includeSideChats: false`), so those two reads run `main`'s statements
+and a side chat has no fork facts in them. The read-marker version source asks
+for no side chats whatever the preview says (a version uses no fork fact), as do
+the legacy fork lookup and the legacy replay-seed check; the nested-side-chat
+refusal asks for them, and `read_conversation` (the reference read) takes the
+store's default, which includes them, so it names a side chat's parent and branch
+turn with the preview on or off, without the marker or `sourceSessionId`. The
+saved title is an ordinary fork's
+(`Fork of …`). A source's
+ordinary facts are listed in stream order whether or not it has side chats; the
+side chats follow, in creation order, and a deleted unsent side chat leaves no
+fact. A side chat's list fact is made of its row's own columns (`relation`, and
+`branch_point_turn_id`, written in the same reservation): no inventory read
+loads a fork's snapshot, and a damaged snapshot cannot change what is listed,
+counted or marked or break a read of another conversation. The fact does not
+carry the answering Session. Reading the damaged fork itself is
+`main`'s behaviour for any fork, marker or not: the point read answers as it
+always did for a fork whose saved context is unavailable.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion
@@ -3422,9 +3578,11 @@ history, and engine MCP progress. `acp.host-chrome` entries are intentional
 transcript no-ops, not visible UI implementations. `transcript.marker` entries
 are derived from the [marker table](../../packages/shared/src/extension-transcript-markers.ts)
 that the [transcript projection](../../packages/shared/src/runtime-event-projection.ts)
-reads: an attached-session source's context compaction or rewind becomes a
+reads: an attached-session source's context compaction or rewind, or a Kiro
+compaction the ACP mapper saw complete (`kiro-acp/context-compacted`), becomes a
 system row with a fixed label, drawn as a quiet line, and the UI handler
-leaves it to the projection. A marker never splits a turn: one that arrives
+leaves it to the projection. The ACP mapper drops an engine notification in a
+marker namespace, so only Station mints one. A marker never splits a turn: one that arrives
 during a turn is held until the turn closes and follows its single answer row,
 so the turn keeps its canonical id and answer eligibility. One table entry binds and renders a tuple; the
 label never comes from the engine payload. Claude task registry/settled
@@ -6167,7 +6325,7 @@ current canonical Conversation lineage and reader access. Ordinary account membe
 does not authorize relationship mutations. Linking neither publishes a Task or private
 conversation nor grants execution.
 
-**Close-out on merge (#3161).** A person can opt a Task in to closing when its pull requests merge (`TaskRecord.closeOnMerge`, `PUT /api/tasks/:taskId/close-on-merge`; no Station Control tool reaches that route). [`task-close-out.ts`](../../src-server/services/projects/task-close-out.ts) is a reconciliation, not a loop: when the conversation pull request refresh observes a merged pull request for a viewer holding the operate tier (the scope `PATCH /api/tasks/:taskId/status` needs; never a Station Control tool call), it reads each pull request kept on the Tasks that kept it, at its exact identity and four at a time, and `TaskGraphService.completeTaskOnMerge` moves a Task to `done` only if every kept pull request is `MERGED`, the Task is the same incarnation (`createdAt`) the reads were for, no pull request was kept since (matched by declaration and target, since one turn's declarations share an event), and `canTransitionTaskStatus` allows `done` (never from todo, ready, triage or blocked). A pull request closed without merging never completes a Task. Nothing re-runs it: a merge is noticed when an operate-tier viewer next refreshes that conversation, and nothing reconciles without one. A pull request declared through Station Control waits in memory for its turn's terminal event (a turn-lifetime lease, not the native 60 seconds) and is lost if Station restarts first. The tests in `task-close-out.test.ts` and `runtime-routes-declare-pull-request-engine.test.ts` cover it.
+**Close-out on merge (#3161).** A person can opt a Task in to closing when its pull requests merge (`TaskRecord.closeOnMerge`, `PUT /api/tasks/:taskId/close-on-merge`; no Station Control tool reaches that route). [`task-close-out.ts`](../../src-server/services/projects/task-close-out.ts) is a reconciliation, not a loop: when the conversation pull request refresh observes a merged pull request for a viewer holding the operate tier (the scope `PATCH /api/tasks/:taskId/status` needs; never a Station Control tool call), it reads each pull request kept on the Tasks that kept it, at its exact identity and four at a time, and `TaskGraphService.completeTaskOnMerge` moves a Task to `done` only if every kept pull request is `MERGED`, the Task is the same incarnation (`createdAt`) the reads were for, no pull request was kept since (matched by declaration and target, since one turn's declarations share an event), and `canTransitionTaskStatus` allows `done` (never from todo, ready, triage or blocked). A pull request closed without merging never completes a Task. Nothing re-runs it: a merge is noticed when an operate-tier viewer next refreshes that conversation, and nothing reconciles without one. A pull request declared through Station Control waits in memory for its turn's terminal event (a turn-lifetime lease, not the native 60 seconds) and is lost if Station restarts first. The tests in `task-close-out.test.ts` and `runtime-routes-declare-pull-request-engine.test.ts` cover it. Separately, with the `settle-when-done` preview on, [`conversation-settle-when-merged.ts`](../../src-server/services/orchestration/conversation-settle-when-merged.ts) settles a chat of the Station operator's: after a poll's deliveries the [pull request feedback poller](../../src-server/services/pull-requests/pull-request-feedback-poller.ts) passes on each pull request whose stored state changed to merged in that poll, with the chat that held its claim when the change was stored, and that chat is settled if every pull request linked to it is then recorded merged, in one write of the settled record and its automatic mark. It makes no read of its own.
 
 **Project Overview groups (#5064, preview `project-overview`).** [`task-overview`](../../packages/contracts/src/task-overview.ts) files each Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved. It is a projection: the only stored input is a person's reopen (`TaskRecord.overviewReopenedAt`, `POST /api/tasks/:taskId/overview-reopen`, refused with the typed preview 404 while the preview is off), which restarts the Project's quiet period (`ProjectConfig.overviewAutoResolveDays`, default 7). Landing reads `TaskPullRequestFact.status.landing`. The GitHub status read observes it from `autoMergeRequest`, plus one GraphQL `isInMergeQueue` read for an open, unarmed pull request while the preview is on. `GET /api/tasks` carries each Task's summary line as `latestReport` from `TaskMemoryStore.currentSummaries`. The UI ([`ProjectOverviewSection`](../../src-ui/src/views/project-page/ProjectOverviewSection.tsx), [`useProjectsWaitingOnYou`](../../src-ui/src/views/project-page/useProjectsWaitingOnYou.ts)) reuses the Tasks board's read model. Evidence: `task-overview.test.ts`, `task-overview.routes.test.ts`, `github-pull-request-provider-read-cache.test.ts` and `ProjectOverviewSection.test.tsx`.
 

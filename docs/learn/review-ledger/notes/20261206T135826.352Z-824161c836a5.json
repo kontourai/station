@@ -1,0 +1,21 @@
+{
+  "revision": "12390d8da505734b7418f694661582ed94bb37cd",
+
+  "notes": [
+    {"path":"README.md","note":"Searched this page for the milestone feed, station milestones and its follow. It says nothing about them. What changed in the cited inputs: cli.md's milestones section gained one sentence on when a follow ends after a revocation; no other section changed. Nothing here changes.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched this page for the milestone feed, station milestones and its follow. It says nothing about them. What changed in the cited inputs: cli.md's milestones section gained one sentence on when a follow ends after a revocation; no other section changed. Nothing here changes.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Searched this page for the milestone feed, station milestones and its follow. It says nothing about them. What changed in the cited inputs: cli.md's milestones section gained one sentence on when a follow ends after a revocation; no other section changed. Nothing here changes.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Searched this page for the milestone feed, station milestones and its follow. It says nothing about them. What changed in the cited inputs: api.md's Milestone Feed section gained one sentence on a held poll and a revocation; no other section changed. Nothing here changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched this page for the milestone feed, station milestones and its follow. It says nothing about them. What changed in the cited inputs: api.md's Milestone Feed section gained one sentence on a held poll and a revocation; no other section changed; cli.md's milestones section gained one sentence on when a follow ends after a revocation; no other section changed. Nothing here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md"]},
+
+    {"path":"docs/reference/api.md","note":"Added to the Milestone Feed section that a revocation does not end a poll that is holding open: the poll is refused when it next answers (a milestone for its reader arrives, or its wait runs out) and delivers nothing in between. Checked against the route's loop (routes/orchestration/milestone-feed.ts: the wait wakes only on the reader's owners or on its timeout, and every wake assembles afresh) and against a live run in which a follower whose device was removed was refused 51 seconds later. Other sections were not affected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Added to the milestones section when a --follow ends after its credential is revoked: at the next milestone, or when the poll it holds runs out (at most 50 seconds), printing nothing in between. Checked against pollMilestones (its default wait is the contract's 50 000 ms maximum) and the same live run. Other sections were not affected.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Searched this page for the milestone feed, station milestones and its follow. It says nothing about them. What changed in the cited inputs: cli.md's milestones section gained one sentence on when a follow ends after a revocation; no other section changed. Nothing here changes.","inputs":["packages/cli/README.md","docs/reference/cli.md"]}
+  ]
+}

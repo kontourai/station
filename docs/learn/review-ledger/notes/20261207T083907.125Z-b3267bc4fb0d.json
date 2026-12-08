@@ -1,0 +1,15 @@
+{
+  "revision": "4d8e43c43389831b4b80249ec1c684f769df0705",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the provider and engine setup journeys cited by this source. The install fallback names the Station computer so remote and paired readers still get the correct instruction. The install action, readiness label and adoption behavior are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the provider and engine setup journeys cited by this source. The install fallback names the Station computer so remote and paired readers still get the correct instruction. The install action, readiness label and adoption behavior are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the provider and engine setup journeys cited by this source. The install fallback names the Station computer so remote and paired readers still get the correct instruction. The install action, readiness label and adoption behavior are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the provider and engine setup journeys cited by this source. The install fallback names the Station computer so remote and paired readers still get the correct instruction. The install action, readiness label and adoption behavior are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the provider and engine setup journeys cited by this source. The install fallback names the Station computer so remote and paired readers still get the correct instruction. The install action, readiness label and adoption behavior are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]}
+  ]
+}

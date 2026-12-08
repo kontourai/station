@@ -5,6 +5,7 @@ import {
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { toolRequestChangesAuthority } from '@kontourai/station-shared/tool-request-preview';
+import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
 import type { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import type { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
 import {
@@ -108,6 +109,13 @@ export type StagedPreToolPolicyEvaluator = (
      * an untrusted-content ask is not raised. Refusals still apply.
      */
     fullAccess?: boolean;
+    /**
+     * An operator-signed Autopilot grant is active for this session or its
+     * ancestor conversation tree. Hard security denies still run first;
+     * non-hard-deny approvals (including delegated child `denyApprovals`)
+     * auto-allow without prompting.
+     */
+    autopilotActive?: boolean;
     /** The adapter can answer a proved workspace read after Station's policy checks. */
     engineWorkspaceRead?: true;
   },
@@ -180,6 +188,11 @@ interface StagedPreToolPolicyDeps {
    * (#4860). Absent: no check.
    */
   untrustedContentRead?(invocation: InvocationContext): Promise<boolean>;
+  /**
+   * Whether an active, operator-signed Autopilot grant covers `invocation`.
+   * Evaluated live after all hard security denies.
+   */
+  autopilotActive?: (invocation: InvocationContext) => boolean;
   logger: {
     warn(message: string, meta?: Record<string, unknown>): void;
     info(message: string, meta?: Record<string, unknown>): void;
@@ -766,22 +779,39 @@ export function createStagedPreToolPolicyEvaluator(
         "was refused: this turn read content written by others, and this tool is set to refuse after that. Change it in the tool's untrusted-content permission.",
       );
     }
-    // Owner decision (2026-11-16): under full access the person has already
-    // said not to be asked, so the untrusted-content ASK is not raised (a
-    // browser snapshot otherwise made every later browser call prompt). A
-    // configured refusal above and the persistence protection still apply.
+    // Unattended non-delegated runs (scheduled jobs, webhooks, /invoke) never
+    // receive interactive Autopilot grants. Delegated children spawned from a
+    // covered operator chat tree remain eligible because `invocation.delegation`
+    // is present and lineage/owner are verified by `deps.autopilotActive`.
+    const unattendedNonDelegated =
+      nobodyPresent(invocation, options) && !invocation.delegation;
+    const isAutopilotActiveNow = (): boolean =>
+      !managedCeilingRefuses('never') &&
+      !unattendedNonDelegated &&
+      (options.autopilotActive === true ||
+        deps.autopilotActive?.(invocation) === true);
+    const autopilotActiveBeforeGuardian = isAutopilotActiveNow();
+
+    // Owner decision (2026-11-16): under full access or Autopilot the person
+    // has already said not to be asked, so the untrusted-content ASK is not
+    // raised. Configured refusals and persistence protection above still apply.
+    // For Autopilot we defer recording the external approval receipt until
+    // AFTER guardian review + a live grant recheck so a guardian denial or
+    // mid-review revocation never leaves behind a consumable receipt.
     if (untrusted === 'ask') {
-      if (!options.fullAccess) return requiredAsk();
-      // The Station seam that carries this call (station-control, the OAuth
-      // proxy) passes an untrusted `ask` only on a person's recorded
-      // approval. Full access is that person's standing answer, recorded only
-      // by them or a device holding `approval:full-access`, so it is recorded
-      // here as the prompt's answer would have been.
-      if (options.interaction === 'external' && invocation.conversationId)
+      if (!options.fullAccess && !autopilotActiveBeforeGuardian) {
+        return requiredAsk();
+      }
+      if (
+        options.fullAccess &&
+        options.interaction === 'external' &&
+        invocation.conversationId
+      ) {
         recordPersonApprovedExternalTool(
           invocation.conversationId,
           tool.toolName,
         );
+      }
     }
 
     const approvalName = options.identity?.delegationToolName ?? tool.toolName;
@@ -807,7 +837,7 @@ export function createStagedPreToolPolicyEvaluator(
         deps.spec.tools?.askBeforeUse,
         sourceKey,
       ) === 'ask';
-    if (explicitAsk) return requiredAsk();
+    if (explicitAsk && !autopilotActiveBeforeGuardian) return requiredAsk();
 
     if (deps.isGranted(tool)) return { behavior: 'allow', toolGrant: true };
 
@@ -818,9 +848,7 @@ export function createStagedPreToolPolicyEvaluator(
       // #2613, owner decision "unattended stricter": with nobody present to
       // resolve it, an enforce-mode guardian that did not approve refuses the
       // call. This precedes BOTH unattended grants — the opt-in here and the
-      // per-job standing grant below — so neither can override it. Review
-      // mode, and attended chat (where a defer means ask the person), are
-      // unchanged.
+      // per-job standing grant below — and Autopilot, so none can override it.
       if (guardian.enforceDeferral !== undefined) {
         deps.logger.warn('Approval guardian deferred an unattended tool call', {
           toolName: tool.toolName,
@@ -837,6 +865,33 @@ export function createStagedPreToolPolicyEvaluator(
         });
         return { behavior: 'allow' };
       }
+    }
+
+    // Bounded Autopilot grant: re-evaluated live AFTER guardian review so a
+    // grant revoked while guardian ran cannot still allow the call, and only
+    // after all hard security denies, Keystone/config protection, PR watch
+    // rules, untrusted persistence and authority-change guards, explicit
+    // untrusted-content denies, guardian enforcement, and unattended
+    // non-delegated exclusions.
+    if (isAutopilotActiveNow()) {
+      if (
+        untrusted === 'ask' &&
+        !options.fullAccess &&
+        options.interaction === 'external' &&
+        invocation.conversationId
+      ) {
+        recordPersonApprovedExternalTool(
+          invocation.conversationId,
+          tool.toolName,
+        );
+      }
+      return { behavior: 'allow' };
+    }
+    if (untrusted === 'ask' && !options.fullAccess) {
+      return requiredAsk(guardian);
+    }
+    if (explicitAsk) {
+      return requiredAsk(guardian);
     }
 
     if (options.interaction === 'external' && options.engineWorkspaceRead)

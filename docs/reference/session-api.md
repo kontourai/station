@@ -138,6 +138,19 @@ completion. Later native transcript reads include both the copied parent rows
 and new runtime turns. This is an independent Conversation, with explicit parent
 provenance, rather than another child Session in the parent's lineage.
 
+A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
+behind the `side-chats` Feature Preview). It is an ordinary fork with a marker:
+its saved context, first send and delivery are those of any fork. The fork is
+recorded on the side chat alone, so the source conversation gains no event and
+keeps its history time and archive state; a source that was archived stays
+archived, and still lists its side chats. The side chat is saved under an
+ordinary fork's title, and it never wrote a fact to its source, so deleting an
+unsent one leaves none there. `read_conversation` does not return the marker. With
+the preview on or off it names a side chat's parent and branch turn as it does
+any fork's, and carries no `sourceSessionId` for it. With the preview off the
+conversation list and point reads carry no fork facts for a side chat, and its
+source's `forkedTo` does not list it.
+
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;
 opening alone does not. The engine replay is text-only; non-text entries stay

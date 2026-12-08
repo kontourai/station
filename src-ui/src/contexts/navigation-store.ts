@@ -7,6 +7,7 @@ import { getLegacyPathRedirect } from '../app-shell/routing';
 import {
   DIALOG_HISTORY_KEY,
   setCollapsedDialogEntryAdopter,
+  withoutDialogStamps,
 } from '../components/dialog-history';
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -1027,8 +1028,8 @@ class NavigationStore {
     const nextIndex = options?.replace
       ? this.historyIndex
       : this.historyIndex + 1;
-    const nextHistoryState = {
-      ...(window.history.state ?? {}),
+    const nextHistoryState: Record<string, unknown> = {
+      ...withoutDialogStamps(window.history.state ?? {}),
       [NAVIGATION_INDEX_KEY]: nextIndex,
     };
     // A dialog's same-URL Back marker belongs only to the entry on which the

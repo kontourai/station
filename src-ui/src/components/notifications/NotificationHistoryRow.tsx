@@ -144,19 +144,21 @@ export function NotificationHistoryRow({
               </div>
             </div>
             {children}
-            {primaryAction && (
+            {(primaryAction || openAction) && (
               <div className="notification-history__footer-row">
                 {openAction}
-                <NoticeAction
-                  type="button"
-                  className="notification-history__action"
-                  disabled={primaryAction.disabled}
-                  onClick={(event) =>
-                    select(primaryAction, event.currentTarget)
-                  }
-                >
-                  {primaryAction.label}
-                </NoticeAction>
+                {primaryAction && (
+                  <NoticeAction
+                    type="button"
+                    className="notification-history__action"
+                    disabled={primaryAction.disabled}
+                    onClick={(event) =>
+                      select(primaryAction, event.currentTarget)
+                    }
+                  >
+                    {primaryAction.label}
+                  </NoticeAction>
+                )}
               </div>
             )}
           </div>

@@ -214,6 +214,10 @@ const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
     'scripts/__tests__/sdk-error-message-ratchet.test.ts',
   ],
   [
+    'supported-engines-doc-check.mjs',
+    'scripts/__tests__/supported-engines-doc-check.test.ts',
+  ],
+  [
     'test-import-existence-gate.mjs',
     'scripts/__tests__/test-import-existence-gate.test.ts',
   ],

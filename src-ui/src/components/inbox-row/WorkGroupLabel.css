@@ -7,7 +7,7 @@
 .work-group-label {
   font-family: var(--font-sans);
   /* A host may scale it (the phone picker reads at body size). */
-  font-size: var(--work-group-label-size, var(--text-sm));
+  font-size: var(--work-group-label-size, var(--st-meta));
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
