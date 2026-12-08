@@ -5553,6 +5553,18 @@ See the [client](../../packages/sdk/src/client/checkpoint-restore.ts),
 [restore service](../../src-server/services/checkpoints/checkpoint-restore.ts),
 and [confirmation UI](../../src-ui/src/components/chat/CheckpointRestoreButton.tsx).
 
+With the Parallel worktree changes preview enabled, pass `'undo'` as the
+fifth argument to preview Undo turn changes. An Undo preview has
+`undoTurn: true` and requires the workspace tree to match the turn's settle
+checkpoint. Confirm through the same restore client.
+
+`readCheckpointTurnDiff(apiBase, threadId, turnId, requestScope, signal?)`
+from the checkpoint restore client reads a unified diff from the baseline
+to the settle checkpoint. `readSessionWorkspaceCollisions(apiBase, threadId,
+options)` from `@kontourai/station-sdk/client` reads the overlapping paths and
+other Session IDs visible to the current request. Both reads require the
+same preview.
+
 ## Feedback analysis
 
 Use `useFeedbackRatingsQuery`, `useFeedbackGuidelinesQuery`, and

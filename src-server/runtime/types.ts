@@ -406,6 +406,7 @@ export interface ModelGenerationObservation {
  * call in try/catch and degrades to an empty map rather than throwing).
  */
 export interface DispatchEvidenceSource {
+  modelConnectionFailover?: import('./conversation/provider-failover.js').ModelConnectionFailover;
   getConnectionReadinessEvidence(
     connectionIds: readonly string[],
   ): Promise<ReadonlyMap<string, ConnectionReadinessEvidence>>;

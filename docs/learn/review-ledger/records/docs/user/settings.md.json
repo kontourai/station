@@ -20,6 +20,8 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
+    "src-server/knowledge-store/memory-brief-provider.ts",
+
     "packages/contracts/src/device-settings.ts",
 
     "src-ui/src/views/settings/DeviceHostsPanel.tsx",
@@ -126,7 +128,7 @@
 
     "src-ui/src/views/station/NearbyDiscovery.tsx",
 
-    "src-server/knowledge-store/memory-brief-provider.ts"
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx"
   ],
 
   "checks": [

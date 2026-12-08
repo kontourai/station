@@ -431,6 +431,7 @@ import {
   TASK_BRIEF_VERSION,
   type TaskBriefSnapshot,
 } from '../projects/task-brief.js';
+import { readWorkspaceFileCollisions } from '../projects/workspace-file-collisions.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
@@ -606,6 +607,7 @@ import {
   readCurrentInputRequest,
 } from './request-inspection.js';
 import { servingInstanceIdentity } from './serving-instance.js';
+import { recordedActivityWorktree } from './session-activity-reader.js';
 import { sessionAgentStartUnavailableReason } from './session-agent-resolution.js';
 import {
   type PendingStartOwner,
@@ -18991,14 +18993,22 @@ export class OrchestrationService {
     excluded: ReadonlySet<string>,
   ): string[] {
     const folder = this.workspaceFolderKey(cwd);
+    return this.activeWorkspaceWriters(excluded)
+      .filter(
+        ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
+      )
+      .map(({ sessionId }) => sessionId);
+  }
+
+  private activeWorkspaceWriters(excluded: ReadonlySet<string>) {
     const store = this.options.eventStore;
     const activeTurns = new Set(this.listActiveTurnThreadIds());
     const candidates = new Set([
       ...activeTurns,
       ...this.sessionAdapters.keys(),
     ]);
-    return [...candidates].filter((id) => {
-      if (excluded.has(id)) return false;
+    return [...candidates].flatMap((id) => {
+      if (excluded.has(id)) return [];
       const adapter = this.sessionAdapters.get(id);
       if (!activeTurns.has(id) && !adapter?.hasOpenEngineWork?.(id)) {
         const children = this.childWork.read(id, adapter?.provider);
@@ -19006,19 +19016,56 @@ export class OrchestrationService {
           children?.observability !== 'reported' ||
           children.running.length === 0
         )
-          return false;
+          return [];
       }
       const live = this.sessionReadModel.get(id);
       const session = live?.cwd ? live : store?.readSessionByThread(id);
       if (
         !session?.cwd ||
         session.controlMode === 'read-only-attached' ||
-        this.workspaceFolderKey(session.cwd) !== folder ||
         adapter?.isSessionWorkspaceReadOnly?.(id)
       )
-        return false;
-      return true;
+        return [];
+      return [{ sessionId: id, cwd: session.cwd }];
     });
+  }
+
+  async readWorkspaceFileCollisionWarnings(
+    threadId: string,
+    authority: SessionReadScope,
+  ) {
+    const current = this.readSessionWorkspaceBinding(threadId, authority);
+    if (!current) return null;
+    if (!current.projectSlug) return [];
+    const writers = this.activeWorkspaceWriters(new Set());
+    if (!writers.some(({ sessionId }) => sessionId === threadId)) return [];
+    const visible = writers.flatMap((writer) => {
+      const workspace = this.readSessionWorkspaceBinding(
+        writer.sessionId,
+        authority,
+      );
+      if (workspace?.projectSlug !== current.projectSlug) return [];
+      const metadata = this.firstStartedMetadataOfThread(writer.sessionId);
+      const delegation = this.readAttestedDelegationOfThread(writer.sessionId);
+      if (
+        delegation?.environmentKind &&
+        delegation.environmentKind !== 'current'
+      )
+        return [];
+      return [
+        {
+          ...writer,
+          baseCommit: recordedActivityWorktree(metadata)?.baseCommit,
+        },
+      ];
+    });
+    const subject = visible.find(({ sessionId }) => sessionId === threadId);
+    if (!subject) return [];
+    const collisions = await readWorkspaceFileCollisions(subject, visible);
+    if (!this.canUserReadSession(threadId, authority)) return null;
+    return collisions.filter(({ otherSessionId }) =>
+      this.canUserReadSession(otherSessionId, authority),
+    );
   }
 
   recordParallelWriterDecision(
