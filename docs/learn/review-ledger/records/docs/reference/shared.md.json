@@ -158,7 +158,9 @@
 
     "packages/shared/src/sample-workspace/index.ts",
 
-    "src-ui/src/components/first-run/unpaired-sample.ts"
+    "src-ui/src/components/first-run/unpaired-sample.ts",
+
+    "tests/screenshots.spec.ts"
   ],
 
   "checks": [
