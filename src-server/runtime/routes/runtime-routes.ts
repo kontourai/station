@@ -537,6 +537,7 @@ import {
   type ExternalSessionHistoryRouteDeps,
 } from '../../routes/external-session-history.js';
 import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inference.js';
+import { createLocalV1GatewayRoutes } from '../../routes/inference/local-v1-gateway.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
 import {
   createCrossProjectKnowledgeRoutes,
@@ -880,6 +881,7 @@ import {
 } from '../../services/identity/principal-resolver.js';
 import { FleetInferenceService } from '../../services/inference/fleet-inference-service.js';
 import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-receipt-log.js';
+import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
@@ -1576,6 +1578,7 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
@@ -13767,6 +13770,19 @@ export function configureRuntimeRoutes(
       },
     }),
   );
+  if (isPersonalHost && context.localV1GatewayPreview) {
+    context.app.route(
+      '/v1',
+      createLocalV1GatewayRoutes(
+        context.localV1GatewayPreview,
+        new LocalV1Gateway(
+          context.providerService,
+          () => context.configLoader.loadAppConfig(),
+          context.monitoringEmitter,
+        ),
+      ),
+    );
+  }
   context.app.route(
     '',
     createOtlpReceiverRoutes(

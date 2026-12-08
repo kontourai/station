@@ -495,6 +495,18 @@ export class ProviderService {
     providerId: string,
     requestedModel: string,
   ): Promise<string> {
+    const resolved = await this.resolveModelConnection(
+      providerId,
+      requestedModel,
+    );
+    return resolved.model;
+  }
+
+  async resolveModelConnection(
+    providerId: string,
+    requestedModel: string,
+    signal?: AbortSignal,
+  ): Promise<{ provider: ILLMProvider; model: string }> {
     const providerConnection = this.storageAdapter
       .listProviderConnections()
       .find(
@@ -521,10 +533,12 @@ export class ProviderService {
         `No LLM implementation is registered for provider '${providerConnection.type}'.`,
       );
     }
-    return resolveExactModelSelector(
+    const model = await resolveExactModelSelector(
       provider,
       requestedModel,
       configuredModel ? [{ id: configuredModel, name: configuredModel }] : [],
+      { signal },
     );
+    return { provider, model };
   }
 }
