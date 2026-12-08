@@ -1316,12 +1316,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    Terminal pane binds to the dock's Project). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
-   The `side-chats` Feature Preview adds one row at the head of **This
-   conversation**: **Open a side chat**, with its cost ("Re-reads this chat") as
-   the row's hint, and a **Back to …** link ahead of the agent in a side chat's
-   header (a **Back to parent chat** row of the phone's Actions sheet). Each is
-   one definition: `SideChatMenuRow` and `SideChatBackLink`. With the preview off
-   neither renders. A side chat is an ordinary fork with a marker and takes no
+   With both `side-chats` and `chat-workspace` enabled, the shared chat header
+   lists **Open a side chat** under **This chat**, with **Re-reads this chat** as
+   its hint. The leading slot shows the side chat's **Back to …** link. With
+   only `side-chats` enabled, `SideChatMenuRow` renders the action in the
+   composer menu. The desktop header and the phone's Actions sheet provide the
+   return action. Both headers use `SideChatBackLink` when they display that
+   link. A side chat is an ordinary fork with a marker and takes no
    question: the row calls the same fork action **Fork from here** uses and opens
    an empty side chat. One function, `sideChatMenuRow`, decides whether the row
    is offered (the preview is on, the chat is one a person can fork, and it is

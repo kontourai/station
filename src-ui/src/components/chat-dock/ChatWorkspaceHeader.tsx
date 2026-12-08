@@ -33,12 +33,14 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
+import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  parentChat?: SideChatParentLink;
   isMobile: boolean;
   fullscreen: boolean;
   switcherOpen: boolean;
@@ -70,6 +72,7 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'chat-settings': SettingsGlyph,
   rename: EditGlyph,
   fork: BranchGlyph,
+  'open-side-chat': BranchGlyph,
   'tool-details': CodeGlyph,
   reasoning: BrainGlyph,
   'close-chat': CloseGlyph,
@@ -266,6 +269,11 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         >
           {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
         </button>
+      )}
+      {props.parentChat && (
+        <div className="chat-workspace-header__leading">
+          <SideChatBackLink parent={props.parentChat} />
+        </div>
       )}
       <div className="chat-workspace-header__title-zone">
         {isMobile ? (

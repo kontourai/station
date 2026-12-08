@@ -48,6 +48,20 @@
   outline-offset: -1px;
 }
 
+.chat-workspace-header__leading {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 28%;
+}
+
+.chat-workspace-header__leading .inline-link {
+  display: block;
+  overflow: hidden;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-workspace-header__title-zone {
   display: flex;
   align-items: center;

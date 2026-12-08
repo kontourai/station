@@ -2808,8 +2808,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inventoryById,
     sideChatParentRead.data,
   ]);
-  // The composer menu's one side chat row. One function decides whether it is
-  // offered, and nothing else offers a side chat.
+  const sideChatParentLink = sideChatParent
+    ? {
+        title: sideChatParent.title,
+        onOpen: () => sideChatActionsRef.current.openParent(),
+      }
+    : undefined;
   const sideChatMenuOffer = sideChatMenuRow({
     previewOn: sideChatsEnabled,
     canFork: conversationCanMutate,
@@ -2838,7 +2842,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const secondaryActions: ComposerActionsMenuProps | undefined =
     activeSession && conversationCanMutate
       ? {
-          ...(sideChatMenuAction ? { sideChat: sideChatMenuAction } : {}),
+          ...(!chatWorkspace && sideChatMenuAction
+            ? { sideChat: sideChatMenuAction }
+            : {}),
           triggerRef: composerMenuTriggerRef,
           projectActionsAvailable: Boolean(activeSession.projectSlug),
           commandLauncherDisabled: !commandLauncherEnabled,
@@ -4301,6 +4307,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     else handleToggleActiveWorkPanel('files');
   };
   const chatActions = buildChatActions({
+    sideChat:
+      chatWorkspace &&
+      !showNewChatModal &&
+      !showOpeningIdentity &&
+      !readerCovered
+        ? sideChatMenuAction
+        : undefined,
     ...(importedSessionId
       ? {}
       : {
@@ -5107,6 +5120,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   /** The side chat's parent on screen: its open tab, or opened from Station. */
   const returnToSideChatParent = async () => {
     if (!sideChatParent) return;
+    if (inChatsRoute) {
+      selectChatsRouteChat(sideChatParent.conversationId);
+      return;
+    }
     const open = findSideChatParentTab();
     if (open) {
       focusSessionInPane(open);
@@ -5395,6 +5412,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           }
                         : undefined
                     }
+                    parentChat={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      !readerCovered
+                        ? sideChatParentLink
+                        : undefined
+                    }
                     changes={previewChanges}
                     actions={previewActions}
                   />
@@ -5541,10 +5565,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             activeOrchestrationSession.inputOrigin,
                           )
                         : undefined,
-                      sideChatParent: sideChatParent && {
-                        title: sideChatParent.title,
-                        onOpen: () => sideChatActionsRef.current.openParent(),
-                      },
+                      sideChatParent: chatWorkspace
+                        ? undefined
+                        : sideChatParentLink,
                       onOpenProfile: () => navigate('/profile'),
                       onOpenAppSettings: () => navigate('/settings'),
                       // Mobile parity for the desktop More menu's clipboard rows —
@@ -5699,11 +5722,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : undefined
                           }
                           parentChat={
-                            sideChatParent && {
-                              title: sideChatParent.title,
-                              onOpen: () =>
-                                sideChatActionsRef.current.openParent(),
-                            }
+                            chatWorkspace ? undefined : sideChatParentLink
                           }
                           onClose={removeSession}
                         />
