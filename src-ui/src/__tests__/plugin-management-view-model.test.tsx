@@ -1861,9 +1861,14 @@ describe('InstallPreviewModal', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).not.toMatch(/conflict/i);
     expect(screen.getByText('Required')).toBeTruthy();
+    // The row reads as the pane's name, like an agent row; the descriptor id
+    // is not run into it (#5998).
     const checkbox = screen.getByRole('checkbox', {
-      name: 'paneConnected Pulsepane:plugin%3Apulse-plugin:pulse:workspace',
+      name: 'paneConnected Pulse',
     }) as HTMLInputElement;
+    expect(dialog.textContent).not.toContain(
+      'pane:plugin%3Apulse-plugin:pulse:workspace',
+    );
     expect(checkbox.checked).toBe(true);
     expect(checkbox.disabled).toBe(true);
     expect(

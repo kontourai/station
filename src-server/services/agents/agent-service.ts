@@ -25,7 +25,6 @@ import {
   agentPluginOwner,
   effectivePluginAgentApprovalMode,
   storedAgentApprovalMode,
-  withEffectiveAgentApprovalMode,
   writeAgentApprovalOverride,
   writeAgentToolApprovalOverride,
 } from '../../domain/agent-approval-overrides.js';
@@ -45,6 +44,14 @@ import {
   resolveAgentConfigSlug,
 } from '../../domain/config-loader-agents.js';
 import { describeLayoutOwner } from '../../domain/layout-owner-storage.js';
+import {
+  ENGINE_SELECTION_FIELDS,
+  type EngineSelection,
+  engineSelectionOf,
+  sameEngineSelection,
+  withPluginAgentOperatorOverrides,
+  writePluginAgentEngineOverride,
+} from '../../domain/plugin-agent-operator-overrides.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import { agentOps } from '../../telemetry/metrics.js';
@@ -732,6 +739,8 @@ export class AgentService {
         ? this.configLoader.getProjectHomeDir()
         : undefined;
     if (homeDir)
+      await this.recordPluginAgentEngineChoice(homeDir, slug, filtered);
+    if (homeDir)
       await this.recordPluginAgentApprovalChoice(homeDir, slug, filtered);
     if (homeDir)
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
@@ -743,9 +752,80 @@ export class AgentService {
     // effective default approval posture of a plugin-owned Agent (#2436).
     return projectStationEngineBinding(
       slug,
-      homeDir ? withEffectiveAgentApprovalMode(homeDir, slug, result) : result,
+      homeDir
+        ? withPluginAgentOperatorOverrides(homeDir, slug, result)
+        : result,
       this.agentMetadataMap,
     );
+  }
+
+  /**
+   * #5996: on a plugin-owned Agent, the engine and model are the PERSON's
+   * choice and are kept outside the plugin's directory
+   * (`plugin-agent-operator-overrides.ts`), so a plugin update keeps them.
+   * The plugin's own `agent.json` keeps the author's values: this rewrites
+   * the update so the save leaves them, and the rest of the author's
+   * `execution` block, as they were.
+   *
+   * Only a CHANGE from the effective value is a choice, as for the approval
+   * default: an unrelated save resends the engine the editor was shown and
+   * must not pin it against a later plugin update. `execution: null` clears
+   * the engine selection, which moves the Agent onto Station's own engine.
+   */
+  private async recordPluginAgentEngineChoice(
+    homeDir: string,
+    slug: string,
+    updates: Record<string, any>,
+  ): Promise<void> {
+    const plugin = agentPluginOwner(homeDir, slug);
+    if (!plugin) return;
+    const submitsExecution = Object.hasOwn(updates, 'execution');
+    const submitsModel = typeof updates.model === 'string';
+    if (!submitsExecution && !submitsModel) return;
+    const effective = await this.configLoader.loadAgent(slug);
+    const stored = JSON.parse(
+      readFileSync(join(homeDir, 'agents', slug, 'agent.json'), 'utf-8'),
+    ) as AgentSpec;
+    const choice: { execution?: EngineSelection; model?: string } = {};
+    if (submitsExecution) {
+      const requested =
+        updates.execution && typeof updates.execution === 'object'
+          ? (updates.execution as Record<string, unknown>)
+          : {};
+      const selection = engineSelectionOf(requested as AgentExecutionConfig);
+      if (
+        !sameEngineSelection(selection, engineSelectionOf(effective.execution))
+      )
+        choice.execution = selection;
+      const withoutSelection = (value: Record<string, unknown>) =>
+        Object.fromEntries(
+          Object.entries(value).filter(
+            ([key]) =>
+              !(ENGINE_SELECTION_FIELDS as readonly string[]).includes(key),
+          ),
+        );
+      // The approval default is decided from the request alone
+      // (`recordPluginAgentApprovalChoice`), so the stored one is not
+      // carried in here as though it had been submitted.
+      const { approvalMode: _declared, ...authored } = (stored.execution ??
+        {}) as Record<string, unknown>;
+      updates.execution = {
+        ...withoutSelection(authored),
+        ...withoutSelection(requested),
+        ...engineSelectionOf(stored.execution),
+      };
+    }
+    if (submitsModel) {
+      if (updates.model !== effective.model) choice.model = updates.model;
+      delete updates.model;
+    }
+    if (!choice.execution && choice.model === undefined) return;
+    const release = await acquireAgentIdentityMutationLockAtHome(homeDir);
+    try {
+      writePluginAgentEngineOverride(homeDir, slug, plugin, choice);
+    } finally {
+      await release();
+    }
   }
 
   /**

@@ -15,11 +15,11 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { flushHistoryTraversals } from '../../__tests__/fixtures/history-traversals';
 import {
-  DIALOG_HISTORY_KEY,
-  withoutDialogStamps,
-} from '../../components/dialog-history';
+  entryState,
+  flushHistoryTraversals,
+} from '../../__tests__/fixtures/history-traversals';
+import { DIALOG_HISTORY_KEY } from '../../components/dialog-history';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { toRegionArrangementRecord } from '../../regions/region-arrangement-record';
@@ -550,9 +550,7 @@ describe('a pane opened on a phone opens over Chat', () => {
     // navigation index, and a later Back would land on a duplicate).
     // The layer's own stamp on the entry beneath is the history owner's, not
     // part of the entry's identity here.
-    expect(withoutDialogStamps(window.history.state)).toEqual(
-      withoutDialogStamps(stateBefore),
-    );
+    expect(entryState(window.history.state)).toEqual(entryState(stateBefore));
   });
 
   test('switching to Chat from the menu dismisses the layer: minted tab removed, maximize undone, entry consumed', async () => {
@@ -578,9 +576,7 @@ describe('a pane opened on a phone opens over Chat', () => {
     // Consumed by travelling back, not collapsed into a residue entry.
     // The layer's own stamp on the entry beneath is the history owner's, not
     // part of the entry's identity here.
-    expect(withoutDialogStamps(window.history.state)).toEqual(
-      withoutDialogStamps(stateBefore),
-    );
+    expect(entryState(window.history.state)).toEqual(entryState(stateBefore));
   });
 
   // Review M1: the folded menu's "Hide <pane>" row is `toggleSurface`, whose

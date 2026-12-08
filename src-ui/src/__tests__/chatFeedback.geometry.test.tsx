@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
@@ -12,6 +13,7 @@ import {
   vi,
 } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { minimumMeasuredSize } from '../../../tests/helpers/touch-target';
 import { MessageBubble } from '../components/chat/MessageBubble';
 import { ProjectSidebarHeader } from '../components/project-sidebar/ProjectSidebarHeader';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
@@ -193,7 +195,7 @@ describe('September 8 visual feedback regressions', () => {
         await page.setContent(`<style>${css}</style>${container.innerHTML}`);
         const detail = await page.locator('.split-pane__right').boundingBox();
         expect(detail?.width).toBeGreaterThanOrEqual(
-          width < 640 ? width - 2 : 320,
+          minimumMeasuredSize(width < 640 ? width - 2 : 320),
         );
         expect(
           await page

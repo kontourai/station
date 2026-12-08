@@ -98,7 +98,7 @@ Run every check with `npm run hygiene:report`, or one with its own script.
 | `npm run hygiene:markers` | Markers whose issue is closed, markers citing a missing number or a pull request, malformed markers, and `STATION_FEATURES` flags without an adjacent `SUNSET` marker. | Comments and Markdown prose in tracked files (fixtures excluded); issue state from GitHub in batched GraphQL requests; flags from the syntax tree of `src-server` code that reads `STATION_FEATURES`. |
 | `npm run hygiene:issue-refs` | Bare `#N`, `station#N`, `kontourai/station#N` and issue URLs whose number is above the highest issue or pull request number in this repository. | Comments and Markdown prose; one GitHub request for the highest number. |
 | `npm run hygiene:plan-labels` | Private plan identifiers, `--plan.md` file names, wave, track and review-round labels, delta-review labels, and severity tags such as `MED-4`. | Comments and Markdown prose outside tests and fixtures. |
-| `npm run hygiene:module-ownership` | Directories under `src-server/services/` and `packages/` that are named neither in the [module map](../architecture/module-map.md) nor by their own `README.md`. | The tracked tree and the module map text. |
+| `npm run hygiene:module-ownership` | Directories under `src-server/services/` and `packages/` that are named neither in the [module map](../architecture/module-map.md) nor by their own `README.md`. | The tracked tree and the index and subsystem map text. |
 | `npm run hygiene:design-status` | Design and plan documents with no status line, an open status (proposed, draft, active, blocked, in progress) whose cited issues are all closed, or an open status that cites no issue in this repository. | `docs/design/*.md` and `docs/plans/*.md` banners; issue state from GitHub. |
 | `npm run hygiene:evidence-retention` | Dated evidence directories without a retention line, and retention dates that have passed. | Directories under `docs/reviews/`, `docs/strategy/onboarding-*`, `docs/strategy/dogfood`, `docs/strategy/catches`, and any directory named `*-YYYYMMDD`. |
 
@@ -290,3 +290,23 @@ visually equivalent copy of a recipe, which is why the syntactic guard runs
 alongside them. Injected legacy-token/action/dialog violations must fail the
 real command, and canonical controls and literal examples must remain green
 before changing its required coverage.
+
+## Architecture guardrails
+
+Run `npm run architecture:ratchet` after staging new source files. It holds
+the checked-in ceilings for local token, path, hash and truncation helper
+definitions, direct UI HTML writes, literal remote asset URLs, and unmapped
+service directories. It also tracks the service rows under **Directories
+without a module entry** in the [module map](../architecture/module-map.md).
+Use `npm run architecture:ratchet -- --update` to record reductions after
+migrating a helper or completing a map entry. The command refuses to write
+the baseline if any ceiling grows.
+
+Run `npm run providers:protocol:check` after changing an ACP or Codex adapter.
+The [compatibility matrix](../../config/protocol-schemas/tested-adapters.json)
+identifies the RPC handlers and ACP SDK bindings covered by the check. The
+fixtures pin the ACP v1 unstable schema shipped with the installed SDK and
+the Codex app-server schema from `codex app-server generate-json-schema
+--experimental`. When upgrading either provider, review its schema against
+the supported handlers and direct payload fields before changing the pins.
+The check runs offline and reports static adapter compatibility.
