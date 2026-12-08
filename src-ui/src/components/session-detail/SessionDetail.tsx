@@ -4,8 +4,10 @@ import {
   OrchestrationSessionsContext,
   useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
-import { readSessionWorkspaceCollisions } from '@kontourai/station-sdk/client';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client/http';
+import {
+  type ApiRequestScope,
+  readSessionWorkspaceCollisions,
+} from '@kontourai/station-sdk/client';
 import { resolveConversationOpen } from '@kontourai/station-sdk/conversation-open';
 import { useQuery } from '@tanstack/react-query';
 import {
