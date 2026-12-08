@@ -881,6 +881,18 @@
       "exempt": "person-only",
       "reason": "Secret bindings hold credentials; only a person creates, reads or binds them."
     },
+    "security audit": {
+      "exempt": "person-only",
+      "reason": "Reads Station's operator-only tamper-evident security audit log (/api/security/audit/events); never exposed to agents."
+    },
+    "security posture": {
+      "exempt": "person-only",
+      "reason": "Reads Station's live operator security posture (/api/security/posture); never exposed to agents."
+    },
+    "security verify": {
+      "exempt": "person-only",
+      "reason": "Verifies Station's HMAC-chained security audit log (/api/security/audit/verify); operator-only diagnostic."
+    },
     "service install": {
       "exempt": "local-host",
       "reason": "Launchd/systemd/Windows service management."

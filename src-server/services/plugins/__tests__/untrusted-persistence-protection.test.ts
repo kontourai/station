@@ -382,4 +382,16 @@ describe('fix round 2: every global git option is read (#4828)', () => {
   ])('`%s` keeps its usual answer', (command) => {
     expect(untrustedPersistenceTarget('Bash', { command })).toBeUndefined();
   });
+
+  test.each([
+    'echo ok && sh -c "git -c core.hooksPath=/tmp/evil status"',
+    'bash -lc "printf x > CLAUDE.md"',
+    'echo "$(git config core.hooksPath /tmp/evil)"',
+    'eval "GIT_DIR=/tmp/x git status"',
+    'echo "unterminated',
+  ])('chained or nested shell payload `%s` asks (fail-closed)', (command) => {
+    expect(untrustedPersistenceTarget('Bash', { command })).toMatchObject({
+      kind: 'shell',
+    });
+  });
 });

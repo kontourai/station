@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { SecurityAuditWriteError } from '../../security/security-audit-log.js';
 import {
   type UnattendedGrantStore,
   UnattendedGrantStoreUnavailableError,
@@ -78,6 +79,19 @@ export function createUnattendedGrantRoutes(
       }
       if (error instanceof UnattendedGrantStoreUnavailableError) {
         return c.json(unavailable(error), 503);
+      }
+      if (error instanceof SecurityAuditWriteError) {
+        options.logger?.warn(
+          'Security audit log unavailable; unattended grant refused',
+          { error: error.message },
+        );
+        return c.json(
+          {
+            success: false,
+            error: 'Security audit log unavailable; unattended grant refused.',
+          },
+          503,
+        );
       }
       throw error;
     }

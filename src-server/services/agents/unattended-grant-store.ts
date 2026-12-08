@@ -14,6 +14,7 @@
 
 import { join } from 'node:path';
 import type { UnattendedPrincipal } from '../../runtime/types.js';
+import type { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { unattendedGrantOperations } from '../../telemetry/metrics.js';
 import { isRecord } from '../../utils/is-record.js';
 import { createLogger } from '../../utils/logger.js';
@@ -201,6 +202,7 @@ export class UnattendedGrantStore {
   constructor(
     homeDir: string = resolveHomeDir(),
     private readonly now = () => new Date(),
+    private readonly auditLog?: SecurityAuditLog,
   ) {
     this.grants = new GrantsFileStore<UnattendedGrantFile>({
       filePath: unattendedGrantStorePath(homeDir),
@@ -225,6 +227,16 @@ export class UnattendedGrantStore {
       grantedBy,
       grantedAt: this.now().toISOString(),
     };
+    if (this.auditLog) {
+      await this.auditLog.recordPrivilegeTransition({
+        category: 'unattended-grant',
+        action: 'grant',
+        severity: 'warn',
+        actor: grantedBy,
+        subject: `${principal}:${toolName}`,
+        detail: `Standing unattended grant issued for tool ${toolName}.`,
+      });
+    }
     await this.grants.mutate(key, (current) => {
       current[key] = receipt;
       return current;
@@ -241,6 +253,14 @@ export class UnattendedGrantStore {
       if (existing)
         current[key] = { ...existing, revokedAt: this.now().toISOString() };
       return current;
+    });
+    await this.auditLog?.recordBestEffort({
+      category: 'unattended-grant',
+      action: 'revoke',
+      severity: 'info',
+      actor: 'operator',
+      subject: `${principal}:${toolName}`,
+      detail: `Standing unattended grant revoked for tool ${toolName}.`,
     });
     recordGrantOperationMetric('revoke');
   }

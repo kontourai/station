@@ -158,7 +158,7 @@ Current command availability, with background in the [CLI product design](../des
 
 | Tier | Verbs | Bundled `station` | `./station` |
 |------|-------|-------------------|-------------|
-| Client | `chat`, `agents`, `sessions`, `approvals`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
+| Client | `chat`, `agents`, `sessions`, `approvals`, `security`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
 | Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
 | Host mutation | `environment credential rotate`, `environment reset`, `environment peers`, service install/uninstall | repository launcher required | yes |
 | Contributor | `build`, `dev`, `fresh`, `home`, `link`, `restart`, `shortcut`, `start`, `stop`, `supervisor`, `upgrade` | fails, naming `./station <command>` | yes |
@@ -2132,6 +2132,26 @@ station approvals list --agent=codex --json
 station approvals list --agent=kiro --thread=kiro-thread
 station approvals respond runtime-thread req-1 accept
 ```
+
+### `security`
+
+Operator-only reads of Station's live security posture and tamper-evident
+HMAC-SHA256-chained security audit log (`GET /api/security/posture`,
+`GET /api/security/audit/verify`, and `GET /api/security/audit/events`).
+
+```
+station security posture [--json] [--api-base=<url>]
+station security verify [--json] [--api-base=<url>]
+station security audit [--limit=<n>] [--json] [--api-base=<url>]
+```
+
+- `posture` reports the live managed approval ceiling, approval guardian
+  state, active/revoked unattended grant counts, confinement preflight when
+  reported by the host, and the current security audit chain verdict.
+- `verify` validates the entire security audit hash chain from genesis and
+  exits non-zero if tampering, missing keys, or sequence gaps are detected.
+- `audit` prints the most recent security audit entries (bounded to `1..200`,
+  default `50`).
 
 ### `operate`
 

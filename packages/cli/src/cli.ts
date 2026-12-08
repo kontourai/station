@@ -422,6 +422,7 @@ const CORE_COMMANDS = [
   'sessions',
   'activity',
   'approvals',
+  'security',
   'operate',
   'delegate',
   'group',

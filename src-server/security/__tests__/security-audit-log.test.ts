@@ -1,0 +1,179 @@
+import {
+  chmodSync,
+  readFileSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { SECURITY_AUDIT_GENESIS_HMAC } from '@kontourai/station-contracts/security-audit';
+import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import {
+  SecurityAuditLog,
+  SecurityAuditWriteError,
+  securityAuditKeyPath,
+  securityAuditLogPath,
+} from '../security-audit-log.js';
+
+const makeTempDir = trackTempDirs();
+
+describe('SecurityAuditLog', () => {
+  test('chains entries with HMAC-SHA256 and verifies clean chain from genesis', async () => {
+    const home = makeTempDir('station-audit-');
+    let tick = 0;
+    const log = new SecurityAuditLog(home, {
+      now: () => new Date(Date.UTC(2026, 11, 7, 12, 0, tick++)),
+    });
+
+    expect(log.verifyChain()).toEqual({
+      valid: true,
+      eventCount: 0,
+      headSeq: 0,
+      headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+    });
+
+    const first = await log.recordPrivilegeTransition({
+      category: 'unattended-grant',
+      action: 'grant',
+      severity: 'warn',
+      actor: 'operator',
+      subject: 'job-1:read_file',
+      detail: 'Standing grant issued',
+    });
+    const second = await log.recordBestEffort({
+      category: 'unattended-grant',
+      action: 'revoke',
+      severity: 'info',
+      actor: 'operator',
+      subject: 'job-1:read_file',
+    });
+
+    expect(first.seq).toBe(1);
+    expect(first.prevHmac).toBe(SECURITY_AUDIT_GENESIS_HMAC);
+    expect(second?.seq).toBe(2);
+    expect(second?.prevHmac).toBe(first.hmac);
+
+    expect(log.verifyChain()).toEqual({
+      valid: true,
+      eventCount: 2,
+      headSeq: 2,
+      headHmac: second!.hmac,
+    });
+    expect(log.readRecentEvents(10)).toEqual([first, second]);
+  });
+
+  test('detects tampering and refuses further privilege transitions (audit-or-deny)', async () => {
+    const home = makeTempDir('station-audit-tamper-');
+    const log = new SecurityAuditLog(home);
+
+    await log.recordPrivilegeTransition({
+      category: 'autopilot',
+      action: 'activate',
+      severity: 'critical',
+      actor: 'operator',
+      detail: '30m grant',
+    });
+
+    const logPath = securityAuditLogPath(home);
+    const original = readFileSync(logPath, 'utf8');
+    writeFileSync(logPath, original.replace('30m grant', '24h grant'), 'utf8');
+
+    const verified = log.verifyChain();
+    expect(verified.valid).toBe(false);
+    expect(verified.problem).toBe('hmac-mismatch');
+    expect(verified.failedLine).toBe(1);
+
+    await expect(
+      log.recordPrivilegeTransition({
+        category: 'autopilot',
+        action: 'activate',
+        actor: 'operator',
+      }),
+    ).rejects.toThrow(SecurityAuditWriteError);
+
+    // Best-effort never throws even when the chain is broken.
+    const bestEffort = await log.recordBestEffort({
+      category: 'autopilot',
+      action: 'revoke',
+      actor: 'operator',
+    });
+    expect(bestEffort).toBeNull();
+  });
+
+  test('reports missing-key when entries exist without the HMAC key', async () => {
+    const home = makeTempDir('station-audit-missing-key-');
+    const log = new SecurityAuditLog(home);
+
+    await log.recordPrivilegeTransition({
+      category: 'policy',
+      action: 'ceiling-loaded',
+      actor: 'system',
+    });
+    unlinkSync(securityAuditKeyPath(home));
+
+    const verified = log.verifyChain();
+    expect(verified.valid).toBe(false);
+    expect(verified.problem).toBe('missing-key');
+  });
+
+  test('rejects group/world-readable key files and symlinked logs on POSIX', async () => {
+    if (process.platform === 'win32') return;
+
+    const home = makeTempDir('station-audit-perms-');
+    const log = new SecurityAuditLog(home);
+    await log.recordPrivilegeTransition({
+      category: 'policy',
+      action: 'init',
+      actor: 'operator',
+    });
+
+    chmodSync(securityAuditKeyPath(home), 0o644);
+    const badPerms = log.verifyChain();
+    expect(badPerms.valid).toBe(false);
+    expect(badPerms.problem).toBe('missing-key');
+
+    chmodSync(securityAuditKeyPath(home), 0o600);
+    expect(log.verifyChain().valid).toBe(true);
+
+    const decoy = join(home, 'decoy.jsonl');
+    writeFileSync(decoy, '', 'utf8');
+    unlinkSync(securityAuditLogPath(home));
+    symlinkSync(decoy, securityAuditLogPath(home));
+
+    await expect(
+      log.recordPrivilegeTransition({
+        category: 'policy',
+        action: 'symlink-test',
+        actor: 'operator',
+      }),
+    ).rejects.toThrow(SecurityAuditWriteError);
+  });
+
+  test('serializes concurrent writes with contiguous sequence numbers', async () => {
+    const home = makeTempDir('station-audit-concurrent-');
+    const log = new SecurityAuditLog(home);
+
+    const results = await Promise.all([
+      log.recordPrivilegeTransition({
+        category: 'approval',
+        action: 'allow-1',
+        actor: 'operator',
+      }),
+      log.recordPrivilegeTransition({
+        category: 'approval',
+        action: 'allow-2',
+        actor: 'operator',
+      }),
+      log.recordPrivilegeTransition({
+        category: 'approval',
+        action: 'allow-3',
+        actor: 'operator',
+      }),
+    ]);
+
+    expect(results.map((entry) => entry.seq)).toEqual([1, 2, 3]);
+    expect(log.verifyChain().valid).toBe(true);
+    expect(log.verifyChain().eventCount).toBe(3);
+  });
+});
