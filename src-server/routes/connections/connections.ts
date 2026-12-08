@@ -20,6 +20,10 @@ import {
   ModelSelectionRequiredError,
 } from '../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../services/connections/device-code-login.js';
+import {
+  EngineProxyConfigurationError,
+  EngineProxyFormatError,
+} from '../../services/connections/engine-proxy-routing.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
@@ -223,7 +227,9 @@ export function createConnectionRoutes(
         ...(error instanceof ModelSelectionRequiredError
           ? { modelOptions: error.modelOptions }
           : {}),
-        ...(error instanceof EngineRouteRequiredError
+        ...(error instanceof EngineRouteRequiredError ||
+        error instanceof EngineProxyFormatError ||
+        error instanceof EngineProxyConfigurationError
           ? { code: error.code }
           : {}),
         persisted: false as const,
@@ -602,6 +608,59 @@ export function createConnectionRoutes(
       const message = errorMessage(error);
       const status = /not found/i.test(message) ? 404 : 400;
       return c.json({ success: false, error: message }, status);
+    }
+  });
+
+  /**
+   * Ask a saved OpenAI-compatible provider which request formats its address
+   * answers, and remember the answer for the configuration it was asked of. It
+   * sends the provider's saved key to its saved address, as the test route
+   * does, through the same destination policy, and never follows a redirect.
+   * The answer is three enumerated values and a time: nothing the server sent.
+   */
+  app.post('/:id/formats', async (c) => {
+    // The same authority as the draft check: it sends the saved key to the
+    // saved address, so only the Station operator in person may ask. A device
+    // that merely holds `orchestration:operate` does not. The format gate on
+    // saving an engine's route asks internally and does not come through here.
+    if (!mayCheckProvider(c)) {
+      return c.json(
+        {
+          success: false,
+          code: 'operator_only',
+          error:
+            'Checking a provider’s formats is done from the Station operator’s device.',
+        },
+        403,
+      );
+    }
+    try {
+      const data = await connectionService.checkSavedFormats(param(c, 'id'), {
+        signal: c.req.raw.signal,
+      });
+      return c.json({ success: true, data });
+    } catch (error: unknown) {
+      if (error instanceof ProviderCheckDestinationError) {
+        return c.json({ success: false, error: error.publicMessage }, 400);
+      }
+      const message = errorMessage(error);
+      if (/not found/i.test(message)) {
+        return c.json(
+          { success: false, code: 'connection_not_found', error: message },
+          404,
+        );
+      }
+      // A provider with no address has no formats to ask about; anything else
+      // says nothing of its cause, because the request carried a key.
+      return c.json(
+        {
+          success: false,
+          error: /no address|only a provider/i.test(message)
+            ? 'Only a provider added by its address, or a proxy, has request formats.'
+            : 'Station could not check this provider’s formats.',
+        },
+        /no address|only a provider/i.test(message) ? 400 : 500,
+      );
     }
   });
 

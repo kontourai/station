@@ -31,7 +31,7 @@
     },
     "src-ui/src/components/GuidedConnect.css": {
       "numeric-z-index": 1,
-      "radius-literal": 4,
+      "radius-literal": 3,
       "heavy-weight": 1
     },
     "src-ui/src/components/IconButton.css": {

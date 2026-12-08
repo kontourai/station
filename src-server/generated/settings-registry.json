@@ -940,7 +940,7 @@
     },
     {
       "id": "personal-knowledge-store",
-      "label": "My knowledge store",
+      "label": "Your knowledge",
       "scope": "personal",
       "section": "knowledge",
       "route": "/settings?view=knowledge&highlight=personal-knowledge-store"

@@ -104,6 +104,11 @@ import { EngineDetails } from './engines/EngineDetails';
 import { EngineModels } from './engines/EngineModels';
 import { EnginePrerequisites } from './engines/EnginePrerequisites';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
+import {
+  isProxyEngine,
+  proxyFormatRefusalWords,
+  routeConfig,
+} from './engines/engine-proxy-format';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
@@ -358,7 +363,9 @@ export function AgentConnectionView({
 
   async function saveField(
     section: 'models' | 'advanced' | 'provider',
-    patch: Partial<Pick<ConnectionConfig, 'name' | 'config'>>,
+    patch: Partial<Pick<ConnectionConfig, 'name' | 'config'>> & {
+      proxyId?: string;
+    },
   ) {
     if (!form || controlsDisabled || pageCommitPending.current) return;
     pageCommitPending.current = true;
@@ -382,11 +389,15 @@ export function AgentConnectionView({
             },
         );
       } else {
+        const config = engineSettingsForSave(form.config);
         const saved = await save.mutateAsync({
           connection: {
             ...form,
             name: patch.name ?? form.name,
-            config: { ...engineSettingsForSave(form.config), ...patch.config },
+            config:
+              patch.proxyId === undefined
+                ? { ...config, ...patch.config }
+                : routeConfig(config, patch.proxyId),
           },
           isNew: false,
         });
@@ -406,13 +417,20 @@ export function AgentConnectionView({
 
   function commitFeedback(section: 'models' | 'advanced' | 'provider') {
     if (!activeCommit || activeCommit.section !== section) return null;
-    return activeCommit.error ? (
+    if (!activeCommit.error) {
+      return (
+        <p className="editor-help" role="status">
+          Saved
+        </p>
+      );
+    }
+    const formatRefusal =
+      section === 'provider' && form && isProxyEngine(form.type)
+        ? proxyFormatRefusalWords(activeCommit.error, form.type, form.name)
+        : undefined;
+    return (
       <p className="editor-error" role="alert">
-        {describeStationFailure(activeCommit.error).body}
-      </p>
-    ) : (
-      <p className="editor-help" role="status">
-        Saved
+        {formatRefusal ?? describeStationFailure(activeCommit.error).body}
       </p>
     );
   }
@@ -776,7 +794,9 @@ export function AgentConnectionView({
                   engineName={form.name}
                   engine={form.type}
                   saving={controlsDisabled}
-                  onChange={(config) => void saveField('provider', { config })}
+                  onChange={(proxyId) =>
+                    void saveField('provider', { proxyId })
+                  }
                   feedback={commitFeedback('provider')}
                 />
               )}

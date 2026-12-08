@@ -30,7 +30,6 @@ import {
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextBoardSlug } from '../app-shell/board-slug';
-import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
@@ -69,18 +68,11 @@ const {
   sdk,
   reactApi,
   viewport,
-  createOutcome,
   deleteOutcome,
   readState,
 } = vi.hoisted(() => ({
-  /**
-   * Whether the panel believes it is on a phone. Configurable, because
-   * hardcoding `false` is exactly why #2062 review F1 — the palette's
-   * rename focusing into the closed drawer — was invisible here.
-   */
+  /** Whether the panel believes it is on a phone. */
   viewport: { isMobile: false },
-  /** Whether the next create is refused; see the create mock below. */
-  createOutcome: { rejects: false },
   /** Whether the next delete is refused; see the delete mock below. */
   deleteOutcome: { rejects: false },
   readState: {
@@ -278,49 +270,12 @@ vi.mock('@kontourai/station-sdk', () => {
         refetch: readState.refetch,
       };
     },
-    useCreatePersonalLayoutMutation: (options?: {
-      onSuccess?: (created: { slug: string }) => void;
-      onError?: (error: Error) => void;
-    }) => ({
+    useCreatePersonalLayoutMutation: () => ({
       isPending: false,
-      mutate: (input: { slug: string; name: string }) => {
-        calls.create.push(input);
-        // A create the server refuses. `useCreatePersonalLayoutMutation`
-        // routes it to `options.onError` and never calls `onSuccess`, which
-        // is the path #2062 review F2 found unhandled.
-        if (createOutcome.rejects) {
-          options?.onError?.(new Error('Board storage is unavailable'));
-          return;
-        }
-        // PRODUCTION ORDER, and the order is the whole point (#2062 review
-        // MED-3). `useCreatePersonalLayoutMutation` calls
-        // `queryClient.invalidateQueries` and then the caller's `onSuccess`;
-        // the invalidation only SCHEDULES a refetch, so when `onSuccess` runs
-        // the new Board is not in the list yet, and the row arrives in a LATER
-        // COMMIT. Both halves matter, and the second is the one that is easy
-        // to get wrong: simply calling `onSuccess` first while still pushing
-        // synchronously leaves React committing the mode change and the new
-        // row TOGETHER, which an effect keyed on `[mode]` handles fine and
-        // production does not. Deferring the list update to a microtask is
-        // what reproduces the separate commit — verified by injection: with
-        // this deferral, reverting the component to the effect-based focus
-        // reds the assertion below, and without it, it does not.
-        options?.onSuccess?.({ slug: input.slug });
-        queueMicrotask(() => {
-          boards.push({
-            id: boardId(input.slug),
-            slug: input.slug,
-            name: input.name,
-          });
-          notify();
-        });
-      },
-      // #4405 (A28): a new Board's first name re-addresses it. Same refusal
-      // switch; resolves once the row is listed.
+      // #4405 (A28): a new Board's first name re-addresses it; resolves once
+      // the row is listed.
       mutateAsync: async (input: { slug: string; name: string }) => {
         calls.create.push(input);
-        if (createOutcome.rejects)
-          throw new Error('Board storage is unavailable');
         boards.push({
           id: boardId(input.slug),
           slug: input.slug,
@@ -453,7 +408,6 @@ beforeEach(() => {
   );
   setViewportWidth(DESKTOP_WIDTH);
   openSurfaceInRegion.mockClear();
-  createOutcome.rejects = false;
   deleteOutcome.rejects = false;
   resetUndoableActionsForTest();
   toastStore.clear();
@@ -518,9 +472,8 @@ describe('Apps stay discoverable after Projects', () => {
   test('keeps the group, its hint and Discover visible when empty, with no plus to add a Board', async () => {
     await renderSidebar(<ProjectSidebar />);
     expect(boardsHeader()).not.toBeNull();
-    // Discover is how apps are added; the palette's New Board is the only
-    // other way to make a Board. The old section's `+` and its line have no
-    // way back.
+    // Discover is how apps are added; the old section's `+` and its line have
+    // no way back.
     expect(screen.queryByRole('button', { name: 'New Board' })).toBeNull();
     expect(screen.queryByText('Boards across Projects.')).toBeNull();
     expect(
@@ -570,36 +523,14 @@ describe('collapsed Apps navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Daily brief' }));
     expect(navigate).toHaveBeenCalledWith('/boards/daily');
   });
-
-  test('palette creation with the rail collapsed opens the Board without a hidden rename', async () => {
-    await renderSidebar(<ProjectSidebar />);
-    act(() => {
-      window.dispatchEvent(new Event('toggle-sidebar'));
-    });
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-    expect(navigate).toHaveBeenCalledWith('/boards/untitled-board');
-    expect(
-      screen.queryByRole('textbox', {
-        name: 'Rename Untitled Board',
-        hidden: true,
-      }),
-    ).toBeNull();
-  });
 });
 
 describe('Apps read recovery', () => {
   test.each(['pending', 'error'])(
-    'does not create from an unread %s list',
+    'an unread %s list shows its own state, and an error offers Retry',
     async (status) => {
       readState.status = status;
       await renderSidebar(<ProjectSidebar />);
-      act(() => {
-        requestNewBoard();
-      });
-      expect(calls.create).toEqual([]);
       if (status === 'error') {
         fireEvent.click(
           within(
@@ -689,235 +620,7 @@ describe('Apps offline with nothing held', () => {
   });
 });
 
-describe('creating a Board from the panel', () => {
-  /**
-   * #2062 review MED-6. The panel half of the command-palette entry: the REAL
-   * `ProjectSidebar` answering the REAL trigger the palette's `run` calls.
-   *
-   * Split across two files on purpose, and this is the honest reason: the
-   * palette's harness and this one mock `@kontourai/station-sdk` differently,
-   * and module mocks are per-file, so mounting the palette here would give it
-   * a stub missing most of what it reaches — the exact failure BLOCKING-1 was.
-   * `CommandPalette.test.tsx` drives the real palette and asserts its "New
-   * Board" row dispatches; this drives the real panel and asserts what the
-   * dispatch does. Both import `requestNewBoard` itself rather than writing
-   * the event name down, so the two halves cannot drift apart without one of
-   * them going red.
-   */
-  test('the command palette trigger creates the first Board and opens it', async () => {
-    await renderSidebar(<ProjectSidebar />);
-
-    // Two steps, not one `await act(async ...)`, and the split is what gives
-    // the focus assertion below its power. The palette's row click is a
-    // DISCRETE event, so React flushes the `onSuccess` state update on its
-    // own — with the new row not yet in the list. Wrapping both in one async
-    // act lets React defer that commit until after the refetch microtask has
-    // landed, which silently merges the two commits production keeps apart
-    // and makes an effect-based focus look like it works.
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-
-    expect(calls.create).toEqual([
-      { slug: 'untitled-board', name: 'Untitled Board' },
-    ]);
-    // Opened, because the caller was not looking at the panel.
-    expect(navigate).toHaveBeenCalledWith('/boards/untitled-board');
-    // ...and named, not merely created: the caret is in the new row.
-    const input = screen.getByRole('textbox', {
-      name: 'Rename Untitled Board',
-    });
-    expect(document.activeElement).toBe(input);
-  });
-
-  /**
-   * #2062 review F1. The panel lives inside the mobile drawer, which carries
-   * `aria-hidden={isMobile && !mobileOpen}`, and the drawer is normally closed
-   * when the palette is used — so entering rename mode here would focus an
-   * input the user cannot see, inside a subtree screen readers are told does
-   * not exist.
-   *
-   * This whole harness hardcoded `useIsMobile: () => false` until now, which
-   * is the only reason that shipped. The viewport is a fixture from here on.
-   */
-  test('on a phone the palette creates and opens without focusing a hidden input', async () => {
-    viewport.isMobile = true;
-    await renderSidebar(<ProjectSidebar />);
-
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-
-    // The gesture still does its job: the Board exists and the user is taken
-    // to it.
-    expect(calls.create).toEqual([
-      { slug: 'untitled-board', name: 'Untitled Board' },
-    ]);
-    expect(navigate).toHaveBeenCalledWith('/boards/untitled-board');
-
-    // What it must NOT do is put the caret somewhere invisible.
-    //
-    // This case is specifically the DRAWER-CLOSED one, which is the state the
-    // panel is in when the palette is used: `useProjectSidebarState` starts
-    // `mobileOpen` at false and nothing persists it. The assertion below says
-    // so outright rather than pretending to be general — an earlier comment
-    // here claimed the property form "keeps holding if the panel is ever
-    // open", which the unconditional aria-hidden check on the next line
-    // plainly contradicts (#2062 review L2).
-    const nav = document.querySelector('nav');
-    const active = document.activeElement as HTMLElement | null;
-    expect(nav?.getAttribute('aria-hidden')).toBe('true');
-    expect(
-      Boolean(nav && active && nav.contains(active)),
-      'focus is inside the hidden drawer',
-    ).toBe(false);
-    // `hidden: true` is load-bearing: Testing Library's default excludes
-    // everything inside an `aria-hidden` subtree, which is exactly where this
-    // input would mount — so the default query could never fail and the whole
-    // test rested on the focus check above (#2062 review L1). With hidden
-    // elements included, this independently asserts that rename mode was not
-    // entered at all.
-    expect(
-      screen.queryByRole('textbox', {
-        name: 'Rename Untitled Board',
-        hidden: true,
-      }),
-    ).toBeNull();
-  });
-
-  /**
-   * #2062 review L3 — the drawer-OPEN mobile case: the palette's New Board
-   * can arrive while the drawer is open, with the panel still covering the
-   * screen.
-   *
-   * The first pass at F1 dropped `onAfterNavigate` along with rename mode,
-   * which left that user on a Board hidden behind the panel that made it.
-   * Restored, and pinned here — an injection removing the call again passed
-   * every other case in this file.
-   *
-   * The drawer is opened through the real mechanism (`toggle-sidebar`, the
-   * event `useProjectSidebarState` listens on), not by reaching into state.
-   */
-  test('on a phone with the drawer open, the palette closes it and hands focus back out', async () => {
-    viewport.isMobile = true;
-    // The drawer's focus restore runs in a frame callback, so it has to be
-    // drivable. Mirrors `ProjectSidebarReturnFocus.test.tsx`.
-    const frame: { callback: FrameRequestCallback | null } = { callback: null };
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      frame.callback = cb;
-      return 1;
-    });
-    vi.stubGlobal('cancelAnimationFrame', () => {});
-
-    // The trigger that opened the drawer, OUTSIDE it — which is what the real
-    // dispatchers send and where focus has to end up.
-    const opener = document.createElement('button');
-    opener.setAttribute('aria-label', 'Open navigation');
-    document.body.append(opener);
-
-    await renderSidebar(<ProjectSidebar />);
-
-    await act(async () => {
-      // `detail.trigger` is load-bearing and a bare `new Event` was the
-      // earlier mistake (#2062 review F3): without it `mobileTriggerRef`
-      // falls back to `document.body`, `captureReturnFocus` returns an empty
-      // chain, and NOTHING restores focus — so the test's own drawer-open
-      // state stranded focus inside the hidden drawer while asserting
-      // nothing about it. Sent faithfully here, as the sibling suite does.
-      window.dispatchEvent(
-        new CustomEvent('toggle-sidebar', { detail: { trigger: opener } }),
-      );
-    });
-    // Precondition, asserted rather than assumed: the panel really is open,
-    // so the close below is an observation and not a restatement of the
-    // default.
-    expect(
-      document.querySelector('nav')?.getAttribute('aria-hidden'),
-    ).toBeNull();
-
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-
-    expect(navigate).toHaveBeenCalledWith('/boards/untitled-board');
-    expect(document.querySelector('nav')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
-
-    // ...and focus is handed back OUT of the drawer that just closed, which
-    // is what actually makes closing it safe. Note what is NOT true here:
-    // `document.activeElement` at the close is `document.body`, not the
-    // palette button — the palette closes before running the command, defers
-    // its focus restore a frame, and mounts outside this `nav`. The assertion
-    // with direct power is the `toBe(opener)` below; the containment check
-    // above it passes trivially on a pristine tree.
-    await act(async () => {
-      frame.callback?.(0);
-    });
-    const active = document.activeElement as HTMLElement | null;
-    const nav = document.querySelector('nav');
-    expect(
-      Boolean(nav && active && nav.contains(active)),
-      'focus was left inside the closed drawer',
-    ).toBe(false);
-    expect(active).toBe(opener);
-
-    vi.unstubAllGlobals();
-    opener.remove();
-  });
-
-  test('on a desktop the same gesture does enter rename', async () => {
-    // The discriminating half of the case above: without it, a change that
-    // skipped rename mode everywhere would satisfy F1 and quietly remove the
-    // naming step the gesture exists for.
-    await renderSidebar(<ProjectSidebar />);
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-    expect(
-      screen.getByRole('textbox', { name: 'Rename Untitled Board' }),
-    ).toBeDefined();
-  });
-
-  test('a palette create the server refuses creates and opens nothing', async () => {
-    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
-    createOutcome.rejects = true;
-    await renderSidebar(<ProjectSidebar />);
-
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-    expect(navigate).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('textbox', { name: 'Rename Untitled Board' }),
-    ).toBeNull();
-  });
-
-  test('a palette-created Board takes the next free slug', async () => {
-    boards.push({
-      id: boardId('untitled-board'),
-      slug: 'untitled-board',
-      name: 'Untitled Board',
-    });
-    await renderSidebar(<ProjectSidebar />);
-
-    act(() => {
-      requestNewBoard();
-    });
-    await act(async () => {});
-
-    // The derivation is the gesture's, not the caller's — this is what makes
-    // the palette entry the same create rather than a second one.
-    expect(calls.create).toEqual([
-      { slug: 'untitled-board-2', name: 'Untitled Board' },
-    ]);
-  });
-
+describe('Board names and addresses', () => {
   test('#4405 (A28): renaming an existing Board keeps its address', async () => {
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     await renderSidebar(<ProjectSidebar />);
@@ -948,10 +651,9 @@ describe('creating a Board from the panel', () => {
     expect(nextBoardSlug(['untitled-board', 'untitled-board-3'])).toBe(
       'untitled-board-2',
     );
-    // The palette's create answers to "New Board". No derived slug may
-    // collide with a Board a user could plausibly have named that, which is why
-    // the placeholder is "Untitled" — pinned here so a future rename of the
-    // placeholder has to look at this.
+    // No derived slug may collide with a Board a user could plausibly have
+    // named "New Board", which is why the placeholder is "Untitled" — pinned
+    // here so a future rename of the placeholder has to look at this.
     expect(nextBoardSlug([]).startsWith('new-board')).toBe(false);
   });
 });

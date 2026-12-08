@@ -673,10 +673,9 @@ test.describe('compatibility-aware reconnect', () => {
                 target: '/customize/tools/new',
               },
               {
+                // A status page: there is nothing to add.
                 title: 'Knowledge',
                 path: '/customize/knowledge',
-                add: 'Add knowledge source',
-                target: '/settings?view=knowledge',
               },
             ];
             for (const section of sections) {
@@ -697,6 +696,12 @@ test.describe('compatibility-aware reconnect', () => {
                   await expect(
                     toolbar.getByRole('img', { name: /Station notices/ }),
                   ).toBeVisible();
+                }
+                if (!section.add) {
+                  await expect(
+                    page.getByRole('button', { name: /^Add\b/ }),
+                  ).toHaveCount(0);
+                  return;
                 }
                 await page
                   .getByRole('button', { name: section.add, exact: true })
@@ -1235,27 +1240,13 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(page).toHaveURL(/\/customize\/engines$/);
 
               await openCustomizeItem('Knowledge');
-              const sections = page.getByRole('navigation', {
-                name: 'Knowledge sections',
-              });
-              for (const [label, section] of [
-                ['Embedding model', 'embedding-model'],
-                ['Vector database', 'vector-database'],
-                ['Usage', 'usage'],
-              ]) {
-                await sections.getByRole('link', { name: label }).tap();
-                await expect(page).toHaveURL(
-                  (url) => url.searchParams.get('section') === section,
-                );
-                await expect(
-                  page.getByRole('heading', { name: label, exact: true }),
-                ).toBeVisible();
-              }
-
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Agents can search your files',
+                }),
+              ).toBeVisible();
               await page
-                .getByRole('button', {
-                  name: 'Open Settings → My knowledge store',
-                })
+                .getByRole('link', { name: 'Open in Settings', exact: true })
                 .tap();
               await expect(page).toHaveURL(
                 (url) =>
@@ -1421,11 +1412,24 @@ test.describe('compatibility-aware reconnect', () => {
                 ? /Station changed/
                 : STATION_CHIP_CONNECTED_NAME,
             );
-            const db = page.locator('#section-vector-database');
-            const directory = db.getByRole('textbox', {
-              name: 'Data Directory',
+            // The store sits behind Advanced, which is closed on every load.
+            // The field is found by its label, not by an id the page generates.
+            const advanced = page.getByRole('button', { name: /^Advanced\b/ });
+            const openAdvanced = async () => {
+              await expect(advanced).toBeVisible();
+              if ((await advanced.getAttribute('aria-expanded')) !== 'true')
+                await advanced.tap();
+              await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+            };
+            const directory = page.getByRole('textbox', {
+              name: 'Data directory',
+              exact: true,
             });
-            const save = db.getByRole('button', { name: 'Save', exact: true });
+            const save = page.getByRole('button', {
+              name: 'Save',
+              exact: true,
+            });
+            await openAdvanced();
             await expect(directory).toHaveValue(originalDirectory);
             await expect(save).toBeDisabled();
             const newDirectory = join(
@@ -1445,6 +1449,7 @@ test.describe('compatibility-aware reconnect', () => {
               expect((await saved).ok()).toBe(true);
               expect(await readDataDirectory()).toBe(nextDirectory);
               await page.reload();
+              await openAdvanced();
               await expect(directory).toHaveValue(nextDirectory);
               await expect(save).toBeDisabled();
             }
@@ -1454,12 +1459,12 @@ test.describe('compatibility-aware reconnect', () => {
                 new URL(response.url()).pathname ===
                   '/api/providers/lancedb-builtin/test-vectordb',
             );
-            await db
+            await page
               .getByRole('button', { name: 'Test connection', exact: true })
               .tap();
             expect((await tested).ok()).toBe(true);
             await expect(
-              db.getByText('Healthy', { exact: true }),
+              page.getByText('Healthy', { exact: true }),
             ).toBeVisible();
           });
 
@@ -1956,7 +1961,7 @@ test.describe('compatibility-aware reconnect', () => {
             }
             await details
               .getByRole('button', {
-                name: identityMismatch ? 'Pair again' : 'Manage Stations',
+                name: identityMismatch ? 'Connect again' : 'Manage Stations',
               })
               .tap();
             await expect(details).toBeHidden();
@@ -2241,10 +2246,13 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
 
               await stations
-                .getByRole('button', { name: 'Paired devices', exact: true })
+                .getByRole('button', {
+                  name: 'Devices with access',
+                  exact: true,
+                })
                 .tap();
               const devices = page.getByRole('dialog', {
-                name: 'Paired Devices',
+                name: 'Devices with access',
               });
               await expect(devices).toBeVisible();
               await devices

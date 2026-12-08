@@ -4,6 +4,7 @@
  * model listing (`GET {baseUrl}/models`) are provider-specific.
  */
 
+import { CONNECTION_NO_ADDRESS_MESSAGE } from '@kontourai/station-contracts/connection-usability';
 import {
   type OpenAICompatCatalogSemantics,
   openAICompatCatalogSemantics,
@@ -29,15 +30,6 @@ import type {
 } from './model-provider-types.js';
 
 const logger = createLogger({ name: 'openai-compat-provider' });
-
-/**
- * What a check says about a connection saved with no address (only possible
- * for records written before saves required one). Without it the catalog
- * request ran against `undefined/models` and the runtime's URL parse error
- * became the connection's readiness text.
- */
-const OPENAI_COMPAT_NO_ADDRESS_REASON =
-  'This connection has no server URL. Add one, turn the connection off, or delete it.';
 
 export class OpenAICompatLLMProvider extends AiSdkLLMProvider {
   readonly id = 'openai-compat';
@@ -98,7 +90,7 @@ export class OpenAICompatLLMProvider extends AiSdkLLMProvider {
   }
 
   async listModels(options?: ModelCatalogRequest): Promise<LLMModel[]> {
-    if (!this.baseUrl) throw new Error(OPENAI_COMPAT_NO_ADDRESS_REASON);
+    if (!this.baseUrl) throw new Error(CONNECTION_NO_ADDRESS_MESSAGE);
     const res = await this.httpFetch(`${this.baseUrl}/models`, {
       headers: this.listHeaders(),
       signal: options?.signal,
@@ -183,6 +175,9 @@ export class OpenAICompatEmbeddingProvider implements IEmbeddingProvider {
   }
 
   async embed(texts: string[]): Promise<number[][]> {
+    // A record saved before addresses were required builds its request from an
+    // empty base; say what is missing, not the runtime's URL parse error.
+    if (!this.baseUrl?.trim()) throw new Error(CONNECTION_NO_ADDRESS_MESSAGE);
     const data = await postEmbeddingRequest({
       providerName: this.displayName,
       url: `${this.baseUrl}/embeddings`,
@@ -208,6 +203,7 @@ export class OpenAICompatEmbeddingProvider implements IEmbeddingProvider {
   }
 
   async healthCheck(): Promise<boolean> {
+    if (!this.baseUrl?.trim()) return false;
     try {
       const res = await fetch(`${this.baseUrl}/models`, {
         headers: this.headers,

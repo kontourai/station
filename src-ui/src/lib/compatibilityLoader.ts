@@ -43,11 +43,18 @@ export async function isBlockingCompatibility(
 export async function checkHostCompatibility(
   url: string,
   signal?: AbortSignal,
+  credential?: string,
 ): Promise<StationCompatibilityResult> {
   const module = await loadCompatibility();
   const transport = hasTauriRuntime()
     ? (await import('../platform/native/publicHandshakeTransport'))
         .nativePublicHandshakeTransport
     : fetch;
-  return module.checkHostCompatibility(url, signal, undefined, transport);
+  return module.checkHostCompatibility(
+    url,
+    signal,
+    undefined,
+    transport,
+    credential,
+  );
 }

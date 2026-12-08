@@ -332,6 +332,16 @@
   .page-row__outcome {
     flex-basis: 100%;
   }
+  /* A row whose one control is a switch keeps it on the right of the text, as
+     a Settings toggle row draws it, instead of dropping it under the text. */
+  .page-row--control-inline {
+    align-items: center;
+    flex-direction: row;
+  }
+  .page-row--control-inline .page-row__aside,
+  .page-row--control-inline .page-row__control {
+    width: auto;
+  }
 
   .page-row__facts {
     flex-direction: column;

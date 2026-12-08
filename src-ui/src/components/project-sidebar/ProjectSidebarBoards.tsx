@@ -1,5 +1,4 @@
 import {
-  useCreatePersonalLayoutMutation,
   useDeletePersonalLayoutMutation,
   usePersonalLayoutsQuery,
   usePromotePersonalLayoutMutation,
@@ -8,7 +7,6 @@ import {
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
-import { nextBoardSlug } from '../../app-shell/board-slug';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
@@ -29,7 +27,6 @@ import {
   offerUndoableAction,
   usePendingUndoKeys,
 } from '../undo/undoable-actions';
-import { NEW_BOARD_REQUEST_EVENT } from './new-board-events';
 import { useSidebarPillRegions } from './pill-region-open';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import './ProjectSidebarBoards.css';
@@ -88,17 +85,6 @@ type RowMode =
   | { kind: 'menu'; slug: string }
   | { kind: 'confirm-delete'; slug: string }
   | { kind: 'pick-project'; slug: string };
-
-/**
- * The placeholder a `+` Board wears until the user names it.
- *
- * NOT "New Board": that is the create control's own accessible name, and a
- * row wearing it would make two different controls answer to one name the
- * moment the first Board exists — the create button and the Board it just
- * created. "Untitled" also says the right thing: the name is missing, not
- * newly correct.
- */
-const DEFAULT_BOARD_NAME = 'Untitled Board';
 
 /** The General Undo identity of one of the viewer's Boards (#4688). */
 const boardUndoKey = (slug: string) => `personal-board:${slug}`;
@@ -188,7 +174,6 @@ export function ProjectSidebarBoards({
   const {
     data: boards,
     isPending,
-    isError,
     refetch,
     error,
     errorUpdatedAt,
@@ -371,65 +356,6 @@ export function ProjectSidebarBoards({
     node.select();
   }, []);
 
-  /**
-   * The create this component's only caller runs: the command palette's "New
-   * Board". It opens the new Board, because its caller may not be looking at
-   * the panel at all.
-   */
-  const createBoard = useCreatePersonalLayoutMutation({
-    onSuccess: (created) => {
-      navigate(boardPath(created.slug));
-
-      // ...and on a phone it stops there (#2062 review F1). The panel is
-      // rendered inside the mobile drawer, which carries
-      // `aria-hidden={isMobile && !mobileOpen}` (`ProjectSidebar.tsx`), and
-      // the drawer is normally CLOSED when the palette is used. Entering
-      // rename mode would mount the input in that hidden subtree and the
-      // callback ref would focus it: the caret would sit in an invisible
-      // field inside a subtree screen readers are told does not exist, and
-      // typing would go nowhere the user can see.
-      //
-      // Measured, not assumed. The review proposed keeping the drawer open
-      // instead of auto-closing it; probing that fix reported
-      // `focusedInsideHiddenNav: true` unchanged, because the drawer was
-      // already closed and this component never opened it — the auto-close was
-      // not the cause. Skipping rename is correct whatever the drawer is
-      // doing, which is why it is the branch taken.
-      //
-      // DISCLOSED: a Board created this way on a phone arrives named
-      // `Untitled Board`, and the row menu is the only place to rename it.
-      // That menu's trigger is hover-revealed on pointer devices, so
-      // `ProjectSidebarBoards.css` makes it permanently visible at the 44px
-      // floor under `pointer: coarse` — without that block this disclosure
-      // would be describing a remedy the stylesheet does not provide
-      // (#2062 review M1). #2083 covers the menu's OTHER gaps (target size in
-      // the pointer case, roving tabindex, arrows, Escape, outside-click); it
-      // does not cover the hover-reveal rule, which is why that is fixed here
-      // rather than deferred to it.
-      if (isMobile) {
-        // Closing the drawer is what puts the user ON the Board they just
-        // created rather than behind the panel that created it (#2062 review
-        // L3). It is a no-op in the ordinary case where the drawer is already
-        // closed.
-        //
-        // What makes closing it safe is NOT "nothing is focused here", and
-        // it is also not "the palette button holds focus": a probe at the
-        // close point shows `document.activeElement` is `document.body`, since
-        // the palette closes before it runs the command and defers its own
-        // focus restore a frame, and it mounts outside this `nav` anyway. What
-        // actually holds is the drawer's own `restoreReturnFocus`
-        // (`ProjectSidebar.tsx`), which moves focus back to the trigger that
-        // opened it whenever it closes — a mechanism this path inherits
-        // rather than one it provides. If that restore were ever removed,
-        // closing from here WOULD strand focus in a subtree about to be
-        // hidden, and the assertion that catches it is in
-        // `ProjectSidebarBoards.test.tsx`, not here.
-        onAfterNavigate?.();
-        return;
-      }
-      if (!collapsed) setMode({ kind: 'rename', slug: created.slug });
-    },
-  });
   const renameBoard = useUpdatePersonalLayoutMutation();
   const deleteBoard = useDeletePersonalLayoutMutation();
   const promoteBoard = usePromotePersonalLayoutMutation();
@@ -499,37 +425,6 @@ export function ProjectSidebarBoards({
       onUndo: leaveIfOpen(board.slug),
     });
   };
-
-  /**
-   * The command palette's "New Board" (#2062 review MED-6) runs THIS create,
-   * not a copy of it — the slug derivation below is part of the gesture (the
-   * server refuses a repeat with 409), and a second caller deriving its own
-   * would be a second implementation of the same rule.
-   *
-   * Declared after `rows` because the derivation reads the current list. The
-   * effect below does NOT depend on it — it reads this through a ref that is
-   * refreshed every render, so the listener attaches once and still derives
-   * the slug from the list as it stands when the event actually arrives.
-   */
-  const createBoardFromPalette = () => {
-    if (createBoard.isPending || !Array.isArray(boards) || isError) return;
-    createBoard.mutate({
-      slug: nextBoardSlug(rows.map((row) => row.slug)),
-      name: DEFAULT_BOARD_NAME,
-    });
-  };
-
-  // Latest-ref, so the listener is attached ONCE. Subscribing to a handler
-  // rebuilt every render would add and remove a window listener on every
-  // keystroke of a rename, and the panel re-renders often.
-  const createFromPalette = useRef(createBoardFromPalette);
-  createFromPalette.current = createBoardFromPalette;
-
-  useEffect(() => {
-    const handle = () => createFromPalette.current();
-    window.addEventListener(NEW_BOARD_REQUEST_EVENT, handle);
-    return () => window.removeEventListener(NEW_BOARD_REQUEST_EVENT, handle);
-  }, []);
 
   const openBoard = (slug: string) => {
     navigate(boardPath(slug));

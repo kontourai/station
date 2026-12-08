@@ -310,7 +310,7 @@ describe('the Customize list', () => {
     ];
     state.tools = [{ id: 'station-docs', connected: false }];
     state.knowledge = {
-      vectorDb: { id: 'lancedb-builtin', name: 'Station Built-In' },
+      vectorDb: { id: 'lancedb-builtin', name: 'Station built-in' },
       embedding: { id: 'embed', name: 'Embed' },
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
     };
@@ -566,7 +566,7 @@ describe('the Customize list', () => {
 
   test('knowledge with a store and no embedding model is resting, not attention', () => {
     state.knowledge = {
-      vectorDb: { id: 'lancedb-builtin', name: 'Station Built-In' },
+      vectorDb: { id: 'lancedb-builtin', name: 'Station built-in' },
       embedding: null,
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
     };
