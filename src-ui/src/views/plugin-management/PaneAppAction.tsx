@@ -19,11 +19,11 @@ import { describeStationFailure } from '../../utils/stationFailure';
  */
 export function PaneAppAction({
   pluginName,
-  paneId,
+  workspacePaneId,
   paneName,
 }: {
   pluginName: string;
-  paneId: string;
+  workspacePaneId: string;
   paneName: string;
 }) {
   const previewOn = useSurfaceVisibilityFlags().has('pane-apps');
@@ -40,7 +40,7 @@ export function PaneAppAction({
     );
   const addApp = () =>
     add.mutate(
-      { plugin: pluginName, paneId },
+      { plugin: pluginName, paneId: workspacePaneId },
       { onSuccess: (board) => navigate(boardPath(board.slug)) },
     );
   return (

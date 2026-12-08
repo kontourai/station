@@ -316,7 +316,7 @@ export function PluginDetailPanel({
                   {contribution.appPaneId && (
                     <PaneAppAction
                       pluginName={selected.name}
-                      paneId={contribution.appPaneId}
+                      workspacePaneId={contribution.appPaneId}
                       paneName={contribution.name}
                     />
                   )}
