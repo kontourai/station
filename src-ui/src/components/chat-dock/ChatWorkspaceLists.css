@@ -149,6 +149,6 @@
   .chat-palette .inbox-row--chat-list .inbox-row__open,
   .chat-palette__action,
   .chat-palette .chat-workspace-scope button {
-    min-height: var(--touch-target-min);
+    min-height: var(--touch-target-min, 44px);
   }
 }
