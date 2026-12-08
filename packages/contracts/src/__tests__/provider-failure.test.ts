@@ -150,6 +150,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['provider-plan-quota-exhausted', 'quota_exhausted', false],
     ['provider_model_unavailable', 'model_unavailable', false],
     ['sandbox_unavailable', 'permission_denied', false],
+    ['step_engine_unsupported', 'input_unsupported', false],
     ['provider_session_start_failed', 'unavailable', true],
     ['provider_session_starting', 'busy', true],
     ['provider_turn_in_progress', 'busy', true],
