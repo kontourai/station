@@ -557,8 +557,10 @@ Every approval surface (the **Devices with access** inbox, **Needs attention**, 
 asks for, summarized ("asks for full device access"), and approves it as asked
 unless the approver narrows it under **Limit access** (or with `--scope`). In
 **Needs attention** the request is a one-line card whose **Review** opens a
-dialog with that summary and Approve/Deny for ordinary requests. An
-account-binding-required request instead opens pairing management; its attention
+dialog with that summary, Deny, and an approval action. Direct approvers type
+the six digits shown on the requesting device. An operator-session action
+continues to entry and fresh confirmation on the passkey consent page. An
+account-binding-required request instead opens pairing management. Its attention
 item does not disclose the account identity. The confirm
 route takes the kept scope as `scope`, which must be a non-empty subset of the
 request; omitted, the device gets what it asked for. Requested extras are the
@@ -629,9 +631,9 @@ remove the saved peer instead of claiming the pending request was cancelled.
 For a browser already open at the Station URL, choose **Connections → Request
 access to this Station**. Station creates a rate-limited, five-minute request
 for that same origin without asking for a URL, camera, code, or operator
-credential. An already trusted session must approve the displayed device name
-and scope or explicitly deny the request; the requesting browser cannot decide
-either outcome itself. If the name is already reserved or in use, Station may
+credential. The waiting device shows a six-digit number. Whoever reviews the
+request checks the device name and scope and types that number to approve.
+Deny is a separate action. A different number turns the request down. If the name is already reserved or in use, Station may
 add a numeric suffix when it accepts the request or exchanges the approved
 request for access, and approval still applies to the request ID. The host inbox shows the remaining lifetime and removes
 expired requests automatically. It distinguishes same-origin requests from
@@ -644,7 +646,7 @@ the browser receives the durable HttpOnly device session described below.
 
 When no browser is trusted yet, the waiting screen includes a local operator
 command containing only the short-lived request ID. Run it in a terminal on the
-Station host or over SSH:
+Station host or over SSH. Approve prompts for the number shown on the device.
 
 ```bash
 station environment access list

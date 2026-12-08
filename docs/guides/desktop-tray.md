@@ -82,6 +82,14 @@ assets. macOS decodes the dedicated `@2x` variants for a sharp menubar icon;
 Linux and Windows decode the matching 1x variants. Menu and icon mutations are
 marshalled through Tauri's main thread.
 
+## Pending access requests
+
+Choose **Review** from the notification or the tray's pending request dialog.
+Station opens **Devices with access** on the request's local Station. Type the
+number shown on the requesting device to approve. The tray dialog also offers
+**Deny** and **Not now**. If the request is gone when you choose **Review**, the
+tray tells you it expired or was already handled.
+
 ## Menu and endpoint actions
 
 The tray separates identity, health, and destinations instead of compressing
