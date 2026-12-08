@@ -9,6 +9,120 @@
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"
   ],
   "screens": {
+    "connect-request-waiting-dark-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-waiting-dark-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-waiting-light-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-waiting-light-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-mismatch-dark-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-mismatch-dark-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-mismatch-light-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-mismatch-light-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-station-peer-waiting-dark-desktop": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-waiting-dark-mobile": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-waiting-light-desktop": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-waiting-light-mobile": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-collapsed-dark-mobile": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-collapsed-light-mobile": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "station-devices-pending-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-typed-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-mismatch-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-passkey-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "station-devices-pending-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-typed-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-mismatch-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-passkey-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "station-devices-pending-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-typed-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-mismatch-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-passkey-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "station-devices-pending-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-typed-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-mismatch-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-passkey-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "external-history-dark-desktop": [
       "src-ui/src/components/chat/ConversationHistory.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"

@@ -7,7 +7,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
+  type DevicePairingAccessRequestResponse,
+  type PeerEnrollment,
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
@@ -16,6 +21,7 @@ import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
 import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
+import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
@@ -203,6 +209,7 @@ function fulfillGalleryStationHandshake(
   route: Route,
   boundedHistory = false,
   extraCapabilities: PublicStationHandshake['capabilities'] = {},
+  environmentId = GALLERY_ENVIRONMENT_ID,
 ): Promise<void> {
   const capabilities = {
     ...(boundedHistory ? { sessionEventWindow: true } : {}),
@@ -211,7 +218,7 @@ function fulfillGalleryStationHandshake(
   return route.fulfill({
     json: {
       schemaVersion: 1,
-      environmentId: GALLERY_ENVIRONMENT_ID,
+      environmentId,
       authentication: { scheme: 'bearer', protocolVersion: 1 },
       transports: { http: 1, sse: 1, websocket: 1 },
       ...(Object.keys(capabilities).length > 0 ? { capabilities } : {}),
@@ -7041,7 +7048,322 @@ function externalHistoryScreens(): Screen[] {
   );
 }
 
+function pairingReviewScreens(): Screen[] {
+  const requestId = 'gallery-access-request';
+  const attentionPath = '**/api/attention';
+  const decisionPath = `**/api/pairing/requests/${requestId}/confirm`;
+  const deviceName = 'Phone · Safari';
+  const states = [
+    'station-devices-pending',
+    'access-request-review',
+    'access-request-review-typed',
+    'access-request-review-invalid',
+    'access-request-review-mismatch',
+    'access-request-review-passkey',
+  ] as const;
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      states.map((state): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const passkey = state === 'access-request-review-passkey';
+        const timestamp = new Date().toISOString();
+        const request: DevicePairingAttentionItem = {
+          id: `device-pairing:${requestId}`,
+          kind: 'device-pairing',
+          source: { requestId },
+          deviceName,
+          title: 'A device is asking to connect',
+          body: `${deviceName} is waiting for approval on this Station.`,
+          requestedScope:
+            'orchestration:read orchestration:operate terminal:operate',
+          viewerCanDecide: true,
+          viewerCanApprove: true,
+          viewerCanDeny: true,
+          numberEntry: passkey ? 'passkey-page' : 'here',
+          openHref: '/station/devices',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        let cleanup: (() => Promise<void>) | undefined;
+        return {
+          name: `${state}-${theme}-${device}`,
+          title: `${state.replaceAll('-', ' ')} (${theme}, ${device})`,
+          path: '/station/devices',
+          viewport,
+          captureTheme: theme,
+          beforeGoto: async (page) => {
+            const attention = (route: Route) =>
+              route.fulfill({
+                json: {
+                  success: true,
+                  data: { items: [request], pendingCount: 1 },
+                },
+              });
+            const mismatch = async (route: Route) => {
+              expect(route.request().postDataJSON()).toEqual({
+                matchNumber: '482914',
+              });
+              await route.fulfill({
+                status: 409,
+                json: { error: 'match_number_mismatch' },
+              });
+            };
+            await page.route(attentionPath, attention);
+            await page.route(decisionPath, mismatch);
+            cleanup = async () => {
+              await page.unroute(attentionPath, attention);
+              await page.unroute(decisionPath, mismatch);
+            };
+          },
+          afterGoto: async (page) => {
+            const row = page.getByRole('list', {
+              name: 'Devices asking for access',
+            });
+            await expect(
+              row.getByText('You’ll type the number its screen shows.'),
+            ).toBeVisible();
+            if (state === 'station-devices-pending') return;
+            await row.getByRole('button', { name: 'Review' }).click();
+            const dialog = page.getByRole('dialog', {
+              name: `${deviceName} is asking to connect`,
+            });
+            if (passkey) {
+              await expect(
+                dialog.getByText(/Next, type the number/),
+              ).toBeVisible();
+              await expect(
+                dialog.getByRole('button', { name: 'Continue' }),
+              ).toBeVisible();
+              return;
+            }
+            const entry = dialog.getByRole('textbox', {
+              name: `Number shown on ${deviceName}`,
+            });
+            await expect(entry).toBeFocused();
+            if (state === 'access-request-review-typed')
+              await entry.fill('482913');
+            if (state === 'access-request-review-invalid') {
+              await entry.fill('4829');
+              await dialog.getByRole('button', { name: 'Approve' }).click();
+              await expect(entry).toBeFocused();
+              await expect(dialog.getByRole('alert')).toHaveText(
+                'Type all six digits.',
+              );
+            }
+            if (state === 'access-request-review-mismatch') {
+              await entry.fill('482914');
+              await dialog.getByRole('button', { name: 'Approve' }).click();
+              await expect(
+                dialog.getByRole('heading', {
+                  name: 'That number didn’t match',
+                }),
+              ).toBeFocused();
+            }
+          },
+          cleanup: async () => cleanup?.(),
+        };
+      }),
+    ),
+  );
+}
+
+function pairingRequesterScreens(): Screen[] {
+  const accessPath = `**${PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH}`;
+  const exchangePath = `**${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`;
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [false, true].map((mismatch): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const state = mismatch ? 'mismatch' : 'waiting';
+        let cleanup: (() => Promise<void>) | undefined;
+        const requestId = `gallery-request-${state}-${theme}-${device}`;
+        return {
+          name: `connect-request-${state}-${theme}-${device}`,
+          title: `Request access, ${state} (${theme}, ${device})`,
+          path: '/',
+          viewport,
+          captureTheme: theme,
+          beforeGoto: async (page) => {
+            const requested = (route: Route) =>
+              route.fulfill({
+                status: 202,
+                json: {
+                  environmentId: GALLERY_ENVIRONMENT_ID,
+                  offerId: 'gallery-offer',
+                  requestId,
+                  proof: 'gallery-request-proof',
+                  matchNumber: '482913',
+                  expiresAt: Date.now() + 300_000,
+                  deviceName: 'Phone · Safari',
+                } satisfies DevicePairingAccessRequestResponse,
+              });
+            const exchange = (route: Route) =>
+              mismatch
+                ? route.fulfill({
+                    status: 403,
+                    json: { error: 'request_denied', reason: 'match_mismatch' },
+                  })
+                : route.fulfill({
+                    status: 409,
+                    json: { error: 'request_not_confirmed' },
+                  });
+            await page.route(accessPath, requested);
+            await page.route(exchangePath, exchange);
+            cleanup = async () => {
+              await page.unroute(accessPath, requested);
+              await page.unroute(exchangePath, exchange);
+            };
+          },
+          afterGoto: async (page) => {
+            await page.evaluate(
+              (event) =>
+                window.dispatchEvent(
+                  new CustomEvent(event, {
+                    detail: { mode: 'request-access' },
+                  }),
+                ),
+              OPEN_CONNECTIONS_MODAL_EVENT,
+            );
+            const dialog = page.getByRole('dialog');
+            await dialog.getByLabel('Name this device').fill('Phone · Safari');
+            await dialog
+              .getByRole('button', { name: 'Request access', exact: true })
+              .click();
+            if (mismatch) {
+              await expect(dialog.getByRole('alert')).toHaveText(
+                'Number didn’t match',
+              );
+              await expect(
+                dialog.getByRole('button', { name: 'Ask again' }),
+              ).toBeVisible();
+            } else {
+              await expect(
+                dialog.getByText('482 913', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                dialog.getByText('Where to approve it'),
+              ).toBeVisible();
+            }
+          },
+          afterAudit: mismatch
+            ? undefined
+            : async (page) => {
+                await page
+                  .getByRole('dialog')
+                  .getByRole('button', { name: 'Stop waiting' })
+                  .click();
+              },
+          cleanup: async () => cleanup?.(),
+        };
+      }),
+    ),
+  );
+}
+
+function peerRequestScreens(): Screen[] {
+  const destination = 'https://peer.gallery.test';
+  const destinationId = '11111111-1111-4111-8111-111111111112';
+  const enrollmentPath = '**/api/environments/peers/enrollments**';
+  const handshakePath = `${destination}${PUBLIC_STATION_HANDSHAKE_PATH}`;
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (viewport === MOBILE ? [false, true] : [false]).map(
+        (collapsed): Screen => {
+          const device = viewport === MOBILE ? 'mobile' : 'desktop';
+          const state = collapsed ? 'collapsed' : 'waiting';
+          let cleanup: (() => Promise<void>) | undefined;
+          let enrollment: PeerEnrollment | undefined;
+          return {
+            name: `connect-station-peer-${state}-${theme}-${device}`,
+            title: `Connect a Station, peer approval ${state} (${theme}, ${device})`,
+            path: '/',
+            viewport,
+            captureTheme: theme,
+            beforeGoto: async (page) => {
+              const handshake = (route: Route) =>
+                fulfillGalleryStationHandshake(
+                  route,
+                  false,
+                  { accessRequestMatchNumberV1: true },
+                  destinationId,
+                );
+              const request = (route: Route) => {
+                if (route.request().method() === 'POST') {
+                  const { id } = route.request().postDataJSON() as {
+                    id: string;
+                  };
+                  enrollment = {
+                    id,
+                    apiBase: destination,
+                    environmentId: destinationId,
+                    label: 'Peer Station',
+                    status: 'pending',
+                    expiresAt: Date.now() + 300_000,
+                    matchNumber: '482913',
+                  };
+                }
+                return enrollment
+                  ? route.fulfill({ json: { success: true, data: enrollment } })
+                  : route.fulfill({
+                      status: 404,
+                      json: { error: 'not_found' },
+                    });
+              };
+              await page.route(handshakePath, handshake);
+              await page.route(enrollmentPath, request);
+              cleanup = async () => {
+                await page.unroute(handshakePath, handshake);
+                await page.unroute(enrollmentPath, request);
+              };
+            },
+            afterGoto: async (page) => {
+              await page.evaluate(
+                ({ event, destination }) =>
+                  window.dispatchEvent(
+                    new CustomEvent(event, {
+                      detail: {
+                        mode: 'connect-station',
+                        peerOnly: true,
+                        address: destination,
+                        name: 'Peer Station',
+                      },
+                    }),
+                  ),
+                { event: OPEN_CONNECTIONS_MODAL_EVENT, destination },
+              );
+              const dialog = page.getByRole('dialog', {
+                name: 'Connect a Station',
+              });
+              await dialog
+                .getByRole('button', { name: 'Request selected access' })
+                .click();
+              await expect(
+                dialog.getByText('482 913', { exact: true }),
+              ).toBeVisible();
+              if (collapsed) {
+                await dialog
+                  .getByRole('button', { name: 'Done', exact: true })
+                  .click();
+                await expect(
+                  page
+                    .getByText('Waiting for peer approval', { exact: false })
+                    .filter({ hasText: '482 913' })
+                    .last(),
+                ).toBeVisible();
+              }
+            },
+            cleanup: async () => cleanup?.(),
+          };
+        },
+      ),
+    ),
+  );
+}
+
 const SCREENS: Screen[] = [
+  ...pairingReviewScreens(),
+  ...pairingRequesterScreens(),
+  ...peerRequestScreens(),
   ...externalHistoryScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),

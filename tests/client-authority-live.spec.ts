@@ -595,43 +595,6 @@ test.describe
       return samples;
     }
 
-    /**
-     * Owner-side approval of a pending device pairing request on `live` —
-     * the supported handshake, performed with the host's operator
-     * credential against the host's own API (never through a collaborator
-     * UI). Returns whether a pending request was found: a loopback peer on
-     * the SAME machine can be auto-approved by the host's own local-trust
-     * policy, in which case no pending request exists to confirm.
-     */
-    async function approvePendingPairing(live: LiveStation): Promise<boolean> {
-      const deadline = Date.now() + 20_000;
-      let requestId = '';
-      while (!requestId && Date.now() < deadline) {
-        const pending = await fetch(`${live.api}/api/pairing/requests`, {
-          headers: operatorHeadersFor(live),
-        });
-        expect(pending.status).toBe(200);
-        const body = (await pending.json()) as {
-          requests?: Array<{ requestId?: string }>;
-        };
-        requestId = body.requests?.find((entry) => entry.requestId)
-          ?.requestId as string;
-        if (!requestId)
-          await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-      if (!requestId) return false;
-      const confirmation = await fetch(
-        `${live.api}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-        { method: 'POST', headers: operatorHeadersFor(live) },
-      );
-      expect(
-        confirmation.status,
-        'the owner must be able to approve the pending device',
-      ).toBe(200);
-      await confirmation.text();
-      return true;
-    }
-
     /** A settled verified boot: real main content, no loading treatments. */
     async function expectSettledVerifiedHome(page: Page) {
       const reason = await settlePageReason(page, 45_000);
@@ -863,11 +826,42 @@ test.describe
         .click();
       // The request-access dialog confirms with its own Request access
       // button (device name prefilled from the browser).
-      await page
-        .getByRole('dialog')
+      const submitted = page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith('/pairing/access-request'),
+      );
+      const requester = page.getByRole('dialog');
+      await requester
         .getByRole('button', { name: 'Request access', exact: true })
         .click();
-      await approvePendingPairing(alpha);
+      const { requestId } = (await (await submitted).json()) as {
+        requestId: string;
+      };
+      const display = requester.locator('.match-number__value');
+      await expect(display).toHaveText(/^[0-9]{3}\s[0-9]{3}$/);
+      const matchNumber = ((await display.textContent()) ?? '').replace(
+        /\s/g,
+        '',
+      );
+
+      const approverContext = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+      });
+      openContexts.push(approverContext);
+      const approver = await approverContext.newPage();
+      await pairBrowser(approver, {
+        root: process.cwd(),
+        instance: alpha.instance,
+        serverPort: alpha.serverPort,
+        uiOrigin: alpha.ui,
+      });
+      await approver.goto(
+        `${alpha.ui}/station/devices?request=${encodeURIComponent(requestId)}`,
+      );
+      const review = approver.getByRole('dialog');
+      await review
+        .getByRole('textbox', { name: /Number shown on/ })
+        .fill(matchNumber);
+      await review.getByRole('button', { name: 'Approve' }).click();
 
       // The pending-exchange poll completes the pairing, and the device says
       // what it connected to; the app opens into the same home's protected

@@ -774,21 +774,26 @@ export async function pairBrowserDevice(
         Origin: live.ui,
         'Sec-Fetch-Site': 'same-origin',
       },
-      body: JSON.stringify({ deviceName }),
+      body: JSON.stringify({ deviceName, showsMatchNumber: true }),
     },
   );
   if (access.status !== 202)
     throw new Error(`Pairing access request failed (${access.status})`);
-  const request = (await access.json()) as {
+  const { matchNumber, ...request } = (await access.json()) as {
     offerId: string;
     proof: string;
     requestId: string;
+    matchNumber: string;
   };
   const confirmed = await fetch(
     `${live.api}/api/pairing/requests/${encodeURIComponent(request.requestId)}/confirm`,
     {
       method: 'POST',
-      headers: e2eOperatorAuthorizationHeaders(operatorCredential),
+      headers: {
+        ...e2eOperatorAuthorizationHeaders(operatorCredential),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ matchNumber }),
     },
   );
   if (!confirmed.ok)

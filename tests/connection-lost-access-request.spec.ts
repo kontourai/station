@@ -62,7 +62,7 @@ async function pairContext(
   };
   const requested = await context.request.post(
     '/.well-known/station/v1/pairing/access-request',
-    { headers: publicHeaders, data: { deviceName } },
+    { headers: publicHeaders, data: { deviceName, showsMatchNumber: true } },
   );
   expect(
     requested.status(),
@@ -72,12 +72,14 @@ async function pairContext(
     offerId: string;
     proof: string;
     requestId: string;
+    matchNumber: string;
   };
   // Approved with the operator credential: since archive#1490 an approval
   // presenting nothing is refused when the request also arrived on the
   // loopback compatibility floor, which every context of a local E2E does.
   const confirmed = await authenticatedRequest.post(
     `/api/pairing/requests/${session.requestId}/confirm`,
+    { data: { matchNumber: session.matchNumber } },
   );
   expect(confirmed.status(), 'the operator must be able to approve').toBe(200);
   const exchanged = await context.request.post(
@@ -217,6 +219,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
       browser,
       baseURL,
       authenticatedRequest,
+      page: approvingPage,
     }, testInfo) => {
       // Pair, revoke, deny, request again, approve — one stateful scenario
       // against the shared instance, well past Playwright's unit-sized default.
@@ -352,12 +355,19 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // the shell stops saying it does not — asserted from the connection
         // record and the banner, never by re-probing a protected route, whose
         // refusals share a budget with the app's own.
-        const confirmed = await authenticatedRequest.post(
-          `/api/pairing/requests/${retried.requestId}/confirm`,
+        await approvingPage.goto(
+          new URL(
+            `/station/devices?request=${encodeURIComponent(retried.requestId)}`,
+            baseURL,
+          ).href,
         );
-        expect(confirmed.status(), 'the owner must be able to approve').toBe(
-          200,
-        );
+        const review = approvingPage.getByRole('dialog');
+        await review
+          .getByRole('textbox', { name: `Number shown on ${deviceName}` })
+          .fill(retried.matchNumber);
+        await review
+          .getByRole('button', { name: 'Approve', exact: true })
+          .click();
         await expect
           .poll(
             () =>
@@ -398,7 +408,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
 async function requestAccessFromPanel(
   page: Page,
   deviceName: string,
-): Promise<{ requestId: string }> {
+): Promise<{ requestId: string; matchNumber: string }> {
   const nameField = page.getByLabel('Name this device');
   await expect(nameField).toBeVisible({ timeout: 15_000 });
   await nameField.fill(deviceName);
@@ -413,5 +423,10 @@ async function requestAccessFromPanel(
   expect(body.requestId, 'the request must reach the server').toEqual(
     expect.any(String),
   );
-  return body;
+  const display = page.getByRole('dialog').locator('.match-number__value');
+  await expect(display).toHaveText(/^[0-9]{3}\s[0-9]{3}$/);
+  return {
+    ...body,
+    matchNumber: ((await display.textContent()) ?? '').replace(/\s/g, ''),
+  };
 }

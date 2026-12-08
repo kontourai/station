@@ -289,6 +289,7 @@ test('paired browser signs in and changes access only after consent-origin passk
           offerId: pairingOffer.offerId,
           proof: pairingOffer.challenge,
           deviceName: 'New browser',
+          showsMatchNumber: true,
         },
       },
     );
@@ -298,7 +299,7 @@ test('paired browser signs in and changes access only after consent-origin passk
     await pairingPage.goto(`${appOrigin}/pairing-fixture`);
     await expect(pairingPage.getByText(/New browser asks for/)).toBeVisible();
     await pairingPage
-      .getByRole('button', { name: 'Approve', exact: true })
+      .getByRole('button', { name: 'Continue', exact: true })
       .click();
     const pairingReview = pairingPage.getByRole('link', {
       name: 'Review and confirm with passkey',
@@ -352,7 +353,7 @@ test('paired browser signs in and changes access only after consent-origin passk
       });
     await pairingConsent.goto(reviewUrl!);
     await expect(
-      pairingConsent.getByText(/Approve pairing for “New browser”/),
+      pairingConsent.getByText(/Approve access for “New browser”/),
     ).toBeVisible();
     const beforePairing = await host('GET', '/api/pairing/requests');
     expect(
@@ -361,9 +362,34 @@ test('paired browser signs in and changes access only after consent-origin passk
           entry.requestId === pendingPairing.requestId,
       ).status,
     ).toBe('pending');
-    await pairingConsent
-      .getByRole('button', { name: 'Confirm with passkey' })
-      .click();
+    const numberField = pairingConsent.getByRole('textbox', {
+      name: 'Number shown on “New browser”',
+    });
+    await expect(numberField).toHaveValue('');
+    await expect(pairingConsent.locator('main')).not.toContainText(
+      pendingPairing.matchNumber,
+    );
+    const confirmPairing = pairingConsent.getByRole('button', {
+      name: 'Confirm with passkey',
+    });
+    for (const width of [1440, 390]) {
+      await pairingConsent.setViewportSize({ width, height: 900 });
+      const name = `consent-match-number-${width}-dark.png`;
+      await pairingConsent.screenshot({ path: testInfo.outputPath(name) });
+      retainCapture(name);
+    }
+    await numberField.fill('4829');
+    await confirmPairing.click();
+    await expect(pairingConsent.getByRole('alert')).toContainText(
+      'Type all six digits',
+    );
+    const invalidCapture = 'consent-match-number-invalid-390-dark.png';
+    await pairingConsent.screenshot({
+      path: testInfo.outputPath(invalidCapture),
+    });
+    retainCapture(invalidCapture);
+    await numberField.fill(pendingPairing.matchNumber);
+    await confirmPairing.click();
     await expect(pairingConsent.getByRole('status')).toContainText('Applied.');
     const afterPairing = await host('GET', '/api/pairing/requests');
     expect(

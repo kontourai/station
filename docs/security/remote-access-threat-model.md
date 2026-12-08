@@ -2403,6 +2403,41 @@ exists to prevent. Disclosed test coverage: the real-process test uses
 platform SELECTION is unit-tested with a mocked platform, and no run on a
 real Windows host backs the `taskkill` behaviour itself.
 
+### Matching numbers on access requests
+
+A requester controls its device label and can send a look-alike request while a
+person is connecting their own device. The receiving Station assigns six random
+decimal digits, including leading zeros, to each request that waits for human
+approval. The Station keeps values distinct across pending requests and recently
+decided requests until their original expiry, at most five minutes. Only the
+requester’s response carries the value. Approver lists, notifications, attention
+items and consent reads expose the request and its entry requirement.
+
+An approver types the digits displayed on the device. The Station establishes
+approval authority before comparing and requires deny authority before a
+mismatch can turn a request down. A complete entry gets one comparison against
+the pending request. A correct entry approves it and a wrong entry ends it.
+Missing or malformed input leaves the request pending. Operator sessions and
+account-bound reviews collect the digits on the separate consent origin. They
+verify the session, origin, nonce and fresh passkey assertion before comparing
+and recheck the target at commit. A mismatch records a bounded audit outcome
+and is reported only to an exchange with the matching request and proof.
+
+Waiting delegation requests follow the same rule. Preapproved offers and
+provider-verified relay enrollment retain their distinct approval paths.
+A requester that cannot display a number is refused before a waiting request
+is created. Current clients check the Station’s capability before starting a
+new access request. An older requester can still redeem a preapproved code from a current Station.
+Older approvers receive a refusal when they attempt a human approval without
+entry. A requester with a saved numberless request can update and start again.
+
+The match depends on the approver taking the digits from the device in front
+of them. A trusted approver can still type digits supplied by an attacker.
+A transport attacker who can rewrite the requester’s response can also obtain
+its exchange proof. The number check does not establish transport integrity.
+See [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+and [operator device access](../design/operator-device-access.md).
+
 ### Historical pairing approval finding (pre-station#2051, station#1490)
 
 **Historical evidence, before archive#2051.** The investigation and intermediate
