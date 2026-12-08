@@ -62,6 +62,22 @@ Station recognizes common coding-agent CLIs by name, and any command that
 speaks the Agent Client Protocol can be added. See the
 [engine table](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#add-an-engine).
 
+## Inspect the receipt
+
+An agent can say “I’m done. Tests passed.” The verification receipt shows the
+command, its outcome, and the exact commit and workspace digest it checked.
+An edit that changes the digest requires fresh verification, even if HEAD
+stays the same.
+
+With the **Task review** preview enabled, open **Overview → Verification
+evidence** to inspect a kept Flow gate or an independent review. A route-back
+names the step to return to when Flow records one. A blocked gate can require a
+human-accepted exception. A review with zero findings and an unfinished
+reviewer still shows **Review incomplete**. Review findings are advisory.
+
+[Task review setup](docs/user/settings.md#feature-previews) ·
+[Verification receipt reference](docs/reference/verification-receipts.md)
+
 ## What people use it for
 
 | You want to… | In Station |

@@ -1,6 +1,12 @@
 import type { ReviewEvidenceUnavailableReason } from '@kontourai/station-contracts/review-evidence';
 import type { SurveyFlowReviewUnavailableReason } from '@kontourai/station-sdk';
 
+export function hasUnfinishedReviewers(
+  reviewers: readonly { status: string }[],
+) {
+  return reviewers.some((reviewer) => reviewer.status !== 'completed');
+}
+
 /**
  * The operator remedy differs by reason, so the copy names it per project.
  * Extracted from the retired `ReviewQueueView` (#2064 D4). A project Station

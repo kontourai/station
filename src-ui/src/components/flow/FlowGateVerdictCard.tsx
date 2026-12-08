@@ -11,6 +11,13 @@ const VERDICT_TITLES: Record<FlowGateVerdictInfo['verdict'], string> = {
   'not-evaluated': 'No gate evaluation',
 };
 
+export function describeFlowGateVerdict(verdict: FlowGateVerdictInfo) {
+  const observed = isUnevaluatedFlowGateObservation(verdict)
+    ? 'not-evaluated'
+    : verdict.verdict;
+  return { observed, title: VERDICT_TITLES[observed] };
+}
+
 interface FlowGateVerdictCardProps {
   verdict: FlowGateVerdictInfo;
   onCopy?: (text: string) => void;
@@ -20,10 +27,9 @@ export function FlowGateVerdictCard({
   verdict,
   onCopy,
 }: FlowGateVerdictCardProps) {
-  const unevaluated = isUnevaluatedFlowGateObservation(verdict);
-  const observed = unevaluated ? 'not-evaluated' : verdict.verdict;
+  const { observed, title } = describeFlowGateVerdict(verdict);
   const summary =
-    unevaluated && verdict.verdict === 'pass'
+    observed === 'not-evaluated' && verdict.verdict === 'pass'
       ? 'No gate outcome was recorded.'
       : verdict.summary;
   const attemptLabel =
@@ -39,9 +45,7 @@ export function FlowGateVerdictCard({
       aria-label={`Flow gate verdict: ${observed}`}
     >
       <div className="flow-gate-card__header">
-        <span className="flow-gate-card__title">
-          {VERDICT_TITLES[observed]}
-        </span>
+        <span className="flow-gate-card__title">{title}</span>
         {verdict.verdict === 'route-back' && attemptLabel && (
           <span className="flow-gate-card__attempt">{attemptLabel}</span>
         )}
@@ -120,15 +124,17 @@ function ReportPathRow({
       <span className="flow-gate-card__report-path" title={label}>
         {path}
       </span>
-      <button
-        type="button"
-        className="flow-gate-card__copy-btn"
-        onClick={() => onCopy?.(path)}
-        title={`Copy ${label} path`}
-        aria-label={`Copy ${label} path`}
-      >
-        Copy path
-      </button>
+      {onCopy && (
+        <button
+          type="button"
+          className="flow-gate-card__copy-btn"
+          onClick={() => onCopy(path)}
+          title={`Copy ${label} path`}
+          aria-label={`Copy ${label} path`}
+        >
+          Copy path
+        </button>
+      )}
     </div>
   );
 }

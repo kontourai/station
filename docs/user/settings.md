@@ -314,7 +314,7 @@ only when this Station's build can run it; if none is, the section says
 | `github-automation-observations` | GitHub automation observations | Observes configured GitHub workflow runs without starting agents. | Uses GitHub API requests and bounded private delivery storage. Off by default; management configuration is separate. Turning it off stops new observation effects and discards in-flight results; existing history remains. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Overview, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
 | `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
-| `task-review` | Task review | Adds Review, Timeline and committed-code review to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
+| `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `inbox-task-questions` | Inbox Task questions | Shows a shortcut for open questions in desktop and mobile Inbox Task rows. | Opens the Task’s Plan tab. Existing Task permissions still govern answers. |
@@ -382,6 +382,16 @@ same commit. Older requests can show that this comparison is unavailable. If a
 reply is lost, **Retry request** uses the original Project, request and commit
 pair, including after reloading the same browser tab. Unavailable history is
 shown explicitly instead of an empty review list.
+
+Open **Verification evidence** in Overview to inspect a kept Flow gate or
+an independent review. The drawer shows what ran, the recorded commits when
+available, and the scope of the result. A kept gate shows its original verdict
+and the standing of the retained evidence as of its last check. To follow a
+route-back to its run, enable **Flow delivery** in Developer tools. A review
+with any unfinished reviewer stays incomplete even when it has zero
+findings. Use **Copy review ID** to share the exact review reference.
+The [verification coordinator](https://github.com/kontourai/station/blob/main/docs/reference/verification-receipts.md) keeps
+its workspace-digest receipts with its runs.
 
 With **Walkthroughs** also enabled, Browser clips made by the Task's bound
 agent appear under **Screens** with their commit and duration. With **Device

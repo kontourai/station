@@ -3,6 +3,8 @@
  */
 
 import { createHash, webcrypto } from 'node:crypto';
+import type { TaskCodeReviewView } from '@kontourai/station-contracts/task-review';
+import type { FlowGateEvaluationProjection } from '@kontourai/station-sdk/flow-gate-evaluations';
 import {
   QueryClient,
   QueryClientProvider,
@@ -52,6 +54,13 @@ vi.mock('../views/task-workspace/TaskOverviewTimeline', () => ({
     ) : null,
 }));
 let featurePreviews: Array<{ id: string; enabled: boolean }> = [];
+let flowPreview = false;
+let taskReviewView: TaskCodeReviewView | undefined;
+let keptGateEvaluations: FlowGateEvaluationProjection[] = [];
+
+vi.mock('@kontourai/station-sdk/flow-gate-evaluations', () => ({
+  useTaskFlowGateEvaluationsQuery: () => ({ data: keptGateEvaluations }),
+}));
 
 const makeDiffTempDir = trackTempDirs();
 let realDiffFixture: ReturnType<typeof codingDiffFixture> | undefined;
@@ -165,8 +174,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutate: vi.fn(),
   }),
   useTaskCodeReviewQuery: () => ({
-    data: undefined,
-    error: new Error('Code review is unavailable in this Task-view fixture.'),
+    data: taskReviewView,
+    error: taskReviewView
+      ? null
+      : new Error('Code review is unavailable in this Task-view fixture.'),
     isFetching: false,
     refetch: vi.fn(),
   }),
@@ -381,7 +392,12 @@ vi.mock('../components/coding-layout/DiffPanel', async (importOriginal) => {
   };
 });
 vi.mock('../contexts/DeviceSettingsContext', () => ({
-  useDeviceSettings: () => ({ diffStyle: 'unified', diffWrap: true }),
+  useDeviceSettings: () => ({
+    diffStyle: 'unified',
+    diffWrap: true,
+    developerToolsEnabled: flowPreview,
+    experimentalFlowEnabled: flowPreview,
+  }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
 vi.mock('../components/chat/LazyMarkdown', () => ({
@@ -616,6 +632,9 @@ function bindDownloadedVersion(bytes: Uint8Array) {
 describe('TaskWorkspaceView', () => {
   beforeEach(() => {
     featurePreviews = [];
+    flowPreview = false;
+    taskReviewView = undefined;
+    keptGateEvaluations = [];
     navigationStore.navigate('/projects/project-alpha/tasks/task-alpha', {
       taskView: null,
       thread: null,
@@ -2752,6 +2771,142 @@ describe('TaskWorkspaceView', () => {
         .getByRole('tab', { name: 'Overview' })
         .getAttribute('aria-selected'),
     ).toBe('true');
+  });
+
+  test('Task Overview keeps incomplete review and retained gate evidence distinct', () => {
+    const task = graph();
+    const checkedAt = task.task.createdAt;
+    const headSha = 'a'.repeat(40);
+    const baseSha = 'b'.repeat(40);
+    const currentHead = 'c'.repeat(40);
+    taskReviewView = {
+      version: 'station.task-code-review/v1',
+      projectId: task.task.projectId,
+      projectSlug: 'alpha',
+      projectCreatedAt: checkedAt,
+      taskCreatedAt: checkedAt,
+      workspace: {
+        state: 'available',
+        kind: 'task-worktree',
+        headSha: currentHead,
+      },
+      canRequest: false,
+      reviewers: [],
+      requests: [
+        {
+          requestId: 'review-a',
+          receiptId: 'receipt-a',
+          state: 'completed',
+          startedAt: checkedAt,
+          updatedAt: checkedAt,
+          freshness: 'different-revision',
+          requirementsFreshness: 'changed',
+          headSha,
+          baseSha,
+          reviewers: [
+            { name: 'Reviewer A', status: 'completed' },
+            { name: 'Reviewer B', status: 'failed' },
+          ],
+          findings: [],
+          omittedFindings: 0,
+        },
+      ],
+      omittedRequests: 0,
+      requestsUnavailable: false,
+    };
+    keptGateEvaluations = [
+      {
+        referenceId: 'gate-a',
+        kept: true,
+        evaluation: {
+          ref: {
+            runId: 'run-a',
+            gateId: 'verify',
+            evaluationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          },
+          evaluatedAt: checkedAt,
+          validityAsOf: checkedAt,
+          originalVerdict: 'route-back',
+          currentStanding: 'superseded',
+          currentRun: { status: 'active', currentStep: 'fix' },
+          kind: 'initial',
+          trigger: 'ordinary',
+          selectedEvidence: [],
+          routeBack: {
+            selectedRoute: 'fix',
+            reason: 'Resolve the failing check.',
+          },
+          validityScope: 'retained-immutable-bundle',
+          externalRevocation: 'not-observed',
+        },
+      },
+      { state: 'unavailable' },
+    ];
+    task.links.push({
+      id: 'gate-a',
+      sourceType: 'task',
+      sourceId: task.task.id,
+      targetType: 'gate_evaluation',
+      targetId: 'retained-gate',
+      relationType: 'references_gate_evaluation',
+      confidence: 1,
+      createdAt: checkedAt,
+      source: 'user',
+    });
+    queryResult.data = task;
+    const view = render(<TaskWorkspaceView taskId={task.task.id} />, {
+      openDetails: false,
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Verification evidence' }),
+    ).toBeNull();
+    featurePreviews = [{ id: 'task-review', enabled: true }];
+    flowPreview = true;
+    view.rerender(<TaskWorkspaceView taskId={task.task.id} />);
+
+    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+    const strip = within(overview).getByRole('region', {
+      name: 'Verification evidence',
+    });
+    const review = within(strip).getByRole('button', {
+      name: /Review incomplete/,
+    });
+    expect(within(strip).queryByText(/clean|passed/i)).toBeNull();
+    fireEvent.click(review);
+    const drawer = within(strip).getByRole('region', {
+      name: /Review incomplete/,
+    });
+    expect(within(drawer).getByText(headSha)).toBeTruthy();
+    expect(within(drawer).getByText(baseSha)).toBeTruthy();
+    expect(within(drawer).queryByText(currentHead)).toBeNull();
+    expect(
+      within(drawer).getByText(/Not every reviewer finished/),
+    ).toBeTruthy();
+    expect(within(drawer).getByText(/Findings are advisory/)).toBeTruthy();
+    expect(within(drawer).queryByText(/All reviewers finished/)).toBeNull();
+    expect(
+      within(drawer).getByRole('button', { name: 'Copy review ID' }),
+    ).toBeTruthy();
+
+    const gate = within(strip).getByRole('button', {
+      name: /Flow gate routed work back.*superseded/,
+    });
+    fireEvent.click(gate);
+    expect(within(strip).queryByText(headSha)).toBeNull();
+    expect(
+      within(strip).getByText('No code revision is recorded here.'),
+    ).toBeTruthy();
+    expect(within(strip).getByText('fix')).toBeTruthy();
+    expect(
+      within(overview).getByText('Some gate evaluations are unavailable'),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(strip).getByRole('button', { name: 'Inspect route-back' }),
+    );
+    expect(window.location.pathname).toBe('/projects/alpha/flow-console');
+    expect(new URLSearchParams(window.location.search).get('run')).toBe(
+      'run-a',
+    );
   });
 
   test('reveals the capability path only with its preview and follows canonical Task navigation', () => {

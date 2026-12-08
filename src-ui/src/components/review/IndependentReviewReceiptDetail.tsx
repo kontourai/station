@@ -1,14 +1,11 @@
-import type { IndependentReviewReceipt } from '@kontourai/station-contracts/review-evidence';
+import type {
+  IndependentReviewReceipt,
+  ReviewFinding,
+} from '@kontourai/station-contracts/review-evidence';
 import { useEffect, useRef } from 'react';
+import { hasUnfinishedReviewers } from './reviewEvidenceCopy';
 import './review-detail.css';
 
-/**
- * #2064 (D4): one independent-review receipt, extracted verbatim from the
- * retired `ReviewQueueView`; the Review layout renders it. The
- * incomplete-evidence branch is the load-bearing part: no findings is only
- * "clean" when every reviewer completed, and a second copy of this component
- * on another surface is how that distinction quietly stops being made.
- */
 export function IndependentReviewReceiptDetail({
   receipt,
   focused = false,
@@ -44,36 +41,62 @@ export function IndependentReviewReceiptDetail({
         <span>{receipt.findings.length} findings</span>
         <span>{new Date(receipt.completedAt).toLocaleString()}</span>
       </div>
+      <ReviewEvidenceDetails
+        reviewers={receipt.executions.map((execution) => ({
+          name: execution.actor.displayName ?? execution.actor.actorId,
+          status: execution.status,
+          failureReason: execution.failureReason,
+        }))}
+        findings={receipt.findings}
+      />
+    </section>
+  );
+}
+
+export function ReviewEvidenceDetails({
+  reviewers,
+  findings,
+  omittedFindings = 0,
+}: {
+  reviewers: readonly {
+    name: string;
+    status: string;
+    failureReason?: string;
+  }[];
+  findings: readonly ReviewFinding[];
+  omittedFindings?: number;
+}) {
+  const incomplete = hasUnfinishedReviewers(reviewers);
+  return (
+    <>
       <p>Findings are advisory. They don't approve or block a gate.</p>
       <section aria-label="Reviewer execution status">
-        <h3>Reviewer execution</h3>
+        <h4>Reviewer execution</h4>
         <ul>
-          {receipt.executions.map((execution) => (
-            <li key={execution.reviewerId}>
-              {execution.actor.displayName ?? execution.actor.actorId}:{' '}
-              {execution.status}
-              {execution.failureReason ? ` — ${execution.failureReason}` : ''}
+          {reviewers.map((reviewer, index) => (
+            <li key={index}>
+              {reviewer.name}: {reviewer.status}
+              {reviewer.failureReason ? ` — ${reviewer.failureReason}` : ''}
             </li>
           ))}
         </ul>
       </section>
-      {receipt.findings.length === 0 &&
-      receipt.executions.every(
-        (execution) => execution.status === 'completed',
-      ) ? (
-        <p>All reviewers finished with no findings.</p>
-      ) : receipt.findings.length === 0 ? (
-        <p>
-          Not every reviewer finished, so no findings doesn't mean a clean
-          review.
-        </p>
+      {findings.length + omittedFindings === 0 ? (
+        incomplete ? (
+          <p>
+            Not every reviewer finished, so no findings doesn't mean a clean
+            review.
+          </p>
+        ) : (
+          <p>All reviewers finished with no findings.</p>
+        )
       ) : (
-        receipt.findings.map((finding) => (
+        findings.map((finding) => (
           <article
             className="review-comment-detail__body"
             key={finding.findingId}
           >
-            <h3>{finding.summary}</h3>
+            <h4>{finding.summary}</h4>
             <p>
               {finding.location.file}:{finding.location.line} ·{' '}
               {finding.severity} · {finding.confidence} confidence ·{' '}
@@ -88,6 +111,9 @@ export function IndependentReviewReceiptDetail({
           </article>
         ))
       )}
-    </section>
+      {omittedFindings > 0 && (
+        <p>{omittedFindings} additional findings are not shown.</p>
+      )}
+    </>
   );
 }
