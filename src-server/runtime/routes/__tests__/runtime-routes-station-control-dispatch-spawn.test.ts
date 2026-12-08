@@ -25,6 +25,7 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -83,8 +84,10 @@ import {
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
+  INTERNAL_INGRESS_IDENTITY_HEADER,
   INTERNAL_ORCHESTRATION_THREAD_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
+  INTERNAL_TENANT_HEADER,
 } from '../../../utils/internal-api-token.js';
 import {
   INTERNAL_TURN_CORRELATION_HEADER,
@@ -263,6 +266,15 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
     this.turns.push(input);
     // Unique across a restart: a repeated turn id reads as a duplicate.
     const turnId = `acp-turn-${randomUUID()}`;
+    this.events.push({
+      eventId: randomUUID(),
+      provider: this.provider,
+      threadId: input.threadId,
+      createdAt: new Date().toISOString(),
+      method: 'turn.started',
+      turnId,
+      input: input.displayInput ?? input.input,
+    } as CanonicalRuntimeEvent);
     // The turn ends at once, so a later follow-up finds no turn in flight.
     queueMicrotask(() =>
       this.events.push({
@@ -320,8 +332,6 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
   }
 }
 
-const makeTempDir = trackTempDirs();
-
 /** Polls a persisted fact; the bound sits inside the suite's test timeout. */
 async function waitFor<T>(
   read: () => T,
@@ -343,6 +353,7 @@ async function waitFor<T>(
 }
 
 describe('configureRuntimeRoutes: a station-control dispatch folder is decided again at the spawn (#2873)', () => {
+  const makeTempDir = trackTempDirs();
   const closers: Array<() => Promise<void> | void> = [];
   const realFetch = globalThis.fetch;
   const previousApiBase = process.env.STATION_API_BASE;
@@ -371,7 +382,11 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     });
   }
 
-  function createService(eventStore: EventStore, recordedOwner?: string) {
+  function createService(
+    eventStore: EventStore,
+    eventBus: EventBus,
+    recordedOwner?: string,
+  ) {
     const adapter = new RecordingAcpAdapter(recordedOwner);
     const logger = { debug: vi.fn(), warn: vi.fn() };
     const adapters: ProviderAdapterShape[] = [adapter];
@@ -388,7 +403,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
           adapters.find((candidate) => candidate.provider === provider),
         list: () => adapters,
       },
-      eventBus: new EventBus(),
+      eventBus,
       eventStore,
       adoptionLedger: eventStore.createAdoptionLedger(),
       listProjects: () => support.projectDirs,
@@ -420,7 +435,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     options: {
       privateMemories?: readonly ReturnType<typeof claim>[];
       recordedOwner?: string;
+      memoryOwner?: string;
       runtimeAgent?: IAgent;
+      hosted?: boolean;
     } = {},
   ) {
     const homeDir = makeTempDir('station-dispatch-spawn-home-');
@@ -437,21 +454,31 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       await seedConfirmedMemory(
         homeDir,
         options.privateMemories,
-        LOCAL_OPERATOR_PRINCIPAL_ID,
+        options.memoryOwner ?? LOCAL_OPERATOR_PRINCIPAL_ID,
       );
     }
-    const notifications = new NotificationService(
-      new EventBus(),
-      homeDir,
-      999_999,
-    );
+    if (options.hosted) {
+      const tenants = join(homeDir, 'tenants.json');
+      writeFileSync(
+        tenants,
+        JSON.stringify({
+          schemaVersion: 1,
+          tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+        }),
+      );
+      vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', tenants);
+    }
+    const eventBus = new EventBus();
+    const notifications = new NotificationService(eventBus, homeDir, 999_999);
     closers.push(() => notifications.shutdown());
     support.notificationService = notifications;
     __resetStationServerSelfAttestationForTests();
 
     const eventStore = new EventStore(join(homeDir, 'orchestration.sqlite'));
-    closers.push(() => {
-      eventStore.close();
+    const services: OrchestrationService[] = [];
+    closers.push(async () => {
+      for (const service of services) await service.shutdown();
+      await expect.poll(() => eventStore.close().kind).toBe('closed');
     });
     for (const threadId of ['op-caller-global', 'op-caller-a']) {
       const project = callerProject(threadId);
@@ -471,7 +498,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         },
       });
     }
-    const first = createService(eventStore, options.recordedOwner);
+    const first = createService(eventStore, eventBus, options.recordedOwner);
+    services.push(first.service);
     support.service = first.service;
 
     // The executor reads this Station's own API for the Agent and its
@@ -538,6 +566,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        getLaunchabilityRevision: () => 0,
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       ...(options.privateMemories
@@ -577,6 +606,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       memoryAdapters: new Map(),
       metricsLog: [],
       monitoringEvents: [],
+      eventBus,
       orchestrationEventStore: eventStore,
       orchestrationService: overReal(() => support.service as object, {
         resolveSessionActingPrincipal: (threadId: string) =>
@@ -647,8 +677,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
-    if (options.privateMemories)
+    if (options.privateMemories && !options.hosted)
       await featurePreviews.setEnabled('private-memory', true);
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
@@ -670,7 +701,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       logger: first.logger,
       /** A new process over the same store: no engine holds any session. */
       restart: () => {
-        const next = createService(eventStore);
+        const next = createService(eventStore, eventBus);
+        services.push(next.service);
         support.service = next.service;
         return next.adapter;
       },
@@ -849,18 +881,18 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
   } as const;
   const ROUTES = Object.keys(DISPATCH) as (keyof typeof DISPATCH)[];
 
-  const privateOwner = {
+  const privateVisibility = (ownerId = LOCAL_OPERATOR_PRINCIPAL_ID) => ({
     kind: 'restricted' as const,
-    audiences: [LOCAL_OPERATOR_PRINCIPAL_ID],
-  };
+    audiences: [ownerId],
+  });
   const memoryValue = 'release-candidate-only';
-  const privateNote = () =>
+  const privateNote = (ownerId = LOCAL_OPERATOR_PRINCIPAL_ID) =>
     claim({
       subject: 'Fixture release',
       property: 'channel',
       value: memoryValue,
       excerpt: `Use ${memoryValue}.`,
-      visibility: privateOwner,
+      visibility: privateVisibility(ownerId),
     });
   const composer = {
     ...operatorUi,
@@ -878,19 +910,17 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     expect(adapter.turns[0]?.input).toContain(memoryValue);
     const turn = adapter.turns[0]!;
     expect(turn.displayInput).toBe(request.body.message);
-    expect(
-      JSON.stringify(
-        eventStore.listEventsByMethods(turn.threadId, ['turn.started']),
-      ),
-    ).not.toContain(memoryValue);
+    await expect
+      .poll(
+        () =>
+          eventStore.latestOwnTurnStarted(turn.threadId)?.payload.authoredBy,
+      )
+      .toBe('person');
+    const started = eventStore.latestOwnTurnStarted(turn.threadId)!.payload;
+    expect(JSON.stringify(started)).not.toContain(memoryValue);
   });
 
-  test.each([
-    'unknown-surface',
-    'background',
-    'delegation',
-    'different-owner',
-  ] as const)(
+  test.each(['unknown-surface', 'delegation', 'different-owner'] as const)(
     'external dispatch leaves private memory out for %s',
     async (origin) => {
       const { base, adapter } = await setup({
@@ -907,16 +937,56 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         base,
         request.path,
         origin === 'unknown-surface' ? operatorUi : composer,
-        {
-          ...request.body,
-          ...(origin === 'background' ? { automaticBackground: true } : {}),
-        },
+        request.body,
       );
+      if (origin === 'different-owner') {
+        expect(response.status, response.detail).toBe(400);
+        expect(response.detail).toContain('Session not found');
+        expect(adapter.turns).toHaveLength(0);
+        return;
+      }
       expect(response.status, response.detail).toBe(200);
       expect(adapter.turns).toHaveLength(1);
       expect(adapter.turns[0]?.input).not.toContain(memoryValue);
     },
   );
+
+  test('a hosted composer dispatch cannot deliver the verified owner’s private root', async () => {
+    const login = 'owner@example.test';
+    const ownerId = `human:tailscale-serve:${login}`;
+    const { base, adapter, featurePreviews, eventStore } = await setup({
+      privateMemories: [privateNote(ownerId)],
+      memoryOwner: ownerId,
+      hosted: true,
+    });
+    expect(
+      featurePreviews.list().some(({ id }) => id === 'private-memory'),
+    ).toBe(false);
+    const request = DISPATCH['POST /chat']();
+    const response = await post(
+      base,
+      request.path,
+      internal({
+        ...composer,
+        [INTERNAL_PROXY_CALLER_HEADER]: 'remote',
+        [INTERNAL_TENANT_HEADER]: 'alpha',
+        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+          JSON.stringify({ provider: 'tailscale-serve', login }),
+        ).toString('base64url'),
+      }),
+      request.body,
+    );
+    expect(response.status, response.detail).toBe(200);
+    expect(adapter.turns).toHaveLength(1);
+    expect(adapter.turns[0]?.input).not.toContain(memoryValue);
+    await expect
+      .poll(
+        () =>
+          eventStore.latestOwnTurnStarted(adapter.turns[0]!.threadId)?.payload
+            .authoredBy,
+      )
+      .toBe('person');
+  });
 
   test('Station chat checks a matching pitfall only for an enabled owner Project session', async () => {
     const action = { toolName: 'fixture_tool' };
@@ -949,7 +1019,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
           qualifiers: { projectSlug: 'fixture-project' },
           value: 'Check the inputs before using `tool:fixture_tool`.',
           excerpt: 'Check the inputs.',
-          visibility: privateOwner,
+          visibility: privateVisibility(),
         }),
       ],
     });

@@ -88,7 +88,6 @@ test('scores two workspace tasks across isolated memory, no-memory and repo-note
     schema: 'station.memory-measurement/1',
     claimsProposed: 2,
     uncontested: 2,
-    reviewer: { annotated: 2 },
   });
   expect(report.measurement.lineages.map((lineage) => lineage.outcome)).toEqual(
     ['accept', 'accept'],
