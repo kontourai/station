@@ -1,0 +1,25 @@
+{
+  "path": "docs/architecture/modules/background-services.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The background services subsystem map covers scheduling and automation. The stepped-automation update describes the durable wait, recorded operator answer, and the mutation proof boundary.",
+
+  "limits": "This entry records the source review of the relocated stepped-automation and operator-proof claims. Live automation operation has separate evidence.",
+
+  "sources": [
+    "src-server/routes/operations/automation-operator-proof.ts",
+
+    "src-server/routes/operations/automations.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/services/automation/stepped-engine.ts"
+  ],
+
+  "checks": []
+}

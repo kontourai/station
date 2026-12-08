@@ -192,7 +192,11 @@
 
     "src-server/runtime/bootstrap/station-runtime.ts",
 
-    "src-server/routes/system/configuration-activation.ts"
+    "src-server/routes/system/configuration-activation.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/services/plugins/tool-server-oauth.ts"
   ],
 
   "checks": [
