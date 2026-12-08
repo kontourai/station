@@ -133,6 +133,30 @@ export async function provisionProjectWorktree(
 }
 
 /**
+ * A conversation's worktree holds work in progress, committed or not, and the
+ * conversation's next message runs in it. A Session exit is not a decision
+ * about that work (#5957): the worktree and its branch stay until a person
+ * discards them, unless the start's own policy says in so many words to
+ * remove them. This covers every conversation a person can open again (a
+ * chat, a scheduled chat, one an agent or a channel started). An ephemeral
+ * start is hidden and never continued, so the caller leaves its policy alone;
+ * a Task or a delegation states its own policy where it provisions.
+ */
+function keptAtSessionExit(
+  workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+): Extract<ResolvedWorkspaceTarget, { kind: 'project' }> {
+  const policy = workspace.workspaceIsolation.policy;
+  if (policy?.cleanupOnCompletion !== undefined) return workspace;
+  return {
+    ...workspace,
+    workspaceIsolation: {
+      ...workspace.workspaceIsolation,
+      policy: { ...policy, cleanupOnCompletion: false },
+    },
+  };
+}
+
+/**
  * Server-only facts about a foreground send, set by Station's own callers
  * (the conversation inbox), never read from a request body.
  */
@@ -1500,7 +1524,7 @@ export async function executeForegroundMessage(
       if (needsWorktree) {
         try {
           worktree = await provisionProjectWorktree(
-            workspace,
+            input.ephemeral ? workspace : keptAtSessionExit(workspace),
             sessionId,
             resolved.provider,
             deps,
