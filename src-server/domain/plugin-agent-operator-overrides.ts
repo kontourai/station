@@ -180,6 +180,16 @@ export function withPluginAgentOperatorOverrides(
   );
 }
 
+/** Whether an engine choice is recorded for this Agent under `plugin`. */
+export function hasPluginAgentEngineOverride(
+  projectHomeDir: string,
+  slug: string,
+  plugin: string,
+): boolean {
+  const entry = readOverrides(projectHomeDir).agents[slug];
+  return entry?.plugin === plugin && entry.execution !== undefined;
+}
+
 /**
  * Record the person's choice for a plugin-owned Agent owned by `plugin`. A
  * field left `undefined` keeps what the entry already records for that

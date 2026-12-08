@@ -1188,6 +1188,7 @@ export {
   useOwnAccessTokensQuery,
   usePeerCredentialsQuery,
   usePersonNotificationsQuery,
+  usePluginAgentEnginesCapability,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,

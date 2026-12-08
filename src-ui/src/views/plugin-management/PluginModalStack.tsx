@@ -93,7 +93,10 @@ export function PluginModalStack({
   onCloseFolderPicker: () => void;
   onClosePreview: () => void;
   onToggleSkip: (key: string) => void;
-  onConfirmInstall: (dataPolicy?: 'preserve' | 'retain-and-reset') => void;
+  onConfirmInstall: (
+    dataPolicy?: 'preserve' | 'retain-and-reset',
+    agentEngines?: Record<string, string | null>,
+  ) => void;
   onCancelRemove: () => void;
   onConfirmRemove: (name: string) => void;
   onCloseLayoutAssignment: () => void;

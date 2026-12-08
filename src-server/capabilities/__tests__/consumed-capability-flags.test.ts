@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import {
@@ -15,6 +15,7 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../__test-utils__/operator-principal.js';
 import { readStreamUntil } from '../../__test-utils__/sse-helpers.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { RecipientStore } from '../../analytics/recipient-store.js';
@@ -36,6 +37,7 @@ import { createCoordinatorRoutes } from '../../routes/orchestration/coordinator.
 import { createOrchestrationRoutes } from '../../routes/orchestration/orchestration.js';
 import { createSessionPersonActivityRoutes } from '../../routes/orchestration/session-project-activity.js';
 import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.js';
+import { registerPluginInstallRoutes } from '../../routes/plugins/plugin-install-routes.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createPullRequestFeedbackRoutes } from '../../routes/pull-requests/pull-request-feedback.js';
 import { createReadMarkerRoutes } from '../../routes/read-markers/read-marker-routes.js';
@@ -1072,6 +1074,74 @@ const CONSUMED_FLAGS: Record<
       loader.dispose();
     }
   },
+  // POST /api/plugins/install installs a contributed Agent on the engine
+  // its `agentEngines` names, wherever the plugin routes are mounted.
+  pluginAgentEngines: async () => {
+    const home = makeTempDir('plugin-agent-engines-flag-');
+    const source = makeTempDir('plugin-agent-engines-flag-source-');
+    mkdirSync(join(source, 'agents', 'drops'), { recursive: true });
+    writeFileSync(
+      join(source, 'agents', 'drops', 'agent.json'),
+      JSON.stringify({ name: 'Drops', prompt: 'Drop.' }),
+    );
+    writeFileSync(
+      join(source, 'plugin.json'),
+      JSON.stringify({
+        name: 'flag-plugin',
+        version: '1.0.0',
+        agents: [{ slug: 'drops' }],
+      }),
+    );
+    const routes = new Hono();
+    registerPluginInstallRoutes(routes, {
+      projectVisiblePlugins: () => (installed) => installed,
+      agentsDir: join(home, 'agents'),
+      logger: {
+        debug: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+      } as never,
+      pluginsDir: join(home, 'plugins'),
+      projectHomeDir: home,
+      agentEngineChoice: {
+        preview: {
+          select: ({ enabled }: { enabled: () => unknown }) => enabled(),
+        } as never,
+        describe: async () => ({
+          defaultConnectionId: null,
+          connectionIds: ['codex'],
+        }),
+      },
+    });
+    const app = withOperatorPrincipal(routes);
+    const post = (path: string, body: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const preview = (await (await post('/preview', { source })).json()) as any;
+    const response = await post('/install', {
+      source,
+      skip: [],
+      consent: {
+        contentDigest: preview.contentDigest,
+        grantRevision: preview.grantRevision,
+        permissions: preview.permissions.required,
+        dependencies: [],
+      },
+      agentEngines: { drops: 'codex' },
+    });
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    return (
+      response.status === 200 &&
+      (await loader.loadAgent('drops')).execution?.agentConnectionId === 'codex'
+    );
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1205,6 +1275,7 @@ describe('consumed capability flags match what their routes serve', () => {
     troubleshootPrepare: { personal: true, hosted: true },
     taskResume: { personal: true, hosted: false },
     newChatDefault: { personal: true, hosted: true },
+    pluginAgentEngines: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

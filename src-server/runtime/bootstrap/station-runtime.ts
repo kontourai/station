@@ -2661,7 +2661,59 @@ export class StationRuntime {
   private async resolveBuiltinEngineBinding(
     appConfig: AppConfig,
   ): Promise<BuiltinAgentEngineBinding | null> {
+    const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
+    const binding = await this.computeBuiltinEngineBinding(
+      appConfig,
+      await this.listEngineConnections(),
+    );
+    // Record an adoption so the choice stops being a per-boot guess. Reading
+    // readiness again must never take back an engine that is already the
+    // built-in agent's — see the recorder's docblock for the failure this
+    // closes.
+    await recordAdoptedBuiltinEngine({
+      configLoader: this.configLoader,
+      explicitConnectionId,
+      binding,
+      logger: this.logger,
+    });
+    return binding;
+  }
+
+  /**
+   * #5995: what a plugin install offers a contributed Agent that names no
+   * engine — the engine Station's default Agent runs on now, resolved
+   * exactly as `resolveBuiltinEngineBinding` resolves it but recording
+   * nothing, and the engine connections an Agent may name.
+   */
+  async describePluginAgentEngineChoice(): Promise<{
+    defaultConnectionId: EngineConnectionId | null;
+    connectionIds: EngineConnectionId[];
+  }> {
     const connections = await this.listEngineConnections();
+    const binding = await this.computeBuiltinEngineBinding(
+      await this.configLoader.loadAppConfig(),
+      connections,
+    );
+    return {
+      defaultConnectionId: binding?.connectionId ?? null,
+      connectionIds: connections
+        .filter(
+          (seed) =>
+            seed.enabled &&
+            seed.capabilities.includes('agent-runtime') &&
+            resolveEngineCapabilityMatrix(seed.id, {
+              type: seed.type,
+              engineId: seed.engineId,
+            }).engineId !== 'station',
+        )
+        .map((seed) => seed.id),
+    };
+  }
+
+  private async computeBuiltinEngineBinding(
+    appConfig: AppConfig,
+    connections: Awaited<ReturnType<StationRuntime['listEngineConnections']>>,
+  ): Promise<BuiltinAgentEngineBinding | null> {
     const readyExternalEngines = connections
       .filter(
         (seed) =>
@@ -2685,23 +2737,11 @@ export class StationRuntime {
         this.providerService.listProviderConnections(),
       ) !== null;
 
-    const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
-    const binding = resolveBuiltinAgentEngineBinding({
-      explicitConnectionId,
+    return resolveBuiltinAgentEngineBinding({
+      explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
       stationChatReady,
       readyExternalEngines,
     });
-    // Record an adoption so the choice stops being a per-boot guess. Reading
-    // readiness again must never take back an engine that is already the
-    // built-in agent's — see the recorder's docblock for the failure this
-    // closes.
-    await recordAdoptedBuiltinEngine({
-      configLoader: this.configLoader,
-      explicitConnectionId,
-      binding,
-      logger: this.logger,
-    });
-    return binding;
   }
 
   /**
@@ -6054,6 +6094,8 @@ export class StationRuntime {
         transcriber: localMedia.transcriber,
       },
       rebindBuiltinAgents: () => this.rebindBuiltinAgents(),
+      describePluginAgentEngineChoice: () =>
+        this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
     this.notificationService = notificationService;

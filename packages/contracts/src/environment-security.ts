@@ -1292,6 +1292,11 @@ export interface StationCapabilityFlags {
    * for new chats (`AppConfig.newChatDefault`).
    */
   newChatDefault?: boolean;
+  /**
+   * #5995: `POST /api/plugins/install` accepts `agentEngines`, the engine
+   * each contributed Agent runs on, offered by the preview's `engine` field.
+   */
+  pluginAgentEngines?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
