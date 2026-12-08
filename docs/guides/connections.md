@@ -3142,8 +3142,9 @@ Enable **Provider failover** in **Settings → Advanced → Feature previews**.
 To configure the order as the Station operator, update
 `modelConnectionFallbacks` through `PUT /config/app`. Each key is a
 primary Model Connection ID and each value is its ordered list of up to
-eight existing Model Connection IDs. Configure a default model on each
-fallback. Distinct connections to the same provider can appear in one list.
+eight existing Model Connection IDs. Set a default model and complete the
+required settings on each fallback. Distinct connections to the same provider
+can appear in one list.
 
 ```json
 {

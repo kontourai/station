@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import {
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
@@ -87,6 +88,7 @@ export class ProviderService {
       const modelId = connection?.config.defaultModel;
       return connection?.enabled &&
         connection.capabilities.includes('llm') &&
+        isConnectionUsable(connection) &&
         typeof modelId === 'string' &&
         modelId.trim()
         ? [{ connection, modelId: modelId.trim() }]
