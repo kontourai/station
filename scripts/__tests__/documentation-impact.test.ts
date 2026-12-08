@@ -555,15 +555,13 @@ describe('documentation impact', () => {
   );
   it('uses the actual generator catalog and refuses a missing canonical input', () => {
     const { root } = fixture();
+    const sourcePath = 'docs/architecture/modules/fixture.md';
     const report = readDocumentationImpact({
       root,
-      changedPaths: ['docs/architecture/module-map.md'],
+      changedPaths: [sourcePath],
     });
     expect(report.mcpTopics).toEqual([
-      {
-        id: 'architecture-owner',
-        sourcePath: 'docs/architecture/module-map.md',
-      },
+      { id: 'architecture-owner', sourcePath },
     ]);
     rmSync(join(root, 'docs/learn/atlas.json'));
     expect(() =>
