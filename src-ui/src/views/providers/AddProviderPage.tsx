@@ -1,4 +1,5 @@
 import type {
+  AgentConnectionView,
   ConnectionPreSaveCheck,
   ModelOption,
 } from '@kontourai/station-contracts/tool';
@@ -18,6 +19,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../../components/Button';
+import '../../components/ChoiceTile.css';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
@@ -41,6 +43,7 @@ import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { filterProviderChoices } from '../provider-settings/providerChoiceSearch';
 import type { ProviderConnection } from '../provider-settings/types';
 import { capabilitiesForType } from '../provider-settings/utils';
+import { ProxyEngineRows } from './ProxyEngines';
 import {
   type CatalogueGroup,
   type CatalogueWay,
@@ -73,13 +76,17 @@ type Step =
 /** The three steps, in plain words. The middle one names what is being added. */
 function stepsFor(way?: CatalogueWay): readonly string[] {
   const needs = way?.setup.kind === 'connection' ? way.setup.needs : 'key';
+  // A proxy or custom endpoint is its address first, then a key it may not need.
+  const both = way?.setup.kind === 'connection' && way.setup.keyOptional;
   return [
     'Choose',
-    needs === 'address'
-      ? 'Add address'
-      : needs === 'region'
-        ? 'Add region'
-        : 'Add key',
+    both
+      ? 'Address and key'
+      : needs === 'address'
+        ? 'Add address'
+        : needs === 'region'
+          ? 'Add region'
+          : 'Add key',
     'Check and use',
   ];
 }
@@ -268,6 +275,39 @@ function ChooseStep({
 
 type BedrockAuth = 'chain' | 'profile' | 'api-key';
 
+/**
+ * What the server speaks, as the person may state it. Detecting is the default:
+ * the check asks the server which formats it answers.
+ */
+type ApiFormatChoice = 'detect' | 'openai' | 'anthropic';
+
+const API_FORMAT_CHOICES: ReadonlyArray<{
+  value: ApiFormatChoice;
+  title: string;
+  description: string;
+}> = [
+  {
+    value: 'detect',
+    title: 'Detect when I check',
+    description: 'Station asks the server which formats it answers.',
+  },
+  {
+    value: 'openai',
+    title: 'OpenAI format',
+    description:
+      "Works for Station's own engine and, with Responses support, Codex.",
+  },
+  {
+    value: 'anthropic',
+    title: 'Anthropic format',
+    description: 'Needed to route Claude Code through it.',
+  },
+];
+
+/** Said under an address left empty, and what to put there. */
+const EMPTY_ADDRESS_WORDS =
+  "Add the server's address. It starts with http:// or https://.";
+
 /** The refusal, and the field it belongs under. */
 interface Refusal {
   field: 'key' | 'address' | 'region';
@@ -294,6 +334,7 @@ function KeyStep({
   const modelId = useId();
   const nameId = useId();
   const regionId = useId();
+  const formatName = useId();
   const authId = useId();
   const profileId = useId();
   const choiceId = useId();
@@ -309,13 +350,18 @@ function KeyStep({
   const [region, setRegion] = useState('');
   const [authMode, setAuthMode] = useState<BedrockAuth>('chain');
   const [profile, setProfile] = useState('');
-  const [name, setName] = useState(
+  // A proxy or custom endpoint is named by the person; the placeholder shows
+  // how, and the name it would otherwise get is used when they leave it empty.
+  const endpoint = Boolean(setup?.askAddress && setup.keyOptional);
+  const fallbackName =
     way.id === 'proxy'
       ? 'Proxy'
       : way.id === 'custom'
         ? 'Custom endpoint'
-        : way.name,
-  );
+        : way.name;
+  const [name, setName] = useState(endpoint ? '' : fallbackName);
+  const [apiFormat, setApiFormat] = useState<ApiFormatChoice>('detect');
+  const [addressTouched, setAddressTouched] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   /** A save whose reply was lost, and the provider found under its id, if any. */
@@ -331,6 +377,8 @@ function KeyStep({
     enabled: bedrock && authMode === 'profile',
   });
   const usesKey = setup?.needs === 'key' || (bedrock && authMode === 'api-key');
+  // A server that needs no key (a local one) is added without one.
+  const keyRequired = usesKey && !endpoint;
   const askAddress = Boolean(setup?.askAddress) || setup?.needs === 'address';
   const keyLabel = way.name.includes('Plan')
     ? 'Plan key'
@@ -343,22 +391,28 @@ function KeyStep({
   );
 
   // Each thing still missing, said once, beside the disabled button.
-  const missing =
-    setup?.type === 'openai-compat' && !address.trim()
-      ? 'Enter the address first.'
-      : usesKey && !key.trim()
-        ? 'Paste the key first.'
-        : setup?.needs === 'region' && !region.trim()
-          ? 'Enter a region first.'
-          : bedrock && authMode === 'profile' && !profile.trim()
-            ? 'Choose an AWS profile first.'
-            : choices && !model.trim()
-              ? 'Choose a model first.'
-              : null;
+  const addressEmpty = setup?.type === 'openai-compat' && !address.trim();
+  const missing = addressEmpty
+    ? 'Enter the address first.'
+    : keyRequired && !key.trim()
+      ? 'Paste the key first.'
+      : setup?.needs === 'region' && !region.trim()
+        ? 'Enter a region first.'
+        : bedrock && authMode === 'profile' && !profile.trim()
+          ? 'Choose an AWS profile first.'
+          : choices && !model.trim()
+            ? 'Choose a model first.'
+            : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!setup || missing || busy) return;
+    if (!setup || busy) return;
+    if (missing) {
+      // Enter in a form whose button is disabled still says what is missing.
+      setAddressTouched(true);
+      return;
+    }
+    const hadKey = Boolean(key.trim());
     setRefusal(null);
     setUnconfirmed(null);
     setBusy(true);
@@ -370,12 +424,13 @@ function KeyStep({
       ...(bedrock && authMode !== 'chain' ? { authMode } : {}),
       ...(bedrock && authMode === 'profile' ? { profile: profile.trim() } : {}),
       ...(setup.proxy ? { isProxy: true } : {}),
+      ...(endpoint ? { apiFormat } : {}),
     };
     const candidate: ProviderConnection = {
       id,
       kind: 'model',
       type: setup.type,
-      name: name.trim() || way.name,
+      name: name.trim() || fallbackName,
       enabled: true,
       capabilities: capabilitiesForType(setup.type),
       config,
@@ -413,7 +468,7 @@ function KeyStep({
               name: way.name,
               address: address.trim(),
               hint: setup.refusalHint,
-              keyless: !usesKey,
+              keyless: !usesKey || !hadKey,
             }),
           });
           return;
@@ -464,8 +519,14 @@ function KeyStep({
   if (!setup) return null;
   const where = setup.keyWhere ?? 'Open the service and create an API key';
   const showWhere = usesKey && Boolean(setup.keyUrl || setup.keyWhere);
+  // An address left empty is refused where it is typed, once the person has
+  // been in the field, in words that say what goes there.
   const errorFor = (field: Refusal['field']) =>
-    refusal?.field === field ? refusal.words : undefined;
+    refusal?.field === field
+      ? refusal.words
+      : field === 'address' && endpoint && addressTouched && addressEmpty
+        ? EMPTY_ADDRESS_WORDS
+        : undefined;
   // The refusal is announced and read as the field's description, so a screen
   // reader hears it after a check and again on the field.
   const refusalNote = (field: Refusal['field'], errorId: string) => {
@@ -478,6 +539,19 @@ function KeyStep({
   };
   return (
     <form className="add-provider__key page-measure" onSubmit={submit}>
+      {endpoint && (
+        <Field label="Name" htmlFor={nameId}>
+          <Input
+            id={nameId}
+            type="text"
+            value={name}
+            placeholder={
+              way.id === 'proxy' ? 'e.g. CLIProxy' : 'e.g. Team gateway'
+            }
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+      )}
       {askAddress && (
         <Field
           label="Address"
@@ -488,10 +562,11 @@ function KeyStep({
             id={addressId}
             type="text"
             value={address}
-            placeholder="e.g. http://localhost:8317/v1"
+            placeholder="e.g. http://localhost:8317"
             invalid={Boolean(errorFor('address'))}
             aria-describedby={errorFor('address') ? addressErrorId : undefined}
             onChange={(event) => setAddress(event.target.value)}
+            onBlur={() => setAddressTouched(true)}
           />
         </Field>
       )}
@@ -552,10 +627,14 @@ function KeyStep({
       )}
       {usesKey && (
         <Field
-          label={keyLabel}
+          label={endpoint ? 'Key' : keyLabel}
           htmlFor={keyId}
           error={refusalNote('key', keyErrorId)}
-          hint="The key stays on this Station. Agents can't read it, and it never appears in chats."
+          hint={
+            endpoint
+              ? 'Only if the server needs one. Engines can only be routed through a proxy that has a key.'
+              : "The key stays on this Station. Agents can't read it, and it never appears in chats."
+          }
         >
           <Input
             id={keyId}
@@ -631,14 +710,38 @@ function KeyStep({
         </DisclosureToggle>
         {advancedOpen && (
           <div className="add-provider__advanced-fields">
-            <Field label="Name" htmlFor={nameId}>
-              <Input
-                id={nameId}
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
+            {endpoint && (
+              <fieldset className="add-provider__format">
+                <legend className="add-provider__format-title field__label">
+                  What the server speaks
+                </legend>
+                {API_FORMAT_CHOICES.map((choice) => (
+                  <label key={choice.value} className="choice-tile">
+                    <input
+                      type="radio"
+                      name={formatName}
+                      value={choice.value}
+                      checked={apiFormat === choice.value}
+                      onChange={() => setApiFormat(choice.value)}
+                    />
+                    <span>
+                      <strong>{choice.title}</strong>
+                      <small>{choice.description}</small>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {!endpoint && (
+              <Field label="Name" htmlFor={nameId}>
+                <Input
+                  id={nameId}
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+            )}
             {!bedrock && !askAddress && (
               <Field label="Address" htmlFor={addressId}>
                 <Input
@@ -692,12 +795,12 @@ function KeyStep({
           >
             {unconfirmed.found
               ? addFoundWords(unconfirmed.found.name)
-              : addUnconfirmedWords(name.trim() || way.name)}
+              : addUnconfirmedWords(name.trim() || fallbackName)}
           </PageCallout>
         </PageCalloutStack>
       )}
       <p className="provider-page__quiet">
-        {usesKey
+        {usesKey && (!endpoint || key.trim())
           ? 'Nothing is saved until the key works.'
           : 'Nothing is saved until Station reaches it.'}{' '}
         {/* A category ("Proxy or gateway") is not a name, so it is not quoted. */}
@@ -733,16 +836,21 @@ function VerifiedStep({
   saved,
   check,
   recheck,
+  engines,
 }: {
   way: CatalogueWay;
   saved: ProviderConnection;
   check: ConnectionPreSaveCheck;
   recheck: Recheck;
+  engines: readonly AgentConnectionView[];
 }) {
   const { navigate } = useNavigation();
   const listed = check.modelCount ?? check.models.length;
   const names = modelNames(check.models);
-  const isProxy = saved.config.isProxy === true;
+  // An address the person added is listed by format, with what its own check
+  // just found: Claude Code, Codex and OpenCode, as on its page. A service
+  // preset keeps its two plain rows.
+  const byAddress = way.setup.kind === 'connection' && way.setup.askAddress;
   useCustomizeDetailHeader(
     useMemo(
       () => ({ title: saved.name, subtitle: way.desc }),
@@ -798,28 +906,26 @@ function VerifiedStep({
                 : 'Its models appear in the model picker for Station chats.'
             }
           />
-          <PageRow
-            title="Claude Code"
-            status={<StatusChip tone="neutral">Not offered</StatusChip>}
-            description={
-              isProxy ? (
-                <>
-                  Route it from{' '}
-                  <InlineLink to="/customize/engines/claude-code">
-                    Claude Code's page
-                  </InlineLink>{' '}
-                  once the proxy answers its format.
-                </>
-              ) : (
-                "Claude Code needs a provider that answers in Anthropic's format, through a proxy."
-              )
-            }
-          />
-          <PageRow
-            title="OpenCode"
-            status={<StatusChip tone="neutral">Not offered</StatusChip>}
-            description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
-          />
+          {byAddress ? (
+            <ProxyEngineRows
+              provider={saved}
+              engines={engines}
+              {...(check.formats ? { formats: check.formats } : {})}
+            />
+          ) : (
+            <>
+              <PageRow
+                title="Claude Code"
+                status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                description="Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+              />
+              <PageRow
+                title="OpenCode"
+                status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
+              />
+            </>
+          )}
         </PageGroupList>
       </PageGroup>
       <div className="add-provider__actions">
@@ -924,6 +1030,7 @@ export function AddProviderPage({
               saved={step.saved}
               check={step.check}
               recheck={step.recheck}
+              engines={engines.data ?? []}
             />
           )}
         </>

@@ -76,6 +76,7 @@ import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contract
 import {
   PAIRING_SCOPE_ENGINE_LOGIN,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_API_DOCS_LAUNCH_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
@@ -146,6 +147,8 @@ export function isDeviceAccessManagementLeaf(request: {
   const path = request.path.split('?')[0] ?? request.path;
   return (
     (method === 'GET' && path === '/api/pairing/devices') ||
+    // Reading the allowed addresses only: changing them stays with the operator.
+    (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
         path,
@@ -589,6 +592,22 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     id: '/api/connections/check:operator-probe',
     method: 'POST',
     prefix: '/api/connections/check',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  // Ask a saved provider which request formats its address answers. It sends the
+  // provider's saved key to its saved address, so it holds the draft check's
+  // authority: the same `orchestration:operate` floor, an explicit row of its
+  // own rather than the connections family's tier, and in the handler the
+  // Station operator in person. A read-only device and a device that only holds
+  // `orchestration:operate` are both refused there. The format gate on saving
+  // an engine's route asks internally under the engine-save authority and does
+  // not come through this route.
+  {
+    id: '/api/connections/:id/formats:operator-probe',
+    method: 'POST',
+    prefix: '/api/connections/:id/formats',
     exact: true,
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
@@ -3310,6 +3329,16 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       match: 'exact',
       capability: 'public',
       reason: 'public pairing offer request',
+    },
+    {
+      id: 'public:pairing-address-status',
+      transport: 'http',
+      method: 'GET',
+      prefix: PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'cross-origin readable check of whether a page address is accepted',
     },
     {
       id: 'public:pairing-exchange',

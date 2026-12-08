@@ -1047,7 +1047,7 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/views/settings/LanDiscoveryControl.tsx",
+      "file": "src-ui/src/views/station/NearbyDiscovery.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {

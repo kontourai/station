@@ -1,18 +1,37 @@
 import { useConnections } from '@kontourai/station-connect';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { hasRealSavedConnection } from '../lib/saved-connections';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ActionRow } from './ActionRow';
 import { Button } from './Button';
+import { LazyBoundary } from './LazyBoundary';
+import { SkeletonBlock } from './state';
 import './MobileWelcomeBoundary.css';
+
+const loadSampleWorkspace = () =>
+  import('./first-run/UnpairedSampleWorkspace').then((module) => ({
+    default: module.UnpairedSampleWorkspace,
+  }));
 
 /** Native profiles hydrate before this boundary mounts. A saved but offline
  * Station belongs to the recovery shell, never the fresh-device welcome. */
 export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
   const profile = usePlatformProfile();
   const { connections } = useConnections();
+  const [sampleOpen, setSampleOpen] = useState(false);
   if (!profile.isMobile || hasRealSavedConnection(connections)) return children;
+  if (sampleOpen) {
+    return (
+      <LazyBoundary
+        load={loadSampleWorkspace}
+        componentProps={{ onConnect: () => setSampleOpen(false), tour: false }}
+        pending={
+          <SkeletonBlock count={2} label="Opening the sample workspace" />
+        }
+      />
+    );
+  }
 
   // Keep the application query tree unmounted until there is a real target.
   // The connection manager and pending pairing owner live outside this boundary.
@@ -90,6 +109,17 @@ export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
         </details>
         <p className="mobile-welcome__footnote">
           No Station yet? Install Station on your computer to get started.
+        </p>
+        <p className="mobile-welcome__footnote">
+          You can also{' '}
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={() => setSampleOpen(true)}
+          >
+            look around a sample
+          </Button>{' '}
+          before connecting.
         </p>
       </div>
     </main>

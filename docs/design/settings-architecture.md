@@ -45,7 +45,7 @@ plumbing-debt slice (#6).
 
 **Some fields have since moved.** `knowledgeStores` was
 `userFacing: false` with no Settings row for a time; it is user-facing again
-as **Past conversations in Knowledge** in the My knowledge store card
+as **Past conversations in Knowledge** in the Your knowledge card
 (catalog id `knowledge-conversation-history`). Personal startup reads it to
 register the read-only `root:conversations` Knowledge root. Ordinary
 Knowledge routes do not depend on it, and disabling it does not remove an
@@ -72,7 +72,7 @@ retain their normal ownership and upgrade behavior. See
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
 keeps General, Appearance, Chat, Notifications & voice, Keyboard shortcuts,
-Devices, Privacy & sharing, My knowledge, and Advanced in one Settings surface.
+Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
 [Settings styles](../../src-ui/src/views/SettingsView.css) use the shared UI
@@ -430,7 +430,7 @@ them holds a copy of another's state.
 
 The Settings rail now contains nine topics: General, Appearance, Chat,
 Notifications & voice, Keyboard shortcuts, Devices, Privacy & sharing,
-My knowledge, and Advanced. General is the default. The topic inventory in
+Your knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.
 Settings, Project Settings and Developer share [SectionNavigation](../../src-ui/src/components/SectionNavigation.tsx),
@@ -479,6 +479,7 @@ which get their UI home under Connections → Stations), knowledge infrastructur
 tool servers. The hub is close to right already; the revamp only renames the three
 "Knowledge" surfaces distinctly (e.g. "My knowledge store" / "Project knowledge" /
 "Knowledge infrastructure") and cross-links them.
+Amended in first-release slice 2.17: the three surfaces are now **Your knowledge** (Settings), **Project knowledge** (each project) and **Knowledge** (Customize); "My knowledge store" and "Knowledge infrastructure" are retired.
 
 ## 4. Mechanism: the settings registry
 
@@ -808,7 +809,7 @@ connection/model draft must be completed before Save.
    against it.
 5. **Naming and cross-links. Partially shipped (station#2679).** The three
    Knowledge surfaces are named My knowledge store / Project knowledge /
-   Knowledge infrastructure; Notifications and every other in-app Settings
+   Knowledge infrastructure (renamed in first-release slice 2.17 to Your knowledge, Project knowledge and Knowledge); Notifications and every other in-app Settings
    deep link use canonical `?view=` while the existing `?section=` fallback
    remains accepted. Effective-value chain work, the peer-credentials UI home,
    and `/providers` alias removal remain separate (the alias is owned by the

@@ -52,7 +52,7 @@ const FALLBACK_NATIVE_DEVICE_NAME = 'This device';
 const GREASED_BRAND_PATTERN = /not.?a.?brand/i;
 
 function shortenBrandName(brand: string): string {
-  if (/Google Chrome/i.test(brand)) return 'Chrome';
+  if (/Google Chrome|HeadlessChrome/i.test(brand)) return 'Chrome';
   if (/Microsoft Edge/i.test(brand)) return 'Edge';
   if (/Opera/i.test(brand)) return 'Opera';
   if (/Brave/i.test(brand)) return 'Brave';
@@ -76,9 +76,17 @@ function pickBrandName(
   return candidate ? shortenBrandName(candidate.brand) : undefined;
 }
 
-function shortenPlatformName(platform: string | undefined): string | undefined {
+function shortenPlatformName(
+  platform: string | undefined,
+  userAgent?: string,
+): string | undefined {
   const normalized = platform?.trim();
   if (!normalized) return undefined;
+  // The device a person holds, not the operating system it runs.
+  if (/^(?:i?os|iphone|ipad)$/i.test(normalized))
+    return /iPad/.test(userAgent ?? '') || /^ipad$/i.test(normalized)
+      ? 'iPad'
+      : 'iPhone';
   if (/^mac/i.test(normalized)) return 'Mac';
   if (/^win/i.test(normalized)) return 'Windows';
   if (/chrome ?os/i.test(normalized)) return 'Chromebook';
@@ -184,6 +192,7 @@ export async function deriveDefaultDeviceName(
         const model = safeModelName(highEntropy.model);
         const platform = shortenPlatformName(
           highEntropy.platform ?? uaData.platform,
+          source?.userAgent,
         );
         const brand =
           hostAppName ?? pickBrandName(highEntropy.brands ?? uaData.brands);
@@ -195,7 +204,7 @@ export async function deriveDefaultDeviceName(
         // unsupported; fall back to the low-entropy fields below.
       }
     }
-    const platform = shortenPlatformName(uaData.platform);
+    const platform = shortenPlatformName(uaData.platform, source?.userAgent);
     const brand = hostAppName ?? pickBrandName(uaData.brands);
     const combined = joinLabelAndBrand(platform, brand);
     if (combined) return combined;

@@ -13,12 +13,6 @@ vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: nativePhone, isTauri: nativePhone }),
 }));
 
-// #3557: the person's own token panel has its own tests (PeopleSection.test);
-// here it is a marker, so these stay about pairing and still prove it mounts.
-vi.mock('../LanDiscoveryControl', () => ({
-  LanDiscoveryControl: () => <div data-testid="lan-discovery" />,
-}));
-
 // #4519: the connected Station's managed policy status, as the SDK query
 // returns it; the real hook derives the refusal from it.
 let managedClients: Array<'desktop' | 'local-browser' | 'remote'> | undefined;
@@ -96,7 +90,7 @@ describe('Settings device pairing', () => {
     managedClients = ['desktop', 'local-browser'];
     render(<PairingSection />);
     expect(consumePendingConnectionsModal()).toBeNull();
-    expect(screen.queryByTestId('lan-discovery')).toBeNull();
+    expect(document.getElementById('lan-discovery')).toBeNull();
     expect(
       screen.getByText(
         "Acme's policy manages remote access: only this computer can connect to Station. Contact your administrator for help.",
@@ -118,7 +112,17 @@ describe('Settings device pairing', () => {
     managedClients = ['desktop', 'local-browser', 'remote'];
     render(<PairingSection />);
     expect(screen.queryByText(/policy manages remote access/)).toBeNull();
-    expect(screen.getByTestId('lan-discovery')).toBeTruthy();
+    // Nearby discovery moved to the Station page; Settings keeps the way there.
+    const row = document.getElementById('lan-discovery') as HTMLElement;
+    expect(
+      within(row).getByText('Let nearby devices find this Station'),
+    ).toBeTruthy();
+    expect(
+      within(row)
+        .getByRole('link', { name: 'Open Devices with access' })
+        .getAttribute('href'),
+    ).toBe('/station/devices');
+    expect(within(row).queryByRole('switch')).toBeNull();
   });
 
   test('#4519: a phone joining another Station is not affected by that Station’s own policy read', () => {

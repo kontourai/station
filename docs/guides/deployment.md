@@ -197,7 +197,7 @@ approval requires the route's current operator/local-home authority,
 owner-device standing, or an
 explicitly promoted `access:approve` Device (one tied to a person only while
 that person's Station group is Admin). Use the connection manager's
-**Paired devices** view to revoke access. Registration, successful enrollment
+**Devices with access** view to remove access. Registration, successful enrollment
 and an authenticated subsequent request are separate observations.
 
 The production Compose file is intentionally not a source-mounted development

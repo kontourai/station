@@ -1,0 +1,9 @@
+{
+  "revision": "2251d2600703e4bad1da7d4446ad04d3a5fac23f",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Rechecked Global find after the Commands filter repair. Project navigation rows still appear under All and Project scope still controls work search. Commands excludes Project rows and runs matching registered shortcuts. The typed All list and exact-message Back behavior are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the Knowledge status page after its Project list started using the authority-scoped ProjectsContext hook. It still renders a single settings-like page with Project knowledge links and a separate Advanced disclosure. The dated shell migration comparison retains its original scope.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/KnowledgeConnectionView.tsx"]}
+  ]
+}

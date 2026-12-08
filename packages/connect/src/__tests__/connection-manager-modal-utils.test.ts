@@ -35,7 +35,7 @@ describe('connection-manager-modal-utils', () => {
     expect(getConnectionManagerTitle('pair-host')).toBe(
       'Connect a phone or computer',
     );
-    expect(getConnectionManagerTitle('devices')).toBe('Paired Devices');
+    expect(getConnectionManagerTitle('devices')).toBe('Devices with access');
     expect(getConnectionManagerTitle('discover')).toBe('Nearby Stations');
   });
 

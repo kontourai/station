@@ -63,3 +63,21 @@
   margin: 0;
   font-weight: 600;
 }
+
+.context-cache-rows {
+  margin: 0;
+  display: grid;
+  gap: var(--k-space-1);
+}
+
+.context-cache-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+
+.context-cache-rows dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
