@@ -1761,6 +1761,10 @@ export class StationRuntime {
     return createStagedPreToolPolicyEvaluator({
       spec,
       pullRequestWatchPolicy: this.pullRequestWatchPolicy,
+      autopilotActive: (invocation: import('../types.js').InvocationContext) =>
+        this.orchestrationService?.isAutopilotActiveFor(
+          invocation.sessionId ?? invocation.conversationId ?? '',
+        ) === true,
       projectToolPolicy: () => {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
@@ -6214,6 +6218,10 @@ export class StationRuntime {
         observation: import('../types.js').ModelGenerationObservation,
       ) => recordManagedModelContext(this.orchestrationEventStore, observation),
       pullRequestWatchPolicy: this.pullRequestWatchPolicy,
+      autopilotActive: (invocation: import('../types.js').InvocationContext) =>
+        this.orchestrationService?.isAutopilotActiveFor(
+          invocation.sessionId ?? invocation.conversationId ?? '',
+        ) === true,
       agentSlug,
       validateProjectTools: (
         slug: string,

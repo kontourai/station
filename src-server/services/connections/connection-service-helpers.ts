@@ -197,8 +197,10 @@ export function runtimeSetupState(
   id: string,
   prerequisites: Prerequisite[],
   ready: boolean,
+  added?: boolean,
 ): AgentConnectionView['setup'] {
-  const configured = Object.hasOwn(appConfig.agentConnections ?? {}, id);
+  const configured =
+    added ?? Object.hasOwn(appConfig.agentConnections ?? {}, id);
   const cliPrerequisites = prerequisites.filter((prerequisite) =>
     prerequisite.id.endsWith('-cli'),
   );
@@ -210,7 +212,14 @@ export function runtimeSetupState(
       : ready;
 
   return {
-    state: ready ? 'ready' : configured ? 'configured' : 'available',
+    state:
+      added === false
+        ? 'available'
+        : ready
+          ? 'ready'
+          : configured
+            ? 'configured'
+            : 'available',
     detected,
     configured,
   };

@@ -17,6 +17,12 @@ function readPayloadString(payload: unknown, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** `status.type` of a Kiro status report, when it has one. */
+function kiroStatusType(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== 'object') return undefined;
+  return readPayloadString((payload as Record<string, unknown>).status, 'type');
+}
+
 function readPayloadNumber(payload: unknown, key: string): number | undefined {
   if (!payload || typeof payload !== 'object') return undefined;
   const value = (payload as Record<string, unknown>)[key];
@@ -202,22 +208,24 @@ export function handleExtensionNotificationEvent(
     binding.consumer === 'ui.kiro.compaction-status' ||
     binding.consumer === 'ui.kiro.clear-status'
   ) {
-    // Kiro documents both as progress reports ("Reports progress when
-    // compacting conversation context"), so one line per kind is kept and
-    // each report replaces it, and an in-progress report never reads as done.
+    // Kiro sends a compaction report twice, `status: {type: 'started'}` then
+    // `{type: 'completed'}` (kiro-cli 3.8.2, station#5963), and a clear report
+    // once with no status. One line per kind is kept and each report replaces
+    // it. A finished compaction is drawn by the durable transcript marker the
+    // adapter mints (`kiro-acp/context-compacted`), so its progress line goes.
     const kind =
       binding.consumer === 'ui.kiro.compaction-status' ? 'compaction' : 'clear';
-    const inProgress =
-      readPayloadString(event.payload, 'status') === 'in_progress';
-    const fallback =
-      kind === 'compaction'
-        ? inProgress
-          ? 'Compacting context…'
-          : 'Context compacted.'
-        : inProgress
-          ? 'Clearing history…'
-          : 'History cleared.';
-    const content = readPayloadString(event.payload, 'message') || fallback;
+    if (kind === 'compaction' && kiroStatusType(event.payload) !== 'started') {
+      const kept = chat.ephemeralMessages?.filter(
+        (message) => message.extensionStatus !== 'compaction',
+      );
+      if (kept && kept.length !== chat.ephemeralMessages?.length)
+        chatStore.updateChat(event.threadId, { ephemeralMessages: kept });
+      return;
+    }
+    const content =
+      readPayloadString(event.payload, 'message') ||
+      (kind === 'compaction' ? 'Compacting context…' : 'History cleared.');
     const existing = chat.ephemeralMessages?.find(
       (message) => message.extensionStatus === kind,
     );

@@ -89,6 +89,7 @@
     "./auth": "./src/auth.ts",
     "./authority-observation": "./src/authority-observation.ts",
     "./automation": "./src/automation.ts",
+    "./autopilot": "./src/autopilot.ts",
     "./deployment-authentication": "./src/deployment-authentication.ts",
     "./board": "./src/board.ts",
     "./personal-board": "./src/personal-board.ts",
