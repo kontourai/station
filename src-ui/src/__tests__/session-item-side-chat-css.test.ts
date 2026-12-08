@@ -24,29 +24,6 @@ function ruleBodies(selector: string): string[] {
   ].map((match) => match[1] ?? '');
 }
 
-/** The text of the first \`@media (pointer: coarse)\` block that holds \`selector\`. */
-function coarseBlock(selector: string): string {
-  const start = css.indexOf('@media (pointer: coarse) {');
-  let from = start;
-  while (from >= 0) {
-    // The block ends where its braces balance.
-    let depth = 0;
-    let end = from;
-    for (let index = css.indexOf('{', from); index < css.length; index += 1) {
-      if (css[index] === '{') depth += 1;
-      if (css[index] === '}') depth -= 1;
-      if (depth === 0) {
-        end = index;
-        break;
-      }
-    }
-    const block = css.slice(from, end + 1);
-    if (block.includes(selector)) return block;
-    from = css.indexOf('@media (pointer: coarse) {', end);
-  }
-  return '';
-}
-
 describe('a side chat entry in History', () => {
   it('takes a line of its own, so two entries cannot share a line or overlap', () => {
     const [rule] = ruleBodies('.session-item__side-chat');
@@ -54,20 +31,15 @@ describe('a side chat entry in History', () => {
     expect(rule).toMatch(/flex:\s*1\s+1\s+100%/);
   });
 
-  it('gives its Delete a 44 px target on a touch screen with no negative margin to let a neighbour overlap it', () => {
-    const block = coarseBlock(
+  it('gives its Delete the shared touch floor, with no negative margin to let a neighbour overlap it', () => {
+    const [target] = ruleBodies(
       '.session-item__side-chat .session-item__action-btn',
     );
-    expect(block, 'no (pointer: coarse) rule for the Delete target').not.toBe(
-      '',
-    );
-    const [target] = [
-      ...block.matchAll(
-        /\.session-item__side-chat\s+\.session-item__action-btn\s*\{([^}]*)\}/g,
-      ),
-    ].map((match) => match[1] ?? '');
-    expect(target).toMatch(/min-width:\s*44px/);
-    expect(target).toMatch(/min-height:\s*44px/);
+    expect(target, 'no rule for the Delete target').toBeDefined();
+    // The floor is the token the mobile block sets to 44px, not a page-local
+    // media query of this entry's own.
+    expect(target).toMatch(/min-width:\s*var\(--touch-target-min/);
+    expect(target).toMatch(/min-height:\s*var\(--touch-target-min/);
     // A negative margin makes the 44 px target count for less in the line,
     // which is how a neighbour's target came to overlap it.
     expect(target).not.toMatch(/margin[^:]*:\s*[^;]*-\d/);

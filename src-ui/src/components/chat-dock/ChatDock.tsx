@@ -4586,7 +4586,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         'side-chat',
       );
       if (!source || !agent) return;
-      showToast('Opening side chat…');
+      showToast('Opening a side chat');
       await runFork(source, agent, source.projectSlug, source.projectName);
     })();
     return undefined;

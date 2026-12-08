@@ -5733,7 +5733,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .session-item__side-chat {
   display: flex;
   flex: 1 1 100%;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--k-space-1);
   min-width: 0;
   max-width: 100%;
@@ -5746,16 +5746,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 /* A finger needs the full target, and each target its own space: the entry
-   grows to hold it, with no negative margin to let a neighbour's overlap it. */
-@media (pointer: coarse) {
-  .session-item__side-chat {
-    align-items: center;
-  }
-
-  .session-item__side-chat .session-item__action-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
+   grows to hold it, with no negative margin to let a neighbour's overlap it.
+   The touch floor is the shared token, set to 44px by the mobile block. */
+.session-item__side-chat .session-item__action-btn {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, 0px);
 }
 
 .session-item__date {
