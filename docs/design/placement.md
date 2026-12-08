@@ -269,9 +269,19 @@ every other route. These rules make it a region rather than a special case
     name is not mistaken for its earlier self), so an entry the browser makes at
     the very address the layer was opened on (the fragment changed and then set
     back) is still a new entry. A fragment entry is stamped when a traversal
-    first lands on it. Back from a fragment entry returns to the
-    layer's own entry; the next Back dismisses it. A retained phone reader
-    registers its own Back step at the selected destination, below new dialogs.
+    first lands on it. Back from a fragment entry returns to the entry it came
+    from. Back past the layer's own entry dismisses it. A retained phone
+    reader registers its own Back step at the selected destination, below new
+    dialogs.
+
+    When a fragment change follows a transcript chat link in that same phone
+    reader, the navigation store asks the layer to recognize the new entry
+    before notifying subscribers. One history write adds the fragment stamp,
+    the transcript-link flag, and the next navigation index. The store
+    advances its index after that write succeeds. Back removes the fragment
+    and keeps the linked chat. Further Back presses return to the originating
+    chat and then to Inbox. Fragments on ordinary reader entries get the
+    layer stamp alone.
 
     Where the browser reports where entries sit (the Navigation API), two more
     rules apply. A traversal that lands below a layer's own entry (a jump of

@@ -94,9 +94,8 @@ interface DialogHistoryEntry {
 let registrations = 0;
 
 /**
- * Stamps the entry a collapsed dialog layer leaves behind as a navigable entry
- * of the navigation store's own — see `collapseDialogLayer` below for why the
- * residue needs an identity rather than the one it inherited.
+ * Gives a collapsed layer or a linked reader fragment an index of its own.
+ * See `collapseDialogLayer` for why the residue needs a new index.
  *
  * A hook rather than a direct call because the navigation store imports THIS
  * module for `DIALOG_HISTORY_KEY`; importing it back would close a cycle. The
@@ -110,24 +109,20 @@ let registrations = 0;
  * history if that write threw — WebKit rate-limits history mutations with a
  * SecurityError — and every later traversal delta would be wrong.
  */
-interface CollapsedEntryAdoption {
+interface EntryAdoption {
   state: Record<string, unknown>;
   commit: () => void;
 }
 
-type CollapsedEntryAdopter = (
-  state: Record<string, unknown>,
-) => CollapsedEntryAdoption;
+type EntryAdopter = (state: Record<string, unknown>) => EntryAdoption;
 
-let adoptCollapsedEntry: CollapsedEntryAdopter | null = null;
+let adoptCollapsedEntry: EntryAdopter | null = null;
 
 /**
  * Last registration wins and there is no unregister: the adopter is a single
  * slot, not a subscriber list. Passing `null` clears it back to the fallback.
  */
-export function setCollapsedDialogEntryAdopter(
-  adopter: CollapsedEntryAdopter | null,
-) {
+export function setCollapsedDialogEntryAdopter(adopter: EntryAdopter | null) {
   adoptCollapsedEntry = adopter;
 }
 
@@ -221,6 +216,19 @@ function withoutLayerMarker(state: unknown): Record<string, unknown> {
   return kept;
 }
 
+function replaceAdoptedEntry(
+  state: Record<string, unknown>,
+  adopt?: EntryAdopter | null,
+) {
+  const adoption = adopt?.(state);
+  window.history.replaceState(
+    adoption?.state ?? state,
+    '',
+    window.location.href,
+  );
+  adoption?.commit();
+}
+
 /**
  * Drops this layer's marker from the live entry, keeping the URL and the rest
  * of the state, and hands the residue to the navigation store to stamp.
@@ -238,15 +246,7 @@ function collapseDialogLayer() {
   // layer's id; that is all it derives, and all this needs.
   const kept = withoutLayerMarker(window.history.state);
   delete kept[DIALOG_BENEATH_KEY];
-  const adoption = adoptCollapsedEntry?.(kept);
-  window.history.replaceState(
-    adoption?.state ?? kept,
-    '',
-    window.location.href,
-  );
-  // Only once the entry really carries the index: a throwing `replaceState`
-  // must leave the store's bookkeeping where it was, not one ahead of history.
-  adoption?.commit();
+  replaceAdoptedEntry(kept, adoptCollapsedEntry);
 }
 
 /**
@@ -434,6 +434,51 @@ function layersLeftBehind(landed: number | undefined): DialogHistoryEntry[] {
   return lowest < 0 ? [] : entries.slice(lowest);
 }
 
+function stampFragmentEntry(layer: DialogHistoryEntry, adopt?: EntryAdopter) {
+  try {
+    replaceAdoptedEntry(
+      {
+        ...plainState(window.history.state),
+        [DIALOG_FRAGMENT_KEY]: layer.token,
+      },
+      adopt,
+    );
+  } catch {
+    // A rejected write leaves the entry recognizable by its lack of state.
+  }
+}
+
+/** Lets the store adopt a fragment before any of its subscribers read it. */
+export function adoptDialogFragmentEntry(
+  event: PopStateEvent,
+  source: unknown,
+  adopt: EntryAdopter,
+) {
+  const top = entries.at(-1);
+  if (
+    !event.isTrusted ||
+    suppressNextPop ||
+    !top?.published ||
+    window.history.state != null ||
+    (markerFromState(source) !== top.id &&
+      stampOf(source, DIALOG_FRAGMENT_KEY) !== top.token)
+  )
+    return;
+
+  const departed = positionOfEntry(departedKey);
+  const landed = positionOfEntry(currentEntryKey());
+  if (
+    (departed !== undefined &&
+      landed !== undefined &&
+      landed !== departed + 1) ||
+    layersLeftBehind(landed).length > 0 ||
+    !landedOnFragmentEntry(top)
+  )
+    return;
+
+  stampFragmentEntry(top, adopt);
+}
+
 function handlePopState(event: PopStateEvent) {
   const departed = positionOfEntry(departedKey);
   departedKey = currentEntryKey();
@@ -462,17 +507,7 @@ function handlePopState(event: PopStateEvent) {
   if (left.length === 0 && event.isTrusted && landedOnFragmentEntry(top)) {
     // Remember it: the app may give it state later (a query rewrite), and
     // Back or Forward onto it must still read as a fragment entry.
-    if (window.history.state == null) {
-      try {
-        window.history.replaceState(
-          { [DIALOG_FRAGMENT_KEY]: top.token },
-          '',
-          window.location.href,
-        );
-      } catch {
-        // Without the stamp it is told apart by having no state, as before.
-      }
-    }
+    if (window.history.state == null) stampFragmentEntry(top);
     return;
   }
   const closing = !event.isTrusted

@@ -5,6 +5,7 @@ import {
 import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { getLegacyPathRedirect } from '../app-shell/routing';
 import {
+  adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
@@ -248,6 +249,7 @@ class NavigationStore {
   private navigationGeneration = {};
   private guardGeneration = {};
   private navigationHref = '';
+  private transcriptChatLinkState: unknown;
   private restoringPop = false;
   private replayingPop = false;
   private pendingPopDelta: number | undefined;
@@ -376,9 +378,7 @@ class NavigationStore {
       // This store owns navigation indices; `dialog-history` owns the dialog
       // layer. Installed rather than called because the dependency runs that
       // way — that module cannot import this one back without a cycle.
-      setCollapsedDialogEntryAdopter((state) =>
-        this.adoptCollapsedDialogEntry(state),
-      );
+      setCollapsedDialogEntryAdopter((state) => this.adoptNextEntry(state));
       // archive#settings-revamp (deliberate choice,
       // documented per the reviewer's request — the alternative was "any
       // navigation heals it," rejected because dockMode also drives
@@ -405,6 +405,8 @@ class NavigationStore {
     if (newEntry || href !== this.navigationHref)
       this.navigationGeneration = {};
     this.navigationHref = href;
+    this.transcriptChatLinkState =
+      href && isTranscriptChatLinkEntry() ? window.history.state : undefined;
     this.state = state;
     if (state.isDockMaximized) this.lastDockMaximized = true;
     this.rememberEntryLocation();
@@ -500,6 +502,16 @@ class NavigationStore {
         });
       }
       return;
+    }
+    if (
+      this.transcriptChatLinkState &&
+      event.state == null &&
+      this.state.pathname === window.location.pathname &&
+      new URL(this.navigationHref).search === window.location.search
+    ) {
+      adoptDialogFragmentEntry(event, this.transcriptChatLinkState, (state) =>
+        this.adoptNextEntry({ ...state, [TRANSCRIPT_CHAT_LINK_KEY]: true }),
+      );
     }
     const newState = this.parseUrl();
 
@@ -692,23 +704,17 @@ class NavigationStore {
   getSnapshot = () => this.state;
 
   /**
-   * Adopts the entry a collapsed dialog layer leaves behind, which holds a URL
-   * this store never pushed for.
+   * Adopts a linked reader fragment or the entry a collapsed dialog leaves.
    *
-   * It arrives carrying the index of the entry beneath it — a dialog's marker
-   * push copies the state it lands on, and `updateParams` rewrites whatever
-   * index it already found — and two adjacent entries sharing an index make
-   * `handlePopState` compute a delta of 0, the value that means "no traversal
-   * to guard" and skips `runNavigationGuards`. Assign the index a `navigate`
-   * of this store's own would have, so a Back off this entry is a real
-   * traversal and the unsaved-changes guard is consulted.
+   * A fragment has no index and a collapsed dialog inherited the index below
+   * it. Assigning the next index gives Back a delta of one for either entry.
    *
    * Deriving the state and advancing the index are separated so the caller can
    * order the advance after its history write succeeds; this store stays the
    * only writer of `historyIndex`, but it is no longer the one that decides
    * when the write counted.
    */
-  private adoptCollapsedDialogEntry(state: Record<string, unknown>): {
+  private adoptNextEntry(state: Record<string, unknown>): {
     state: Record<string, unknown>;
     commit: () => void;
   } {

@@ -13,19 +13,28 @@
  */
 
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   entryState,
   flushHistoryTraversals,
+  reportHistoryPositions,
 } from '../../__tests__/fixtures/history-traversals';
-import { DIALOG_HISTORY_KEY } from '../../components/dialog-history';
+import { useChatDockOverlays } from '../../components/chat-dock/useChatDockOverlays';
+import {
+  DIALOG_HISTORY_KEY,
+  registerDialogHistory,
+} from '../../components/dialog-history';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { toRegionArrangementRecord } from '../../regions/region-arrangement-record';
 import { KeyboardShortcutsProvider } from '../KeyboardShortcutsContext';
-import { NavigationProvider } from '../NavigationContext';
-import { navigationStore } from '../navigation-store';
+import { NavigationProvider, useNavigation } from '../NavigationContext';
+import {
+  isTranscriptChatLinkEntry,
+  navigationEntryIndex,
+  navigationStore,
+} from '../navigation-store';
 import { RegionModelProvider, useRegionModel } from '../RegionModelContext';
 
 // The anchor reads a pull request's forge state through the SDK; the link
@@ -895,5 +904,165 @@ describe('a chat link on a phone opens its pane over Chat (supersedes #2049 B5)'
     );
     expect(current().regions.bottom.maximized).toBe(true);
     expect(LINK.openPathInMain).not.toHaveBeenCalled();
+  });
+});
+
+const noop = () => {};
+const linkContext = { openPathInMain: noop };
+
+// Mount the dock's reader state with the provider's real surface intents
+// and history layer. The transcript body only needs to show their result.
+function Reader() {
+  const { activeChat, setActiveChat } = useNavigation();
+  const {
+    importedSessionId,
+    mobileInboxOpen,
+    setImportedSessionId,
+    setMobileInboxOpen,
+  } = useChatDockOverlays({
+    isMobile: true,
+    composerMenuTriggerRef: useRef(null),
+    setDeviceSetting: noop,
+    setShowNewChatModalState: noop,
+    hasConversationIntent: Boolean(activeChat),
+    transcriptChatLink: isTranscriptChatLinkEntry(),
+    onReaderIntent: noop,
+  });
+  const chat = !mobileInboxOpen && (importedSessionId ?? activeChat);
+  const reading = Boolean(chat);
+  useLayoutEffect(() => {
+    if (!reading) return;
+    return registerDialogHistory('station-mobile-reader:fixture', (reason) => {
+      if (reason !== 'back') return;
+      setImportedSessionId(null);
+      setMobileInboxOpen(true);
+      setActiveChat(null);
+    });
+  }, [reading, setActiveChat, setImportedSessionId, setMobileInboxOpen]);
+
+  if (!chat) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setActiveChat('Chat A');
+          setMobileInboxOpen(false);
+        }}
+      >
+        Open Chat A
+      </button>
+    );
+  }
+  return (
+    <section aria-label="Chat reader">
+      <h2>{chat}</h2>
+      {chat === 'Chat A' && (
+        <MarkdownLinkContext.Provider value={linkContext}>
+          <ChatMarkdownAnchor href="/?surface=chat&session=Chat+B">
+            Read Chat B
+          </ChatMarkdownAnchor>
+        </MarkdownLinkContext.Provider>
+      )}
+    </section>
+  );
+}
+
+describe('fragment navigation in the phone chat reader', () => {
+  async function openReader() {
+    await mount(<Reader />);
+    act(() => screen.getByRole('button', { name: 'Open Chat A' }).click());
+    expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+  }
+
+  async function followTranscriptLink() {
+    act(() => screen.getByRole('link', { name: 'Read Chat B' }).click());
+    expect(screen.queryByRole('heading', { name: 'Chat B' })).not.toBeNull();
+  }
+
+  async function addFragment() {
+    act(() => {
+      window.location.hash = 'anything';
+    });
+    await flushHistoryTraversals();
+  }
+
+  async function back() {
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+  }
+
+  test.each([true, false])(
+    'keeps the linked chat through a fragment and three Back presses (entry positions: %s)',
+    async (positions) => {
+      const reporting = positions ? reportHistoryPositions() : undefined;
+      try {
+        await openReader();
+        await followTranscriptLink();
+        const linkedUrl = window.location.href;
+        const linkedIndex = navigationStore.getHistoryIndex();
+
+        await addFragment();
+        expect(window.location.href).toBe(`${linkedUrl}#anything`);
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+        expect(isTranscriptChatLinkEntry()).toBe(true);
+        expect(navigationEntryIndex(window.history.state)).toBe(
+          linkedIndex + 1,
+        );
+        expect(navigationStore.getHistoryIndex()).toBe(linkedIndex + 1);
+
+        await back();
+        expect(window.location.href).toBe(linkedUrl);
+        expect(navigationStore.getHistoryIndex()).toBe(linkedIndex);
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+        await back();
+        expect(
+          screen.queryByRole('heading', { name: 'Chat A' }),
+        ).not.toBeNull();
+        await back();
+        expect(
+          screen.queryByRole('button', { name: 'Open Chat A' }),
+        ).not.toBeNull();
+      } finally {
+        reporting?.stop();
+      }
+    },
+  );
+
+  test('an ordinary reader keeps its fragment without adopting a navigation entry', async () => {
+    await openReader();
+    const index = navigationStore.getHistoryIndex();
+    await addFragment();
+    expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+    expect(window.location.hash).toBe('#anything');
+    expect(entryState(window.history.state)).toBeNull();
+    expect(navigationStore.getHistoryIndex()).toBe(index);
+
+    await back();
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
+    await back();
+    expect(
+      screen.queryByRole('button', { name: 'Open Chat A' }),
+    ).not.toBeNull();
+  });
+
+  test('a rejected linked fragment write leaves the navigation index at the linked chat', async () => {
+    await openReader();
+    await followTranscriptLink();
+    const index = navigationStore.getHistoryIndex();
+    const write = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementationOnce(() => {
+        throw new DOMException('History write rejected', 'SecurityError');
+      });
+    await addFragment();
+    expect(write).toHaveBeenCalled();
+    expect(navigationEntryIndex(write.mock.calls[0][0])).toBe(index + 1);
+    expect(window.location.hash).toBe('#anything');
+    expect(navigationStore.getHistoryIndex()).toBe(index);
   });
 });
