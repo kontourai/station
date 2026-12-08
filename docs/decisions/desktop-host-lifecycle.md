@@ -135,6 +135,10 @@ The host updates independently of the app:
 - the previous version is kept for rollback, using the #2675 machinery that
   [#3851](https://github.com/kontourai/station/issues/3851) now owns.
 
+#3851's design never restarts the server automatically unless the person
+chose **Update when idle**. Idle-point apply changes that default for a
+desktop-managed local Station. #6023 confirms the scope with the owner.
+
 When a new host needs a newer client protocol than the app speaks, the app
 updates first, and the panel says which component to update. The signed
 manifest carries only `launcherProtocol` today, so the host's client-API
@@ -211,16 +215,23 @@ Each slice is an issue under #2956. A user-facing capability ships behind a
 first-run screen runs before any Station exists, so a Station-wide preview
 cannot gate it. Its gate is a slice decision.
 
-- Credential provisioning security design (L9): blocks the background-mode
-  slices.
-- First-run connect flow and **Add Station → On this computer** (L1, L2).
-- OS supervisor integration behind `claimHostOwner` (L5), extending
+- [#6019](https://github.com/kontourai/station/issues/6019): credential
+  provisioning security design (L9). It blocks #6021's app connection and
+  #6022.
+- [#6020](https://github.com/kontourai/station/issues/6020): first-run
+  connect flow and **Add Station → On this computer** (L1, L2).
+- [#6021](https://github.com/kontourai/station/issues/6021): OS supervisor
+  integration behind `claimHostOwner` (L5), after
   [#2961](https://github.com/kontourai/station/issues/2961).
-- Lifecycle-mode setting, tray persistence and the switch (L3, L4, L6).
-- Idle-point host updates, rollback and app-first ordering (L7), with #3851
-  and [#2962](https://github.com/kontourai/station/issues/2962).
-- The Updates panel's two-row target state (L7).
-- Developer host selection and diagnostics (L8).
+- [#6022](https://github.com/kontourai/station/issues/6022): lifecycle-mode
+  setting, tray persistence and the switch (L3, L4, L6).
+- [#6023](https://github.com/kontourai/station/issues/6023): idle-point host
+  updates, rollback and app-first ordering (L7), with #3851 and
+  [#2962](https://github.com/kontourai/station/issues/2962).
+- [#6024](https://github.com/kontourai/station/issues/6024): the Updates
+  panel's two-row target state (L7).
+- [#6025](https://github.com/kontourai/station/issues/6025): developer host
+  selection and diagnostics (L8).
 
 ## Alternatives considered
 
