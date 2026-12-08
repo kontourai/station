@@ -31,7 +31,8 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,
 }));
-vi.mock('../contexts/ApiBaseContext', () => ({
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
   useApiBase: () => ({ apiBase: 'http://localhost:3242' }),
 }));
 vi.mock('../contexts/ToastContext', () => ({
@@ -300,6 +301,11 @@ describe('ACP (OpenCode) tool rows', () => {
     ];
     await renderTranscript();
 
+    // The settled turn's calls fold into one activity row; its sheet lists them.
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Ran 5 commands/i }),
+    );
+    await screen.findByRole('dialog');
     const terminal = glyphPath(TerminalGlyph);
     // #4266: the engine's description leads; the command follows it.
     await waitFor(() => expect(rowFor('List processes · echo')).toBeTruthy());

@@ -432,8 +432,8 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     // Only an engine that is added and turned on may have its program started
     // to be inspected. Any other is detected from files and paths alone, so
     // listing engines never runs one the person has not asked Station to use.
-    const mayStart =
-      enabled && this.dependencies.engineAdded?.(engineIdValue) !== false;
+    const added = this.dependencies.engineAdded?.(engineIdValue);
+    const mayStart = enabled && added !== false;
     const prerequisites = hostDiscoveryDisabled
       ? [
           {
@@ -582,6 +582,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         engineIdValue,
         prerequisites,
         readiness.ready,
+        added,
       ),
       modelExecution: adapter.metadata.modelExecution,
       runtimeCatalog,

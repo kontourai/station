@@ -1124,7 +1124,8 @@ describe('ACPConnectionSetupPanel', () => {
       id: 'stub',
       name: 'Stub Engine',
       command: 'stub-acp',
-      args: ['--acp'],
+      args: undefined,
+      argsConfigured: true as const,
       cwd: '/srv/stub',
     };
     const onUpdate = vi.fn().mockResolvedValue({
@@ -1153,7 +1154,9 @@ describe('ACPConnectionSetupPanel', () => {
     expect((screen.getByLabelText('ID') as HTMLInputElement).disabled).toBe(
       true,
     );
-    expect(screen.getByDisplayValue('--acp')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Arguments'), {
+      target: { value: '--acp' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
 
     await waitFor(() =>
@@ -1267,9 +1270,8 @@ describe('ACPConnectionSetupPanel', () => {
     });
   });
 
-  // Saved arguments are shown as one line; one containing a space is quoted
-  // so saving the form unchanged sends the same arguments back.
-  test('Edit setup quotes a saved argument that contains a space', () => {
+  test('Edit setup leaves arguments from older hosts out of the form and a rename', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(failedFirstAddResponse);
     render(
       <ACPConnectionSetupPanel
         connections={[]}
@@ -1278,15 +1280,81 @@ describe('ACPConnectionSetupPanel', () => {
           id: 'stub',
           name: 'Stub Engine',
           command: 'stub-acp',
-          args: ['--prompt', 'a b'],
+          args: ['--prompt', 'fixture-secret'],
         }}
         onAdd={vi.fn()}
-        onUpdate={vi.fn()}
+        onUpdate={onUpdate}
         onDone={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByText('Advanced'));
-    expect(screen.getByDisplayValue('--prompt "a b"')).toBeTruthy();
+    expect((screen.getByLabelText('Arguments') as HTMLInputElement).value).toBe(
+      '',
+    );
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Renamed engine' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate.mock.lastCall?.[1]).not.toHaveProperty('args');
+  });
+
+  test('a saved engine shows its arguments as set and can explicitly clear them', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(failedFirstAddResponse);
+    render(
+      <ACPConnectionSetupPanel
+        connections={[]}
+        editConnection={{
+          ...failedFirstAddResponse,
+          args: undefined,
+          argsConfigured: true,
+        }}
+        onAdd={vi.fn()}
+        onUpdate={onUpdate}
+        onDone={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+    expect(screen.getByLabelText('Arguments').getAttribute('placeholder')).toBe(
+      'Set',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear saved arguments' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
+    await waitFor(() =>
+      expect(onUpdate).toHaveBeenCalledWith(
+        failedFirstAddResponse.id,
+        expect.objectContaining({ args: null }),
+      ),
+    );
+  });
+
+  test('typing and erasing ACP arguments does not request clearing saved arguments', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(failedFirstAddResponse);
+    render(
+      <ACPConnectionSetupPanel
+        connections={[]}
+        editConnection={{ ...failedFirstAddResponse, argsConfigured: true }}
+        onAdd={vi.fn()}
+        onUpdate={onUpdate}
+        onDone={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText('Advanced'));
+    const input = screen.getByLabelText('Arguments');
+    fireEvent.change(input, { target: { value: '--temporary' } });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(
+      screen.getByRole('button', { name: 'Clear saved arguments' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
+    await waitFor(() =>
+      expect(onUpdate).toHaveBeenCalledWith(
+        failedFirstAddResponse.id,
+        expect.objectContaining({ args: '' }),
+      ),
+    );
   });
 
   // `node /tmp/x.mjs` typed into Command is a program and its argument; the

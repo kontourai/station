@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"New device preview follows the documented pattern: DEVICE_SETTINGS_REGISTRY entry, settings-catalog developer-tools row with conditional developer, and DeveloperFeatures FEATURES row under the Developer previews heading. No claim changes.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/views/settings/DeveloperFeatures.tsx","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

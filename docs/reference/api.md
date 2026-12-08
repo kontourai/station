@@ -3067,7 +3067,10 @@ GET /agents/:slug/conversations?limit=100
 runtime history and may supply `nextCursor`. The default personal read merges
 file-memory and runtime rows by ID, sorts by recency, and supplies one bounded
 page. To page personal runtime history, pass `source=runtime` on the first
-request and every continuation. This source omits file-only conversations.
+request and every continuation. Use `source=store` to page personal file-backed
+history, including conversations absent from the runtime index. Hosted reads
+refuse this source. A conversation may occur in both sources. Deduplicate by ID
+when combining them.
 Follow `nextCursor` with the same Agent and source. `hasMore` without a cursor
 means the listing is incomplete.
 
@@ -3566,6 +3569,27 @@ separate identities.
 `GET /api/connections` returns `{success: true, data: connections}` with connection
 secrets redacted. Current Agent App rows use `kind: "agent"`; `runtime` is retained
 as a write-schema compatibility spelling, not the current row kind.
+
+Engine connection responses return the saved environment variable names in
+`config.envConfigured`. `GET /config/app` and its update response use the same
+field under `agentConnections.<engine>.config`. A save may send those names
+back to retain their saved values. Entries supplied in `config.env` replace
+the corresponding values, including an empty string to mask an inherited
+variable. Omit a name from both fields to remove it. While a save retains any
+value via `envConfigured`, it may keep unchanged environment entries or remove
+entries. Adding or changing an entry, changing the engine type, or changing the
+proxy, configuration home, effective app-home selection, or a sign-in home
+selector in the environment requires supplying
+every environment value to keep. A configured name Station cannot recover
+refuses the save. Changes to the sign-in namespace require engine sign-in
+permission on both write routes. The settings files store the values.
+
+Saved ACP connection responses use `argsConfigured` and
+`interactiveArgsConfigured` when arguments are set. For updates, an omitted or
+empty `args` array keeps saved arguments. Send a nonempty array to replace them
+or set `argsClearRequested: true` to clear them. A change to the command or
+working directory requires replacement or explicit clearing when arguments are
+set.
 
 ### Guided ACP engine setup
 

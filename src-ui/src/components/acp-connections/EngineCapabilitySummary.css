@@ -27,7 +27,7 @@
   flex-direction: column;
   gap: 6px;
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 .engine-capability-summary__chips {

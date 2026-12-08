@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 .request-inspection-identity {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 .request-inspection-identity dd {
   margin: 0 0 var(--space-2, 8px);

@@ -657,6 +657,10 @@ while the engine was still running. `deadlineMissStreak` counts consecutive
 misses. `lastProbeDurationMs` measures the latest check before process cleanup
 and is absent until a check has run.
 
+`updateACPConnection(id, updates)` keeps saved launch arguments if `args` is
+absent or empty. A nonempty array replaces them, and
+`argsClearRequested: true` clears them.
+
 An ACP connection can report `stationApprovalRequests: true` when the host
 supports applying chat approval modes to the engine's ACP permission requests.
 This covers Antigravity and other ACP engines using the standard permission
@@ -1564,6 +1568,10 @@ Use this when you need provider readiness, editable provider config, or provider
 <a id="useruntimeconnectionsquery"></a>
 
 #### `useEngineConnectionsQuery()`
+
+The returned `config.envConfigured` lists saved environment variable names.
+Send the desired list on an update to keep those saved values and use `config.env`
+for replacements.
 
 Returns engine connection rows from `GET /api/connections/agents`, under
 `['connections', 'engines']`. The previously documented `useRuntimeConnectionsQuery` name is
@@ -5373,6 +5381,13 @@ knowledgeQueries.namespaces(projectSlug)             // GET /api/projects/:slug/
 ```
 
 ---
+
+## Agent conversation inventory
+
+`listAgentConversationPage(apiBase, agentSlug, options)` accepts `source: 'runtime'`
+for indexed history and `source: 'store'` for personal file-backed history.
+Pass the returned `nextCursor` with the same source and Agent. When combining
+both sources, deduplicate by conversation ID. See [List Agent Conversations](api.md#list-agent-conversations).
 
 ## Conversation history windows
 

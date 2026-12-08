@@ -541,6 +541,7 @@ export const agentUpdateSchema = agentCreateSchema
  */
 export const agentMaterializeEngineSchema = z.object({
   engineId: z.string().min(1).max(100),
+  explicitAdd: z.literal(true).optional(),
 });
 
 // Knowledge

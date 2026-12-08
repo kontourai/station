@@ -26,7 +26,7 @@ const unregistered = [
     id: 'stub',
     name: 'Stub Engine',
     command: 'stub-acp',
-    args: ['--acp'],
+    argsConfigured: true as const,
     icon: '🔌',
     enabled: true,
     status: 'unavailable',
@@ -40,7 +40,7 @@ const unregistered = [
     id: 'kiro',
     name: 'Kiro CLI',
     command: 'kiro-cli',
-    args: ['acp'],
+    argsConfigured: true as const,
     icon: '🔌',
     enabled: true,
     status: 'unavailable',
@@ -367,10 +367,10 @@ describe('a saved engine that never connected', () => {
     await vi.waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('stub'));
   });
 
-  test('Edit setup reopens the saved values and saves through the update', async () => {
+  test('Edit setup shows saved arguments as set and leaves them and environment settings out of a rename', async () => {
     mocks.update.mockResolvedValue({
       ...unregistered[0],
-      command: 'stub-acp-fixed',
+      name: 'Renamed Engine',
       status: 'available',
       lastError: undefined,
     });
@@ -382,18 +382,25 @@ describe('a saved engine that never connected', () => {
     expect((published.last?.subtitle as string) ?? '').toBe(
       "Change this engine's setup, then check it.",
     );
-    fireEvent.change(screen.getByLabelText('Command'), {
-      target: { value: 'stub-acp-fixed' },
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    const args = screen.getByLabelText<HTMLInputElement>('Arguments');
+    expect(args.value).toBe('');
+    expect(args.placeholder).toBe('Set');
+    expect(
+      screen.getByRole('button', { name: 'Clear saved arguments' }),
+    ).toBeTruthy();
+    fireEvent.change(args, { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Renamed Engine' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
 
     await vi.waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith({
+      expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
         id: 'stub',
         updates: {
-          name: 'Stub Engine',
-          command: 'stub-acp-fixed',
-          args: ['--acp'],
+          name: 'Renamed Engine',
+          command: 'stub-acp',
           icon: '🔌',
           // Sent even when empty, so an edit can clear the folder.
           cwd: '',
@@ -449,6 +456,10 @@ describe('a saved engine that never connected', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit setup' }));
     fireEvent.change(screen.getByLabelText('Command'), {
       target: { value: 'stub-acp-fixed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.change(screen.getByLabelText('Arguments'), {
+      target: { value: '--acp' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check engine' }));
     await vi.waitFor(() =>

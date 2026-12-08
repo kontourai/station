@@ -7,7 +7,7 @@
 
 .share-target-picker__subtitle {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: var(--st-body);
   color: var(--text-muted);
 }
 
@@ -36,7 +36,7 @@
   border-radius: 8px;
   background: var(--bg-input);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--st-prose);
 }
 
 .share-target-picker__search:focus {
@@ -52,7 +52,7 @@
      under 1.4.3. --error-bg / --error-text are the real tinted-error pair. */
   background: var(--error-bg);
   color: var(--error-text);
-  font-size: 13px;
+  font-size: var(--st-body);
 }
 
 .share-target-picker__list {
@@ -99,14 +99,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
-  font-size: 14px;
+  font-size: var(--st-prose);
   font-weight: 500;
 }
 
 .share-target-picker__item-meta {
   display: flex;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   color: var(--text-muted);
 }
 

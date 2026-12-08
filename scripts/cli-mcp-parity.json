@@ -42,7 +42,8 @@
     },
     "acp connections": {
       "missing": 4286,
-      "want": "List|create|update|delete|reconnect_acp_connection"
+      "want": "List|create|update|delete|reconnect_acp_connection",
+      "note": "Connection responses report saved launch argument presence via argsConfigured and interactiveArgsConfigured."
     },
     "acp setup": { "tools": ["list_engine_setup"] },
     "acp status": {
@@ -254,7 +255,8 @@
       "reason": "Cloud deployment packaging/keys on this machine."
     },
     "config get": {
-      "tools": ["get_config"]
+      "tools": ["get_config"],
+      "note": "Both return saved engine environment variable names in config.envConfigured."
     },
     "config set": {
       "tools": ["update_config"]
@@ -273,7 +275,7 @@
     },
     "connections list": {
       "tools": ["list_providers"],
-      "note": "Route differs (/api/connections vs /api/providers)."
+      "note": "Route differs (/api/connections vs /api/providers). CLI engine rows use config.envConfigured for saved environment variable names."
     },
     "connections models": {
       "tools": ["list_models"],

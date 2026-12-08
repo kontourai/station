@@ -84,13 +84,13 @@
 .task-workspace__experience-heading h3 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1rem;
+  font-size: var(--st-heading);
 }
 
 .task-workspace__experience-heading p {
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .task-workspace__experience-name {
-  font-size: 0.86rem;
+  font-size: var(--st-prose);
   font-weight: 650;
 }
 
@@ -167,7 +167,7 @@
   border-radius: 4px 8px 8px 4px;
   background: color-mix(in srgb, var(--accent-primary) 7%, var(--bg-secondary));
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -184,7 +184,7 @@
   margin: 0 0 0.4rem !important;
   color: var(--accent-primary) !important;
   font-family: var(--font-mono);
-  font-size: 0.68rem !important;
+  font-size: var(--st-label) !important;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -205,7 +205,7 @@
 .task-workspace__experience-boundary-note {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -237,13 +237,13 @@
 .task-workspace__section-title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: var(--st-heading);
 }
 
 .task-workspace__section-heading p {
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -276,7 +276,7 @@
   margin: 0.25rem 0 0;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -316,7 +316,7 @@
   margin-top: 0.35rem;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 
@@ -346,7 +346,7 @@
   margin-bottom: 0.15rem;
   padding: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
 }
 
 .task-workspace__answer-reference {
@@ -424,7 +424,7 @@
 .task-workspace__answer-support-boundary {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -435,7 +435,7 @@
   border-radius: 8px;
   background: var(--bg-primary);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -460,7 +460,7 @@
 .task-workspace__surface-answer-bucket h5 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: var(--st-body);
 }
 
 .task-workspace__answer-support-heading p,
@@ -469,7 +469,7 @@
 .task-workspace__answer-support-dialog-copy {
   margin: 0.25rem 0 0;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -522,7 +522,7 @@
   margin: 0.2rem 0 0;
   overflow-wrap: anywhere;
   color: var(--text-primary);
-  font-size: 0.76rem;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 
@@ -601,7 +601,7 @@
 .task-workspace__surface-answer-details summary {
   cursor: pointer;
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   font-weight: 650;
 }
 
@@ -615,7 +615,7 @@
 .task-workspace__answer-support-dialog-error {
   margin: 0 0 0.75rem;
   color: var(--error-text);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -818,7 +818,7 @@
   overflow-wrap: anywhere;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -826,7 +826,7 @@
   display: grid;
   gap: 0.35rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
 }
 
 .task-outputs__confirmation input {

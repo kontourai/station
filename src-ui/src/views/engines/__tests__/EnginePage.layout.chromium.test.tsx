@@ -49,11 +49,15 @@ const MARKUP = `
           </div>
         </div>
       </section>
+      <section class="page-section" id="account"><h2>Account</h2></section>
+      <section class="page-section" id="activity"><h2>Activity</h2></section>
       <section class="page-section" id="signin">
         <div class="page-section__header"><div class="page-section__heading"><p class="page-section__title">Sign-in</p></div></div>
         <div class="page-section__body"><div class="engine-sign-in engine-sign-in--section" id="signin-body"><small>Engine refused a chat because it needs a sign-in.</small></div></div>
       </section>
       <div class="engine-install-output page-disclosure" id="installer"><button type="button" class="disclosure-toggle" aria-expanded="false" id="installer-toggle"><span class="disclosure-toggle__label">What the installer printed</span></button></div>
+      <section class="page-section" id="models"><h2>Models</h2></section>
+      <section class="page-section" id="tools"><h2>Station tools</h2></section>
       <section class="page-section" id="about">
         <div class="page-section__body"><div class="engine-about"><p class="page-section__title engine-about__title"><button type="button" class="disclosure-toggle" aria-expanded="false" id="about-toggle"><span class="disclosure-toggle__label">About Cursor · 4 of 6 features · 2 safety notes</span></button></p></div></div>
       </section>
@@ -64,6 +68,7 @@ const MARKUP = `
       <section class="page-section" id="details">
         <div class="page-section__body"><p class="page-section__title">Details</p><dl class="page-facts"><dt>Sign-in</dt><dd>Claude Code's own, on Test Host</dd><dt>Models</dt><dd>3 · live</dd></dl></div>
       </section>
+      <section class="page-section" id="accounts-run-out"><h2>When an account runs out</h2></section>
     </aside>
   </div>
 </div>`;
@@ -123,11 +128,19 @@ async function measure(width: number, height: number) {
         // The vertical gaps between the cards of a failing engine: callout,
         // Sign-in, the install steps, About and Advanced, in reading order.
         cardGaps: [
-          box('#signin').top - box('#runs').bottom,
+          box('#account').top - box('#runs').bottom,
+          box('#activity').top - box('#account').bottom,
+          box('#signin').top - box('#activity').bottom,
           box('#installer').top - box('#signin').bottom,
-          box('#about').top - box('#installer').bottom,
+          box('#models').top - box('#installer').bottom,
+          box('#tools').top - box('#models').bottom,
+          box('#about').top - box('#tools').bottom,
           box('#advanced').top - box('#about').bottom,
         ],
+        asideGap: parseFloat(
+          getComputedStyle(document.querySelector('#aside') as Element).rowGap,
+        ),
+        asideCardGap: box('#accounts-run-out').top - box('#details').bottom,
         signInCard: (() => {
           const style = getComputedStyle(
             document.querySelector('#signin-body') as Element,
@@ -177,6 +190,9 @@ describe.skipIf(!chromiumAvailable)(
       expect(desktop.columnGap).toBeGreaterThan(0);
       for (const gap of desktop.cardGaps)
         expect(Math.abs(gap - desktop.columnGap)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(desktop.asideCardGap - desktop.asideGap),
+      ).toBeLessThanOrEqual(1);
       expect(desktop.signInCard).toEqual({ margin: 0, border: 0, padding: 0 });
     });
 

@@ -313,11 +313,10 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
           })),
         }}
         renderCall={(part) => <div>{part.toolCallId}</div>}
-        pending={<p>Pending standalone calls</p>}
       />,
     );
     expect(markup).toContain('tool-call-batch__summary');
-    expect(markup).not.toContain('Pending standalone calls');
+    expect(markup).not.toContain('data-condensed-run');
   });
 
   test('Resync refreshes both the failed transcript and the failed execution record', async () => {
