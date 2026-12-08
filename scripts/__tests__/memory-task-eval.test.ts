@@ -69,7 +69,7 @@ test('scores two workspace tasks across isolated memory, no-memory and repo-note
       const workspace = makeTempDir(`memory-eval-${condition}-`);
       await cp(join(fixture, 'repo'), workspace, { recursive: true });
       if (condition === 'agents-md')
-        await cp(join(fixture, 'AGENTS.md'), join(workspace, 'AGENTS.md'));
+        await cp(join(fixture, 'agents-notes.md'), join(workspace, 'AGENTS.md'));
       return { workspace, cleanup: async () => {} };
     },
     async turn({ workspace, prompt, context }) {
