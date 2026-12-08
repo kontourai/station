@@ -399,22 +399,44 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     expect(h.evaluate).toHaveBeenCalledTimes(1);
   });
 
-  test('a merge seen while a preview was off settles nothing when the preview is on again, also after its record was dropped and made again', async () => {
+  // Review 5, finding 7, as decided: the preview's value at the evaluation
+  // decides. A merge is acted on only in the poll that first stores it.
+  test('a merge stored in a poll that ends with the preview off is never acted on later: not when the preview is turned on, not on a re-read, not when another chat settles, not after its record was dropped and made again', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
+    await h.linkAndRead('other', 'b');
     await h.settlePreview(false);
     h.forgetPreviewReads();
     h.world.forge.set('a', 'MERGED');
     await h.tick();
-    // The merge was passed on, the preview file read once, and it was
-    // discarded.
+    // Poll N: the merge was passed on, the preview file read once, and the
+    // list dropped.
     expect(h.evaluate).toHaveBeenCalledTimes(1);
     expect(h.previewFileReads()).toBe(1);
     expect(h.file()).toBeUndefined();
 
     await h.settlePreview(true);
     h.forgetPreviewReads();
+    // Poll N+1 and a later re-read of the same pull request: no transition
+    // is appended, so nothing is passed on and no preview file is read.
+    const before = h.reads.length;
     await h.tick();
+    await h.tick();
+    expect(h.reads.slice(before).filter((ref) => ref === 'a')).toHaveLength(2);
+    expect(h.evaluate).toHaveBeenCalledTimes(1);
+    expect(h.previewFileReads()).toBe(0);
+    expect(h.settled()).toEqual({});
+
+    // Another chat's pull request merges: only that chat is passed on and
+    // settled. Nothing was kept from the dropped list.
+    h.world.forge.set('b', 'MERGED');
+    await h.tick();
+    expect(h.evaluate).toHaveBeenLastCalledWith([
+      { prKey: key('b'), conversationIds: ['other'] },
+    ]);
+    expect(Object.keys(h.settled())).toEqual(['other']);
+
+    // Its record dropped and made again, the first is still not acted on.
     await h.tick(15 * DAY);
     h.feedback.writeClaim({
       prKey: key('a'),
@@ -426,9 +448,29 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     });
     await h.tick();
     await h.tick();
-    expect(h.settled()).toEqual({});
+    expect(Object.keys(h.settled())).toEqual(['other']);
+    expect(h.evaluate).toHaveBeenCalledTimes(2);
+  });
+
+  test('a merge stored with the preview off, the preview turned on before that poll’s evaluation: the chat is settled, with exactly one read of the preview file', async () => {
+    const h = await setup();
+    await h.linkAndRead('chat', 'a');
+    await h.settlePreview(false);
+    h.world.forge.set('a', 'MERGED');
+    // Delivery is held; meanwhile the preview is switched on in Settings.
+    h.duringNextDelivery(async () => {
+      expect(h.feedback.observation(key('a'))?.observation.state).toBe(
+        'MERGED',
+      );
+      await h.settlePreview(true);
+      h.forgetPreviewReads();
+    });
+    await h.tick();
+    // There is one read, after the deliveries, and it decides.
+    expect(h.previewFileReads()).toBe(1);
     expect(h.evaluate).toHaveBeenCalledTimes(1);
-    expect(h.previewFileReads()).toBe(0);
+    expect(h.settled()).toEqual({ chat: new Date(h.world.now).toISOString() });
+    expect(h.automatic()).toEqual(h.settled());
   });
 
   test('a pull request already recorded merged, then linked to an open chat, settles nothing on that read or any later one', async () => {
@@ -681,17 +723,24 @@ describe('with a preview off the poller is the one without this feature', () => 
     expect(on.reads).toEqual(without.reads);
   });
 
-  test('a preview turned off after the merge was stored and before it is evaluated: nothing is written, then or later', async () => {
+  test('a merge stored with the preview on, the preview turned off before that poll’s evaluation: nothing is settled and nothing is kept', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
     h.world.forge.set('a', 'MERGED');
-    h.duringNextDelivery(() => h.settlePreview(false));
+    h.duringNextDelivery(async () => {
+      await h.settlePreview(false);
+      h.forgetPreviewReads();
+    });
     await h.tick();
     expect(h.evaluate).toHaveBeenCalledTimes(1);
+    expect(h.previewFileReads()).toBe(1);
     expect(h.file()).toBeUndefined();
-    // Turned on again, that merge is not seen a second time.
+    // Turned on again, that merge is not seen a second time: a re-read
+    // appends no transition, and nothing was kept from the dropped list.
     await h.settlePreview(true);
     await h.tick();
+    await h.tick();
+    expect(h.evaluate).toHaveBeenCalledTimes(1);
     expect(h.settled()).toEqual({});
   });
 });

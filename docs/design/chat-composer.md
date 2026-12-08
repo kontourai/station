@@ -1907,8 +1907,18 @@ The preview is the opt-in: there is no setting.
   reopens stays open, and settles again only if another linked pull request
   merges later. None of these settles a chat later: a pull request already
   recorded merged before it was linked; one whose record the poller dropped
-  (fourteen days after it closed) and made again; a merge passed on while a
-  preview was off.
+  (fourteen days after it closed) and made again; a merge stored in a poll
+  that ended with a preview off.
+- **The preview's value at the evaluation decides.** The poller notes a
+  merge whatever the previews say. A merge is acted on only in the poll that
+  first stores it as merged: at the end of that poll, after its feedback is
+  delivered, the two previews are read once, and that read decides. With a
+  preview off at that moment the poll's list is dropped and nothing is kept:
+  the merge is never acted on later, also not after the preview is turned
+  on. So a preview turned on in the seconds between a merge being stored and
+  that poll's evaluation counts as on, and one turned off in those seconds
+  counts as off. That is the intended behaviour, not a race: there is one
+  read and it decides.
 - **One chat per pull request: the one that holds its claim.** A pull
   request's feedback goes to one chat, the chat that claimed it. With the
   pull request the poller reports the chat that holds the claim at the moment
@@ -1962,11 +1972,9 @@ What is not covered, on purpose:
 - A Station that stops, or a poll that fails, between the poller's write and
   the decision loses that settle: the chat stays open, and nothing recovers
   it.
-- A merge the poller did not see happen, one passed on while a preview was
-  off, and one stored for a chat that was busy when evaluated: none settles
-  the chat later.
-- The previews are read when the merges are passed on, a moment after they
-  were stored. A preview switched on in between counts as on.
+- A merge the poller did not see happen, one stored in a poll that ended
+  with a preview off, and one stored for a chat that was busy when
+  evaluated: none settles the chat later.
 - A device is not told when a chat is settled this way. It shows at its next
   read, as a settle made on another device does.
 - Pull requests the poller does not read; a chat that does not hold the pull

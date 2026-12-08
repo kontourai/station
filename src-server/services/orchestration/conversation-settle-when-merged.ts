@@ -11,8 +11,15 @@
  *   (`PullRequestFeedbackPoller`, `MergedPullRequestReport`). A pull request
  *   first read when it was already merged is not one. So a chat a person
  *   reopens stays open, and neither a pull request recorded merged before it
- *   was linked, nor one whose record was dropped and made again, nor a merge
- *   seen while a preview was off, settles a chat later.
+ *   was linked, nor one whose record was dropped and made again, settles a
+ *   chat later.
+ * - The preview's value at the evaluation decides. The poller notes a merge
+ *   whatever the previews say. `evaluate` runs once, at the end of the poll
+ *   that first stored the merge, after its deliveries, and reads the two
+ *   previews once. With one off the list is dropped and nothing is kept, so
+ *   that merge is never acted on later, also not after the preview is
+ *   turned on. A preview switched between the stored merge and this read
+ *   counts as what it is at this read.
  * - The poller names the chat: the one that held the pull request's claim at
  *   the moment it stored the change, read then and not when the forge read
  *   began. Only that chat is looked at here. A chat linked to the pull

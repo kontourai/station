@@ -73,10 +73,14 @@ then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
 - Only a merge Station saw happen. Station must have checked the pull request
   at least once before it merged. A pull request that was already merged the
   first time Station checked it does not settle a chat.
-- Only a merge Station sees while the previews are on, and only a chat that
-  is quiet right after: no turn running or queued, nothing waiting for you,
-  no delegated work outstanding, and a last turn that did not fail. A merge
-  seen at another time does not settle the chat later.
+- Station acts on a merge once, in the check that first sees it. At the end
+  of that check, after any feedback is delivered, it looks at the previews
+  once. If one is off at that moment the merge is never acted on later, also
+  not after you turn the preview on. A preview you switch in those few
+  seconds counts as whatever it is when Station looks.
+- Only a chat that is quiet at that moment: no turn running or queued,
+  nothing waiting for you, no delegated work outstanding, and a last turn
+  that did not fail. A chat that was busy then is not settled later.
 - Only the operator's own chats. A chat someone else started is left alone.
 - A chat you reopen stays open. It is settled again only if another of its
   pull requests merges later.
