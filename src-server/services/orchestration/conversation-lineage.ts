@@ -2362,12 +2362,18 @@ export class ConversationLineage {
   }
 
   /** Pure fold; this intentionally does not initialize or rehydrate anything. */
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
     return (
-      this.deps.eventStore?.readConversationForkProvenance(conversationId) ?? {
+      this.deps.eventStore?.readConversationForkProvenance(
+        conversationId,
+        options,
+      ) ?? {
         forkedTo: [],
       }
     );
