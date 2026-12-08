@@ -119,8 +119,6 @@ const ProjectPage = lazy(() =>
     default: module.ProjectPage,
   })),
 );
-const ChatsRoute = lazy(() => import('./ChatsRoute'));
-
 const WorkspaceProjectRoute = lazy(() =>
   import('./WorkspaceProjectRoute').then((module) => ({
     default: module.WorkspaceProjectRoute,
@@ -472,10 +470,11 @@ function AppViewContentBody({
       />
     );
   }
-  if (currentView.type === 'chats') {
-    return <ChatsRoute chatId={currentView.chatId ?? null} />;
-  }
-  if (currentView.type === 'layout' || currentView.type === 'workspace-pane') {
+  if (
+    currentView.type === 'chats' ||
+    currentView.type === 'layout' ||
+    currentView.type === 'workspace-pane'
+  ) {
     return <WorkspaceProjectRoute route={currentView} />;
   }
   if (currentView.type === 'project') {
