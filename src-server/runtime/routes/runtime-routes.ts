@@ -13,6 +13,7 @@ import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-toke
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
+import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
   READ_MARKER_MARK_PATH,
   READ_MARKER_SUMMARY_PATH,
@@ -225,6 +226,10 @@ import { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import type { MediaToolsAcquisition } from '../../services/media-tools/media-tools-acquisition.js';
 import { LocalMobileDeviceHost } from '../../services/mobile-device/mobile-device-host.js';
 import { sessionOwnerStampFor } from '../../services/orchestration/session-owner-attribution.js';
+import {
+  SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
+  SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
+} from '../../services/orchestration/session-project-identity.js';
 import { createProjectChatDefaultsService } from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import type {
@@ -593,6 +598,11 @@ import {
   createEventStreamProducer,
 } from '../../routes/orchestration/events.js';
 import { createLiveActivityRoutes } from '../../routes/orchestration/live-activity.js';
+import {
+  createMilestoneFeedPersonRoutes,
+  servesMilestoneFeed,
+} from '../../routes/orchestration/milestone-feed.js';
+import { createOperatorStanding } from '../../routes/orchestration/milestone-feed-authority.js';
 import { createOperatingStateRoutes } from '../../routes/orchestration/operating-state.js';
 import {
   createOrchestrationRoutes,
@@ -895,12 +905,17 @@ import {
   conversationAcknowledgementKey,
   FileConversationAcknowledgementStore,
   ownerDevicePredicate,
+  PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import {
   createSenderReopen,
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
+import {
+  createSettleWhenMerged,
+  settleWhenMergedPreviewsOn,
+} from '../../services/orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
   type CoordinatorWakeDelivery,
@@ -1258,6 +1273,7 @@ import {
 import { composeProjectLibraryDeps } from './runtime-project-library.js';
 import {
   composePullRequestFeedbackRuntime,
+  createFeedbackSessionReaders,
   pullRequestFeedbackTaskBranchPorts,
 } from './runtime-pull-request-feedback.js';
 import {
@@ -8886,6 +8902,52 @@ export function configureRuntimeRoutes(
         preview: sessionPersonReadsPreview,
       }),
     );
+    // #5868: the milestone feed, an ordinary read for the Station's operator.
+    // It holds nothing between requests, and a hosted Station neither binds
+    // the preview nor mounts the route (`servesMilestoneFeed`).
+    if (
+      servesMilestoneFeed({
+        hostedTenantRegistry,
+        hostedTenantExecutionRequired: isHostedTenantExecutionRequired(),
+      })
+    )
+      context.app.route(
+        '/api/orchestration/milestones',
+        createMilestoneFeedPersonRoutes({
+          preview: context.featurePreviews.bind({
+            id: 'milestone-feed',
+            label: 'Milestone feed',
+            description:
+              'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only, from the events still in Station’s live record. Chats attached from outside Station are not in it yet, and a turn that ends again after more than 200 of its own events shows twice. Read-only.',
+          }),
+          operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          resolvePrincipal: resolveOrchestrationRequestPrincipal,
+          operatorStanding: createOperatorStanding(
+            context.environmentSecurityService,
+          ),
+          // A plain lookup of the Project's own record by slug.
+          projectIdForSlug,
+          reads: {
+            eventStore: context.orchestrationEventStore,
+            sessionOwnerId: (sessionId) =>
+              context.orchestrationService.sessionRecordedOwnerId(sessionId),
+            // The Project the Session's own start record names.
+            projectIdOf: (sessionId) => {
+              const start =
+                context.orchestrationService.firstStartedMetadataOfThread(
+                  sessionId,
+                );
+              const id = start?.[SESSION_LOCAL_PROJECT_ID_METADATA_KEY];
+              return start?.[SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY] !==
+                true &&
+                typeof id === 'string' &&
+                id
+                ? id
+                : undefined;
+            },
+          },
+        }),
+      );
     if (sessionTurnWaiter) {
       const personScope = personSessionScope({
         stationControlDispatchScope,
@@ -11804,6 +11866,105 @@ export function configureRuntimeRoutes(
         error: error instanceof Error ? error.message : String(error),
       }),
   });
+  // #5105: a chat of the Station operator's is settled at the moment the
+  // pull request poller first records one of its linked pull requests as
+  // merged, if every one of them is then recorded merged
+  // (`conversation-settle-when-merged.ts`). The preview is the opt-in:
+  // there is no setting. It makes no read of its own and owns no timer.
+  // Not registered on a hosted Station, where it would do nothing.
+  if (hostedTenantRegistry === undefined)
+    context.featurePreviews.bind({
+      id: 'settle-when-done',
+      label: 'Settle when merged',
+      description:
+        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only. Needs Open and Settled inbox.',
+    });
+  /**
+   * Both previews on, on a self-hosted Station: one read of the preview
+   * file for both answers, made at every use. Throws when it cannot be read.
+   */
+  const settleWhenMergedEnabled = () =>
+    hostedTenantRegistry === undefined &&
+    settleWhenMergedPreviewsOn(context.featurePreviews);
+  const settleSessionReaders = context.orchestrationEventStore
+    ? createFeedbackSessionReaders({
+        eventStore: context.orchestrationEventStore,
+        orchestration: context.orchestrationService,
+        inbox: threadInbox ?? { mustQueue: () => false },
+      })
+    : undefined;
+  /** A chat's id and every Session of it. */
+  const settleLineage = (conversationId: string) => [
+    ...new Set([
+      conversationId,
+      ...(
+        context.orchestrationEventStore?.conversationSessions(conversationId) ??
+        []
+      ).map((linked) => linked.sessionId),
+    ]),
+  ];
+  /** The chat's linked pull requests now, by the poller's key. */
+  const settleLinks = (conversationId: string) => {
+    // A list that cannot be read is not an empty one.
+    if (!pullRequestFeedback)
+      throw new Error('Linked pull requests could not be read');
+    return [
+      ...new Set(
+        pullRequestFeedback
+          .linkedPullRequests(conversationId)
+          .map(pullRequestFeedbackKey),
+      ),
+    ];
+  };
+  const settleWhenMerged = createSettleWhenMerged({
+    enabled: settleWhenMergedEnabled,
+    person: PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+    store: conversationWorkStateStore,
+    // The poller names a chat by the id its claim carries, which may be a
+    // Session's: the settled record is kept under the conversation's.
+    conversationOf: (id) => conversationIdForResolution(id) ?? id,
+    links: settleLinks,
+    recordedMerged: (prKey) =>
+      pullRequestFeedback?.recordedMerged(prKey) === true,
+    // Recorded ownership, not who may read it: every Session of the chat
+    // that names an owner names the operator, and at least one does. A chat
+    // another member started is never settled here, though the operator
+    // can read it.
+    ownedByOperator: (conversationId) => {
+      const owners = settleLineage(conversationId)
+        .map((id) => context.orchestrationService.sessionRecordedOwnerId(id))
+        .filter((owner): owner is string => owner !== undefined);
+      return (
+        owners.length > 0 &&
+        owners.every((owner) => owner === LOCAL_OPERATOR_PRINCIPAL_ID)
+      );
+    },
+    busy: (conversationId) => {
+      const events = context.orchestrationEventStore;
+      // State that cannot be read is not "nothing going on".
+      if (!events || !settleSessionReaders) return true;
+      const lineage = settleLineage(conversationId);
+      return (
+        // A turn running, or a message queued for the chat.
+        lineage.some((id) => context.orchestrationService.hasActiveTurn(id)) ||
+        threadInbox?.mustQueue(conversationId) === true ||
+        // An approval or a question still open.
+        lineage.some((id) => events.listUnresolvedRequestEvents(id).length) ||
+        // Delegated children and other work the chat still owns.
+        lineage.some(
+          (id) =>
+            context.orchestrationService.readFinishedAlertHold(id).length > 0,
+        ) ||
+        // The Session's own state: running, waiting on the person, or
+        // stopped on a turn that failed.
+        ['busy', 'awaiting'].includes(
+          settleSessionReaders.session(conversationId).state,
+        ) ||
+        settleSessionReaders.lastTurnFailed(conversationId)
+      );
+    },
+    logger: context.logger,
+  });
   context.app.route(
     '/api/conversation-pull-requests',
     createConversationPullRequestLinkRoutes(
@@ -11903,6 +12064,10 @@ export function configureRuntimeRoutes(
     featurePreviews: context.featurePreviews,
     eventStore: context.orchestrationEventStore,
     inbox: threadInbox,
+    // #5105: the poller calls this after a poll's deliveries, and only
+    // when that poll saw a pull request merge. The previews are read then,
+    // once, inside `evaluate`; never during a read.
+    onMerged: (reports) => settleWhenMerged.evaluate(reports),
     orchestration: context.orchestrationService,
     eventBus: context.eventBus,
     logger: context.logger,
@@ -13665,6 +13830,14 @@ export function configureRuntimeRoutes(
   );
   if (nativeForkStoredReadMount?.kind === 'unavailable')
     context.logger.warn('Native fork stored-read mount unavailable');
+  // #5865: a fork that asks to be a side chat selects this at the fork route.
+  // An ordinary fork never reads it.
+  const sideChatsPreview = context.featurePreviews.bind({
+    id: 'side-chats',
+    label: 'Side chats',
+    description:
+      'Open a side chat from a chat. It is an empty fork that opens in place of the first, listed under it, and re-reads that chat on its first message.',
+  });
   context.app.route(
     '/agents',
     createConversationRoutes(
@@ -13723,6 +13896,7 @@ export function configureRuntimeRoutes(
         context.environmentSecurityService.identifyDevice(credential),
       ),
       isCurrentConversationPerson,
+      sideChatsPreview,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -13824,6 +13998,15 @@ export function configureRuntimeRoutes(
       canReadSession: (id, authority) =>
         context.orchestrationService.canUserReadSession(id, authority),
       current: isRequestPrincipalCurrent,
+      // #5105: which chats the Station settled because their work merged.
+      // A preview file that cannot be read names none.
+      autoSettled: () => {
+        try {
+          return settleWhenMergedEnabled();
+        } catch {
+          return false;
+        }
+      },
     }),
   );
   // #3075: one server-kept read marker per (person, conversation) for agent
@@ -14004,6 +14187,7 @@ export function configureRuntimeRoutes(
           }),
         );
       },
+      sideChatsPreview,
     ),
   );
   // `rename_session`'s own leaf (never the person's `PATCH`, which stamps

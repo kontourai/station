@@ -149,6 +149,23 @@ test.describe('Keyboard shortcuts cheatsheet', () => {
     await expect(search).toHaveValue('theme');
   });
 
+  test('Escape closes the dock menu and keeps the project route on the next press', async ({
+    page,
+  }) => {
+    await page.goto('/projects/example?dock=open');
+    const dock = page.locator('#chat-dock');
+    const more = dock.getByRole('button', { name: /^More dock actions/ });
+    await more.click();
+    const menu = page.getByRole('menu', { name: 'More dock actions' });
+    await expect(menu).toBeVisible();
+    const url = page.url();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(url);
+  });
+
   test('Escape follows Station hierarchy instead of browser history', async ({
     page,
   }) => {

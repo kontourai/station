@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
@@ -56,6 +57,7 @@ import {
   type MessageResendSource,
 } from './fork-turn-source';
 import { HostImagesContext, settledHostImages } from './HostImagesContext';
+import { MessageActionBar } from './MessageActionBar';
 import { MessageDetails } from './MessageDetails';
 import { MessageAttribution } from './message-bubble/MessageAttribution';
 import { MessageContent } from './message-bubble/MessageContent';
@@ -300,6 +302,7 @@ function MessageBubbleComponent({
     msg.turnEnded && !rowIsLiveTurn ? rowKey : undefined,
   );
   const { developerToolsEnabled } = useDeviceSettings();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
   const hostTaskActions =
@@ -695,7 +698,8 @@ function MessageBubbleComponent({
           projectId: activeSession.projectSlug,
         }
       : undefined;
-  const menuTaskTarget = isMobile ? undefined : userTaskTarget;
+  const menuTaskTarget =
+    isMobile && !chatWorkspace ? undefined : userTaskTarget;
   // Gated on exactly what the menu can list (TurnActionsMenu's
   // UserMessageActionsMenu): a fork needs its handler, so a fork source alone
   // would draw a ⋯ that opens an empty menu.
@@ -732,7 +736,7 @@ function MessageBubbleComponent({
           handleRef: userMenuHandle,
           // The phone already opens a sheet for the row: its actions are
           // listed there, not behind a second ⋯ inside it.
-          inline: isMobile,
+          inline: isMobile && !chatWorkspace,
         }}
         pending={null}
         // In the phone sheet a failed load must not leave an empty sheet
@@ -929,8 +933,8 @@ function MessageBubbleComponent({
         answerSessionId &&
         msg.answerEligible === true &&
         (!isLastMessage || !activeSession.isThinking)) ||
-        (turnForkSource && onForkFromTurn) ||
-        regenerate ||
+        (!chatWorkspace &&
+          ((turnForkSource && onForkFromTurn) || regenerate)) ||
         msg.provenance !== undefined ||
         reasoningContent !== undefined) && (
         <LazyBoundary
@@ -949,11 +953,12 @@ function MessageBubbleComponent({
                     projectId: activeSession.projectSlug,
                   }
                 : undefined,
-            forkSource: isMobile ? undefined : turnForkSource,
-            onForkFromTurn: isMobile ? undefined : onForkFromTurn,
+            forkSource: isMobile || chatWorkspace ? undefined : turnForkSource,
+            onForkFromTurn:
+              isMobile || chatWorkspace ? undefined : onForkFromTurn,
             // Unlike the fork, the phone keeps Regenerate in this menu: its
             // inline row holds only Copy and Branch.
-            onRegenerate: regenerate,
+            onRegenerate: chatWorkspace ? undefined : regenerate,
             provenance:
               msg.provenance !== undefined
                 ? {
@@ -980,7 +985,7 @@ function MessageBubbleComponent({
                 : undefined,
             handleRef: answerMenuHandle,
             // The phone sheet lists the rows itself (#4404 A40).
-            inline: isMobile,
+            inline: isMobile && !chatWorkspace,
           }}
           pending={null}
           unavailable={() => null}
@@ -1098,7 +1103,7 @@ function MessageBubbleComponent({
             meta affordance — icon-weight, muted, so the answer above stays
             the loudest thing in the column; provenance and reasoning open
             from the overflow as dialogs (#2211). */}
-      {hasTurnFooter && !isMobile && !endedEmpty && (
+      {hasTurnFooter && !isMobile && !endedEmpty && !chatWorkspace && (
         <div className="turn-footer">{turnFooterBar}</div>
       )}
     </>
@@ -1299,7 +1304,7 @@ function MessageBubbleComponent({
         {sender && !isMobile && (
           <IncomingAgentHeader sender={sender} origin={msg.stationOrigin} />
         )}
-        {!isMobile && metadataControls}
+        {!isMobile && !chatWorkspace && metadataControls}
         {!isMobile && metadataIdentity}
         {rewound ? (
           <div className="message__rewound-badge">
@@ -1341,7 +1346,9 @@ function MessageBubbleComponent({
                   </span>
                 ) : null}
               </p>
-              {hasTurnFooter && !isMobile ? turnFooterBar : null}
+              {hasTurnFooter && !isMobile && !chatWorkspace
+                ? turnFooterBar
+                : null}
             </div>
           ) : null}
           {msg.role === 'user' && msg.steer && (
@@ -1461,7 +1468,42 @@ function MessageBubbleComponent({
           </>
         )}
       </div>
-      {isMobile && mobileDetails}
+      {chatWorkspace &&
+      !(isStreamingMessage && activeSession.isThinking) &&
+      !sender &&
+      (isAssistant || msg.role === 'user') ? (
+        <MessageActionBar
+          copy={
+            textContent
+              ? { label: copyLabel, onSelect: () => onCopy(textContent) }
+              : undefined
+          }
+          regenerate={regenerate}
+          fork={
+            turnForkSource && onForkFromTurn
+              ? () => onForkFromTurn(turnForkSource)
+              : undefined
+          }
+        >
+          {msg.role === 'user' ? userMessageMenu : turnActions}
+          {isAssistant &&
+            textContent &&
+            feedbackConversationId &&
+            rowAgentSlug && (
+              <MessageRating
+                conversationId={feedbackConversationId}
+                messageIndex={idx}
+                messagePreview={textContent.slice(0, 200)}
+                agentSlug={rowAgentSlug}
+                turnId={msg.turnId}
+                sessionId={msg.sessionId}
+                projectSlug={activeSession.projectSlug}
+              />
+            )}
+        </MessageActionBar>
+      ) : (
+        isMobile && !chatWorkspace && mobileDetails
+      )}
     </div>
   );
 }

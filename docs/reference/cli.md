@@ -1473,6 +1473,52 @@ Project, title, worktree branch or folder, and any active work claims.
 Sessions on another Station or SSH Environment are never listed. It needs the
 same `session-cli-reads` Feature Preview as `sessions wait`.
 
+### `milestones`
+
+Learn which of your own chats ended a turn or need you, without asking each
+one (#5868): one line per milestone. For the Station's operator.
+
+```
+station milestones --project=<slug> [--after=<cursor>] [--limit=<n>] [--json]
+station milestones --project=<slug> --follow [--interval=<seconds>] [--after=<cursor>] [--json]
+```
+
+It is a read you repeat. Station answers each read at once and holds nothing
+open. A line is a kind (`turn.finished`, `turn.stopped`, `turn.failed` or
+`person.needed`), the Session and the time. A Stop is one line, whenever you
+read (a turn that ends again after more than 200 of its own events shows
+twice). Lines carry ids and times only: no text, title, name or conversation.
+`station sessions digest` says what happened. Pull request feedback is not in
+it.
+
+- Without `--follow`, it prints one page after `--after` (at most `--limit`,
+  default 50, maximum 100) and the cursor to continue from. Without `--after`
+  it reads from now: no lines, and the cursor to start from.
+- `--follow` asks again after `--interval` seconds (default 5, from 1 to 3600)
+  whenever it has reached the end of the record, and at once while there is
+  more, printing each milestone once. A read that does not answer in 30 seconds
+  ends it. It ends with Ctrl-C (exit 130), or with one short line and a
+  non-zero exit when Station refuses (the credential no longer reads, it is
+  no longer the operator's, the Project is not found, the cursor is not one
+  Station gave), when a read times out (the whole read, 30 seconds), when a
+  page says there is more and does not move on, when an answer is not a page,
+  or when this Station has no such route. Only a read that fails for the
+  network, or answers `408`, `429` or `5xx`, is tried again after the interval;
+  the exception is an answer that says who may read, which ends it whatever its
+  status (a `503` `authentication_unavailable` ends it, other server errors are
+  asked again).
+- `--project` is required: the Project whose chats are read.
+
+Only the operator may read it: the operator's own credential, or one of their
+own devices. Any other credential is refused (`insufficient_scope`). A cursor
+is opaque and good on this Station only. The feed covers the events still in
+Station's live record: a milestone whose chat was archived before you read it
+is not returned, and a chat attached from outside Station is not in the feed
+yet. The command needs the `milestone-feed` Feature Preview
+(Settings → Advanced → Feature previews). With the preview off, or on a hosted
+Station, there is no such route and the command says so in one line. Agents in
+Station do not read the feed.
+
 ### `board` and `boards`
 
 Read or arrange widgets on a Session or Task Board. Task Boards require the

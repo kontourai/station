@@ -26,7 +26,7 @@ const chrome = {
   surfaceTitle: 'Agents', canMaximize: true, regionPanes: [], selectRegionPane: noop,
   ownsMaximizeShortcut: false, applyDockSnap: noop, setRegionOpen: noop,
   commitDesktopBottomHeight: noop, commitDockPlacement: noop,
-  restoreDockToDocked: noop, onSidePanelResizePointerDown: noop,
+  restoreDockToDocked: noop, sidePanelResize: { min: 280, max: () => 800, defaultSize: 400, pointerToSize: (x: number) => x, onResize: noop, onCommit: noop, onDragStart: noop, onDragStateChange: noop },
   onHeaderDragPointerDown: noop, onHeaderDragClickCapture: noop,
   activeProjectSlug: null, setActiveProjectSlug: noop,
 };

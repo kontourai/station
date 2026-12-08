@@ -3,11 +3,15 @@ import { prefersInstantScroll } from './animateScrollToBottom';
 
 interface ScrollToBottomButtonProps {
   onClick: () => void;
+  labelled?: boolean;
 }
 
 const FADE_IN_MS = 150;
 
-export function ScrollToBottomButton({ onClick }: ScrollToBottomButtonProps) {
+export function ScrollToBottomButton({
+  onClick,
+  labelled = false,
+}: ScrollToBottomButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const button = buttonRef.current;
@@ -23,9 +27,10 @@ export function ScrollToBottomButton({ onClick }: ScrollToBottomButtonProps) {
       ref={buttonRef}
       type="button"
       className="chat-scroll-to-bottom"
+      data-labelled={labelled || undefined}
       onClick={onClick}
       title="Scroll to bottom"
-      aria-label="Scroll to bottom"
+      aria-label={labelled ? 'Latest' : 'Scroll to bottom'}
     >
       <svg
         aria-hidden="true"
@@ -42,6 +47,7 @@ export function ScrollToBottomButton({ onClick }: ScrollToBottomButtonProps) {
           strokeLinejoin="round"
         />
       </svg>
+      {labelled && <span>Latest</span>}
     </button>
   );
 }

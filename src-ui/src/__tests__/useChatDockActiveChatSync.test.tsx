@@ -3,6 +3,7 @@
  */
 
 import { renderHook, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatDockActiveChatSync } from '../components/chat-dock/useChatDockActiveChatSync';
 import {
@@ -29,6 +30,35 @@ describe('useChatDockActiveChatSync', () => {
       agentSlug: 'claude',
       projectSlug: 'default',
     });
+  });
+
+  it('opens the still-selected deep link after Strict Mode cancels its first effect', async () => {
+    let resolve!: (value: { id: string; agentSlug: string }) => void;
+    const promise = new Promise<{ id: string; agentSlug: string }>((done) => {
+      resolve = done;
+    });
+    fetchConversationById.mockReturnValue(promise);
+    const openConversation = vi.fn().mockResolvedValue(true);
+    const { result } = renderHook(
+      () =>
+        useChatDockActiveChatSync({
+          activeChat: 'thread-1',
+          agentCatalogKey: 'codex',
+          agentsLoaded: true,
+          apiBase: '/api',
+          sessions: [],
+          openConversation,
+          setActiveSessionId: vi.fn(),
+          updateParams,
+          showSurface,
+        }),
+      { wrapper: StrictMode },
+    );
+    expect(result.current.pendingChat).toBe('thread-1');
+    resolve({ id: 'thread-1', agentSlug: 'codex' });
+    await waitFor(() => expect(result.current.pendingChat).toBeNull());
+    expect(openConversation).toHaveBeenCalledOnce();
+    expect(fetchConversationById).toHaveBeenCalledOnce();
   });
 
   it('retries a cold deep link when the agent-backed opener becomes ready', async () => {

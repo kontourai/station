@@ -97,6 +97,8 @@ export function useConversationBoundaryDialogs({
      * without the dialog, which appears only if it fails.
      */
     quiet?: boolean;
+    /** Side chats preview: the fork is recorded as a side chat of `id`. */
+    relation?: 'side-chat';
   } | null>(null);
   const [forkOperation, setForkOperation] = useState<{
     pending: boolean;
@@ -109,6 +111,8 @@ export function useConversationBoundaryDialogs({
     scope: string | undefined;
     isAuthorityCurrent: () => boolean;
     selectingDestination: boolean;
+    /** `side-chat`: set when the intent begins, before anything is awaited. */
+    relation?: 'side-chat';
     unsubscribe: () => void;
   } | null>(null);
   const retireFork = useCallback(() => {
@@ -149,6 +153,7 @@ export function useConversationBoundaryDialogs({
   const beginForkIntent = (
     view: ForkSourceView,
     isAuthorityCurrent: () => boolean,
+    relation?: 'side-chat',
   ) => {
     cancelFork();
     forkIntentRef.current = {
@@ -156,6 +161,7 @@ export function useConversationBoundaryDialogs({
       scope: forkScope,
       isAuthorityCurrent,
       selectingDestination: false,
+      ...(relation ? { relation } : {}),
       // Observe removal before a close/reopen can reuse the same local ID.
       unsubscribe: activeChatsStore.subscribe(() => {
         if (!isForkIntentCurrent()) cancelFork();
@@ -163,6 +169,10 @@ export function useConversationBoundaryDialogs({
     };
     return forkGenerationRef.current;
   };
+  /** Stops a fork that asked to be a side chat, wherever it has got to. */
+  const retireMarkedFork = useCallback(() => {
+    if (forkIntentRef.current?.relation) cancelFork();
+  }, [cancelFork]);
   const moveForkIntentToLiveView = (view: ForkSourceView) => {
     if (forkIntentRef.current) forkIntentRef.current.view = view;
   };
@@ -318,6 +328,7 @@ export function useConversationBoundaryDialogs({
     forkAbortRef,
     forkGenerationRef,
     cancelFork,
+    retireMarkedFork,
     beginForkIntent,
     isForkIntentCurrent,
     moveForkIntentToLiveView,

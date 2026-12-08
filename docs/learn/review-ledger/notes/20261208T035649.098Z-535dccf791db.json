@@ -1,0 +1,7 @@
+{
+  "revision": "34536b5f20392a2fe1057fd722cb4050062e19b2",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"The change to this test file is one helper: when it checks that closing the Updates dialog leaves the history entry it opened over, it now compares that entry's state without the stamp the dialog history layer leaves on it (#5876). No assertion about Updates changed. Searched docs/guides/desktop-build.md for claims about the Updates dialog's history entry, Back, or history state and found none; its one use of the word history is the update history a Station reports, which this does not touch.","inputs":["src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]}
+  ]
+}

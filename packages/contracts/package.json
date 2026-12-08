@@ -191,6 +191,7 @@
     "./task-lane": "./src/task-lane.ts",
     "./task-overview": "./src/task-overview.ts",
     "./work-claims": "./src/work-claims.ts",
+    "./milestone-feed": "./src/milestone-feed.ts",
     "./session-lifecycle": "./src/session-lifecycle.ts",
     "./session-output-declaration": "./src/session-output-declaration.ts",
     "./session-outputs": "./src/session-outputs.ts",

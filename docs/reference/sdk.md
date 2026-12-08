@@ -604,6 +604,29 @@ is separate. Missing or unavailable provenance means unknown. Parent references
 do not grant read access. See the [Session API](session-api.md) for continuity
 and authorization limits. This export requires a published version containing it.
 
+`forkConversation(sourceAgent, sourceConversationId, targetAgent, options?)`, as
+the package root exports it (it resolves the Station itself; the React-free
+`/client` entry's version takes a leading `apiBase`), accepts
+`options.relation: 'side-chat'` to record the fork as a side chat of
+its source, and its result then carries `relation`. A host accepts the marker
+only while its `side-chats` Feature Preview is on and only on a person's own
+request, and refuses it otherwise (an older host refuses the unknown field), so
+gate on the preview before sending it. A side chat of a side chat and a 51st on
+one conversation are refused with
+`CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat` and `.sideChatLimit`, and
+a side chat into another Project than its source's with `.sideChatOtherProject`.
+`fetchConversationById(conversationId, apiBase?)` returns the conversation's
+`forkProvenance`, so a client can ask what a conversation is and which chat it
+came from. The marker comes back as `relation` on a conversation list row and in
+the conversation point read, and only while the preview is on; with it off a
+side chat has no fork facts in either read, and its source lists none.
+`read_conversation` and every other read never carry the marker (its provenance
+still names a side chat's parent with the preview off). A side chat's
+fact, in a list or a point read, carries the turn it branched from
+(`branchPointTurnId`) but not the answering Session (`sourceSessionId`); no
+reader of a side chat's fact uses it, and an inventory read never loads a fork's
+saved snapshot.
+
 `listWorkClaims(apiBase, options?)` reads the active work claims of the
 Sessions the requester may read (`GET /api/orchestration/work-claims`, a
 person's read; agents read claims through Station Control). Each entry is a
@@ -2487,6 +2510,58 @@ with that status rather than reporting an older host. The answers that mean
 "try later" (a gateway or edge status, 408 or 429) carry the code
 `STATION_NOT_ANSWERING` (`station_not_answering`). The fetchers send the configured credential as a
 person and never send a station-control caller.
+
+### `listMilestones` and `followMilestones`
+
+`@kontourai/station-sdk/client` reads the
+[milestone feed](api.md#milestone-feed) (#5868) as the Station's operator, the
+feed behind `station milestones`. It is a read you repeat: Station answers
+each read at once and holds nothing between them.
+
+- `listMilestones(apiBase, { projectSlug, after?, limit? }, options?)` returns
+  one `MilestonePage` (`{ milestones, cursor, more }`). Without `after` the
+  page is empty and its `cursor` is where the record stands now. `more` says
+  the read stopped at its limit (1-100, default 50) or at the most events one
+  read examines, so asking again at once may find more. The whole read, the
+  credential resolution and the body included, ends at 30 s with
+  `StationRequestTimeoutError` (or sooner when `options.signal` aborts, with
+  its reason) unless `options.timeoutMs` says otherwise; `progressTimeoutMs`
+  and every other option are ignored where they would lengthen it.
+- `followMilestones(apiBase, { projectSlug, after?, limit? }, { intervalMs, signal?, onRetry?, readTimeoutMs? })`
+  is an async iterator over `listMilestones`. When a page comes back without
+  `more` it waits `intervalMs` and asks again from the cursor it was given;
+  after a page with `more` it asks again at once. `intervalMs` must be an
+  integer from 1000 to 3,600,000, or the call throws a `RangeError`. Every read
+  has a 30 s deadline for the whole read, also with a `signal`;
+  `readTimeoutMs` (an integer from 1000 to 30,000) can shorten it and cannot
+  lengthen it. It yields each page that carries milestones, and returns when
+  `signal` aborts. Its options are read once, when it is called.
+
+  It waits `intervalMs` and asks again, telling `onRetry`, only on: a failure
+  to reach Station or a connection reset (the platform's `TypeError` from
+  `fetch`, when its cause names a socket error or, where the platform gives no
+  cause, when it reads `fetch failed`, `terminated` or a browser's
+  `Failed to fetch`), and
+  `408`, `429` and `5xx` that are not an authority answer. A `TypeError` whose
+  cause is something else (a redirect refused by `redirect: 'error'`, a
+  certificate) ends it. **Everything else
+  ends it** with the error thrown: any other status; a `5xx` that says who may
+  read (a `503` `authentication_unavailable` ends it, other `5xx` pause and ask
+  again); any answer that says who may read (`401`, `403`); a read that
+  exceeds its deadline (`StationRequestTimeoutError`); a stale request scope
+  (`StationRequestAuthorityError`, also when raised while a `5xx` body is
+  read); a credential conflict (`StationCredentialConflictError`); a `404` with
+  no code, which is a Station with no such route (the preview is off, it is
+  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); a
+  successful answer that is not JSON or not a page; and a page with `more` that
+  returns the cursor it was asked from (`MilestoneFeedProtocolError`).
+  Nothing is asked again without the pause.
+
+There is no stream. Both parse each page with `parseMilestonePage` from
+`@kontourai/station-contracts/milestone-feed`: a field that contract does not
+name is dropped, and a row that is not a milestone makes the page an error
+rather than a gap. A row is `{ kind, sessionId, at }`. A route refusal is a
+`StationHttpError` with its status and `code`.
 
 ### `useDelegateOrchestrationTaskMutation(apiBase?, options?)`
 
@@ -7614,6 +7689,10 @@ a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.
+`ConversationWorkState.autoSettled` is, per chat, when the host settled it
+because its pull requests merged (the `settle-when-done` preview); that
+settlement stands while the value equals the chat's `settled` time. It is
+absent with the preview off.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
 existing Session digest under `session-cli-reads`; it returns `null` when that

@@ -5727,6 +5727,32 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   list-style: none;
 }
 
+/* A side chat's entry: its link and its Delete stay on one row, the link
+   taking the width and wrapping inside it. Each entry takes a line of its own,
+   so no two entries' Delete targets can share or overlap a line. */
+.session-item__side-chat {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.session-item__side-chat .session-item__provenance-link {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* A finger needs the full target, and each target its own space: the entry
+   grows to hold it, with no negative margin to let a neighbour's overlap it.
+   The touch floor is the shared token, set to 44px by the mobile block. */
+.session-item__side-chat .session-item__action-btn {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, 0px);
+}
+
 .session-item__date {
   position: absolute;
   bottom: 12px;
@@ -7357,6 +7383,35 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     grid-row: 3;
     height: 100%;
     max-height: 100%;
+  }
+
+  /* The preview spans both workspace rows with its side regions. */
+  [data-chat-workspace]
+    .app__main
+    > :is([data-region="left"], [data-region="right"]) {
+    grid-row: 2 / -1;
+  }
+
+  [data-chat-workspace]:not([data-chat-span-dock])
+    .app__main
+    > [data-region="bottom"]:not(.is-maximized) {
+    grid-column: 2;
+  }
+
+  [data-chat-workspace]
+    .app__main:has(> [data-region="left"][data-region-rail]) {
+    --region-left-track: 44px;
+  }
+
+  [data-chat-workspace]
+    .app__main:has(> [data-region="right"][data-region-rail]) {
+    --region-right-track: 44px;
+  }
+
+  [data-chat-workspace][data-chat-span-dock]
+    .app__main
+    > :is([data-region="left"], [data-region="right"]) {
+    grid-row: 2;
   }
 
   .app__main > [data-region="bottom"] {

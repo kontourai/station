@@ -3850,6 +3850,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'GET',
       path: '/api/orchestration/session-reads/:sessionId/wait',
     },
+    // #5868 the milestone feed (`station milestones`). The one leaf admits
+    // the Station's operator only (live owner standing, checked at the route)
+    // and refuses every internal request; a milestone is ids and times of
+    // moments the family's `/events` stream already streams to the same
+    // credential, so the read tier is enough to reach the leaf.
+    { method: 'GET', path: '/api/orchestration/milestones/:projectSlug' },
     // #3413 part B work claims. The three POST leaves are agent-only at the
     // route (403 `station_control_caller_required` without a verified
     // station-control caller), and the claimant is that caller's own Session.

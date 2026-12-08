@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type {
   PullRequest,
   PullRequestRepositoryIdentityContext,
@@ -41,7 +42,12 @@ import { SESSION_LOCAL_PROJECT_ID_METADATA_KEY } from '../../../services/orchest
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { TaskWorktreeStore } from '../../../services/projects/task-worktree-store.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import { ConversationPullRequestLinkStore } from '../../../services/pull-requests/conversation-pull-request-link-store.js';
 import { NativeDeclaredPullRequestResolver } from '../../../services/pull-requests/native-declared-pull-request-resolver.js';
+import {
+  PullRequestFeedbackStore,
+  pullRequestFeedbackStorePath,
+} from '../../../services/pull-requests/pull-request-feedback-store.js';
 import type { PullRequestRepositoryContextResolver } from '../../../services/pull-requests/pull-request-repository-context-resolver.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import {
@@ -61,18 +67,32 @@ const FINALIZED = { timeout: 15_000, interval: 50 };
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
+  /**
+   * What the runtime hands the scheduler to run on its minute tick. The
+   * scheduler is a stand-in here, so a test that needs a tick calls it.
+   */
+  pullRequestFeedback: undefined as
+    | { tick(input: { now: number; signal: AbortSignal }): void }
+    | undefined,
 }));
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
-    configureRuntimeSupportServices: () => ({
-      schedulerService: stub,
-      notificationService: support.notificationService,
-      attentionProjection: stub,
-      webPushService: stub,
-      webPushEnabled: false,
-    }),
+    configureRuntimeSupportServices: (
+      _context: unknown,
+      _flowRuns: unknown,
+      options: { pullRequestFeedback?: typeof support.pullRequestFeedback },
+    ) => {
+      support.pullRequestFeedback = options.pullRequestFeedback;
+      return {
+        schedulerService: stub,
+        notificationService: support.notificationService,
+        attentionProjection: stub,
+        webPushService: stub,
+        webPushEnabled: false,
+      };
+    },
     createRuntimeSystemRouteDeps: () => stub,
   };
 });
@@ -96,6 +116,8 @@ function deepStub<T extends object>(overrides: T): T {
  * the forge is one object and each test starts it empty.
  */
 const states: Record<string, string> = {};
+/** Every feedback read the forge was asked for, in order. */
+const feedbackReads: string[] = [];
 const forge = {
   id: 'testforge',
   canServeHost: (host: string) => host === 'forge.test',
@@ -129,6 +151,42 @@ const forge = {
       },
     } as never;
   },
+  /** The one read the pull request poller makes of a claimed pull request. */
+  getFeedbackObservation: async (
+    context: PullRequestRepositoryIdentityContext,
+    ref: string,
+  ) => {
+    const key = `${context.repository.owner}/${context.repository.name}#${ref}`;
+    feedbackReads.push(key);
+    const state = states[key];
+    if (!state)
+      return { state: 'unavailable', cause: 'not-found', reason: 'not found' };
+    return {
+      state: 'observed',
+      observation: {
+        identity: {
+          provider: 'testforge',
+          host: context.host,
+          repository: context.repository,
+          ref,
+        },
+        url: `https://forge.test/kontourai/station/pull/${ref}`,
+        state,
+        draft: false,
+        headSha: `head-${ref}`,
+        baseSha: 'base',
+        headRefName: 'fix',
+        baseRefName: 'main',
+        mergeable: 'unknown',
+        checks: [],
+        checksTruncated: false,
+        threads: [],
+        threadsTotal: 0,
+        reviews: [],
+        observedAt: new Date().toISOString(),
+      },
+    };
+  },
 };
 
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-declare-engine';
@@ -154,7 +212,15 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       throw new AggregateError(failures, 'Engine declaration teardown failed');
   });
 
-  async function setup(options: { git?: boolean } = {}) {
+  async function setup(
+    options: {
+      git?: boolean;
+      /** The Agent whose conversation the session is; a person can settle it. */
+      agent?: string;
+      /** Who the session is recorded to; the operator unless given. */
+      owner?: string;
+    } = {},
+  ) {
     const homeDir = makeTempDir('station-declare-engine-');
     // A git workspace sits in its own parent, so the `<repo>-worktrees`
     // sibling a Task worktree is made in is cleaned up with it.
@@ -190,6 +256,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     __resetStationServerSelfAttestationForTests();
 
     for (const key of Object.keys(states)) delete states[key];
+    feedbackReads.length = 0;
+    support.pullRequestFeedback = undefined;
     // The workspace is the repository `kontourai/station`.
     const contexts = {
       readExactIdentity: async <T>(
@@ -220,6 +288,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       provider: 'codex',
       metadata: { displayName: 'Codex' },
       stopAll: async () => {},
+      // The engine keeps no sessions of its own beyond the one Station runs.
+      listSessions: async () => [],
       streamEvents: (options?: { signal?: AbortSignal }) =>
         engineEvents.iterable(options),
     };
@@ -284,8 +354,9 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       method: 'session.started',
       sessionId: THREAD,
       metadata: {
-        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        userId: options.owner ?? LOCAL_OPERATOR_PRINCIPAL_ID,
         [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: PROJECT,
+        ...(options.agent ? { assignedAgentSlug: options.agent } : {}),
       },
     });
     emit({ method: 'turn.started', turnId: 'turn-1', prompt: 'open a PR' });
@@ -338,8 +409,9 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       name: 'pull-request-route-test',
       level: 'error',
     });
+    const featurePreviews = new FeaturePreviewRegistry(homeDir, logger);
     const context = deepStub({
-      featurePreviews: new FeaturePreviewRegistry(homeDir, logger),
+      featurePreviews,
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
       localAccounts: undefined,
@@ -392,6 +464,11 @@ describe('an external engine declares a pull request: the Task shows it, a merge
           pairing.credentialLocality(credential),
         credentialMintKind: (credential: string) =>
           pairing.credentialMintKind(credential),
+        // Owner standing as the pairing service itself judges it.
+        credentialHasOwnerStanding: (credential: string) =>
+          pairing.credentialHasOwnerStanding(credential),
+        deviceHasOwnerStanding: (deviceId: string) =>
+          pairing.deviceHasOwnerStanding(deviceId),
         devicePairing: pairing,
       }),
     });
@@ -439,6 +516,33 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       asCredential(OPERATOR_CREDENTIAL, method, path, body);
     const asReader = (method: string, path: string, body?: unknown) =>
       asCredential(readerCredential, method, path, body);
+    /**
+     * Someone else: a device paired from off this host for a tailnet person,
+     * approved by the operator. It may read and operate, has no host shell,
+     * and so holds no owner standing.
+     */
+    const visitorOffer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const visitorRequest = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: visitorOffer.offerId,
+      proof: visitorOffer.challenge,
+      deviceName: 'Visitor phone',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'visitor@github' },
+    });
+    pairing.confirmRequest(visitorRequest.requestId, {
+      kind: 'presented-credential',
+    });
+    const visitorCredential = pairing.exchange({
+      offerId: visitorOffer.offerId,
+      proof: visitorOffer.challenge,
+      requestId: visitorRequest.requestId,
+    }).credential;
+    const asVisitor = (method: string, path: string, body?: unknown) =>
+      asCredential(visitorCredential, method, path, body);
 
     /**
      * The engine's own station-control MCP connection: the URL-token
@@ -469,6 +573,15 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       capabilities: {},
       clientInfo: { name: 'codex', version: '0' },
     });
+    /** Any Station Control tool, as the engine's agent calls it. */
+    const tool = async (name: string, args: Record<string, unknown>) => {
+      const reply = await mcp(3, 'tools/call', { name, arguments: args });
+      const text = reply.result?.content?.[0]?.text;
+      return {
+        isError: reply.result?.isError === true || reply.error !== undefined,
+        text: typeof text === 'string' ? text : JSON.stringify(reply),
+      };
+    };
     const declare = async (
       args: Record<string, unknown>,
     ): Promise<{ isError: boolean; body: any }> => {
@@ -493,6 +606,9 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
     return {
       homeDir,
+      featurePreviews,
+      tool,
+      asVisitor,
       setSessionCwd,
       store,
       taskGraph,
@@ -890,5 +1006,152 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       code: 'station_control_route_unmapped',
     });
     expect(e.taskGraph.readTask(task.id)?.closeOnMerge).toBeUndefined();
+  });
+
+  // ── #5105: a chat settles when its last pull request is seen merged ──────
+  const OTHER_PR = { ...PR, ref: '8' };
+  const FEEDBACK_ON = {
+    fixFailingChecks: true,
+    addressReviewComments: true,
+    reviewEachHead: false,
+  };
+
+  /**
+   * An idle chat of the operator's with two linked pull requests, both
+   * claimed for agent feedback so the poller reads them, and the previews
+   * as given. Nothing here asks a forge for anything but the poller's tick.
+   */
+  async function linkedChat(
+    options: { settlePreview?: boolean; idle?: boolean; owner?: string } = {},
+  ) {
+    const e = await setup({
+      agent: 'codex',
+      ...(options.owner ? { owner: options.owner } : {}),
+    });
+    await e.featurePreviews.setEnabled('conversation-resolution', true);
+    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    if (options.settlePreview !== false)
+      await e.featurePreviews.setEnabled('settle-when-done', true);
+    e.states['kontourai/station#7'] = 'OPEN';
+    e.states['kontourai/station#8'] = 'OPEN';
+    // Linked by the person, as the link route's own store writes it.
+    const links = new ConversationPullRequestLinkStore(e.homeDir);
+    for (const link of [PR, OTHER_PR])
+      await links.link(THREAD, link, 'operator', () => true);
+    // Claimed with feedback on, as turning feedback on records it.
+    const path = pullRequestFeedbackStorePath(e.homeDir);
+    mkdirSync(join(path, '..'), { recursive: true });
+    const claims = new PullRequestFeedbackStore(path);
+    for (const identity of [PR, OTHER_PR])
+      claims.writeClaim({
+        prKey: pullRequestFeedbackKey(identity),
+        identity,
+        conversationId: THREAD,
+        settings: FEEDBACK_ON,
+        enabledBy: LOCAL_OPERATOR_PRINCIPAL_ID,
+        now: new Date().toISOString(),
+      });
+    claims.close();
+    if (options.idle !== false)
+      e.emit({
+        method: 'turn.completed',
+        turnId: 'turn-1',
+        finishReason: 'stop',
+      });
+    const workState = async () =>
+      (await e.asOperator('GET', '/api/conversations/work-state')).json
+        .data as {
+        settled: Record<string, string>;
+        autoSettled?: Record<string, string>;
+      };
+    let clock = Date.now();
+    /**
+     * The scheduler's minute tick, as the runtime wired it, far enough on
+     * that every claim is due, and waited for until the forge was asked
+     * `reads` more times.
+     */
+    const tick = async (reads: number) => {
+      const feedback = support.pullRequestFeedback;
+      if (!feedback) throw new Error('The runtime gave the scheduler no tick');
+      const before = feedbackReads.length;
+      clock += 7 * 60 * 60_000;
+      feedback.tick({ now: clock, signal: new AbortController().signal });
+      await vi.waitFor(
+        () => expect(feedbackReads.length).toBe(before + reads),
+        FINALIZED,
+      );
+      // The merges are passed on after that poll's deliveries.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    };
+    return { ...e, workState, tick };
+  }
+
+  test('the poller’s own tick settles the operator’s chat when the last linked pull request is seen merged; reopened, it stays open', async () => {
+    const e = await linkedChat();
+    await e.tick(2);
+    expect((await e.workState()).settled).toEqual({});
+
+    e.states['kontourai/station#8'] = 'MERGED';
+    await e.tick(2);
+    expect((await e.workState()).settled).toEqual({});
+
+    e.states['kontourai/station#7'] = 'MERGED';
+    await e.tick(2);
+    const state = await e.workState();
+    expect(Object.keys(state.settled)).toEqual([THREAD]);
+    // The read says the Station did it: the same time as the settled record.
+    expect(state.autoSettled).toEqual({ [THREAD]: state.settled[THREAD] });
+
+    // The person's own Reopen, through the route the inbox calls.
+    const reopened = await e.asOperator(
+      'PUT',
+      `/api/conversations/${THREAD}/work-state`,
+      { settled: false },
+    );
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    // Both merged pull requests are read again, and nothing settles.
+    await e.tick(2);
+    expect((await e.workState()).settled).toEqual({});
+  });
+
+  test.each([
+    ['the settle preview off', { settlePreview: false }],
+    ['a turn still running', { idle: false }],
+    [
+      'the chat recorded to another person',
+      { owner: 'human:tailscale-serve:visitor@github' },
+    ],
+  ])('with %s the same merges settle nothing', async (_name, options) => {
+    const e = await linkedChat(options);
+    // Read open first: only a merge the Station saw happen counts.
+    await e.tick(2);
+    e.states['kontourai/station#7'] = 'MERGED';
+    e.states['kontourai/station#8'] = 'MERGED';
+    await e.tick(2);
+    await e.tick(2);
+    expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
+      false,
+    );
+    // Turned on afterwards, those merges are not seen a second time.
+    await e.featurePreviews.setEnabled('settle-when-done', true);
+    await e.tick(2);
+    expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
+      false,
+    );
+  });
+
+  test('with Open and Settled inbox off nothing settles and the read is refused as before', async () => {
+    const e = await linkedChat();
+    await e.tick(2);
+    await e.featurePreviews.setEnabled('conversation-resolution', false);
+    e.states['kontourai/station#7'] = 'MERGED';
+    e.states['kontourai/station#8'] = 'MERGED';
+    await e.tick(2);
+    expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
+      false,
+    );
+    const read = await e.asOperator('GET', '/api/conversations/work-state');
+    expect(read.status).toBe(404);
+    expect(read.json.code).toBe('feature_preview_disabled');
   });
 });

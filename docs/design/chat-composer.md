@@ -281,6 +281,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   navigation set it. Back uses a history entry held only while the draft is on
   screen; collapsing releases it in place (not by travelling back, which could
   cancel a concurrent navigation, #2414), which can cost one extra Back press.
+  A change to only the address fragment (a chat message link, a prompt link, a
+  same-page link) is not leaving the draft: it stays on screen with its text.
 - **Persistence.** Collapsing the dock keeps the draft mounted but hidden, so
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
@@ -1308,6 +1310,19 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    Terminal pane binds to the dock's Project). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
+   The `side-chats` Feature Preview adds one row at the head of **This
+   conversation**: **Open a side chat**, with its cost ("Re-reads this chat") as
+   the row's hint, and a **Back to …** link ahead of the agent in a side chat's
+   header (a **Back to parent chat** row of the phone's Actions sheet). Each is
+   one definition: `SideChatMenuRow` and `SideChatBackLink`. With the preview off
+   neither renders. A side chat is an ordinary fork with a marker and takes no
+   question: the row calls the same fork action **Fork from here** uses and opens
+   an empty side chat. One function, `sideChatMenuRow`, decides whether the row
+   is offered (the preview is on, the chat is one a person can fork, and it is
+   not itself a side chat), and nothing else offers a side chat. A side chat
+   command (`/side`) and an **Add to chat** action are not part of this
+   surface: they belong to the shared composer's submission boundary and come
+   back as their own change.
    Send stays a labeled primary button. Every item: real `button` role, accessible name,
    44px target (the ResponsiveDialogSurface/actions floor already owns this on mobile).
    A disabled row states why in its own text, since a touch screen has no tooltip.
@@ -1919,6 +1934,110 @@ the host, shared across their owner devices, separately from last-viewed state,
 snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closure
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
+
+**Settle when merged (preview).** With the `settle-when-done` Feature Preview and Open and Settled inbox both
+on, on a self-hosted Station, a chat of the Station operator's is settled
+when the Station's own pull request poller sees a pull request it checks for
+that chat merge, if every pull request linked to the chat is then recorded
+merged
+([`conversation-settle-when-merged.ts`](../../src-server/services/orchestration/conversation-settle-when-merged.ts)).
+The preview is the opt-in: there is no setting.
+
+- **Merged only.** A pull request closed without merging can be reopened, so
+  it never settles a chat and never counts as done. A merge cannot be undone,
+  so a recorded merge is used whatever its age.
+- **Once, and only as a change the Station saw.** The poller reports a pull
+  request when the observation it had stored was not merged and the one it
+  just stored is. A pull request first read when it was already merged
+  reports nothing: the Station must have read it before it merged. Reading a
+  merged pull request again reports nothing either. So a chat the person
+  reopens stays open, and settles again only if another linked pull request
+  merges later. None of these settles a chat later: a pull request already
+  recorded merged before it was linked; one whose record the poller dropped
+  (fourteen days after it closed) and made again; a merge stored in a poll
+  that ended with a preview off.
+- **The preview's value at the evaluation decides.** The poller notes a
+  merge whatever the previews say. A merge is acted on only in the poll that
+  first stores it as merged: at the end of that poll, after its feedback is
+  delivered, the two previews are read once, and that read decides. With a
+  preview off at that moment the poll's list is dropped and nothing is kept:
+  the merge is never acted on later, also not after the preview is turned
+  on. So a preview turned on in the seconds between a merge being stored and
+  that poll's evaluation counts as on, and one turned off in those seconds
+  counts as off. That is the intended behaviour, not a race: there is one
+  read and it decides.
+- **One chat per pull request: the one that holds its claim.** A pull
+  request's feedback goes to one chat, the chat that claimed it. With the
+  pull request the poller reports the chat that holds the claim at the moment
+  it stores the change, read from the claim store in the same step as the
+  write. A claim that moved to another chat while the forge was being read
+  names the new chat, not the old one. Only the named chat is looked at. A
+  chat linked to the pull request afterwards is not, and neither is a second
+  chat that is linked to it without holding its claim.
+- **No read of its own.** The feature makes no forge request, and has no
+  timer and no back-off. It works for the pull requests the poller reads and
+  stores: a pull request claimed by a chat with agent feedback (or review of
+  each new head) turned on. A linked pull request the poller does not read
+  never settles a chat, and neither does one a delegation only watches the
+  status of.
+- **The operator's own chats.** The chat must be recorded as the operator's:
+  at least one Session of it has a recorded owner, and no Session of it has
+  a recorded owner other than the operator. A chat another member started is
+  never settled, though the operator can read it.
+- **A quiet chat.** Nothing settles while a turn is running or a message is
+  queued, an approval or a question is open, delegated work is outstanding,
+  or the last turn failed.
+
+The named chat is decided on what is true when it is evaluated, not when the
+merge was stored: still linked to that pull request, the operator's own, not
+settled, every link recorded merged, and quiet. So a chat that was busy when
+the merge was stored and is quiet a moment later, when it is evaluated, is
+settled, and one that became busy is not. That is intended: it is the state a
+person would see. The decision is one step with nothing awaited, and then one
+write: the settled record and, beside it in the same file, when the Station
+settled it (`autoSettled` in `conversation-work-state.json`). One write of
+one file puts both, so both are stored or neither is. The same write drops
+the marks of chats that are no longer settled.
+
+The transcript then ends "Settled 2h ago when its pull requests merged ·
+Reopen", for as long as the two times are equal and both previews are on.
+When the settle preview is switched, the browser reads the work state again;
+with it off the footer reads "Settled 2h ago · Reopen" at once.
+
+A mark says the Station settled the chat and nobody has touched that
+settlement since. Reopen is the ordinary Reopen, and a settle by hand the
+ordinary settle; each also removes the chat's mark, in the one write it
+already makes. So a chat a person settles is never shown as settled by the
+Station, also not when the two times happen to be equal. Marks of other chats
+are left as they were.
+
+The feature adds two things to a poll's reads. Each poll starts an empty list.
+When a read stores a merge, the poller reads that pull request's claim once
+more from the feedback store, in the same step as the write, and adds a line
+to the list. It calls nothing else and reads no file while it reads. After
+that poll's deliveries and head reviews have finished,
+and only if the list is not empty, it passes the list on, inside a guard.
+The two previews are read then, once, from one read of the preview file;
+with either off the list is discarded. In a poll that sees no merge, and on a
+hosted Station, the poller does what it does without the feature, apart from
+that empty list. Nothing the feature does or throws delays or changes a read
+or a delivery. Settling and reopening by hand store what they store without
+it, except that they remove the chat's mark where it has one.
+
+What is not covered, on purpose:
+
+- A Station that stops, or a poll that fails, between the poller's write and
+  the decision loses that settle: the chat stays open, and nothing recovers
+  it.
+- A merge the poller did not see happen, one stored in a poll that ended
+  with a preview off, and one stored for a chat that was busy when
+  evaluated: none settles the chat later.
+- A device is not told when a chat is settled this way. It shows at its next
+  read, as a settle made on another device does.
+- Pull requests the poller does not read; a chat that does not hold the pull
+  request's claim; chats recorded to anyone but the operator; linked issues.
+- Hosted Stations: the preview is not registered there, so it is not listed
+  and cannot be switched on.
 
 Settled stays a decision about the conversation's current state, so the host
 clears it when the conversation needs the person again. The person's own

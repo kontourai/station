@@ -1898,6 +1898,12 @@
     pointer-events: none;
   }
 
+  .message-row[data-message-mobile="false"]:not(:hover):not(:focus-within)
+    .message-action-bar:not([data-coarse]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .turn-footer__actions .message__rating {
     min-height: 0;
   }
@@ -2719,4 +2725,12 @@ div.chat-input
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
+}
+.chat-scroll-to-bottom[data-labelled] {
+  display: inline-flex;
+  width: auto;
+  min-height: 28px;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+  border-radius: var(--st-radius-pill);
 }
