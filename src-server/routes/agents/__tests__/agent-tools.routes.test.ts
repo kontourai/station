@@ -352,6 +352,30 @@ describe('Agent Tool Routes', () => {
     expect(body.integrations).toHaveLength(1);
   });
 
+  test('GET /:slug/health does not count a listed built-in station-browser as disconnected (#5997)', async () => {
+    const ctx = createMockRuntimeContext() as any;
+    ctx.agentSpecs.set('default', {
+      tools: { mcpServers: ['myServer', 'station-browser'] },
+    });
+    const app = createAgentToolRoutes(ctx);
+    const body = await json(await app.request('/station/health'));
+    expect(body.healthy).toBe(true);
+    expect(body.integrations.map((entry: { id: string }) => entry.id)).toEqual([
+      'myServer',
+    ]);
+
+    // A catalog integration reusing the id has a status, and is reported.
+    ctx.mcpConnectionStatus.set('station-browser', {
+      connected: false,
+      error: 'unreachable',
+    });
+    const squatted = await json(await app.request('/station/health'));
+    expect(squatted.healthy).toBe(false);
+    expect(squatted.integrations).toContainEqual(
+      expect.objectContaining({ id: 'station-browser', connected: false }),
+    );
+  });
+
   test('GET /:slug/health returns 404 for unknown agent', async () => {
     stubRegistry(['station']);
     const app = createAgentToolRoutes(createMockRuntimeContext() as any);
