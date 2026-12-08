@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-07T23:25:52Z | nightly-npm | 0.13.0-nightly.20261207.47943010577 | `f34ab59` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47943010577) |
 | 2026-12-07T10:05:12Z | nightly-desktop | 0.2.0-nightly.20261207 | `78d1be0` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47785194953) |
 | 2026-12-07T10:05:12Z | nightly-android | 0.2.0-nightly.20261207 | `78d1be0` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47785194953) |
 | 2026-12-07T09:04:31Z | nightly-npm | 0.13.0-nightly.20261207.47785194953 | `78d1be0` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47785194953) |
@@ -624,6 +625,34 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-07T23:25:52Z · nightly-npm · 0.13.0-nightly.20261207.47943010577
+
+- Ship SHA: `f34ab591758f2a51bdfb972c7a8aa705876ffd68`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261207.47943010577 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `78d1be0` ([full sha](https://github.com/kontourai/station/commit/78d1be016e5a3fe483e32f0f06f2d79f35a0a50c)):
+
+**Features**
+
+- [#5958](https://github.com/kontourai/station/pull/5958) feat(ui): failed-session bell rows lead with their next step
+- [#5950](https://github.com/kontourai/station/pull/5950) feat(ui): one type scale, with text size and font settings
+- [#5947](https://github.com/kontourai/station/pull/5947) feat(desktop): draw the Station frame on Windows
+- [#5956](https://github.com/kontourai/station/pull/5956) feat(inbox): show linked pull request state marks and find chats by pull request
+
+**Fixes**
+
+- [#5961](https://github.com/kontourai/station/pull/5961) fix(ui): every ephemeral notice names what ends it
+- [#5959](https://github.com/kontourai/station/pull/5959) fix(inbox): name the agent-message sender and show it only while it needs a look
+- [#5953](https://github.com/kontourai/station/pull/5953) fix(ui): drop the queued-retry notice once Station accepts the message
+- [#5955](https://github.com/kontourai/station/pull/5955) fix(chat): keep a tool-call run on one line while its batch chunk loads or fails
+- [#5951](https://github.com/kontourai/station/pull/5951) fix(chat): restore linked reader history and show tool servers
+- [#5946](https://github.com/kontourai/station/pull/5946) fix(connections): hide saved engine launch secrets from connection reads
+- [#5952](https://github.com/kontourai/station/pull/5952) fix(android): no navigation-bar gap under the composer while the keyboard is open
 
 ## 2026-12-07T10:05:12Z · nightly-desktop · 0.2.0-nightly.20261207
 

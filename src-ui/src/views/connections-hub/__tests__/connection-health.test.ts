@@ -1,3 +1,4 @@
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
 import type { ProviderConnection } from '../../provider-settings/types';
@@ -8,9 +9,11 @@ import {
 } from '../connection-health';
 
 /** An engine in the shape `/api/connections/agents` returns. */
-function engine(overrides: Partial<AgentConnectionView> = {}) {
+function engine(
+  overrides: Partial<AgentConnectionView> = {},
+): AgentConnectionView {
   return {
-    id: 'muse',
+    id: engineConnectionId('muse'),
     kind: 'agent',
     type: 'muse',
     name: 'Muse Code',
@@ -21,7 +24,7 @@ function engine(overrides: Partial<AgentConnectionView> = {}) {
     prerequisites: [],
     setup: { state: 'ready', detected: true, configured: true },
     ...overrides,
-  } as AgentConnectionView;
+  };
 }
 
 const OBSERVED = '2026-08-20T10:00:00.000Z';
@@ -71,6 +74,76 @@ const failedSmoke = {
 } as unknown as AgentConnectionView['readinessEvidence'];
 
 describe('deriveConnectionHealth', () => {
+  test.each([undefined, 'station'] as const)(
+    'a missing program rests regardless of who added it (%s)',
+    (addedBy) => {
+      const health = deriveConnectionHealth(
+        engineHealthInput(
+          engine({
+            addedBy,
+            status: 'missing_prerequisites',
+            prerequisites: [
+              signIn,
+              { ...signIn, id: 'muse-cli', name: 'Muse Code CLI' },
+            ],
+          }),
+        ),
+      );
+      expect(health).toMatchObject({
+        verdict: 'setup',
+        label: 'Not installed',
+        needsAttention: false,
+      });
+    },
+  );
+
+  test('an adopted engine rests while signed out, and an explicit engine asks for sign-in', () => {
+    const input = engineHealthInput(
+      engine({ status: 'missing_prerequisites', prerequisites: [signIn] }),
+    );
+    expect(deriveConnectionHealth(input)).toMatchObject({
+      label: 'Sign in required',
+      needsAttention: true,
+    });
+    expect(
+      deriveConnectionHealth({ ...input, addedBy: 'station' }),
+    ).toMatchObject({ label: 'Sign in required', needsAttention: false });
+    expect(
+      deriveConnectionHealth({
+        ...input,
+        addedBy: 'station',
+        readinessEvidence: failedSmoke,
+      }),
+    ).toMatchObject({
+      label: 'Check failed',
+      needsAttention: true,
+    });
+  });
+
+  test("Station's engine needs attention when no model connection is ready", () => {
+    const health = deriveConnectionHealth(
+      engineHealthInput(
+        engine({
+          id: engineConnectionId('station'),
+          type: 'station',
+          status: 'missing_prerequisites',
+          prerequisites: [
+            {
+              ...signIn,
+              id: 'station-model-connection',
+              name: 'Model connection',
+            },
+          ],
+        }),
+      ),
+    );
+    expect(health).toMatchObject({
+      verdict: 'setup',
+      label: 'Setup required',
+      needsAttention: true,
+    });
+  });
+
   test('policy outranks everything, and reads differently from Disabled', () => {
     const disallowed = deriveConnectionHealth(
       engineHealthInput(engine({ enabled: false, prerequisites: [signIn] })),

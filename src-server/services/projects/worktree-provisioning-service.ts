@@ -67,6 +67,14 @@ export interface WorktreeProvisionRequest {
   signal?: AbortSignal;
   /** The caller holds a resumed create claim and verified no Session started. */
   adoptUnstartedWorktree?: true;
+  /**
+   * #5960: provision even when the Project folder has uncommitted changes.
+   * The new worktree starts from the resolved base commit and never holds
+   * them. Set only where leaving them out is the point: a delegated writer
+   * isolated from another agent writing in that folder, whose uncommitted
+   * changes are that agent's work in progress, not the new writer's input.
+   */
+  excludeUncommittedSource?: true;
 }
 
 /** #4507: provisioning a Task-owned worktree, one per Task. */
@@ -88,6 +96,32 @@ export interface TaskWorktreeProvisionResult {
    * could be written, or Station stopped in between). `created`: new.
    */
   provenance: 'reused' | 'adopted' | 'created';
+}
+
+const DIRTY_PATHS_SHOWN = 3;
+
+/**
+ * #5960: the dirty-repository refusal names what is uncommitted and what to
+ * do, not only that something is. `changed` is `git status --porcelain`
+ * output, one line per path; the paths are the Project's own, which the
+ * caller could already read.
+ */
+function dirtyRepositoryRefusal(changed: readonly string[]): string {
+  const shown = changed.slice(0, DIRTY_PATHS_SHOWN).map((line) =>
+    line
+      .slice(3)
+      .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+      .trim(),
+  );
+  const more =
+    changed.length > DIRTY_PATHS_SHOWN
+      ? `, and ${changed.length - DIRTY_PATHS_SHOWN} more`
+      : '';
+  const count =
+    changed.length === 1
+      ? '1 uncommitted change'
+      : `${changed.length} uncommitted changes`;
+  return `Cannot provision isolated worktree from a dirty repository: the Project folder has ${count} (${shown.join(', ')}${more}). A new worktree starts from a commit and would not include them; commit or discard them, then start again.`;
 }
 
 /**
@@ -1725,6 +1759,9 @@ export class WorktreeProvisioningService {
             ownerKey: request.threadId,
             policy,
             signal: request.signal,
+            ...(request.excludeUncommittedSource
+              ? { excludeUncommittedSource: true as const }
+              : {}),
           }),
         );
       }
@@ -2098,6 +2135,8 @@ export class WorktreeProvisioningService {
      * --force` reuses that one registration instead of refusing it.
      */
     reuseOwnMissingPath?: boolean;
+    /** See {@link WorktreeProvisionRequest.excludeUncommittedSource}. */
+    excludeUncommittedSource?: true;
     signal?: AbortSignal;
   }): Promise<WorktreeSessionMetadata> {
     const { policy, signal } = request;
@@ -2136,13 +2175,12 @@ export class WorktreeProvisioningService {
       const status = await this.git.run([...repo, 'status', '--porcelain'], {
         env,
       });
-      if (status.stdout.trim()) {
+      const changed = status.stdout.split('\n').filter((line) => line.trim());
+      if (changed.length > 0 && !request.excludeUncommittedSource) {
         worktreeConflictPreventedTotal.add(1, {
           detection_source: 'dirty_repo',
         });
-        throw new Error(
-          'Cannot provision isolated worktree from a dirty repository',
-        );
+        throw new Error(dirtyRepositoryRefusal(changed));
       }
 
       const branch = buildWorktreeBranchName({

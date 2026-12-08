@@ -1,0 +1,7 @@
+{
+  "revision": "12f903b6fdff60cf91bc77d3dae656f37fa5428d",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Its only notification-delivery citation is that webhook turns raise no card alerts; the bell-row change (next-step action, Mark done in menu/swipe, engine tile) does not touch that claim. No prose change.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]}
+  ]
+}

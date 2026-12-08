@@ -1,40 +1,18 @@
-import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ReactNode } from 'react';
+import {
+  COORDINATOR_LABEL,
+  type IncomingStationOrigin,
+  incomingSenderSummary,
+  PROVIDER_TURN_LABEL,
+  PULL_REQUEST_FEEDBACK_LABEL,
+  senderAgentLabel,
+  senderSessionLabel,
+  unattributedLabel,
+} from '../../../utils/agent-sender-labels';
 import { ArrowDownGlyph, InboxGlyph } from '../../icons/Glyph';
 import { AgentSessionLink } from './AgentSessionLink';
 import './agent-message.css';
-
-/** What to call a sender's Session when it has no title. */
-function senderSessionLabel(sender: ClientOriginSender): string {
-  return sender.title ?? `Session ${sender.sessionId.slice(0, 8)}`;
-}
-
-/** The sender's Agent for the header: its own name, else its engine's. */
-function senderAgentLabel(sender: ClientOriginSender): string | undefined {
-  return (
-    sender.agent ??
-    (sender.engine
-      ? (engineDisplayLabel(sender.engine as EngineId) ?? sender.engine)
-      : undefined)
-  );
-}
-
-const PULL_REQUEST_FEEDBACK_LABEL = 'Pull request feedback from Station';
-
-/** Which Station flow sent a row nobody typed (`stationTurnOrigin`). */
-export type IncomingStationOrigin = 'delegation' | 'automation';
-
-/**
- * An unattributed row a known Station flow sent says which flow: a delegated
- * Task's brief is the delegating agent's instructions, not "sender unknown".
- */
-function unattributedLabel(origin: IncomingStationOrigin | undefined): string {
-  if (origin === 'delegation') return 'Task brief from the delegating agent';
-  if (origin === 'automation') return 'Automation run started by Station';
-  return 'Automated message · sender unknown';
-}
 
 /** The accessible name of the whole incoming message. */
 export function incomingMessageLabel(
@@ -45,8 +23,8 @@ export function incomingMessageLabel(
     return origin
       ? `${unattributedLabel(origin)}, not from you`
       : 'Automated message: sender unknown';
-  if (sender.kind === 'provider') return 'The engine replied on its own';
-  if (sender.kind === 'coordinator') return 'Update from Station';
+  if (sender.kind === 'provider') return PROVIDER_TURN_LABEL;
+  if (sender.kind === 'coordinator') return COORDINATOR_LABEL;
   if (sender.kind === 'pull-request-feedback')
     return `${PULL_REQUEST_FEEDBACK_LABEL}, not from you`;
   const agent = senderAgentLabel(sender);
@@ -83,14 +61,14 @@ export function IncomingAgentHeader({
     return (
       <p className="agent-cause">
         <InboxGlyph />
-        The engine replied on its own
+        {PROVIDER_TURN_LABEL}
       </p>
     );
   if (sender.kind === 'coordinator')
     return (
       <p className="agent-cause">
         <InboxGlyph />
-        Update from Station
+        {COORDINATOR_LABEL}
       </p>
     );
   // Station composed it from the pull request's checks and reviews: not a
@@ -145,18 +123,7 @@ export function IncomingAgentCause({
   origin?: IncomingStationOrigin;
   children?: ReactNode;
 }) {
-  const label =
-    sender.kind === 'unattributed'
-      ? unattributedLabel(origin)
-      : sender.kind === 'provider'
-        ? 'The engine replied on its own'
-        : sender.kind === 'coordinator'
-          ? 'Update from Station'
-          : sender.kind === 'pull-request-feedback'
-            ? PULL_REQUEST_FEEDBACK_LABEL
-            : sender.kind === 'delegation-result'
-              ? incomingMessageLabel(sender)
-              : `From ${senderSessionLabel(sender)}${senderAgentLabel(sender) ? ` · ${senderAgentLabel(sender)}` : ''}`;
+  const label = incomingSenderSummary(sender, origin);
   return (
     <details
       className="agent-cause-disclosure"

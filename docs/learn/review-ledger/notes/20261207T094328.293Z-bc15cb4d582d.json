@@ -1,0 +1,7 @@
+{
+  "revision": "a522042153dafc1468daa09cd24b2f73fc6fbbdd",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Read the whole page against the change to ui-copy.md and scripts/ui-css-slop.mjs: its two statements about type (lint:component-style flags literal font sizes; run ui-css-slop:ratchet for CSS and fix a failure by rewriting, with --update only for shrinkage or a reviewed exception) are still accurate, and ui-css-slop's type kinds are strict with no baseline, which makes the second statement stricter, not wrong. The Design system paragraph (style with --k-* tokens, not hard-coded font sizes) matches the new rule. No edit needed.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]}
+  ]
+}

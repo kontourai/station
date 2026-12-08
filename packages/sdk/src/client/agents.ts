@@ -241,13 +241,13 @@ export async function createAgentDetailed(
 export async function materializeEngineAgent(
   apiBase: string,
   engineId: string,
-  opts?: ClientRequestOptions,
+  opts?: ClientRequestOptions & { explicitAdd?: true },
 ): Promise<{ data: unknown; created: boolean; warnings?: string[] }> {
   const response = await mutateJson(
     `${apiBase}/agents/materialize-engine`,
     'POST',
     opts,
-    { engineId },
+    { engineId, ...(opts?.explicitAdd ? { explicitAdd: true } : {}) },
   );
   const result = (await readAgentBody(response)) as AgentEnvelope<unknown> & {
     created?: boolean;

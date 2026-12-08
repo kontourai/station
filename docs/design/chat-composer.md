@@ -1220,6 +1220,38 @@ without the directory retain the explicitly labelled loaded-window map.
 
 History replay has its own timeline and shows no rail.
 
+### Ephemeral notices
+
+An ephemeral notice is a system line the browser adds to a chat. It is not part
+of the conversation record, so a reload or opening another conversation drops
+it. A notice describes one moment or one condition, so each one names what ends
+it (`EphemeralEnd`, `endsWhen`), and the type checker refuses a notice that
+names nothing:
+
+| Ends when | Used for | Examples |
+| --- | --- | --- |
+| The next send (`next-send`) | The result of something the person just did | Command output and refusals, Stop outcomes, "Model selected", "Approval mode set", a message not sent again because it was already delivered |
+| No turn is running (`turn-idle`) | Advice about the running turn | "Send it after the turn finishes", MCP prompts and attachments that cannot be queued during a turn, steering confirmations and held steers |
+| The turn starts (`turn-started`) | Waiting for the turn to start | "Wait for the turn to start before using Send now" |
+| Nothing waits to send (`retry-settled`) | The queued-retry notice | "Send wasn't confirmed — queued to retry automatically" |
+| Dismissal (`dismissed`) | A failure to read and act on, or text kept nowhere else | Send failures, a full-access refusal, a dropped queued message with its text, background task results, Station's session-posture warnings, an MCP sign-in link |
+
+The chat store removes `turn-idle` and `turn-started` notices on the update
+that ends their condition. A send the person makes removes `next-send`
+notices; an outbox replay is not their send and removes none. Every slash
+command's output is `next-send`. A send failure stays readable after a later
+send, without its Retry (#4400).
+
+Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
+`status: {type: "started"}`, then `{type: "completed"}` with the engine's
+summary (kiro-cli 3.8.2, observed in #5963). While it runs, the chat shows one
+ephemeral line, **Compacting context…**. The completed report removes that
+line, and the adapter records a durable `kiro-acp/context-compacted` marker,
+which the transcript draws as **Context compacted**, as it does for Codex and
+Grok. The summary is never shown. `_kiro.dev/clear/status` carries no status,
+so a clear stays one ephemeral **History cleared.** line. The v3 engine
+refuses `_kiro.dev/commands/execute` and sends neither report.
+
 ## 1. The principle: if an agent can't drive it, it's broken
 
 Station's thesis is agents doing real work with receipts. That obligates Station's own UI

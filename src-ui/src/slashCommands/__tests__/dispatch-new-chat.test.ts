@@ -96,6 +96,7 @@ describe('/new and /clear', () => {
       expect(openNewChat).not.toHaveBeenCalled();
       expect(addEphemeralMessage).toHaveBeenCalledWith('session-1', {
         role: 'system',
+        endsWhen: 'next-send',
         content: '/clear isn’t a Station command. Use /new for a new chat.',
       });
     },
@@ -156,6 +157,7 @@ describe('/new and /clear', () => {
     );
     expect(addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content: '/new takes no text.',
     });
   });
@@ -176,6 +178,7 @@ describe('/new and /clear', () => {
     );
     expect(addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content: '/clear isn’t a Station command. Use /new for a new chat.',
     });
     // Not a command that ran: the line stays in the composer (#5491).
@@ -208,6 +211,7 @@ describe('/new and /clear', () => {
     await expect(result).resolves.toBe(true);
     expect(addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content: '/deploy didn’t run. Enter a value for env',
     });
     expect(updateChat).not.toHaveBeenCalledWith(

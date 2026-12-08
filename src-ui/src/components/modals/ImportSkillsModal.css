@@ -22,7 +22,7 @@
 }
 
 .import-modal__preview-title {
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 
 .import-modal__preview-list {
@@ -53,7 +53,7 @@
 
 .import-modal__name-input {
   padding: 2px 4px;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 600;
   font-family: var(--font-mono);
   color: var(--color-primary);
@@ -72,7 +72,7 @@
 }
 
 .import-modal__file-label {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin-left: auto;
 }
@@ -80,7 +80,7 @@
 .import-modal__desc-input {
   width: 100%;
   padding: 2px 4px;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-secondary);
   border: 1px solid transparent;
   border-radius: 3px;

@@ -114,6 +114,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
 import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
@@ -1474,6 +1475,7 @@ function LiveConversationBody({
       // (station#2600 review).
       addEphemeralMessage(activeSession.id, {
         role: 'system',
+        endsWhen: 'dismissed',
         content: `[SYSTEM_EVENT] ${describeStationFailure(error).body}`,
       });
     },
@@ -2538,6 +2540,7 @@ function LiveConversationBody({
               if (!clientInputId) {
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
+                  endsWhen: 'turn-idle',
                   content:
                     'This pending message has no delivery identity. Keep it queued or reopen the conversation before steering.',
                 });
@@ -2555,6 +2558,7 @@ function LiveConversationBody({
               ) {
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
+                  endsWhen: 'turn-idle',
                   content:
                     'This pending message changed. Review the current queue before steering it.',
                 });
@@ -2607,6 +2611,7 @@ function LiveConversationBody({
                   }
                   addEphemeralMessage(activeSession.id, {
                     role: 'system',
+                    endsWhen: 'turn-idle',
                     content:
                       'Station has not confirmed this steer. It remains held for review.',
                   });
@@ -2643,6 +2648,7 @@ function LiveConversationBody({
                     retireConfirmedById();
                     addEphemeralMessage(activeSession.id, {
                       role: 'system',
+                      endsWhen: 'turn-idle',
                       content: 'Steering sent.',
                     });
                     return true;
@@ -2660,6 +2666,7 @@ function LiveConversationBody({
                     });
                     addEphemeralMessage(activeSession.id, {
                       role: 'system',
+                      endsWhen: 'turn-idle',
                       content:
                         'Steering delivery is still unconfirmed. Your message remains held.',
                     });
@@ -2721,6 +2728,7 @@ function LiveConversationBody({
                   retireConfirmedById();
                   addEphemeralMessage(activeSession.id, {
                     role: 'system',
+                    endsWhen: 'turn-idle',
                     content: 'Steering sent.',
                   });
                   return true;
@@ -2754,6 +2762,7 @@ function LiveConversationBody({
                 });
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
+                  endsWhen: 'dismissed',
                   sendFailure: true,
                   content: steerRefusalMessage(result),
                 });
@@ -2774,6 +2783,7 @@ function LiveConversationBody({
                 addEphemeralMessage(activeSession.id, {
                   role: 'system',
                   ...(conflict ? { sendFailure: true } : {}),
+                  endsWhen: conflict ? 'dismissed' : 'turn-idle',
                   content: conflict
                     ? 'That steer key names different input. Review the held message before resending.'
                     : 'Station could not confirm steering delivery. Your message remains held.',
@@ -2823,6 +2833,11 @@ function LiveConversationBody({
       <DelegationGrantPostureBadge
         apiBase={apiBase}
         sessionId={activeOrchestrationSession?.threadId}
+      />
+      <AutopilotPostureControl
+        apiBase={apiBase}
+        sessionId={activeOrchestrationSession?.threadId}
+        conversationId={activeSession.conversationId}
       />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}

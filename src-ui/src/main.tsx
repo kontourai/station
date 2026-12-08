@@ -15,9 +15,15 @@ import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
 import { installFoldGeometry } from './platform/fold/foldSources';
+import { hasTauriRuntime } from './platform/native';
+import { DesktopWindowShortcuts } from './platform/native/DesktopWindowShortcuts';
 import { NativeRelayEntryBoundary } from './platform/native/NativeRelayEntryBoundary';
 import { NativeRelayLinkIntake } from './platform/native/NativeRelayLinkIntake';
 import { NativeRendererMountCommit } from './platform/native/rendererLiveness';
+import {
+  WindowsCaption,
+  WindowsDesktopCaption,
+} from './platform/native/WindowsCaption';
 import { SharedAnswerBoundary } from './views/share/SharedAnswerBoundary';
 
 // Expose shared modules globally for dynamically loaded plugin bundles. This
@@ -307,6 +313,18 @@ bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 applyCachedCustomAppearance();
 
 function renderApp(): void {
+  if (
+    hasTauriRuntime() &&
+    window.location.search === '?station-browser-preview-chrome'
+  ) {
+    ReactDOM.createRoot(document.getElementById('root')!).render(
+      <header className="windows-preview-titlebar" data-tauri-drag-region>
+        Station Browser Preview
+        <WindowsCaption />
+      </header>,
+    );
+    return;
+  }
   // A notification link loaded cold names its Station: hold its conversation
   // back from the URL until the opener knows which Station that is. A
   // navigation before then supersedes it.
@@ -343,15 +361,16 @@ function renderApp(): void {
         <StartupHandoff />
         <NativeRendererMountCommit />
         <PlatformBootstrap>
-          <WebOfflineShell />
-          <NativeRelayLinkIntake>
-            <ClientOriginProfileBridge />
-            <ApiBaseProvider>
-              <NativeRelayEntryBoundary>
-                <OfflineReadingBoundary>
-                  <PlatformSessionGate apiBase={localUiApiBase}>
-                    <QueryClientProvider client={bootstrapQueryClient}>
-                      {/* COMPOSITION BOUNDARY (hosted connect-modal regression):
+          <KeyboardShortcutsProvider>
+            <WebOfflineShell />
+            <NativeRelayLinkIntake>
+              <ClientOriginProfileBridge />
+              <ApiBaseProvider>
+                <NativeRelayEntryBoundary>
+                  <OfflineReadingBoundary>
+                    <PlatformSessionGate apiBase={localUiApiBase}>
+                      <QueryClientProvider client={bootstrapQueryClient}>
+                        {/* COMPOSITION BOUNDARY (hosted connect-modal regression):
                   navigation, toasts, and the connection recovery shell are
                   STABLE across authority activation transitions.
                   `AuthorityQueryProvider` below replaces its entire
@@ -363,44 +382,43 @@ function renderApp(): void {
                   protected data stays fully quarantined per authority.
                   ScopedToastProvider clears live notices and callbacks when
                   the selected Station changes. */}
-                      <NavigationProvider>
-                        <ScopedToastProvider>
-                          <NativeConnectionStartup
-                            load={loadMobileConnectionStartup}
-                            nonMobileRecovery={
-                              <RecoveryQueryBoundary>
-                                <DeferredCapabilityBoundary
-                                  id="connection-recovery"
-                                  load={loadOnboardingGate}
-                                  copy={{
-                                    // The title renders as the banner's badge, which
-                                    // is uppercased and sits beside two-word badges —
-                                    // a sentence here reads as shouting. The full
-                                    // statement is the message below.
-                                    failureTitle: 'Recovery unavailable',
-                                    failure:
-                                      'Saved-Station recovery did not start. The workspace stays usable; reload to verify or restore saved Stations.',
-                                  }}
-                                />
-                              </RecoveryQueryBoundary>
-                            }
-                          >
-                            <AuthorityQueryProvider
-                              localUiApiBase={localUiApiBase}
+                        <NavigationProvider>
+                          <ScopedToastProvider>
+                            <NativeConnectionStartup
+                              load={loadMobileConnectionStartup}
+                              nonMobileRecovery={
+                                <RecoveryQueryBoundary>
+                                  <DeferredCapabilityBoundary
+                                    id="connection-recovery"
+                                    load={loadOnboardingGate}
+                                    copy={{
+                                      // The title renders as the banner's badge, which
+                                      // is uppercased and sits beside two-word badges —
+                                      // a sentence here reads as shouting. The full
+                                      // statement is the message below.
+                                      failureTitle: 'Recovery unavailable',
+                                      failure:
+                                        'Saved-Station recovery did not start. The workspace stays usable; reload to verify or restore saved Stations.',
+                                    }}
+                                  />
+                                </RecoveryQueryBoundary>
+                              }
                             >
-                              <TranscriptAppWorkspaceProvider>
-                                <AccountPreferencesProvider>
-                                  <ManagedPolicyProvider>
-                                    <SyntaxHighlighterProvider>
-                                      <AuthProvider>
-                                        {/* extension-registry stays in the protected
+                              <AuthorityQueryProvider
+                                localUiApiBase={localUiApiBase}
+                              >
+                                <TranscriptAppWorkspaceProvider>
+                                  <AccountPreferencesProvider>
+                                    <ManagedPolicyProvider>
+                                      <SyntaxHighlighterProvider>
+                                        <AuthProvider>
+                                          {/* extension-registry stays in the protected
                             query/auth boundary: PluginRegistryBootstrap
                             invalidates ['layouts'] on the authority client
                             and must never run against the observation
                             bootstrap client. Navigation/toast read from
                             the stable providers above. */}
-                                        <PermissionManager>
-                                          <KeyboardShortcutsProvider>
+                                          <PermissionManager>
                                             <ConversationsProvider>
                                               <ActiveChatsProvider>
                                                 <VoiceProviderContext>
@@ -435,34 +453,36 @@ function renderApp(): void {
                                                 </VoiceProviderContext>
                                               </ActiveChatsProvider>
                                             </ConversationsProvider>
-                                          </KeyboardShortcutsProvider>
-                                        </PermissionManager>
-                                        <DeferredCapabilityBoundary
-                                          id="extension-registry"
-                                          failurePresentation="notification"
-                                          load={loadPluginRegistryBootstrap}
-                                          copy={{
-                                            failureTitle:
-                                              EXTENSIONS_UNAVAILABLE_LABEL,
-                                            failure:
-                                              'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
-                                          }}
-                                        />
-                                      </AuthProvider>
-                                    </SyntaxHighlighterProvider>
-                                  </ManagedPolicyProvider>
-                                </AccountPreferencesProvider>
-                              </TranscriptAppWorkspaceProvider>
-                            </AuthorityQueryProvider>
-                          </NativeConnectionStartup>
-                        </ScopedToastProvider>
-                      </NavigationProvider>
-                    </QueryClientProvider>
-                  </PlatformSessionGate>
-                </OfflineReadingBoundary>
-              </NativeRelayEntryBoundary>
-            </ApiBaseProvider>
-          </NativeRelayLinkIntake>
+                                          </PermissionManager>
+                                          <DeferredCapabilityBoundary
+                                            id="extension-registry"
+                                            failurePresentation="notification"
+                                            load={loadPluginRegistryBootstrap}
+                                            copy={{
+                                              failureTitle:
+                                                EXTENSIONS_UNAVAILABLE_LABEL,
+                                              failure:
+                                                'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
+                                            }}
+                                          />
+                                        </AuthProvider>
+                                      </SyntaxHighlighterProvider>
+                                    </ManagedPolicyProvider>
+                                  </AccountPreferencesProvider>
+                                </TranscriptAppWorkspaceProvider>
+                              </AuthorityQueryProvider>
+                            </NativeConnectionStartup>
+                          </ScopedToastProvider>
+                        </NavigationProvider>
+                      </QueryClientProvider>
+                    </PlatformSessionGate>
+                  </OfflineReadingBoundary>
+                </NativeRelayEntryBoundary>
+              </ApiBaseProvider>
+            </NativeRelayLinkIntake>
+            <DesktopWindowShortcuts />
+          </KeyboardShortcutsProvider>
+          <WindowsDesktopCaption />
         </PlatformBootstrap>
       </React.StrictMode>
     ),
