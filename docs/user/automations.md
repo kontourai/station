@@ -270,3 +270,104 @@ For triage rules where a green run is the completion criterion, also set
 agent completes, provided there is no newer episode, open Task question,
 review thread, or declared or kept pull request. Use manual
 completion when the rule also owns remediation or review.
+
+## Run a GitHub rule in steps and answer between them
+
+With the **Automation steps** feature preview enabled (and **GitHub
+automation Tasks**), a GitHub rule can run in up to four steps and wait for
+your answer between them.
+
+A rule in steps needs an Agent that runs on Station's own engine with a
+model from an Ollama or Amazon Bedrock provider (**Customize → Providers**).
+For that rule the Agent answers in text and cannot use tools: it can draft,
+summarise and ask you something, and it cannot change files or run commands.
+
+What reaches the model is the Agent's instructions, its model, and the Task
+brief Station writes for every dispatched Task. Its tools, tool servers,
+skills, memory and access to the Project's files do not. The
+same Agent keeps all of them everywhere else: in a chat, on a schedule, and
+in a rule without steps.
+
+An Agent on any other engine (Claude Code, Codex and the rest), or one whose
+model comes from another kind of provider, cannot run a rule in steps yet.
+For an engine that can act, Station cannot yet show that a later step is
+allowed nothing the first step was not, after a wait that may last days.
+Those engines will be added one at a time.
+
+A step has its own instructions. Every step but the last also has a question
+and up to four choices; each choice either continues to the next step or
+stops. Add `steps` to the rule's `action` in the rule file and create or
+update it with `station automation rule-create` or `rule-update`:
+
+```json
+"steps": [
+  {
+    "id": "look",
+    "instructions": "Find the cause and report it. Change nothing.",
+    "ask": {
+      "question": "Open a pull request with the fix?",
+      "choices": [
+        { "id": "yes", "label": "Open it", "next": "continue" },
+        { "id": "no", "label": "Leave it", "next": "stop" }
+      ]
+    }
+  },
+  { "id": "act", "instructions": "Open a pull request with the fix." }
+]
+```
+
+The rule's turn budget (`budget.maxTurns`) must be at least the number of
+steps. An agent can also propose a rule with steps; its card shows them.
+
+When a step ends, the Task shows in **Needs you** with the question. Open
+the Task and choose an answer under **Plan → Open questions** or
+**Details → Started by automation**. The Station operator answers, in
+person. `station automation answer-step <run-id> <wait-id> <choice-id>`
+does the same; the run id, the question's wait id and the choice ids are
+`automation.steps` in the Task's API read.
+
+- Station checks the Agent when you save the rule, when a run starts and
+  before each later step. A rule whose Agent does not qualify is refused,
+  and the refusal says what a rule in steps needs.
+- A run stays on the provider it started on. If that provider is edited,
+  turned off or removed while the run waits, or the Agent is given another
+  provider, the run stops: no turn is sent and no prompt leaves Station. To
+  check, Station may read the model list of the provider the Agent has now.
+- A rule in steps states no approval mode (`approvalMode`): its steps never
+  ask for approval. A rule that states one is refused when you save it.
+- All steps run in the same Task and chat, under the rule's one budget.
+  Waiting for your answer does not use the time budget.
+- Write each step's instructions so they stand on their own. If Station
+  restarts while a run waits, the model is sent only the next step's
+  instructions, not what it wrote in the step before. The chat still shows
+  you the earlier steps.
+- Only your answer starts the next step. The agent cannot answer for you.
+- A run waits at one question for at most 7 days, counted from when the
+  question appeared. If you answer **continue** while every automation slot
+  is busy, the step starts when one is free, and the 7 days keep counting.
+- Sending your own message in the Task's chat while it waits stops the run:
+  the chat is yours from then on.
+- If the chat's Session ended or was replaced while it waited, the next step
+  is not sent and the run stops. Station does not send a step to any other
+  Session.
+- One rule can have 5 runs in steps open at once, and the Station 20. A run
+  past that does not start; **Settings → Automations** says so on its
+  episode, and you can retry it after answering or ending one.
+- The Task keeps each answer: what was chosen, by whom and when.
+- Changing the rule's steps, turning the rule off, or turning the preview
+  off stops a run that is waiting. Changing only its instructions or budget
+  does not.
+- Finished steps are not run again after a restart.
+
+When a run in steps stops early, its Task shows in **Needs you**, and after
+a failure its chat is marked **Blocked**. The Task does not show the reason
+yet: Station keeps it with the run. It is one of these:
+
+| Reason | What it means | What to do |
+| --- | --- | --- |
+| `step_engine_unsupported` | The rule's Agent cannot run steps: it is not on Station's own engine with a model from an Ollama or Amazon Bedrock provider, Station could not tell, or the provider the run started on was edited, turned off or removed. | Give the Agent such a model and retry the episode, or remove the steps. |
+| `step_wait_ceiling` | Nobody answered within 7 days, or the next step could not start in that time. | Retry the episode if the work is still wanted. |
+| `step_session_ended` | The Task's chat moved to another Session or its Session ended. | Start the work again. |
+| `step_budget_exhausted` | The rule's turn, token or time budget was used up before the next step. | Raise the budget in the rule. |
+| `step_mandate_damaged` | The steps stored with the run are not the steps the rule states. | Retry the episode; if it repeats, check the Station's data folder. |
+| `step-wait-limit` | Too many runs in steps are open (5 for a rule, 20 for the Station). | Answer or end one, then retry. |

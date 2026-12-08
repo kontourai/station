@@ -1,0 +1,15 @@
+{
+  "revision": "4f1d968a26635daa71da6294afe1495e8a90d10a",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"One row added to the table of diagnostic codes: step_engine_unsupported, kind input_unsupported, not retryable (#5869). Read it against PROVIDER_FAILURE_KINDS in packages/contracts/src/provider-failure.ts and the pinned row in packages/contracts/src/__tests__/provider-failure.test.ts: the three agree. The paragraph on the source inventory guard still describes what the guard does; it is the guard that required this row.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/glossary.md","note":"The change to the contracts reference is one row in its table of diagnostic codes (step_engine_unsupported, input_unsupported, not retryable). Searched docs/glossary.md, docs/guides/integrating-station.md and packages/contracts/AGENTS.md for that code, for the failure kinds and for the provider-failure subpath: none names an individual diagnostic code or the table, so nothing on those pages changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The change to the contracts reference is one row in its table of diagnostic codes (step_engine_unsupported, input_unsupported, not retryable). Searched docs/glossary.md, docs/guides/integrating-station.md and packages/contracts/AGENTS.md for that code, for the failure kinds and for the provider-failure subpath: none names an individual diagnostic code or the table, so nothing on those pages changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The change to the contracts reference is one row in its table of diagnostic codes (step_engine_unsupported, input_unsupported, not retryable). Searched docs/glossary.md, docs/guides/integrating-station.md and packages/contracts/AGENTS.md for that code, for the failure kinds and for the provider-failure subpath: none names an individual diagnostic code or the table, so nothing on those pages changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"One expected row added (step_engine_unsupported, input_unsupported, false). docs/reference/contracts.md cites this file as the pinned wire test for the mapping; its statement that every mapping and its retry eligibility is pinned there still holds, and the table row for this code matches the test row.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}
