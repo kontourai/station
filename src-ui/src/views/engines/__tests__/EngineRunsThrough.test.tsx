@@ -107,16 +107,12 @@ const OPENAI_ONLY = {
   'anthropic-messages': 'does-not-answer',
 };
 
-function pickerElement(
+function renderPicker(
   engine: 'claude' | 'codex' = 'claude',
-  handlers: {
-    onChange?: (proxyId: string) => void;
-    /** The provider the page is holding as the engine's choice. */
-    selected?: string;
-  } = {},
+  onChange: (proxyId: string) => void = vi.fn(),
 ) {
   const name = engine === 'claude' ? 'Claude Code' : 'Codex';
-  return (
+  return render(
     <EngineRunsThrough
       connection={
         {
@@ -127,26 +123,17 @@ function pickerElement(
           enabled: true,
           status: 'ready',
           capabilities: [],
-          config: handlers.selected
-            ? { proxyConnectionId: handlers.selected }
-            : {},
+          config: {},
           prerequisites: [],
         } as never
       }
       engineName={name}
       engine={engine}
-      onChange={handlers.onChange ?? vi.fn()}
+      onChange={onChange}
       saving={false}
       feedback={null}
-    />
+    />,
   );
-}
-
-function renderPicker(
-  engine: 'claude' | 'codex' = 'claude',
-  handlers: Parameters<typeof pickerElement>[1] = {},
-) {
-  return render(pickerElement(engine, handlers));
 }
 
 function options(group: string) {
@@ -416,7 +403,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     checkFormats.mockRejectedValue(new ProviderFormatsUnsupportedError());
     state.providers = [addedProxy('legacy', 'Legacy proxy')];
     const onChange = vi.fn();
-    renderPicker('claude', { onChange });
+    renderPicker('claude', onChange);
     // Before the host is known to be old, a proxy with no answers is not chosen.
     expect(options('Through a proxy')).toEqual([]);
 
