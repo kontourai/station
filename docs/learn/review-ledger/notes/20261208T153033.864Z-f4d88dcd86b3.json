@@ -1,0 +1,7 @@
+{
+  "revision": "65b25812a06dab5c55cf03ac46de4d064293b2ff",
+
+  "notes": [
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Checked the fixture uses a canonical index and a linked subsystem map. The regression asserts the exported module link targets its owning map. The focused Knowledge Graph and Learning Media suites passed 21 tests.","inputs":["examples/repository-knowledge-graph/__tests__/repository-knowledge-graph.test.mjs"]}
+  ]
+}
