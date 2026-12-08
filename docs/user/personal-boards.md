@@ -127,7 +127,7 @@ delete or move is reported, and the Board comes back.
 
 Existing Boards with configured Layout tabs keep those tabs when you add a
 dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**
-preview; see [plugins](../guides/plugins.md#let-a-pane-be-an-app-of-its-own))
+preview; see [plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#let-a-pane-be-an-app-of-its-own))
 is a Board with one tab that renders the pane and no Project. It is listed
 under **Apps** like any Board and offers no **Build dashboard**, because the
 screen is the plugin's. Arbitrary plugin-pane composition still follows the existing Layout
