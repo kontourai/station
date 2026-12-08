@@ -483,7 +483,10 @@ How it is enforced, with no engine named outside the adapters:
   instructions. No caller of a start or a turn can name a provider. A
   stepped run's turn on a Session bound to nothing is refused before any
   request, so it never reaches the adapter's own default server or default
-  credentials.
+  credentials. In the Session's model launch plan the orchestration service
+  names that saved provider as the model connection, at start, on each turn
+  and on resume; a Session that is no stepped run's gets exactly what the
+  adapter declares.
 - **The guard at the model call.** The `text-only` ground brings its own
   guard, on the line before the model call both engines share
   (`AiSdkLLMProvider.createStream`). On a stepped run's turn, a tool list
