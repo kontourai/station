@@ -72,7 +72,7 @@ export class DevicePairingNotificationProvider
         .filter((request) => request.expiresAt > now)
         .map((request) => ({
           category: DEVICE_PAIRING_NOTIFICATION_CATEGORY,
-          title: 'A device is asking to pair',
+          title: 'A device is asking to connect',
           body: `${request.deviceName} is waiting for approval on this Station.`,
           priority: 'high' as const,
           // The request window is short. Letting the notification outlive it

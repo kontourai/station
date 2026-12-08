@@ -740,11 +740,7 @@ import {
   PairingFailureLimiter,
   type PairingFailureState,
 } from '../../security/pairing-failure-limiter.js';
-import {
-  grantedPairingScope,
-  type PairingScopeContextStore,
-  refusedOnWebSocket,
-} from '../../security/pairing-route-scopes.js';
+import { refusedOnWebSocket } from '../../security/pairing-route-scopes.js';
 import { runtimeRemoteStationReadAuthority } from '../../security/remote-station-read-authority.js';
 import {
   attestedBrowserVisibleHost,
@@ -1282,6 +1278,7 @@ import {
 import {
   mayAnswerDelegatedRequest,
   runtimeAttentionRouteOptions,
+  runtimePairingDecisionFor,
 } from './runtime-attention-route-options.js';
 import { composeProjectLibraryDeps } from './runtime-project-library.js';
 import {
@@ -3427,7 +3424,9 @@ export function configureRuntimeRoutes(
     context.logger.warn(
       record.event === 'station.pairing.approved'
         ? 'Device pairing approved'
-        : 'Device pairing approval refused',
+        : record.event === 'station.pairing.match_mismatch'
+          ? 'Device pairing number mismatch'
+          : 'Device pairing approval refused',
       { ...record },
     );
   const pairingAuthFailureAudit = (record: PairingAuthFailureAuditRecord) =>
@@ -3927,6 +3926,21 @@ export function configureRuntimeRoutes(
         isRuntimeRequestPrincipalCurrent(
           request,
           context.environmentSecurityService,
+        ),
+      pairingDecisionFor: (request, pending) =>
+        runtimePairingDecisionFor(
+          request,
+          pending,
+          context.environmentSecurityService,
+        ),
+      mayDenyPairingRequest: (request, requestId) =>
+        runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          {
+            method: 'DELETE',
+            path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+          },
         ),
       connectedClientPresence,
       clientPresenceAvailable: hostedTenantRegistry === undefined,
@@ -15328,9 +15342,12 @@ async function readPairingOfferJson(
   }
 }
 
-function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
+function pairingErrorStatus(
+  error: unknown,
+): 400 | 403 | 404 | 409 | 410 | 429 | 503 {
   if (!(error instanceof DevicePairingError)) return 400;
   if (error.code === 'offer_capacity_reached') return 429;
+  if (error.code === 'match_number_unavailable') return 503;
   // 403, not 401: the caller may well have presented nothing, but the fix is
   // not "authenticate this same request" — an approval this request is not
   // permitted to make has to happen somewhere else (the host CLI, or a session
@@ -15350,6 +15367,8 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
   if (error.code === 'offer_expired') return 410;
   if (
     error.code === 'offer_unavailable' ||
+    error.code === 'match_number_mismatch' ||
+    error.code === 'request_decided' ||
     error.code === 'request_not_confirmed' ||
     error.code === 'device_active' ||
     // station#3816: a conflict, not a bad request — the caller's edit was
@@ -15362,6 +15381,16 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
   }
   return 400;
 }
+
+const PAIRING_MATCH_UPDATE_REQUIRED = {
+  error: 'update_required',
+  message:
+    'This Station now asks whoever approves to type a number your device shows. Update Station on this device, then ask again.',
+} as const;
+
+const MATCH_NUMBER_ON_PASSKEY_PAGE = {
+  error: 'match_number_on_passkey_page',
+} as const;
 
 function pairingErrorCode(error: unknown): string {
   return error instanceof DevicePairingError ? error.code : 'invalid_request';
@@ -15756,6 +15785,16 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'invalid_request' }, 400);
     if (!timingSafeSecretEqual(body.secret, localGrantSecret))
       return c.json({ error: 'local_grant_forbidden' }, 403);
+    if (body.action === 'approve') {
+      return c.json(
+        {
+          error: 'review_in_station',
+          message:
+            'Review this request in Station › Devices with access. Approving there needs the number the device shows.',
+        },
+        400,
+      );
+    }
     try {
       if (body.action === 'list') {
         try {
@@ -15767,9 +15806,7 @@ export function configureDevicePairingPublicRoutes(
       }
       const requestId = body.requestId as string;
       let result: DevicePairingRequest;
-      if (body.action === 'approve') {
-        result = pairing.confirmRequest(requestId, { kind: 'local-grant' });
-      } else if (pairing.isRelayEnrollmentRequest(requestId)) {
+      if (pairing.isRelayEnrollmentRequest(requestId)) {
         if (!options.relayEnrollment)
           return c.json({ error: 'person_binding_unavailable' }, 409);
         const request = pairing
@@ -15783,10 +15820,7 @@ export function configureDevicePairingPublicRoutes(
         result = pairing.denyRequest(requestId);
       }
       options.audit?.({
-        event:
-          body.action === 'approve'
-            ? 'station.pairing.approved'
-            : 'station.pairing.refused',
+        event: 'station.pairing.refused',
         approver: 'local-grant',
         source: result.source,
         timestamp: Date.now(),
@@ -15862,41 +15896,18 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'local_grant_forbidden' }, 403);
     }
     try {
-      const offer = pairing.createOffer({
+      const { replacement, ...result } = pairing.mintDeviceSession({
         endpoint: new URL(c.req.url).origin,
-        // Exchanged below with home possession (#4519).
-        homePossession: true,
-      });
-      const request = pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
         deviceName: body.deviceName,
         clientInstanceId: body.clientInstanceId as string | undefined,
-        source: 'same-origin',
-        // Not 'off-box': this request never left the machine. `local-grant`
-        // approval below does not consult this value at all (see
-        // `PairingApproval`'s doc) — it is recorded honestly rather than
-        // spoofed to fit the unauthenticated-approval path.
-        requesterPosition: 'unproven',
+        locality: 'home-possession',
+        mintKind: 'local-grant',
       });
-      const approval: PairingApproval = { kind: 'local-grant' };
-      pairing.confirmRequest(request.requestId, approval);
       options.audit?.({
         event: 'station.pairing.approved',
         approver: 'local-grant',
-        source: request.source,
+        source: 'same-origin',
         timestamp: Date.now(),
-      });
-      const { replacement, ...result } = pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId: body.clientInstanceId as string | undefined,
-        locality: 'home-possession',
-        // The one mint path that proves the caller read the owner-only
-        // per-boot secret FILE — the discriminator the native consent
-        // broker requires (station#3677 PR 3).
-        mintKind: 'local-grant',
       });
       deviceSessionExchanges.add(1, { outcome: 'issued', replacement });
       return c.json(result, 200);
@@ -16048,46 +16059,13 @@ export function configureDevicePairingPublicRoutes(
     // phone and a desktop could not both stay signed in. A browser that
     // already holds a session took the branch above and keeps its device.
     const uiBootstrapClientInstanceId = randomUUID();
-    let bootstrapOfferId: string | undefined;
     try {
-      const offer = pairing.createOffer({
+      const { replacement, ...result } = pairing.mintDeviceSession({
         endpoint: new URL(c.req.url).origin,
-        // Exchanged below with home possession only for a caller on this
-        // machine; any other is refused under the #4519 limit.
-        ...(isSameMachineBrowserCaller(c) ? { homePossession: true } : {}),
-      });
-      bootstrapOfferId = offer.offerId;
-      const request = pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
         deviceName: browserName,
         clientInstanceId: uiBootstrapClientInstanceId,
-        source: 'same-origin',
-        requesterPosition: 'unproven',
-      });
-      pairing.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-      const { replacement, ...result } = pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: request.requestId,
-        clientInstanceId: uiBootstrapClientInstanceId,
-        // Bind locality at mint. The launcher token was printed on this
-        // machine's terminal and `isSameMachineBrowserCaller` proves the
-        // browser presenting it is on this machine too — whether it reached
-        // the server socket directly or through Station's own UI proxy, which
-        // is what the printed `http://127.0.0.1:<uiPort>/#…` URL does
-        // (station#3876). A phone through that same proxy, a Serve hop, and
-        // an unattested header all still mint a session that is not the local
-        // operator.
         ...(isSameMachineBrowserCaller(c)
-          ? {
-              locality: 'home-possession',
-              // Same possession proof, DIFFERENT custody: this credential is
-              // handed to browser JS on the host, so it must never satisfy
-              // the native broker's local-grant requirement (station#3677
-              // PR 3 — same-origin plugin code runs where this token lives).
-              mintKind: 'ui-bootstrap',
-            }
+          ? { locality: 'home-possession', mintKind: 'ui-bootstrap' }
           : {}),
       });
       // Keep a valid capability retryable when the exchange refuses (for
@@ -16128,7 +16106,6 @@ export function configureDevicePairingPublicRoutes(
       // A refused exchange leaves a confirmed bootstrap request behind. It is
       // never useful without the launcher-owned offer, so cancel it before
       // returning: repeated quota retries must not consume offer capacity.
-      if (bootstrapOfferId) pairing.discardOffer(bootstrapOfferId);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -16230,6 +16207,8 @@ export function configureDevicePairingPublicRoutes(
       });
       return c.json({ error: 'invalid_request' }, 400);
     }
+    if (body.showsMatchNumber !== true)
+      return c.json(PAIRING_MATCH_UPDATE_REQUIRED, 400);
     const account = options.accountAuthentication?.current(c.req.raw);
     if (
       body.requireAccountBinding === true &&
@@ -16337,7 +16316,7 @@ export function configureDevicePairingPublicRoutes(
         source: requestSource,
         outcome: 'requested',
       });
-      // The requester shows the operator what to run to approve it.
+      c.header('Cache-Control', 'no-store');
       return c.json(
         { ...result, operatorCli: options.operatorCli?.() ?? 'station' },
         202,
@@ -16417,32 +16396,36 @@ export function configureDevicePairingPublicRoutes(
       return c.json({ error: 'invalid_request' }, 400);
     }
     try {
-      const request = pairing.requestPairing({
-        deviceName: body.deviceName,
-        offerId: body.offerId,
-        proof: body.proof,
-        clientInstanceId: body.clientInstanceId as string | undefined,
-        source: 'pairing-code',
-        requesterPosition: pairingRequesterPosition(c),
-        ...(() => {
-          const account = options.accountAuthentication?.current(c.req.raw);
-          return account?.kind === 'authenticated'
-            ? {
-                accountCandidate: {
-                  issuer: options.accountAuthentication!.describe().issuer,
-                  subject: account.session.subject,
-                  displayName: account.session.displayName,
-                },
-                accountCandidateSessionId: account.session.sessionId,
-              }
-            : {};
-        })(),
-      });
+      const request = pairing.requestPairing(
+        {
+          deviceName: body.deviceName,
+          offerId: body.offerId,
+          proof: body.proof,
+          clientInstanceId: body.clientInstanceId as string | undefined,
+          source: 'pairing-code',
+          requesterPosition: pairingRequesterPosition(c),
+          ...(() => {
+            const account = options.accountAuthentication?.current(c.req.raw);
+            return account?.kind === 'authenticated'
+              ? {
+                  accountCandidate: {
+                    issuer: options.accountAuthentication!.describe().issuer,
+                    subject: account.session.subject,
+                    displayName: account.session.displayName,
+                  },
+                  accountCandidateSessionId: account.session.sessionId,
+                }
+              : {};
+          })(),
+        },
+        body.showsMatchNumber === true,
+      );
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'requested',
       });
       failureLimiter.finalize(admission.admission, 'success');
+      if (request.status === 'pending') c.header('Cache-Control', 'no-store');
       return c.json(request, 202);
     } catch (error) {
       if (isPairingAuthenticationFailure(error)) {
@@ -16460,6 +16443,11 @@ export function configureDevicePairingPublicRoutes(
       } else {
         failureLimiter.finalize(admission.admission, 'pending');
       }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'update_required'
+      )
+        return c.json(PAIRING_MATCH_UPDATE_REQUIRED, 400);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -16663,6 +16651,12 @@ export function configureDevicePairingPublicRoutes(
           reason: pairingErrorCode(error),
         });
       }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'request_denied' &&
+        error.reason
+      )
+        return c.json({ error: 'request_denied', reason: error.reason }, 403);
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
@@ -16778,7 +16772,10 @@ export interface PairingApprovalAuditRecord {
    * name for approvals must not also be handed every refusal (station#1490
    * delta review L2).
    */
-  readonly event: 'station.pairing.approved' | 'station.pairing.refused';
+  readonly event:
+    | 'station.pairing.approved'
+    | 'station.pairing.refused'
+    | 'station.pairing.match_mismatch';
   readonly approver: PairingApproval['kind'];
   readonly source: DevicePairingRequest['source'];
   readonly timestamp: number;
@@ -16861,6 +16858,11 @@ export function configureDevicePairingHostRoutes(
     audit?: (record: PairingApprovalAuditRecord) => void;
     verifyOperatorCredential?: (credential: string) => boolean;
     isApprovalCurrent?: (request: Request) => boolean;
+    pairingDecisionFor?: (
+      request: Request,
+      pending: Parameters<typeof runtimePairingDecisionFor>[1],
+    ) => ReturnType<typeof runtimePairingDecisionFor>;
+    mayDenyPairingRequest?: (request: Request, requestId: string) => boolean;
     connectedClientPresence?: ClientConnectionPresence;
     /** Hosted tenants cannot safely share this process-local aggregate. */
     clientPresenceAvailable?: boolean;
@@ -16915,6 +16917,17 @@ export function configureDevicePairingHostRoutes(
   },
 ): void {
   const audit = options.audit;
+  const recordMismatch =
+    (approver: PairingApproval['kind']) =>
+    (source: DevicePairingRequest['source']) => {
+      devicePairingRequests.add(1, { source, outcome: 'mismatch', approver });
+      audit?.({
+        event: 'station.pairing.match_mismatch',
+        approver,
+        source,
+        timestamp: Date.now(),
+      });
+    };
   // A refused approval names the command that approves it on this host.
   const approvalRequiresOperator = (c: Context) =>
     c.json(
@@ -17573,14 +17586,34 @@ export function configureDevicePairingHostRoutes(
     } catch {
       return c.json({ error: 'pairing_unavailable' }, 503);
     }
-    return c.json({ requests: pairing.listRequests() });
+    return c.json({
+      requests: pairing.listRequests().map((request) => {
+        if (
+          request.status !== 'pending' ||
+          pairing.isRelayEnrollmentRequest(request.requestId)
+        )
+          return request;
+        const decision = options.pairingDecisionFor?.(c.req.raw, {
+          kind: request.kind ?? 'device',
+          scope: request.scope,
+          requireAccountBinding: request.requireAccountBinding,
+        });
+        return decision?.numberEntry
+          ? { ...request, numberEntry: decision.numberEntry }
+          : request;
+      }),
+    });
   });
   app.post('/api/pairing/requests/:requestId/account-consent', async (c) => {
     if (isAgentOriginatedRequest(c.req.raw))
       return c.json({ error: 'authentication_required' }, 403);
-    const body = await readPairingOfferJson(c.req.raw, new Set(['']));
-    if (!body || Object.keys(body).length !== 0)
-      return c.json({ error: 'invalid_request' }, 400);
+    const body = await readPairingOfferJson(
+      c.req.raw,
+      new Set(['', 'matchNumber']),
+    );
+    if (!body) return c.json({ error: 'invalid_request' }, 400);
+    if (Object.hasOwn(body, 'matchNumber'))
+      return c.json(MATCH_NUMBER_ON_PASSKEY_PAGE, 400);
     const requestId = c.req.param('requestId');
     const accountAuthentication = options.accountAuthentication;
     const snapshot = (): ConsentTargetSnapshot | null => {
@@ -17669,11 +17702,23 @@ export function configureDevicePairingHostRoutes(
   });
   app.post('/api/pairing/requests/:requestId/confirm', async (c) => {
     const requestId = c.req.param('requestId');
+    const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+    if (
+      isAgentOriginatedRequest(c.req.raw) ||
+      (actor?.kind === 'internal' && actor.credential !== 'internal-token') ||
+      actor?.deviceKind === 'delegation'
+    )
+      return approvalRequiresOperator(c);
     if (operatorSession(c.req.raw)) {
       const body =
         c.req.raw.body === null
           ? {}
-          : await readPairingOfferJson(c.req.raw, new Set(['', 'scope']));
+          : await readPairingOfferJson(
+              c.req.raw,
+              new Set(['', 'scope', 'matchNumber', 'matchNumber,scope']),
+            );
+      if (body && Object.hasOwn(body, 'matchNumber'))
+        return c.json(MATCH_NUMBER_ON_PASSKEY_PAGE, 400);
       if (
         !body ||
         Object.keys(body).some((key) => key !== 'scope') ||
@@ -17711,7 +17756,7 @@ export function configureDevicePairingHostRoutes(
       return stepUp(
         c,
         targetFor(pending),
-        `Approve pairing for “${pending.deviceName}”.`,
+        `Approve access for “${pending.deviceName}”.`,
         () => {
           const current = pairing
             .listRequests()
@@ -17746,19 +17791,12 @@ export function configureDevicePairingHostRoutes(
           : undefined,
       );
     }
-    // station#1490: the ONLY caller-identity signal this handler has. The
-    // granted-scope var is published by `runtime-http.ts` exclusively on the
-    // branch where a presented credential was verified AND satisfied the
-    // route's tier. Absence therefore means the request passed only through
-    // Station's exact internal-token attestation; it is never a bare
-    // loopback/SSH request, which runtime authentication rejects first.
-    // `DevicePairingService.confirmRequest` retains the downstream
-    // classification for this internal path.
     const approval: PairingApproval =
-      grantedPairingScope(c as unknown as PairingScopeContextStore) ===
-      undefined
-        ? { kind: 'unauthenticated' }
+      actor?.kind === 'internal'
+        ? { kind: 'unauthenticated', stationAttested: true }
         : { kind: 'presented-credential' };
+    if (!actor || options.isApprovalCurrent?.(c.req.raw) !== true)
+      return approvalRequiresOperator(c);
     try {
       // Existing bodyless approvals remain device-only. Identity binding is an
       // explicit operator action, never inferred from requester provenance.
@@ -17772,6 +17810,7 @@ export function configureDevicePairingHostRoutes(
       // What the approver keeps of the requested scope (the approval
       // surfaces' Limit access list); omitted keeps all of it.
       let grantedScope: string | undefined;
+      let matchNumber: unknown;
       if (c.req.raw.body !== null) {
         const body = await readPairingOfferJson(
           c.req.raw,
@@ -17781,6 +17820,13 @@ export function configureDevicePairingHostRoutes(
             'bindAccountIdentity',
             'scope',
             'bindVerifiedIdentity,scope',
+            'bindAccountIdentity,scope',
+            'matchNumber',
+            'matchNumber,scope',
+            'bindVerifiedIdentity,matchNumber',
+            'bindVerifiedIdentity,matchNumber,scope',
+            'bindAccountIdentity,matchNumber',
+            'bindAccountIdentity,matchNumber,scope',
           ]),
         );
         if (
@@ -17789,7 +17835,8 @@ export function configureDevicePairingHostRoutes(
             (key) =>
               key !== 'bindVerifiedIdentity' &&
               key !== 'bindAccountIdentity' &&
-              key !== 'scope',
+              key !== 'scope' &&
+              key !== 'matchNumber',
           ) ||
           (body.scope !== undefined && typeof body.scope !== 'string') ||
           (body.bindVerifiedIdentity !== undefined &&
@@ -17806,6 +17853,7 @@ export function configureDevicePairingHostRoutes(
         if (options.isApprovalCurrent?.(c.req.raw) !== true) {
           return approvalRequiresOperator(c);
         }
+        matchNumber = body.matchNumber;
         if (typeof body.scope === 'string') grantedScope = body.scope;
         if (body.bindVerifiedIdentity === true) {
           const actor = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
@@ -17963,12 +18011,13 @@ export function configureDevicePairingHostRoutes(
       }
       const request =
         relayConfirmation ??
-        pairing.confirmRequest(
-          requestId,
-          approval,
-          bindingApproval,
-          grantedScope === undefined ? undefined : { scope: grantedScope },
-        );
+        pairing.confirmRequest(requestId, approval, bindingApproval, {
+          scope: grantedScope,
+          matchNumber,
+          mayDeny:
+            options.mayDenyPairingRequest?.(c.req.raw, requestId) === true,
+          onMismatch: recordMismatch(approval.kind),
+        });
       devicePairingRequests.add(1, {
         source: request.source,
         outcome: 'approved',
@@ -18025,6 +18074,28 @@ export function configureDevicePairingHostRoutes(
         error.code === 'approval_requires_operator'
       )
         return approvalRequiresOperator(c);
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_required'
+      ) {
+        return c.json(
+          {
+            error: error.code,
+            message:
+              'Approving now needs the six-digit number the device shows. Update Station on this device, then approve again.',
+          },
+          400,
+        );
+      }
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_invalid'
+      ) {
+        return c.json(
+          { error: error.code, message: 'Type all six digits.' },
+          400,
+        );
+      }
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),

@@ -19,6 +19,7 @@
 import type { StationCapabilityFlags } from '@kontourai/station-contracts';
 
 export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
+  accessRequestMatchNumberV1: true,
   peerChatTunnelV1: true,
   delegationLocalConversationV1: true,
   // Cross-Station conversation handoff: the source route in
