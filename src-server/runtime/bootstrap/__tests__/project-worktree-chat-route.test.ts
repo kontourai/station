@@ -2,7 +2,7 @@
  * #5957: an ordinary chat in a Project whose mode is worktree, through the
  * real chat route, the real foreground execution, the real provisioning
  * service and a real repository. Two chats get two worktrees; a reply and a
- * restart stay in the first chat's worktree.
+ * restart stay in the first chat's worktree, and a stopped chat keeps it.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -18,7 +18,6 @@ import {
   CLIENT_ORIGIN_HEADER,
   serializeClientReportedOrigin,
 } from '@kontourai/station-contracts/client-origin';
-import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -226,7 +225,13 @@ describe('Project worktrees through the chat route', () => {
           },
         }),
       });
-    return { runtime, service, adapter, store, send };
+    const command = (body: { type: 'stopSession'; threadId: string }) =>
+      app.request('/api/orchestration/commands', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    return { runtime, service, adapter, store, send, command };
   }
 
   async function sendAndFinish(
@@ -298,7 +303,7 @@ describe('Project worktrees through the chat route', () => {
     );
   });
 
-  test('a chat whose Session exits cleanly keeps its worktree, its branch and work that was not committed', async () => {
+  test('a chat whose Session is stopped keeps its worktree, its branch and work that was not committed', async () => {
     const project = projectFixture();
     const station = chatStation(project);
     const sessionId = await sendAndFinish(station, 'exit-chat', 'first', 1);
@@ -311,40 +316,40 @@ describe('Project worktrees through the chat route', () => {
     git(cwd, 'commit', '--quiet', '--no-gpg-sign', '-m', 'work in the chat');
     const head = git(cwd, 'rev-parse', 'HEAD');
 
-    const exited = {
-      eventId: 'exit-chat-exited',
+    // The Stop a person presses: the service stops the engine, the engine
+    // reports its exit, and the runtime's own exit handler decides what
+    // happens to the worktree.
+    const settlementService = station.runtime['worktreeOutputSettlements'];
+    if (!settlementService) throw new Error('Missing settlement service');
+    const finalized = vi.spyOn(settlementService, 'finalizeSessionExit');
+    const stopped = await station.command({
+      type: 'stopSession',
       threadId: sessionId,
-      sessionId,
-      provider,
-      method: 'session.exited',
-      exitCode: 0,
-      createdAt: new Date().toISOString(),
-    };
-    station.store.appendEvent(exited as never);
-    station.runtime.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
-      event: exited,
     });
-    // The exit handler is asynchronous; give it the time the settlement
-    // test gives it, then look at what is on disk.
-    const settlements = station.store.worktreeOutputSettlementStore();
-    const deadline = Date.now() + 8_000;
-    while (
-      existsSync(cwd) &&
-      !settlements.read(sessionId) &&
-      Date.now() < deadline
-    )
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(stopped.status, await stopped.clone().text()).toBe(200);
+    await vi.waitFor(() => expect(finalized).toHaveBeenCalledTimes(1), {
+      timeout: 10_000,
+    });
+    expect(finalized.mock.calls[0]?.[0]).toMatchObject({
+      sessionId,
+      terminalState: 'cancelled',
+      metadata: { path: cwd, branch, cleanupPolicy: 'preserve' },
+    });
+    await finalized.mock.results[0]?.value;
 
-    expect(settlements.read(sessionId)?.record.outcome).toBeUndefined();
+    expect(
+      station.store.worktreeOutputSettlementStore().read(sessionId),
+    ).toBeUndefined();
     expect(existsSync(cwd)).toBe(true);
     expect(readFileSync(join(cwd, 'notes.txt'), 'utf8')).toBe(
       'not committed\n',
     );
     expect(git(project.repo, 'rev-parse', 'refs/heads/' + branch)).toBe(head);
 
-    // The chat goes on where it was: its next message runs in that folder.
+    // The chat goes on where it was: a new engine start, in that folder.
     await sendAndFinish(station, 'exit-chat', 'after-exit', 2);
-    expect(station.adapter.starts.at(-1)?.cwd).toBe(cwd);
+    expect(station.adapter.starts).toHaveLength(2);
+    expect(station.adapter.starts[1]?.cwd).toBe(cwd);
     expect(existsSync(join(cwd, 'notes.txt'))).toBe(true);
   });
 });

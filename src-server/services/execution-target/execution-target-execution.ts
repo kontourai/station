@@ -133,11 +133,14 @@ export async function provisionProjectWorktree(
 }
 
 /**
- * A chat's worktree holds a person's work in progress, committed or not. A
- * Session exit is not a decision about that work (#5957): the worktree and
- * its branch stay until a person keeps, discards or releases them, unless
- * the request's own policy says in so many words to remove them. A Task or a
- * delegation states its own policy where it provisions.
+ * A conversation's worktree holds work in progress, committed or not, and the
+ * conversation's next message runs in it. A Session exit is not a decision
+ * about that work (#5957): the worktree and its branch stay until a person
+ * discards them, unless the start's own policy says in so many words to
+ * remove them. This covers every conversation a person can open again (a
+ * chat, a scheduled chat, one an agent or a channel started). An ephemeral
+ * start is hidden and never continued, so the caller leaves its policy alone;
+ * a Task or a delegation states its own policy where it provisions.
  */
 function keptAtSessionExit(
   workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
@@ -1521,7 +1524,7 @@ export async function executeForegroundMessage(
       if (needsWorktree) {
         try {
           worktree = await provisionProjectWorktree(
-            keptAtSessionExit(workspace),
+            input.ephemeral ? workspace : keptAtSessionExit(workspace),
             sessionId,
             resolved.provider,
             deps,
