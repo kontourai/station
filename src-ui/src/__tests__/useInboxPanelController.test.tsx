@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -8,6 +14,12 @@ import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { ChatWorkspaceLists } from '../components/chat-dock/ChatWorkspaceLists';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
+import type { WorkspaceSideChatInventory } from '../components/chat-dock/WorkspaceChatRows';
+import {
+  ChatSidebarSlot,
+  ChatSidebarSlotsContext,
+  createChatSidebarSlots,
+} from '../components/project-sidebar/chat-sidebar-slots';
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -267,6 +279,103 @@ test('the palette keeps a stored chat open request alive through Ctrl+Enter', as
   expect(navigationStore.getSnapshot().activeChat).toBe('second');
   expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
   expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
+});
+
+test('a resolved side chat follows its parent in the sidebar and palette', async () => {
+  const user = userEvent.setup();
+  const slots = createChatSidebarSlots();
+  const client = new QueryClient();
+  clients.push(client);
+  const parent = item('parent', 'Main question');
+  const child = {
+    ...item('child', 'Side question'),
+    updatedAt: parent.updatedAt + 1_000,
+  };
+  const inventory: WorkspaceSideChatInventory = new Map([
+    [
+      child.id,
+      {
+        forkProvenance: {
+          forkedFrom: {
+            sourceConversationId: parent.id,
+            targetConversationId: child.id,
+            targetAgent: 'reviewer',
+            forkedAt: new Date(child.updatedAt).toISOString(),
+            relation: 'side-chat' as const,
+          },
+          forkedTo: [],
+        },
+      },
+    ],
+  ]);
+  const view = (provenance: WorkspaceSideChatInventory) => (
+    <QueryClientProvider client={client}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'principal-a',
+          observation: null,
+        }}
+      >
+        <ChatSidebarSlotsContext.Provider value={slots}>
+          <aside aria-label="Project chats">
+            <ChatSidebarSlot kind="project" slug="workshop" />
+          </aside>
+          <ChatWorkspaceLists
+            items={[child, parent]}
+            paletteId="test-chat-palette"
+            paletteOpen
+            anchor={() => null}
+            isMobile={false}
+            pending={false}
+            loadError={false}
+            project={undefined}
+            activeChatSessionId={null}
+            sideChatInventory={provenance}
+            now={NOW}
+            onFocusChat={() => {}}
+            onOpenConversation={async () => true}
+            onOpenSession={() => {}}
+            onShowPalette={() => {}}
+            onClosePalette={() => {}}
+            onSelectChat={() => {}}
+            onNewChat={() => {}}
+            onSearchMessages={() => {}}
+          />
+        </ChatSidebarSlotsContext.Provider>
+      </AuthorityPersistenceContext.Provider>
+    </QueryClientProvider>
+  );
+  const rendered = renderWithIsolatedConnections(view(new Map()));
+  const sidebar = within(
+    screen.getByRole('complementary', { name: 'Project chats' }),
+  );
+  const palette = within(screen.getByRole('dialog', { name: 'Open chat' }));
+  expect(sidebar.getAllByRole('button')[0]).toBe(
+    sidebar.getByRole('button', { name: /Side question/i }),
+  );
+  expect(palette.getAllByRole('option')[0]).toBe(
+    palette.getByRole('option', { name: /Side question/i }),
+  );
+  await user.keyboard('{ArrowDown}');
+  expect(
+    palette.getByRole('option', { name: /^Main question/i, selected: true }),
+  ).toBeTruthy();
+
+  rendered.rerender(view(inventory));
+
+  expect(sidebar.getAllByRole('button')).toEqual([
+    sidebar.getByRole('button', { name: /^Main question/i }),
+    sidebar.getByRole('button', {
+      name: /Side question.*side chat of Main question/i,
+    }),
+  ]);
+  expect(palette.getAllByRole('option').slice(0, 2)).toEqual([
+    palette.getByRole('option', { name: /^Main question/i, selected: true }),
+    palette.getByRole('option', {
+      name: /Side question.*side chat of Main question/i,
+    }),
+  ]);
 });
 
 test('mobile search focuses when mounted and never steals a later keyboard selection', async () => {

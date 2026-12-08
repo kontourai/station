@@ -534,6 +534,7 @@ interface InboxRowProps {
   inlineApproval?: boolean;
   item: HomeWorkItem;
   chatList?: {
+    sideChatParent?: string;
     option?: {
       id: string;
       selected: boolean;
@@ -1186,6 +1187,7 @@ export function InboxRow({
   );
   const spokenContext = [
     pinned && 'Pinned',
+    chatList?.sideChatParent && `side chat of ${chatList.sideChatParent}`,
     size === 'slim' && contextLabel,
     size === 'slim' && agentText,
     item.controlMode === 'read-only-attached' && 'third-party session',
@@ -1216,6 +1218,7 @@ export function InboxRow({
       data-testid="inbox-row"
       data-unread={unread ? '' : undefined}
       data-read-unknown={readUnknown ? '' : undefined}
+      data-side-chat={chatList?.sideChatParent ? '' : undefined}
       data-row-key={rowKey ?? item.id}
       data-status-rung={status.rung}
       data-lane={status.lane}

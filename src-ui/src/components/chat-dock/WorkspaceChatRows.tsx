@@ -1,10 +1,22 @@
+import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { InboxRow } from './ChatDockInboxRows';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 
-type WorkspaceChatEntry = { item: HomeWorkItem; snoozed: boolean };
+import { sideChatRelationOf } from './useSideChatRelation';
+
+type WorkspaceChatEntry = {
+  item: HomeWorkItem;
+  snoozed: boolean;
+  sideChatParent?: HomeWorkItem;
+};
+
+export type WorkspaceSideChatInventory = ReadonlyMap<
+  string,
+  Pick<ConversationListItem, 'forkProvenance'>
+>;
 
 export interface WorkspaceChatGroup {
   key: string;
@@ -17,6 +29,7 @@ export function groupWorkspaceChats(
   groups: MobileActivityGroup[],
   projectNames: ReadonlyMap<string, string>,
   workFacts?: WorkFactsById,
+  sideChatInventory?: WorkspaceSideChatInventory,
 ) {
   const byProject = new Map<string, WorkspaceChatGroup>();
   const seen = new Set<string>();
@@ -48,12 +61,49 @@ export function groupWorkspaceChats(
       }
     }
   }
-  return [...byProject.values()];
+  const projects = [...byProject.values()];
+  if (!sideChatInventory) return projects;
+  return projects.map((group) => {
+    const conversationRows = new Map<string, WorkspaceChatEntry>();
+    for (const row of group.rows) {
+      const { conversationId, environmentId } = row.item;
+      if (
+        conversationId &&
+        !environmentId &&
+        !workFacts?.get(row.item.id)?.station
+      ) {
+        conversationRows.set(conversationId, row);
+      }
+    }
+    const children = new Map<string, WorkspaceChatEntry[]>();
+    const childIds = new Set<string>();
+    for (const [conversationId, row] of conversationRows) {
+      const relation = sideChatRelationOf(
+        sideChatInventory.get(conversationId),
+      );
+      if (relation.state !== 'side-chat') continue;
+      const parent = conversationRows.get(relation.parentId);
+      if (!parent) continue;
+      const siblings = children.get(parent.item.id) ?? [];
+      siblings.push({ ...row, sideChatParent: parent.item });
+      children.set(parent.item.id, siblings);
+      childIds.add(row.item.id);
+    }
+    return {
+      ...group,
+      rows: group.rows.flatMap((row) =>
+        childIds.has(row.item.id)
+          ? []
+          : [row, ...(children.get(row.item.id) ?? [])],
+      ),
+    };
+  });
 }
 
 export function WorkspaceChatRow({
   item,
   snoozed,
+  sideChatParent,
   now,
   workFacts,
   activeChatSessionId,
@@ -62,6 +112,7 @@ export function WorkspaceChatRow({
 }: {
   item: HomeWorkItem;
   snoozed: boolean;
+  sideChatParent?: HomeWorkItem;
   now: number;
   workFacts?: WorkFactsById;
   activeChatSessionId?: string | null;
@@ -80,7 +131,7 @@ export function WorkspaceChatRow({
       facts={workFacts?.get(item.id)}
       size="slim"
       hoverCard={false}
-      chatList={{ option }}
+      chatList={{ option, sideChatParent: sideChatParent?.title }}
     />
   );
 }

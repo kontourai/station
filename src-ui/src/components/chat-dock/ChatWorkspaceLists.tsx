@@ -15,7 +15,11 @@ import {
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
-import { groupWorkspaceChats, WorkspaceChatRow } from './WorkspaceChatRows';
+import {
+  groupWorkspaceChats,
+  WorkspaceChatRow,
+  type WorkspaceSideChatInventory,
+} from './WorkspaceChatRows';
 import './ChatWorkspaceLists.css';
 
 type InboxController = ReturnType<typeof useInboxPanelController>;
@@ -34,17 +38,27 @@ function SidebarRows({
   workFacts: InboxPanelControllerOptions['workFacts'];
 }) {
   const [count, setCount] = useState(SIDEBAR_PAGE_SIZE);
+  const visibleIds = new Set(rows.slice(0, count).map(({ item }) => item.id));
+  const current = rows.find(({ item }) =>
+    isCurrentInboxItem(item, activeChatSessionId),
+  );
+  if (current) {
+    visibleIds.add(current.item.id);
+    if (current.sideChatParent) visibleIds.add(current.sideChatParent.id);
+  }
   const visible = rows.filter(
-    ({ item }, index) =>
-      index < count || isCurrentInboxItem(item, activeChatSessionId),
+    ({ item, sideChatParent }) =>
+      visibleIds.has(item.id) ||
+      (sideChatParent && visibleIds.has(sideChatParent.id)),
   );
   return (
     <>
-      {visible.map(({ item, snoozed }) => (
+      {visible.map(({ item, snoozed, sideChatParent }) => (
         <WorkspaceChatRow
           key={item.id}
           item={item}
           snoozed={snoozed}
+          sideChatParent={sideChatParent}
           activeChatSessionId={activeChatSessionId}
           now={controller.now}
           workFacts={workFacts}
@@ -74,6 +88,7 @@ export function ChatWorkspaceLists({
   retry,
   project,
   activeChatSessionId,
+  sideChatInventory,
   onShowPalette,
   onClosePalette,
   onSelectChat,
@@ -92,6 +107,7 @@ export function ChatWorkspaceLists({
   retry?: () => void;
   project: { slug: string; name: string } | undefined;
   activeChatSessionId: string | null;
+  sideChatInventory?: WorkspaceSideChatInventory;
   onShowPalette: (opener: HTMLElement) => void;
   onClosePalette: (restoreFocus: boolean) => void;
   onSelectChat: (item: HomeWorkItem) => void;
@@ -118,8 +134,14 @@ export function ChatWorkspaceLists({
         controller.groups,
         controller.scope.projectNames,
         options.workFacts,
+        sideChatInventory,
       ),
-    [controller.groups, controller.scope.projectNames, options.workFacts],
+    [
+      controller.groups,
+      controller.scope.projectNames,
+      options.workFacts,
+      sideChatInventory,
+    ],
   );
   const search = useInboxGroups(
     paletteOpen && query.trim() ? controller.scope.items : NO_ITEMS,
@@ -132,6 +154,7 @@ export function ChatWorkspaceLists({
         query.trim() ? search : controller.unfilteredGroups,
         controller.scope.projectNames,
         options.workFacts,
+        sideChatInventory,
       )
     : [];
   const clear = () => {

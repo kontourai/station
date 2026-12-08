@@ -71,7 +71,7 @@ export function ChatPalette({
   const bounds = useAnchoredPopover({ anchor, width: 620, height: 450 });
   const listId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const [selection, setSelection] = useState(0);
+  const [selectedId, setSelectedId] = useState<string>();
   const actions: PaletteAction[] = [
     {
       id: 'new-chat',
@@ -94,7 +94,10 @@ export function ChatPalette({
     })),
     ...actions,
   ];
-  const index = Math.min(selection, options.length - 1);
+  const index = Math.max(
+    0,
+    options.findIndex(({ id }) => id === selectedId),
+  );
   const optionId = (i: number) => `${listId}-${i}`;
   const activeOptionId = optionId(index);
 
@@ -129,9 +132,9 @@ export function ChatPalette({
     const count = options.length;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setSelection(
-        (index + (event.key === 'ArrowDown' ? 1 : count - 1)) % count,
-      );
+      const next =
+        (index + (event.key === 'ArrowDown' ? 1 : count - 1)) % count;
+      setSelectedId(options[next].id);
     }
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -166,7 +169,7 @@ export function ChatPalette({
               aria-activedescendant={activeOptionId}
               value={query}
               onChange={(event) => {
-                setSelection(0);
+                setSelectedId(undefined);
                 onQuery(event.target.value);
               }}
             />
@@ -174,7 +177,7 @@ export function ChatPalette({
           <ChatWorkspaceScope
             {...scope}
             onChange={(value) => {
-              setSelection(0);
+              setSelectedId(undefined);
               scope.onChange(value);
             }}
           />
@@ -206,13 +209,14 @@ export function ChatPalette({
             {groups.map((group) => (
               <fieldset key={group.key} className="chat-palette__fieldset">
                 <legend className="chat-palette__group">{group.label}</legend>
-                {group.rows.map(({ item, snoozed }) => {
+                {group.rows.map(({ item, snoozed, sideChatParent }) => {
                   const rowIndex = offset++;
                   return (
                     <WorkspaceChatRow
                       key={item.id}
                       item={item}
                       snoozed={snoozed}
+                      sideChatParent={sideChatParent}
                       now={now}
                       workFacts={workFacts}
                       activeChatSessionId={activeChatSessionId}
@@ -221,7 +225,7 @@ export function ChatPalette({
                         id: optionId(rowIndex),
                         selected: index === rowIndex,
                         match: query.trim(),
-                        onHover: () => setSelection(rowIndex),
+                        onHover: () => setSelectedId(item.id),
                       }}
                     />
                   );
@@ -241,7 +245,7 @@ export function ChatPalette({
                     id={optionId(actionIndex)}
                     className="chat-palette__action"
                     aria-selected={index === actionIndex}
-                    onPointerMove={() => setSelection(actionIndex)}
+                    onPointerMove={() => setSelectedId(id)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={run}
                   >

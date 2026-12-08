@@ -2497,6 +2497,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     null,
   );
   const chatWorkspace = previewFlags.has('chat-workspace');
+  useEffect(() => {
+    if (chatWorkspace && sideChatsEnabled)
+      void refetchInventory({ cancelRefetch: false });
+  }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
   const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
@@ -5152,6 +5156,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           componentProps={{
             ...desktopInboxPanelProps,
             status: workspaceStatus,
+            sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
             paletteOpen,
             anchor: paletteAnchor,

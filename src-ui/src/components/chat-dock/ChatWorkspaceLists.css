@@ -141,10 +141,14 @@
   border-width: 1px;
 }
 
+.inbox-row--chat-list[data-side-chat] .inbox-row__open {
+  padding-inline-start: calc(var(--k-space-2) + var(--k-space-4));
+}
+
 @media (max-width: 767px), (pointer: coarse) {
   .chat-palette .inbox-row--chat-list .inbox-row__open,
   .chat-palette__action,
   .chat-palette .chat-workspace-scope button {
-    min-height: 44px;
+    min-height: var(--touch-target-min);
   }
 }
