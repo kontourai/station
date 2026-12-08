@@ -1,4 +1,3 @@
-import { openOrAdoptProjectShell } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type RefObject, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
@@ -18,6 +17,7 @@ import { DiffPanel } from './DiffPanel';
 import { FileContentViewer } from './FileContentViewer';
 import { FileTreePanel } from './FileTreePanel';
 import { TerminalPanel } from './TerminalPanel';
+import { useTerminalSessionStore } from './terminalSessionStore';
 import './ChatCodingInspectorPanel.css';
 
 const chatInspectorTabs = [
@@ -158,18 +158,21 @@ function ChatInspectorTerminal({
   workingDir: string;
   threadId: string;
 }) {
-  const { apiBase } = useApiBase();
+  const { apiBase, connectionId } = useApiBase();
   const { project } = useProject(projectSlug);
+  const store = useTerminalSessionStore();
+  const projectId = project?.id;
   const bindingKey = `thread:${threadId}`;
-  const shell = useQuery({
-    queryKey: ['chat-inspector-shell', apiBase, project?.id, bindingKey],
-    queryFn: () =>
-      openOrAdoptProjectShell(apiBase, projectSlug, {
-        cols: 80,
-        rows: 24,
-        bindingKey,
-      }),
-    enabled: !!project?.id,
+  const sessions = useQuery({
+    queryKey: [
+      'coding-terminal-sessions',
+      apiBase,
+      connectionId ?? '',
+      projectId ?? '',
+      bindingKey,
+    ],
+    queryFn: () => store.list({ projectId: projectId!, bindingKey }),
+    enabled: !!projectId,
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -177,23 +180,29 @@ function ChatInspectorTerminal({
     gcTime: 0,
   });
 
-  if (!project || shell.isPending || shell.isFetching)
+  if (!projectId || sessions.isPending || sessions.isFetching)
     return <SkeletonBlock count={1} label="Opening terminal" />;
-  if (shell.isError)
+  if (sessions.isError)
     return (
       <ErrorState
         variant="compact"
         title="Could not open terminal"
-        action={<Button onClick={() => void shell.refetch()}>Retry</Button>}
+        action={<Button onClick={() => void sessions.refetch()}>Retry</Button>}
       />
     );
 
+  const shell = sessions.data.findLast(
+    (session) =>
+      (session.status === 'running' || session.status === 'starting') &&
+      session.kind !== 'command' &&
+      (!session.launch || session.launch.kind === 'shell'),
+  );
   return (
     <TerminalPanel
       projectSlug={projectSlug}
       workingDir={workingDir}
-      target={{ projectId: project.id, bindingKey }}
-      terminalId={shell.data?.terminalId}
+      target={{ projectId, bindingKey }}
+      terminalId={shell?.terminalId}
       isActive
     />
   );
