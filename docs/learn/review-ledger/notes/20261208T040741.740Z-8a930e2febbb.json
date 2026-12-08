@@ -1,0 +1,13 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Added station security help topic; existing command help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Added station security help topic; existing command help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Added station security help topic; existing command help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Added station security help topic; existing command help unchanged.","inputs":["packages/cli/src/help.ts"]}
+  ]
+}

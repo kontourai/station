@@ -1,0 +1,15 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"README.md","note":"Added station security CLI section; existing CLI reference claims unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Added station security CLI section; existing CLI reference claims unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Added station security CLI section; existing CLI reference claims unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Added station security CLI section; existing CLI reference claims unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Added station security CLI section; existing CLI reference claims unchanged.","inputs":["docs/reference/cli.md"]}
+  ]
+}

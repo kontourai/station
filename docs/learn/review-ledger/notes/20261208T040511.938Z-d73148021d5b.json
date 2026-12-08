@@ -1,0 +1,7 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Documented station security posture, verify, and audit commands and trust boundary in Slice 2.","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/core.ts","packages/cli/src/help.ts"]}
+  ]
+}

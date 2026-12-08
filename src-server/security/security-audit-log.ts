@@ -231,12 +231,26 @@ function readExistingKey(keyPath: string): Buffer | null {
   }
 }
 
-function loadOrCreateKey(homeDir: string, keyPath: string): Buffer {
+function loadOrCreateKey(
+  homeDir: string,
+  keyPath: string,
+  headPath: string,
+): Buffer {
   const existing = readExistingKey(keyPath);
   if (existing) return existing;
 
   const dir = ensurePrivateDirHierarchy(homeDir, ['security', 'trust']);
   const generated = randomBytes(KEY_BYTES);
+  // Publish the signed genesis checkpoint (seq 0) BEFORE creating the key file
+  // so no concurrent verifier or crash after key creation can observe a key
+  // without a valid checkpoint.
+  writeHeadCheckpoint(
+    homeDir,
+    headPath,
+    generated,
+    0,
+    SECURITY_AUDIT_GENESIS_HMAC,
+  );
   let fd: number;
   try {
     fd = openSync(
@@ -643,6 +657,31 @@ export class SecurityAuditLog {
           },
         };
       }
+      if (key && checkpointState.present) {
+        const expectedSig = computeHeadSignature(
+          key,
+          checkpointState.checkpoint.seq,
+          checkpointState.checkpoint.headHmac,
+        );
+        if (
+          checkpointState.checkpoint.headHmac !== SECURITY_AUDIT_GENESIS_HMAC ||
+          !timingSafeHexEqual(expectedSig, checkpointState.checkpoint.sig)
+        ) {
+          return {
+            events: [],
+            snapshot,
+            result: {
+              valid: false,
+              eventCount: 0,
+              headSeq: 0,
+              headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+              problem: 'hmac-mismatch',
+              detail:
+                'Security audit genesis head checkpoint signature is invalid.',
+            },
+          };
+        }
+      }
       return {
         events: [],
         snapshot,
@@ -880,7 +919,7 @@ export class SecurityAuditLog {
       );
     }
 
-    const key = loadOrCreateKey(this.homeDir, this.keyPath);
+    const key = loadOrCreateKey(this.homeDir, this.keyPath, this.headPath);
 
     const payload: SecurityAuditEventPayload = {
       seq: verified.result.headSeq + 1,

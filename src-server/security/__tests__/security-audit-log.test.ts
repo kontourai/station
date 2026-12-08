@@ -1,5 +1,7 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   chmodSync,
+  mkdirSync,
   readFileSync,
   symlinkSync,
   unlinkSync,
@@ -230,6 +232,48 @@ describe('SecurityAuditLog', () => {
     expect(log.verifyChain()).toMatchObject({
       valid: false,
       problem: 'chain-break',
+    });
+  });
+
+  test('remains recoverable if first append fails after key + genesis checkpoint creation', async () => {
+    const home = makeTempDir('station-audit-genesis-init-');
+    const trustDir = join(home, 'security', 'trust');
+    mkdirSync(trustDir, { recursive: true, mode: 0o700 });
+    chmodSync(join(home, 'security'), 0o700);
+    chmodSync(trustDir, 0o700);
+
+    // Simulate process exit right after loadOrCreateKey published the key and
+    // signed seq:0 genesis checkpoint, before security-events.jsonl existed.
+    const key = randomBytes(32);
+    writeFileSync(securityAuditKeyPath(home), key, { mode: 0o600 });
+    const sig = createHmac('sha256', key)
+      .update(`audit-head:v1:0:${SECURITY_AUDIT_GENESIS_HMAC}`, 'utf8')
+      .digest('hex');
+    writeFileSync(
+      securityAuditHeadPath(home),
+      `${JSON.stringify({ seq: 0, headHmac: SECURITY_AUDIT_GENESIS_HMAC, sig })}\n`,
+      { encoding: 'utf8', mode: 0o600 },
+    );
+
+    const log = new SecurityAuditLog(home);
+    expect(log.verifyChain()).toMatchObject({
+      valid: true,
+      eventCount: 0,
+      headSeq: 0,
+      headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+    });
+
+    const first = await log.recordPrivilegeTransition({
+      category: 'policy',
+      action: 'after-init-crash',
+      actor: 'operator',
+    });
+    expect(first.seq).toBe(1);
+    expect(log.verifyChain()).toMatchObject({
+      valid: true,
+      eventCount: 1,
+      headSeq: 1,
+      headHmac: first.hmac,
     });
   });
 

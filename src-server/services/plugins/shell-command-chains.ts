@@ -113,12 +113,31 @@ function extractNestedShellPayloads(segment: readonly string[]): {
           index += 1;
           break;
         }
-        if (base === 'env' && (arg === '-S' || arg === '--split-string')) {
-          const splitArg = segment[index + 1];
-          if (splitArg && splitArg.trim().length > 0) {
-            return { payloads: [splitArg], unresolvedShell: false };
+        if (base === 'env') {
+          if (arg === '-S' || arg === '--split-string') {
+            const splitArg = segment[index + 1];
+            if (splitArg && splitArg.trim().length > 0) {
+              return { payloads: [splitArg], unresolvedShell: false };
+            }
+            return { payloads: [], unresolvedShell: true };
           }
-          return { payloads: [], unresolvedShell: true };
+          if (arg.startsWith('--split-string=')) {
+            const splitArg = arg.slice('--split-string='.length);
+            if (splitArg.trim().length > 0) {
+              return { payloads: [splitArg], unresolvedShell: false };
+            }
+            return { payloads: [], unresolvedShell: true };
+          }
+          if (/^-[a-zA-Z]*S/.test(arg)) {
+            const sIndex = arg.indexOf('S');
+            const attached = arg.slice(sIndex + 1);
+            const splitArg =
+              attached.length > 0 ? attached : segment[index + 1];
+            if (splitArg && splitArg.trim().length > 0) {
+              return { payloads: [splitArg], unresolvedShell: false };
+            }
+            return { payloads: [], unresolvedShell: true };
+          }
         }
         if (arg.startsWith('-')) {
           index += valueFlags.has(arg) ? 2 : 1;
