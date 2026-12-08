@@ -374,6 +374,13 @@ nav a:focus-visible,
   margin-top: 18px;
 }
 
+/* Sits between two text links that share a line. */
+.story-copy .link-separator {
+  display: inline-block;
+  margin: 18px 10px 0;
+  color: var(--muted);
+}
+
 .checks {
   display: grid;
   gap: 10px;
