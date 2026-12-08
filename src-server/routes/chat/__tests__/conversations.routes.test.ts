@@ -1226,6 +1226,7 @@ describe('Conversation Routes', () => {
       undefined,
       undefined,
       reader,
+      () => 'agent:default',
     );
 
     const path = '/station/conversations?source=store&limit=1';
