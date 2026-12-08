@@ -27,7 +27,7 @@ export function ChatModelPopover({
   defaultModel,
   runtimeOptions,
   loading,
-  stale,
+  stale = false,
   selectionReason,
   onSelect,
   onRuntimeOptionChange,
