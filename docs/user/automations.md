@@ -331,7 +331,8 @@ does the same; the run id, the question's wait id and the choice ids are
   and the refusal says what a rule in steps needs.
 - A run stays on the provider it started on. If that provider is edited,
   turned off or removed while the run waits, or the Agent is given another
-  provider, the next step is not sent and the run stops.
+  provider, the run stops: no turn is sent and no prompt leaves Station. To
+  check, Station may read the model list of the provider the Agent has now.
 - A rule in steps states no approval mode (`approvalMode`): its steps never
   ask for approval. A rule that states one is refused when you save it.
 - All steps run in the same Task and chat, under the rule's one budget.

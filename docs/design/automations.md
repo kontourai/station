@@ -474,7 +474,13 @@ How it is enforced, with no engine named outside the adapters:
   Session's engine must be the recorded adapter and the saved provider must
   still be saved, turned on and unchanged. A provider edited, turned off or
   removed while the run waits, or an Agent given another provider, fails the
-  run `step_engine_unsupported` before the provider is touched.
+  run `step_engine_unsupported`: no turn is sent and no prompt leaves.
+  Resolving the Agent's current model may read that provider's model list
+  first (for an Agent given another provider, the list of the provider it
+  has now), the read the rest of Station makes of a saved provider all the
+  time. What a Session answers from is decided from one read of the saved
+  provider: the row whose digest is checked is the row its client is built
+  from.
 - **What the Session answers from.** The adapters accept no address and no
   credential for a stepped run. They are handed one resolver, by the
   Automation runtime, that answers for a Session from the run's own record:
@@ -486,7 +492,12 @@ How it is enforced, with no engine named outside the adapters:
   credentials. In the Session's model launch plan the orchestration service
   names that saved provider as the model connection, at start, on each turn
   and on resume; a Session that is no stepped run's gets exactly what the
-  adapter declares.
+  adapter declares. The request itself is made by the client every other
+  use of that saved provider makes, so the provider SDK behaves as it does
+  for a chat on that provider: the cloud SDK honours a bearer token or an
+  endpoint override in the Station host's environment, and a redirect the
+  saved endpoint answers with is followed. The host's environment and the
+  endpoint a person saved are the operator's own, inside the trust boundary.
 - **The guard at the model call.** The `text-only` ground brings its own
   guard, on the line before the model call both engines share
   (`AiSdkLLMProvider.createStream`). On a stepped run's turn, a tool list
@@ -548,7 +559,11 @@ Waiting and the budget:
 - A waiting run holds its episode but no concurrency slot
   (`maxConcurrentActions`, `maxActivePerRule`). It takes one again to
   resume, and stays waiting, answered, while none is free. The wait ceiling
-  keeps counting meanwhile.
+  keeps counting meanwhile, and the resume itself rechecks it: the ledger
+  compares the wait it was asked about and that wait's seven days inside
+  the transaction that would queue the step, so an answer given in time
+  whose checks end after the ceiling queues nothing and the run ends as an
+  expired wait.
 - Open stepped runs are capped: `maxWaitingRunsPerRule` (5) for one rule and
   `maxWaitingRuns` (20) for the Station. A stepped run counts from its start
   until it settles (running a step, or waiting), so the number waiting can
@@ -556,7 +571,9 @@ Waiting and the budget:
   start: its intent is `refused` with `step-wait-limit`, its delivery reads
   `suppressed · step-wait-limit`, and its open episode reports
   `startFailure: step-wait-limit` and accepts `retry-episode` once a wait
-  has ended. Actions without steps are neither counted nor refused.
+  has ended. Actions without steps are neither counted nor refused. The
+  Station-wide cap is counted per tick of the one runtime that runs
+  automations; two processes ticking the same ledger are not supported.
 - A tick reads work in flight, waiting runs and pending intents in three
   scans, each bounded on its own, so unanswered waits can never keep pending
   work from being read, or the reverse. What the reader would only skip is
@@ -615,6 +632,14 @@ they are exactly equal (ids, instructions, questions, choices and what they
 mean, order). If not, the intent is damaged: the run fails
 `step_mandate_damaged` and nothing is asked or sent. Other mandate fields
 may still differ through amendments.
+
+Whether a run is a stepped run is decided before its mandate is trusted. Any
+one of three says so: the engine record on its intent (`stepEngine`), steps
+on its rule's action, or steps on its mandate. For such a run a missing
+step list is a difference like any other, so a stored mandate that lost its
+list fails the run `step_mandate_damaged` at final admission, and the
+resolver the adapters ask refuses its Session instead of answering "not a
+stepped run", which would hand the turn to an adapter's own default client.
 
 | Reason | State | When | What a person does |
 | --- | --- | --- | --- |
@@ -726,7 +751,8 @@ its connection's own approval settings apply; only a rule that states it
 runs so. The start resolves the Agent again with the same setting, so an
 Agent rebound after the check is refused at the start, never started
 without one. Settings shows each rule's posture ("Asks before acting", "Agent's own
-approval settings"), and an Agent-proposed rule can only be `ask`. Retry is
+approval settings"), and an Agent-proposed rule can only be `ask` (a
+proposed rule in steps states none: it answers in text). Retry is
 not offered for such a refusal until the rule's approval setting or its
 Agent changes. A Task whose cancel fails is named on the open episode, and
 Retry stays hidden only while that Task is live: the episode list reads the
@@ -1216,7 +1242,8 @@ text. The agent fetches logs itself with `gh`.
   (phone push). Station-engine tools still need `unattendedAutoApprove` or a
   standing grant.
 - **Steps.** A stepped action adds no authority: every step runs under the
-  same principal, approval mode and budget. A later step is admitted only by
+  same principal and budget, answers in text, and has no approval mode and
+  no tool to act with. A later step is admitted only by
   the operator's recorded choice, in person; neither the Agent nor Task
   memory can supply it ([Steps](#steps)).
 - **Never.** Merge, arm auto-merge, push to main, edit protected paths (port

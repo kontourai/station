@@ -6680,7 +6680,11 @@ verified caller's own conversation:
 A proposal answers `{id, state: 'open', description}` and creates nothing.
 The `description` holds only Station's own sentences. The agent's name,
 conditions, instructions and reason stay in the proposal's `source` or
-`rule` and `rationale`, and the card shows them apart, whole.
+`rule` and `rationale`, and the card shows them apart, whole. For a rule in
+steps, the sentence about the steps and the wait is its own field
+(`description.opensSteps`), which a surface shows only while the
+`automation-steps` preview is on; `description.opens` reads as it does for
+the same rule without steps.
 It is refused with one of these codes:
 
 - 403 `automation_proposal_unattended`: the inferred calling turn (the

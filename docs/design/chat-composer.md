@@ -1146,7 +1146,10 @@ check-back in **Working**, labelled **Waiting**. Running work, failures and
 requests for the person retain their existing priority; an unapproved proposal
 does not claim that the conversation will resume.
 With the `automation-steps` preview on, a proposed automation rule's card
-also lists its steps, read-only, with what the agent wrote.
+also lists its steps, read-only, with what the agent wrote, and Station's
+own sentence about the steps and the wait (`description.opensSteps`). With
+it off the card shows neither and reads as the card of the same rule
+without steps.
 
 A live transcript gets turn navigation from its first user turn (#342;
 [TranscriptTurnRail](../../src-ui/src/components/chat/TranscriptTurnRail.tsx)).

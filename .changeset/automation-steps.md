@@ -38,6 +38,15 @@ affected. The SDK adds `answerAutomationStep` and `useAnswerAutomationStep`,
 and the CLI adds `station automation answer-step <run-id> <wait-id>
 <choice-id>`. A rule without `steps` is unchanged.
 
+A proposed rule's description keeps Station's sentence about steps apart
+(`AutomationProposalDescription.opensSteps`), so a surface shows it only
+while the preview is on.
+
+The automation tick now picks up the oldest pending run of every rule before
+any rule's second, with the preview on or off. Before, pending runs were
+read oldest first across all rules, so one rule's backlog could delay
+another rule's run.
+
 An automation action's turn limit (`budget.maxTurns`) is now enforced
 whether or not its turns report token usage. Before, an engine that reported
 no token totals had no turn limit at all, with or without steps.
