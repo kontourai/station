@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import type { DockSlotGeometry } from '../../hooks/dock-slot-geometry';
 import {
@@ -12,6 +13,9 @@ import {
   resolveRegionSurface,
 } from '../../regions/region-model';
 import type { DockMode } from '../../types';
+import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
+import { RegionSurfaceGlyph } from '../icons/RegionSurfaceGlyph';
+import { ResizeEdge } from '../ResizeEdge';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
 import './DockShell.css';
 
@@ -93,12 +97,23 @@ export function DockShell({
   // one shell may mount there (RegionShells.tsx).
   const renderedRegion = chrome.effectiveDockSlotPlacement;
   const isSidePanel = renderedRegion !== 'bottom';
+  const preview = useChatWorkspacePreview();
+  const folded =
+    isSidePanel &&
+    isPaneOpen &&
+    !isPaneMaximized &&
+    (renderedRegion === 'left' ? preview.foldLeft : preview.foldRight);
+  const dockHeight = chrome.dockHeight;
   // A collapsed phone bar anchors to the visible viewport's bottom edge, so a
   // software keyboard opened for a field elsewhere (Home's composer) lifted
   // it onto the keyboard, half under the accessory bar. A collapsed bar has
   // no text entry of its own, so while another surface types it steps aside;
   // the moment the keyboard closes it is back.
   const shellRef = useRef<HTMLElement | null>(null);
+  const unfold = () => {
+    shellRef.current?.focus();
+    chrome.toggleDockMaximize();
+  };
   const keyboardTarget = useSoftKeyboardTarget();
   const hiddenForKeyboard =
     chrome.isMobile &&
@@ -114,6 +129,8 @@ export function DockShell({
       id={holdsChat ? 'chat-dock' : undefined}
       data-keyboard-hidden={hiddenForKeyboard ? '' : undefined}
       data-region={renderedRegion}
+      data-region-rail={folded || undefined}
+      tabIndex={preview.enabled && isSidePanel ? -1 : undefined}
       // Chat keeps the parity-pinned "Dock" landmark. A second shell needs a
       // distinct accessible name, so a non-Chat region uses its registered
       // surface title (#928). `<section>` with an accessible name carries an
@@ -135,51 +152,111 @@ export function DockShell({
                     ? 'calc(var(--chat-dock-header-height) + var(--safe-bottom, 0px))'
                     : isPaneMaximized
                       ? `calc(var(--chat-visual-viewport-height) - var(--app-toolbar-total-height) - var(--coding-mobile-panel-nav-height, 0px))`
-                      : `${chrome.dockHeight}px`,
+                      : `${dockHeight}px`,
             }
       }
     >
-      {isSidePanel ? (
-        !isPaneMaximized && (
+      {folded && (
+        <div className="chat-workspace-region-rail">
+          {chrome.regionPanes.map((pane) => (
+            <button
+              key={pane.id}
+              type="button"
+              aria-label={pane.title}
+              title={pane.title}
+              data-selected={pane.selected || undefined}
+              onClick={() => {
+                chrome.selectRegionPane(pane.id);
+                unfold();
+              }}
+            >
+              <RegionSurfaceGlyph icon={resolveRegionSurface(pane.id)?.icon} />
+            </button>
+          ))}
           <button
             type="button"
-            tabIndex={-1}
-            className={`chat-dock__resize-handle chat-dock__resize-handle--horizontal${renderedRegion === 'left' ? ' chat-dock__resize-handle--left' : ''}`}
-            aria-label={resizeLabel}
-            onPointerDown={chrome.onSidePanelResizePointerDown}
-            // M5 (station#4460 review): this handle sits OUTSIDE any
-            // occupant's file-drop boundary (Chat's, when Chat is docked;
-            // Home/Activity have none at all). Without this, dropping a
-            // file on the strip hits the browser's default "navigate to
-            // this file" behavior instead of either being ignored or
-            // handled — discarding whatever the app was doing.
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => event.preventDefault()}
+            aria-label={`Unfold ${landmarkLabel}`}
+            title={`Unfold ${landmarkLabel}`}
+            onClick={unfold}
           >
-            <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
+            {renderedRegion === 'left' ? (
+              <ArrowRightGlyph />
+            ) : (
+              <ArrowLeftGlyph />
+            )}
           </button>
-        )
-      ) : (
-        <ChatDockResizeHandle
-          ariaLabel={resizeLabel}
-          mode={chrome.isMobile ? 'mobile-snap' : 'desktop-free'}
-          currentHeight={chrome.dockHeight}
-          snap={
-            !isPaneOpen
-              ? 'collapsed'
-              : isPaneMaximized
-                ? 'full'
-                : chrome.dockSnap
-          }
-          toolbarHeight={chrome.toolbarHeight}
-          collapsedHeight={chrome.collapsedHeight}
-          onSnap={chrome.applyDockSnap}
-          onCommitHeight={chrome.commitDesktopBottomHeight}
-          onLiveHeight={chrome.setLiveDragHeight}
-          onDragStateChange={chrome.setIsDragging}
-        />
+        </div>
       )}
-      {children(chrome)}
+      {!folded &&
+        (isSidePanel ? (
+          !isPaneMaximized &&
+          (preview.enabled ? (
+            <ResizeEdge
+              className={`chat-dock__resize-handle chat-dock__resize-handle--horizontal${renderedRegion === 'left' ? ' chat-dock__resize-handle--left' : ''}`}
+              label={resizeLabel}
+              edge={renderedRegion === 'left' ? 'end' : 'start'}
+              size={chrome.dockWidth}
+              min={chrome.sidePanelResize.min}
+              max={chrome.sidePanelResize.max}
+              defaultSize={chrome.sidePanelResize.defaultSize}
+              pointerToSize={(clientX) =>
+                chrome.sidePanelResize.pointerToSize(
+                  clientX,
+                  shellRef.current?.getBoundingClientRect(),
+                )
+              }
+              onResize={chrome.sidePanelResize.onResize}
+              onCommit={chrome.sidePanelResize.onCommit}
+              onDragStart={chrome.sidePanelResize.onDragStart}
+              onDragStateChange={chrome.sidePanelResize.onDragStateChange}
+            >
+              <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
+            </ResizeEdge>
+          ) : (
+            <button
+              type="button"
+              tabIndex={-1}
+              className={`chat-dock__resize-handle chat-dock__resize-handle--horizontal${renderedRegion === 'left' ? ' chat-dock__resize-handle--left' : ''}`}
+              aria-label={resizeLabel}
+              onPointerDown={chrome.onSidePanelResizePointerDown}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => event.preventDefault()}
+            >
+              <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
+            </button>
+          ))
+        ) : (
+          <ChatDockResizeHandle
+            ariaLabel={resizeLabel}
+            mode={chrome.isMobile ? 'mobile-snap' : 'desktop-free'}
+            currentHeight={dockHeight}
+            previewDefaultHeight={chrome.previewDefaultHeight}
+            snap={
+              !isPaneOpen
+                ? 'collapsed'
+                : isPaneMaximized
+                  ? 'full'
+                  : chrome.dockSnap
+            }
+            toolbarHeight={chrome.toolbarHeight}
+            collapsedHeight={chrome.collapsedHeight}
+            onSnap={chrome.applyDockSnap}
+            onCommitHeight={chrome.commitDesktopBottomHeight}
+            onLiveHeight={chrome.setLiveDragHeight}
+            onDragStateChange={chrome.setIsDragging}
+          />
+        ))}
+      {preview.enabled ? (
+        <div
+          className="chat-workspace-region-content"
+          hidden={folded}
+          inert={folded}
+        >
+          {children(chrome)}
+        </div>
+      ) : (
+        children(chrome)
+      )}
     </section>
   );
 }

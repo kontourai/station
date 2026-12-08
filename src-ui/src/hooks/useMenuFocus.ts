@@ -30,6 +30,7 @@ export function useMenuFocus<T extends HTMLElement>(
   isOpen: boolean,
   onClose?: () => void,
   externalRef?: RefObject<T | null>,
+  retainFocus?: (target: Node) => boolean,
 ) {
   const ownRef = useRef<T>(null);
   const containerRef = externalRef ?? ownRef;
@@ -54,13 +55,17 @@ export function useMenuFocus<T extends HTMLElement>(
     const handleFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget;
       // Moving between items inside the menu is not leaving it.
-      if (next instanceof Node && container.contains(next)) return;
+      if (
+        next instanceof Node &&
+        (container.contains(next) || retainFocus?.(next))
+      )
+        return;
       onClose();
     };
 
     container.addEventListener('focusout', handleFocusOut);
     return () => container.removeEventListener('focusout', handleFocusOut);
-  }, [isOpen, onClose, containerRef]);
+  }, [isOpen, onClose, containerRef, retainFocus]);
 
   useEffect(() => {
     if (!isOpen) return;

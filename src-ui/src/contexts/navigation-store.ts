@@ -352,7 +352,10 @@ class NavigationStore {
       typeof window !== 'undefined'
         ? localStorage.getItem(LAST_PROJECT_LAYOUT_KEY)
         : null;
-    this.commitState(this.parseUrl());
+    const initial = this.parseUrl();
+    this.commitState(initial);
+    if (initial.selectedProject)
+      deviceSettingsStore.set('chatDockProjectSlug', initial.selectedProject);
 
     if (typeof window !== 'undefined') {
       this.historyIndex = historyIndex(window.history.state) ?? 0;
@@ -467,6 +470,13 @@ class NavigationStore {
     this.notify();
   };
 
+  private commitPoppedRoute(next: NavigationState) {
+    const previousProject = this.state.selectedProject;
+    this.commitState(next);
+    if (next.selectedProject && next.selectedProject !== previousProject)
+      deviceSettingsStore.set('chatDockProjectSlug', next.selectedProject);
+  }
+
   private handlePopState = (event: PopStateEvent) => {
     this.departedHistoryIndex = this.historyIndex;
     const targetIndex = historyIndex(event.state);
@@ -475,7 +485,7 @@ class NavigationStore {
     if (this.replayingPop) {
       this.replayingPop = false;
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
-      this.commitState(this.parseUrl());
+      this.commitPoppedRoute(this.parseUrl());
       this.notify();
       return;
     }
@@ -562,7 +572,7 @@ class NavigationStore {
         }
       }
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
-      this.commitState(newState);
+      this.commitPoppedRoute(newState);
       this.notify();
       return;
     }
