@@ -25,16 +25,16 @@ function runtimeWith(
   appConfig: Record<string, unknown> = {},
 ) {
   const updateAppConfig = vi.fn();
-  const runtime = Object.create(StationRuntime.prototype) as StationRuntime &
-    Record<string, unknown>;
-  runtime.connectionService = {
-    listRuntimeConnections: async () => connections,
-  };
-  runtime.configLoader = {
-    loadAppConfig: async () => appConfig,
-    updateAppConfig,
-  };
-  runtime.providerService = { listProviderConnections: () => [] };
+  // The runtime's collaborators are private; the test supplies only the three
+  // this read touches on a bare prototype instance.
+  const runtime: StationRuntime = Object.assign(
+    Object.create(StationRuntime.prototype),
+    {
+      connectionService: { listRuntimeConnections: async () => connections },
+      configLoader: { loadAppConfig: async () => appConfig, updateAppConfig },
+      providerService: { listProviderConnections: () => [] },
+    },
+  );
   return { runtime, updateAppConfig };
 }
 
