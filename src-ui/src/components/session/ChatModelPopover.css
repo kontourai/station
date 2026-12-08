@@ -27,7 +27,7 @@
 }
 
 .chat-model-popover__search input:focus {
-  outline: none;
+  outline: none !important;
 }
 
 .chat-model-popover__search input {
