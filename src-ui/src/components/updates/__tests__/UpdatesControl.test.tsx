@@ -466,7 +466,7 @@ test('the app row offers one action that follows the update phase', async () => 
 
 test('identity and install facts are copied as diagnostics rather than shown', async () => {
   installFakeNativeUpdater(native, desktopUpdateFixture('upToDate'));
-  const writeText = vi.fn(async () => {});
+  const writeText = vi.fn(async (_text: string) => {});
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
   render(<UpdatesControl onNavigate={vi.fn()} />);
   act(() => openUpdates());
