@@ -587,8 +587,8 @@ function CommandExecutor({
         display: 'flex',
         flexDirection: 'column',
         background: 'var(--terminal-background)',
-        fontFamily: 'monospace',
-        fontSize: '12px',
+        fontFamily: 'var(--font-mono)',
+        fontSize: 'var(--st-meta)',
       }}
       onClick={() => inputRef.current?.focus()}
       onKeyDown={(event) => {

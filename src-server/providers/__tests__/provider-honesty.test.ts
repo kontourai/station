@@ -113,6 +113,7 @@ test('engine credential references stay in reviewed owners and reporting cannot 
         ],
       }),
     )
+    .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => !/\.(?:test|spec)\.[^.]+$/.test(file))
     .sort();
   for (const file of files) {

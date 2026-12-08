@@ -115,6 +115,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
 import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
@@ -2849,6 +2850,11 @@ function LiveConversationBody({
       <DelegationGrantPostureBadge
         apiBase={apiBase}
         sessionId={activeOrchestrationSession?.threadId}
+      />
+      <AutopilotPostureControl
+        apiBase={apiBase}
+        sessionId={activeOrchestrationSession?.threadId}
+        conversationId={activeSession.conversationId}
       />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}

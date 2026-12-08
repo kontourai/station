@@ -45,7 +45,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  font-size: 20px;
+  font-size: var(--st-title);
 }
 
 .project-layout-catalog__info {
@@ -55,7 +55,7 @@
 }
 
 .project-layout-catalog__info strong {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: 600;
 }
 

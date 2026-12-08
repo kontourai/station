@@ -57,6 +57,80 @@
     saved?.density === 'compact' ? 'compact' : 'comfortable';
   if (saved?.motion === 'reduce') root.dataset.motion = 'reduce';
 
+  // Text size and the two fonts (lib/font-preferences.ts). Per-device choices,
+  // so they come from the device envelope only: the account cache never holds
+  // them. Resolved exactly like that module (the startup-theme test runs both
+  // over the same inputs): nothing is set for a default, a size is used only
+  // when it is a whole percent from 85 to 130 (the registry's rule, so the
+  // settings store agrees and nothing flashes), and a custom family is applied
+  // only when it passes the same character check, so no stored value can leave
+  // the quoted string.
+  try {
+    const device = JSON.parse(
+      localStorage.getItem('station-device-settings-v1'),
+    )?.values;
+    const percent = device?.textSize;
+    if (
+      typeof percent === 'number' &&
+      Number.isInteger(percent) &&
+      percent >= 85 &&
+      percent <= 130 &&
+      percent !== 100
+    )
+      root.style.setProperty('--st-font-scale', String(percent / 100));
+    // Built at run time: an engine without \p{...} escapes skips only the
+    // custom families instead of failing the whole script.
+    let family = null;
+    try {
+      // A regex literal with \p{...} is a SyntaxError on an engine without
+      // property escapes, and that would fail this whole script (theme and
+      // density too). The constructor fails only here, inside the try.
+      // biome-ignore lint/complexity/useRegexLiterals: see above.
+      family = new RegExp('^[\\p{L}\\p{N}][\\p{L}\\p{N} ._+-]*$', 'u');
+    } catch {
+      // No custom families on this engine.
+    }
+    const presets = {
+      interface: {
+        system:
+          'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
+        humanist: '"Segoe UI", "Trebuchet MS", Candara, Verdana, sans-serif',
+        serif: 'Georgia, "Times New Roman", Times, serif',
+      },
+      code: {
+        system:
+          'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+        courier: '"Courier New", Courier, monospace',
+      },
+    };
+    const fallback = {
+      interface: 'system-ui, sans-serif',
+      code: 'ui-monospace, monospace',
+    };
+    const applyFont = (role, value, properties) => {
+      let stack = null;
+      if (typeof value === 'string' && value.startsWith('custom:')) {
+        const name = value.slice(7).trim().replace(/ {2,}/g, ' ');
+        if (family && name.length > 0 && name.length <= 64 && family.test(name))
+          stack = `"${name}", ${fallback[role]}`;
+      } else if (typeof value === 'string') {
+        // biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn needs Chrome 93.
+        if (Object.prototype.hasOwnProperty.call(presets[role], value))
+          stack = presets[role][value];
+      }
+      if (stack !== null)
+        for (const property of properties)
+          root.style.setProperty(property, stack);
+    };
+    applyFont('interface', device?.interfaceFont, [
+      '--st-font-ui',
+      '--k-font-ui',
+    ]);
+    applyFont('code', device?.codeFont, ['--st-font-mono', '--k-font-mono']);
+  } catch {
+    // Without a readable envelope the default sizes and fonts apply.
+  }
+
   // Color theme (docs/decisions/user-color-themes.md): stamp the selection the
   // generated stylesheet keys on, and its page canvas as theme-color, before
   // the stylesheets load (Station adds neither). Resolved like lib/color-theme-selection.ts

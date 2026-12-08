@@ -241,7 +241,7 @@ button.chat-status-pill {
   border-radius: 999px;
   background: var(--warning-text);
   color: var(--bg-primary);
-  font-size: 12px;
+  font-size: var(--st-meta);
   font-weight: 650;
 }
 

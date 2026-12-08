@@ -61,7 +61,18 @@ describe('EngineAbout', () => {
   );
 
   test('the toggle is the card heading, and the safety notes and recovery open one level at a time', () => {
-    render(<EngineAbout connection={engine('claude', 'Claude Code')} />);
+    render(
+      <EngineAbout
+        connection={{
+          ...engine('claude', 'Claude Code'),
+          continuity: {
+            resume: 'same-session',
+            fork: 'replay-seed',
+            rewind: 'none',
+          },
+        }}
+      />,
+    );
     // The toggle is the card's h2, the size of its neighbours' titles.
     const heading = screen.getByRole('heading', { level: 2 });
     expect(
@@ -85,5 +96,6 @@ describe('EngineAbout', () => {
     fireEvent.click(recovery);
     expect(recovery.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(/Compaction owner/)).toBeTruthy();
+    expect(screen.getByText('Copies the transcript only')).toBeTruthy();
   });
 });

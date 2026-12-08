@@ -20,7 +20,7 @@
 .plugins__install-prefix {
   padding: 0.5rem 0.5rem 0.5rem 0.75rem;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--accent-primary);
   user-select: none;
   flex-shrink: 0;
@@ -31,7 +31,7 @@
   flex: 1;
   width: 100%;
   padding: 0.5rem 0;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-family: var(--font-mono);
   background: transparent;
   color: var(--text-primary);
@@ -44,7 +44,7 @@
 }
 .plugins__install-btn {
   padding: 0.5rem 1.25rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 600;
   font-family: var(--font-sans);
   background: var(--accent-primary);
@@ -64,7 +64,7 @@
 }
 .plugins__browse-btn {
   padding: 0.5rem 0.75rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   background: transparent;
   color: var(--text-muted);
   border: 1px solid var(--border-primary);
@@ -97,7 +97,7 @@
   gap: 0.75rem;
 }
 .plugins__folder-path code {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -106,7 +106,7 @@
 }
 .plugins__folder-select-btn {
   padding: 0.375rem 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 600;
   background: var(--accent-primary);
   color: var(--text-on-accent);
@@ -134,7 +134,7 @@
   background: transparent;
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   text-align: left;
   color: var(--text-primary);
 }
@@ -142,7 +142,7 @@
   background: var(--bg-hover);
 }
 .plugins__folder-icon {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   flex-shrink: 0;
   width: 1.25rem;
   text-align: center;
@@ -162,7 +162,7 @@
   padding: 0.6rem 0.75rem;
   margin-bottom: 1rem;
   border-radius: 0.375rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   border: 1px solid;
 }
 /* A message above a plugin's detail header aligns with the header's own
@@ -199,12 +199,12 @@
   border: 1px solid var(--success-border);
 }
 .plugins__update-banner-text {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--success-text);
 }
 .plugins__update-all-btn {
   padding: 0.3rem 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   border-radius: 0.25rem;
   background: var(--success-text);
   border: none;
@@ -222,7 +222,7 @@
   font-family: var(--font-mono);
 }
 .plugins__card-desc {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
   margin-top: 0.25rem;
   line-height: 1.4;
@@ -289,7 +289,7 @@
   width: 100%;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-family: var(--font-sans);
   background: var(--bg-primary);
   color: var(--text-primary);
@@ -308,7 +308,7 @@
 /* ── Action Buttons ── */
 .plugins__btn {
   padding: 7px 16px;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   border-radius: 6px;
   cursor: pointer;
   transition:
@@ -355,7 +355,7 @@
   justify-content: space-between;
 }
 .plugins__modal-title {
-  font-size: 1rem;
+  font-size: var(--st-heading);
   font-weight: 600;
   margin: 0;
 }
@@ -368,7 +368,7 @@
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
   border-radius: 0.375rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   border: 1px solid;
 }
 
@@ -397,14 +397,14 @@
 }
 .plugins__registry-name {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-primary);
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
 }
 .plugins__registry-desc {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
   margin-top: 0.1rem;
 }
@@ -440,14 +440,14 @@
 }
 .plugins__confirm h3 {
   margin: 0 0 0.75rem;
-  font-size: 1rem;
+  font-size: var(--st-heading);
 }
 .plugins__confirm--wide {
   max-width: 440px;
 }
 .plugins__confirm p {
   margin: 0 0 1rem;
-  font-size: 0.9rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
 }
 .plugins__confirm-actions {
@@ -477,7 +477,7 @@
   border: none;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   padding: 0.25rem 0;
 }
 .plugins__providers-toggle:hover {
@@ -493,18 +493,18 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 .plugins__provider-scope {
   color: var(--text-tertiary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 .plugins__provider-toggle {
   display: flex;
   align-items: center;
   gap: 0.375rem;
   margin-left: auto;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -522,20 +522,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 .plugins__home-role-version {
   color: var(--text-tertiary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 .plugins__home-role-error {
   color: var(--error-text);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 .plugins__home-role-hint {
   margin: 0;
   color: var(--text-tertiary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 
@@ -563,17 +563,17 @@
 }
 .plugins__assign-desc {
   margin: 0 0 16px;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-secondary);
 }
 .plugins__assign-quick-btn {
   width: 100%;
   margin-bottom: 12px;
   padding: 10px 16px;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
 }
 .plugins__assign-section-label {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin-bottom: 8px;
   text-transform: uppercase;
@@ -593,7 +593,7 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   padding: 6px 8px;
   border-radius: 6px;
   background: transparent;
@@ -603,7 +603,7 @@
 }
 .plugins__assign-project-count {
   margin-left: auto;
-  font-size: var(--text-sm);
+  font-size: var(--st-meta);
   color: var(--text-muted);
 }
 .plugins__assign-add-btn {
@@ -619,7 +619,7 @@
   border-radius: 6px;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 /* ── Installing Overlay ── */
@@ -649,7 +649,7 @@
 }
 .plugins__installing-text {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
 }
 
@@ -712,13 +712,13 @@
 .plugins__new-plugin-error {
   margin: 4px 0 0;
   color: var(--error-text);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 .plugins__install--modal {
   margin-bottom: 16px;
 }
 .plugins__install-hint {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin: 0;
 }
@@ -748,18 +748,18 @@
 }
 .plugins__preview-conflict-tag {
   color: var(--accent-primary);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
 }
 .plugins__preview-required-tag,
 .plugins__preview-component-id {
   color: var(--text-muted);
-  font-size: var(--text-base);
+  font-size: var(--st-body);
 }
 .plugins__preview-deps {
   margin-top: 0.75rem;
 }
 .plugins__preview-deps-label {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin-bottom: 4px;
 }
@@ -774,7 +774,7 @@
   gap: 8px;
 }
 .plugins__preview-dep-status {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-muted);
   margin-left: auto;
 }
@@ -796,7 +796,7 @@
 
 /* ── Settings ── */
 .plugins__settings-header {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 600;
   color: var(--text-secondary);
   margin-bottom: 0.5rem;
@@ -812,7 +812,7 @@
   gap: 0.2rem;
 }
 .plugins__setting-label {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -820,12 +820,12 @@
   color: var(--error-text);
 }
 .plugins__setting-desc {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--text-muted);
 }
 .plugins__setting-input {
   padding: 0.4rem 0.6rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-family: var(--font-sans);
   background: var(--bg-primary);
   color: var(--text-primary);
@@ -848,12 +848,12 @@
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   padding: 0.25rem 0;
 }
 .plugins__changelog-hash {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--accent-primary);
   flex-shrink: 0;
 }
@@ -992,7 +992,7 @@
 
 /* ═══ What it adds (#1536 G2) ═══ */
 .plugins__contributions-header {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--text-muted);
   font-weight: 500;
   text-transform: uppercase;
@@ -1010,11 +1010,11 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 .plugins__contribution-kind {
   color: var(--text-tertiary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   min-width: 6.5rem;
 }
 .plugins__contribution-name {

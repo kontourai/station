@@ -14,5 +14,5 @@
 }
 
 .tool-controls input {
-  font-size: max(16px, 1em);
+  font-size: max(var(--st-field-floor), 1em);
 }

@@ -1015,6 +1015,8 @@ export interface ModelConnectionConfig extends ConnectionConfig {
 export interface AgentConnectionView extends ConnectionConfig {
   id: EngineConnectionId;
   kind: 'agent';
+  /** Absent for an explicit Add or an older Station that did not record who added it. */
+  addedBy?: 'station';
   config: ConnectionConfig['config'] & {
     engineId?: unknown;
     executionClass?: unknown;

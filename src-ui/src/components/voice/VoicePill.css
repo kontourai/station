@@ -148,7 +148,7 @@
   border-radius: 8px;
   padding: 8px 12px;
   max-width: 300px;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-primary, #e0e0e0);
   white-space: nowrap;
   overflow: hidden;

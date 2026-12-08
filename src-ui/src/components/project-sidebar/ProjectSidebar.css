@@ -92,7 +92,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -340,7 +340,7 @@
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--text-on-accent);
-  font-size: 0.7rem;
+  font-size: var(--st-label);
   font-weight: 700;
   line-height: 1.25rem;
   text-align: center;
@@ -770,7 +770,7 @@
 .sidebar__recent-task span {
   /* Row size — archive#1300: this had no rule at all and inherited the
      root default, rendering as the largest text in the sidebar. */
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 .sidebar__recent-task small {
   /* Metadata size, matching the status line's session count. */
