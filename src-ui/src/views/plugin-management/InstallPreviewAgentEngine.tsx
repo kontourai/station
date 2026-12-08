@@ -1,7 +1,6 @@
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { PluginComponent } from '@kontourai/station-contracts/plugin';
-import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { Field, Select } from '@kontourai/ui/react';
 import { externalEngineOptions } from '../agent-editor/AgentEditorEngineSelection';
@@ -60,9 +59,7 @@ export function InstallPreviewAgentEngine({
   onChange: (value: string) => void;
 }) {
   const { data: connections = [] } = useEngineConnectionsQuery();
-  const options = externalEngineOptions(
-    connections as unknown as ConnectionConfig[],
-  );
+  const options = externalEngineOptions(connections);
   const id = `install-preview-engine-${agentId}`;
   return (
     <div className="plugins__preview-agent-engine">
