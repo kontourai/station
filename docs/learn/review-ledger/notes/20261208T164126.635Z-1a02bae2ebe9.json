@@ -1,0 +1,17 @@
+{
+  "revision": "610260e345ca366871c5f71a84af5a3661384a15",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Restored the sentences on identity per opening and on an entry made at the layer's own address, said when a fragment entry is stamped, and added a paragraph for the two rules that apply where positions are reported and for the single skip where they are not. Checked each sentence against dialog-history.ts and the jsdom tests; the Chromium tests it links have not run locally.","inputs":["docs/design/placement.md","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The 44px floor now reads the shared touch-target minimum (43.99) so a sub-pixel layout reading does not fail it. What the suite measures is unchanged; the module map and the composer design note describe the control and its target size, which still hold.","inputs":["src-ui/src/__tests__/ConversationInboxMessages.geometry.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The 44px floor now reads the shared touch-target minimum (43.99) so a sub-pixel layout reading does not fail it. What the suite measures is unchanged; the module map and the composer design note describe the control and its target size, which still hold.","inputs":["src-ui/src/__tests__/ConversationInboxMessages.geometry.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The local entry-state helper and traversal drain moved to the shared history-traversals fixture. No assertion changed; the desktop build guide's account of the Updates control is unaffected.","inputs":["src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The entry-state comparison now comes from the shared history-traversals fixture. No assertion changed; the placement guide's phone layer rules still hold.","inputs":["src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Where the browser reports entry positions, a traversal below a layer's own entry closes it and every layer stacked on it, and a closed layer's entry is marked on the entry and skipped in the direction of travel; without positions the old single skip back stays. Read the placement guide's history-owner paragraphs against publish, the popstate handler and cleanup, and rewrote them in this change.","inputs":["src-ui/src/components/dialog-history.ts"]}
+  ]
+}
