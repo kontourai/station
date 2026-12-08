@@ -164,7 +164,7 @@ list never loads, whatever is pasted.
   `PairedDevicesPanel.tsx:271-291`.
 - Mounted from `packages/connect/src/react/ConnectionManagerModalContent.tsx:1202-1217`.
   `allowManualCredentials` is false on desktop
-  (`src-ui/src/components/OnboardingGate.tsx:857`, `GuidedConnect.tsx:214`).
+  (`src-ui/src/components/OnboardingGate.tsx:857`, `GuidedConnect.tsx:242`).
 
 ### Existing building blocks
 
@@ -680,7 +680,7 @@ All new paths are proposals. Existing paths are cited.
 
 ### Enrollment (once per operator origin)
 
-1. On the remote browser (already paired), open Paired devices and choose
+1. On the remote browser (already paired), open Devices with access and choose
    **Set up operator sign-in**. The page creates an enrollment request and
    opens the operator origin. The page shows: "Confirm on your Station host:
    code 482 913, this device 'Phone browser'."
@@ -905,7 +905,7 @@ not change production origin validation.
 Steps, with screenshots read and inspected (not just stamped) at each marked
 point:
 
-1. A paired, non-operator browser opens Paired devices. It sees **Sign in as
+1. A paired, non-operator browser opens Devices with access. It sees **Sign in as
    operator**, and no inventory loads. *Screenshot.*
 2. Enroll. The host confirms through a child-process `station environment
    operator passkeys approve <code> --device <id-prefix>` with the exit status asserted.

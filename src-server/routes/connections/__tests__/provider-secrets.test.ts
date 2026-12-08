@@ -35,8 +35,12 @@ describe('provider response secrets', () => {
     });
   });
 
-  test('preserves the saved secret through an unrelated edit', () => {
-    const existing = model({ apiKey: 'sk-saved', baseUrl: 'https://old.test' });
+  test('preserves the saved secret and its revision through an unrelated edit', () => {
+    const existing = model({
+      apiKey: 'sk-saved',
+      baseUrl: 'https://old.test',
+      credentialRevision: 'rev-saved',
+    });
     const incoming = model({
       apiKeyConfigured: true,
       baseUrl: 'https://old.test/',
@@ -47,6 +51,7 @@ describe('provider response secrets', () => {
       apiKey: 'sk-saved',
       baseUrl: 'https://old.test/',
       defaultModel: 'glm-5.3',
+      credentialRevision: 'rev-saved',
     });
   });
 
@@ -62,18 +67,28 @@ describe('provider response secrets', () => {
     );
   });
 
-  test('replaces the saved secret only when a new value is supplied', () => {
-    const existing = model({ apiKey: 'sk-saved', baseUrl: 'https://old.test' });
+  test('replaces the saved secret only when a new value is supplied, under a new revision', () => {
+    const existing = model({
+      apiKey: 'sk-saved',
+      baseUrl: 'https://old.test',
+      credentialRevision: 'rev-saved',
+    });
     const incoming = model({
       apiKeyConfigured: true,
       apiKey: ' sk-replacement ',
       baseUrl: 'https://new.test',
     });
 
-    expect(restoreConnectionSecrets(incoming, existing).config).toEqual({
+    const { credentialRevision, ...rest } = restoreConnectionSecrets(
+      incoming,
+      existing,
+    ).config as Record<string, unknown>;
+    expect(rest).toEqual({
       apiKey: 'sk-replacement',
       baseUrl: 'https://new.test',
     });
+    expect(credentialRevision).toEqual(expect.any(String));
+    expect(credentialRevision).not.toBe('rev-saved');
   });
 
   test('removes a saved secret only when the client explicitly requests it', () => {

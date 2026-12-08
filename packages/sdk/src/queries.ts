@@ -374,8 +374,10 @@ export {
   useCustomAppearanceMutation,
 } from './query-domains/customAppearanceMutation';
 export {
+  fetchAllowedAddresses,
   fetchPairedDevices,
   pairedDeviceQueries,
+  useAllowedAddressesQuery,
   usePairedDevicesQuery,
 } from './query-domains/devicePairingRequests';
 export {
@@ -1076,6 +1078,7 @@ export {
   ProjectIdentityIncarnationMismatchError,
   type ProjectIdentityReadFailure,
   type ProjectReadQueryConfig,
+  ProviderFormatsUnsupportedError,
   projectChatDefaultsQueryKey,
   projectIdentityReadFailure,
   type ReorderProjectsInput,
@@ -1092,6 +1095,7 @@ export {
   useAvailableProjectLayoutsQuery,
   useBindProjectResourceMutation,
   useCheckModelConnectionMutation,
+  useCheckProviderFormatsMutation,
   useClearAppHomeProfileMutation,
   useConnectionQuery,
   useConnectionsQuery,

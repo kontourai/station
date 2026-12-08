@@ -142,6 +142,7 @@
     "./http": "./src/http.ts",
     "./knowledge": "./src/knowledge.ts",
     "./openai-compat-catalog-semantics": "./src/openai-compat-catalog-semantics.ts",
+    "./connection-usability": "./src/connection-usability.ts",
     "./known-environment": "./src/known-environment.ts",
     "./knowledge-store": "./src/knowledge-store.ts",
     "./knowledge-memory": "./src/knowledge-memory.ts",

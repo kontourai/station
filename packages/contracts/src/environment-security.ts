@@ -26,6 +26,22 @@ export const PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH =
 export const PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH =
   '/.well-known/station/v1/pairing/exchange' as const;
 /**
+ * How long a pairing offer, and so the code shown with it, works. The Station
+ * enforces it and a device that asks a person to type the code says it, from
+ * this one value.
+ */
+export const DEVICE_PAIRING_OFFER_TTL_MS = 5 * 60_000;
+/**
+ * Whether this Station takes a pairing code from the page asking. A page on
+ * another address cannot read a refusal from the gates (a browser hides a
+ * cross-origin 403), so this is the one route that answers any origin: a bare
+ * `GET` with no credentials, readable cross-origin, saying only
+ * `{ accepts: boolean }`: no name, no list. It spends no code and starts
+ * nothing.
+ */
+export const PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH =
+  '/.well-known/station/v1/pairing/address-status' as const;
+/**
  * Same-user local self-authorization (archive#1715). Exchanges a per-boot,
  * owner-only-file grant secret (`<home>/runtime/local-grant.secret`, minted
  * fresh on every server boot) for a normal paired-device credential, by
@@ -1177,16 +1193,37 @@ export interface DevicePairingExchangeRequest {
   delivery?: typeof DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY;
 }
 
+/**
+ * What the Station resolved for the credential an exchange just issued, as the
+ * device's own receipt. `device.scope` is what was granted; this is what the
+ * device may use now (the grant capped by its person's Station group) and
+ * whether it holds owner-device standing on a personal Station. Absent from an
+ * older Station: a client reads that as unknown and claims nothing beyond the
+ * grant.
+ */
+export interface DevicePairingExchangeAccess {
+  effectiveScope: string;
+  ownerStanding: boolean;
+  /**
+   * The name this Station goes by (the one its operator saved, else its
+   * computer's name), so the device can say whose Station it joined without
+   * a second read.
+   */
+  stationName?: string;
+}
+
 export interface DevicePairingBearerExchangeResponse {
   environmentId: string;
   device: PairedDevice;
   credential: string;
+  access?: DevicePairingExchangeAccess;
 }
 
 export interface DevicePairingBrowserExchangeResponse {
   environmentId: string;
   device: PairedDevice;
   delivery: typeof DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY;
+  access?: DevicePairingExchangeAccess;
 }
 
 export type DevicePairingExchangeResponse =

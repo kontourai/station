@@ -186,10 +186,9 @@ account control moved to the footer
 a Profile row while the drawer is closed.
 
 **Apps** follows Projects and remains visible when empty. Loading and failed
-reads remain visible, with Retry on failure. It has no `+`: the command
-palette's **New Board** creates a Board and opens it, and focuses its name when
-the rail is expanded; with the rail collapsed it opens the new Board without
-focusing an invisible rename. The `+` this section once carried, the first-name
+reads remain visible, with Retry on failure. It has no `+`: **Discover** is how
+apps are added, and the command palette has no New Board entry. The `+` this
+section once carried, the first-name
 address it gave a Board (#4405) and the collapsed rail's one dashboard button
 with its popup were retired with the old sidebar: the rail now shows each app
 as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
@@ -287,7 +286,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   icon (today's Boards are these Layouts), then **Discover**, which opens
   Apps › Discover and is current anywhere on the Apps page. Empty, it reads
   "Apps you add get their own screen here." The header has no `+`: Discover is
-  how apps are added, and the palette's New Board still creates a Board.
+  how apps are added, and the palette has no New Board entry.
 - **Pinned Customize items** sit under Automations and above Projects, in the
   order the person pinned them. A person pins an item with the Pin on its
   Customize card and takes it back with **Unpin from sidebar** in the item's
@@ -345,8 +344,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
 - Its footer reads the Customize items' signals on every page, the reads the
   Customize page makes, because the dot shares that page's derivation.
 - An app row keeps today's Board menu (Rename, Move to project, Open in,
-  Delete), and the palette keeps New Board, until the apps slices replace
-  them.
+  Delete) until the apps slices replace them.
 
 **One sidebar** (slice 1.12, #5412). The quiet sidebar replaced the old panel
 for everyone when the first release's Phase 1 was whole, and the old panel's own

@@ -153,7 +153,11 @@ describe('Connection Manager — compatibility verdict before the host is saved'
 
     typeHost();
 
-    await screen.findByRole('button', { name: 'Request access' });
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Open station.example.test' })
+      ).getAttribute('href'),
+    ).toBe('https://station.example.test');
     expect(store.getAll()).toHaveLength(1);
     expect(screen.queryByRole('alert')).toBeNull();
   });

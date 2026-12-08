@@ -296,7 +296,7 @@ Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
 on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
-operator may grant or remove `access:devices`. CLI and Paired devices UI use the
+operator may grant or remove `access:devices`. CLI and Devices with access UI use the
 same authenticated principal. See the [CLI reference](../reference/cli.md#environment)
 and [threat model](../security/remote-access-threat-model.md).
 
@@ -701,7 +701,8 @@ commands/URLs/headers.
 **Intent and Interface.** `createDestinationRegistry(definitions)` composes one
 immutable destination inventory. Callers read registered destinations, advertised
 destinations for an explicit flag set, ordered sidebar, Customize-navigation or
-command-palette projections, exact root routes, the destination owning a
+command-palette projections (a palette entry's `goTo` places it under the empty
+palette's Go to list, and an entry without one is found by typing), exact root routes, the destination owning a
 `NavigationView`, and the Customize items a person pinned
 (`resolveCustomizePins`). Labels and badges resolve when projected, after locale, branding, and
 live attention facts exist. The built-in application composition is

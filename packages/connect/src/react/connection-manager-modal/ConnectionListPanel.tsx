@@ -71,6 +71,8 @@ interface ConnectionListPanelProps {
   /** Host-owned id of the managed local Station when it stops with the app. */
   localStationOwnerId?: string;
   onScanQr: () => void;
+  /** False once a scan attempt found no camera, so no scan is offered. */
+  cameraFound?: boolean;
   onEnterPairingCode: () => void;
   enterPairingCodeRef?: Ref<HTMLButtonElement>;
   onPairPhone?: () => void;
@@ -748,6 +750,7 @@ export function ConnectionListPanel({
   onRestartInjectedConnection,
   localStationOwnerId,
   onScanQr,
+  cameraFound = true,
   onEnterPairingCode,
   enterPairingCodeRef,
   onPairPhone,
@@ -990,7 +993,7 @@ export function ConnectionListPanel({
           >
             <h3>Connect to another computer</h3>
             <p>
-              {hasCameraApi()
+              {hasCameraApi() && cameraFound
                 ? 'Use its Station address, or a QR code or pairing code created there.'
                 : 'Use its Station address, or a pairing code created there.'}
             </p>
@@ -1001,7 +1004,7 @@ export function ConnectionListPanel({
             >
               {addStationLabel}
             </button>
-            {hasCameraApi() && (
+            {hasCameraApi() && cameraFound && (
               <button
                 type="button"
                 onClick={onScanQr}
@@ -1067,7 +1070,7 @@ export function ConnectionListPanel({
               onClick={onViewDevices}
               className="station-connect-footer__devices"
             >
-              Paired devices
+              Devices with access
             </button>
           </section>
         )}

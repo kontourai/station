@@ -123,6 +123,7 @@ interface RuntimeInitializationContext {
   /** The `chat-host-images` Feature Preview selector (station-runtime binds it). */
   hostImagesPreview?: FeaturePreviewSelector;
   coordinatorSessionPreview?: FeaturePreviewSelector;
+  stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
@@ -230,6 +231,7 @@ export function createRuntimeInitializationDeps(
     orchestrationEventStore: context.orchestrationEventStore,
     hostImagesPreview: context.hostImagesPreview,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
+    stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
     projectCoordinatorEffort: context.projectCoordinatorEffort,
     openCodeNativeEnginePreview: context.openCodeNativeEnginePreview,

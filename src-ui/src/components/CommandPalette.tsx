@@ -2,6 +2,7 @@ import type { PluginCommandEffectContent } from '@kontourai/station-contracts/pl
 import {
   useAgentsQuery,
   useMessageSearchQuery,
+  usePersonalLayoutsQuery,
   usePluginsQuery,
   usePluginVisibilityQuery,
   useSkillsQuery,
@@ -19,6 +20,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { boardPath } from '../app-shell/board-route';
 import { showChatPageOrDock } from '../app-shell/chat-placement';
 import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
 import {
@@ -41,15 +43,19 @@ import {
 } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
+import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
+import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
+import { openNewChatDraft } from '../lib/newChatIntent';
 import { requestReportProblem } from '../lib/reportProblemEvents';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
+import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import type {
   formatSettingsMessage,
@@ -73,11 +79,17 @@ import {
 } from './CommandPaletteSurface';
 import { commandFrecencyStorage } from './command-frecency-storage';
 import {
-  EMPTY_QUERY_SUGGESTION_IDS,
+  ACTIONS_GROUP,
+  ASK_COMMAND_ID,
+  ASK_GROUP,
+  CHATS_GROUP,
   emptyQueryGroups,
-  groupRanked,
+  GO_TO_GROUP,
   isFrecencyEligible,
+  leadWithEmptyQueryActions,
   type PaletteCommand,
+  type PaletteGroup,
+  parsePaletteQuery,
   rankCommands,
 } from './command-palette-utils';
 import { useStationRoutesPreview } from './connections/useStationRoutes';
@@ -87,11 +99,20 @@ import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
 } from './plugin-command-registry';
-import { requestNewBoard } from './project-sidebar/new-board-events';
+import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
+import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
 import { Empty, ErrorState, SkeletonBlock } from './state';
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
+/**
+ * The shortcut-backed commands that lead the Actions (`navigation-22` 4): New
+ * chat and New project. They keep their live chord; every other shortcut
+ * stays under Commands, found by typing.
+ */
+const LEADING_SHORTCUT_ACTIONS = new Set(['dock.newChat', 'app.newLayout']);
+/** Shown beside Go to's Settings row; the destination carries the chord. */
+const SETTINGS_SHORTCUT_ID = 'app.settings';
 const loadWorkspaceSearch = () => import('./search/WorkspaceSearchPalette');
 export function WorkspaceSearchBoundary({
   load = loadWorkspaceSearch,
@@ -212,7 +233,10 @@ export function CommandPalette() {
   const [workspaceSearch, setWorkspaceSearch] = useState(false);
   const [messagesOnly, setMessagesOnly] = useState(false);
   const [messageSearch, setMessageSearch] = useState<LegacySearchData>();
-  const [query, setQuery] = useState('');
+  // What was typed, and the text the palette searches for. A leading `>` asks
+  // for actions only (`navigation-22` 6) and is not part of the search.
+  const [rawQuery, setQuery] = useState('');
+  const { text: query, actionsOnly } = parsePaletteQuery(rawQuery);
   const [activeIndex, setActiveIndex] = useState(0);
   const [debouncedMessageQuery, setDebouncedMessageQuery] = useState('');
   const [paneNotice, setPaneNotice] = useState<{
@@ -253,7 +277,10 @@ export function CommandPalette() {
     isDockOpen,
   } = useNavigation();
   const { getAllShortcuts } = useShortcutRegistry();
-  const { isMobile, isDesktop } = usePlatformProfile();
+  const platformProfile = usePlatformProfile();
+  const { isMobile, isDesktop } = platformProfile;
+  const offersConnectDevice = hasLocalStationForProfile(platformProfile);
+  const stationName = useActiveStationName();
   const { locale } = useLocale();
 
   useEffect(() => {
@@ -343,6 +370,14 @@ export function CommandPalette() {
   const { data: agents = [] } = useAgentsQuery();
   const { data: projects = [] } = useScopedProjectsQuery();
   const { data: skills = [] } = useSkillsQuery();
+  // Apps are the viewer's own Boards: one row each under Go to, beside the
+  // sidebar's Apps list.
+  const { data: layouts } = usePersonalLayoutsQuery();
+  const apps = Array.isArray(layouts) ? layouts : [];
+  const { regions: besideRegions, openInRegion } = useSidebarPillRegions();
+  const besideRegion = besideRegions.includes('right')
+    ? 'right'
+    : besideRegions[0];
   // #1418/#1419: read fresh at apply time too (`currentGeneration` below),
   // never from a row captured when the palette opened.
   const { data: plugins = [] } = usePluginsQuery() as {
@@ -629,14 +664,16 @@ export function CommandPalette() {
   }, []);
 
   const runCommand = useCallback(
-    (command: PaletteCommand) => {
+    (command: PaletteCommand, options: { beside?: boolean } = {}) => {
       // The shortcut registry is authoritative about disabled and contextual
       // availability. The palette may have indexed a row before focus changed,
       // so consult its live guard here — the one execution choke point — before
       // closing, invoking a raw handler, or recording frecency.
       if (command.canExecute && !command.canExecute()) return;
       if (command.closeOnRun !== false) close();
-      command.run();
+      // ⌘Enter opens beside where a row can; any other row opens as Enter does.
+      if (options.beside && command.beside) command.beside();
+      else command.run();
       if (isFrecencyEligible(command)) {
         commandFrecencyStorage.record(command.id);
       }
@@ -657,6 +694,8 @@ export function CommandPalette() {
       // masquerade as nine navigable destinations here. The Chats group below
       // carries the ones that exist.
       if (SESSION_SWITCH_SHORTCUT.test(shortcut.id)) continue;
+      // Go to's Settings row opens the same place and shows this chord.
+      if (shortcut.id === SETTINGS_SHORTCUT_ID) continue;
       const canExecute = () =>
         (shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id ||
           !shortcut.disabled) &&
@@ -664,7 +703,9 @@ export function CommandPalette() {
       list.push({
         id: `command:${shortcut.id}`,
         label: shortcut.description,
-        group: 'Commands',
+        group: LEADING_SHORTCUT_ACTIONS.has(shortcut.id)
+          ? ACTIONS_GROUP
+          : 'Commands',
         keywords: ['command', 'shortcut', shortcut.id],
         shortcut: shortcut.disabled
           ? undefined
@@ -684,23 +725,31 @@ export function CommandPalette() {
     list.push({
       id: 'action:open-dock',
       label: 'Open chat dock',
-      group: 'Actions',
+      group: ACTIONS_GROUP,
       keywords: ['chat', 'dock', 'open', 'new'],
       run: () => showChatPageOrDock(() => setDockState(true)),
     });
-    // #2062 review MED-6: the Boards section is hidden when the viewer has
-    // none, and the only `+` lives inside it, so without this there is no way
-    // to make the FIRST Board. This does not create one itself — it asks the
-    // panel's Boards section, which owns the personal-layouts read, the slug
-    // derivation and the rename state, to run the same create its `+` runs.
-    // See `project-sidebar/new-board-events.ts` for why that indirection is
-    // the reuse rather than a detour.
+    // Connect a device and Add a provider lead the Actions beside New chat
+    // and New project (`navigation-22` 4). Connect a device is the Station
+    // menu's own: it asks the connections dialog to invite another device, and
+    // is left out where this device has no Station of its own to invite to.
+    if (offersConnectDevice) {
+      list.push({
+        id: 'action:connect-device',
+        label: 'Connect a device',
+        group: ACTIONS_GROUP,
+        kind: 'Station',
+        keywords: ['connect', 'device', 'pair', 'phone', 'invite', 'add'],
+        run: () => openConnectionsModal({ mode: 'pair-host' }),
+      });
+    }
     list.push({
-      id: 'action:new-board',
-      label: 'New Board',
-      group: 'Actions',
-      keywords: ['board', 'new', 'create', 'personal', 'layout', 'page'],
-      run: () => requestNewBoard(),
+      id: 'action:add-provider',
+      label: 'Add a provider',
+      group: ACTIONS_GROUP,
+      kind: 'Customize',
+      keywords: ['provider', 'model', 'api key', 'connect', 'add'],
+      run: () => navigate('/customize/providers/new'),
     });
     // #4470: starts a troubleshooting conversation with the Station
     // Assistant (`TroubleshootHost`, same overlays chunk). With no usable
@@ -708,7 +757,7 @@ export function CommandPalette() {
     list.push({
       id: 'action:troubleshoot',
       label: 'Troubleshoot an issue',
-      group: 'Actions',
+      group: ACTIONS_GROUP,
       keywords: [
         'troubleshoot',
         'triage',
@@ -728,14 +777,14 @@ export function CommandPalette() {
     list.push({
       id: 'action:report-problem',
       label: 'Report a problem',
-      group: 'Actions',
+      group: ACTIONS_GROUP,
       keywords: ['report', 'problem', 'bug', 'feedback', 'issue', 'github'],
       run: () => requestReportProblem(),
     });
     list.push({
       id: 'action:reset-command-history',
       label: 'Reset command history',
-      group: 'Actions',
+      group: ACTIONS_GROUP,
       keywords: ['history', 'frecency', 'recent', 'privacy', 'device'],
       closeOnRun: false,
       run: () => {
@@ -752,12 +801,34 @@ export function CommandPalette() {
       surfaceVisibilityFlags,
     )) {
       const params = destination.palette?.params;
+      const goTo = destination.palette?.goTo;
+      // The Station page is reached by the Station's own name; its registry
+      // label stays what a typed "station" finds.
+      const label =
+        destination.id === 'station' && stationName
+          ? stationName
+          : (goTo?.label ?? destination.label());
+      const settingsChord =
+        destination.id === 'settings'
+          ? getAllShortcuts().find(
+              (shortcut) =>
+                shortcut.id === SETTINGS_SHORTCUT_ID && !shortcut.disabled,
+            )
+          : undefined;
       list.push({
         id: `nav:${destination.id}`,
-        label: destination.label(),
-        group: 'Navigation',
+        label,
+        group: GO_TO_GROUP,
+        kind: goTo?.kind,
+        goToOrder: goTo?.order,
+        shortcut: settingsChord
+          ? formatShortcutChord(settingsChord.modifiers, settingsChord.key)
+          : undefined,
         detail: destination.palette?.detail,
-        keywords: destination.keywords ? [...destination.keywords] : undefined,
+        keywords: [
+          ...(destination.keywords ?? []),
+          ...(label === destination.label() ? [] : [destination.label()]),
+        ],
         run: () => {
           // A `regionSurface` destination is a place (Activity; Home, when a
           // palette entry is registered for it): go to its page, the same
@@ -868,7 +939,7 @@ export function CommandPalette() {
       list.push({
         id: `chat:${chat.sessionId}`,
         label: chat.label,
-        group: 'Chats',
+        group: CHATS_GROUP,
         keywords: [
           'chat',
           'session',
@@ -886,9 +957,35 @@ export function CommandPalette() {
       list.push({
         id: `project:${project.slug}`,
         label: project.name || project.slug,
-        group: 'Projects',
+        group: GO_TO_GROUP,
+        kind: 'Project',
+        goToOrder: 30,
         keywords: ['project', project.slug],
         run: () => setProject(project.slug),
+      });
+    }
+
+    // Apps → their own screen; ⌘Enter opens one beside the page where a dock
+    // region can hold it.
+    for (const app of apps as Array<{
+      id: string;
+      slug: string;
+      name?: string;
+    }>) {
+      if (!app?.slug) continue;
+      const paneId = sidebarLayoutPaneId({ kind: 'board', layoutId: app.id });
+      list.push({
+        id: `app:${app.slug}`,
+        label: app.name || app.slug,
+        group: GO_TO_GROUP,
+        kind: 'App',
+        goToOrder: 40,
+        keywords: ['app', app.slug],
+        run: () => navigate(boardPath(app.slug)),
+        beside:
+          paneId && besideRegion
+            ? () => openInRegion(paneId, besideRegion)
+            : undefined,
       });
     }
 
@@ -1017,6 +1114,11 @@ export function CommandPalette() {
   }, [
     agents,
     projects,
+    apps,
+    besideRegion,
+    openInRegion,
+    offersConnectDevice,
+    stationName,
     skills,
     navigate,
     setProject,
@@ -1037,31 +1139,57 @@ export function CommandPalette() {
     showSurfacePage,
   ]);
 
-  const ranked = useMemo(
-    () => rankCommands(query, commands, frecency),
-    [query, commands, frecency],
+  // A leading `>` narrows the search to the Actions.
+  const searched = useMemo(
+    () =>
+      actionsOnly
+        ? commands.filter((command) => command.group === ACTIONS_GROUP)
+        : commands,
+    [actionsOnly, commands],
   );
-  const isEmptyQuery = query.trim().length === 0;
+  const ranked = useMemo(
+    () => rankCommands(query, searched, frecency),
+    [query, searched, frecency],
+  );
+  const isEmptyQuery = query.trim().length === 0 && !actionsOnly;
   const isMobileLayout = useIsMobile();
   const coarsePointer = useCoarsePointer();
-  // #4694: an empty query is a guided list (Suggestions, Recent, Places, then
-  // the rest of the index); a typed query keeps its ranked groups.
-  const groups = useMemo(
+  // Keyboard hints (the footer, the Esc key and a row's chord) mean nothing to
+  // a finger, so one condition hides them together.
+  const showKeyboardHints = !coarsePointer && !isMobileLayout;
+  // `>` with nothing after it lists the Actions in the order the empty palette
+  // leads with, then the rest as they were ranked.
+  const listed = useMemo(
     () =>
-      isEmptyQuery
-        ? emptyQueryGroups(
-            commands,
-            frecency,
-            // A phone layout rarely has a keyboard to learn shortcuts for.
-            isMobileLayout
-              ? EMPTY_QUERY_SUGGESTION_IDS.filter(
-                  (id) => id !== 'command:app.shortcuts',
-                )
-              : EMPTY_QUERY_SUGGESTION_IDS,
-          )
-        : groupRanked(ranked),
-    [isEmptyQuery, commands, frecency, ranked, isMobileLayout],
+      actionsOnly && query.trim().length === 0
+        ? leadWithEmptyQueryActions(ranked)
+        : ranked,
+    [actionsOnly, query, ranked],
   );
+  const askText = query.trim();
+  const ask = useMemo<PaletteCommand | undefined>(() => {
+    if (actionsOnly || !askText) return undefined;
+    return {
+      id: ASK_COMMAND_ID,
+      label: `Ask Station about “${askText}”`,
+      group: ASK_GROUP,
+      // A draft in a new chat, never a sent turn: the person reads it first.
+      run: () => {
+        void openNewChatDraft({ initialPrompt: askText }, () =>
+          showChatPageOrDock(() => setDockState(true)),
+        );
+      },
+    };
+  }, [actionsOnly, askText, setDockState]);
+  const groups = useMemo<PaletteGroup[]>(() => {
+    if (isEmptyQuery) return emptyQueryGroups(commands);
+    return [
+      {
+        label: actionsOnly ? ACTIONS_GROUP : '',
+        commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
+      },
+    ];
+  }, [isEmptyQuery, commands, listed, actionsOnly, ask]);
   // The rows in the order they are drawn. Arrow keys, Enter and the
   // announced option all index this list, so the highlighted row is the one
   // that runs even when grouping reorders the ranked results.
@@ -1128,31 +1256,36 @@ export function CommandPalette() {
       if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
         e.preventDefault();
         const selected = ordered[activeIndex];
-        if (selected) runCommand(selected);
+        if (selected) runCommand(selected, { beside: e.metaKey || e.ctrlKey });
       }
     },
     [ordered, activeIndex, close, runCommand],
   );
 
   if (!open) return null;
-  if (surfaceVisibilityFlags.has('global-find') && !connectedSearch)
+  if (
+    surfaceVisibilityFlags.has('global-find') &&
+    !connectedSearch &&
+    !messagesOnly
+  )
     return (
       <WorkspaceSearchBoundary
         key={JSON.stringify([
           pluginCommandEffectRequestScope?.authorityKey,
           initialProject,
         ])}
-        query={query}
+        query={rawQuery}
         onQueryChange={setQuery}
         onClose={close}
         projectId={initialProject}
-        initialFilter={messagesOnly ? 'Messages' : undefined}
         find={{
           commands,
           openChats,
           showSession: (id) => showSurface('chat', { session: id }),
           frecency,
           runCommand,
+          ask,
+          keyboardLegend: showKeyboardHints ? <PaletteKeyLegend /> : undefined,
           projects,
           selectedProject,
           connectedSearch: () => setConnectedSearch(true),
@@ -1173,7 +1306,7 @@ export function CommandPalette() {
   if (workspaceSearch)
     return (
       <WorkspaceSearchBoundary
-        query={query}
+        query={rawQuery}
         onQueryChange={setQuery}
         onClose={close}
         onCommands={messagesOnly ? undefined : () => setWorkspaceSearch(false)}
@@ -1185,12 +1318,13 @@ export function CommandPalette() {
   let flatIndex = -1;
 
   return (
-    <CommandPaletteOverlay onClose={close}>
+    <CommandPaletteOverlay onClose={close} sheet={isMobileLayout}>
       <LegacyMessageSearch
         query={debouncedMessageQuery}
         onData={setMessageSearch}
       />
       <CommandPalettePanel
+        sheet={isMobileLayout}
         label={
           connectedSearch ? 'Search connected Stations' : 'Command palette'
         }
@@ -1256,12 +1390,15 @@ export function CommandPalette() {
                   ? 'Search connected Stations…'
                   : 'Search commands, projects and chats…'
               }
-              value={query}
+              value={rawQuery}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActiveIndex(0);
               }}
             />
+            {showKeyboardHints && (
+              <kbd className="command-palette__key">esc</kbd>
+            )}
           </div>
         </div>
 
@@ -1347,10 +1484,26 @@ export function CommandPalette() {
           >
             {groups.map((group) => (
               <li key={group.label} role="presentation">
-                <div className="command-palette__group-label">
-                  {group.label}
-                </div>
-                <ul role="presentation">
+                {group.label && (
+                  <div className="command-palette__group-label">
+                    {group.label}
+                  </div>
+                )}
+                <ul
+                  role="presentation"
+                  className={`command-palette__group-rows${
+                    // Go to and Actions are short, quiet rows: two columns where
+                    // there is room, one on a phone (`navigation-22`).
+                    isEmptyQuery &&
+                    !isMobileLayout &&
+                    (
+                      group.label === GO_TO_GROUP ||
+                        group.label === ACTIONS_GROUP
+                    )
+                      ? ' command-palette__group-rows--columns'
+                      : ''
+                  }`}
+                >
                   {group.commands.map((cmd) => {
                     flatIndex += 1;
                     const index = flatIndex;
@@ -1392,15 +1545,21 @@ export function CommandPalette() {
                             </small>
                           )}
                         </span>
-                        {cmd.shortcut ? (
-                          <kbd className="command-palette__option-shortcut">
+                        {cmd.shortcut && showKeyboardHints ? (
+                          <kbd className="command-palette__key">
                             {cmd.shortcut}
                           </kbd>
-                        ) : (
+                        ) : cmd.kind ? (
+                          <span className="command-palette__option-group">
+                            {cmd.kind}
+                          </span>
+                        ) : !isEmptyQuery &&
+                          !actionsOnly &&
+                          cmd.id !== ASK_COMMAND_ID ? (
                           <span className="command-palette__option-group">
                             {cmd.group}
                           </span>
-                        )}
+                        ) : null}
                       </li>
                     );
                   })}
@@ -1409,24 +1568,34 @@ export function CommandPalette() {
             ))}
           </ul>
         )}
-        {!coarsePointer && <PaletteKeyLegend />}
+        {showKeyboardHints && <PaletteKeyLegend />}
       </CommandPalettePanel>
     </CommandPaletteOverlay>
   );
 }
 
-/** #4694: the palette's own keys; not drawn for a finger-only pointer. */
+/**
+ * The palette's own keys, drawn as its footer (`navigation-22` 6). Not drawn
+ * for a finger-only pointer or on a phone, where the sheet has no footer.
+ */
 function PaletteKeyLegend() {
+  // The platform's own spelling of the command key, so the hint matches the
+  // chord a person presses.
+  const modifier = formatShortcutChord(['cmd'], '');
   return (
     <ul className="command-palette__legend" aria-label="Palette keys">
       <li>
-        <kbd>↑↓</kbd> Move
+        <kbd className="command-palette__key">↑↓</kbd> Move
       </li>
       <li>
-        <kbd>Enter</kbd> Open
+        <kbd className="command-palette__key">Enter</kbd> Open
       </li>
       <li>
-        <kbd>Esc</kbd> Close
+        <kbd className="command-palette__key">{`${modifier}Enter`}</kbd> Open
+        beside
+      </li>
+      <li className="command-palette__legend-end">
+        Type <kbd className="command-palette__key">&gt;</kbd> for actions only
       </li>
     </ul>
   );
