@@ -32,6 +32,11 @@ does not open while another dialog is open, and you can rebind it under
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
+With the [Chat workspace preview](../design/chat-composer.md#chat-workspace-preview)
+enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
+palette. Use the arrow keys to move and Enter to open the selected chat.
+Ctrl+Enter opens it in the dock. Escape closes the palette.
+
 When the **Global find** Feature Preview is enabled in Settings → Advanced,
 the header and keyboard shortcut open one search for chats, Tasks, messages,
 places and commands. An empty search shows recent work and suggested actions.
