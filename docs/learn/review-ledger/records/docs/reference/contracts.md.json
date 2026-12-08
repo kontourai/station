@@ -418,7 +418,11 @@
 
     "packages/contracts/src/project-room-coordinator.ts",
 
-    "packages/contracts/src/delegation-group.ts"
+    "packages/contracts/src/delegation-group.ts",
+
+    "packages/contracts/src/setup-bundle.ts",
+
+    "packages/contracts/src/__tests__/setup-bundle.test.ts"
   ],
 
   "checks": [

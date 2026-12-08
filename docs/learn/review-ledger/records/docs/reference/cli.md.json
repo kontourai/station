@@ -276,7 +276,9 @@
 
     "packages/cli/src/commands/group.ts",
 
-    "packages/cli/src/__tests__/group.test.ts"
+    "packages/cli/src/__tests__/group.test.ts",
+
+    "packages/cli/src/commands/setup-bundle.ts"
   ],
 
   "checks": [
