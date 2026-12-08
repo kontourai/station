@@ -7,6 +7,7 @@ import {
   type SchedulerConcurrencyDisposition,
   type SchedulerEvent,
   type SchedulerManualRunReceipt,
+  sameDedicatedScheduleTarget,
   schedulerJobSlugCandidates,
 } from '@kontourai/station-contracts/scheduler';
 import type {
@@ -2238,12 +2239,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         const accepted = acceptedTarget(next)!;
         const prior = job.target;
         update.target =
-          accepted.kind === 'dedicated' &&
-          prior?.kind === 'dedicated' &&
-          prior.agent === accepted.agent &&
-          JSON.stringify(prior.workspace ?? null) ===
-            JSON.stringify(accepted.workspace ?? null) &&
-          prior.conversationId
+          sameDedicatedScheduleTarget(accepted, prior) && prior?.conversationId
             ? { ...accepted, conversationId: prior.conversationId }
             : accepted;
       }

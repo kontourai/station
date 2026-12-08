@@ -70,8 +70,14 @@ export function createSetupBundleRoutes(options: {
         service.assertEnabled();
         return c.json({ success: true, data });
       }
-      const { bundle, conflictPolicy } = parseSetupBundleImportRequest(input);
-      const importOptions = { creator, conflictPolicy, assertCurrent };
+      const { bundle, conflictPolicy, expectedPlanDigest } =
+        parseSetupBundleImportRequest(input);
+      const importOptions = {
+        creator,
+        conflictPolicy,
+        expectedPlanDigest,
+        assertCurrent,
+      };
       const data =
         action === 'preview'
           ? await service.previewImport(bundle, importOptions)

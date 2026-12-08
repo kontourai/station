@@ -14671,7 +14671,7 @@ export function configureRuntimeRoutes(
       projects: context.projectService,
       layouts: context.storageAdapter,
       agents: context.agentService,
-      agentFiles: context.configLoader,
+      applyAgentConfigurationMutation: context.applyAgentConfigurationMutation,
       skills: context.skillService,
       scheduler: schedulerService,
       homeDir: context.configLoader.getProjectHomeDir(),

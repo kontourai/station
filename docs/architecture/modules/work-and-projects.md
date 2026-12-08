@@ -662,8 +662,10 @@ credentials in authored fields and refuses recognizable credentials on import.
 
 The personal operator routes recheck current authority and the preview before
 publication. Preview and apply share one planning pass. Apply refreshes the
-plan against live state and uses the owning Project and Layout transactions,
-Agent persistence lock, Skill package writer and scheduler ledger. Each write
+plan against live state and checks an expected preview digest when supplied.
+It uses the Project and Layout transactions, runtime Agent mutation runner,
+Skill package writer and scheduler ledger. The Agent runner schedules live
+reconciliation after each durable Agent write. Each write
 commits independently. A write failure stops the batch with the completed
 entries so the operator can preview again. Jobs start disabled in the ledger.
 See [Setup Bundles](../../reference/cli.md#setup-bundle).

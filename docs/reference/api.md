@@ -9850,9 +9850,10 @@ require a current operator principal and return the standard
 | Method and path | JSON request | Response data |
 | --- | --- | --- |
 | `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
-| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | Ordered `entries` and `warnings` |
-| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy? }` | The current plan, `completed` writes, and `complete` |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
 
 The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
-with plan conflicts or an interrupted batch reports `complete: false`. See
+with plan conflicts, a mismatched expected digest, or an interrupted batch
+reports `complete: false`. See
 [Setup Bundles](cli.md#setup-bundle).

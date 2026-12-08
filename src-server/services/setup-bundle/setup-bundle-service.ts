@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
-import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
+import {
+  agentId,
+  isStationAgentIdentity,
+} from '@kontourai/station-contracts/agent-identity';
 import { LAYOUT_TYPE_REGISTRY_KEYS } from '@kontourai/station-contracts/layout';
-import type {
-  SchedulerAutomationCreator,
-  SchedulerJob,
+import {
+  type AgentOwnershipRef,
+  validateProjectAgentScope,
+} from '@kontourai/station-contracts/project-reference-integrity';
+import {
+  type SchedulerAutomationCreator,
+  type SchedulerJob,
+  sameDedicatedScheduleTarget,
 } from '@kontourai/station-contracts/scheduler';
 import {
   InvalidSetupBundleError,
@@ -19,11 +27,12 @@ import {
   type SetupBundlePlan,
   type SetupBundlePlanEntry,
 } from '@kontourai/station-contracts/setup-bundle';
-import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import type { Logger } from '../../utils/logger.js';
 import type { AgentService } from '../agents/agent-service.js';
 import type { SkillListing, SkillService } from '../agents/skill-service.js';
+import { reviewEvidenceId } from '../evidence/review-evidence-identity.js';
 import { requireFeaturePreview } from '../feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import type { ProjectService } from '../projects/project-service.js';
@@ -46,7 +55,7 @@ interface SetupBundleOwners {
     'listLayouts' | 'getLayout' | 'layoutRevision' | 'projectRevision'
   >;
   agents: AgentService;
-  agentFiles: Pick<ConfigLoader, 'mutateAgent'>;
+  applyAgentConfigurationMutation: AgentConfigurationMutationRunner;
   skills: SkillService;
   scheduler: SchedulerService;
   homeDir: string;
@@ -56,6 +65,7 @@ interface SetupBundleOwners {
 
 interface ImportOptions {
   conflictPolicy?: SetupBundleConflictPolicy;
+  expectedPlanDigest?: string;
   creator: SchedulerAutomationCreator;
   assertCurrent(): Promise<void>;
 }
@@ -105,7 +115,10 @@ function changes<T extends object>(current: T, update: Partial<T>): boolean {
 
 function planEntries(operations: Operation[], overwrite: boolean) {
   return (
-    subject: Pick<SetupBundlePlanEntry, 'kind' | 'name' | 'project'>,
+    subject: Pick<
+      SetupBundlePlanEntry,
+      'kind' | 'name' | 'project' | 'availableTools'
+    >,
     existing: boolean,
     reason: string | undefined,
     create: () => Promise<unknown>,
@@ -290,7 +303,11 @@ export class SetupBundleService {
     });
     if (
       Buffer.byteLength(
-        JSON.stringify({ bundle, conflictPolicy: 'overwrite' }),
+        JSON.stringify({
+          bundle,
+          conflictPolicy: 'overwrite',
+          expectedPlanDigest: '0'.repeat(64),
+        }),
       ) > SETUP_BUNDLE_MAX_BYTES
     )
       throw new InvalidSetupBundleError('Setup Bundle exceeds the byte limit.');
@@ -316,6 +333,20 @@ export class SetupBundleService {
       options,
     );
     const completed: SetupBundlePlanEntry[] = [];
+    if (
+      options.expectedPlanDigest !== undefined &&
+      options.expectedPlanDigest !== plan.digest
+    ) {
+      return {
+        ...plan,
+        completed,
+        complete: false,
+        warnings: [
+          ...plan.warnings,
+          'The import plan changed. Preview again before applying.',
+        ],
+      };
+    }
     if (plan.entries.some(({ action }) => action === 'conflict'))
       return { ...plan, completed, complete: false };
     for (const { entry, write } of operations) {
@@ -352,8 +383,11 @@ export class SetupBundleService {
     const currentProjects = new Set(
       projects.listProjects().map(({ slug }) => slug),
     );
-    const currentAgents = new Set(
-      (await agents.listAgents()).map(({ slug }) => slug),
+    const currentAgents = new Map(
+      (await agents.listAgents()).map(({ slug, project }) => [
+        slug,
+        { slug: agentId(slug), project },
+      ]),
     );
     const currentSkills = new Map(
       skills.listSkills().map((skill) => [skill.name, skill]),
@@ -367,20 +401,29 @@ export class SetupBundleService {
       ...currentProjects.keys(),
       ...bundle.projects.map(({ slug }) => slug),
     ]);
-    const knownAgents = new Set([
-      ...currentAgents.keys(),
-      ...bundle.agents.map(({ slug }) => slug),
-    ]);
+    const knownAgents = new Map<string, AgentOwnershipRef>(currentAgents);
+    for (const { slug, project } of bundle.agents) {
+      if (!knownAgents.has(slug))
+        knownAgents.set(slug, { slug: agentId(slug), project });
+    }
     const knownSkills = new Set([
       ...currentSkills.keys(),
       ...bundle.skills.map(({ name }) => name),
     ]);
     const add = planEntries(operations, overwrite);
+    const pinShared =
+      bundle.projects.some(({ slug }) => !currentProjects.has(slug)) &&
+      (await projects.workspaceIsolationFor()) === 'worktree';
+    if (pinShared)
+      warnings.push(
+        'New Projects will use a shared workspace because the Station defaults to worktrees and bundles carry no checkout.',
+      );
     this.planProjects(bundle.projects, {
       add,
       overwrite,
       currentProjects,
-      knownAgents,
+      knownAgents: knownAgents.values(),
+      pinShared,
     });
     await this.planSkills(bundle.skills, { add, overwrite, currentSkills });
     await this.planAgents(bundle.agents, {
@@ -389,6 +432,7 @@ export class SetupBundleService {
       currentAgents,
       knownProjects,
       knownSkills,
+      assertCurrent: options.assertCurrent,
     });
     this.planLayouts(bundle.projects, { add, overwrite, currentProjects });
     this.planSchedules(bundle.schedules, {
@@ -406,10 +450,14 @@ export class SetupBundleService {
       )
     )
       warnings.push('Schedules in this plan will be saved disabled.');
-    return {
-      plan: { entries: operations.map(({ entry }) => entry), warnings },
-      operations,
-    };
+    const entries = operations.map(({ entry }) => entry);
+    const digest = reviewEvidenceId({
+      bundle,
+      conflictPolicy: options.conflictPolicy ?? 'skip',
+      entries,
+      warnings,
+    });
+    return { plan: { digest, entries, warnings }, operations };
   }
 
   private planProjects(
@@ -419,13 +467,16 @@ export class SetupBundleService {
       overwrite,
       currentProjects,
       knownAgents,
+      pinShared,
     }: {
       add: PlanEntries;
       overwrite: boolean;
       currentProjects: ReadonlySet<string>;
-      knownAgents: ReadonlySet<string>;
+      knownAgents: Iterable<AgentOwnershipRef>;
+      pinShared: boolean;
     },
   ): void {
+    const agentOwnership = [...knownAgents];
     const { projects } = this.owners;
     for (const {
       slug,
@@ -447,9 +498,10 @@ export class SetupBundleService {
         overwrite && listed ? projects.getProject(slug) : undefined;
       const reason =
         this.pathAlias(currentProjects, slug) ??
-        (refs?.some((id) => !knownAgents.has(id))
-          ? 'A Project Agent reference is missing.'
-          : undefined);
+        validateProjectAgentScope(
+          { slug, agents: refs },
+          { knownAgents: agentOwnership },
+        )[0]?.message;
       add(
         { kind: 'project', name: slug },
         listed,
@@ -458,7 +510,7 @@ export class SetupBundleService {
           projects.createProject({
             slug,
             ...update,
-            defaultWorkspaceIsolation: 'shared',
+            ...(pinShared ? { defaultWorkspaceIsolation: 'shared' } : {}),
           }),
         () => projects.updateProject(slug, update),
         !!existing && !changes(existing, update),
@@ -521,15 +573,17 @@ export class SetupBundleService {
       currentAgents,
       knownProjects,
       knownSkills,
+      assertCurrent,
     }: {
       add: PlanEntries;
       overwrite: boolean;
-      currentAgents: ReadonlySet<string>;
+      currentAgents: ReadonlyMap<string, AgentOwnershipRef>;
+      assertCurrent(): Promise<void>;
       knownProjects: ReadonlySet<string>;
       knownSkills: ReadonlySet<string>;
     },
   ): Promise<void> {
-    const { agents, agentFiles } = this.owners;
+    const { agents, applyAgentConfigurationMutation } = this.owners;
     for (const agent of declarations) {
       const { slug, project, skills: refs } = agent;
       const listed = currentAgents.has(slug);
@@ -547,21 +601,43 @@ export class SetupBundleService {
               : refs?.some((name) => !knownSkills.has(name))
                 ? 'An Agent Skill reference is missing.'
                 : undefined;
+      const activation = {
+        activationMode: 'defer' as const,
+        resolveAgentSlug: () => slug,
+      };
       add(
-        { kind: 'agent', name: slug },
-        !!listed,
+        {
+          kind: 'agent',
+          name: slug,
+          ...(agent.tools ? { availableTools: agent.tools } : {}),
+        },
+        listed,
         reason,
-        () => agents.createAgent({ slug, ...agentSettings(agent) }),
         () =>
-          agentFiles.mutateAgent(slug, (current) => {
+          applyAgentConfigurationMutation(async (beginMutation) => {
+            this.assertEnabled();
+            await assertCurrent();
+            beginMutation();
+            return agents.createAgent({ slug, ...agentSettings(agent) });
+          }, activation),
+        () =>
+          applyAgentConfigurationMutation(async (beginMutation) => {
+            this.assertEnabled();
+            await assertCurrent();
+            const current = await agents.findAgent(slug);
             if (
+              !current ||
               agents.isPluginOwnedAgent(slug) ||
               (project !== undefined && project !== current.project)
             )
               throw new Error('Agent ownership changed.');
             const update = agentSettings(agent, current);
-            return changes(current, update) ? { ...current, ...update } : null;
-          }),
+            if (!changes(current, update)) return current;
+            this.assertEnabled();
+            await assertCurrent();
+            beginMutation();
+            return agents.updateAgent(slug, update);
+          }, activation),
         !!existing && !changes(existing, agentSettings(agent, existing)),
       );
     }
@@ -641,7 +717,7 @@ export class SetupBundleService {
     }: {
       add: PlanEntries;
       currentSchedules: ReadonlyMap<string, SchedulerJob>;
-      knownAgents: ReadonlySet<string>;
+      knownAgents: ReadonlyMap<string, AgentOwnershipRef>;
       knownProjects: ReadonlySet<string>;
       creator: SchedulerAutomationCreator;
     },
@@ -652,11 +728,13 @@ export class SetupBundleService {
       const existing = currentSchedules.get(name);
       const targetAgent = target?.agent ?? agent;
       const project = target?.workspace?.projectSlug;
+      const existingSettings = existing && scheduleSettings(existing);
       const reason =
         existing &&
         (existing.createdBy?.userId !== creator.userId ||
-          existing.target?.conversationId ||
-          !scheduleSettings(existing))
+          (existing.target?.conversationId &&
+            !sameDedicatedScheduleTarget(existing.target, target)) ||
+          !existingSettings)
           ? 'The existing schedule belongs to another owner or has a nonportable target.'
           : target && !this.owners.dedicatedSchedulesAvailable
             ? 'Dedicated schedule targets are unavailable on this Station.'
@@ -686,9 +764,11 @@ export class SetupBundleService {
             { ...update, target: target ?? null, enabled: false },
             existing,
           ),
-        !!existing &&
-          !existing.enabled &&
-          !changes(existing, { ...update, target }),
+        !!existingSettings &&
+          !existing?.enabled &&
+          !changes(existingSettings, update) &&
+          (sameDedicatedScheduleTarget(existingSettings.target, target) ||
+            (!existingSettings.target && !target)),
       );
     }
   }

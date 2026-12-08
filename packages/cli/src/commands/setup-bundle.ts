@@ -1,5 +1,6 @@
 import { open, writeFile } from 'node:fs/promises';
 import {
+  isSetupBundlePlanDigest,
   parseSetupBundle,
   SETUP_BUNDLE_API_PATH,
   SETUP_BUNDLE_MAX_BYTES,
@@ -105,9 +106,18 @@ export async function runSetupBundleCommand(args: string[]): Promise<void> {
     throw new Error(
       'Use --conflict-policy=skip or --conflict-policy=overwrite.',
     );
+  const expectedPlanDigest = optionalValueFlag(parsed, 'expected-plan-digest');
+  if (
+    expectedPlanDigest !== undefined &&
+    (action !== 'import' || !isSetupBundlePlanDigest(expectedPlanDigest))
+  )
+    throw new Error(
+      'Use --expected-plan-digest with import and a 64-character lowercase hex digest from preview.',
+    );
   const plan = await send<SetupBundlePlan | SetupBundleApplyResult>({
     bundle: await readBundle(path),
     conflictPolicy,
+    expectedPlanDigest,
   });
   printJson(plan);
   if (action === 'import' && (!('complete' in plan) || !plan.complete))

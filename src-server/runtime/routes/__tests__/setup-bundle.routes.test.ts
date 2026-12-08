@@ -5,6 +5,7 @@ import {
   SETUP_BUNDLE_API_PATH,
   type SetupBundle,
 } from '@kontourai/station-contracts/setup-bundle';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
@@ -20,6 +21,7 @@ import { createSchedulerLedger } from '../../../services/scheduling/scheduler-le
 import { SchedulerService } from '../../../services/scheduling/scheduler-service.js';
 import { SetupBundleService } from '../../../services/setup-bundle/setup-bundle-service.js';
 import { createLogger } from '../../../utils/logger.js';
+import { StationRuntime } from '../../bootstrap/station-runtime.js';
 import { createSetupBundleRoutes } from '../setup-bundle-routes.js';
 
 const makeTempDir = trackTempDirs();
@@ -82,7 +84,14 @@ function fixture(home: string) {
   const logger = createLogger({ name: 'setup-bundle-test' });
   const loader = new ConfigLoader({ projectHomeDir: home });
   const storage = new FileStorageAdapter(home);
-  const projects = new ProjectService(storage);
+  const settings: { isolation: WorkspaceIsolationMode } = {
+    isolation: 'shared',
+  };
+  const projects = new ProjectService(
+    storage,
+    undefined,
+    async () => settings.isolation,
+  );
   const agents = new AgentService(
     loader,
     storage,
@@ -92,10 +101,27 @@ function fixture(home: string) {
     logger,
   );
   const skills = new SkillService(loader, logger);
+  const scheduleReconciliation = vi.fn();
+  const runtime: StationRuntime = Object.assign(
+    Object.create(StationRuntime.prototype),
+    {
+      agentConfigurationPersistenceQueue: Promise.resolve(),
+      agentConfigurationMutationsClosed: false,
+      scheduleAgentConfigurationReconciliation: scheduleReconciliation,
+    },
+  );
   const scheduler = new SchedulerService({
     logger,
     builtin: {
       ledger: createSchedulerLedger({ directory: join(home, 'scheduler') }),
+      conversationRuns: {
+        run: async ({ onConversationStarted, onHandedOff }) => {
+          const conversationId = 'first-dedicated-conversation';
+          onConversationStarted(conversationId);
+          onHandedOff();
+          return { kind: 'completed', output: 'done', conversationId };
+        },
+      },
       turnAdapter: {
         invoke: async () => {
           throw new Error('Unexpected invocation');
@@ -109,7 +135,8 @@ function fixture(home: string) {
     projects,
     layouts: storage,
     agents,
-    agentFiles: loader,
+    applyAgentConfigurationMutation:
+      runtime.applyAgentConfigurationMutation.bind(runtime),
     skills,
     scheduler,
     homeDir: home,
@@ -132,6 +159,12 @@ function fixture(home: string) {
   );
   return {
     service,
+    settings,
+    scheduleReconciliation,
+    pendingActivation: (slug: string) =>
+      runtime['buildRuntimeContext']().isAgentConfigurationActivationPending?.(
+        slug,
+      ),
     routes,
     authorized: withOperatorPrincipal(routes),
     featurePreviews,
@@ -245,7 +278,12 @@ describe('Setup Bundle operator routes', () => {
     expect(plan.entries).toEqual([
       { kind: 'project', name: 'dispatch', action: 'create' },
       { kind: 'skill', name: 'guide', action: 'create' },
-      { kind: 'agent', name: 'helper', action: 'create' },
+      {
+        kind: 'agent',
+        name: 'helper',
+        availableTools: ['read'],
+        action: 'create',
+      },
       { kind: 'layout', name: 'triage', project: 'dispatch', action: 'create' },
       { kind: 'schedule', name: 'daily', action: 'create' },
     ]);
@@ -258,6 +296,11 @@ describe('Setup Bundle operator routes', () => {
       complete: true,
       completed: plan.entries,
     });
+    expect(station.pendingActivation('helper')).toBe(true);
+    expect(station.scheduleReconciliation).toHaveBeenCalledTimes(1);
+    expect(
+      station.projects.getProject('dispatch').defaultWorkspaceIsolation,
+    ).toBeUndefined();
     expect(station.projects.getProject('dispatch')).toMatchObject({
       goal: 'Route requests',
       instructions: 'Start with the queue.',
@@ -316,6 +359,7 @@ describe('Setup Bundle operator routes', () => {
     expect(
       overwritten.completed.map(({ kind }: { kind: string }) => kind),
     ).toEqual(['project', 'skill', 'agent']);
+    expect(station.scheduleReconciliation).toHaveBeenCalledTimes(2);
     expect(station.projects.getProject('dispatch').name).toBe('Dispatch');
     expect((await station.agents.getAgent('helper')).prompt).toBe(
       'Review the queue.',
@@ -335,6 +379,7 @@ describe('Setup Bundle operator routes', () => {
     expect(plan.entries).toContainEqual({
       kind: 'agent',
       name: 'helper',
+      availableTools: ['read'],
       action: 'conflict',
       reason: 'An Agent Skill reference is missing.',
     });
@@ -342,6 +387,160 @@ describe('Setup Bundle operator routes', () => {
       await data(await request(station.authorized, 'import', { bundle })),
     ).toEqual({ ...plan, complete: false, completed: [] });
     expect(fileSnapshot(home)).toEqual(before);
+  });
+
+  test('reuses destination Agent ownership when a bundled Agent is skipped', async () => {
+    await station.featurePreviews.setEnabled('setup-bundles', true);
+    await station.projects.createProject({ slug: 'other', name: 'Other' });
+    await station.agents.createAgent({
+      slug: 'helper',
+      name: 'Other Helper',
+      prompt: 'Stay in the other Project.',
+      project: 'other',
+    });
+    const before = fileSnapshot(home);
+    const plan = await data(
+      await request(station.authorized, 'import', { bundle: starter }),
+    );
+    expect(plan.complete).toBe(false);
+    expect(plan.entries).toContainEqual(
+      expect.objectContaining({
+        kind: 'project',
+        name: 'dispatch',
+        action: 'conflict',
+        reason: expect.stringContaining('owned by project'),
+      }),
+    );
+    expect(fileSnapshot(home)).toEqual(before);
+  });
+
+  test('warns when a new Project needs a shared workspace on a worktree Station', async () => {
+    await station.featurePreviews.setEnabled('setup-bundles', true);
+    station.settings.isolation = 'worktree';
+    const plan = await data(
+      await request(station.authorized, 'preview', { bundle: starter }),
+    );
+    expect(plan.warnings).toContainEqual(
+      expect.stringContaining('Station defaults to worktrees'),
+    );
+    const applied = await data(
+      await request(station.authorized, 'import', {
+        bundle: starter,
+        expectedPlanDigest: plan.digest,
+      }),
+    );
+    expect(applied).toMatchObject({ ...plan, complete: true });
+    expect(
+      station.projects.getProject('dispatch').defaultWorkspaceIsolation,
+    ).toBe('shared');
+  });
+
+  test('a reviewed digest refuses changes to the file, policy, and planned actions', async () => {
+    await station.featurePreviews.setEnabled('setup-bundles', true);
+    const plan = await data(
+      await request(station.authorized, 'preview', { bundle: starter }),
+    );
+    const changed = {
+      ...starter,
+      agents: [{ ...starter.agents[0], prompt: 'A changed prompt' }],
+    };
+    const outcomes = [
+      await data(
+        await request(station.authorized, 'import', {
+          bundle: changed,
+          expectedPlanDigest: plan.digest,
+        }),
+      ),
+      await data(
+        await request(station.authorized, 'import', {
+          bundle: starter,
+          conflictPolicy: 'overwrite',
+          expectedPlanDigest: plan.digest,
+        }),
+      ),
+    ];
+    expect(station.projects.listProjects()).toEqual([]);
+    await station.projects.createProject({
+      slug: 'dispatch',
+      name: 'Another Project',
+    });
+    outcomes.push(
+      await data(
+        await request(station.authorized, 'import', {
+          bundle: starter,
+          expectedPlanDigest: plan.digest,
+        }),
+      ),
+    );
+    for (const refusal of outcomes) {
+      expect(refusal).toMatchObject({ complete: false, completed: [] });
+      expect(refusal.warnings).toContainEqual(
+        expect.stringContaining('plan changed'),
+      );
+    }
+    expect(await station.agents.findAgent('helper')).toBeNull();
+  });
+
+  test('reports completed records when a later domain write fails', async () => {
+    await station.featurePreviews.setEnabled('setup-bundles', true);
+    vi.spyOn(station.skills, 'createLocalSkillIfAbsent').mockRejectedValueOnce(
+      new Error('Fixture storage unavailable'),
+    );
+    const result = await data(
+      await request(station.authorized, 'import', { bundle: starter }),
+    );
+    expect(result).toMatchObject({
+      complete: false,
+      completed: [{ kind: 'project', name: 'dispatch', action: 'create' }],
+    });
+    expect(result.warnings).toContainEqual(
+      expect.stringContaining('Could not write skill guide'),
+    );
+    expect(station.projects.getProject('dispatch').name).toBe('Dispatch');
+    expect(await station.agents.findAgent('helper')).toBeNull();
+    expect(await station.scheduler.listBuiltinJobs()).toEqual([]);
+  });
+
+  test('overwriting a dedicated schedule preserves its conversation for the same target', async () => {
+    await station.featurePreviews.setEnabled('setup-bundles', true);
+    const target = {
+      kind: 'dedicated' as const,
+      agent: 'helper',
+      workspace: { kind: 'project' as const, projectSlug: 'dispatch' },
+    };
+    const bundle: SetupBundle = {
+      ...starter,
+      schedules: [{ ...starter.schedules[0], agent: undefined, target }],
+    };
+    expect(
+      (await data(await request(station.authorized, 'import', { bundle })))
+        .complete,
+    ).toBe(true);
+    const [job] = await station.scheduler.listBuiltinJobs();
+    await station.scheduler.enableJob('daily', job);
+    await station.scheduler.runJob('daily', job);
+    expect(
+      (await station.scheduler.listBuiltinJobs())[0].target?.conversationId,
+    ).toBe('first-dedicated-conversation');
+    const edited = {
+      ...bundle,
+      schedules: [{ ...bundle.schedules[0], prompt: 'New summary format.' }],
+    };
+    const result = await data(
+      await request(station.authorized, 'import', {
+        bundle: edited,
+        conflictPolicy: 'overwrite',
+      }),
+    );
+    expect(result).toMatchObject({
+      complete: true,
+      completed: [{ kind: 'schedule', name: 'daily', action: 'overwrite' }],
+    });
+    expect((await station.scheduler.listBuiltinJobs())[0]).toMatchObject({
+      enabled: false,
+      prompt: 'New summary format.',
+      target: { ...target, conversationId: 'first-dedicated-conversation' },
+    });
   });
 
   test('export projects approved declarations and redacts credential-shaped authored text', async () => {

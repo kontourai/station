@@ -2478,13 +2478,17 @@ station setup-bundle preview team.station-setup.json
 station setup-bundle import team.station-setup.json
 ```
 
-Preview reports creations, existing entries, conflicts and warnings without
-writing records. Both preview and import accept `--conflict-policy=overwrite`
-for explicit updates. Existing records are skipped by default. A missing
+Preview reports creations, existing entries, conflicts, Agent tool names and
+warnings without writing records. Both preview and import accept `--conflict-policy=overwrite`
+for explicit updates. To require that the file, policy and plan still match
+your preview, pass its `digest` as `--expected-plan-digest=<digest>` to import.
+Existing records are skipped by default. A missing
 Layout can be added to an existing Project. Conflicts block writes. If a write
 fails after others complete, the import reports the completed entries and exits
 nonzero. Preview again before retrying. Imported schedules are disabled, even
-when the source schedule was enabled.
+when the source schedule was enabled. New Projects inherit the Station’s
+workspace default. A worktree default requires a checkout, so preview warns
+when import will set a new Project to shared workspace mode.
 
 Bundles carry Project goals and starter briefs, basic native Layout
 declarations, Agent instructions and named references, Skill Markdown, and

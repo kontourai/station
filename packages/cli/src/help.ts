@@ -1312,6 +1312,7 @@ const VERBS: Record<string, VerbSpec> = {
       '  Select records with --projects, --agents, --skills, and --schedules (comma-separated).',
       'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
       'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
     ],
   },

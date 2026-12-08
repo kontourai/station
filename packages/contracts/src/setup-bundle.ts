@@ -79,11 +79,13 @@ export interface SetupBundlePlanEntry {
   kind: 'project' | 'layout' | 'agent' | 'skill' | 'schedule';
   name: string;
   project?: string;
+  availableTools?: string[];
   action: 'create' | 'skip-existing' | 'overwrite' | 'conflict';
   reason?: string;
 }
 
 export interface SetupBundlePlan {
+  digest: string;
   entries: SetupBundlePlanEntry[];
   warnings: string[];
 }
@@ -225,14 +227,22 @@ const exportOptions = closed<SetupBundleExportOptions>({
   skills: selection,
   schedules: selection,
 });
-const importRequest = closed<{
+interface SetupBundleImportRequest {
   bundle: SetupBundle;
   conflictPolicy?: SetupBundleConflictPolicy;
-}>({
+  expectedPlanDigest?: string;
+}
+
+export function isSetupBundlePlanDigest(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+
+const importRequest = closed<SetupBundleImportRequest>({
   bundle,
   conflictPolicy: optional(
     (value) => value === 'skip' || value === 'overwrite',
   ),
+  expectedPlanDigest: optional(isSetupBundlePlanDigest),
 });
 
 export interface SetupBundleApplyResult extends SetupBundlePlan {
@@ -259,16 +269,12 @@ export function parseSetupBundleExportOptions(
   return value as SetupBundleExportOptions;
 }
 
-export function parseSetupBundleImportRequest(value: unknown): {
-  bundle: SetupBundle;
-  conflictPolicy?: SetupBundleConflictPolicy;
-} {
+export function parseSetupBundleImportRequest(
+  value: unknown,
+): SetupBundleImportRequest {
   if (!importRequest(value))
     throw new InvalidSetupBundleError(
       'Invalid Setup Bundle v1 fields, values, or conflict policy.',
     );
-  return value as {
-    bundle: SetupBundle;
-    conflictPolicy?: SetupBundleConflictPolicy;
-  };
+  return value as SetupBundleImportRequest;
 }
