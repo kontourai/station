@@ -8,6 +8,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import { ChatDockMobileConnection } from './ChatDockMobileConnection';
 import type { ChatDockMobileOverflowActions } from './ChatDockMobileHeader';
+import { SideChatBackMenuRow } from './SideChatBackLink';
 
 function ConversationStatsItem({
   stats,
@@ -90,6 +91,9 @@ export function ChatDockMobileOverflowSheet({
         role="menu"
         aria-label="Chat actions"
       >
+        {overflow.sideChatParent && (
+          <SideChatBackMenuRow parent={overflow.sideChatParent} run={run} />
+        )}
         {onNewChat && (
           <button
             type="button"
