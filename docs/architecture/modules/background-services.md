@@ -520,6 +520,14 @@ a reason on its Session and Task ([policy changes](../../design/automations.md#p
 The [operator routes](../../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../../design/automations.md#operator-surface)).
 
+Behind the `automation-steps` preview a native Task action may run in ordered
+steps: the intent waits in the ledger between steps, and only the operator's
+recorded answer, naming that wait, admits the next one, in the same Session
+and under the approval posture the run started with
+([steps](../../design/automations.md#steps)). The operator check for every
+Automation mutation is
+[`automationOperatorProof`](../../../src-server/routes/operations/automation-operator-proof.ts).
+
 [Ledger tests](../../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),
 [monitor tests](../../../src-server/services/scheduling/__tests__/external-monitor.test.ts)

@@ -137,7 +137,7 @@ export async function buildLearningGuide({
   const catalog = JSON.parse(
     (await captureSource('docs/learn/atlas.json')).toString('utf8'),
   );
-  const { modules } = readModuleMap((file) =>
+  const { modules } = readModuleMap(inputRoot, (file) =>
     captureSource(file).toString('utf8'),
   );
   validateCatalog(catalog, modules, files);

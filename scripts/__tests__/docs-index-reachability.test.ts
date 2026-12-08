@@ -541,6 +541,15 @@ describe('docs index reachability', () => {
 });
 
 describe('learning atlas', () => {
+  const startModules = [
+    {
+      title: 'StartBoundary',
+      id: 'startboundary',
+      path: 'docs/architecture/modules/fixture.md',
+      document: 'docs/architecture/modules/fixture.md#startboundary',
+      text: 'Accepts or refuses a start.',
+    },
+  ];
   it('refuses leaf and ancestor symlinks before publishing captured Markdown, source, or reader assets', async () => {
     const directory = makeTempDir('station-reader-confinement-');
     const root = join(directory, 'repo');
@@ -980,11 +989,7 @@ describe('learning atlas', () => {
     const topics = compileStationDocs(
       '## Start\n\nAn automation runs work on its own.',
       catalog,
-      readModuleMap((file) =>
-        file === MODULE_MAP_INDEX
-          ? '# Module map\n\n- [Fixture](modules/fixture.md)\n'
-          : '## StartBoundary\n\nAccepts or refuses a start.',
-      ).modules,
+      startModules,
       atlas,
     );
     // The fields generate-station-docs.mjs reads from the real corpus.json.
@@ -1080,26 +1085,21 @@ describe('learning atlas', () => {
         },
       ],
     };
-    const { modules } = readModuleMap((file) =>
-      file === MODULE_MAP_INDEX
-        ? '# Module map\n\n- [Fixture](modules/fixture.md)\n'
-        : '## StartBoundary\n\nAccepts or refuses a start.',
-    );
     expect(() =>
-      compileStationDocs('# Manual', catalog, modules, atlas),
+      compileStationDocs('# Manual', catalog, startModules, atlas),
     ).toThrow('Missing shipped-documentation section');
     expect(() =>
       compileStationDocs(
         '## Start\n\nRun work.\n\n## Uncatalogued\n\nLost prose.',
         catalog,
-        modules,
+        startModules,
         atlas,
       ),
     ).toThrow('Uncatalogued shipped sections');
     const topics = compileStationDocs(
       '## Start\n\nRun work.',
       catalog,
-      modules,
+      startModules,
       atlas,
     );
     expect(topics[0].body).toBe('Run work.');
@@ -1111,7 +1111,7 @@ describe('learning atlas', () => {
   });
   it('assigns every actual module exactly once and keeps its reading documents tracked', () => {
     const catalog = JSON.parse(readFileSync('docs/learn/atlas.json', 'utf8'));
-    const { modules } = readModuleMap((path) => readFileSync(path, 'utf8'));
+    const { modules } = readModuleMap(process.cwd());
     const files = new Set(tracked(['*.md', '*.mdx', '*.markdown']));
     expect(() => validateCatalog(catalog, modules, files)).not.toThrow();
     expect(() =>

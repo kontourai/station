@@ -605,9 +605,7 @@ function checkModuleOwnership(context) {
       `${MODULE_MAP_INDEX} does not exist`,
       'Module map unavailable',
     );
-  const { sources } = readModuleMap((path) =>
-    readFileSync(join(context.root, path), 'utf8'),
-  );
+  const { sources } = readModuleMap(context.root);
   const { findings, scanned } = moduleOwnership(files, sources, OWNED_PARENTS);
   return result(
     'module-ownership',

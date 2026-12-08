@@ -66,6 +66,7 @@ interface ConversationStatsProps {
   isVisible: boolean;
   onToggle: () => void;
   messageCount?: number;
+  showContextCache?: boolean;
   /** The engine's MCP servers for this session, shown in the panel. */
   engineMcpServers?: readonly ChatEngineMcpServer[];
   /**
@@ -95,6 +96,7 @@ export function ConversationStats({
   isVisible,
   onToggle,
   messageCount,
+  showContextCache,
   engineMcpServers,
   executionThreadId,
   engineMcpReconnect,
@@ -195,6 +197,7 @@ export function ConversationStats({
       load={loadConversationStatsModal}
       componentProps={{
         context: { apiBase, conversationId },
+        showContextCache,
         isVisible,
         isLoading,
         stats,

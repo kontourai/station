@@ -64,6 +64,15 @@ function fixture() {
 }
 
 describe('architecture ratchet', () => {
+  it('refuses a subsystem map missing from the canonical index', () => {
+    const f = fixture();
+    const unlinked = 'docs/architecture/modules/unlinked.md';
+    f.write(unlinked, '# Unlinked\n\n## Unlisted boundary\n');
+    const result = f.run();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`Unlinked module map files: ${unlinked}`);
+  });
+
   it('reports added helpers, sinks, remote assets and unmapped services without changing the ceiling', () => {
     const f = fixture();
     const before = f.run();

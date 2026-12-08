@@ -231,7 +231,7 @@ function readImpactFromLedgers(root, changedPaths, ledgers) {
   // Only the topic sources: impact maps changed files to topic ids and never
   // needs the bundle, so it does not read corpus.json.
   const [manual, catalog, atlas] = STATION_DOCS_TOPIC_INPUT_PATHS.map(read);
-  const { modules } = readModuleMap(read);
+  const { modules } = readModuleMap(root, read);
   const topics = compileStationDocs(
     manual,
     JSON.parse(catalog),

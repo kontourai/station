@@ -141,7 +141,7 @@ function candidates() {
 }
 
 function scan(files, read) {
-  const { sources } = readModuleMap(read);
+  const { sources } = readModuleMap(process.cwd(), read);
   const services = moduleOwnership(files, sources, [SERVICES]);
   if (!services.scanned)
     throw new Error('No server service directories found.');

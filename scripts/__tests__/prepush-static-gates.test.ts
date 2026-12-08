@@ -117,6 +117,10 @@ describe('scope decision', () => {
   it('runs every gate when only an inventory or config outside the source roots changed', () => {
     for (const path of [
       'docs/ui/responsive-surfaces.json',
+      'docs/architecture/module-map.md',
+      'docs/architecture/modules/orchestration.md',
+      'config/protocol-schemas/acp-observed-schema.json',
+      'pnpm-lock.yaml',
       'biome.json',
       'src-desktop/tauri.conf.json',
     ]) {

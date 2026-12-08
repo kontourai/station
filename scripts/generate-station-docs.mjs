@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +11,7 @@ import {
   validateCatalog,
 } from './lib/documentation-model.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
-import { readModuleMap } from './lib/module-map.mjs';
+import { moduleMapInputPaths, readModuleMap } from './lib/module-map.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = 'src-server/tools/station-docs-content.ts';
@@ -31,6 +30,7 @@ export const STATION_DOCS_TOPIC_INPUT_PATHS = Object.freeze([
 /** Every input of the shipped bundle: a change to any of them means regenerating it. */
 export const STATION_DOCS_INPUT_PATHS = Object.freeze([
   ...STATION_DOCS_TOPIC_INPUT_PATHS,
+  ...moduleMapInputPaths(root),
   // Bundle identity (product, title, purpose, builtOn) and search synonyms.
   // Required: a bundle without it would ship without its identity.
   'corpus.json',
@@ -126,9 +126,7 @@ export function compileStationDocs(manual, catalog, modules, atlas) {
 
 async function readInputs() {
   const read = (file) => readFile(path.join(root, file), 'utf8');
-  const { modules } = readModuleMap((file) =>
-    readFileSync(path.join(root, file), 'utf8'),
-  );
+  const { modules } = readModuleMap(root);
   const [[manual, catalog, atlas], manifest] = await Promise.all([
     Promise.all(STATION_DOCS_TOPIC_INPUT_PATHS.map(read)),
     read('corpus.json'),

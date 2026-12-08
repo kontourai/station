@@ -1155,6 +1155,13 @@ The shared work-status selector keeps a settled conversation with an armed
 check-back in **Working**, labelled **Waiting**. Running work, failures and
 requests for the person retain their existing priority; an unapproved proposal
 does not claim that the conversation will resume.
+With the `automation-steps` preview on, a proposed automation rule's card
+also lists its steps, read-only, with what the agent wrote, Station's own
+sentence about the steps and the wait (`description.opensSteps`), and, in
+place of the usual authority line, that the rule answers in text
+(`description.authoritySteps`). With it off the server sends neither field
+and the card shows none of the three: it reads as the card of the same rule
+without steps.
 
 A live transcript gets turn navigation from its first user turn (#342;
 [TranscriptTurnRail](../../src-ui/src/components/chat/TranscriptTurnRail.tsx)).

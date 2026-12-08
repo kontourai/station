@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { documentSections, headingId } from './documentation-model.mjs';
 
 export const MODULE_MAP_INDEX = 'docs/architecture/module-map.md';
+const MODULE_MAP_DIRECTORY = 'docs/architecture/modules';
 const SUBSYSTEM_LINK =
   /^- \[[^\]\r\n]+\]\((modules\/[a-z][a-z0-9-]*\.md)\)\r?$/gm;
 
@@ -11,13 +14,32 @@ export function isModuleMapPath(path) {
   );
 }
 
-export function readModuleMap(read) {
+export function moduleMapInputPaths(root) {
+  const subsystems = readdirSync(join(root, MODULE_MAP_DIRECTORY), {
+    withFileTypes: true,
+  })
+    .filter((entry) => !entry.isDirectory() && /\.md$/i.test(entry.name))
+    .map(({ name }) => `${MODULE_MAP_DIRECTORY}/${name}`)
+    .sort();
+  return [MODULE_MAP_INDEX, ...subsystems];
+}
+
+export function readModuleMap(
+  root,
+  read = (path) => readFileSync(join(root, path), 'utf8'),
+) {
   const index = read(MODULE_MAP_INDEX);
   const paths = [...index.matchAll(SUBSYSTEM_LINK)].map(
     ([, link]) => `docs/architecture/${link}`,
   );
-  if (!paths.length || new Set(paths).size !== paths.length)
+  const linkedPaths = new Set(paths);
+  if (!paths.length || linkedPaths.size !== paths.length)
     throw new Error('The module map index must link to each subsystem once.');
+
+  const [, ...subsystems] = moduleMapInputPaths(root);
+  const unlinked = subsystems.filter((path) => !linkedPaths.has(path));
+  if (unlinked.length)
+    throw new Error(`Unlinked module map files: ${unlinked.join(', ')}`);
 
   const sources = new Map([[MODULE_MAP_INDEX, index]]);
   const modules = paths.flatMap((path) => {
