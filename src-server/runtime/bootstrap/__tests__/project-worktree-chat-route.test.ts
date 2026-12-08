@@ -446,12 +446,26 @@ describe('Project worktrees through the chat route', () => {
       expect.arrayContaining([firstRow, secondRow]),
     );
 
-    const discarded = await station.settlement(first, {
+    const request = {
       requestKey: 'project-list-discard',
       outcome: 'discarded',
       expectedHead: git(firstPath, 'rev-parse', 'HEAD'),
-    });
-    expect(discarded.status, await discarded.clone().text()).toBe(201);
+    };
+    vi.spyOn(
+      station.runtime['worktreeProvisioning'],
+      'discardSessionWorktree',
+    ).mockRejectedValueOnce(new Error('Folder is busy'));
+    const unfinished = await station.settlement(first, request);
+    expect(unfinished.status, await unfinished.clone().text()).toBe(500);
+    expect((await list()).kept).toContainEqual(
+      expect.objectContaining({
+        conversationId: 'first-chat',
+        discardPending: true,
+      }),
+    );
+
+    const discarded = await station.settlement(first, request);
+    expect(discarded.status, await discarded.clone().text()).toBe(200);
     expect((await list()).kept).toEqual([secondRow]);
 
     rmSync(secondPath, { recursive: true });

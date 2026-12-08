@@ -30,7 +30,7 @@ export function createProjectKeptWorktreeReader(deps: {
   }): Promise<ProjectWorktreesRead> => {
     const { project, authority, includeUnrecorded } = input;
     const rows = await activity.projectWorktrees({
-      slug: project.slug,
+      project,
       authority,
       threadIds: deps.eventStore.listThreadIdsStartedIn(project.id),
       canReadOwner: (id) =>

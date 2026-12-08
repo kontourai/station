@@ -32,9 +32,7 @@ export const isRemoteActivitySession = (session: {
  * path and branch it stamped (`worktree`, or an isolation of mode `worktree`).
  * Absent for a Session whose folder nothing recorded as a worktree.
  */
-export function recordedActivityWorktree(
-  metadata: Record<string, unknown> | undefined,
-):
+function recordedWorktree(metadata: Record<string, unknown> | undefined):
   | {
       path: string;
       branch: string;
@@ -62,6 +60,13 @@ export function recordedActivityWorktree(
       };
   }
   return undefined;
+}
+
+export function recordedActivityWorktree(
+  metadata: Record<string, unknown> | undefined,
+): { path: string; branch: string } | undefined {
+  const record = recordedWorktree(metadata);
+  return record && { path: record.path, branch: record.branch };
 }
 
 interface ActivityCursor {
@@ -258,9 +263,7 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
       turnRunning: session.hasActiveTurn === true,
       lastActivityAt: at,
       ...(session.cwd ? { workingDirectory: session.cwd } : {}),
-      ...(worktree
-        ? { worktree: { path: worktree.path, branch: worktree.branch } }
-        : {}),
+      ...(worktree ? { worktree } : {}),
       ...(isSelf ? { self: true as const } : {}),
       ...(claims && claims.length > 0
         ? { claims: claims.map(activityClaim) }
@@ -270,7 +273,7 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
 
   return {
     async projectWorktrees(input: {
-      slug: string;
+      project: { id: string; slug: string };
       authority: SessionReadAuthority;
       threadIds: readonly string[];
       canReadOwner(conversationId: string): boolean;
