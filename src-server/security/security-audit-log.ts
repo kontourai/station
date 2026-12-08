@@ -98,9 +98,7 @@ interface LogSnapshot {
   unterminatedTrailingLine: boolean;
 }
 
-export function securityAuditTrustDir(
-  homeDir: string = resolveHomeDir(),
-): string {
+function securityAuditTrustDir(homeDir: string = resolveHomeDir()): string {
   return join(homeDir, 'security', 'trust');
 }
 
