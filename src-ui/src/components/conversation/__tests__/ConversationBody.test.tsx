@@ -397,7 +397,7 @@ test('the Chats slash model picker excludes other engines and closes after a loc
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
-  await user.type(screen.getByRole('textbox'), '/model ');
+  await user.type(await screen.findByRole('textbox'), '/model ');
   await screen.findByRole('option', { name: /Large/ });
   expect(screen.queryByRole('option', { name: /External/ })).toBeNull();
   expect(

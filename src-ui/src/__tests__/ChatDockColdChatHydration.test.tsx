@@ -327,8 +327,9 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   window.localStorage.clear();
   window.history.replaceState({}, '', '/');
   navigationStore.navigate('/', { dock: null, maximize: null, chat: null });
@@ -555,15 +556,21 @@ test('phone Chats Back returns to the existing list entry and Forward reopens it
   const selectedIndex = navigationStore.getHistoryIndex();
   expect(navigationStore.adjacentLocation(-1)?.pathname).toBe('/chats');
   fireEvent.click(back);
-  await waitFor(() => expect(window.location.pathname).toBe('/chats'));
-  expect(navigationStore.getHistoryIndex()).toBe(selectedIndex - 1);
+  await waitFor(() => {
+    expect(navigationStore.getSnapshot().pathname).toBe('/chats');
+    expect(navigationStore.getHistoryIndex()).toBe(selectedIndex - 1);
+  });
   const listState = withoutDialogStamps(window.history.state);
   act(() => window.history.forward());
   await waitFor(() =>
-    expect(window.location.pathname).toBe('/chats/conversation-original'),
+    expect(navigationStore.getSnapshot().pathname).toBe(
+      '/chats/conversation-original',
+    ),
   );
   act(() => window.history.back());
-  await waitFor(() => expect(window.location.pathname).toBe('/chats'));
+  await waitFor(() =>
+    expect(navigationStore.getSnapshot().pathname).toBe('/chats'),
+  );
   expect(withoutDialogStamps(window.history.state)).toEqual(listState);
 });
 

@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: var(--k-space-2);
   --composer-popover-width: 416px;
+  --responsive-header-padding: var(--k-space-2) var(--k-space-3);
 }
 
 .chat-model-popover__footer,
