@@ -1302,6 +1302,19 @@ const VERBS: Record<string, VerbSpec> = {
       'pass --start/--end/--user-id for a bounded query instead.',
     ],
   },
+  'setup-bundle': {
+    group: 'Core Workspace',
+    summary: 'Export, preview, and import portable Station setup',
+    targets: true,
+    actions: ['export', 'preview', 'import'],
+    detail: [
+      'station setup-bundle export <file.station-setup.json> --name=<name>',
+      '  Select records with --projects, --agents, --skills, and --schedules (comma-separated).',
+      'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
+    ],
+  },
   schedule: {
     group: 'Core Workspace',
     summary: 'Manage scheduled jobs and scheduler status',

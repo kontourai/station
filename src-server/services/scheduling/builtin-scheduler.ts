@@ -1968,8 +1968,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
   /** `addJob`, also answering the slug the job was stored under. */
   async createJob(
     opts: AddJobOpts,
+    initiallyDisabled = false,
   ): Promise<{ readonly output: string; readonly name: string }> {
-    return this.storeNewJob(opts);
+    return this.storeNewJob(opts, initiallyDisabled);
   }
 
   /**
@@ -1978,7 +1979,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
    * scheduler's retry-capacity test does, because it starts each run right
    * after `addJob` and expects the earlier runs to still be invoking.
    */
-  private storeNewJob(opts: AddJobOpts): {
+  private storeNewJob(
+    opts: AddJobOpts,
+    initiallyDisabled = false,
+  ): {
     readonly output: string;
     readonly name: string;
   } {
@@ -2026,7 +2030,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             budget: normalizeMonitorBudget(opts.monitor.budget),
           }
         : undefined,
-      enabled: true,
+      enabled: !initiallyDisabled,
       createdAt,
     });
     // An explicit slug is the caller's identity: a taken one is refused. A
