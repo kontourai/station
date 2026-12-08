@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 102,
+  "pageLocalMediaQueryCeiling": 101,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -172,10 +172,6 @@
     "src-ui/src/views/IntegrationsView.css": {
       "count": 1,
       "reason": "The Form / Raw JSON toggle becomes full-width equal halves; desktop keeps the compact pill."
-    },
-    "src-ui/src/views/KnowledgeConnectionView.css": {
-      "count": 1,
-      "reason": "Field and action widths for this page's two fixed cards; the 44px floors themselves already come from the editor primitive."
     },
     "src-ui/src/views/MonitoringWidgets.css": {
       "count": 1,

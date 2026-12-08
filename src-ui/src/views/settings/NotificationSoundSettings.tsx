@@ -13,7 +13,7 @@ const CATEGORY_LABELS: Record<
   string
 > = {
   'approval-request': 'Approval requests',
-  'pairing-request': 'Pairing requests',
+  'pairing-request': 'Access requests',
   'job-failure': 'Job failures',
   'job-missed': 'Missed jobs',
   'scheduler-unhealthy': 'Scheduler health',

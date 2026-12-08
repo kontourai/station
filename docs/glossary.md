@@ -24,7 +24,12 @@ running on a Station distinct.
   read "Connect a device" and "Remove" for what the protocol, the API paths and
   the CLI call pairing and revoking. A Device is named by its browser and
   system when it connects ("Windows · Chrome"), and its operator can rename it.
-  The Station page lists the devices that have access under Devices with access.
+  A device is connected with a code, a scanned square code, or an approved
+  access request, and is listed under Station › Devices with access.
+- **Allowed address** — a web address, other than the Station's own, whose
+  Station pages may connect to it with a code. A device connected there uses
+  only its own access, and voice isn't available there. Changed under
+  Station › Devices with access; adding one asks for a passkey.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.
@@ -98,6 +103,12 @@ longer has an entry: its address, `/connections/computers`, still opens for the
 relay invites that name it, and devices, people and other Stations are on the
 **Station** page (`/station`). "Connection"
 stays the word for a configured model service, engine or tool server.
+**Knowledge** is one status page, not a place to add things: whether agents can search your
+files, the search model, what is indexed and when, and where each kind of
+knowledge is set up. **Project knowledge** is chosen in each project; **Your
+knowledge** is your own notes and memories, managed in Settings. Where the index
+is stored sits behind Advanced. "Knowledge infrastructure" and "My knowledge
+store" are retired names.
 
 Within Customize, **Providers** and **Engines** cover model and agent setup.
 **The item owns the noun** (#592): the Providers item lists **Providers**

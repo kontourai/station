@@ -1,6 +1,7 @@
 import {
   COLLABORATOR_MANAGEMENT_CHOICE,
   closestBasePreset,
+  DEVICE_ACCESS_LEVELS,
   describeDeviceAccountBinding,
   describeDeviceActivity,
   describeDeviceScope,
@@ -25,11 +26,16 @@ import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { AllowedAddresses } from './AllowedAddresses';
 import { ConfirmWithPasskey } from './ConfirmWithPasskey';
 import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
+import { NearbyDiscovery } from './NearbyDiscovery';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { useDevicesWithAccess } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
@@ -40,26 +46,12 @@ const ACCESS_OPTIONS: ReadonlyArray<{
   label: string;
   detail: string;
 }> = [
-  {
-    choice: 'read-only',
-    label: 'Read-only',
-    detail: 'Can view and stream state. Cannot change anything.',
-  },
-  {
-    choice: 'delegation',
-    label: 'Delegation',
-    detail: 'Can read and operate. No terminal.',
-  },
-  {
-    choice: 'standard',
-    label: 'Standard',
-    detail: 'Can read, operate, and open a terminal.',
-  },
+  { choice: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
+  { choice: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
+  { choice: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
   {
     choice: COLLABORATOR_MANAGEMENT_CHOICE,
-    label: 'Participate in shared Projects',
-    detail:
-      'Lets this browser send replies and take actions its person’s Project role allows.',
+    ...DEVICE_ACCESS_LEVELS['collaborator-management'],
   },
 ];
 
@@ -618,6 +610,13 @@ export function StationDevices() {
     );
   }
 
+  // Nearby discovery is the Station's own setting: it is offered only where
+  // this device is on the Station's computer, and not under a managed policy
+  // that allows no remote clients.
+  const platform = usePlatformProfile();
+  const managedRemoteClientsLimit = useManagedRemoteClientsLimit();
+  const nearbyDiscoveryOffered =
+    hasLocalStationForProfile(platform) && !managedRemoteClientsLimit;
   const removingThisDevice =
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
@@ -634,6 +633,10 @@ export function StationDevices() {
           Removing a device or raising its access asks you to confirm with your
           passkey.
         </p>
+      ) : null}
+      <AllowedAddresses stationName={stationName} admin={admin} />
+      {nearbyDiscoveryOffered ? (
+        <NearbyDiscovery stationName={stationName} />
       ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}

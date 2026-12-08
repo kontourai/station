@@ -440,6 +440,29 @@ export class ConfigLoader {
     return this.mutateAppConfig(() => updates);
   }
 
+  /**
+   * A check every app-config write passes before it is saved, given the stored
+   * config and the one the write would store. It runs inside the write's own
+   * serialized window, so what it asked is what is committed, and a refusal
+   * stores nothing. The runtime installs the engine-route check here: this is
+   * where every writer of an engine's proxy route converges.
+   */
+  private appConfigWriteGuard:
+    | ((
+        before: Readonly<AppConfig>,
+        after: Readonly<AppConfig>,
+      ) => Promise<void>)
+    | undefined;
+
+  setAppConfigWriteGuard(
+    guard: (
+      before: Readonly<AppConfig>,
+      after: Readonly<AppConfig>,
+    ) => Promise<void>,
+  ): void {
+    this.appConfigWriteGuard = guard;
+  }
+
   async mutateAppConfig(
     mutate: (
       current: Readonly<AppConfig>,
@@ -478,6 +501,9 @@ export class ConfigLoader {
           // the stored config back writes nothing new and passes, while a
           // change to a locked key's stored value is refused before saving.
           assertLockedSettingsUnchanged(existing, updated);
+          if (this.appConfigWriteGuard) {
+            await this.appConfigWriteGuard(existing, updated);
+          }
           if (
             this.appConfigFingerprint(updated) === sourceSnapshot.fingerprint
           ) {

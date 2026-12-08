@@ -1,0 +1,11 @@
+{
+  "revision": "5c74381c6afa2da1f55c57a6bdb84183828de061",
+
+  "notes": [
+    {"path":"README.md","note":"It links to the sharing setup guide and describes it only as a pointer. The guide gained one sentence about same-origin reads on an added address; nothing in the README states or depends on that.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"It links to the sharing setup guide for current limits. The guide's change this round is a sentence about requests with no Origin on an added address; this page makes no claim about it.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"Not edited by this lane. Its source ledger changed upstream on main (release records); this lane's changes (origin gate, voice verifier, shell gate, copy) are not described in it.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json"]}
+  ]
+}

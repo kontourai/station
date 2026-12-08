@@ -19,7 +19,11 @@ import {
   type AuthorityObservation,
 } from '@kontourai/station-contracts/authority-observation';
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import type { PublicStationHandshake } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  type PublicStationHandshake,
+} from '@kontourai/station-contracts/environment-security';
 import type { StarterWorkStatus } from '@kontourai/station-contracts/starter-work';
 import type { ACPConnectionInfo } from '@kontourai/station-sdk';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -159,19 +163,26 @@ async function receiverFixture(
       return route.fulfill({ json: handshake });
     }
     if (
-      request.method() === 'POST' &&
-      path === '/.well-known/station/v1/pairing/access-request'
+      request.method() === 'GET' &&
+      path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH
     ) {
-      const input = request.postDataJSON() as Pick<
-        Parameters<DevicePairingService['requestAccess']>[0],
-        'deviceName' | 'clientInstanceId' | 'kind'
-      >;
-      const pending = pairing.requestAccess({
-        endpoint: origin,
-        deviceName: input.deviceName,
-        clientInstanceId: input.clientInstanceId,
+      return route.fulfill({ json: { accepts: true } });
+    }
+    if (
+      request.method() === 'POST' &&
+      path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH
+    ) {
+      const { deviceName, clientInstanceId, offerId, proof } =
+        request.postDataJSON() as Parameters<
+          DevicePairingService['requestPairing']
+        >[0];
+      const pending = pairing.requestPairing({
+        offerId,
+        proof,
+        deviceName,
+        clientInstanceId,
         requesterPosition: 'off-box',
-        kind: input.kind ?? 'device',
+        source: 'pairing-code',
       });
       return route.fulfill({ status: 202, json: pending });
     }
@@ -330,16 +341,31 @@ async function receiverFixture(
   return { pairing, environmentId, releaseDiscovery };
 }
 
-async function identifyReceiver(page: Page, origin: string) {
+async function identifyReceiver(
+  page: Page,
+  origin: string,
+  receiver: Awaited<ReturnType<typeof receiverFixture>>,
+) {
   await openStationManager(page);
   const dialog = page.getByRole('dialog');
   await dialog
     .getByRole('button', { name: 'Connect a Station', exact: true })
     .click();
   await dialog
-    .getByRole('textbox', { name: 'Station address', exact: true })
+    .getByRole('button', { name: 'Pairing code', exact: true })
+    .click();
+  const proceed = dialog.getByRole('button', { name: 'Continue', exact: true });
+  await expect(proceed).toBeDisabled();
+  await dialog
+    .getByRole('textbox', {
+      name: 'Station address for a short code',
+      exact: true,
+    })
     .fill(origin);
-  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await dialog
+    .getByRole('textbox', { name: 'Pairing code', exact: true })
+    .fill(receiver.pairing.createOffer({ endpoint: origin }).manualCode);
+  await proceed.click();
   return dialog;
 }
 
@@ -369,19 +395,17 @@ async function approveReceiverDevice(
   await dialog
     .getByRole('button', { name: 'Request selected access', exact: true })
     .click();
+  const connect = dialog.getByRole('button', { name: 'Connect', exact: true });
   if (new URL(origin).protocol === 'http:') {
     const consent = dialog.getByRole('checkbox', {
       name: 'Allow an unencrypted connection',
     });
     await expect(consent).not.toBeChecked();
-    await expect(
-      dialog.getByRole('button', { name: 'Request access', exact: true }),
-    ).toBeDisabled();
+    await expect(connect).toBeDisabled();
     await consent.check();
   }
-  await dialog
-    .getByRole('button', { name: 'Request access', exact: true })
-    .click();
+  await expect(connect).toBeEnabled();
+  await connect.click();
   await expect.poll(() => receiver.pairing.listRequests().length).toBe(1);
   expect(receiver.pairing.listDevices()).toHaveLength(0);
   const pending = receiver.pairing.listRequests()[0];
@@ -543,7 +567,7 @@ test.describe('Connection Manager Modal', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(
       dialog.getByRole('button', {
-        name: 'Paired devices',
+        name: 'Devices with access',
         exact: true,
       }),
     ).toBeFocused();
@@ -565,7 +589,7 @@ test.describe('Connection Manager Modal', () => {
   }) => {
     const origin = 'http://10.0.0.5:3141';
     const receiver = await receiverFixture(page, origin, true);
-    const dialog = await identifyReceiver(page, origin);
+    const dialog = await identifyReceiver(page, origin, receiver);
     await expect(
       dialog.getByRole('button', { name: 'Checking Station…', exact: true }),
     ).toBeVisible();
@@ -669,7 +693,7 @@ test.describe('Connection Manager Modal', () => {
   test('can switch between approved Device connections', async ({ page }) => {
     const origin = 'http://10.0.0.6:3141';
     const receiver = await receiverFixture(page, origin);
-    await identifyReceiver(page, origin);
+    await identifyReceiver(page, origin, receiver);
     const dialog = await approveReceiverDevice(
       page,
       origin,
@@ -755,7 +779,7 @@ test.describe('Connection Manager Modal', () => {
       });
     });
     const receiver = await receiverFixture(page, address);
-    await identifyReceiver(page, address);
+    await identifyReceiver(page, address, receiver);
     const dialog = await approveReceiverDevice(
       page,
       address,
@@ -800,7 +824,7 @@ test.describe('Connection Manager Modal', () => {
   test('can remove a connection', async ({ page }) => {
     const origin = 'https://delete-me.example.test';
     const receiver = await receiverFixture(page, origin);
-    await identifyReceiver(page, origin);
+    await identifyReceiver(page, origin, receiver);
     await approveReceiverDevice(page, origin, 'ToDelete', receiver);
 
     // Modal is still open. Forget lives behind the row's "More actions"
@@ -884,19 +908,21 @@ test.describe('Connection Manager Modal', () => {
     await page
       .getByRole('button', { name: 'Connections', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Paired devices' }).click();
+    await page.getByRole('button', { name: 'Devices with access' }).click();
 
     await expect(
-      page.getByRole('heading', { name: 'Paired Devices' }),
+      page.getByRole('heading', { name: 'Devices with access' }),
     ).toBeVisible();
     await expect(
       page.getByText('Pixel 9 Pro XL · Chrome Canary'),
     ).toBeVisible();
     await expect(page.getByText('Active recently')).toBeVisible();
 
-    // Revoking is destructive, so it takes a deliberate second step.
-    const revoke = page.getByRole('button', { name: /^Revoke / });
-    await revoke.click();
+    const remove = page.getByRole('button', {
+      name: 'Remove Pixel 9 Pro XL · Chrome Canary',
+      exact: true,
+    });
+    await remove.click();
     await expect(
       page.getByRole('button', { name: 'Confirm', exact: true }),
     ).toBeVisible();
@@ -905,7 +931,7 @@ test.describe('Connection Manager Modal', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(revoke).toBeVisible();
+    await expect(remove).toBeVisible();
   });
 
   test('the manager reflects current healthy status and offers a reachability check', async ({

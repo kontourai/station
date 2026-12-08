@@ -62,6 +62,7 @@ import type { AttachedSessionSource } from '../../providers/sessions/attached-se
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
 import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
+import { allowedAddressStoreFor } from '../../security/allowed-addresses.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
   createRuntimeNativeForkReadAdmissionDomain,
@@ -1468,7 +1469,16 @@ export async function initializeRuntime(
             deps.environmentSecurityService.identifyDevice(credential) !== null,
         }),
     limiter: new RuntimeAuthFailureLimiter(),
-    browserOrigins: stationOriginPolicy({ port, host }),
+    // Station's own origins decide the loopback socket, and the operator's
+    // added addresses are read from the same store the HTTP gate reads, so a
+    // page on one is refused at the upgrade for a loopback or an off-host
+    // peer alike, and an address added later applies at once.
+    browserOrigins: stationOriginPolicy({
+      port,
+      host,
+      pairingOnly: () =>
+        allowedAddressStoreFor(configLoader.getProjectHomeDir()).origins(),
+    }),
     audit: (record) => logger.warn('Voice authentication denied', record),
   });
   // Keep external history scans off the initial readiness path (archive#1997).

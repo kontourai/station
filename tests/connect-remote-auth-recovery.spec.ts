@@ -1,22 +1,21 @@
 import { createHmac } from 'node:crypto';
 import type { SavedConnection } from '@kontourai/station-connect';
 import { buildStationProofMessage } from '@kontourai/station-contracts';
-import type {
-  DevicePairingAccessRequestResponse,
-  PublicStationHandshake,
-} from '@kontourai/station-contracts/environment-security';
+import type { PublicStationHandshake } from '@kontourai/station-contracts/environment-security';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { openStationsDialog } from './helpers/station-chrome';
 import {
-  openStationDetailsDialog,
-  openStationsDialog,
-} from './helpers/station-chrome';
+  fulfillStationShellRead,
+  shellAuthorityObservation,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = 'env-e2e-stable-301';
 const CREDENTIAL = Buffer.alloc(32, 7).toString('base64url');
 const FIRST_ENDPOINT = 'https://station-one.example.test';
 const SECOND_ENDPOINT = 'https://station-two.example.test';
+const PAIRING_CODE = 'ABCDE12345';
 
 const STATUS_READY = {
   ready: true,
@@ -43,313 +42,376 @@ async function openConnectionActionsMenu(scope: Locator, name: string) {
   return scope.getByRole('menu', { name: `Actions for ${name}` });
 }
 
+/**
+ * Opens the Stations dialog of an authenticated page and returns it. Its one
+ * caller has reloaded with a saved, credentialed Station, so the app shell is
+ * mounted and the canonical chrome helper opens the dialog.
+ */
 async function openConnections(page: Page) {
-  const dialog = page.getByRole('dialog');
-  const accessRequired = page.getByRole('region', {
-    name: 'Station access required',
-  });
-  const requestAccess = accessRequired.getByRole('button', {
-    name: 'Enter Station address',
-    exact: true,
-  });
-  const otherWays = accessRequired.getByText('Other ways to connect', {
-    exact: true,
-  });
-  const addressInput = dialog.getByPlaceholder(
-    'https://station.example.ts.net',
-  );
-  const managerControl = dialog.getByRole('button', {
-    name: /^(?:Request access|Add a Station address|Connect a Station|Scan a QR code|Enter a pairing code|Paired devices)$/,
-  });
-  const addComputer = page.getByRole('button', {
-    name: 'Add computer',
-    exact: true,
-  });
-  const controlThisStation = page.getByRole('button', {
-    name: /Connect a device/,
-  });
-  // `/connections` is a resolver, not a page: it redirects to whichever
-  // section needs attention, else Models (`views/ConnectionsHub.tsx:14-21`).
-  // `Add computer` is the Computers section's own add action
-  // (`views/connections-hub/connection-sections.ts:38-45`), so go there.
-  await page.goto('/connections/computers');
-  await expect
-    .poll(
-      async () =>
-        (await managerControl.first().isVisible()) ||
-        (await requestAccess.isVisible()) ||
-        (await otherWays.isVisible()) ||
-        (await addComputer.isVisible()) ||
-        (await controlThisStation.isVisible()),
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  if (!(await managerControl.first().isVisible())) {
-    if ((await otherWays.isVisible()) && !(await requestAccess.isVisible()))
-      await otherWays.click();
-    if (await requestAccess.isVisible()) {
-      await requestAccess.click();
-      return dialog;
-    } else {
-      if (!(await controlThisStation.isVisible())) await addComputer.click();
-      await controlThisStation.click();
-    }
-  }
-  if (await addressInput.isVisible()) return dialog;
-  // The Connect a phone or computer step closes with Done (it was Back); both
-  // return to the panel the dialog was opened from.
-  const backToConnections = dialog.getByRole('button', {
-    name: /^(?:Back|Done)$/,
-  });
-  for (let depth = 0; depth < 2; depth += 1) {
-    if (await managerControl.first().isVisible()) break;
-    await expect(backToConnections).toBeVisible();
-    await backToConnections.click();
-  }
-  await expect(managerControl.first()).toBeVisible({ timeout: 15_000 });
+  await openStationsDialog(page);
+  const dialog = page.getByRole('dialog', { name: 'Stations', exact: true });
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
   return dialog;
-}
-
-async function openAddStationAddress(dialog: Locator) {
-  const action = dialog.getByRole('button', {
-    name: 'Add a Station address',
-    exact: true,
-  });
-  if (await action.isVisible()) await action.click();
-  await expect(
-    dialog.getByPlaceholder('https://station.example.ts.net'),
-  ).toBeVisible();
 }
 
 for (const fixture of [
   { name: 'desktop', viewport: { width: 1280, height: 800 } },
   { name: 'phone', viewport: { width: 390, height: 844 } },
 ] as const) {
-  test(`${fixture.name}: clean remote browser reaches pairing recovery before protected bootstrap`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(fixture.viewport);
-    await page.addInitScript((endpoint) => {
-      localStorage.clear();
-      sessionStorage.clear();
-      // Past first run: the launcher is modal and its backdrop swallows clicks.
-      localStorage.setItem('station:onboarding-setup-dismissed', '1');
-      (window as Window & { __API_BASE__?: string }).__API_BASE__ = endpoint;
-    }, FIRST_ENDPOINT);
-
-    const consoleMessages: string[] = [];
-    const statusAuthorizations: Array<string | null> = [];
-    const pluginAuthorizations: Array<string | null> = [];
-    const authAuthorizations: Array<string | null> = [];
-    page.on('console', (message) => consoleMessages.push(message.text()));
-    await page.route('https://station-*.example.test/**', (route) => {
-      const request = route.request();
-      const pathname = new URL(request.url()).pathname;
-      const authorization = request.headers().authorization ?? null;
-      const authorized = authorization === `Bearer ${CREDENTIAL}`;
-      if (pathname === '/.well-known/station/v1') {
-        return route.fulfill({
-          status: 202,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            schemaVersion: 1,
-            environmentId: ENVIRONMENT_ID,
-            authentication: { scheme: 'bearer', protocolVersion: 1 },
-            transports: { http: 1, sse: 1, websocket: 1 },
-            compatibility: {
-              serverVersion: '0.4.1',
-              protocolVersion: 1,
-              minClientProtocol: 1,
-            },
-          }),
-        });
-      }
-      if (pathname === '/.well-known/station/v1/pairing/access-request') {
-        expect(request.postData()).not.toContain(CREDENTIAL);
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            requestId: 'request-clean-remote',
-            offerId: 'offer-clean-remote',
-            expiresAt: Date.now() + 60_000,
-            environmentId: ENVIRONMENT_ID,
-            proof: 'proof-clean-remote',
-          }),
-        });
-      }
-      if (pathname === '/.well-known/station/v1/pairing/exchange') {
-        expect(request.postData()).not.toContain(CREDENTIAL);
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          headers: {
-            'set-cookie': `__Host-station-device=${CREDENTIAL}; Path=/; HttpOnly; Secure; SameSite=Strict`,
-          },
-          body: JSON.stringify({
-            environmentId: ENVIRONMENT_ID,
-            credential: CREDENTIAL,
-            device: {
-              id: 'device-clean-remote',
-              name: 'This browser',
-              scope: 'station:interactive',
-              createdAt: Date.now(),
-              lastUsedAt: Date.now(),
-              revokedAt: null,
-            },
-          }),
-        });
-      }
-      if (pathname === '/api/system/status') {
-        statusAuthorizations.push(authorization);
-        return route.fulfill({
-          status: authorized ? 200 : 401,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            authorized ? STATUS_READY : { error: 'authentication_required' },
-          ),
-        });
-      }
-      if (pathname === '/api/system/identity') {
-        return route.fulfill({
-          status: authorized ? 200 : 401,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            authorized
-              ? {
-                  environmentId: ENVIRONMENT_ID,
-                  instanceId: 'remote-e2e-instance',
-                  bootId: 'remote-e2e-boot',
-                  sha: '1111111111111111111111111111111111111111',
-                }
-              : { error: 'authentication_required' },
-          ),
-        });
-      }
-      if (pathname === '/api/plugins') {
-        pluginAuthorizations.push(authorization);
-        return route.fulfill({
-          status: authorized ? 200 : 401,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            authorized ? { plugins: [] } : { error: 'authentication_required' },
-          ),
-        });
-      }
-      if (pathname === '/api/auth/status') {
-        authAuthorizations.push(authorization);
-        return route.fulfill({
-          status: authorized ? 200 : 401,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            authorized
-              ? {
-                  status: 'valid',
-                  provider: 'fixture',
-                  expiresAt: null,
-                  user: null,
-                }
-              : { error: 'authentication_required' },
-          ),
-        });
-      }
-      return route.fulfill({
-        status: authorized ? 200 : 401,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          authorized ? {} : { error: 'authentication_required' },
-        ),
-      });
+  test.describe(`${fixture.name}: clean remote browser`, () => {
+    // A clean browser holds nothing: the hosted runner's local device cookie and
+    // saved Station are replaced, not kept (an omitted `storageState` means "use
+    // the suite's"). A phone is a touch device, so the field is measured under
+    // the coarse pointer its 44px rule answers to, not a narrow desktop window.
+    test.use({
+      viewport: fixture.viewport,
+      storageState: { cookies: [], origins: [] },
+      hasTouch: fixture.name === 'phone',
+      isMobile: fixture.name === 'phone',
     });
-    await page.route('**/api/system/identity', (route) => {
-      const request = route.request();
-      const remote = new URL(request.url()).hostname.endsWith('.example.test');
-      const authorized =
-        request.headers().authorization === `Bearer ${CREDENTIAL}` ||
-        request
-          .headers()
-          .cookie?.includes(`__Host-station-device=${CREDENTIAL}`) === true;
-      return route.fulfill({
-        status: !remote || authorized ? 200 : 401,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          !remote || authorized
-            ? {
-                environmentId: remote ? ENVIRONMENT_ID : 'env-local-ui',
-                instanceId: remote
-                  ? 'remote-e2e-instance'
-                  : 'local-ui-instance',
-                bootId: remote ? 'remote-e2e-boot' : 'local-ui-boot',
-                sha: '1111111111111111111111111111111111111111',
-              }
-            : { error: 'authentication_required' },
-        ),
+    test('reaches pairing recovery before protected bootstrap', async ({
+      page,
+    }) => {
+      await page.setViewportSize(fixture.viewport);
+      await page.addInitScript((endpoint) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        // Past first run: the launcher is modal and its backdrop swallows clicks.
+        localStorage.setItem('station:onboarding-setup-dismissed', '1');
+        (window as Window & { __API_BASE__?: string }).__API_BASE__ = endpoint;
+      }, FIRST_ENDPOINT);
+
+      const consoleMessages: string[] = [];
+      const statusAuthorizations: Array<string | null> = [];
+      const pluginAuthorizations: Array<string | null> = [];
+      const authAuthorizations: Array<string | null> = [];
+      const handshakeAuthorizations: Array<string | null> = [];
+      const exchangeRequests: Array<{
+        body: Record<string, unknown>;
+        cookie: string | undefined;
+      }> = [];
+      /** Every request that reached the Station with a cookie of any kind. */
+      const requestsWithCookies: string[] = [];
+      page.on('console', (message) => consoleMessages.push(message.text()));
+      await page.route('https://station-*.example.test/**', async (route) => {
+        const request = route.request();
+        const pathname = new URL(request.url()).pathname;
+        // The complete set: `headers()` leaves out the ones a browser guards, a
+        // cookie among them, and this test is about exactly that header.
+        const headers = await request.allHeaders();
+        const authorization = headers.authorization ?? null;
+        const authorized = authorization === `Bearer ${CREDENTIAL}`;
+        if (headers.cookie !== undefined)
+          requestsWithCookies.push(`${request.method()} ${pathname}`);
+        // A regular web page on another address cannot send Request access to
+        // this Station: nothing here answers one, and the fixture audit would
+        // name it if the page tried.
+        if (pathname === '/.well-known/station/v1/pairing/access-request') {
+          return rejectUnexpectedFixtureRequest(route);
+        }
+        if (pathname === '/.well-known/station/v1/pairing/address-status') {
+          // The Station lists this page's address, so a code is accepted.
+          return route.fulfill({ status: 200, json: { accepts: true } });
+        }
+        if (pathname === '/.well-known/station/v1/pairing/request') {
+          expect(request.postDataJSON()).toMatchObject({
+            offerId: '',
+            proof: PAIRING_CODE,
+          });
+          return route.fulfill({
+            status: 202,
+            json: {
+              environmentId: ENVIRONMENT_ID,
+              kind: 'device',
+              requestId: 'request-clean-remote',
+              offerId: 'offer-clean-remote',
+              deviceName: 'Clean remote',
+              source: 'pairing-code',
+              expiresAt: Date.now() + 60_000,
+            },
+          });
+        }
+        if (pathname === '/.well-known/station/v1') {
+          handshakeAuthorizations.push(authorization);
+          return route.fulfill({
+            status: 202,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              schemaVersion: 1,
+              environmentId: ENVIRONMENT_ID,
+              authentication: { scheme: 'bearer', protocolVersion: 1 },
+              transports: { http: 1, sse: 1, websocket: 1 },
+              compatibility: {
+                serverVersion: '0.4.1',
+                protocolVersion: 1,
+                minClientProtocol: 1,
+              },
+            }),
+          });
+        }
+        if (pathname === '/.well-known/station/v1/pairing/exchange') {
+          expect(request.postData()).not.toContain(CREDENTIAL);
+          exchangeRequests.push({
+            body: request.postDataJSON() as Record<string, unknown>,
+            cookie: headers.cookie,
+          });
+          // Bearer delivery only: no session cookie rides on this answer.
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              environmentId: ENVIRONMENT_ID,
+              credential: CREDENTIAL,
+              device: {
+                id: 'device-clean-remote',
+                name: 'Clean remote',
+                kind: 'device',
+                scope:
+                  'orchestration:read orchestration:operate terminal:operate',
+                createdAt: Date.now(),
+                lastUsedAt: Date.now(),
+                revokedAt: null,
+              },
+            }),
+          });
+        }
+        if (pathname === '/api/system/status') {
+          statusAuthorizations.push(authorization);
+          return route.fulfill({
+            status: authorized ? 200 : 401,
+            contentType: 'application/json',
+            body: JSON.stringify(
+              authorized ? STATUS_READY : { error: 'authentication_required' },
+            ),
+          });
+        }
+        if (pathname === '/api/system/identity') {
+          return route.fulfill({
+            status: authorized ? 200 : 401,
+            contentType: 'application/json',
+            body: JSON.stringify(
+              authorized
+                ? {
+                    environmentId: ENVIRONMENT_ID,
+                    instanceId: 'remote-e2e-instance',
+                    bootId: 'remote-e2e-boot',
+                    sha: '1111111111111111111111111111111111111111',
+                  }
+                : { error: 'authentication_required' },
+            ),
+          });
+        }
+        if (pathname === '/api/plugins') {
+          pluginAuthorizations.push(authorization);
+          return route.fulfill({
+            status: authorized ? 200 : 401,
+            contentType: 'application/json',
+            body: JSON.stringify(
+              authorized
+                ? { plugins: [] }
+                : { error: 'authentication_required' },
+            ),
+          });
+        }
+        if (pathname === '/api/auth/status') {
+          authAuthorizations.push(authorization);
+          return route.fulfill({
+            status: authorized ? 200 : 401,
+            contentType: 'application/json',
+            body: JSON.stringify(
+              authorized
+                ? {
+                    status: 'valid',
+                    provider: 'fixture',
+                    expiresAt: null,
+                    user: null,
+                  }
+                : { error: 'authentication_required' },
+            ),
+          });
+        }
+        // Every other protected read answers the device's own bearer or nothing:
+        // there is no catch-all that says yes. What a bearer may read is modeled,
+        // the authority observation explicitly, the rest by the shared shell
+        // reads, and anything else is a fixture defect the audit names.
+        if (!pathname.startsWith('/.well-known/') && !authorized) {
+          return route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'authentication_required' }),
+          });
+        }
+        // What the opened Station's home reads of a paired receiver with
+        // nothing installed or connected. The shapes are the ones
+        // `connect-modal.spec.ts` declares for the same kind of receiver.
+        if (request.method() === 'GET') {
+          const answer = (data: unknown) =>
+            route.fulfill({ json: { success: true, data } });
+          if (pathname === '/acp/connections') return answer([]);
+          if (pathname === '/acp/registry') return answer([]);
+          if (/^\/acp\/registry\/[^/]+\/install-terminal$/.test(pathname)) {
+            return route.fulfill({
+              status: 403,
+              json: {
+                success: false,
+                code: 'operator_only',
+                error: 'Complete this step from the Station operator’s device.',
+              },
+            });
+          }
+          if (pathname === '/api/setup-imports/sources')
+            return answer([{ id: 'codex-prompts', available: false }]);
+          if (pathname === '/config/app')
+            return answer({
+              defaultModel: '',
+              invokeModel: '',
+              structureModel: '',
+              firstRun: { status: 'completed' },
+            });
+          if (pathname === '/integrations') return answer([]);
+          if (pathname === '/notifications') return answer([]);
+          // This fixture owns no event bus, so there is no live stream to give.
+          if (pathname === '/events') return route.abort();
+        }
+        if (pathname === '/api/auth/authority') {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: { 'Cache-Control': 'no-store' },
+            body: JSON.stringify(
+              shellAuthorityObservation(ENVIRONMENT_ID, 'device-clean-remote'),
+            ),
+          });
+        }
+        if (
+          await fulfillStationShellRead(route, {
+            environmentId: ENVIRONMENT_ID,
+          })
+        )
+          return;
+        return rejectUnexpectedFixtureRequest(route);
       });
+
+      await page.goto('/');
+
+      // The connect screen's inline form: the Station's address and the code
+      // from its computer. The old disclosure and address button are gone.
+      const accessScreen = page.getByRole('region', {
+        name: 'Station access required',
+      });
+      await expect(
+        accessScreen.getByText('Other ways to connect', { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        accessScreen.getByRole('button', { name: 'Enter Station address' }),
+      ).toHaveCount(0);
+      const addressField = accessScreen.getByRole('textbox', {
+        name: 'Station address',
+        exact: true,
+      });
+      const codeField = accessScreen.getByRole('textbox', {
+        name: 'Pairing code',
+        exact: true,
+      });
+      await expect(addressField).toBeVisible({ timeout: 15_000 });
+      // The access gate must not probe protected routes before a credential is
+      // established; pairing begins on the credential-free public surface.
+      expect(statusAuthorizations).toEqual([]);
+      expect(pluginAuthorizations).toEqual([]);
+      await addressField.scrollIntoViewIfNeeded();
+      // The 44px floor on a field is a touch rule (`pointer: coarse`), so it is
+      // asserted where the page is a touch device. A desktop pointer is held to
+      // what it is meant to have: a field that fits the page.
+      const isTouch = fixture.name === 'phone';
+      expect(
+        await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+      ).toBe(isTouch);
+      for (const field of isTouch
+        ? [addressField, codeField]
+        : [addressField]) {
+        const box = await field.boundingBox();
+        if (isTouch)
+          expect(box?.height, 'a touch field').toBeGreaterThanOrEqual(
+            MIN_TOUCH_TARGET_PX,
+          );
+        expect(box?.x).toBeGreaterThanOrEqual(0);
+        expect(box && box.x + box.width).toBeLessThanOrEqual(
+          fixture.viewport.width,
+        );
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(fixture.viewport.width);
+      await addressField.fill(FIRST_ENDPOINT);
+      await codeField.fill(PAIRING_CODE);
+      // The device name appears once the Station has said it takes this page.
+      await expect(accessScreen.getByText(/Found a Station/)).toBeVisible();
+      await accessScreen.getByLabel('Name this device').fill('Clean remote');
+      // The action every viewport presses is a target on each of them.
+      const connect = accessScreen.getByRole('button', {
+        name: 'Connect',
+        exact: true,
+      });
+      await connect.scrollIntoViewIfNeeded();
+      expect((await connect.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await connect.click();
+      // Nothing protected is read until the person opens the Station.
+      await expect(
+        page.getByRole('heading', { name: /^Connected to / }),
+      ).toBeVisible({ timeout: 15_000 });
+      expect(statusAuthorizations).toEqual([]);
+      expect(pluginAuthorizations).toEqual([]);
+      // The exchange: this address's page gets the credential in the response,
+      // never as a cookie, and spends exactly this request with this proof.
+      expect(exchangeRequests).toHaveLength(1);
+      expect(exchangeRequests[0].body).toMatchObject({
+        offerId: 'offer-clean-remote',
+        requestId: 'request-clean-remote',
+        proof: PAIRING_CODE,
+      });
+      expect(exchangeRequests[0].body).not.toHaveProperty('delivery');
+      expect(exchangeRequests[0].cookie).toBeUndefined();
+      expect(
+        (await page.context().cookies()).filter((cookie) =>
+          /station-device/.test(cookie.name),
+        ),
+      ).toEqual([]);
+      // Nothing this page sent to the Station carried a cookie of any kind.
+      expect(requestsWithCookies).toEqual([]);
+      // The handshake that follows carries the device's own bearer.
+      expect(handshakeAuthorizations).toContain(`Bearer ${CREDENTIAL}`);
+      await page.getByRole('button', { name: 'Open Station' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect
+        .poll(() => statusAuthorizations.includes(`Bearer ${CREDENTIAL}`))
+        .toBe(true);
+      expect(
+        authAuthorizations.every((value) => value === `Bearer ${CREDENTIAL}`),
+      ).toBe(true);
+      // Remote plugin bundles are intentionally not loaded into this host
+      // webview: their code would execute beside native bridge credentials.
+      // Authentication still applies to remote API calls such as status/auth.
+      // Once the Station is open the registry may read the inventory (in
+      // isolated mode, which loads no bundle), and when it does the read
+      // carries this device's bearer and nothing else.
+      expect(
+        pluginAuthorizations.filter(
+          (value) => value !== `Bearer ${CREDENTIAL}`,
+        ),
+      ).toEqual([]);
+      await expect(
+        page.getByRole('button', { name: 'Request access to Clean remote' }),
+      ).toHaveCount(0);
+      expect(page.url()).not.toContain(CREDENTIAL);
+      await expect(page.locator('body')).not.toContainText(CREDENTIAL);
+      expect(consoleMessages.join('\n')).not.toContain(CREDENTIAL);
+      const persistedProfiles = await page.evaluate(() =>
+        localStorage.getItem('station-connect-connections'),
+      );
+      expect(persistedProfiles).not.toContain(CREDENTIAL);
     });
-
-    await page.goto('/');
-
-    await page
-      .getByRole('region', { name: 'Station access required' })
-      .getByText('Other ways to connect', { exact: true })
-      .click();
-    const pairingAction = page
-      .getByRole('button', { name: 'Enter Station address' })
-      .first();
-    await expect(pairingAction).toBeVisible({ timeout: 15_000 });
-    // The access gate must not probe protected routes before a credential is
-    // established; pairing begins on the credential-free public surface.
-    expect(statusAuthorizations).toEqual([]);
-    expect(pluginAuthorizations).toEqual([]);
-    await pairingAction.scrollIntoViewIfNeeded();
-    const actionBox = await pairingAction.boundingBox();
-    expect(actionBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(actionBox?.x).toBeGreaterThanOrEqual(0);
-    expect(actionBox && actionBox.x + actionBox.width).toBeLessThanOrEqual(
-      fixture.viewport.width,
-    );
-    expect(actionBox && actionBox.y + actionBox.height).toBeLessThanOrEqual(
-      fixture.viewport.height,
-    );
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(fixture.viewport.width);
-    await pairingAction.click();
-    const connectionDialog = page.getByRole('dialog');
-    await openAddStationAddress(connectionDialog);
-    await connectionDialog
-      .getByPlaceholder('Name (optional)')
-      .fill('Clean remote');
-    await connectionDialog
-      .getByPlaceholder('https://station.example.ts.net')
-      .fill(FIRST_ENDPOINT);
-    await connectionDialog
-      .getByRole('button', { name: 'Add', exact: true })
-      .click();
-    await connectionDialog
-      .getByRole('button', { name: 'Request access', exact: true })
-      .click();
-    await expect(connectionDialog).toHaveCount(0);
-    await expect
-      .poll(() => statusAuthorizations.includes(`Bearer ${CREDENTIAL}`))
-      .toBe(true);
-    expect(
-      authAuthorizations.every((value) => value === `Bearer ${CREDENTIAL}`),
-    ).toBe(true);
-    // Remote plugin bundles are intentionally not loaded into this host
-    // webview: their code would execute beside native bridge credentials.
-    // Authentication still applies to remote API calls such as status/auth.
-    expect(pluginAuthorizations).toEqual([]);
-    await expect(
-      page.getByRole('button', { name: 'Request access to Clean remote' }),
-    ).toHaveCount(0);
-    expect(page.url()).not.toContain(CREDENTIAL);
-    await expect(page.locator('body')).not.toContainText(CREDENTIAL);
-    expect(consoleMessages.join('\n')).not.toContain(CREDENTIAL);
-    const persistedProfiles = await page.evaluate(() =>
-      localStorage.getItem('station-connect-connections'),
-    );
-    expect(persistedProfiles).not.toContain(CREDENTIAL);
   });
 
   test(`${fixture.name}: remote recovery remains authenticated and bound to stable identity`, async ({
@@ -401,14 +463,6 @@ for (const fixture of [
         capabilities: { remoteAuth: 1, devicePairing: 1, environmentProof: 1 },
       },
     };
-    const pendingRequest: DevicePairingAccessRequestResponse = {
-      environmentId: ENVIRONMENT_ID,
-      kind: 'device',
-      requestId: 'request-credential-recovery',
-      offerId: 'offer-credential-recovery',
-      proof: Buffer.alloc(32, 8).toString('base64url'),
-      expiresAt: Date.now() + 60_000,
-    };
     for (const endpoint of [FIRST_ENDPOINT, SECOND_ENDPOINT]) {
       await page.route(`${endpoint}/.well-known/station/v1`, (route) => {
         if (route.request().method() !== 'GET')
@@ -417,33 +471,6 @@ for (const fixture of [
         return route.fulfill({ json: receiverHandshake });
       });
     }
-    await page.route(
-      `${FIRST_ENDPOINT}/.well-known/station/v1/pairing/access-request`,
-      (route) => {
-        if (route.request().method() !== 'POST')
-          return rejectUnexpectedFixtureRequest(route);
-        expect(route.request().headers().authorization).toBeUndefined();
-        expect(route.request().postData()).not.toContain(CREDENTIAL);
-        return route.fulfill({ status: 202, json: pendingRequest });
-      },
-    );
-    await page.route(
-      `${FIRST_ENDPOINT}/.well-known/station/v1/pairing/exchange`,
-      (route) => {
-        if (route.request().method() !== 'POST')
-          return rejectUnexpectedFixtureRequest(route);
-        expect(route.request().headers().authorization).toBeUndefined();
-        expect(route.request().postDataJSON()).toMatchObject({
-          offerId: pendingRequest.offerId,
-          requestId: pendingRequest.requestId,
-          proof: pendingRequest.proof,
-        });
-        return route.fulfill({
-          status: 409,
-          json: { error: 'request_not_confirmed' },
-        });
-      },
-    );
     await page.route('**/.well-known/station/v1/proof', (route) => {
       expect(route.request().headers().authorization).toBeUndefined();
       expect(route.request().url()).not.toContain(CREDENTIAL);
@@ -596,17 +623,27 @@ for (const fixture of [
         name: new RegExp(`send work to ${FIRST_ENDPOINT}$`),
       }),
     ).not.toBeChecked();
+    const accessRequestPosts: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname.endsWith('/pairing/access-request')
+      )
+        accessRequestPosts.push(request.url());
+    });
     await setupDialog
       .getByRole('button', { name: 'Request selected access', exact: true })
       .click();
-    await setupDialog
-      .getByRole('button', { name: 'Request access', exact: true })
-      .click();
+    // A browser page on this address cannot send Request access to a Station
+    // at another one. The step says so, points at the Station's own address,
+    // and sends nothing.
     await expect(
-      setupDialog
-        .getByRole('status')
-        .filter({ hasText: /^Waiting for approval on / }),
+      setupDialog.getByText('No code? Ask from the Station’s own address'),
     ).toBeVisible();
+    await expect(
+      setupDialog.getByRole('button', { name: 'Request access', exact: true }),
+    ).toHaveCount(0);
+    expect(accessRequestPosts).toEqual([]);
     expect(
       await page.evaluate(() =>
         localStorage.getItem('station-connect-connections-active'),
@@ -615,24 +652,26 @@ for (const fixture of [
     await setupDialog
       .getByRole('button', { name: 'Done', exact: true })
       .click();
-    // This keeper recovers a previously held credential, not a new receiver grant.
-    await openStationDetailsDialog(page);
-    const stationDetails = page.getByRole('dialog', {
-      name: 'Station details',
-      exact: true,
-    });
-    await stationDetails
-      .getByRole('button', { name: 'Cancel request', exact: true })
-      .click();
-    await expect(
-      stationDetails.getByRole('button', {
-        name: 'Cancel request',
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await stationDetails
-      .getByRole('button', { name: 'Close Station details', exact: true })
-      .click();
+    // This keeper recovers a previously held credential, not a new receiver
+    // grant, so the Station it recovers is saved on this device as it would be
+    // by an earlier approval, then the page restarts.
+    await page.evaluate((endpoint) => {
+      const profiles = JSON.parse(
+        localStorage.getItem('station-connect-connections') ?? '[]',
+      ) as Array<Record<string, unknown>>;
+      profiles.push({
+        id: 'e2e-remote-first',
+        name: endpoint,
+        url: endpoint,
+        credentialState: 'required',
+      });
+      localStorage.setItem(
+        'station-connect-connections',
+        JSON.stringify(profiles),
+      );
+    }, FIRST_ENDPOINT);
+    await page.reload();
+    await expect(page.getByTestId('app-toolbar-connection')).toBeVisible();
     await openStationsDialog(page);
     const connectionsCard = page.getByRole('dialog');
     await (await openConnectionActionsMenu(connectionsCard, FIRST_ENDPOINT))
@@ -695,19 +734,37 @@ for (const fixture of [
         ),
       )
       .toBe(true);
+    // The read this check makes is the one the row's state answers to, so it
+    // is waited for, and the row (not the page: the local Station's row sits
+    // beside it) is where the credential state is read.
+    const phoneStatusRead = page.waitForResponse(
+      async (response) =>
+        new URL(response.url()).pathname === '/api/system/status' &&
+        new URL(response.url()).origin === FIRST_ENDPOINT &&
+        (await response.request().allHeaders()).authorization ===
+          `Bearer ${CREDENTIAL}`,
+    );
     await (await openConnectionActionsMenu(connectionsCard, 'Phone Station'))
       .getByRole('menuitem', { name: 'Check reachability', exact: true })
       .click();
+    expect((await phoneStatusRead).status()).toBe(200);
     await expect
       .poll(() => remoteStatusAuthorizations.includes(`Bearer ${CREDENTIAL}`))
       .toBe(true);
+    const phoneStationRow = connectionsCard
+      .locator('.station-connect-row')
+      .filter({ hasText: 'Phone Station' });
+    await expect(phoneStationRow).toHaveCount(1);
     await expect(
-      page.getByText('Credential required', { exact: true }),
+      phoneStationRow.getByText('Credential required', { exact: true }),
     ).toHaveCount(0);
     await expect(
-      page.getByText("This device isn't authorised on this Station", {
-        exact: true,
-      }),
+      phoneStationRow.getByText(
+        "This device isn't authorised on this Station",
+        {
+          exact: true,
+        },
+      ),
     ).toHaveCount(0);
     await connectionsCard
       .getByRole('button', {
@@ -920,7 +977,7 @@ test('local same-origin startup requires an explicit credential', async ({
 
     await page.goto('/');
     await expect(
-      page.getByRole('heading', { name: 'Connect to a Station' }),
+      page.getByRole('heading', { name: 'Connect to your Station' }),
     ).toBeVisible();
     expect(await context.cookies()).toEqual([]);
     expect(identityRequests).toEqual([{ authorization: null, cookie: null }]);
