@@ -1,0 +1,21 @@
+{
+  "path": "docs/architecture/modules/orchestration.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The orchestration subsystem map describes conversation, session, and execution lineage. The stepped-automation update documents the same-Session admission fence and the expected inbox Session.",
+
+  "limits": "This entry records the source review of the relocated same-Session guard. Live provider execution has separate evidence.",
+
+  "sources": [
+    "src-server/services/orchestration/conversation-lineage.ts",
+
+    "src-server/services/orchestration/conversation-same-session.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts"
+  ],
+
+  "checks": []
+}
