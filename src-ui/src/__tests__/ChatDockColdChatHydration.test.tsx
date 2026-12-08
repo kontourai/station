@@ -98,6 +98,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
   useScopedProjectsQuery: () => ({ data: [], isSuccess: true }),
   useScopedProjectQuery: () => ({ data: undefined, isSuccess: true }),
+  useScopedProjectRunLocationsQuery: () => ({ data: undefined }),
   useScopedProjectChatDefaultsQuery: () => ({
     data: undefined,
     isFetching: false,
@@ -551,8 +552,11 @@ test('starting a draft from Chats keeps the new reader at its own URL', async ()
 test('phone Chats Back returns to the existing list entry and Forward reopens its chat', async () => {
   mountExistingRouteChat({ mobile: true });
   const back = await screen.findByRole('button', { name: 'Back to Chats' });
+  const selectedIndex = navigationStore.getHistoryIndex();
+  expect(navigationStore.adjacentLocation(-1)?.pathname).toBe('/chats');
   fireEvent.click(back);
   await waitFor(() => expect(window.location.pathname).toBe('/chats'));
+  expect(navigationStore.getHistoryIndex()).toBe(selectedIndex - 1);
   const listState = withoutDialogStamps(window.history.state);
   act(() => window.history.forward());
   await waitFor(() =>

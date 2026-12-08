@@ -101,17 +101,22 @@ vi.mock('../../../lib/outboundQueue', () => ({
     retiredKeys: vi.fn(async () => ({ accepted: [] })),
   },
 }));
-vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../../../contexts/ActiveChatsContext')
-  >()),
-  activeChatsStore,
-  useActiveChatActions: () => ({
-    updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
-    clearEphemeralMessages: vi.fn(),
-    addEphemeralMessage: vi.fn(),
-  }),
-}));
+vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('../../../contexts/ActiveChatsContext')
+    >();
+  return {
+    ...actual,
+    useActiveChatActions: () => ({
+      updateChat: actual.activeChatsStore.updateChat.bind(
+        actual.activeChatsStore,
+      ),
+      clearEphemeralMessages: vi.fn(),
+      addEphemeralMessage: vi.fn(),
+    }),
+  };
+});
 
 const agent: AgentData = {
   slug: agentId('codex'),

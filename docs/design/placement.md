@@ -119,9 +119,12 @@ double-click restores its default. The app toolbar stays above the workspace.
 
 The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
 conversation pane the full height below the app toolbar. Opening a conversation
-on this route selects `/chats/<id>` and creates a browser history entry. The chat
-header's **Details** and **Changes** controls activate the inspector. The panel
-also offers **Files** and **Terminal** for the chat's Project. On narrow screens
+from the list selects `/chats/<id>` and creates a browser history entry. Starting
+the first chat from the empty route, closing the selected chat, and resolving its
+canonical address replace the current entry. A link that cannot open offers Retry.
+The chat header's **Details** and **Changes** controls activate the inspector.
+**Files** and **Terminal** use the chat's working folder. Switching chats detaches
+the terminal view and the shell keeps running. On narrow screens
 the same panel opens on demand.
 
 **Layer 1: shell regions.** The shell owns four fixed slots: `main`, `left`,
