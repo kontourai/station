@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Checked corpus.json and public-docs.json against the rule that they list the same sources in the same order: both now carry docs/user/engines.md under Start Here in the same position.","inputs":["docs/guides/documentation.md","corpus.json"]}
+  ]
+}

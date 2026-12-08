@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the package.json scripts pointer: no dependency, lockfile, install or build script changed; only a check-only docs script was added.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]}
+  ]
+}

@@ -1094,7 +1094,11 @@ and the Agent Client Protocol entries from the built-in catalogue in
 [builtin-acp-engines.ts](../../src-server/providers/llm/builtin-acp-engines.ts). Cursor
 is looked up only as `cursor-agent`: its installer also links a bare `agent`,
 which other CLIs install too. Any other command
-that speaks the Agent Client Protocol can be added with the custom option. What
+that speaks the Agent Client Protocol can be added with the custom option. The
+public [Supported engines](../user/engines.md) page lists the same engines for
+readers of the docs site; `npm run docs:engines:check`
+([source](../../scripts/supported-engines-doc-check.mjs)) fails when that page
+and this catalogue disagree. What
 each engine can receive from Station (system prompt, tools, skills, images) is
 recorded per engine in the
 [engine capability matrix](../../packages/contracts/src/engine-capability-matrix.ts);
