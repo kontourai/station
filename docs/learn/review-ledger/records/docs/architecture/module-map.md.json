@@ -1814,7 +1814,11 @@
 
     "src-server/services/orchestration/ensemble-presets.ts",
 
-    "src-server/services/orchestration/ensemble-inspection.ts"
+    "src-server/services/orchestration/ensemble-inspection.ts",
+
+    "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+
+    "src-ui/src/components/chat-dock/ChatPalette.tsx"
   ],
 
   "checks": [
