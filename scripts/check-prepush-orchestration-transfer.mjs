@@ -80,14 +80,18 @@ export function changedTransferPathsSince(base, run = execFileSync) {
 export function runOrchestrationTransferGate(spawn = spawnSync) {
   const result = spawn(
     process.execPath,
-    ['scripts/orchestration-transfer-gate.mjs'],
+    ['scripts/orchestration-transfer-gate.mjs', '--pre-push-verdict'],
     {
       stdio: 'inherit',
       windowsHide: true,
     },
   );
   if (result.error) throw result.error;
-  return result.status ?? 1;
+  if (result.status === null)
+    throw new Error(
+      `Orchestration transfer did not complete: ${result.signal ?? 'missing exit status'}`,
+    );
+  return result.status;
 }
 
 function main() {
@@ -101,8 +105,7 @@ function main() {
     return;
   }
   console.log(`Orchestration transfer: required — ${decision.reason}.`);
-  const status = runOrchestrationTransferGate();
-  if (status !== 0) process.exitCode = status;
+  process.exitCode = runOrchestrationTransferGate();
 }
 
 if (invokedDirectly(import.meta.url)) main();
