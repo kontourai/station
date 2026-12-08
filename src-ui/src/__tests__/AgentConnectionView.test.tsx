@@ -3700,6 +3700,8 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
 
+    // Advanced is remembered per engine, so the second engine starts closed.
+    await openAdvanced();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'Codex',
     );
