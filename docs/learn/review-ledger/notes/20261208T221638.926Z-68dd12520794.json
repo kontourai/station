@@ -1,0 +1,15 @@
+{
+  "revision": "427edd219e062190a8ad1d83fc2c4cdeb6a84f2c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Claude init cwd now fills the Session folder only when unset and session.configured restates the launch folder; checked each citing page: none claims the Session folder follows the agent shell's cd, session-api's preserved-workspace claim now holds.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Claude init cwd now fills the Session folder only when unset and session.configured restates the launch folder; checked each citing page: none claims the Session folder follows the agent shell's cd, session-api's preserved-workspace claim now holds.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Claude init cwd now fills the Session folder only when unset and session.configured restates the launch folder; checked each citing page: none claims the Session folder follows the agent shell's cd, session-api's preserved-workspace claim now holds.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Claude init cwd now fills the Session folder only when unset and session.configured restates the launch folder; checked each citing page: none claims the Session folder follows the agent shell's cd, session-api's preserved-workspace claim now holds.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Claude init cwd now fills the Session folder only when unset and session.configured restates the launch folder; checked each citing page: none claims the Session folder follows the agent shell's cd, session-api's preserved-workspace claim now holds.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]}
+  ]
+}
