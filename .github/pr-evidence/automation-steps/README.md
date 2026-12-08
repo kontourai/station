@@ -25,7 +25,7 @@ What is real and what is not:
 - **The model is scripted.** It answers every request with fixed text, at no
   cost. Its request log is what the counts in the pull request come from.
 
-All 22 PNGs were opened at native size. Each is cropped to its surface.
+All 24 PNGs were opened at native size. Each is cropped to its surface.
 
 | Surface | 390 light | 390 dark | 1440 light | 1440 dark |
 | --- | --- | --- | --- | --- |
@@ -44,5 +44,10 @@ dock covers the region's lower part at the viewport edge. No pre-feature
 baseline was captured: with the preview off these surfaces render as on
 `main` (no stepped run can exist), which the component tests assert.
 
-Not captured: the proposal card (it needs an agent's tool call, and no agent
-with tools ran on this instance).
+The proposal card of a rule in steps, with the **Automation steps** preview
+[on](proposal-card-preview-on-1440-light.png) and
+[off](proposal-card-preview-off-1440-light.png) (1440 light only). With it
+off the card says nothing of steps or of a wait. The proposal is real data
+read by the server, with one exception: no agent with tools ran on this
+instance, so it was stored while the instance was stopped, by Station's own
+planner and proposal store, as the proposal route does after its checks.
