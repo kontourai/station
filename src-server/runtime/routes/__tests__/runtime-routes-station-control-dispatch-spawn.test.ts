@@ -911,11 +911,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const turn = adapter.turns[0]!;
     expect(turn.displayInput).toBe(request.body.message);
     await expect
-      .poll(
-        () =>
-          eventStore.latestOwnTurnStarted(turn.threadId)?.payload.authoredBy,
-      )
-      .toBe('person');
+      .poll(() => eventStore.latestOwnTurnStarted(turn.threadId)?.payload)
+      .toMatchObject({ method: 'turn.started', authoredBy: 'person' });
     const started = eventStore.latestOwnTurnStarted(turn.threadId)!.payload;
     expect(started).toMatchObject({ prompt: request.body.message });
     expect(JSON.stringify(started)).not.toContain(memoryValue);
@@ -983,10 +980,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     await expect
       .poll(
         () =>
-          eventStore.latestOwnTurnStarted(adapter.turns[0]!.threadId)?.payload
-            .authoredBy,
+          eventStore.latestOwnTurnStarted(adapter.turns[0]!.threadId)?.payload,
       )
-      .toBe('person');
+      .toMatchObject({ method: 'turn.started', authoredBy: 'person' });
   });
 
   test('Station chat checks a matching pitfall only for an enabled owner Project session', async () => {
