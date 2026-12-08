@@ -22,7 +22,7 @@ const NONE: SideChatRelation = { state: 'none' };
 const UNKNOWN: SideChatRelation = { state: 'unknown' };
 
 /** The relation a point read answers, without asking. */
-export function sideChatRelationOf(
+function sideChatRelationOf(
   lookup: Awaited<ReturnType<typeof fetchConversationById>> | undefined,
 ): SideChatRelation {
   const forkedFrom = lookup?.forkProvenance?.forkedFrom;
@@ -69,7 +69,7 @@ export function useConversationPointRead(input: {
 let previewLastSeen: boolean | undefined;
 let previewStretch = 0;
 
-export function previewStretchFor(previewOn: boolean): number {
+function previewStretchFor(previewOn: boolean): number {
   if (previewLastSeen === false && previewOn) previewStretch += 1;
   previewLastSeen = previewOn;
   return previewStretch;
