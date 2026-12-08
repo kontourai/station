@@ -3137,21 +3137,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
   const inspectorId = useId();
-  const [inlineInspectorTab, setInlineInspectorTab] =
-    useState<ChatInspectorTab | null>('details');
+  const [inlineInspector, setInlineInspector] = useState<{
+    chatId: string | null;
+    tab: ChatInspectorTab;
+  } | null>();
   const [overlayInspector, setOverlayInspector] = useState<{
     chatId: string | null;
     tab: ChatInspectorTab | null;
   }>();
   const inspectorTab = inspectorInline
-    ? inlineInspectorTab
+    ? inlineInspector === null
+      ? null
+      : inlineInspector?.chatId === activeSessionId
+        ? inlineInspector.tab
+        : 'details'
     : overlayInspector?.chatId === activeSessionId
       ? overlayInspector.tab
       : null;
   const selectInspectorTab = useCallback(
     (tab: ChatInspectorTab | null) => {
       if (inspectorInline) {
-        setInlineInspectorTab(tab);
+        setInlineInspector(tab ? { chatId: activeSessionId, tab } : null);
         if (tab === null) sessionContextChipRef.current?.focus();
       } else {
         setOverlayInspector({ chatId: activeSessionId, tab });
