@@ -1,0 +1,27 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"README.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Registered station security verb in CORE_COMMANDS; existing CLI verbs unchanged.","inputs":["packages/cli/src/cli.ts"]}
+  ]
+}

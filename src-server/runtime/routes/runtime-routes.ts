@@ -89,6 +89,7 @@ import {
   createRelayManagementRoutes,
   createUnconfiguredRelayManagementRoutes,
 } from '../../routes/system/relay-management-routes.js';
+import { createSecurityPostureRoutes } from '../../routes/system/security-posture.js';
 import { createTelemetryCompanionRoutes } from '../../routes/system/telemetry-companion-routes.js';
 import { createTelemetryIncidentLinkRoutes } from '../../routes/system/telemetry-incident-link-routes.js';
 import { createToolLibraryRoutes } from '../../routes/tool-library.js';
@@ -767,6 +768,7 @@ import {
   resolveInboundDeviceKindForRequest,
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
+import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import {
   createStationOriginPolicy,
   describeFixedStationOrigins,
@@ -1917,9 +1919,14 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
-  // Shared by the operator grant routes and diagnostics admission.
+  // Shared by the operator grant routes, security posture, and diagnostics admission.
+  const securityAuditLog = new SecurityAuditLog(
+    context.configLoader.getProjectHomeDir(),
+  );
   const unattendedGrantStore = new UnattendedGrantStore(
     context.configLoader.getProjectHomeDir(),
+    undefined,
+    securityAuditLog,
   );
   // #5064/#5072: the Project Overview's groups, its reopen, the merge-queue
   // read behind "Landing" and per-Project notification settings. One
@@ -12199,10 +12206,31 @@ export function configureRuntimeRoutes(
     ),
   );
   context.app.route(
+    '/api/security',
+    createSecurityPostureRoutes({
+      auditLog: securityAuditLog,
+      unattendedGrantStore,
+      ...(context.readConfinementPreflight
+        ? { confinementPreflight: context.readConfinementPreflight }
+        : {}),
+      // ApprovalGuardianService binds its configuration at runtime construction,
+      // so report the runtime's bound appConfig rather than an unapplied disk edit.
+      getApprovalGuardianState: () => {
+        const guardian = context.appConfig?.approvalGuardian;
+        return {
+          enabled: guardian?.enabled === true,
+          mode: guardian?.mode === 'enforce' ? 'enforce' : 'review',
+        };
+      },
+      isRequestPrincipalCurrent,
+    }),
+  );
+  context.app.route(
     '/api/agents/unattended-grants',
     createUnattendedGrantRoutes(unattendedGrantStore, {
       operatorIdentityForRequest: (routeContext) =>
         ownerIdentityForRequest(routeContext.req.raw),
+      isRequestPrincipalCurrent,
       logger: context.logger,
     }),
   );

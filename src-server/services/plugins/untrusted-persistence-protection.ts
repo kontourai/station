@@ -54,6 +54,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { splitShellCommandChains } from './shell-command-chains.js';
 
 /** Agent-instruction file names, at any depth. */
 const INSTRUCTION_FILE_NAMES: ReadonlySet<string> = new Set([
@@ -417,38 +418,6 @@ function writeTargets(toolArgs: unknown, viewReads: boolean): string[] {
   return targets;
 }
 
-/**
- * Splits a shell command into words without running it: quotes are removed
- * and operators separate words. A word Station cannot see (a variable, a
- * substitution) stays as written and matches nothing.
- */
-function shellWords(command: string): string[] {
-  const words: string[] = [];
-  let current = '';
-  let quote: '"' | "'" | undefined;
-  const flush = () => {
-    if (current) words.push(current);
-    current = '';
-  };
-  for (let index = 0; index < command.length; index += 1) {
-    const char = command[index]!;
-    if (quote) {
-      if (char === quote) quote = undefined;
-      else if (char === '\\' && quote === '"' && index + 1 < command.length)
-        current += command[++index];
-      else current += char;
-      continue;
-    }
-    if (char === '"' || char === "'") quote = char;
-    else if (char === '\\' && index + 1 < command.length)
-      current += command[++index];
-    else if (/\s|[;&|<>()`]/.test(char)) flush();
-    else current += char;
-  }
-  flush();
-  return words;
-}
-
 /** Git's global options that take no value and change nothing persistent. */
 const GIT_FLAG_OPTIONS: ReadonlySet<string> = new Set([
   '-p',
@@ -545,29 +514,40 @@ export function untrustedPersistenceTarget(
       toolArgs && typeof toolArgs === 'object'
         ? (toolArgs as Record<string, unknown>).command
         : undefined;
-    const text = Array.isArray(command)
-      ? command.filter((part) => typeof part === 'string').join(' ')
+    const shellInput = Array.isArray(command)
+      ? command.filter((part): part is string => typeof part === 'string')
       : typeof command === 'string'
         ? command
         : undefined;
-    if (!text) return undefined;
-    const words = shellWords(text);
-    // `GIT_DIR=…`, `GIT_CONFIG_*=…` redirect or reconfigure git for the
-    // command that follows, as an assignment or an `export`.
-    const environment = words.find((word) =>
-      /^GIT_(DIR|CONFIG[A-Z0-9_]*)=/.test(word),
-    );
-    if (environment)
-      return { kind: 'shell', target: environment.split('=')[0]! };
-    // `>file` and `--file=path` carry a path after a prefix.
-    const candidates = words.flatMap((word) => {
-      const equals = word.indexOf('=');
-      return equals > 0 ? [word, word.slice(equals + 1)] : [word];
-    });
-    const target = candidates.find(isProtectedTarget);
-    if (target !== undefined) return { kind: 'shell', target };
-    const effect = gitConfigEffect(words);
-    if (effect) return { kind: 'shell', target: effect };
+    if (
+      !shellInput ||
+      (Array.isArray(shellInput) && shellInput.length === 0) ||
+      (typeof shellInput === 'string' && shellInput.trim().length === 0)
+    ) {
+      return undefined;
+    }
+    const { segments, unparseable } = splitShellCommandChains(shellInput);
+    for (const words of segments) {
+      // `GIT_DIR=…`, `GIT_CONFIG_*=…` redirect or reconfigure git for the
+      // command that follows, as an assignment or an `export`.
+      const environment = words.find((word) =>
+        /^GIT_(DIR|CONFIG[A-Z0-9_]*)=/.test(word),
+      );
+      if (environment)
+        return { kind: 'shell', target: environment.split('=')[0]! };
+      // `>file` and `--file=path` carry a path after a prefix.
+      const candidates = words.flatMap((word) => {
+        const equals = word.indexOf('=');
+        return equals > 0 ? [word, word.slice(equals + 1)] : [word];
+      });
+      const target = candidates.find(isProtectedTarget);
+      if (target !== undefined) return { kind: 'shell', target };
+      const effect = gitConfigEffect(words);
+      if (effect) return { kind: 'shell', target: effect };
+    }
+    if (unparseable) {
+      return { kind: 'shell', target: 'unparseable shell command' };
+    }
   }
   return undefined;
 }

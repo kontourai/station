@@ -14,6 +14,7 @@
 
 import { join } from 'node:path';
 import type { UnattendedPrincipal } from '../../runtime/types.js';
+import type { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { unattendedGrantOperations } from '../../telemetry/metrics.js';
 import { isRecord } from '../../utils/is-record.js';
 import { createLogger } from '../../utils/logger.js';
@@ -201,6 +202,7 @@ export class UnattendedGrantStore {
   constructor(
     homeDir: string = resolveHomeDir(),
     private readonly now = () => new Date(),
+    private readonly auditLog?: SecurityAuditLog,
   ) {
     this.grants = new GrantsFileStore<UnattendedGrantFile>({
       filePath: unattendedGrantStorePath(homeDir),
@@ -216,8 +218,10 @@ export class UnattendedGrantStore {
     principal: string,
     toolName: string,
     grantedBy: string,
+    options?: { assertCurrent?: () => void },
   ): Promise<UnattendedToolGrant> {
     validateMutationInputs(principal, toolName, { grantedBy });
+    options?.assertCurrent?.();
     const key = grantKey(principal, toolName);
     const receipt: UnattendedToolGrant = {
       principalKey: principal,
@@ -225,23 +229,75 @@ export class UnattendedGrantStore {
       grantedBy,
       grantedAt: this.now().toISOString(),
     };
-    await this.grants.mutate(key, (current) => {
-      current[key] = receipt;
-      return current;
+    if (this.auditLog) {
+      await this.auditLog.recordPrivilegeTransition({
+        category: 'unattended-grant',
+        action: 'grant-intent',
+        severity: 'warn',
+        actor: grantedBy,
+        subject: `${principal}:${toolName}`,
+        detail: `Standing unattended grant requested for tool ${toolName}.`,
+      });
+    }
+    try {
+      await this.grants.mutate(key, (current) => {
+        // Recheck caller authority inside the mutation lock right before
+        // persisting so a revoked credential cannot commit a pending grant.
+        options?.assertCurrent?.();
+        current[key] = receipt;
+        return current;
+      });
+    } catch (error) {
+      await this.auditLog?.recordBestEffort({
+        category: 'unattended-grant',
+        action: 'grant-failed',
+        severity: 'warn',
+        actor: grantedBy,
+        subject: `${principal}:${toolName}`,
+        detail: `Standing unattended grant failed to commit for tool ${toolName}.`,
+      });
+      throw error;
+    }
+    await this.auditLog?.recordBestEffort({
+      category: 'unattended-grant',
+      action: 'grant-committed',
+      severity: 'warn',
+      actor: grantedBy,
+      subject: `${principal}:${toolName}`,
+      detail: `Standing unattended grant committed for tool ${toolName}.`,
     });
     recordGrantOperationMetric('grant');
     return receipt;
   }
 
-  async revokeGrant(principal: string, toolName: string): Promise<void> {
+  async revokeGrant(
+    principal: string,
+    toolName: string,
+    revokedBy = 'operator',
+  ): Promise<void> {
     validateMutationInputs(principal, toolName);
     const key = grantKey(principal, toolName);
+    let revokedActiveGrant = false;
     await this.grants.mutate(key, (current) => {
       const existing = current[key];
-      if (existing)
+      if (existing) {
+        if (existing.revokedAt === undefined) {
+          revokedActiveGrant = true;
+        }
         current[key] = { ...existing, revokedAt: this.now().toISOString() };
+      }
       return current;
     });
+    if (revokedActiveGrant) {
+      await this.auditLog?.recordBestEffort({
+        category: 'unattended-grant',
+        action: 'revoke',
+        severity: 'info',
+        actor: revokedBy,
+        subject: `${principal}:${toolName}`,
+        detail: `Standing unattended grant revoked for tool ${toolName}.`,
+      });
+    }
     recordGrantOperationMetric('revoke');
   }
 

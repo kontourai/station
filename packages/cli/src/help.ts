@@ -924,6 +924,19 @@ const VERBS: Record<string, VerbSpec> = {
       'Without --agent, list covers every session on the Station.',
     ],
   },
+  security: {
+    group: 'Core Workspace',
+    summary: 'Inspect live security posture and verify the audit log',
+    targets: true,
+    actions: ['posture', 'verify', 'audit'],
+    detail: [
+      'station security posture [--json]',
+      'station security verify [--json]',
+      'station security audit [--limit=<n>] [--json]',
+      'Operator-only reads of confinement preflight, approval guardian state,',
+      'unattended grants, and the HMAC-chained security audit log.',
+    ],
+  },
   operate: {
     group: 'Core Workspace',
     summary: 'Terminal operator view for a hosted run',

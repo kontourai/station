@@ -506,6 +506,7 @@ import {
 } from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import { getCachedUser } from '../../routes/system/auth.js';
+import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
@@ -2206,7 +2207,11 @@ export class StationRuntime {
           logger: this.logger,
           projectHomeDir,
         });
-      this.unattendedGrantStore = new UnattendedGrantStore(projectHomeDir);
+      this.unattendedGrantStore = new UnattendedGrantStore(
+        projectHomeDir,
+        undefined,
+        new SecurityAuditLog(projectHomeDir),
+      );
       // #2377 slice C2b: a bound Discord conversation on a saved Environment
       // forwards through the remote seam, as the routes do. Built once, here;
       // the SSH service is assigned later in startup, so it is read at call
