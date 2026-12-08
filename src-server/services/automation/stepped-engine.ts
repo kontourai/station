@@ -110,7 +110,7 @@ function nameList(names: readonly string[]): string {
  * What a rule in steps needs today, in a person's words. One sentence per
  * way an engine is reached, so a later ground adds a sentence, not a rewrite.
  */
-export function steppedAutomationEnginesText(
+function steppedAutomationEnginesText(
   engines: readonly SteppedAutomationEngine[],
 ): string {
   const viaModel = engines.filter((engine) => engine.modelProviderTypes);
@@ -136,7 +136,7 @@ export function steppedAutomationEnginesText(
 }
 
 /** Why a stepped rule is refused for its engine, and what to do about it. */
-export function steppedEngineRefusal(
+function steppedEngineRefusal(
   engines: readonly SteppedAutomationEngine[],
   why:
     | { kind: 'engine'; name: string }
@@ -166,7 +166,7 @@ export function steppedEngineRefusal(
  * or a step's placement. Past it the answer is "not yet": nothing is refused
  * for it at write or start, and a later step is not sent.
  */
-export const STEPPED_ENGINE_CHECK_DEADLINE_MS = 20_000;
+const STEPPED_ENGINE_CHECK_DEADLINE_MS = 20_000;
 
 class SteppedEngineCheckDeadlineError extends Error {}
 
