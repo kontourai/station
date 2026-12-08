@@ -273,8 +273,8 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
       createdAt: new Date().toISOString(),
       method: 'turn.started',
       turnId,
-      input: input.displayInput ?? input.input,
-    } as CanonicalRuntimeEvent);
+      prompt: input.displayInput ?? input.input,
+    });
     // The turn ends at once, so a later follow-up finds no turn in flight.
     queueMicrotask(() =>
       this.events.push({
@@ -917,6 +917,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       )
       .toBe('person');
     const started = eventStore.latestOwnTurnStarted(turn.threadId)!.payload;
+    expect(started).toMatchObject({ prompt: request.body.message });
     expect(JSON.stringify(started)).not.toContain(memoryValue);
   });
 
