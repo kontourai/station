@@ -226,6 +226,9 @@ Each entry defines a `{{key}}` replacement where Station calls its
 [prompt substitution function](../../src-server/runtime/agents/runtime-template-variables.ts).
 These are literal replacements, not a template language. Custom entries override
 same-named built-ins. External engines do not automatically run this function.
+In Station Agent chats backed by VoltAgent, live dates, times and user values
+travel with the current user turn. Static values are resolved when the Agent
+is built and remain in its system instructions.
 
 | field | type | description |
 |---|---|---|
