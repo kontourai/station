@@ -33,6 +33,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
+import { useChildChatTrail } from './ChildChatNavigationContext';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {
@@ -236,7 +237,15 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const model = useChatHeaderModel(props);
   const coarse = useCoarsePointer();
-  const { isMobile, chrome, changes, details } = props;
+  const { isMobile, chrome } = props;
+  // A subagent on screen covers this chat. The bar names it as the parent's
+  // child, with the way back, and drops the parent's own status and changes:
+  // they describe the chat underneath, not the one being read. A phone swaps
+  // to the dock's mobile header for the child, so this is the wider bar's.
+  const trail = useChildChatTrail();
+  const childTrail = isMobile ? null : trail;
+  const changes = childTrail ? undefined : props.changes;
+  const details = childTrail ? undefined : props.details;
   const header = (
     <div
       ref={model.header}
@@ -265,7 +274,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         </button>
       )}
       <div className="chat-workspace-header__title-zone">
-        {isMobile ? (
+        {childTrail ? (
+          <div className="chat-workspace-header__child">{childTrail}</div>
+        ) : isMobile ? (
           <div className="chat-workspace-header__title">
             <span>{props.title}</span>
             {props.meta && <small>{props.meta}</small>}
