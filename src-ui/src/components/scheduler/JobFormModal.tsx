@@ -647,7 +647,7 @@ export function JobFormModal({
       footer={
         <>
           {submitBlocker && (
-            <span id={SUBMIT_BLOCKER_ID} className="schedule__footer-hint">
+            <span id={SUBMIT_BLOCKER_ID} className="schedule__submit-hint">
               {submitBlocker}
             </span>
           )}

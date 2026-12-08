@@ -123,10 +123,16 @@
   color: var(--text-primary);
   border: 1px solid var(--border-primary);
   border-radius: 0.5rem;
-  outline: none;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+}
+/* The text controls draw their focus as the ring below; the Agent trigger
+   keeps the global keyboard-focus outline. */
+.schedule__field input,
+.schedule__field textarea,
+.schedule__field select {
+  outline: none;
 }
 .schedule__field textarea {
   resize: vertical;
@@ -272,7 +278,7 @@
 }
 
 /* Why Create is disabled, at the start of the footer's action row. */
-.schedule__footer-hint {
+.schedule__submit-hint {
   margin-inline-end: auto;
   align-self: center;
   color: var(--text-muted);
