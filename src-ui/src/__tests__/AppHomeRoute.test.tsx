@@ -111,6 +111,7 @@ const {
 } = vi.hoisted(() => ({
   hooks: {
     chatWorkspace: false,
+    chatPreviewLoading: false,
     projects: { data: [], isLoading: false, isError: false } as QueryState<
       ProjectFixture[]
     >,
@@ -212,7 +213,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   // App reads Feature Previews for the chat workspace layout; none enabled
   // keeps this route on the default layout.
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'chat-workspace', enabled: hooks.chatWorkspace }],
+    data: hooks.chatPreviewLoading
+      ? undefined
+      : [{ id: 'chat-workspace', enabled: hooks.chatWorkspace }],
+    isLoading: hooks.chatPreviewLoading,
   }),
   // The deferred overlays' troubleshooting host (#4470) reads these at module
   // load; a name missing here fails that lazy chunk into a second alert.
@@ -570,6 +574,7 @@ vi.mock('../hooks/useTurnNotificationReads', () => ({
 
 function resetHooks() {
   hooks.chatWorkspace = false;
+  hooks.chatPreviewLoading = false;
   hooks.projects = { data: [], isLoading: false, isError: false };
   hooks.layouts = { data: [], isLoading: false, isError: false };
   hooks.layout = { data: undefined, isLoading: false, isError: false };
@@ -1154,7 +1159,16 @@ describe('App home route resolution', () => {
 
   test('a Chats deep link takes over the centre only while its preview is enabled', async () => {
     window.history.replaceState({}, '', '/chats/conv%3Aone');
+    hooks.chatPreviewLoading = true;
     const view = render(<App />);
+    expect(
+      screen.getByRole('status', { name: 'Loading your workspace' }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('app-view-content')).toBeNull();
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+
+    hooks.chatPreviewLoading = false;
+    view.rerender(<App />);
     expect(await screen.findByTestId('ambient-chat-controller')).toBeTruthy();
     expect(screen.getByTestId('app-view-content').textContent).toContain(
       'not-found',

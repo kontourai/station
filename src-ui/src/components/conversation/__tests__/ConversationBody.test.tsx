@@ -3,17 +3,21 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ChatWorkspacePreviewContext } from '../../../app-shell/chat-workspace-preview';
+import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import type { AgentData } from '../../../contexts/AgentsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
-import type { useChatInput } from '../../../hooks/useChatInput';
+import { useChatInput } from '../../../hooks/useChatInput';
 import type { ChatSession } from '../../../types';
+import type { SelectableModel } from '../../../utils/modelCapabilities';
 import { ConversationBody } from '../ConversationBody';
 import { ConversationConnectionProvider } from '../ConversationConnectionContext';
 import { createConversationTransport } from '../conversation-transport';
@@ -27,6 +31,7 @@ vi.mock('@kontourai/station-connect', () => ({
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
   useAgents: () => [agent],
+  useAgent: () => agent,
   useAgentsLoaded: () => true,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
@@ -88,6 +93,7 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 }));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
+  useCancelMessage: () => vi.fn(),
 }));
 vi.mock('../../../lib/outboundQueue', () => ({
   outboundDispatch: {
@@ -95,7 +101,10 @@ vi.mock('../../../lib/outboundQueue', () => ({
     retiredKeys: vi.fn(async () => ({ accepted: [] })),
   },
 }));
-vi.mock('../../../contexts/ActiveChatsContext', () => ({
+vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../contexts/ActiveChatsContext')
+  >()),
   activeChatsStore,
   useActiveChatActions: () => ({
     updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
@@ -285,6 +294,116 @@ function Harness({
     </ConversationConnectionProvider>
   );
 }
+
+const modelCommandModels: SelectableModel[] = [
+  { id: 'small', name: 'Small', providerId: 'same-provider' },
+  { id: 'large', name: 'Large', providerId: 'same-provider' },
+];
+
+function ModelCommandChat({ session }: { session: ChatSession }) {
+  const chatInput = useChatInput({
+    apiBase: 'http://source.test',
+    sessionId: session.id,
+    agentSlug: session.agentSlug,
+    conversationId: session.conversationId,
+    availableModels: modelCommandModels,
+  });
+  return (
+    <ConversationConnectionProvider value={{ apiBase: 'http://source.test' }}>
+      <ConversationBody
+        activeSession={session}
+        chatFontSize={14}
+        dockHeight={600}
+        showStatsPanel={false}
+        showReasoning={false}
+        showToolDetails={false}
+        modelSupportsAttachments={false}
+        fileAttachmentsSupported={false}
+        availableModels={modelCommandModels}
+        executionModels={[
+          ...modelCommandModels,
+          {
+            id: 'external',
+            name: 'External',
+            executionAgentId: 'external-agent',
+          },
+        ]}
+        chatInput={chatInput}
+        setShowStatsPanel={() => {}}
+      />
+    </ConversationConnectionProvider>
+  );
+}
+
+test('the Chats slash model picker excludes other engines and closes after a local choice', async () => {
+  const session: ChatSession = {
+    id: 'model-command',
+    title: 'Model choices',
+    agentSlug: agent.slug,
+    agentName: agent.name,
+    conversationId: 'conversation-model-command',
+    source: 'manual',
+    messages: [],
+    input: '',
+    attachments: [],
+    queuedMessages: [],
+    inputHistory: [],
+    status: 'idle',
+    error: null,
+    createdAt: 0,
+    updatedAt: 0,
+    executionMode: EXECUTION_MODE.STATION,
+  };
+  activeChatsStore.initChat(session.id, {
+    agentSlug: session.agentSlug,
+    agentName: session.agentName,
+    title: session.title,
+    conversationId: session.conversationId,
+    executionMode: EXECUTION_MODE.STATION,
+    providerId: 'same-provider',
+    model: 'small',
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ success: true, data: [] })),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <ActiveChatsProvider>
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              enabled: true,
+              foldLeft: false,
+              foldRight: false,
+              foldSidebar: false,
+              spanDock: false,
+              workspaceWidth: 1200,
+            }}
+          >
+            <ModelCommandChat session={session} />
+          </ChatWorkspacePreviewContext.Provider>
+        </ActiveChatsProvider>
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('textbox'), '/model ');
+  await screen.findByRole('option', { name: /Large/ });
+  expect(screen.queryByRole('option', { name: /External/ })).toBeNull();
+  expect(
+    activeChatsStore.getSnapshot()[session.id]?.requestedModel,
+  ).toBeUndefined();
+  await user.click(screen.getByRole('option', { name: /Large/ }));
+  expect(activeChatsStore.getSnapshot()[session.id]?.requestedModel).toBe(
+    'large',
+  );
+  expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull();
+});
 
 test('the real composer applies a narrowed connection ceiling and retains its draft without an open caller-access response', async () => {
   const connection = conversationConnection('relay');

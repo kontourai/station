@@ -29,21 +29,33 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 import {
   ChatWorkspacePane,
   renderAmbientChatPane,
 } from '../components/chat-dock/ChatDock';
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
 import { DockShell } from '../components/chat-dock/DockShell';
+import { withoutDialogStamps } from '../components/dialog-history';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
-import { NavigationProvider } from '../contexts/NavigationContext';
+import {
+  NavigationProvider,
+  useNavigation,
+} from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import { dispatchNewChatIntent } from '../lib/newChatIntent';
+import type { ChatSession } from '../types';
 import { RegionPaneHost } from '../workspace-panes/RegionPaneHost';
 import { subscribeRequiredSlotFailures } from '../workspace-panes/requiredSlotRecovery';
 
 const renderFault = vi.hoisted(() => ({ enabled: false }));
 /** The conversation the dock showed before a deep link asked for another. */
-const shown = vi.hoisted(() => ({ session: null as unknown }));
+const shown = vi.hoisted(() => ({
+  session: null as Partial<ChatSession> | null,
+  changes: false,
+  mobile: false,
+  sessions: [] as Partial<ChatSession>[],
+}));
 const preview = vi.hoisted(() => ({ enabled: false }));
 const fetchConversationById = vi.hoisted(() => vi.fn());
 const openConversationAction = vi.hoisted(() => vi.fn());
@@ -131,7 +143,19 @@ vi.mock('../contexts/open-chats-store', () => ({
 vi.mock('../hooks/useActiveChatSessions', () => ({
   useRehydrateSessions: () => () => {},
   useCancelMessage: () => vi.fn(),
-  useCreateChatSession: () => vi.fn(),
+  useCreateChatSession: () => () => {
+    const created = {
+      id: 'session-fresh',
+      agentSlug: 'claude',
+      title: 'Fresh chat',
+      messages: [],
+      attachments: [],
+      queuedMessages: [],
+    };
+    shown.sessions.push(created);
+    shown.session = created;
+    return created.id;
+  },
   useOpenConversation: () => openConversationAction,
 }));
 
@@ -185,7 +209,7 @@ vi.mock('../hooks/useChatInput', () => ({
 
 // No hydrated tab: the reload's state, which is what sends the sync cold.
 vi.mock('../hooks/useDerivedSessions', () => ({
-  useDerivedSessions: () => [],
+  useDerivedSessions: () => shown.sessions,
 }));
 
 vi.mock('../hooks/useExitTransition', () => ({
@@ -209,7 +233,15 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
       activeChatAgent: undefined,
       activeChatModelLabel: undefined,
       activeSessionForHook: shown.session,
-      gitStatus: undefined,
+      gitStatus: shown.changes
+        ? {
+            isRepo: true,
+            branch: 'fixture-branch',
+            changes: [{ path: 'notes.md' }],
+            ahead: 0,
+            behind: 0,
+          }
+        : undefined,
       sessionProjectName: undefined,
       sessionDisplayCwd: undefined,
       sessionCodingLayout: undefined,
@@ -267,6 +299,9 @@ function params() {
 beforeEach(() => {
   renderFault.enabled = false;
   shown.session = null;
+  shown.sessions = [];
+  shown.changes = false;
+  shown.mobile = false;
   preview.enabled = false;
   window.localStorage.clear();
   fetchConversationById.mockReset();
@@ -298,7 +333,49 @@ afterEach(() => {
   navigationStore.navigate('/', { dock: null, maximize: null, chat: null });
 });
 
-function mountChat() {
+vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
+  useIsMobile: () => shown.mobile,
+}));
+
+vi.mock('../components/modals/NewChatModal', () => ({
+  NewChatModal: ({
+    agents,
+    onSelect,
+  }: {
+    agents: { slug: string }[];
+    onSelect: (agent: { slug: string }) => void;
+  }) => (
+    <button type="button" onClick={() => onSelect(agents[0])}>
+      Start fixture chat
+    </button>
+  ),
+}));
+
+function ChatsRoute() {
+  const { pathname } = useNavigation();
+  const id = decodeURIComponent(pathname.slice('/chats/'.length));
+  return (
+    <ChatWorkspacePreviewContext.Provider
+      value={{
+        enabled: true,
+        foldLeft: false,
+        foldRight: false,
+        foldSidebar: false,
+        spanDock: false,
+        workspaceWidth: 1200,
+      }}
+    >
+      <ChatWorkspacePane
+        placement="fullscreen"
+        conversationScope="ambient"
+        chatsRouteId={id || null}
+      />
+    </ChatWorkspacePreviewContext.Provider>
+  );
+}
+
+function mountChat(route = false) {
   render(
     <QueryClientProvider
       client={
@@ -307,11 +384,15 @@ function mountChat() {
     >
       <KeyboardShortcutsProvider>
         <NavigationProvider>
-          <DockShell>
-            {(shellChrome) => (
-              <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
-            )}
-          </DockShell>
+          {route ? (
+            <ChatsRoute />
+          ) : (
+            <DockShell>
+              {(shellChrome) => (
+                <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+              )}
+            </DockShell>
+          )}
         </NavigationProvider>
       </KeyboardShortcutsProvider>
     </QueryClientProvider>,
@@ -420,6 +501,84 @@ describe('a warm deep link while another conversation is shown', () => {
     expect(shownOutsideHidden('PREVIOUS THREAD')).toEqual([]);
     expect(shownOutsideHidden('Opening conversation')).toHaveLength(1);
   });
+});
+
+function mountExistingRouteChat({ mobile = false, changes = false } = {}) {
+  preview.enabled = true;
+  shown.mobile = mobile;
+  shown.changes = changes;
+  shown.session = {
+    id: 'session-original',
+    conversationId: 'conversation-original',
+    agentSlug: 'claude',
+    agentName: 'Claude',
+    title: 'Original chat',
+    projectSlug: 'project',
+    messages: [],
+    attachments: [],
+    queuedMessages: [],
+  };
+  shown.sessions = [shown.session];
+  navigationStore.navigate('/chats');
+  navigationStore.navigate('/chats/conversation-original');
+  mountChat(true);
+}
+
+test('starting a draft from Chats keeps the new reader at its own URL', async () => {
+  mountExistingRouteChat();
+  expect(
+    await screen.findByText('Original chat', {
+      selector: '[data-testid="reader"]',
+    }),
+  ).toBeTruthy();
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Start fixture chat' }),
+  );
+  await waitFor(() =>
+    expect(window.location.pathname).toBe('/chats/session-fresh'),
+  );
+  expect(params().has('chat')).toBe(false);
+  expect(
+    await screen.findByText('Fresh chat', {
+      selector: '[data-testid="reader"]',
+    }),
+  ).toBeTruthy();
+});
+
+test('phone Chats Back returns to the existing list entry and Forward reopens its chat', async () => {
+  mountExistingRouteChat({ mobile: true });
+  const back = await screen.findByRole('button', { name: 'Back to Chats' });
+  fireEvent.click(back);
+  await waitFor(() => expect(window.location.pathname).toBe('/chats'));
+  const listState = withoutDialogStamps(window.history.state);
+  act(() => window.history.forward());
+  await waitFor(() =>
+    expect(window.location.pathname).toBe('/chats/conversation-original'),
+  );
+  act(() => window.history.back());
+  await waitFor(() => expect(window.location.pathname).toBe('/chats'));
+  expect(withoutDialogStamps(window.history.state)).toEqual(listState);
+});
+
+test('the Chats inspector opens Changes and clears the prior chip on a failed route lookup', async () => {
+  mountExistingRouteChat({ changes: true });
+  const details = await screen.findByRole('tab', { name: 'Details' });
+  expect(details.getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '1 changed file' }));
+  expect(
+    screen.getByRole('tab', { name: 'Changes' }).getAttribute('aria-selected'),
+  ).toBe('true');
+
+  fetchConversationById.mockResolvedValue(null);
+  act(() => navigationStore.navigate('/chats/missing-conversation'));
+  expect(screen.queryByRole('button', { name: 'Changes: 1 file' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(fetchConversationById).toHaveBeenCalledTimes(2));
+  expect(window.location.pathname).toBe('/chats/missing-conversation');
 });
 
 test.each([false, true])(
