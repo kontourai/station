@@ -6778,6 +6778,19 @@ The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
 own explicit links separately from provider-derived or Task-kept references.
 
+## Worktree settlement
+
+`@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
+and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
+returns `{settlement, worktree}`; with `inspect: true` it also returns
+`inspection`, what a discard would lose now, which makes Station run Git.
+`discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
+acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
+person may, and a retry reuses its `requestKey`. Any Session of the chat names
+the worktree. Pass the captured `requestScope` in the request options. See
+[Worktree output settlement](api.md#worktree-output-settlement) and the
+[client](../../packages/sdk/src/client/worktree-settlement.ts).
+
 ## Pull request agent feedback
 
 `@kontourai/station-sdk/pull-request-feedback` reads a chat's pull request

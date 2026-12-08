@@ -227,8 +227,14 @@ chat, and one an agent or a channel started. A Session exit is not a decision
 about the work in it: the worktree, its branch and any change that was not
 committed stay, and the conversation's next message runs in the same folder.
 Station never removes it by itself. The one removal is a person's `discarded`
-settlement, which today is an API call with no control in the app; deleting
-the conversation leaves the worktree and branch in place. An ephemeral start
+settlement: the Worktree row in the chat's Details shows what a discard would
+lose (changes that are not committed, commits that are not on the base) and
+sends the branch head the person was shown, so a commit made while they
+decided is not lost. The worktree belongs to the conversation's first
+Session; a later Session's exit leaves it alone, and any Session of the
+conversation names it for settlement. After a discard the conversation cannot
+continue (`continuation_workspace_worktree_gone`). Nothing lists a Project's
+kept worktrees yet. An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup
 policy. A delegation and a Task state their own policy where they provision.
 

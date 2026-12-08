@@ -124,18 +124,32 @@ The transcript is never edited. See
 ## Worktree output settlement
 
 `GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement}}`: the Session's one
+`{success:true, data:{settlement, worktree}}`: the one
 [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`. It uses Session read authority and the orchestration read scope.
+or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
+createdAt}`), or `null` when it has none of its own. It uses Session read
+authority and the orchestration read scope. With `?inspect=1`, and while no
+settlement is recorded, `data.inspection` says what a discard would lose now
+(`WorktreeDiscardInspection`): `missing`, `unreadable` with a detail, or
+`present` with the branch `head`, `uncommittedChanges`, `commitsNotOnBase`
+(`null` when the base names no branch to compare with), `baseBranch` and
+`turnRunning`. That read runs Git; the plain read does not.
+
+A conversation's worktree belongs to its first Session, whose id is the
+conversation's. Any Session of the conversation names it in the path: a later
+Session's id resolves to that owner, the record is kept under the owner, and
+the caller needs authority over both.
 
 `POST` to the same path settles it once. It requires an authenticated person
 with Session mutation authority and the orchestration operate scope; agent
 callers are refused. The strict body is one of
-`{requestKey, outcome:'discarded', acceptUncommittedLoss?}`,
+`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?}`,
 `{requestKey, outcome:'kept'}` or
 `{requestKey, outcome:'released', pullRequest:{provider, host, repository:{owner, name}, ref}}`.
 `requestKey` is 1–128 characters of `A-Z a-z 0-9 . _ : -`. A body that names
-an `actor` is refused with 400: the actor is the request's principal. The
+an `actor` is refused with 400: the actor is the request's principal.
+`expectedHead` is the commit id the person was shown; a branch whose head is
+another commit is refused with `branch-moved` and nothing is removed. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
