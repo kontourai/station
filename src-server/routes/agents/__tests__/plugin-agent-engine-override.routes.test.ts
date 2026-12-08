@@ -9,18 +9,11 @@
  * `AgentService` over a real `ConfigLoader` and home directory, and the real
  * plugin Agent synchronization an install, update and removal run.
  */
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { capturePluginAgentInvocation } from '../../../domain/config-loader-agents.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
@@ -31,11 +24,9 @@ import { EnvironmentSecurityService } from '../../../services/ssh/environment-se
 import { createLogger } from '../../../utils/logger.js';
 import { createAgentRoutes } from '../agents.js';
 
-const roots: string[] = [];
+const makeTempDir = trackTempDirs();
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
 });
 
 const SLUG = 'drops';
@@ -43,8 +34,7 @@ const PLUGIN = 'drops-plugin';
 
 async function fixture() {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
-  const root = mkdtempSync(join(tmpdir(), 'station-plugin-agent-engine-'));
-  roots.push(root);
+  const root = makeTempDir('station-plugin-agent-engine-');
   const home = join(root, 'station');
   const agentsDir = join(home, 'agents');
   mkdirSync(agentsDir, { recursive: true });

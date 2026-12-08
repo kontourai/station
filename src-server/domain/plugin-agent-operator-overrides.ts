@@ -139,7 +139,7 @@ export function sameEngineSelection(
  * `spec` with the person's recorded engine selection and model applied, when
  * the Agent is plugin-owned and the entry was recorded for its plugin.
  */
-export function withPluginAgentEngineOverride(
+function withPluginAgentEngineOverride(
   projectHomeDir: string,
   slug: string,
   spec: AgentSpec,
