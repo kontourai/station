@@ -2366,6 +2366,10 @@ export function createOrchestrationRoutes(
     executeForegroundMessage?: (
       input: ForegroundMessageRequest,
     ) => Promise<unknown>;
+    withPrivateMemoryBrief?: (
+      context: Context,
+      send: () => Promise<unknown>,
+    ) => Promise<unknown>;
     /**
      * #2601: the delegation context a dispatch stamps on the session it
      * starts, derived from the verified caller (`request-delegation.ts`).
@@ -3654,8 +3658,13 @@ export function createOrchestrationRoutes(
         foregroundRequest,
         readAuthorityFor(c),
         body,
-        (request) =>
-          deps.executeForegroundMessage!(request as ForegroundMessageRequest),
+        (request) => {
+          const send = () =>
+            deps.executeForegroundMessage!(request as ForegroundMessageRequest);
+          return foregroundRequest.personAuthored && deps.withPrivateMemoryBrief
+            ? deps.withPrivateMemoryBrief(c, send)
+            : send();
+        },
         async (id) => orchestrationService.hasSessionStartRecord(id),
         await createRequestCallerSession(c.req.raw),
       );

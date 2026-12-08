@@ -24,6 +24,8 @@ export function claim(fields: {
   observedAt?: string;
   posture?: MemoryClaim['posture'];
   speaker?: string;
+  claimType?: string;
+  qualifiers?: MemoryClaim['qualifiers'];
   visibility?: MemoryClaim['visibility'] | null;
   supersedes?: MemoryClaim['supersedes'];
 }): MemoryClaim {
@@ -34,7 +36,8 @@ export function claim(fields: {
       id: fields.subject.toLowerCase(),
       label: fields.subject,
     },
-    claimType: 'fact',
+    claimType: fields.claimType ?? 'fact',
+    ...(fields.qualifiers ? { qualifiers: fields.qualifiers } : {}),
     property: fields.property,
     value: fields.value,
     speaker: fields.speaker ?? 'user',

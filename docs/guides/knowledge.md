@@ -201,12 +201,12 @@ learned about you and your work:
   anyone has reviewed it, and what it replaces, was replaced by or disagrees
   with. Memories nobody flagged show up in search right away, marked "Not
   reviewed". Press **Confirm** on one to add it to new chats.
-- **New chats start informed.** A new chat on the Station engine starts with a
-  short brief of what you confirmed, marked as background, not instructions. Chats
-  in Claude Code or Codex don't get it. Left out: anything unreviewed, waiting on
-  you, rejected, replaced, inferred rather than said, or hidden from you. Once
-  the brief reaches 6 KB, further entries are dropped. Turn the preview off and
-  nothing is added.
+- **New chats start informed.** Station-engine chats and your first typed turn
+  in a new local Claude Code, Codex or ACP session receive the confirmed brief.
+  The external session must have a recorded owner that matches your signed-in
+  identity. Station labels the brief as background. It leaves out unreviewed,
+  rejected, superseded, inferred and hidden claims. The entry budget is 6 KB.
+  Disabling the preview stops future delivery.
 
 Only you, signed in at this Station, can approve a memory. If an agent or another
 device tries, Station saves it as a note and the memory keeps waiting for you. A
@@ -230,6 +230,23 @@ checks it against its own content-addressed id, and compares it with the claims
 proposed before it. When two disagree, the earlier one stays searchable and the
 later one goes to you. Station does not distil sessions or schedule distillation
 in this preview.
+
+**Workspace file anchors.** When confirming or correcting a memory, the owner
+can pass `fileAnchors` with a Project slug and up to four workspace-relative paths
+to the decision route. A claim can also provide a `workspace:<relative-path>`
+source reference with its `projectSlug` qualifier. Station stores a SHA-256
+fingerprint of each local file up to 256 KiB in the Project's configured
+working directory. The brief checks the session's local workspace when Station
+has a verified binding for the same Project. If a file changes, disappears or
+becomes unreadable, the result asks for a workspace check. After checking the files,
+submit a new acceptance or correction with updated anchors.
+
+**Pitfalls at tool use.** In a Station-engine Project session, a confirmed
+`pitfall` or `rule` claim with the same `projectSlug` qualifier can pause a
+matching tool call once per session. Write an exact shell command in backticks,
+or write a tool pattern such as `tool:read_file` in backticks. The agent sees a
+short memory note and can reissue the call after checking it. Station evaluates
+its normal policy first and continues to apply it on every retry.
 
 Known limits:
 
@@ -255,9 +272,12 @@ Known limits:
   because it cannot be checked. Real source custody is the Surface work above.
 - **Replacements aren't checked.** Search shows what a memory replaces, but
   Station doesn't yet confirm that the replacement is valid.
-- **External engines.** The brief reaches Station-engine chats. Claude Code and
-  Codex sessions build their own context; Station does not write their brief
-  files.
+- **External engines.** Station attaches the brief to the model input for a new
+  local session. The typed message, Station's replay input and repository files
+  exclude the brief. Station redacts known credential formats before delivery.
+  Engines may retain their own model input in their native
+  history. Resuming a native transcript does not deliver a fresh brief. Hosted
+  stations and delegated or background external sends receive no brief.
 - **Recall is a plain word match** over claims, titles and excerpts, and the
   brief applies a smaller version of the Kit's rules. Flow Agents 9.14 publishes
   the Kit's question-answering recall, brief compiler, envelope decoder and marker
@@ -277,6 +297,15 @@ review is timed from opening the item to submitting the decision, only from the
 reviewer's own events, and is `null` rather than estimated when it was not
 observed. `lineages` has one row per change with whether it was routed, its
 rules, its standing outcome, who decided and how long it took.
+
+The [task-eval driver](../../scripts/memory-task-eval.ts) compares the same
+sequence of tasks in fresh workspaces with memory on, memory off, and
+`AGENTS.md` notes. It reports task passes, corrections avoided relative to
+memory off, rounds and model-reported token usage alongside the original
+`station.memory-measurement/1` record. Run it with
+`node scripts/memory-task-eval.ts <scenario-module>`. The scenario exports task
+prompts, acceptance checks, workspace setup, the model turn function, the brief
+and the measurement. The scripted fixture runs offline.
 
 This is what the [evals lane](https://github.com/kontourai/evals/blob/main/docs/measurement.md)
 needs for *defect escapes per human-review-minute*: review minutes per lineage

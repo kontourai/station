@@ -434,6 +434,18 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         configurationLease,
         ...(memoryBriefDelivery ? { memoryBrief: memoryBriefDelivery } : {}),
         projectSlug,
+        ...(relayThread &&
+        turnCorrelation?.sessionId === relayThread &&
+        ctx.memoryPitfall
+          ? {
+              memoryPitfall: {
+                sessionId: relayThread,
+                check: (
+                  action: import('../../knowledge-store/memory-pitfall.js').MemoryToolAction,
+                ) => ctx.memoryPitfall!(c.req.raw, relayThread, action),
+              },
+            }
+          : {}),
         // archive#1224 (offline): claims live in the runtime's orchestration
         // store, so a replay of the same clientTurnId (retry, or a flushed
         // offline-queue turn) is recognized even after a server restart. The
