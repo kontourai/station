@@ -513,6 +513,10 @@ export async function loadAgentTools(
       const toolDef = await loadListedIntegration(configLoader, entry);
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
       if (toolDef === undefined) {
+        // No status at all, not a stale failure from an earlier load: health
+        // reads its absence as the built-in (`isUnloadedBuiltinBrowserEntry`).
+        mcpConnectionStatus.delete(toolId);
+        integrationMetadata.delete(toolId);
         // #5997: the built-in browser server, listed by name. It is not a
         // catalog integration and Station's own engine never receives it, so
         // there is nothing to load and nothing failed.

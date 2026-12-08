@@ -879,10 +879,11 @@ describe('Station-owned MCP manager', () => {
 
   test('an Agent listing the built-in station-browser loads without a failure, a status or a second copy (#5997)', async () => {
     const logger = loggerSpy();
+    // A failure an earlier load recorded must not outlive this one.
     const connectionStatus = new Map<
       string,
       { connected: boolean; error?: string }
-    >();
+    >([['station-browser', { connected: false, error: 'stale' }]]);
     const integrationMetadata = new Map<
       string,
       { type: string; transport?: string; toolCount?: number }
