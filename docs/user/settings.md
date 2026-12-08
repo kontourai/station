@@ -279,6 +279,7 @@ only when this Station's build can run it; if none is, the section says
 | `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
 | `project-supervision` | Project supervision | Retains opted-in Task supervision and reconciles missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |
 | `github-automation-actions` | GitHub automation actions | Dispatches explicitly granted, matching rules into durable Tasks and their first inbox turn. | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. |
+| `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation actions. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
 | `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only; audit and cleanup remain available when disabled. |
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Turning it off keeps your choice of chat; nothing is woken and queued updates are not sent. |
@@ -570,7 +571,9 @@ With **GitHub automation observations** on, this section lists the Automation
 sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
-more attempt under the rule as it is now. Creating and editing rules uses
+more attempt under the rule as it is now. A rule that runs in steps
+(**Automation steps** preview) lists them under **Steps**, read-only.
+Creating and editing rules uses
 `station automation`; see the [CLI reference](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation).
 
 ## Shared answers

@@ -24,6 +24,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -55,6 +56,10 @@ const scheduler = vi.hoisted(() => ({
   conversationTargets: false as boolean | undefined,
   run: vi.fn(),
   toggle: vi.fn(),
+}));
+const previewFlags = vi.hoisted(() => ({ on: new Set(['automation-steps']) }));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previewFlags.on,
 }));
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: () => ({
@@ -463,6 +468,107 @@ describe('an Automation proposal waits for the person (#4830)', () => {
       name: 'Instructions the agent will be given',
     });
     expect(region.textContent).toBe(LONG_INSTRUCTIONS);
+  });
+
+  const OPENS_WITHOUT_STEPS =
+    'A Task in Project A (local-project-a) for a matching run, at most 2 per hour.';
+  const OPENS_STEPS =
+    "The Task runs in 2 steps: after each step but the last it asks you the agent's question below and waits up to 7 days. Only your answer starts the next step.";
+  const AUTHORITY_WITHOUT_STEPS =
+    'Asks before acting (approval mode ask) and never has full access. Each run is limited to 4 turns, 200,000 tokens and 30 minutes.';
+  const AUTHORITY_STEPS =
+    'Answers in text and cannot use tools: it has no approval mode and never has full access. Each run is limited to 4 turns, 200,000 tokens and 30 minutes.';
+  /** One fact of the card, as a person reads it. */
+  const factText = (name: string) =>
+    screen.getByText(name).nextElementSibling?.textContent;
+  const opensText = () => factText('Opens');
+
+  test('a proposed rule’s steps are shown with what the agent wrote; a rule without steps shows none (#5869)', async () => {
+    schedule = {
+      ...schedule,
+      automationProposals: [
+        {
+          ...ruleProposal,
+          rule: {
+            ...ruleProposal.rule,
+            action: {
+              ...ruleProposal.rule.action,
+              steps: [
+                {
+                  id: 'look',
+                  instructions: 'Find the cause.',
+                  ask: {
+                    question: 'Open a fix?',
+                    choices: [
+                      { id: 'yes', label: 'Open it', next: 'continue' },
+                      { id: 'no', label: 'Leave it', next: 'stop' },
+                    ],
+                  },
+                },
+                { id: 'act', instructions: 'Open the pull request.' },
+              ],
+            },
+          },
+          // As the server describes a rule in steps: what the rule opens,
+          // and its own sentence about the steps and the wait.
+          description: {
+            ...ruleProposal.description,
+            opens: OPENS_WITHOUT_STEPS,
+            opensSteps: OPENS_STEPS,
+            authority: AUTHORITY_WITHOUT_STEPS,
+            authoritySteps: AUTHORITY_STEPS,
+          },
+        },
+      ],
+    };
+    const view = mount(
+      <AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />,
+    );
+    const written = await screen.findByRole('region', {
+      name: 'Written by the agent',
+    });
+    // Station's sentence about the steps follows what the rule opens.
+    expect(opensText()).toBe(`${OPENS_WITHOUT_STEPS} ${OPENS_STEPS}`);
+    // And what a rule in steps may do replaces the line of a rule without.
+    expect(factText('Authority')).toBe(AUTHORITY_STEPS);
+    const steps = within(written).getByTestId('automation-step-list');
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Find the cause. Then asks: Open a fix? (Open it: continues; Leave it: stops)',
+      'Open the pull request.',
+    ]);
+    view.unmount();
+    // With the steps preview off the same proposal lists no steps.
+    previewFlags.on = new Set();
+    try {
+      const off = mount(
+        <AgentScheduleNotes conversationId={CONVERSATION} refreshKey="off" />,
+      );
+      const card = await screen.findByRole('region', {
+        name: 'Written by the agent',
+      });
+      expect(screen.queryByTestId('automation-step-list')).toBeNull();
+      expect(within(card).queryByText('Steps')).toBeNull();
+      // Nor does Station's own description say anything of steps or of a
+      // wait: it reads as the card of the same rule without steps.
+      expect(opensText()).toBe(OPENS_WITHOUT_STEPS);
+      // The description this card was handed still carries both stepped
+      // sentences; the card shows neither.
+      expect(factText('Authority')).toBe(AUTHORITY_WITHOUT_STEPS);
+      expect(document.body.textContent).not.toMatch(
+        /runs in 2 steps|Only your answer starts the next step|Answers in text/,
+      );
+      off.unmount();
+    } finally {
+      previewFlags.on = new Set(['automation-steps']);
+    }
+    schedule = { ...schedule, automationProposals: [ruleProposal] };
+    mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="2" />);
+    await screen.findByRole('region', { name: 'Written by the agent' });
+    expect(screen.queryByTestId('automation-step-list')).toBeNull();
   });
 
   test('a chat marked after the agent proposed shows the since-then warning', async () => {

@@ -179,3 +179,5 @@ edbdf00d787d5dfa2fbf63d242d32b19a9ad0d26:src-ui/src/__tests__/fixtures/transcrip
 9b2ecff55f3d5106c7d3eb27123d0e2080e499f2:src-ui/src/__tests__/fixtures/transcript-markers-window.json:generic-api-key:2924
 # A test's idempotency key (`ordinary-after-50`), read as a generic API key.
 1a36366404ca4f3a4ce938e0c131e3fedd13eab1:src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts:generic-api-key:1491
+# The same test value where the squash merge of #5979 put it on main.
+8dc09b552392d9252ade07f8a635bb2c17c8df57:src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts:generic-api-key:1510

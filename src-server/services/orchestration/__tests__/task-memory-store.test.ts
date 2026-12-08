@@ -416,6 +416,205 @@ describe('Task records', () => {
   });
 });
 
+describe('an automation run’s own question (#5869)', () => {
+  const MARK = { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) };
+  const base = { projectId: 'project-1', ...TASK };
+  const KEY = 'automation-step-1-bbbbbbbbbbbb';
+  const ask = (store: ReturnType<typeof setup>['memory'], mark = MARK) =>
+    store.writeAutomationQuestion({
+      ...base,
+      author: SESSION,
+      key: KEY,
+      mark,
+      write: { text: 'Continue?' },
+    });
+
+  test('an ordinary question is ordinary whatever its key: asked, answered, retired and woken as any other', () => {
+    const s = setup();
+    for (const key of ['automation-step-1', 'automation-step-2-abcdef012345']) {
+      expect(
+        s.record({ kind: 'question', key, text: 'Which one?' }),
+      ).toMatchObject({ kind: 'recorded', record: { state: 'open' } });
+      expect(s.memory.listRecords(TASK)[0]).not.toHaveProperty('automation');
+      expect(
+        s.memory.pendingQuestionWakes().map(({ record }) => record.key),
+      ).toContain(key);
+      expect(
+        s.record(
+          { kind: 'question', key, action: 'answer', text: 'This one.' },
+          PERSON,
+        ),
+      ).toMatchObject({ kind: 'recorded', record: { state: 'answered' } });
+      expect(
+        s.record({ kind: 'question', key, action: 'retire', reason: 'Done.' }),
+      ).toMatchObject({ kind: 'recorded', record: { state: 'retired' } });
+    }
+    // The answers are in the wake outbox like any person's answer.
+    expect(
+      s.memory
+        .pendingQuestionWakes()
+        .filter(({ record }) => record.action === 'answer'),
+    ).toHaveLength(2);
+  });
+
+  test('the mark is written only by the runtime’s own write, and every version keeps it', () => {
+    const s = setup();
+    expect(ask(s.memory)).toMatchObject({
+      kind: 'recorded',
+      record: { key: KEY, state: 'open', automation: MARK },
+    });
+    // Nothing an ordinary write carries can forge the mark: neither a field
+    // beside the write (a caller that spreads a request body into the
+    // context) nor one inside it.
+    expect(
+      s.memory.writeRecord({
+        ...base,
+        author: SESSION,
+        ...({ mark: MARK, automation: MARK } as object),
+        write: {
+          kind: 'question',
+          key: 'mine',
+          text: 'Marked?',
+          ...({ automation: MARK, mark: MARK } as object),
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    expect(
+      s.memory.listRecords(TASK).find((record) => record.key === 'mine'),
+    ).not.toHaveProperty('automation');
+    expect(
+      s.memory.pendingQuestionWakes().map(({ record }) => record.key),
+    ).toEqual(['mine']);
+    // The runtime's answer keeps the mark on the new version.
+    expect(
+      s.memory.writeAutomationQuestion({
+        ...base,
+        author: PERSON,
+        key: KEY,
+        mark: MARK,
+        write: { action: 'answer', text: 'Go on' },
+      }),
+    ).toMatchObject({
+      kind: 'recorded',
+      record: { state: 'answered', answer: 'Go on', automation: MARK },
+    });
+    expect(
+      s.memory
+        .listRecordVersions({ ...TASK, kind: 'question', key: KEY })
+        .map((record) => record.automation),
+    ).toEqual([MARK, MARK]);
+  });
+
+  test('a marked question takes no ordinary write, open or closed, from a Session or a person', () => {
+    const s = setup();
+    ask(s.memory);
+    const refused = {
+      kind: 'refused',
+      refusal: { kind: 'automation-question' },
+    };
+    const writes = [
+      { kind: 'question', key: KEY, action: 'answer', text: 'Yes.' },
+      { kind: 'question', key: KEY, action: 'retire', reason: 'Not needed.' },
+      { kind: 'question', key: KEY, text: 'Continue now?' },
+    ] as const;
+    for (const author of [SESSION, PERSON])
+      for (const write of writes)
+        expect(s.record(write, author)).toEqual(refused);
+    s.memory.writeAutomationQuestion({
+      ...base,
+      author: SESSION,
+      key: KEY,
+      mark: MARK,
+      write: { action: 'retire', reason: 'The run ended.' },
+    });
+    for (const write of writes) expect(s.record(write)).toEqual(refused);
+    expect(
+      s.memory.listRecordVersions({ ...TASK, kind: 'question', key: KEY }),
+    ).toHaveLength(2);
+  });
+
+  test('the runtime’s write never takes over an ordinary record, and never writes another wait’s question', () => {
+    const s = setup();
+    s.record({ kind: 'question', key: KEY, text: 'An ordinary one.' });
+    expect(ask(s.memory)).toEqual({
+      kind: 'refused',
+      refusal: { kind: 'automation-question' },
+    });
+    expect(s.memory.listRecords(TASK)[0]).not.toHaveProperty('automation');
+    const other = setup();
+    ask(other.memory);
+    expect(
+      other.memory.writeAutomationQuestion({
+        ...base,
+        author: PERSON,
+        key: KEY,
+        mark: { ...MARK, waitId: 'c'.repeat(32) },
+        write: { action: 'answer', text: 'Go on' },
+      }),
+    ).toEqual({ kind: 'refused', refusal: { kind: 'automation-question' } });
+  });
+
+  test('a marked question and its answer never enter the lead-wake outbox', () => {
+    const s = setup();
+    ask(s.memory);
+    s.memory.writeAutomationQuestion({
+      ...base,
+      author: PERSON,
+      key: KEY,
+      mark: MARK,
+      write: { action: 'answer', text: 'Go on' },
+    });
+    expect(s.memory.pendingQuestionWakes()).toEqual([]);
+    s.record({ kind: 'question', key: 'ship', text: 'Ship Friday?' });
+    expect(
+      s.memory.pendingQuestionWakes().map(({ record }) => record.key),
+    ).toEqual(['ship']);
+  });
+
+  test('the run’s question has its own slot: it is neither blocked by nor counted against the ordinary cap', () => {
+    const s = setup();
+    const cap = TASK_MEMORY_LIMITS.liveRecords.question;
+    for (let index = 0; index < cap; index += 1)
+      expect(
+        s.record({ kind: 'question', key: `q-${index}`, text: 'Open?' }).kind,
+      ).toBe('recorded');
+    // Full: the run's own question is still written.
+    expect(ask(s.memory).kind).toBe('recorded');
+    expect(s.memory.listOpenQuestions(TASK)).toHaveLength(cap + 1);
+    expect(s.memory.countOpenQuestions([TASK]).get(TASK.taskId)).toBe(cap + 1);
+    // It took no ordinary slot: retiring one ordinary frees exactly one.
+    const extra = {
+      kind: 'question',
+      key: 'extra',
+      text: 'One more?',
+    } as const;
+    expect(s.record(extra)).toMatchObject({
+      kind: 'refused',
+      refusal: { kind: 'live-cap', limit: cap },
+    });
+    s.record({
+      kind: 'question',
+      key: 'q-0',
+      action: 'retire',
+      reason: 'Done.',
+    });
+    expect(s.record(extra).kind).toBe('recorded');
+    // One slot per run: its next question waits for this one to close.
+    expect(
+      s.memory.writeAutomationQuestion({
+        ...base,
+        author: SESSION,
+        key: 'automation-step-2-cccccccccccc',
+        mark: { ...MARK, waitId: 'c'.repeat(32) },
+        write: { text: 'And then?' },
+      }),
+    ).toMatchObject({
+      kind: 'refused',
+      refusal: { kind: 'live-cap', limit: 1 },
+    });
+  });
+});
+
 describe('the database holds the shape on its own', () => {
   test('rows are append-only and an invalid shape is refused by the CHECKs', () => {
     const s = setup();

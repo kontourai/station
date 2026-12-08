@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import {
+  answerAutomationStep,
   listAutomationDeliveries,
   listAutomationEpisodes,
   listAutomationRules,
@@ -56,5 +57,27 @@ export function useRetryAutomationEpisode() {
       retryAutomationEpisode(await _getApiBase(), episode),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY }),
+  });
+}
+
+/**
+ * `answer-step` (#5869): a person's choice at a stepped run's question.
+ * Refreshes the Automation lists and every Task read when it settles, so
+ * the Task shows the run moving on.
+ */
+export function useAnswerAutomationStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (answer: {
+      runId: string;
+      waitId: string;
+      choiceId: string;
+    }) => answerAutomationStep(await _getApiBase(), answer),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['task-graph'] }),
+      ]),
   });
 }

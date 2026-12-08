@@ -647,7 +647,13 @@ describe('orchestration-session-state', () => {
       },
     });
 
-    expect(assertAdapterReady).toHaveBeenCalledWith(adapter, 'opencode');
+    // #5869: the Session being restarted is passed too, for an adapter that
+    // reads it (a stepped run's saved provider).
+    expect(assertAdapterReady).toHaveBeenCalledWith(
+      adapter,
+      'opencode',
+      'thread-opencode',
+    );
   });
 
   test('recovery applies the shared launch gate before ACP readiness or adapter start', async () => {
