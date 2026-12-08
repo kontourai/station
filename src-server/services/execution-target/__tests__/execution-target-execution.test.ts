@@ -2392,6 +2392,59 @@ describe('executeForegroundMessage', () => {
     }
   });
 
+  // #5957: a conversation that can be opened again keeps its worktree when its
+  // Session exits; a hidden one-shot start (a webhook delivery) does not, or
+  // every delivery would leave a worktree nobody can see.
+  test.each([
+    [
+      'a conversation that can be continued',
+      false,
+      { cleanupOnCompletion: false },
+    ],
+    ['an ephemeral start', true, undefined],
+  ] as const)(
+    '%s provisions its worktree with the matching exit policy',
+    async (_name, ephemeral, policy) => {
+      const repoPath = createRepo();
+      const deps = dependencies();
+      deps.getProject = vi.fn(async () => ({
+        workingDirectory: repoPath,
+        defaultWorkspaceIsolation: 'worktree' as const,
+      }));
+      deps.provisionWorktree = vi.fn(async () => ({
+        mode: 'worktree' as const,
+        repoPath,
+        path: '/repo-worktrees/conversation-exit-policy',
+        branch: 'station/session/conversation-exit-policy',
+        baseRef: 'HEAD',
+        cleanupPolicy: 'preserve' as const,
+        preserveOnFailure: true,
+        createdAt: '2026-08-10T00:00:00.000Z',
+      }));
+      try {
+        await executeForegroundMessage(
+          {
+            userId: 'test-user',
+            target: {
+              environment: { kind: 'current' },
+              agent: agentId('station'),
+              workspace: { kind: 'project', projectSlug: 'station' },
+            },
+            message: 'Start isolated work',
+            ...(ephemeral ? { ephemeral: true } : {}),
+          },
+          deps,
+        );
+        const isolation = vi.mocked(deps.provisionWorktree).mock.calls[0]?.[0]
+          .isolation;
+        expect(isolation?.mode).toBe('worktree');
+        expect(isolation?.policy).toEqual(policy);
+      } finally {
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    },
+  );
+
   test('rejects a mismatched worktree continuation and keeps its persisted isolation after a project toggle', async () => {
     const repoPath = createRepo();
     const service = new WorktreeProvisioningService();

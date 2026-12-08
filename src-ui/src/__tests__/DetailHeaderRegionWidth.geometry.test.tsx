@@ -52,6 +52,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../tests/helpers/touch-target';
 import { DetailHeader } from '../components/DetailHeader';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -427,7 +428,9 @@ describe.skipIf(!chromiumAvailable)(
       expect(tablet.actionsWrapBelow).toBe(false);
       expect(tablet.identityWidth).toBe(desktop.identityWidth);
       expect(tablet.actionHeights).toHaveLength(2);
-      expect(Math.min(...tablet.actionHeights)).toBeGreaterThanOrEqual(44);
+      expect(Math.min(...tablet.actionHeights)).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
 
       const narrow = await measure(500, 1000);
       expect(narrow.actionsWrapBelow).toBe(true);

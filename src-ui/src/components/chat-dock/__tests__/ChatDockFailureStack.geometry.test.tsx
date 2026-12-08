@@ -32,6 +32,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { minimumMeasuredSize } from '../../../../../tests/helpers/touch-target';
 import { QueuedMessages } from '../../chat/QueuedMessages';
 import { SessionFailureAlert } from '../../session-failure/SessionFailureAlert';
 import { ErrorState } from '../../state';
@@ -183,7 +184,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               ),
             ).toBe(true);
             expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(
-              24,
+              minimumMeasuredSize(24),
             );
           } finally {
             await page.close();

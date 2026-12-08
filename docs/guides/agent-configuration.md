@@ -196,6 +196,21 @@ that plugin does not replace it and another plugin does not inherit it. An
 explicit empty list records removal of a grant. Other approval and policy checks
 still apply.
 
+The engine and model of a plugin-owned Agent are the person's choice in the
+same way. A save that changes the Agent's engine selection
+(`execution.agentConnectionId`, `modelConnectionId`, `modelId`,
+`runtimeOptions`, `modelOptions` and `credentialProfileRef`) or its `model`
+records it in `<STATION_HOME>/plugin-agent-overrides.json`, scoped to the
+owning plugin, and leaves the plugin's own `agent.json` unchanged. The engine
+selection is kept as one choice: a field it leaves out is cleared, and
+`execution: null` moves the Agent onto Station's engine. A save that resends
+the values shown records nothing, so a plugin update can still change an Agent
+the person never configured. Every other field — name, description, prompt,
+tools, skills — belongs to the plugin author: the editor allows changing it
+after **Unlock**, and the next update of the plugin replaces it, as the lock
+banner says. To keep such changes, duplicate the Agent as your own. See
+[the overrides](../../src-server/domain/plugin-agent-operator-overrides.ts).
+
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;
 legacy flattened Always grants cannot override these source Ask defaults.

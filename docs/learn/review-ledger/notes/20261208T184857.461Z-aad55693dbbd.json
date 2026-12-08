@@ -1,0 +1,9 @@
+{
+  "revision": "fac67f2524085a71bae3156779804fa1f5cb4e60",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Added 'Calling your plugin's own MCP server'. Checked toolId() in agent-plugin-loader.ts (agent-plugin- + first 24 hex of sha256(plugin\\0server)), and that requireToolServerResult/projectToolServerResult in tool-server-oauth.ts replace isError text with 'MCP tool call failed' on both the agent tool route (routes/agents/invoke-agent.ts) and the agent tool path (runtime/mcp/mcp-manager.ts). Verified end to end with kontourai/drops on an isolated Station: derived server id loaded, isError text reached the caller only as the generic message. The rest of the guide was not re-reviewed.","inputs":["docs/guides/plugins.md","src-server/services/plugins/agent-plugin-loader.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Added one 'What To Copy Next' entry linking kontourai/drops (public, CI green) and the new plugins.md section anchor; link and anchor checked by docs:links:check. The rest of the guide was not re-reviewed.","inputs":["docs/guides/build-your-first-plugin.md"]}
+  ]
+}

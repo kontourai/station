@@ -384,4 +384,24 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
     expect(saveButtons).toHaveLength(1);
     expect(saveButtons[0].textContent).toContain('Create agent');
   });
+
+  // #5996: a plugin update keeps the person's engine, model and approval
+  // choices and replaces the rest, and the lock banner says which.
+  test('a locked plugin Agent says which edits survive a plugin update', () => {
+    render(
+      <AgentsViewEditorPane
+        {...(baseProps({
+          isPlugin: true,
+          locked: true,
+          isLocked: true,
+        }) as any)}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /Updates keep your engine, model and approvals, and replace other edits\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeTruthy();
+  });
 });
