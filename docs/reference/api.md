@@ -3067,7 +3067,10 @@ GET /agents/:slug/conversations?limit=100
 runtime history and may supply `nextCursor`. The default personal read merges
 file-memory and runtime rows by ID, sorts by recency, and supplies one bounded
 page. To page personal runtime history, pass `source=runtime` on the first
-request and every continuation. This source omits file-only conversations.
+request and every continuation. Use `source=store` to page personal file-backed
+history, including conversations absent from the runtime index. Hosted reads
+refuse this source. A conversation may occur in both sources. Deduplicate by ID
+when combining them.
 Follow `nextCursor` with the same Agent and source. `hasMore` without a cursor
 means the listing is incomplete.
 
