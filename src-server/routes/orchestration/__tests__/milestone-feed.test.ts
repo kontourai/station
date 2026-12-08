@@ -829,7 +829,16 @@ describe('followMilestones, against a Station that answers by script', () => {
 
   test('every read has a deadline of 30 seconds unless told otherwise, and a bad one is a RangeError', async () => {
     expect(MILESTONE_READ_DEADLINE_MS).toBe(30_000);
-    for (const readTimeoutMs of [0, 999, 300_001, 1.5, Number.NaN])
+    // Nothing the caller sets lengthens the deadline: 30 s is also the most.
+    for (const readTimeoutMs of [
+      0,
+      999,
+      30_001,
+      300_000,
+      300_001,
+      1.5,
+      Number.NaN,
+    ])
       expect(() =>
         followMilestones(
           'http://127.0.0.1:1',
@@ -1088,6 +1097,53 @@ describe('followMilestones, against a Station that answers by script', () => {
       expect(retries[0]).toBeInstanceOf(TypeError);
       expect(received[1]! - received[0]!).toBeGreaterThanOrEqual(950);
       await following.return(undefined);
+    });
+
+    test('a redirect the caller refuses is not a transport failure: the follower ends on the first one and does not ask again', async () => {
+      const received: number[] = [];
+      const server = createServer((_request, response) => {
+        received.push(Date.now());
+        response.writeHead(302, { location: 'https://station.invalid/feed' });
+        response.end();
+      });
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      closers.push(
+        () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
+      );
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const retries: unknown[] = [];
+      const controller = new AbortController();
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        {
+          intervalMs: 1000,
+          redirect: 'error',
+          signal: controller.signal,
+          onRetry: (error) => {
+            retries.push(error);
+            controller.abort();
+          },
+        },
+      );
+      try {
+        const ended = await following.next().catch((error: unknown) => error);
+        expect(ended).toBeInstanceOf(TypeError);
+        expect(retries).toEqual([]);
+        expect(received).toHaveLength(1);
+        expect(await following.next()).toEqual({
+          done: true,
+          value: undefined,
+        });
+      } finally {
+        controller.abort();
+      }
     });
 
     test('a page that says more and returns the cursor it was asked from ends the follower with a plain line, without a second read at once', async () => {

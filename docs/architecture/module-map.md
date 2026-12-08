@@ -2168,8 +2168,10 @@ rows visited: 6 for the cursor and the Project's own record (the record's
 identity and head, the head again inside the window's read transaction), 2,000
 index entries for the window and 2,000 rows for its candidates, an owner lookup
 and up to two Project lookups for each distinct Session with a candidate in the
-window (3 x 2,000 at the extreme of 2,000 Sessions), and for each row the page
-returns, at most `limit` (100) of them, one read of the event and a lookback of
+window (3 x 2,000 at the extreme of 2,000 Sessions), and for each terminal
+event that could be a row, at most `limit` (100) of them in one request whether
+or not the lookback gives a row (the page ends before the next one, with
+`more`), one read of the event and a lookback of
 at most 200 index rows (100 x 201): at most
 6 + 2,000 + 2,000 + 6,000 + 20,100 = 30,106 rows, and a few hundred in
 practice. No lineage is read, whatever the Session's history.

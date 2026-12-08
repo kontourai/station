@@ -1483,7 +1483,8 @@ station milestones --project=<slug> --follow [--interval=<seconds>] [--after=<cu
 It is a read you repeat. Station answers each read at once and holds nothing
 open. A line is a kind (`turn.finished`, `turn.stopped`, `turn.failed` or
 `person.needed`), the Session and the time. A Stop is one line, whenever you
-read. Lines carry ids and times only: no text, title, name or conversation.
+read (a turn that ends again after more than 200 of its own events shows
+twice). Lines carry ids and times only: no text, title, name or conversation.
 `station sessions digest` says what happened. Pull request feedback is not in
 it.
 

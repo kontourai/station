@@ -659,6 +659,33 @@ describe('the earlier-end lookup is bounded', () => {
     expect(w.lookups).toHaveLength(3);
   });
 
+  test('a look that gives no row still counts: a late second end spends the page’s one look, and the next page reaches the row behind it', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    w.session('s2', OPERATOR, 'p1');
+    w.begin('s1', 1);
+    w.end('s1', 1, 'aborted');
+    const start = w.head();
+    // The engine's late cancelled completion of the stopped turn, then
+    // another turn's first end.
+    w.end('s1', 1, 'cancelled', 'late');
+    w.turn('s2', 1, 'completed');
+    w.lookups.length = 0;
+    const first = w.read(start, 1)!;
+    expect(w.lookups).toHaveLength(1);
+    expect(first.milestones).toEqual([]);
+    expect(first.more).toBe(true);
+    expect(first.cursor).not.toBe(start);
+    w.lookups.length = 0;
+    const second = w.read(first.cursor, 1)!;
+    expect(w.lookups).toHaveLength(1);
+    expect(second.milestones.map((m) => m.sessionId)).toEqual(['s2']);
+    expect(w.read(second.cursor, 1)).toMatchObject({
+      milestones: [],
+      more: false,
+    });
+  });
+
   test('a Session attached from outside Station names a slug and no Project id, so it is not in the feed: no row, and the cursor moves past it', () => {
     const w = world();
     // The attachment record's Project is a slug: the reader's Project lookup

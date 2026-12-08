@@ -190,18 +190,36 @@ export function readMilestonePage(
   const milestones: Milestone[] = [];
   let position = scan.last;
   let cutByLimit = false;
+  // A page looks back at most `limit` times, whether or not a look gives a
+  // row: a late second end of a turn costs a look and gives none.
+  let lookups = 0;
+  let processed = after;
   for (const event of scan.events) {
-    if (!isOperators(event.threadId)) continue;
-    if (projectOf(event.threadId) !== query.projectId) continue;
-    const kind = kindOf(reads, event);
-    if (!kind) continue;
-    milestones.push({ kind, sessionId: event.threadId, at: event.at });
-    if (milestones.length === query.limit) {
-      // Stopped here: what was examined after this row is read again.
-      position = event.globalSequence;
-      cutByLimit = true;
-      break;
+    if (
+      isOperators(event.threadId) &&
+      projectOf(event.threadId) === query.projectId
+    ) {
+      const looksBack = needsLookback(event);
+      if (looksBack && lookups === query.limit) {
+        // The looks are spent. Stop before this event: the next read starts
+        // at it. At least one event was processed, so the cursor moved.
+        position = processed;
+        cutByLimit = true;
+        break;
+      }
+      if (looksBack) lookups += 1;
+      const kind = kindOf(reads, event);
+      if (kind) {
+        milestones.push({ kind, sessionId: event.threadId, at: event.at });
+        if (milestones.length === query.limit) {
+          // Stopped here: what was examined after this row is read again.
+          position = event.globalSequence;
+          cutByLimit = true;
+          break;
+        }
+      }
     }
+    processed = event.globalSequence;
   }
   // A window that is not full reached the end of the record: everything past
   // `last` up to the head is a position that holds no event.
@@ -213,6 +231,10 @@ export function readMilestonePage(
     more: position < scan.head,
   };
 }
+
+/** Whether deciding this event's row takes a look at its turn's earlier events. */
+const needsLookback = (event: { turnId?: string; method: string }): boolean =>
+  event.method !== 'request.opened' && Boolean(event.turnId);
 
 function kindOf(
   reads: MilestoneFeedReads,

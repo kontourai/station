@@ -189,23 +189,28 @@ const TRANSPORT_CODES = new Set([
  * (Node: `fetch failed`, its `cause` naming `ECONNREFUSED`, `ECONNRESET` or
  * another socket error, and `terminated` when the connection drops while the
  * body is read; a browser: `Failed to fetch`, `Load failed`, `NetworkError…`).
- * A `TypeError` that names neither is a programming error and is not one.
+ * A `TypeError` with a cause that names no connection error (a redirect the
+ * caller's `redirect: 'error'` refused, a certificate) is not one, and neither
+ * is a `TypeError` that names none of these.
  */
 function isTransportFailure(error: unknown): boolean {
   if (!(error instanceof TypeError)) return false;
-  if (
-    /fetch failed|failed to fetch|load failed|network|terminated/iu.test(
-      error.message,
-    )
-  )
-    return true;
+  // Where the platform says why (Node), the reason decides: `fetch failed` is
+  // also what a refused redirect, a bad certificate or a malformed response is
+  // called, and asking again changes none of them.
   let cause: unknown = (error as { cause?: unknown }).cause;
-  for (let depth = 0; depth < 4 && cause; depth += 1) {
-    const code = (cause as { code?: unknown }).code;
-    if (typeof code === 'string' && TRANSPORT_CODES.has(code)) return true;
-    cause = (cause as { cause?: unknown }).cause;
+  if (cause) {
+    for (let depth = 0; depth < 4 && cause; depth += 1) {
+      const code = (cause as { code?: unknown }).code;
+      if (typeof code === 'string' && TRANSPORT_CODES.has(code)) return true;
+      cause = (cause as { cause?: unknown }).cause;
+    }
+    return false;
   }
-  return false;
+  // Where it does not (a browser), the message is all there is.
+  return /fetch failed|failed to fetch|load failed|network|terminated/iu.test(
+    error.message,
+  );
 }
 
 /**
@@ -216,7 +221,8 @@ function isTransportFailure(error: unknown): boolean {
  * | Error | Follower |
  * | --- | --- |
  * | the caller's signal aborted, at any point | returns |
- * | a transport failure (`TypeError`: `fetch failed`, a socket code, `terminated`) | pauses, asks again |
+ * | a transport failure (`TypeError` whose cause names a socket code; with no cause, `fetch failed`, `terminated` or a browser's wording) | pauses, asks again |
+ * | a `TypeError` whose cause names no socket code (a refused redirect, a certificate) | ends |
  * | `StationHttpError` `408`, `429`, or `5xx`, with no authority code | pauses, asks again |
  * | `StationHttpError` with an authority code, whatever its status (`503 authentication_unavailable` too) | ends |
  * | every other `StationHttpError` status (`4xx`, and a `2xx` that is not a page) | ends |
@@ -276,8 +282,8 @@ export interface MilestoneFollowOptions
   onRetry?(error: unknown): void;
   /**
    * How long one read may take before the follower ends with
-   * `StationRequestTimeoutError`: an integer from 1000 to 300,000, 30,000 by
-   * default.
+   * `StationRequestTimeoutError`: an integer from 1000 to 30,000, which is
+   * also the default. It can shorten the deadline and cannot lengthen it.
    */
   readTimeoutMs?: number;
 }
@@ -311,10 +317,10 @@ export function followMilestones(
     readTimeoutMs !== undefined &&
     (!Number.isInteger(readTimeoutMs) ||
       readTimeoutMs < 1_000 ||
-      readTimeoutMs > 300_000)
+      readTimeoutMs > MILESTONE_READ_DEADLINE_MS)
   )
     throw new RangeError(
-      'followMilestones needs readTimeoutMs to be a whole number from 1000 to 300000.',
+      `followMilestones needs readTimeoutMs to be a whole number from 1000 to ${MILESTONE_READ_DEADLINE_MS}.`,
     );
   if (
     !Number.isInteger(intervalMs) ||

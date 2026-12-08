@@ -7559,10 +7559,13 @@ One request examines at most 2,000 events after its cursor, through the index
 on the record's own position (`idx_events_global_sequence`, a range seek), so
 no request scans the whole record. Besides that window it reads, for each
 Session of the operator in the window, the Session's owner and Project, and for
-each row the page returns (at most `limit`) one read of the event and a look
+each terminal event that could be a row (at most `limit` of them in one
+request, whether or not the look gives a row) one read of the event and a look
 at the at most 200 events of the same Session and turn that immediately
 precede it, newest first, stopping at the first terminal one, to see whether
-the turn already ended. A terminal event of a Session that is not the
+the turn already ended. When those looks are spent the page ends before the
+next such event, with `more`, and the next request starts there. A terminal
+event of a Session that is not the
 operator's or not in the Project is never looked up. In rows visited a request
 is at most 30,106, and a few hundred in practice. **Limits:** a turn that
 records a second terminal event more than 200 of its own events after its

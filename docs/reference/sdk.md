@@ -2493,19 +2493,24 @@ each read at once and holds nothing between them.
   `StationRequestTimeoutError` (or sooner when `options.signal` aborts, with
   its reason) unless `options.timeoutMs` says otherwise; `progressTimeoutMs`
   and every other option are ignored where they would lengthen it.
-- `followMilestones(apiBase, { projectSlug, after?, limit? }, { intervalMs, signal?, onRetry? })`
+- `followMilestones(apiBase, { projectSlug, after?, limit? }, { intervalMs, signal?, onRetry?, readTimeoutMs? })`
   is an async iterator over `listMilestones`. When a page comes back without
   `more` it waits `intervalMs` and asks again from the cursor it was given;
   after a page with `more` it asks again at once. `intervalMs` must be an
   integer from 1000 to 3,600,000, or the call throws a `RangeError`. Every read
-  has a 30 s deadline for the whole read, also with a `signal`. It yields each
-  page that carries milestones, and returns when `signal` aborts. Its options
-  are read once, when it is called.
+  has a 30 s deadline for the whole read, also with a `signal`;
+  `readTimeoutMs` (an integer from 1000 to 30,000) can shorten it and cannot
+  lengthen it. It yields each page that carries milestones, and returns when
+  `signal` aborts. Its options are read once, when it is called.
 
   It waits `intervalMs` and asks again, telling `onRetry`, only on: a failure
   to reach Station or a connection reset (the platform's `TypeError` from
-  `fetch`: `fetch failed`, `terminated` or a browser's `Failed to fetch`), and
-  `408`, `429` and `5xx` that are not an authority answer. **Everything else
+  `fetch`, when its cause names a socket error or, where the platform gives no
+  cause, when it reads `fetch failed`, `terminated` or a browser's
+  `Failed to fetch`), and
+  `408`, `429` and `5xx` that are not an authority answer. A `TypeError` whose
+  cause is something else (a redirect refused by `redirect: 'error'`, a
+  certificate) ends it. **Everything else
   ends it** with the error thrown: any other status; a `5xx` that says who may
   read (a `503` `authentication_unavailable` ends it, other `5xx` pause and ask
   again); any answer that says who may read (`401`, `403`); a read that
