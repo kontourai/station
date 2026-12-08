@@ -90,7 +90,7 @@
 .chat-model-popover__footer {
   justify-content: space-between;
   padding-block: var(--k-space-2);
-  border-block-start: 1px solid var(--border-primary);
+  border-block-start: 1px solid var(--k-line);
 }
 
 .chat-model-popover__agents {

@@ -4,7 +4,7 @@
   flex: 0 0 min(340px, calc(100% - 480px));
   min-inline-size: 0;
   min-block-size: 0;
-  border-inline-start: 1px solid var(--border-primary);
+  border-inline-start: 1px solid var(--k-line);
   background: var(--k-bg);
 }
 
