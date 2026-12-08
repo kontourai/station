@@ -107,25 +107,37 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* One control treatment for the form's inputs, selects and the Agent
+   trigger: the same height, border and fill, in the body face. Only a cron
+   field is code, and the cron editor styles its own. */
 .schedule__field input,
 .schedule__field textarea,
-.schedule__field select {
-  padding: 0.625rem 0.75rem;
+.schedule__field select,
+.schedule__field .agent-picker__trigger {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
   font-size: var(--st-prose);
-  font-family: var(--font-mono);
+  font-family: inherit;
   background: var(--bg-secondary);
   color: var(--text-primary);
   border: 1px solid var(--border-primary);
   border-radius: 0.5rem;
   outline: none;
-  resize: vertical;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 }
+.schedule__field textarea {
+  resize: vertical;
+}
+.schedule__field input[type="checkbox"] {
+  min-height: 0;
+}
 .schedule__field input:focus,
 .schedule__field textarea:focus,
-.schedule__field select:focus {
+.schedule__field select:focus,
+.schedule__field .agent-picker__trigger:focus-visible {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--accent-primary) 12%, transparent);
@@ -137,15 +149,10 @@
 }
 
 /* ── Friendly schedule modes ── */
-.schedule-mode-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
 .schedule-mode-editor__tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0.25rem;
   padding: 0.25rem;
   border: 1px solid var(--border-primary);
@@ -187,7 +194,6 @@
   outline-offset: 2px;
 }
 
-.schedule-mode-editor__row,
 .schedule-mode-editor__time-row {
   display: flex;
   align-items: center;
@@ -195,14 +201,9 @@
   flex-wrap: wrap;
 }
 
-.schedule-mode-editor__sentence,
 .schedule-mode-editor__time-row > span:first-child {
   color: var(--text-secondary);
   font-size: var(--st-prose);
-}
-
-.schedule-mode-editor__number {
-  width: 5.5rem;
 }
 
 .schedule-mode-editor__weekly {
@@ -212,9 +213,9 @@
 }
 
 .schedule-mode-editor__days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.375rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -222,8 +223,10 @@
 }
 
 .schedule-mode-editor__day {
-  min-width: 0;
-  min-height: 42px;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  flex: none;
+  padding: 0;
   border: 1px solid var(--border-primary);
   border-radius: 50%;
   background: var(--bg-secondary);
@@ -253,14 +256,16 @@
   );
 }
 
-.schedule-mode-editor__local-label,
-.schedule-mode-editor__note {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
+.schedule-mode-editor__time-row input[type="time"] {
+  inline-size: auto;
 }
 
-.schedule-mode-editor__note {
-  line-height: 1.45;
+/* Why Create is disabled, at the start of the footer's action row. */
+.schedule__footer-hint {
+  margin-inline-end: auto;
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
 }
 
 /* ── Divider between form sections ── */
@@ -438,8 +443,8 @@
   background: color-mix(in srgb, var(--k-text) 5%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
-  font-family: var(--font-mono);
   font-size: var(--st-label);
+  font-variant-numeric: tabular-nums;
   border: 1px solid var(--border-primary);
 }
 
@@ -462,9 +467,12 @@
     font-size: var(--st-title);
   }
 
-  .schedule-mode-editor__tab,
-  .schedule-mode-editor__day {
+  .schedule-mode-editor__tab {
     min-height: 44px;
+  }
+  .schedule-mode-editor__day {
+    inline-size: 44px;
+    block-size: 44px;
   }
 
   /* Agent picker is a primary form control — meet the 44px tap target */
@@ -497,12 +505,13 @@
    stacking context and could never lift the panel above its dialog. */
 .agent-picker__dropdown {
   --composer-popover-width: 440px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: 0.375rem;
-  max-height: 280px;
-  overflow: auto;
-  box-shadow: var(--shadow-menu);
+}
+/* The trigger, the list and a click outside already say where this is and
+   how to leave on desktop; the phone sheet keeps its title and close. */
+.composer-popover-overlay:not([data-sheet])
+  > .agent-picker__dropdown
+  > .responsive-dialog-header {
+  display: none;
 }
 
 .agent-picker__filter-wrap {
