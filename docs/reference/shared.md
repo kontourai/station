@@ -54,8 +54,8 @@ Pass a fixed date for repeatable captures or omit it to use the viewer’s clock
 The seed joins fictional Projects, Tasks and Sessions by ID and includes
 transcripts, gate and review receipts, pending approvals, plan progress and
 activity. Keep `isSample` and `sampleLabel` when adapting records for display.
-The unpaired tour uses the seed’s `firstRun` selection. Gallery, learn atlas
-captures and the static demo can import the same seed through this subpath.
+The unpaired tour and the Gallery’s sample automation use the seed’s `firstRun`
+selection. Learn atlas and static demo adapters can import the same subpath.
 
 ## Recorded MCP app results
 

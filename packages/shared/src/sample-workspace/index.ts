@@ -35,7 +35,14 @@ type SampleSession = ProviderSession & {
   transcript: SampleMessage[];
 };
 
-/** Fictional read data for the first-run tour, Gallery, learn atlas and static demo. */
+const sampleSessionStatuses = {
+  completed: 'closed',
+  needs_input: 'ready',
+  blocked: 'ready',
+  running: 'running',
+} satisfies Partial<Record<SessionLifecycleState, ProviderSession['status']>>;
+
+/** Fictional read data. Render the sample label on records and gate receipts. */
 export function createSampleWorkspaceSeed(now = new Date()) {
   const anchor = now.getTime();
   const day = MS_PER_DAY / MS_PER_MINUTE;
@@ -48,36 +55,15 @@ export function createSampleWorkspaceSeed(now = new Date()) {
   const writer = sample({ slug: 'sample-aster-finch', name: 'Aster Finch' });
   const checker = sample({ slug: 'sample-pip-thimble', name: 'Pip Thimble' });
 
-  function project(slug: string, name: string, description: string) {
-    return sample({
-      id: slug,
-      slug,
-      name,
-      description,
-      createdAt: ago(14 * day),
-      updatedAt: ago(0),
-    } satisfies ProjectConfig);
-  }
-
-  const research = project(
-    'sample-weekly-research',
-    'Getting started',
-    'Research notes from the fictional Mossglass Museum.',
-  );
-  const index = project(
-    'sample-mosslight-index',
-    'Mosslight Index',
-    'An index of the museum’s seed collection.',
-  );
-  const observatory = project(
-    'sample-thimblefen',
-    'Thimblefen Observatory',
-    'A field guide to the valley’s lantern trails.',
-  );
+  const projectIds = {
+    research: 'sample-weekly-research',
+    index: 'sample-mosslight-index',
+    observatory: 'sample-thimblefen',
+  };
 
   const digest = sample({
     id: 'sample-digest',
-    projectId: research.id,
+    projectId: projectIds.research,
     title: 'Prepare my weekly research digest',
     description: 'Summarize the latest visitor notes and ask before sharing.',
     status: 'in_progress',
@@ -89,7 +75,7 @@ export function createSampleWorkspaceSeed(now = new Date()) {
   } satisfies TaskRecord);
   const catalog = sample({
     id: 'sample-catalog',
-    projectId: index.id,
+    projectId: projectIds.index,
     title: 'Index the seed collection',
     description:
       'Make archived seed packets searchable by their original shelf label.',
@@ -102,7 +88,7 @@ export function createSampleWorkspaceSeed(now = new Date()) {
   } satisfies TaskRecord);
   const map = sample({
     id: 'sample-trail-map',
-    projectId: observatory.id,
+    projectId: projectIds.observatory,
     title: 'Map the lantern trail',
     description:
       'Trace the lantern trail and check the north crossing with a second agent.',
@@ -119,7 +105,7 @@ export function createSampleWorkspaceSeed(now = new Date()) {
     threadId: string,
     title: string,
     agent: SampleSession['agent'],
-    lifecycleState: SessionLifecycleState,
+    lifecycleState: keyof typeof sampleSessionStatuses,
     start: number,
     end: number,
     prompt: string,
@@ -134,7 +120,7 @@ export function createSampleWorkspaceSeed(now = new Date()) {
       projectId: task.projectId,
       taskId: task.id,
       provider: 'station-agent',
-      status: lifecycleState === 'completed' ? 'closed' : 'running',
+      status: sampleSessionStatuses[lifecycleState],
       lifecycleState,
       createdAt,
       updatedAt,
@@ -260,6 +246,45 @@ export function createSampleWorkspaceSeed(now = new Date()) {
     ],
   );
 
+  const tasks = [digest, catalog, map];
+  const sessions = [notes, draft, catalogCheck, mapDraft, crossing];
+  const work = [...tasks, ...sessions];
+
+  function project(slug: string, name: string, description: string) {
+    const createdAt = ago(14 * day);
+    const updatedAt = work.reduce(
+      (latest, record) =>
+        record.projectId === slug && record.updatedAt > latest
+          ? record.updatedAt
+          : latest,
+      createdAt,
+    );
+    return sample({
+      id: slug,
+      slug,
+      name,
+      description,
+      createdAt,
+      updatedAt,
+    } satisfies ProjectConfig);
+  }
+
+  const research = project(
+    projectIds.research,
+    'Getting started',
+    'Research notes from the fictional Mossglass Museum.',
+  );
+  const index = project(
+    projectIds.index,
+    'Mosslight Index',
+    'An index of the museum’s seed collection.',
+  );
+  const observatory = project(
+    projectIds.observatory,
+    'Thimblefen Observatory',
+    'A field guide to the valley’s lantern trails.',
+  );
+
   function event(session: SampleSession, eventId: string, minutesAgo: number) {
     return {
       eventId,
@@ -287,7 +312,7 @@ export function createSampleWorkspaceSeed(now = new Date()) {
   });
   const schedule = sample({
     id: 'sample-digest-schedule',
-    projectId: research.id,
+    projectId: projectIds.research,
     taskId: digest.id,
     title: 'Weekly digest',
     description: 'Prepare a digest from the latest research notes.',
@@ -325,10 +350,10 @@ export function createSampleWorkspaceSeed(now = new Date()) {
     mode: 'initial',
     target: {
       kind: 'git-range',
-      projectSlug: index.slug,
+      projectSlug: projectIds.index,
       repositoryId: 'sample-mosslight-catalog',
       baseRevision: 'sample-index-base',
-      headRevision: 'sample-shelf-labels',
+      headRevision: 'sample-index-search',
       baseSha: '1'.repeat(40),
       headSha: '2'.repeat(40),
       diffSha256: '3'.repeat(64),
@@ -408,8 +433,8 @@ export function createSampleWorkspaceSeed(now = new Date()) {
 
   return sample({
     projects: [research, index, observatory],
-    tasks: [digest, catalog, map],
-    sessions: [notes, draft, catalogCheck, mapDraft, crossing],
+    tasks,
+    sessions,
     gateReceipts: [passed, blocked],
     reviewReceipts: [review],
     delegations: [delegation],

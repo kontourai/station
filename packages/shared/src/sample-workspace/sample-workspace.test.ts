@@ -1,5 +1,5 @@
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { createSampleWorkspaceSeed } from './index.js';
 
 const june = new Date('2026-06-15T12:00:00Z');
@@ -37,7 +37,6 @@ describe('sample workspace seed', () => {
       [first, june],
       [second, january],
     ] as const) {
-      expect(seed.projects[0].updatedAt).toBe(now.toISOString());
       expect(Date.parse(seed.projects[0].createdAt)).toBe(
         now.getTime() - 14 * MS_PER_DAY,
       );
@@ -47,32 +46,36 @@ describe('sample workspace seed', () => {
     }
   });
 
+  test.each([june, january])(
+    'uses the viewer clock when no date is supplied (%s)',
+    (now) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(now);
+        expect(createSampleWorkspaceSeed()).toEqual(
+          createSampleWorkspaceSeed(now),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   test('every entity and receipt carries a visible sample marker', () => {
     const seed = createSampleWorkspaceSeed(june);
-    const marker = { isSample: true, sampleLabel: 'Sample' };
-    expect(seed).toMatchObject(marker);
-    for (const [collection, values] of Object.entries(seed)) {
-      if (!Array.isArray(values)) continue;
-      expect(values.length, collection).toBeGreaterThan(0);
-      for (const value of values)
-        expect(value, collection).toMatchObject(marker);
-    }
-    for (const session of seed.sessions) {
-      expect(session.agent).toMatchObject(marker);
-      for (const message of session.transcript) {
-        expect(message).toMatchObject(marker);
-        for (const part of message.parts) expect(part).toMatchObject(marker);
-      }
-    }
-    for (const receipt of seed.reviewReceipts) {
-      for (const execution of receipt.executions)
-        expect(execution).toMatchObject(marker);
-    }
-    for (const plan of seed.plans) {
-      for (const entry of plan.entries) expect(entry).toMatchObject(marker);
-    }
-    for (const surface of Object.values(seed.firstRun.surfaces)) {
-      expect(surface).toMatchObject(marker);
+    const messages = seed.sessions.flatMap((session) => session.transcript);
+    const entities = [
+      seed,
+      ...Object.values(seed).filter(Array.isArray).flat(),
+      ...seed.sessions.map((session) => session.agent),
+      ...messages,
+      ...messages.flatMap((message) => message.parts),
+      ...seed.reviewReceipts.flatMap((receipt) => receipt.executions),
+      ...seed.plans.flatMap((plan) => plan.entries),
+      ...Object.values(seed.firstRun.surfaces),
+    ];
+    for (const entity of entities) {
+      expect(entity).toMatchObject({ isSample: true, sampleLabel: 'Sample' });
     }
   });
 
@@ -82,6 +85,12 @@ describe('sample workspace seed', () => {
     expect(new Set(seed.projects.map((project) => project.id))).toEqual(
       new Set(seed.tasks.map((task) => task.projectId)),
     );
+    for (const project of seed.projects) {
+      const activityDates = [...seed.tasks, ...seed.sessions]
+        .filter((record) => record.projectId === project.id)
+        .map((record) => Date.parse(record.updatedAt));
+      expect(Date.parse(project.updatedAt)).toBe(Math.max(...activityDates));
+    }
     const digest = seed.tasks.find(
       (task) => task.id === seed.firstRun.session.taskId,
     );
@@ -127,6 +136,10 @@ describe('sample workspace seed', () => {
     );
     const task = seed.tasks.find((item) => item.id === session?.taskId);
     expect(task?.status).toBe('blocked');
+    expect(session).toMatchObject({
+      lifecycleState: 'blocked',
+      status: 'ready',
+    });
 
     const [review] = seed.reviewReceipts;
     expect(
@@ -154,7 +167,10 @@ describe('sample workspace seed', () => {
       requestType: 'approval',
       outcome: 'pending',
     });
-    expect(seed.firstRun.session.lifecycleState).toBe('needs_input');
+    expect(seed.firstRun.session).toMatchObject({
+      lifecycleState: 'needs_input',
+      status: 'ready',
+    });
 
     const [plan] = seed.plans;
     const [delegation] = seed.delegations;
@@ -167,6 +183,7 @@ describe('sample workspace seed', () => {
     expect(parent).toMatchObject({
       threadId: plan.threadId,
       lifecycleState: 'running',
+      status: 'running',
     });
     expect(child).toMatchObject({
       taskId: parent?.taskId,
