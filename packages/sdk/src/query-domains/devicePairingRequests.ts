@@ -1,4 +1,7 @@
-import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
+import {
+  MATCH_NUMBER_PATTERN,
+  type PairedDevice,
+} from '@kontourai/station-contracts/environment-security';
 import { useCallback, useMemo, useRef } from 'react';
 import {
   authenticatedFetch,
@@ -238,23 +241,40 @@ async function pairingActionError(
  * promotion, or the documented attested-local floor for off-box requests)
  * decides at the HTTP boundary. This client function grants nothing.
  */
+export type ConfirmDevicePairingRequestInput = {
+  requestId: string;
+  scope?: string;
+} & (
+  | { matchNumber: string; stage?: never }
+  | { stage: true; matchNumber?: never }
+);
+
 export async function confirmDevicePairingRequest(
-  requestId: string,
+  input: ConfirmDevicePairingRequestInput,
   apiBase?: string,
-  /** What the approver keeps of the requested scope; omitted keeps all. */
-  scope?: string,
 ): Promise<void> {
+  const { requestId, scope, matchNumber, stage } = input;
+  if (
+    stage === true
+      ? matchNumber !== undefined
+      : typeof matchNumber !== 'string' ||
+        !MATCH_NUMBER_PATTERN.test(matchNumber)
+  )
+    throw new DevicePairingRequestActionError(
+      400,
+      matchNumber === undefined
+        ? 'match_number_required'
+        : 'match_number_invalid',
+    );
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-    scope === undefined
-      ? { method: 'POST', credentials: 'include' }
-      : {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope }),
-        },
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(stage === true ? { scope } : { scope, matchNumber }),
+    },
   );
   if (response.status === 202) {
     const body: unknown = await response.json();
@@ -304,10 +324,8 @@ export async function denyDevicePairingRequest(
  */
 export function useConfirmDevicePairingRequestMutation(apiBase?: string) {
   return useApiMutation(
-    (input: string | { requestId: string; scope?: string }) =>
-      typeof input === 'string'
-        ? confirmDevicePairingRequest(input, apiBase)
-        : confirmDevicePairingRequest(input.requestId, apiBase, input.scope),
+    (input: ConfirmDevicePairingRequestInput) =>
+      confirmDevicePairingRequest(input, apiBase),
     { invalidateKeys: [['attention'], ['notifications']] },
   );
 }

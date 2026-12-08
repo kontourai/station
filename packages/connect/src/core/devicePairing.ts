@@ -7,13 +7,16 @@ import {
   type DevicePairingExchangeAccess,
   type DevicePairingExchangeResponse,
   type DevicePairingOffer,
-  type DevicePairingRequest,
+  type DevicePairingCodeRequestResponse,
+  MATCH_NUMBER_PATTERN,
   type PairedDevice,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
   parsePairingScope,
+  parsePublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
 import type { StationProfileCredentialRef } from '@kontourai/station-contracts/station-profile';
 import { encodeBase64Url } from '@kontourai/station-shared/base64url';
@@ -338,9 +341,9 @@ async function pairingFetch<T>(
     const url = new URL(path, endpoint);
     response = await fetch(url, {
       redirect: 'error',
-      method: 'POST',
+      method: body === undefined ? 'GET' : 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(extraHeaders ?? {}),
         // After the caller's headers: this build's protocol is not theirs to
         // restate (#2962).
@@ -368,6 +371,7 @@ async function pairingFetch<T>(
       .json()
       .catch(() => ({ error: 'request_failed' }))) as {
       error?: string | { code?: unknown };
+      reason?: unknown;
     };
     // Pairing handlers answer `{ error: '<code>' }`; the runtime boundary in
     // front of them (client protocol, origin) answers `{ error: { code } }`.
@@ -380,6 +384,11 @@ async function pairingFetch<T>(
     throw Object.assign(new Error(code ?? 'request_failed'), {
       code,
       status: response.status,
+      ...(response.status === 403 &&
+      code === 'request_denied' &&
+      body.reason === 'match_mismatch'
+        ? { reason: 'match_mismatch' }
+        : {}),
     });
   }
   return response.json() as Promise<T>;
@@ -420,6 +429,12 @@ function pairingFailureCode(error: unknown): string | undefined {
  * them would be describing a screen this one can never reach.
  */
 const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
+  update_required:
+    'This version of Station can’t show the number the Station asks for, so nothing was sent. Update Station on this device, then ask again.',
+  match_number_upgrade_required:
+    'The Station needs an update before it can take a request from this device. Update Station there, or connect with a code from it.',
+  match_number_missing:
+    'The Station didn’t send a number with this request, so this device stopped waiting. Ask again.',
   network_unreachable:
     'Could not reach the Station at that address. Check that it is running and that this device can reach it.',
   rate_limited:
@@ -531,18 +546,47 @@ export function describeAccessRequestFailure(
   return 'Could not send your request. Check the connection and try again.';
 }
 
-export function requestDevicePairing(input: {
+async function requirePairingNumberCapability(endpoint: string): Promise<void> {
+  const handshake = parsePublicStationHandshake(
+    await pairingFetch<unknown>(
+      endpoint,
+      PUBLIC_STATION_HANDSHAKE_PATH,
+      undefined,
+    ),
+  );
+  if (handshake?.capabilities?.accessRequestMatchNumberV1 !== true)
+    throw Object.assign(new Error('match_number_upgrade_required'), {
+      code: 'match_number_upgrade_required',
+    });
+}
+
+function requireReceiptNumber(value: unknown): asserts value is string {
+  if (typeof value !== 'string' || !MATCH_NUMBER_PATTERN.test(value))
+    throw Object.assign(new Error('match_number_missing'), {
+      code: 'match_number_missing',
+    });
+}
+
+export async function requestDevicePairing(input: {
   endpoint: string;
   offerId: string;
   proof: string;
   deviceName: string;
-}): Promise<DevicePairingRequest> {
-  return pairingFetch(input.endpoint, PUBLIC_DEVICE_PAIRING_REQUEST_PATH, {
-    clientInstanceId: pairingClientInstanceIdForOrigin(input.endpoint),
-    deviceName: input.deviceName,
-    offerId: input.offerId,
-    proof: input.proof,
-  });
+}): Promise<DevicePairingCodeRequestResponse> {
+  await requirePairingNumberCapability(input.endpoint);
+  const receipt = await pairingFetch<DevicePairingCodeRequestResponse>(
+    input.endpoint,
+    PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+    {
+      clientInstanceId: pairingClientInstanceIdForOrigin(input.endpoint),
+      deviceName: input.deviceName,
+      offerId: input.offerId,
+      proof: input.proof,
+      showsMatchNumber: true,
+    },
+  );
+  if (receipt.status === 'pending') requireReceiptNumber(receipt.matchNumber);
+  return receipt;
 }
 
 /**
@@ -558,7 +602,7 @@ export function knownOperatorCli(value: unknown): string | undefined {
     : undefined;
 }
 
-export function requestCurrentStationAccess(input: {
+export async function requestCurrentStationAccess(input: {
   endpoint: string;
   deviceName: string;
   /** Fresh correlation selected by a caller that must not supersede an old Device. */
@@ -582,7 +626,8 @@ export function requestCurrentStationAccess(input: {
    */
   origin?: string;
 }): Promise<DevicePairingAccessRequestResponse> {
-  return pairingFetch(
+  await requirePairingNumberCapability(input.endpoint);
+  const receipt = await pairingFetch<DevicePairingAccessRequestResponse>(
     input.endpoint,
     PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
     {
@@ -592,10 +637,13 @@ export function requestCurrentStationAccess(input: {
       deviceName: input.deviceName,
       requireAccountBinding: input.requireAccountBinding,
       scope: input.scope,
+      showsMatchNumber: true,
     },
     'same-origin',
     input.origin ? { Origin: input.origin } : undefined,
   );
+  requireReceiptNumber(receipt.matchNumber);
+  return receipt;
 }
 
 /**
@@ -668,6 +716,8 @@ export function pairingClientInstanceIdForOrigin(
  */
 export interface PendingPairingExchange {
   endpoint: string;
+  /** The number issued for this request, absent on an older saved record. */
+  matchNumber?: string;
   offerId: string;
   proof: string;
   requestId: string;
@@ -723,6 +773,8 @@ export interface PendingPairingExchange {
  */
 export interface PendingPairingApproval {
   requestKind: PendingPairingExchange['requestKind'];
+  requestId: string;
+  matchNumber?: string;
   expiresAt: number;
   /** Milliseconds until the request expires; never negative. */
   remainingMs: number;
@@ -914,6 +966,11 @@ export function observePendingPairingApproval(
         : undefined;
     const candidate: PendingPairingApproval = {
       requestKind,
+      requestId: record.requestId,
+      ...(typeof record.matchNumber === 'string' &&
+      MATCH_NUMBER_PATTERN.test(record.matchNumber)
+        ? { matchNumber: record.matchNumber }
+        : {}),
       expiresAt: record.expiresAt,
       remainingMs: Math.max(0, record.expiresAt - now),
       ...(span !== undefined && span > 0
@@ -945,8 +1002,10 @@ function readPendingExchangeWithoutExpiry(
     const parsed = JSON.parse(raw) as Partial<PendingPairingExchange>;
     if (
       typeof parsed.endpoint !== 'string' ||
+      new URL(parsed.endpoint).origin !== new URL(endpoint).origin ||
       typeof parsed.requestId !== 'string' ||
       typeof parsed.expiresAt !== 'number' ||
+      !Number.isFinite(parsed.expiresAt) ||
       parsed.requestKind !== requestKind ||
       (parsed.targetConnectionId !== undefined &&
         typeof parsed.targetConnectionId !== 'string') ||

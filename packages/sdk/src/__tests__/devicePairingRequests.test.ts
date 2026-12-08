@@ -33,11 +33,19 @@ describe('device pairing request actions (#765 D5)', () => {
   it('approve POSTs the existing pairing confirm route', async () => {
     authenticatedFetchMock.mockResolvedValue({ ok: true } as Response);
 
-    await confirmDevicePairingRequest('req-1', 'http://station.test');
+    await confirmDevicePairingRequest(
+      { requestId: 'req-1', matchNumber: '482913' },
+      'http://station.test',
+    );
 
     expect(authenticatedFetchMock).toHaveBeenCalledWith(
       'http://station.test/api/pairing/requests/req-1/confirm',
-      { method: 'POST', credentials: 'include' },
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchNumber: '482913' }),
+      },
     );
   });
 
@@ -56,11 +64,26 @@ describe('device pairing request actions (#765 D5)', () => {
       ),
     );
     await expect(
-      confirmDevicePairingRequest('req-1', 'https://station.test'),
+      confirmDevicePairingRequest(
+        { requestId: 'req-1', stage: true },
+        'https://station.test',
+      ),
     ).rejects.toMatchObject({
       status: 202,
       transaction: { id: 'review-1' },
     });
+    expect(authenticatedFetchMock.mock.calls[0]?.[1].body).toBe('{}');
+  });
+
+  it('a direct confirm needs matchNumber before any fetch', async () => {
+    await expect(
+      // @ts-expect-error JavaScript callers can omit the required number.
+      confirmDevicePairingRequest(
+        { requestId: 'req-1' },
+        'https://station.test',
+      ),
+    ).rejects.toMatchObject({ code: 'match_number_required' });
+    expect(authenticatedFetchMock).not.toHaveBeenCalled();
   });
 
   it('deny DELETEs the existing pairing request route', async () => {
@@ -82,7 +105,7 @@ describe('device pairing request actions (#765 D5)', () => {
     } as Response);
 
     const failure = await confirmDevicePairingRequest(
-      'req-1',
+      { requestId: 'req-1', matchNumber: '482913' },
       'http://station.test',
     ).catch((error: unknown) => error);
 
@@ -114,11 +137,19 @@ describe('device pairing request actions (#765 D5)', () => {
   it('the request id is URL-encoded, never spliced raw', async () => {
     authenticatedFetchMock.mockResolvedValue({ ok: true } as Response);
 
-    await confirmDevicePairingRequest('req/../x', 'http://station.test');
+    await confirmDevicePairingRequest(
+      { requestId: 'req/../x', matchNumber: '482913' },
+      'http://station.test',
+    );
 
     expect(authenticatedFetchMock).toHaveBeenCalledWith(
       'http://station.test/api/pairing/requests/req%2F..%2Fx/confirm',
-      { method: 'POST', credentials: 'include' },
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchNumber: '482913' }),
+      },
     );
   });
 });

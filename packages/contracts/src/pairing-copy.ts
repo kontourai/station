@@ -42,6 +42,9 @@
  * one server outcome; see the note above on why that is the point.
  */
 export type PairingStateCopyId =
+  | 'mismatch-access-request'
+  | 'mismatch-device'
+  | 'legacy-pending'
   /** A decline, read inside the dialog that made the request. */
   | 'declined-access-request'
   /** A decline, read as chrome about a device on a possibly-other Station. */
@@ -69,6 +72,8 @@ export interface PairingStateCopy {
   readonly title: string;
   /** The sentence(s) a reader acts on. */
   readonly message: string;
+  readonly matchNumberDescription?: string;
+  readonly shortMessage?: string;
 }
 
 /**
@@ -89,6 +94,19 @@ const PAIRING_STATE_COPY: Record<
   PairingStateCopyId,
   (stationLabel: string | undefined) => PairingStateCopy
 > = {
+  'mismatch-access-request': (label) => ({
+    title: 'Number didn’t match',
+    message: `${sentenceSubject(label)} turned this request down because the number typed there didn’t match this one. Ask again to get a new number.`,
+  }),
+  'mismatch-device': (label) => ({
+    title: 'Number didn’t match',
+    message: `${sentenceSubject(label)} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
+  }),
+  'legacy-pending': () => ({
+    title: 'Waiting for approval',
+    message:
+      'This request was sent before this device could show a number. Ask again to get one.',
+  }),
   'declined-access-request': (label) => ({
     title: 'Access request declined',
     message: `${sentenceSubject(label)} declined this access request.`,
@@ -130,8 +148,40 @@ const PAIRING_STATE_COPY: Record<
 export function pairingStateCopy(
   id: PairingStateCopyId,
   stationLabel?: string,
+  options?: { matchNumber?: string },
 ): PairingStateCopy {
-  return PAIRING_STATE_COPY[id](stationLabel);
+  const copy = PAIRING_STATE_COPY[id](stationLabel);
+  if (
+    options?.matchNumber &&
+    (id === 'waiting-for-approval' || id === 'waiting-for-code-approval')
+  ) {
+    const { visual, spoken } = formatMatchNumber(options.matchNumber);
+    return {
+      ...copy,
+      message: `${copy.message.replace(/…$/, '.')} Your number is ${visual}.`,
+      matchNumberDescription: `Waiting for approval. Your number is ${spoken}.`,
+      shortMessage: `${copy.title} · ${visual}`,
+    };
+  }
+  return copy;
+}
+
+/** Format the same six digits for display and digit-by-digit reading. */
+export function formatMatchNumber(value: string): {
+  visual: string;
+  spoken: string;
+} {
+  const first = value.slice(0, 3);
+  const last = value.slice(3);
+  return {
+    visual: `${first} ${last}`,
+    spoken: `${[...first].join(' ')}, ${[...last].join(' ')}`,
+  };
+}
+
+/** Preserve every digit so callers can refuse an overlong entry. */
+export function normalizeMatchNumberEntry(raw: string): string {
+  return raw.normalize('NFKC').replace(/\D/g, '');
 }
 
 /** Every id, for a test that must iterate the whole map rather than a sample. */

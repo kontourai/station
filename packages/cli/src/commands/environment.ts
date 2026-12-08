@@ -1465,6 +1465,16 @@ export async function pairSavedStation(
       result = await exchange({ endpoint: origin, offerId, proof, requestId });
     } catch (error) {
       const { code, status } = pairingErrorSignal(error);
+      if (
+        code === 'request_denied' &&
+        status === 403 &&
+        (error as { reason?: unknown } | null)?.reason === 'match_mismatch'
+      ) {
+        throw new Error(
+          origin +
+            ' turned this request down: the number typed there didn’t match. Run this again to get a new number.',
+        );
+      }
       if (code === 'request_denied' || status === 403) {
         throw new Error(
           `The host denied device access for request ${requestId}.`,
