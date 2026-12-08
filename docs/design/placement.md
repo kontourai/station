@@ -254,8 +254,8 @@ every other route. These rules make it a region rather than a special case
     own: the link's entry is the entry, and the adoption clears the command
     from it. Limits: a
     page chosen from a dialog (the command palette) closes that dialog, as
-    any navigation does, and leaves its entry orphaned beneath, which costs
-    one extra Forward press on the way back; a swap also closes any other
+    any navigation does, and leaves its entry orphaned beneath (see the
+    closed entry below); a swap also closes any other
     open dialog, and abandons a navigation still waiting on its precommit,
     as a navigation does; a swap asked for from inside another navigation's
     notification gets no entry of its own; and the page a traversal
@@ -278,9 +278,23 @@ every other route. These rules make it a region rather than a special case
     this registration (one per opening, so a layer opened again under the same
     name is not mistaken for its earlier self), so an entry the browser makes at
     the very address the layer was opened on (the fragment changed and then set
-    back) is still a new entry. Back from a fragment entry returns to the
+    back) is still a new entry. A fragment entry is stamped when a traversal
+    first lands on it. Back from a fragment entry returns to the
     layer's own entry; the next Back dismisses it. A retained phone reader
     registers its own Back step at the selected destination, below new dialogs.
+
+    Where the browser reports where entries sit (the Navigation API), two more
+    rules apply. A traversal that lands below a layer's own entry (a jump of
+    several entries) has left that layer and every layer stacked on it, whatever
+    the landed entry carries; an entry that carries the top layer's marker is
+    still that layer's, wherever it sits. And the entry of a layer that has
+    closed is marked closed, on the entry itself, the first time a traversal
+    lands on it: every later landing is carried on in the direction of travel,
+    forward when it came from below and an entry follows, back otherwise, so
+    both Back and Forward pass it. The marking is read once a dialog has opened
+    in the page load. Where positions are not reported, the direction of a
+    traversal is not known: the entry is skipped back once and is an ordinary
+    entry afterwards, which costs one extra Forward press on the way back.
     See [the history owner](../../src-ui/src/components/dialog-history.ts) and its
     [Chromium handoff tests](../../src-ui/src/__tests__/dialog-history.browser.test.tsx).
 

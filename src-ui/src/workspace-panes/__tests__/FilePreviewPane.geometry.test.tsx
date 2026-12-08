@@ -16,6 +16,7 @@
  *   44px wide and 44px tall to the touch, and the 30px icon control is 44px
  *   to the touch, from the pane's own sheet alone.
  */
+
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
@@ -33,6 +34,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../../tests/helpers/touch-target';
 
 vi.mock('@kontourai/station-sdk/workspace-file-preview', () => ({
   useProjectWorkspaceFilePreviewQuery: () => ({
@@ -286,13 +288,23 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       for (const segment of phone.segments) {
         // The box itself, not only the invisible hit area: a neighbour's
         // area cannot be relied on to cover a short segment.
-        expect(segment.width, segment.label).toBeGreaterThanOrEqual(44);
-        expect(segment.touch.width, segment.label).toBeGreaterThanOrEqual(44);
-        expect(segment.touch.height, segment.label).toBeGreaterThanOrEqual(44);
+        expect(segment.width, segment.label).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+        expect(segment.touch.width, segment.label).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+        expect(segment.touch.height, segment.label).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
         expect(segment.touch.hittable, segment.label).toBe(true);
       }
-      expect(phone.icon.touch.width).toBeGreaterThanOrEqual(44);
-      expect(phone.icon.touch.height).toBeGreaterThanOrEqual(44);
+      expect(phone.icon.touch.width).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      expect(phone.icon.touch.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
       expect(phone.icon.touch.hittable).toBe(true);
     });
   },
