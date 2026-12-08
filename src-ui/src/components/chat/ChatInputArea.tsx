@@ -394,7 +394,7 @@ interface ChatInputAreaProps {
   newChatDefaultModel?: string;
   onModelNewChat?: () => void;
   onModelOpenEngines?: () => void;
-  onModelSelect: (model: SelectableModel) => void;
+  onModelSelect: (model: SelectableModel, keepPickerOpen?: boolean) => void;
   onModelReset: () => void;
   /**
    * Why the model/engine reset is refused right now. Set, the picker's reset
@@ -818,7 +818,8 @@ export function ChatInputArea({
         runSetupClose.current?.();
       restoreModelDraft();
     }
-    onModelSelect?.(model);
+    if (chatWorkspace) onModelSelect(model, true);
+    else onModelSelect(model);
   };
   const resetModel = () => {
     if (isMobile && currentExecutionAgentId) runSetupClose.current?.();
@@ -1878,10 +1879,16 @@ export function ChatInputArea({
               <React.Suspense fallback={null}>
                 <ModelSelectorAutocomplete
                   query={modelQuery}
-                  models={(pickerModels ?? availableModels).map((m) => ({
-                    ...m,
-                    originalId: m.originalId || m.id,
-                  }))}
+                  models={(pickerModels ?? availableModels)
+                    .filter(
+                      (model) =>
+                        !chatWorkspace ||
+                        model.executionAgentId === currentExecutionAgentId,
+                    )
+                    .map((m) => ({
+                      ...m,
+                      originalId: m.originalId || m.id,
+                    }))}
                   currentModel={currentModel}
                   agentDefaultModel={agentDefaultModel}
                   anchorRef={textareaRef}
@@ -2330,7 +2337,7 @@ export function ChatInputArea({
             {chatWorkspace && !childReply && (
               <ComposerChoice
                 ref={modelButtonRef}
-                className="chat-input__model-btn"
+                className="chat-input__model-btn chat-input__model-btn--workspace"
                 icon={
                   effectiveModelInfo ? (
                     <ModelIcon model={effectiveModelInfo} />
@@ -2342,6 +2349,7 @@ export function ChatInputArea({
                 aria-haspopup="dialog"
                 aria-expanded={modelPickerOpen}
                 aria-label={modelAccessibleLabel}
+                title={modelAccessibleLabel}
                 caption={null}
                 value={modelLabel}
                 valueClassName="chat-input__model-name"

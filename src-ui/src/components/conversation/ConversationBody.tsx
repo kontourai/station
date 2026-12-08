@@ -3597,20 +3597,22 @@ function LiveConversationBody({
             onReplaceAttachmentFile={chatInput.replaceAttachmentFile}
             onRemoveAttachment={chatInput.handleRemoveAttachment}
             onClearAttachments={chatInput.handleClearAttachments}
-            onModelSelect={(model) => {
+            onModelSelect={(model, keepPickerOpen) => {
               if (stagedAgentChange) {
                 stagedAgentChange.changeModel(model.id);
+                if (!keepPickerOpen) chatInput.handleModelClose();
                 return;
               }
-              if (
-                !chatWorkspace &&
-                model.executionAgentId !== activeSession.executionAgentId &&
-                onExecutionModelSelect
-              ) {
-                chatInput.handleModelClose();
-                onExecutionModelSelect(model);
-              } else if (chatInput.canModelSelect) {
-                chatInput.handleModelSelect(model, chatWorkspace);
+              if (model.executionAgentId !== activeSession.executionAgentId) {
+                if (!chatWorkspace && onExecutionModelSelect) {
+                  chatInput.handleModelClose();
+                  onExecutionModelSelect(model);
+                  return;
+                }
+                if (chatWorkspace) return;
+              }
+              if (chatInput.canModelSelect) {
+                chatInput.handleModelSelect(model, keepPickerOpen);
               }
             }}
             onModelReset={() => {

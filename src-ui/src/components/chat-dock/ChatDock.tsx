@@ -785,13 +785,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   } = useNavigation();
   const activeChat = inChatsRoute ? chatsRouteId : dockActiveChat;
   const selectChatsRouteChat = useCallback(
-    (id: string | null) => {
+    (id: string | null, history?: 'replace' | 'replace-empty') => {
       const path = getPathForView({ type: 'chats', chatId: id ?? undefined });
-      if (path && path !== navigationStore.getSnapshot().pathname)
-        navigate(path, { chat: null });
+      const currentPath = navigationStore.getSnapshot().pathname;
+      if (path && path !== currentPath)
+        navigate(
+          path,
+          { chat: null },
+          {
+            replace:
+              history === 'replace' ||
+              (history === 'replace-empty' && currentPath === '/chats'),
+          },
+        );
     },
     [navigate],
   );
+  const backToChats = useCallback(() => {
+    if (navigationStore.adjacentLocation(-1)?.pathname === '/chats')
+      window.history.back();
+    else selectChatsRouteChat(null, 'replace');
+  }, [selectChatsRouteChat]);
   const setActiveChat = inChatsRoute ? selectChatsRouteChat : setDockChat;
   const dismissPhoneLayer = useDismissPhoneLayer();
   const showSurface = useShowSurface();
@@ -1323,6 +1337,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           activeSessionId,
           activeChatsStore.getSnapshot()[activeSessionId],
         ),
+        'replace',
       );
     setMobileInboxOpen(false);
   }, [
@@ -1597,6 +1612,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : linkedReaderDirection.current;
     linkedReaderDirection.current = undefined;
     if (
+      inChatsRoute ||
       !isMobile ||
       !isPaneOpen ||
       (isFullscreenPlacement && !fullscreenOnScreen) ||
@@ -1633,6 +1649,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       animation?.cancel();
     };
   }, [
+    inChatsRoute,
     isMobile,
     isPaneOpen,
     isFullscreenPlacement,
@@ -2098,6 +2115,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           newSessionId,
           activeChatsStore.getSnapshot()[newSessionId],
         ),
+        'replace',
       );
     },
     onAuthError: () => requestAuth?.(),
@@ -2499,7 +2517,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         (id) => timelineSourceRef.current === id,
         (storeId, routeId) => {
           setActiveSessionId(storeId);
-          setActiveChat(routeId);
+          setActiveChat(routeId, 'replace');
         },
       ),
     );
@@ -3341,6 +3359,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         | 'beforeFocus'
         | 'isCurrent'
         | 'revealDock'
+        | 'replaceChatHistory'
       >,
     ) => {
       // #3724 review (BLOCKING): classify BEFORE navigating. Routing first
@@ -4817,7 +4836,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       input: result.message,
       title: sourceTitle || result.message.trim().slice(0, 80) || 'Chat',
     });
-    navigate(pathname, { chat: sessionId });
+    if (!inChatsRoute) navigate(pathname, { chat: sessionId });
     setPendingGoalSend({
       sessionId,
       prompt: result.message,
@@ -5396,7 +5415,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     onSwitchChat={() => setIsSwitcherOpen((open) => !open)}
                     onBack={
                       inChatsRoute && chatsRouteId && !showNewChatModal
-                        ? () => selectChatsRouteChat(null)
+                        ? backToChats
                         : toggleMobileInbox
                     }
                     details={
@@ -6177,7 +6196,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       undefined,
                                       'started',
                                     );
-                                    navigate(pathname, { chat: sessionId });
+                                    if (!inChatsRoute)
+                                      navigate(pathname, { chat: sessionId });
                                     setNewChatProjectOverride(null);
                                     setHandoffSource(null);
                                   },
@@ -6217,7 +6237,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     );
                                     setNewChatProjectOverride(null);
                                     setHandoffSource(null);
-                                    navigate(pathname, { chat: sessionId });
+                                    if (!inChatsRoute)
+                                      navigate(pathname, { chat: sessionId });
                                     if (start.text.trim())
                                       setPendingGoalSend({
                                         sessionId,
@@ -6312,10 +6333,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 <ErrorState
                                   variant="compact"
                                   title="Could not open chat"
+                                  description="Check the connection or return to your chats."
                                   action={
-                                    <Button onClick={retryRouteChat}>
-                                      Retry
-                                    </Button>
+                                    <>
+                                      <Button onClick={retryRouteChat}>
+                                        Retry
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        onClick={backToChats}
+                                      >
+                                        Back to Chats
+                                      </Button>
+                                    </>
                                   }
                                 />
                               ) : (

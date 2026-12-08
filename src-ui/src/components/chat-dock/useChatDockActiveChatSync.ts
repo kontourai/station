@@ -149,15 +149,24 @@ export function useChatDockActiveChatSync({
     }
     const attempt = attemptRef.current;
     // A retry may renew transport work, never a superseded reader selection.
-    if (attempt.readerCurrent?.() === false) return;
+    if (attempt.readerCurrent?.() === false) {
+      if (ownsRoute) {
+        setPendingChat(null);
+        setFailedChat(activeChat);
+      }
+      return;
+    }
     // Loading and confirmed-empty catalogs share a key; include successful
     // load state so the latter gets its own attempt (#945).
     const attemptKey = `${agentsLoaded}:${agentCatalogKey}:${lookupRetryGeneration}`;
-    if (
-      attempt.attemptKeys.includes(attemptKey) ||
-      attempt.attemptKeys.length >= 2
-    )
+    if (attempt.attemptKeys.includes(attemptKey)) return;
+    if (attempt.attemptKeys.length >= 2) {
+      if (ownsRoute) {
+        setPendingChat(null);
+        setFailedChat(activeChat);
+      }
       return;
+    }
 
     // A cold URL can resolve before the agent catalog. Permit one retry only
     // when that catalog's actual contents (or loaded state) change; callback
@@ -168,6 +177,7 @@ export function useChatDockActiveChatSync({
     const requestGeneration = ++requestGenerationRef.current;
     let cancelled = false;
     let completed = false;
+    let openedRoute = false;
     const request = beginOpenRef.current?.();
     attempt.readerCurrent = request?.current;
     const releaseAttempt = () => {
@@ -296,6 +306,7 @@ export function useChatDockActiveChatSync({
                   model: conversation.model,
                   acceptedModel: conversation.acceptedModel,
                   revealDock: false,
+                  ...(ownsRoute ? { replaceChatHistory: true } : {}),
                   ...execution,
                 },
               )
@@ -305,6 +316,7 @@ export function useChatDockActiveChatSync({
                 {
                   projectSlug: conversation.projectSlug ?? undefined,
                   revealDock: false,
+                  ...(ownsRoute ? { replaceChatHistory: true } : {}),
                   ...execution,
                 },
               );
@@ -321,6 +333,7 @@ export function useChatDockActiveChatSync({
           revealSessionInChat();
         }
         if (opened !== false) takeNotificationChat(activeChat);
+        openedRoute = opened === true;
       } catch (error) {
         if (!isCurrent()) return;
         if (hydratedLocally()) return;
@@ -346,8 +359,15 @@ export function useChatDockActiveChatSync({
         // user just opened, while a persistent 404 still gives up on it.
         if (attempt.attemptKeys.length < 2) {
           retryTimer = setTimeout(() => {
-            if (isCurrent())
+            if (isCurrent()) {
               setLookupRetryGeneration((generation) => generation + 1);
+            } else if (
+              ownsRoute &&
+              requestGeneration === requestGenerationRef.current
+            ) {
+              setPendingChat(null);
+              setFailedChat(activeChat);
+            }
           }, 250);
           return;
         }
@@ -360,14 +380,24 @@ export function useChatDockActiveChatSync({
       } finally {
         if (!cancelled) {
           completed = true;
-          if (isCurrent() && retryTimer === undefined) setPendingChat(null);
-          else if (
+          if (isCurrent() && retryTimer === undefined) {
+            setPendingChat(null);
+            if (ownsRoute && !openedRoute && !hydratedLocally())
+              setFailedChat(activeChat);
+          } else if (
             requestGeneration === requestGenerationRef.current &&
             !hydratedLocally() &&
             request?.shouldRetry?.()
           ) {
             releaseAttempt();
             setLookupRetryGeneration((generation) => generation + 1);
+          } else if (
+            ownsRoute &&
+            retryTimer === undefined &&
+            requestGeneration === requestGenerationRef.current
+          ) {
+            setPendingChat(null);
+            if (!openedRoute && !hydratedLocally()) setFailedChat(activeChat);
           }
         }
         request?.finish();
