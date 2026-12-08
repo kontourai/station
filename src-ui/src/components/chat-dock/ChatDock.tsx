@@ -1,3 +1,4 @@
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
@@ -13,12 +14,19 @@ import {
 } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
+import { selectChatReadyAgents } from '../agent-selection-policy';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
+import type { CodingInspectorTab } from '../coding-layout/CodingInspectorPanel';
+import { ConversationConnectionContext } from '../conversation/ConversationConnectionContext';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
-import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
+import {
+  ChatDetailsUsage,
+  SharedChatUsage,
+} from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
@@ -66,6 +74,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { getPathForView } from '../../app-shell/routing';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -217,6 +226,7 @@ import {
   uniqueChatKey,
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
+import { Button } from '../Button';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
 import type {
@@ -233,7 +243,7 @@ import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneLayout';
-import { SkeletonBlock } from '../state';
+import { ErrorState, SkeletonBlock } from '../state';
 import {
   ActiveWorkContextFrame,
   ActiveWorkModalBoundary,
@@ -438,6 +448,10 @@ const loadAgentsSheet = () =>
  * when either first shows. The chip and the fit measurement are the only
  * eager parts.
  */
+const loadCodingInspectorPanel = () =>
+  import('../coding-layout/CodingInspectorPanel').then(
+    ({ CodingInspectorPanel }) => ({ default: CodingInspectorPanel }),
+  );
 const loadSessionContextCard = () =>
   import('./SessionContextCard').then((module) => ({
     default: module.SessionContextCard,
@@ -628,6 +642,7 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
          * — and a sidebar or notification can open any conversation in it.
          */
         conversationScope?: 'project' | 'ambient';
+        chatsRouteId?: string | null;
         /**
          * Whether the reader can see this placement now. The Coding stack
          * keeps its Chat page mounted behind a drill-in; while it is hidden,
@@ -651,6 +666,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const { placement, projectSlug, layoutSlug, onRequestAuth } = props;
   useConversationOpenPreload();
   const isFullscreenPlacement = placement === 'fullscreen';
+  const chatsRouteId =
+    props.placement === 'fullscreen' ? props.chatsRouteId : undefined;
+  const inChatsRoute = chatsRouteId !== undefined;
   // A full-screen Chat shows its active chat without opening the dock; end-of-
   // turn toasts must treat that chat as on screen (`isChatInForeground`).
   const fullscreenOnScreen = isFullscreenPlacement && props.onScreen !== false;
@@ -740,17 +758,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     // Legacy placement preference remains exposed to the Chat settings
     // surface until shell chrome absorbs that control. // #928 step 3
     dockMode,
-    activeChat,
+    activeChat: dockActiveChat,
     pathname,
     navigate,
     updateParams,
-    setActiveChat,
+    setActiveChat: setDockChat,
     setDockState,
     setProject,
     setLayout,
     lastDockMaximized,
     collapseMaximizedDock,
   } = useNavigation();
+  const activeChat = inChatsRoute ? chatsRouteId : dockActiveChat;
+  const selectChatsRouteChat = useCallback(
+    (id: string | null) => {
+      const path = getPathForView({ type: 'chats', chatId: id ?? undefined });
+      if (path && path !== navigationStore.getSnapshot().pathname)
+        navigate(path, { chat: null });
+    },
+    [navigate],
+  );
+  const setActiveChat = inChatsRoute ? selectChatsRouteChat : setDockChat;
   const dismissPhoneLayer = useDismissPhoneLayer();
   const showSurface = useShowSurface();
   // Placement and viewport are shell chrome (station#4460)
@@ -1070,7 +1098,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setShowNewChatModal: setShowNewChatModalState,
     showSessionPicker,
     setShowSessionPicker,
-    activeSessionId,
+    activeSessionId: selectedSessionId,
     setActiveSessionId,
     autoHideEnabled,
     setAutoHideEnabled,
@@ -1082,6 +1110,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeSessionCount,
     onAutoCollapse: handleAutoCollapse,
   });
+
+  const selectedSession = allSessions.find(
+    (session) => session.id === selectedSessionId,
+  );
+  const activeSessionId =
+    inChatsRoute &&
+    (!chatsRouteId ||
+      (selectedSessionId !== chatsRouteId &&
+        selectedSession?.conversationId !== chatsRouteId))
+      ? null
+      : selectedSessionId;
 
   // A non-tab recovery is still committed UI state (not a toast). It is used
   // only when Station cannot safely hydrate an existing transcript into a
@@ -1321,6 +1360,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
 
   const rehydrateSessions = useRehydrateSessions(apiBase);
+  const previewFlags = useSurfaceVisibilityFlags();
+  const chatWorkspace = previewFlags.has('chat-workspace');
+  const { workspaceWidth } = useChatWorkspacePreview();
+  const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const {
     chatEngineConnection,
     activeSession,
@@ -1337,6 +1380,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     imageAttachmentCaveat,
     imageAttachmentRefusal,
     gitStatus,
+    sessionWorkingDir,
     modelSupportsAttachments,
     modelProviderLabel,
     modelProviders,
@@ -1351,6 +1395,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationAgents,
   } = useChatDockViewModel({
     activeSessionId,
+    readSessionGit: inChatsRoute,
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
@@ -2450,8 +2495,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const transcriptSnapshotRef = useRef<ConversationTranscriptSnapshot | null>(
     null,
   );
-  const previewFlags = useSurfaceVisibilityFlags();
-  const chatWorkspace = previewFlags.has('chat-workspace');
+
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
   const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
@@ -2794,6 +2838,41 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     report: (message) => showToast(message, 'error'),
   });
+  const modelAgentChoices =
+    chatWorkspace &&
+    conversationCanMutate &&
+    activeSession &&
+    !handoffDisabledReason &&
+    !stagedAgentChange.previewChecking &&
+    !stagedAgentChange.pending
+      ? {
+          agents: selectChatReadyAgents({
+            agents: conversationAgents,
+            agentConnections: executionSelection.agentConnections,
+            selectedProjectSlug: activeSession.projectSlug,
+            selectedProjectAgentFilter:
+              executionSelection.selectedProjectConfig?.agents,
+          }).filter(
+            (agent) =>
+              agent.slug === activeSession.agentSlug ||
+              (activeSession.executionMode === EXECUTION_MODE.STATION
+                ? agent.engineId === 'station'
+                : !!activeSession.agentConnectionId &&
+                  agent.execution?.agentConnectionId ===
+                    activeSession.agentConnectionId),
+          ),
+          onSelect: (agent: AgentData) => {
+            if (stagedAgentChange.enabled) stagedAgentChange.stage(agent);
+            else {
+              chatInput.handleModelClose();
+              openConversationHandoff(
+                chatInput.textareaRef.current,
+                agent.slug,
+              );
+            }
+          },
+        }
+      : undefined;
   const stagedSelection = stagedAgentChange.selected;
   const stagedBinding =
     stagedSelection?.executionAgent ?? stagedSelection?.agent;
@@ -2834,6 +2913,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       agents,
       activeSessionId,
       setActiveSessionId,
+      onSelectChat: inChatsRoute ? selectChatsRouteChat : undefined,
     });
   const focusSessionInPane = useCallback(
     (sessionId: string) => {
@@ -2931,10 +3011,30 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // time this one closes; focus returns to the ⋯ trigger it names.
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
-  const openChatDetails = useCallback((trigger: HTMLElement) => {
-    setSessionContextReturnFocus(trigger);
-    setIsSessionContextSheetOpen(true);
-  }, []);
+  const [inspectorSelection, setInspectorSelection] = useState<{
+    chatId: string | null;
+    tab: CodingInspectorTab | null;
+  }>();
+  const inspectorTab =
+    inspectorSelection?.chatId === activeSessionId
+      ? inspectorSelection.tab
+      : inspectorInline
+        ? 'details'
+        : null;
+  const selectInspectorTab = useCallback(
+    (tab: CodingInspectorTab | null) => {
+      setInspectorSelection({ chatId: activeSessionId, tab });
+    },
+    [activeSessionId],
+  );
+  const openChatDetails = useCallback(
+    (trigger: HTMLElement) => {
+      setSessionContextReturnFocus(trigger);
+      if (inChatsRoute) selectInspectorTab('details');
+      else setIsSessionContextSheetOpen(true);
+    },
+    [inChatsRoute, selectInspectorTab],
+  );
   useKeyboardShortcut(
     'dock.details',
     'i',
@@ -3570,8 +3670,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     };
   }, [beginReaderOpen]);
   // Sync activeChat (conversationId) from URL to local state
-  const { pendingChat: openingChat } = useChatDockActiveChatSync({
+  const {
+    pendingChat: openingChat,
+    failedChat,
+    retry: retryRouteChat,
+  } = useChatDockActiveChatSync({
     activeChat,
+    ownsRoute: inChatsRoute,
     agentCatalogKey: agents
       .map((agent) => agent.slug)
       .sort()
@@ -3587,16 +3692,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
   // The dock still holds the conversation it showed before; until the one
   // the URL names opens, cover it with the opening state.
+  const requestedChat = inChatsRoute ? chatsRouteId : openingChat;
   const coveringStaleChat =
-    openingChat !== null &&
-    activeSession?.conversationId !== openingChat &&
-    activeSession?.id !== openingChat;
+    requestedChat !== null &&
+    activeSession?.conversationId !== requestedChat &&
+    activeSession?.id !== requestedChat;
   // The opening state replaces the previous conversation everywhere it is
   // named: the header, the inbox selection and the This Chat card. A draft
   // or an imported session in front of it keeps its own identity.
   const showOpeningIdentity =
     coveringStaleChat && !showNewChatModal && !importedSessionId;
-  const openingLabel = openingConversationLabel(openingChat);
+  const openingLabel = openingConversationLabel(requestedChat);
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
   // #5592: an open chat pane with no chat in it shows the New chat draft,
@@ -4080,6 +4186,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionInventoryOpen = Boolean(
     useSessionInventoryOccurrence(sessionInventoryHostId),
   );
+  const visibleSessionGit =
+    sessionContextAvailable && !readerCovered && !showOpeningIdentity
+      ? gitStatus
+      : undefined;
+  const previewChangeCount = visibleSessionGit?.isRepo
+    ? visibleSessionGit.changes.length
+    : 0;
+  const previewChangesOpen = inChatsRoute
+    ? inspectorTab === 'changes'
+    : activeWorkPanel === 'files';
+  const openPreviewChanges = () => {
+    if (inChatsRoute) selectInspectorTab('changes');
+    else handleToggleActiveWorkPanel('files');
+  };
   const chatActions = buildChatActions({
     ...(importedSessionId
       ? {}
@@ -4090,12 +4210,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             activeSession?.projectSlug &&
             conversationCanMutate
               ? {
-                  count:
-                    gitStatus?.isRepo && gitStatus.changes.length > 0
+                  count: chatWorkspace
+                    ? previewChangeCount
+                    : gitStatus?.isRepo
                       ? gitStatus.changes.length
                       : 0,
-                  checked: activeWorkPanel === 'files',
-                  onToggle: () => handleToggleActiveWorkPanel('files'),
+                  checked: chatWorkspace
+                    ? previewChangesOpen
+                    : activeWorkPanel === 'files',
+                  onToggle: chatWorkspace
+                    ? openPreviewChanges
+                    : () => handleToggleActiveWorkPanel('files'),
                 }
               : undefined,
           taskContext:
@@ -4219,6 +4344,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               : undefined,
         }
       : undefined,
+    onOpenInChats:
+      chatWorkspace &&
+      !isFullscreenPlacement &&
+      !showNewChatModal &&
+      !showOpeningIdentity &&
+      !importedSessionId &&
+      hostConversation &&
+      activeSession?.conversationId
+        ? () => selectChatsRouteChat(activeSession.conversationId!)
+        : undefined,
+    onOpenInDock:
+      inChatsRoute && chatsRouteId
+        ? () =>
+            navigate('/', {
+              chat: chatsRouteId,
+              dock: 'open',
+              maximize: isMobile ? 'true' : null,
+            })
+        : undefined,
     onChatSettings: openChatSettings,
   });
   const previewStatus =
@@ -4317,16 +4461,29 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: () => handleForkFromTurn(latestForkSource),
     });
   const previewChanges =
-    sessionContextAvailable &&
-    !showOpeningIdentity &&
+    previewChangeCount > 0 &&
     activeSession?.projectSlug &&
-    conversationCanMutate &&
-    gitStatus?.isRepo &&
-    gitStatus.changes.length > 0
+    conversationCanMutate
       ? {
-          count: gitStatus.changes.length,
-          open: activeWorkPanel === 'files',
-          onOpen: () => handleToggleActiveWorkPanel('files'),
+          count: previewChangeCount,
+          open: previewChangesOpen,
+          onOpen: openPreviewChanges,
+        }
+      : undefined;
+  const previewDetails =
+    chatWorkspace && activeSession
+      ? {
+          agentModel: [
+            activeChatAgent?.name ?? activeSession.agentName,
+            activeChatModelLabel,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          startedAt: activeOrchestrationSession?.createdAt,
+          approvals: activeSession.lastAppliedApprovalMode
+            ? approvalModeLabel(activeSession.lastAppliedApprovalMode)
+            : undefined,
+          usage: activeSession.conversationId && <ChatDetailsUsage />,
         }
       : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
@@ -4825,7 +4982,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     onOpenFailed: showInboxOpenFailure,
   };
 
-  return (
+  const usageSource =
+    chatWorkspace &&
+    activeSession?.conversationId &&
+    (hostConversation || conversationConnection)
+      ? {
+          agentSlug: activeSession.agentSlug,
+          conversationId: activeSession.conversationId,
+          apiBase: conversationConnection?.targetApiBase ?? apiBase,
+          messageCount: activeSession.messages.length,
+          liveUsage: activeSession.liveUsage,
+        }
+      : undefined;
+  const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
       <ChildChatNavigation
         dockOutlet
@@ -4985,12 +5154,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     switcherId={switcherId}
                     switcherTrigger={switcherTriggerRef}
                     onSwitchChat={() => setIsSwitcherOpen((open) => !open)}
-                    onBack={toggleMobileInbox}
+                    onBack={
+                      inChatsRoute && chatsRouteId && !showNewChatModal
+                        ? () => selectChatsRouteChat(null)
+                        : toggleMobileInbox
+                    }
                     details={
                       sessionContextAvailable && !showOpeningIdentity
                         ? {
                             status: previewStatus,
-                            open: isSessionContextSheetOpen,
+                            open: inChatsRoute
+                              ? inspectorTab === 'details'
+                              : isSessionContextSheetOpen,
+                            inline: inspectorInline,
                             trigger: sessionContextChipRef,
                             onOpen: openChatDetails,
                           }
@@ -5879,11 +6055,23 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             coveringStaleChat &&
                             !showNewChatModal &&
                             !importedSessionId ? (
-                              <SkeletonBlock
-                                count={2}
-                                label={openingLabel}
-                                className="chat-dock__deep-link-opening"
-                              />
+                              failedChat && failedChat === chatsRouteId ? (
+                                <ErrorState
+                                  variant="compact"
+                                  title="Could not open chat"
+                                  action={
+                                    <Button onClick={retryRouteChat}>
+                                      Retry
+                                    </Button>
+                                  }
+                                />
+                              ) : (
+                                <SkeletonBlock
+                                  count={2}
+                                  label={openingLabel}
+                                  className="chat-dock__deep-link-opening"
+                                />
+                              )
                             ) : null}
                             {/* The chat the draft opened over stays mounted under it,
                       hidden and inert, so its form answers, reply text and
@@ -5966,6 +6154,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   agentDefaultModelId={
                                     agentDefaultModelId ?? null
                                   }
+                                  newChatDefaultModel={
+                                    chatWorkspace && executionProfile
+                                      ? (executionSelection.defaultEffectiveModelForAgent(
+                                          executionProfile,
+                                        ).id ?? undefined)
+                                      : undefined
+                                  }
                                   agentApprovalModeDefault={
                                     agentApprovalModeDefault
                                   }
@@ -5975,7 +6170,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   toolPolicyDelivery={toolPolicyDelivery}
                                   availableModels={effectiveModels}
                                   stagedAgentChange={stagedComposer}
+                                  modelAgentChoices={modelAgentChoices}
                                   executionModels={
+                                    !chatWorkspace &&
                                     stagedAgentChange.enabled &&
                                     executionProfile?.executionDefault &&
                                     executionProfile.execution
@@ -6073,6 +6270,56 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           </SplitPaneCompanion>
                         </div>
                       </div>
+                      {inChatsRoute &&
+                        inspectorTab &&
+                        !readerCovered &&
+                        !showOpeningIdentity &&
+                        sessionContextCardProps && (
+                          <LazyBoundary
+                            key={activeSessionId}
+                            load={loadCodingInspectorPanel}
+                            componentProps={{
+                              tab: inspectorTab,
+                              onSelect: selectInspectorTab,
+                              inline: inspectorInline,
+                              returnFocusTarget: sessionContextReturnFocus,
+                              anchorRef: sessionContextChipRef,
+                              onClose: () => selectInspectorTab(null),
+                              project:
+                                hostConversation &&
+                                activeSession?.projectSlug &&
+                                sessionWorkingDir
+                                  ? {
+                                      slug: activeSession.projectSlug,
+                                      workingDir: sessionWorkingDir,
+                                      gitDir:
+                                        sessionDisplayCwd ?? sessionWorkingDir,
+                                    }
+                                  : null,
+                              details: {
+                                ...sessionContextCardProps,
+                                gitStatus: visibleSessionGit,
+                                status: previewStatus,
+                                onOpenBackgroundTasks: undefined,
+                                copyActions: copyActions.filter(
+                                  ({ key }) => key !== 'copy-session-id',
+                                ),
+                                details: {
+                                  ...previewDetails,
+                                  runningWork:
+                                    activeSessionId &&
+                                    backgroundTasksRunningCount > 0 ? (
+                                      <AgentsWorkspacePane
+                                        station={conversationConnection}
+                                        runningFor={activeSessionId}
+                                      />
+                                    ) : undefined,
+                                },
+                              },
+                            }}
+                            pending={null}
+                          />
+                        )}
                       {sessionContextCardPresence.mounted &&
                       sessionContextCardRenderedProps &&
                       !showOpeningIdentity ? (
@@ -6144,7 +6391,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               />
             )}
 
-            {isSessionContextSheetOpen &&
+            {!inChatsRoute &&
+              isSessionContextSheetOpen &&
               !sessionContextCardVisible &&
               sessionContextCardProps && (
                 <LazyBoundary
@@ -6163,32 +6411,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             station: conversationConnection ?? undefined,
                           }
                         : undefined,
-                    details:
-                      chatWorkspace && activeSession
-                        ? {
-                            agentModel: [
-                              activeChatAgent?.name ?? activeSession.agentName,
-                              activeChatModelLabel,
-                            ]
-                              .filter(Boolean)
-                              .join(' · '),
-                            startedAt: activeOrchestrationSession?.createdAt,
-                            approvals: activeSession.lastAppliedApprovalMode
-                              ? approvalModeLabel(
-                                  activeSession.lastAppliedApprovalMode,
-                                )
-                              : undefined,
-                            usage: activeSession.conversationId && (
-                              <ChatDetailsUsage
-                                agentSlug={activeSession.agentSlug}
-                                conversationId={activeSession.conversationId}
-                                apiBase={apiBase}
-                                messageCount={activeSession.messages.length}
-                                liveUsage={activeSession.liveUsage}
-                              />
-                            ),
-                          }
-                        : undefined,
+                    details: previewDetails,
                     anchorRef: sessionContextChipRef,
                     returnFocusTarget:
                       isMobile || chatWorkspace
@@ -6438,6 +6661,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         </SessionReaderBindingProvider>
       </ChildChatNavigation>
     </TranscriptPrefetchTargetProvider>
+  );
+  if (!chatWorkspace) return pane;
+  return (
+    <ConversationConnectionContext.Provider
+      value={
+        usageSource
+          ? {
+              apiBase: usageSource.apiBase,
+              station: conversationConnection,
+              requestScope: requestAuthority ?? undefined,
+            }
+          : null
+      }
+    >
+      <SharedChatUsage source={usageSource}>{pane}</SharedChatUsage>
+    </ConversationConnectionContext.Provider>
   );
 }
 

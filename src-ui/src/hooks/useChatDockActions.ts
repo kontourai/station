@@ -38,6 +38,7 @@ interface UseChatDockActionsOptions {
   agents: AgentData[];
   activeSessionId: string | null;
   setActiveSessionId: (id: string | null) => void;
+  onSelectChat?: (id: string | null) => void;
 }
 
 export interface OpenConversationOptions
@@ -72,9 +73,15 @@ export function useChatDockActions({
   agents,
   activeSessionId,
   setActiveSessionId,
+  onSelectChat,
 }: UseChatDockActionsOptions) {
   const { apiBase } = useApiBase();
-  const { lastDockMaximized, setDockState, setActiveChat } = useNavigation();
+  const {
+    lastDockMaximized,
+    setDockState,
+    setActiveChat: setDockChat,
+  } = useNavigation();
+  const setActiveChat = onSelectChat ?? setDockChat;
   const isMobile = useIsMobile();
   const dismissPhoneLayer = useDismissPhoneLayer();
   const { updateChat, removeChat } = useActiveChatActions();

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { DestinationIconId } from '../../app-shell/destination-registry';
+import { InboxGlyph } from '../icons/Glyph';
 
 function sidebarIcon(children: ReactNode): ReactNode {
   return (
@@ -27,6 +28,7 @@ const CUSTOMIZE_ICON = sidebarIcon(
 );
 
 const DESTINATION_ICONS: Readonly<Record<DestinationIconId, ReactNode>> = {
+  chats: <InboxGlyph />,
   agents: sidebarIcon(
     <>
       <circle cx="12" cy="8" r="4" />

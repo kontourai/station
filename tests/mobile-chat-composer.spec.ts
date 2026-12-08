@@ -33,7 +33,10 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import {
+  composerModelTrigger,
+  MODEL_PICKER_NAME,
+} from './helpers/model-picker';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -6518,11 +6521,7 @@ for (const width of [320, 390, 1280]) {
       await page.locator('.chat-input').screenshot({
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
-      await (
-        await runSetupControl(activeComposer, (panel) =>
-          panel.locator('.chat-input__model-btn'),
-        )
-      ).click();
+      await (await composerModelTrigger(activeComposer)).click();
       const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();

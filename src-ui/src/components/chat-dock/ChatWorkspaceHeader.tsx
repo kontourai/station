@@ -49,6 +49,7 @@ interface ChatWorkspaceHeaderProps {
   details?: {
     status: { word: string; text: string; tone: string } | null;
     open: boolean;
+    inline?: boolean;
     trigger: RefObject<HTMLButtonElement | null>;
     onOpen: (trigger: HTMLElement) => void;
   };
@@ -59,6 +60,8 @@ interface ChatWorkspaceHeaderProps {
 const glyphs: Record<string, typeof InfoGlyph> = {
   'new-chat': NewChatGlyph,
   'open-chats': InboxGlyph,
+  'open-in-chats': InboxGlyph,
+  'open-in-dock': SidebarGlyph,
   'panel-files': DiffGlyph,
   'browse-turns': TimeGlyph,
   'event-replay': TimeGlyph,
@@ -145,7 +148,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           key: 'details',
           label: 'Details',
           glyph: <InfoGlyph />,
-          haspopup: 'dialog',
+          haspopup: details.inline ? undefined : 'dialog',
           expanded: details.open,
           shortcut: detailsShortcut || undefined,
           onSelect: details.onOpen,
@@ -297,7 +300,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               details.status ? `Details: ${details.status.text}` : 'Details'
             }
             aria-expanded={details.open}
-            aria-haspopup="dialog"
+            aria-haspopup={details.inline ? undefined : 'dialog'}
             title={
               details.status ? `This chat: ${details.status.text}` : 'This chat'
             }

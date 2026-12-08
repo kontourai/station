@@ -65,6 +65,8 @@ export interface ChatActionsInput {
       onSelect: (surfaceId: string) => void;
     };
   };
+  onOpenInChats?: () => void;
+  onOpenInDock?: () => void;
   onChatSettings: () => void;
 }
 
@@ -98,6 +100,22 @@ export function buildChatActions(
     phone,
   } = input;
   const rows: ChatWorkspaceAction[] = [];
+  if (input.onOpenInChats) {
+    rows.push({
+      key: 'open-in-chats',
+      group: 'dock',
+      label: 'Open in Chats',
+      onSelect: input.onOpenInChats,
+    });
+  }
+  if (input.onOpenInDock) {
+    rows.push({
+      key: 'open-in-dock',
+      group: 'dock',
+      label: 'Open in dock',
+      onSelect: input.onOpenInDock,
+    });
+  }
 
   if (phone?.onNewChat) {
     rows.push({

@@ -486,7 +486,11 @@ function App({
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
   const displayCurrentView: NavigationView =
-    window.location.pathname === '/' ? { type: 'home' } : currentView;
+    window.location.pathname === '/'
+      ? { type: 'home' }
+      : currentView.type === 'chats' && !chatWorkspace.enabled
+        ? { type: 'not-found', path: window.location.pathname }
+        : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
   const selectedLayoutProjectSlug =
@@ -526,15 +530,18 @@ function App({
   // renders its own tabs and keeps the ambient regions (#1446), and one typed
   // 'coding' keeps Chat in the dock.
   const layoutChatPlacement =
-    displayCurrentView.type === 'layout' && !selectedLayoutUnknown
-      ? resolveLayoutChatPlacement(selectedLayout)
-      : 'none';
+    displayCurrentView.type === 'chats'
+      ? 'center'
+      : displayCurrentView.type === 'layout' && !selectedLayoutUnknown
+        ? resolveLayoutChatPlacement(selectedLayout)
+        : 'none';
   const isChatWorkspaceLayout = layoutChatPlacement === 'viewport';
   // A layout route waits for its type before mounting the ambient controller.
   // This prevents even a loading frame from owning both the dock and the
   // full-screen Chat layout's event listeners/state machine.
   const showAmbientChatDock =
     !isPanePopOut &&
+    displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
       (!selectedLayoutUnknown && !isChatWorkspaceLayout));
   /**

@@ -66,6 +66,7 @@ export function useConversationBoundaryDialogs({
     id: string;
     agentSlug: string;
     executionPreset?: { executionAgentId?: string; modelId?: string };
+    agentPreset?: string;
     /**
      * Each open is a new dialog: the dialog is keyed by this, so one chat's
      * request state can never carry into another's picker.
@@ -255,12 +256,16 @@ export function useConversationBoundaryDialogs({
               : undefined;
 
   const openConversationHandoff = useCallback(
-    (returnFocusTarget: HTMLButtonElement | HTMLTextAreaElement | null) => {
+    (
+      returnFocusTarget: HTMLButtonElement | HTMLTextAreaElement | null,
+      agentPreset?: string,
+    ) => {
       if (!activeSession?.conversationId) return;
       handoffReturnFocusRef.current = returnFocusTarget;
       setHandoffSource({
         id: activeSession.conversationId,
         agentSlug: activeSession.agentSlug,
+        agentPreset,
         nonce: ++nextNonce.current,
       });
     },
