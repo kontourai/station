@@ -164,10 +164,7 @@ function TokenRows({
         />
       )}
       {promptSideTotal !== undefined && (
-        <StatRow
-          label="Input total"
-          value={promptSideTotal.toLocaleString()}
-        />
+        <StatRow label="Input total" value={promptSideTotal.toLocaleString()} />
       )}
       <StatRow label="Out" value={formatMeasuredTokens(figures.outputTokens)} />
       {/* When the declared inclusivity backs it, the total includes
