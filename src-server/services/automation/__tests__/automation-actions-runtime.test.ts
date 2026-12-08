@@ -93,6 +93,7 @@ import {
   automationAuthorityFingerprint,
   automationConfigurationFingerprint,
   automationIntentId,
+  automationMandate,
   automationPolicyFingerprint,
   decodeAutomationActionIntent,
 } from '../automation-intent.js';
@@ -5983,6 +5984,8 @@ test('a rule at its cap of open runs is freed when its waits pass the ceiling, a
         // Started: bounded by the wait ceiling, not by the event's age.
         turnId: 'turn-1',
         firstTurnId: 'turn-1',
+        // A run that has a Session has the mandate captured before it.
+        mandate: automationMandate(synthetic, w.rule.name),
       },
       Date.now(),
     );
