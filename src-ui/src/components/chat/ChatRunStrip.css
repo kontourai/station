@@ -1,0 +1,24 @@
+.chat-run-strip {
+  display: flex;
+  flex: none;
+  gap: var(--k-space-2);
+  align-items: center;
+  min-block-size: 28px;
+  padding-inline: var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+  background: var(--k-bg);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.chat-run-strip .chat-run-strip__spinner {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--k-line);
+  border-inline-start-color: var(--k-positive);
+}
+
+.chat-run-strip .streaming-activity {
+  min-width: 0;
+  margin: 0;
+}

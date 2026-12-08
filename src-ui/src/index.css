@@ -7385,6 +7385,35 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     max-height: 100%;
   }
 
+  /* The preview spans both workspace rows with its side regions. */
+  [data-chat-workspace]
+    .app__main
+    > :is([data-region="left"], [data-region="right"]) {
+    grid-row: 2 / -1;
+  }
+
+  [data-chat-workspace]:not([data-chat-span-dock])
+    .app__main
+    > [data-region="bottom"]:not(.is-maximized) {
+    grid-column: 2;
+  }
+
+  [data-chat-workspace]
+    .app__main:has(> [data-region="left"][data-region-rail]) {
+    --region-left-track: 44px;
+  }
+
+  [data-chat-workspace]
+    .app__main:has(> [data-region="right"][data-region-rail]) {
+    --region-right-track: 44px;
+  }
+
+  [data-chat-workspace][data-chat-span-dock]
+    .app__main
+    > :is([data-region="left"], [data-region="right"]) {
+    grid-row: 2;
+  }
+
   .app__main > [data-region="bottom"] {
     height: 100% !important;
   }

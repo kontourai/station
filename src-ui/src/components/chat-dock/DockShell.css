@@ -15,3 +15,44 @@
 .chat-dock:has(> .chat-dock__resize-handle--left) {
   padding-right: calc(var(--k-space-1) * 3 / 2);
 }
+.chat-workspace-region-content:not([hidden]) {
+  display: contents;
+}
+
+.app__main > .chat-dock[data-region][data-region-rail] {
+  border-color: var(--k-line);
+  border-inline-width: 1px;
+  background: var(--k-panel);
+}
+
+.chat-workspace-region-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  height: 100%;
+  padding-block: var(--k-space-2);
+}
+
+.chat-workspace-region-rail > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text-muted);
+}
+
+.chat-workspace-region-rail
+  > button:is(:hover, :focus-visible, [data-selected]) {
+  background: var(--k-bg);
+  color: var(--k-text);
+}
+
+.chat-workspace-region-rail > button:last-child {
+  margin-top: auto;
+}

@@ -59,6 +59,44 @@ out drops one still waiting rather than sending it anywhere else. Station adds t
 engine on this Station. Unanswered questions add nothing, and external engines
 build their own context.
 
+#### Settle when merged
+
+There is no setting for this: the **Settle when merged** preview is the
+switch, together with **Open and Settled inbox**. With both on, on a Station
+you host yourself, Station settles a chat of the Station operator's when it
+sees the last of the chat's linked pull requests merge. The end of the chat
+then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
+
+- Only merged counts. A pull request closed without merging never settles a
+  chat.
+- Only pull requests Station already checks for agent feedback: those a chat
+  owns with feedback (or review of each new head) turned on. Station makes no
+  extra request to the forge for this.
+- One chat per pull request. The chat that is settled is the one whose agent
+  gets that pull request's feedback. Another chat linked to the same pull
+  request is left alone.
+- Only a merge Station saw happen. Station must have checked the pull request
+  at least once before it merged. A pull request that was already merged the
+  first time Station checked it does not settle a chat.
+- Station acts on a merge once, in the check that first sees it. At the end
+  of that check, after any feedback is delivered, it looks at the previews
+  once. If one is off at that moment the merge is never acted on later, also
+  not after you turn the preview on. A preview you switch in those few
+  seconds counts as whatever it is when Station looks.
+- Only a chat that is quiet at that moment: no turn running or queued,
+  nothing waiting for you, no delegated work outstanding, and a last turn
+  that did not fail. A chat that was busy then is not settled later.
+- Only the operator's own chats. A chat someone else started is left alone.
+- A chat you reopen stays open. It is settled again only if another of its
+  pull requests merges later.
+- If Station restarts at the moment it sees the merge, the chat stays open.
+- Your other devices show the settle the next time they read your inbox.
+- With the preview switched off, a chat Station settled keeps its settled
+  record and reads "Settled 2h ago" like any other.
+
+The preview is not offered on a hosted Station, and linked issues are not
+considered.
+
 ## Project settings
 
 Open a Project's settings to change its defaults, sources and access. Desktop
@@ -246,6 +284,7 @@ only when this Station's build can run it; if none is, the section says
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Turning it off keeps your choice of chat; nothing is woken and queued updates are not sent. |
 | `coordinator-picture` | Coordinator working picture | Lets the designated coordinator keep short notes about readable work, shown on Home. | Needs Coordinator chat. Notes can contain work details; access to each source is rechecked. Finished notes expire after seven days. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Personal resolution state syncs across devices. Turning it off preserves saved choices and restores turn-based grouping; no provider cost. |
+| `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `external-session-history` | Third-party history | In global History, browse older conversations and choose which to import. | Browsing reads local provider stores. Imports save messages in Station. |
 | `appearance-studio` | Appearance studio | Adds visual background and styling controls, saved themes, portable theme files and inline chat proposal previews. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
@@ -280,6 +319,7 @@ only when this Station's build can run it; if none is, the section says
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
 | `task-collaboration` | Task collaboration | Shows member names and presence in shared Task rooms. | Project membership and an explicit Task share are still required. |
+| `chat-workspace` | Chat workspace | Try a new chat header, conversation controls and resizable workspace regions. | Changes presentation on this Station. Chat sends and permissions use the usual controls. |
 | `chat-apps` | Chat apps | Shows integration capability status in Customize → Tools and write-back history in Task Details. | Status checks can run `gh auth status` on the Station host; an unverified result does not prove delivery. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
 | `cli-session-groups` | Session groups | Creates and supervises groups of local Tasks for explicitly bound external Engines. | Personal Stations. Running a group can spend provider credits. Turning the preview off stops new group operations. Tasks that already started keep their individual Session controls. |
@@ -299,6 +339,7 @@ only when this Station's build can run it; if none is, the section says
 | `project-room-coordinator` | Coordinator in #general | Makes the Agent you ask in a Project's `#general` its coordinator: it answers, proposes Tasks on a card with **Start** and **Start all**, or sends your message to a running Task, and posts a link when each Task settles ([details](#coordinator-in-general)). Adds Project settings → **Coordinator**. | Each Task runs an agent and can spend model credits. Station enforces how many coordinator Tasks run at once, when they can start, and when guarded tools can open pull requests. Turning it off stops routing, starts and these refusals. Requires a personal Station with Project sharing and separate deployment sign-in disabled. |
 | `side-chats` | Side chats | Lets you open a side chat from a chat: choose **Open a side chat** in the composer's **+** menu. The side chat is an empty fork of the chat, opens in its place with a link back, and is nested under that chat in History ([details](getting-started.md#open-a-side-chat)). | A side chat's first message re-reads the text of the chat it was asked from (a very long chat in part), which costs about as much as that chat's history. Turning it off hides the entry points and lists side chats as ordinary chats, with nothing saying which chat they came from; none is deleted. |
 | `session-cli-reads` | Session reads from the station CLI | Lets a person wait on, digest and list their own Sessions from the CLI: `station sessions wait`, `station sessions digest` and `station activity`. | Read-only. A wait holds one connection for up to 50 seconds at a time, from a bounded per-person pool. |
+| `milestone-feed` | Milestone feed | Lets the Station's operator read which of their own chats ended a turn or need a person, from the `station` CLI (`station milestones`) and the SDK, instead of asking each chat. It is a read you repeat: `--follow` asks again every few seconds. | Read-only, and for the operator alone: any other credential is refused, agents in Station do not read it, and a hosted Station does not offer it. A line is a kind, a chat and a time, never text or a conversation. It covers the events still in Station's live record, so a chat archived before you read it is not in it. A chat attached from outside Station is not in it yet. A turn that ends again after more than 200 of its own events shows twice. Pull request feedback is not in it. Nothing is kept for it and nothing is held open. Turned off, Station answers as if the route did not exist. |
 
 For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Recovery replay for finished turns (completed, failed or cancelled) expires after seven days; this cleanup does not delete conversation history.
 

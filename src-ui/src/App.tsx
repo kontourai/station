@@ -14,6 +14,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
+import {
+  ChatWorkspacePreviewContext,
+  useChatWorkspaceGeometry,
+} from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
 import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
@@ -65,6 +69,7 @@ import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
 import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
 import { foldedDockRegion } from './regions/region-model';
 
@@ -234,6 +239,11 @@ function App({
     navigate,
   } = useNavigation();
   const isMobileViewport = useIsMobile();
+  const workspaceRoot = useRef<HTMLDivElement>(null);
+  const chatWorkspace = useChatWorkspaceGeometry(
+    useSurfaceVisibilityFlags().has('chat-workspace'),
+    workspaceRoot,
+  );
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -747,11 +757,15 @@ function App({
               componentProps={{}}
             />
             <div
+              ref={workspaceRoot}
               className={
                 isPanePopOut ? 'app app--pane-pop-out' : 'app app--with-sidebar'
               }
+              data-chat-workspace={chatWorkspace.enabled || undefined}
+              data-chat-span-dock={chatWorkspace.spanDock || undefined}
             >
-              {/* SHELL-14: the shell chrome is already first in DOM order
+              <ChatWorkspacePreviewContext.Provider value={chatWorkspace}>
+                {/* SHELL-14: the shell chrome is already first in DOM order
               (measured: sidebar → toolbar → route → dock), so the keyboard
               defect was not the order — it was that there is no way PAST the
               chrome. This is the first focusable element in the document and
@@ -759,131 +773,132 @@ function App({
               an `href="#…"` link, because `navigation-store` preserves
               `location.hash` across every navigation: a fragment link would
               stick `#station-main` onto every subsequent URL. */}
-              <button
-                type="button"
-                className="skip-to-content"
-                onClick={() => {
-                  const main = document.getElementById('station-main');
-                  main?.focus();
-                  main?.scrollTo({ top: 0 });
-                }}
-              >
-                Skip to content
-              </button>
-              {!isPanePopOut && <ProjectSidebar />}
-              <div
-                className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
-                  isMobileDockFullscreen
-                    ? ' app__main--mobile-dock-fullscreen'
-                    : ''
-                }`}
-              >
-                {!isPanePopOut && (
-                  <Header
-                    currentView={displayCurrentView}
-                    onNavigate={navigateToView}
-                  />
-                )}
-                <ConnectionBannerSource />
-                {stationRoutes && (
-                  <LazyBoundary
-                    load={loadStationRouteLearning}
-                    componentProps={{}}
-                    pending={null}
-                  />
-                )}
-                <StationDetailsHost />
+                <button
+                  type="button"
+                  className="skip-to-content"
+                  onClick={() => {
+                    const main = document.getElementById('station-main');
+                    main?.focus();
+                    main?.scrollTo({ top: 0 });
+                  }}
+                >
+                  Skip to content
+                </button>
+                {!isPanePopOut && <ProjectSidebar />}
+                <div
+                  className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
+                    isMobileDockFullscreen
+                      ? ' app__main--mobile-dock-fullscreen'
+                      : ''
+                  }`}
+                >
+                  {!isPanePopOut && (
+                    <Header
+                      currentView={displayCurrentView}
+                      onNavigate={navigateToView}
+                    />
+                  )}
+                  <ConnectionBannerSource />
+                  {stationRoutes && (
+                    <LazyBoundary
+                      load={loadStationRouteLearning}
+                      componentProps={{}}
+                      pending={null}
+                    />
+                  )}
+                  <StationDetailsHost />
 
-                {showShortcutsCheatsheet && (
-                  <LazyBoundary
-                    load={loadShortcutsCheatsheet}
-                    componentProps={{
-                      isOpen: true,
-                      onClose: () => setShowShortcutsCheatsheet(false),
-                    }}
-                    pending={null}
-                  />
-                )}
+                  {showShortcutsCheatsheet && (
+                    <LazyBoundary
+                      load={loadShortcutsCheatsheet}
+                      componentProps={{
+                        isOpen: true,
+                        onClose: () => setShowShortcutsCheatsheet(false),
+                      }}
+                      pending={null}
+                    />
+                  )}
 
-                {/* SHELL-14: the route outlet had no `main` landmark at all — a
+                  {/* SHELL-14: the route outlet had no `main` landmark at all — a
                 screen reader's landmark list held only the sidebar's `nav`
                 and the toolbar's `header`. `tabIndex={-1}` makes it a
                 programmatic focus target for the skip control without adding
                 a tab stop of its own. */}
-                <main
-                  className="main-content"
-                  style={
-                    isAmbientMobileDockFullscreen
-                      ? { visibility: 'hidden' }
-                      : undefined
-                  }
-                  id="station-main"
-                  tabIndex={-1}
-                  inert={isAmbientMobileDockFullscreen || undefined}
-                  aria-hidden={isAmbientMobileDockFullscreen || undefined}
-                >
-                  <div
-                    className="content-view fold-avoid-crease"
-                    ref={contentViewRef}
+                  <main
+                    className="main-content"
+                    style={
+                      isAmbientMobileDockFullscreen
+                        ? { visibility: 'hidden' }
+                        : undefined
+                    }
+                    id="station-main"
+                    tabIndex={-1}
+                    inert={isAmbientMobileDockFullscreen || undefined}
+                    aria-hidden={isAmbientMobileDockFullscreen || undefined}
                   >
-                    {[
-                      'home',
-                      'task',
-                      'board',
-                      'personal-board',
-                      'project',
-                      'layout',
-                      'workspace-pane',
-                      'project-session-board',
-                      'project-flow-console',
-                    ].includes(displayCurrentView.type) && (
-                      <WorkspaceStationState />
-                    )}
-                    <SetupReturnNotice />
-                    {window.location.pathname === '/' ? (
-                      // #928 C2a: `/` renders the `main` region's occupant.
-                      // Home (the default, and what a null occupant means) is
-                      // `renderHomeRoute` above; any other surface renders its
-                      // own shell in `main`. Other routes ignore the occupant
-                      // and render the routed view; the occupant is kept.
-                      <MainRegionSurface
-                        occupant={regionModel?.regions.main.occupant ?? null}
-                        renderHome={renderHomeRoute}
-                      />
-                    ) : (
-                      routedView
-                    )}
-                  </div>
-                </main>
-                {/* A detail view's mobile action bar mounts here, not inside the
+                    <div
+                      className="content-view fold-avoid-crease"
+                      ref={contentViewRef}
+                    >
+                      {[
+                        'home',
+                        'task',
+                        'board',
+                        'personal-board',
+                        'project',
+                        'layout',
+                        'workspace-pane',
+                        'project-session-board',
+                        'project-flow-console',
+                      ].includes(displayCurrentView.type) && (
+                        <WorkspaceStationState />
+                      )}
+                      <SetupReturnNotice />
+                      {window.location.pathname === '/' ? (
+                        // #928 C2a: `/` renders the `main` region's occupant.
+                        // Home (the default, and what a null occupant means) is
+                        // `renderHomeRoute` above; any other surface renders its
+                        // own shell in `main`. Other routes ignore the occupant
+                        // and render the routed view; the occupant is kept.
+                        <MainRegionSurface
+                          occupant={regionModel?.regions.main.occupant ?? null}
+                          renderHome={renderHomeRoute}
+                        />
+                      ) : (
+                        routedView
+                      )}
+                    </div>
+                  </main>
+                  {/* A detail view's mobile action bar mounts here, not inside the
                 route outlet it is fixed over (DetailFooterSlot.tsx). It follows
                 the outlet when the full-screen dock hides it. */}
-                <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
+                  <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                {showAmbientChatDock && <RegionShells />}
-                {!isPanePopOut && (
-                  <LazyBoundary
-                    load={loadDeferredAppOverlays}
-                    componentProps={{}}
-                    pending={null}
-                  />
-                )}
-                <NativeContextMenuGuard />
-                {/* Single floating voice affordance: the S2S pill. The separate STT
+                  {showAmbientChatDock && <RegionShells />}
+                  {!isPanePopOut && (
+                    <LazyBoundary
+                      load={loadDeferredAppOverlays}
+                      componentProps={{}}
+                      pending={null}
+                    />
+                  )}
+                  <NativeContextMenuGuard />
+                  {/* Single floating voice affordance: the S2S pill. The separate STT
               FAB was unmounted here first — having both rendered two floating
               mics (opposite corners) whenever voice was enabled — and its
               module (`components/voice/GlobalVoiceButton.tsx`) has since been
               deleted, so no caller can bring the second mic back. STT while
               typing remains available via the inline VoiceOrb in the chat
               input. */}
-                {!isPanePopOut && featureSettings.voiceS2SEnabled && (
-                  <LazyBoundary
-                    load={loadVoicePill}
-                    componentProps={{}}
-                    pending={null}
-                  />
-                )}
-              </div>
+                  {!isPanePopOut && featureSettings.voiceS2SEnabled && (
+                    <LazyBoundary
+                      load={loadVoicePill}
+                      componentProps={{}}
+                      pending={null}
+                    />
+                  )}
+                </div>
+              </ChatWorkspacePreviewContext.Provider>
             </div>
           </ChatAuthRecoveryProvider>
         </LayoutChatPlacementContext.Provider>

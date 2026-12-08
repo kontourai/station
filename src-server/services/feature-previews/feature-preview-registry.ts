@@ -118,6 +118,12 @@ export class FeaturePreviewRegistry {
       description: 'Show member names and presence in shared Task rooms.',
     });
     this.rememberConsumer({
+      id: 'chat-workspace',
+      label: 'Chat workspace',
+      description:
+        'Try a new chat header, conversation controls and resizable workspace regions.',
+    });
+    this.rememberConsumer({
       id: 'pull-request-workspace',
       label: 'Pull request workspace',
       description:

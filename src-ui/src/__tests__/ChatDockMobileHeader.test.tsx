@@ -6,7 +6,7 @@ import {
  * @vitest-environment jsdom
  */
 
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockMoreAction } from '../components/chat-dock/ChatDockHeaderMoreMenu';
@@ -268,6 +268,52 @@ test.each([
 );
 
 describe('mobile conversation focus', () => {
+  test('the preview-off sheet keeps the main ordering and coordinator row', async () => {
+    const coordinate = vi.fn();
+    renderHeader({
+      showConnection: false,
+      projectScope: null,
+      onTurnIntoTask: vi.fn(),
+      onOpenBackgroundTasks: vi.fn(),
+      backgroundTasksRunningCount: 2,
+      panelActions: [
+        {
+          key: 'panel-files',
+          label: 'Changed files (2)',
+          checked: false,
+          onSelect: vi.fn(),
+        },
+      ],
+      copyActions: [
+        {
+          key: 'coordinator-designate',
+          label: 'Make project coordinator',
+          onSelect: coordinate,
+        },
+        { key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() },
+      ],
+    });
+    const sheet = await openActions();
+    const rows = Array.from(sheet.querySelectorAll('[role^="menuitem"]')).map(
+      (item) => item.textContent?.trim(),
+    );
+    expect(rows).toEqual([
+      'New chat',
+      'Changed files (2)',
+      'Make project coordinator',
+      'Copy chat ID',
+      'Chats',
+      'New Task from this',
+      'Background tasks — 2 running',
+      'Full screen',
+      'Chat settings',
+    ]);
+    fireEvent.click(
+      within(sheet).getByRole('menuitem', { name: 'Make project coordinator' }),
+    );
+    expect(coordinate).toHaveBeenCalledOnce();
+  });
+
   test('keeps project choice out of the unresolved header', () => {
     renderHeader({ agentIdentity: null });
     expect(
