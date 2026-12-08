@@ -906,7 +906,9 @@
 
     "packages/sdk/src/__tests__/cli-session-groups.test.ts",
 
-    "packages/contracts/src/delegation-group.ts"
+    "packages/contracts/src/delegation-group.ts",
+
+    "packages/sdk/src/client/project-worktrees.ts"
   ],
 
   "checks": [
