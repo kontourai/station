@@ -6476,45 +6476,69 @@ test.each([
   },
 );
 
-test('a first-step dispatch held after its admission: the stored mandate loses its step list, the provider send is never called and the run fails step_mandate_damaged', async () => {
-  const gate = handoffGate();
-  const w = await steppedWorld({ turnPreparation: gate.preparation });
-  const send = vi.spyOn(w.adapter, 'sendTurn');
-  gate.hold();
-  await w.previews.setEnabled('github-automation-actions', true);
-  const { intentId } = w.ledger.listActionIntents()[0]!;
-  await w.runtime.tick();
-  // Step one's dispatch passed its first admission and waits before the
-  // provider is called.
-  await vi.waitFor(() => expect(gate.entered).toHaveBeenCalled(), {
-    timeout: 15_000,
-  });
-  const held = w.ledger.readIntent(intentId)!;
-  expect(held.stepEngine).toBeDefined();
-  expect((held.mandate!.action as NativeAction).steps).toHaveLength(2);
-  expect(send).not.toHaveBeenCalled();
-  // Only the mandate's step list is removed. The intent still decodes, and
-  // read from its mandate alone it no longer looks like a stepped run.
-  rewriteStoredIntent(w, intentId, (body) => {
-    delete body.mandate.action.steps;
-  });
-  const damaged = w.ledger.readIntent(intentId)!;
-  expect((damaged.mandate!.action as NativeAction).steps).toBeUndefined();
-  expect((damaged.action as NativeAction).steps).toHaveLength(2);
-  expect(damaged.stepEngine).toEqual(held.stepEngine);
-  gate.release();
-  await failedWith(w, held, 'step_mandate_damaged');
-  expect(send).not.toHaveBeenCalled();
-  expect(w.adapter.sends).toEqual([]);
-  await w.runtime.tick();
-  expect(send).not.toHaveBeenCalled();
-});
+test.each([
+  [
+    'the stored mandate loses its step list',
+    (body: Record<string, any>) => {
+      delete body.mandate.action.steps;
+    },
+  ],
+  [
+    'the whole stored mandate is gone',
+    (body: Record<string, any>) => {
+      delete body.mandate;
+    },
+  ],
+] as const)(
+  'a first-step dispatch held after its admission: %s, the provider send is never called and the run fails step_mandate_damaged',
+  async (_name, damage) => {
+    const gate = handoffGate();
+    const w = await steppedWorld({ turnPreparation: gate.preparation });
+    const send = vi.spyOn(w.adapter, 'sendTurn');
+    gate.hold();
+    await w.previews.setEnabled('github-automation-actions', true);
+    const { intentId } = w.ledger.listActionIntents()[0]!;
+    await w.runtime.tick();
+    // Step one's dispatch passed its first admission and waits before the
+    // provider is called.
+    await vi.waitFor(() => expect(gate.entered).toHaveBeenCalled(), {
+      timeout: 15_000,
+    });
+    const held = w.ledger.readIntent(intentId)!;
+    expect(held.stepEngine).toBeDefined();
+    expect((held.mandate!.action as NativeAction).steps).toHaveLength(2);
+    expect(send).not.toHaveBeenCalled();
+    // Only the mandate is damaged. The intent still decodes; its action's
+    // steps, its engine record and its reserved Session are as they were.
+    rewriteStoredIntent(w, intentId, damage);
+    const damaged = w.ledger.readIntent(intentId)!;
+    expect(
+      (damaged.mandate?.action as NativeAction | undefined)?.steps,
+    ).toBeUndefined();
+    expect((damaged.action as NativeAction).steps).toHaveLength(2);
+    expect(damaged.stepEngine).toEqual(held.stepEngine);
+    expect(damaged.sessionId).toBe(held.sessionId);
+    expect(damaged.sessionId).toBeDefined();
+    gate.release();
+    await failedWith(w, held, 'step_mandate_damaged');
+    expect(send).not.toHaveBeenCalled();
+    expect(w.adapter.sends).toEqual([]);
+    await w.runtime.tick();
+    expect(send).not.toHaveBeenCalled();
+  },
+);
 
 test.each([
   [
     'its mandate lost its step list',
     (body: Record<string, any>) => {
       delete body.mandate.action.steps;
+    },
+  ],
+  [
+    'its whole mandate is gone',
+    (body: Record<string, any>) => {
+      delete body.mandate;
     },
   ],
   [
@@ -6568,6 +6592,31 @@ test('a Continue answered just before the wait’s seven days, whose engine chec
   expect(w.ledger.readIntent(intent.intentId)?.stepAnswers).toMatchObject([
     { stepIndex: 0, choiceId: 'yes' },
   ]);
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('a resume that waits for the ledger until after the wait’s seven days queues nothing: the runtime hands the ledger a clock, not a time taken before the wait', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  const forward = clockForward();
+  forward(AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs - MINUTE);
+  // Two minutes pass between the runtime's call and the ledger's
+  // transaction, as when it waits for another writer.
+  const resume = w.ledger.resumeStep.bind(w.ledger);
+  const called = vi
+    .spyOn(w.ledger, 'resumeStep')
+    .mockImplementation((...args) => {
+      forward(2 * MINUTE);
+      return resume(...args);
+    });
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  expect(called).toHaveBeenCalledTimes(1);
+  expect(settled(w, intent)).toMatchObject({
+    state: 'failed',
+    reason: 'step_wait_ceiling',
+  });
+  expect(w.ledger.readIntent(intent.intentId)?.stepIndex ?? 0).toBe(0);
   await w.runtime.tick();
   expect(w.adapter.sends).toHaveLength(1);
 });

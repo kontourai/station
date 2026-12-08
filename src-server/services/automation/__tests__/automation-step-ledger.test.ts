@@ -5,6 +5,7 @@
  * engine: only the ledger over a real SQLite file.
  */
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionIntent,
@@ -50,6 +51,7 @@ const THREE_STEPS: AutomationStep[] = [
 
 describe('AutomationLedger step transitions', () => {
   let ledger: AutomationLedger;
+  let directory: string;
   let now: number;
   const tick = () => {
     now += 1000;
@@ -57,10 +59,8 @@ describe('AutomationLedger step transitions', () => {
   };
 
   beforeEach(() => {
-    ledger = createAutomationLedger({
-      directory: join(makeTempDir('automation-step-ledger-'), 'automation'),
-      busyTimeoutMs: 200,
-    });
+    directory = join(makeTempDir('automation-step-ledger-'), 'automation');
+    ledger = createAutomationLedger({ directory, busyTimeoutMs: 200 });
     now = Date.now();
   });
   afterEach(() => ledger.close());
@@ -237,6 +237,51 @@ describe('AutomationLedger step transitions', () => {
     expect(
       ledger.resumeStep(first.intentId, expiry - 1, first.wait!.id).kind,
     ).toBe('resumed');
+  });
+
+  test('the time a resume judges the ceiling with is taken inside its transaction, once the write lock is held', () => {
+    const first = waiting('late-lock');
+    expect(
+      ledger.answerStep(
+        first.intentId,
+        { waitId: first.wait!.id, choiceId: 'yes', principalId: 'operator-1' },
+        tick(),
+      ).kind,
+    ).toBe('answered');
+    const expiry =
+      Date.parse(first.wait!.openedAt) +
+      AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs;
+    // A second connection tells whether the ledger holds the write lock.
+    const probe = new DatabaseSync(join(directory, 'automation.sqlite'), {
+      timeout: 0,
+    });
+    try {
+      const lockHeld = () => {
+        try {
+          probe.exec('BEGIN IMMEDIATE');
+          probe.exec('ROLLBACK');
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      // A clock that crosses the ceiling while the resume waits for the
+      // lock: read before the lock is held it is one millisecond short.
+      const readWithTheLockHeld: boolean[] = [];
+      const clock = () => {
+        const held = lockHeld();
+        readWithTheLockHeld.push(held);
+        return held ? expiry : expiry - 1;
+      };
+      expect(ledger.resumeStep(first.intentId, clock, first.wait!.id)).toEqual({
+        kind: 'expired',
+      });
+      // Read once, inside the transaction.
+      expect(readWithTheLockHeld).toEqual([true]);
+      expect(ledger.readIntent(first.intentId)?.state).toBe('waiting');
+    } finally {
+      probe.close();
+    }
   });
 
   test('unanswered waits never crowd pending work out of the scan', () => {

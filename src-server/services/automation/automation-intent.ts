@@ -348,20 +348,24 @@ export function automationRunIsStepped(
  * so the two lists are equal for every intent Station wrote: same ids,
  * instructions, questions, choices and order. An intent where they differ
  * is damaged, and for a stepped run (`automationRunIsStepped`) a missing
- * list is a difference: on the action, or on a captured mandate. Its run
- * fails `step_mandate_damaged` and nothing is asked or sent. The automation
- * runtime asks this wherever it reads a decoded stepped intent; other
- * mandate fields may differ through amendments.
+ * list is a difference: on the action, or on a captured mandate. So is a
+ * missing mandate once the run has an engine record or a Session: the
+ * mandate is written before either, so only a run that has neither can be
+ * without one. Its run fails `step_mandate_damaged` and nothing is asked or
+ * sent. The automation runtime asks this wherever it reads a decoded
+ * stepped intent; other mandate fields may differ through amendments.
  */
 export function automationStepsIntact(
   intent: Pick<AutomationActionIntent, 'action' | 'mandate'> &
-    Partial<Pick<AutomationActionIntent, 'stepEngine'>>,
+    Partial<Pick<AutomationActionIntent, 'stepEngine' | 'sessionId'>>,
 ): boolean {
   if (!automationRunIsStepped(intent)) return true;
   const stated = statedSteps(intent.action);
   if (!stated) return false;
-  // Not captured yet: the run has not started.
-  if (!intent.mandate) return true;
+  // "Not captured yet" is true only of a run that has not started: no
+  // engine record and no reserved or started Session.
+  if (!intent.mandate)
+    return intent.stepEngine === undefined && intent.sessionId === undefined;
   return (
     canonical(statedSteps(intent.mandate.action) ?? null) === canonical(stated)
   );

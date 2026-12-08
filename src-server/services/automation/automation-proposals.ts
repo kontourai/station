@@ -642,6 +642,27 @@ function describeSourceProposal(
   };
 }
 
+/**
+ * #5869: a proposal as a surface is handed it. With the `automation-steps`
+ * preview off, a proposed rule in steps is described exactly as the same
+ * rule without steps: Station's sentences about the steps, the wait and
+ * text-only execution are left out. Its stored `rule`, steps included, is
+ * returned as stored, so a client that writes the rule back does not lose
+ * them. With the preview on, and for any other proposal, nothing changes.
+ */
+export function automationProposalForSurface<T extends AutomationProposal>(
+  proposal: T,
+  stepsEnabled: boolean,
+): T {
+  if (stepsEnabled) return proposal;
+  const {
+    opensSteps: _opensSteps,
+    authoritySteps: _authoritySteps,
+    ...description
+  } = proposal.description;
+  return { ...proposal, description };
+}
+
 function describeRuleProposal(
   rule: AutomationRuleProposalInput,
   source: { repository: string; pending: boolean } | undefined,
@@ -668,10 +689,15 @@ function describeRuleProposal(
     ...(steps ? { opensSteps: steps } : {}),
     wakes: `Agent ${action.agentId} in ${projectLabel(context, action.projectId)}, with the agent's instructions below.`,
     // #5869: a rule in steps states no approval mode and its Agent has
-    // nothing to act with, so it is not said to ask before acting.
-    authority: steps
-      ? `Answers in text and cannot use tools: it has no approval mode and never has full access. ${limits}`
-      : `Asks before acting (approval mode ask) and never has full access. ${limits}`,
+    // nothing to act with. That sentence is its own field, shown in place
+    // of `authority` only while the steps preview is on; `authority` is
+    // what the same rule without steps says.
+    authority: `Asks before acting (approval mode ask) and never has full access. ${limits}`,
+    ...(steps
+      ? {
+          authoritySteps: `Answers in text and cannot use tools: it has no approval mode and never has full access. ${limits}`,
+        }
+      : {}),
     startsAs:
       'Created observing: it records what it would have done for each matching run but never starts a Task.',
     ifEnabled:

@@ -474,9 +474,14 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     'A Task in Project A (local-project-a) for a matching run, at most 2 per hour.';
   const OPENS_STEPS =
     "The Task runs in 2 steps: after each step but the last it asks you the agent's question below and waits up to 7 days. Only your answer starts the next step.";
-  /** The card's "Opens" fact, as a person reads it. */
-  const opensText = () =>
-    screen.getByText('Opens').nextElementSibling?.textContent;
+  const AUTHORITY_WITHOUT_STEPS =
+    'Asks before acting (approval mode ask) and never has full access. Each run is limited to 4 turns, 200,000 tokens and 30 minutes.';
+  const AUTHORITY_STEPS =
+    'Answers in text and cannot use tools: it has no approval mode and never has full access. Each run is limited to 4 turns, 200,000 tokens and 30 minutes.';
+  /** One fact of the card, as a person reads it. */
+  const factText = (name: string) =>
+    screen.getByText(name).nextElementSibling?.textContent;
+  const opensText = () => factText('Opens');
 
   test('a proposed rule’s steps are shown with what the agent wrote; a rule without steps shows none (#5869)', async () => {
     schedule = {
@@ -510,8 +515,8 @@ describe('an Automation proposal waits for the person (#4830)', () => {
             ...ruleProposal.description,
             opens: OPENS_WITHOUT_STEPS,
             opensSteps: OPENS_STEPS,
-            authority:
-              'Answers in text and cannot use tools: it has no approval mode and never has full access.',
+            authority: AUTHORITY_WITHOUT_STEPS,
+            authoritySteps: AUTHORITY_STEPS,
           },
         },
       ],
@@ -524,6 +529,8 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     });
     // Station's sentence about the steps follows what the rule opens.
     expect(opensText()).toBe(`${OPENS_WITHOUT_STEPS} ${OPENS_STEPS}`);
+    // And what a rule in steps may do replaces the line of a rule without.
+    expect(factText('Authority')).toBe(AUTHORITY_STEPS);
     const steps = within(written).getByTestId('automation-step-list');
     expect(
       within(steps)
@@ -548,8 +555,11 @@ describe('an Automation proposal waits for the person (#4830)', () => {
       // Nor does Station's own description say anything of steps or of a
       // wait: it reads as the card of the same rule without steps.
       expect(opensText()).toBe(OPENS_WITHOUT_STEPS);
+      // The description this card was handed still carries both stepped
+      // sentences; the card shows neither.
+      expect(factText('Authority')).toBe(AUTHORITY_WITHOUT_STEPS);
       expect(document.body.textContent).not.toMatch(
-        /runs in 2 steps|Only your answer starts the next step/,
+        /runs in 2 steps|Only your answer starts the next step|Answers in text/,
       );
       off.unmount();
     } finally {

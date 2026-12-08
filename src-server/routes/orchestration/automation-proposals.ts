@@ -40,6 +40,7 @@ import {
   type AutomationProposalStore,
   type AutomationTargetBinding,
   automationIdForProposal,
+  automationProposalForSurface,
   planRuleProposal,
   planSourceProposal,
   sameAutomationTargetBinding,
@@ -368,10 +369,16 @@ export function createAutomationProposalRoutes(
     return c.json(
       {
         success: true,
-        data: deps.store.recentProposals(
-          caller.conversationId,
-          AGENT_LIST_LIMIT,
-        ),
+        // #5869: with the steps preview off a rule in steps is described
+        // as the same rule without steps, here as on the person's card.
+        data: deps.store
+          .recentProposals(caller.conversationId, AGENT_LIST_LIMIT)
+          .map((proposal) =>
+            automationProposalForSurface(
+              proposal,
+              deps.stepsEnabled?.() === true,
+            ),
+          ),
       },
       200,
       NO_STORE,

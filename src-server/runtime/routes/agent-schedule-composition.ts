@@ -41,6 +41,7 @@ import { stationControlRequestAuthority } from '../../security/station-control-r
 import {
   type AutomationProposalStore,
   agentDefinitionDigest,
+  automationProposalForSurface,
 } from '../../services/automation/automation-proposals.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
@@ -591,8 +592,11 @@ export function composeAgentSchedule(
             } catch {
               marked = true;
             }
+            // #5869: read at each listing. With the steps preview off a
+            // rule in steps is described as the same rule without steps.
+            const stepsEnabled = proposals?.stepsEnabled?.() === true;
             return open.map((proposal) => ({
-              ...proposal,
+              ...automationProposalForSurface(proposal, stepsEnabled),
               untrustedContentNow: marked,
             }));
           },

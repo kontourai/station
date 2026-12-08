@@ -616,9 +616,16 @@ export interface AutomationLedger {
    * takes. The wall deadline moves later by the time waited, so waiting is
    * not working time. Inside the same transaction it rechecks the wait it
    * is asked about (`waitId`, when given) and that wait's ceiling: an
-   * answer given in time does not let a later resume queue a turn.
+   * answer given in time does not let a later resume queue a turn. Given a
+   * clock for `now`, it is read inside the transaction, once the write lock
+   * is held, and that one time judges the ceiling and is written: waiting
+   * for another writer cannot carry a resume past the ceiling.
    */
-  resumeStep(intentId: string, now: number, waitId?: string): ResumeStepOutcome;
+  resumeStep(
+    intentId: string,
+    now: number | (() => number),
+    waitId?: string,
+  ): ResumeStepOutcome;
   /**
    * #5869: ends a waiting run (a `stop` choice, the wait ceiling, a
    * revocation, a takeover, an engine that may no longer run it). Applies only while
@@ -1656,10 +1663,14 @@ class SqliteAutomationLedger implements AutomationLedger {
 
   resumeStep(
     intentId: string,
-    now: number,
+    clock: number | (() => number),
     waitId?: string,
   ): ResumeStepOutcome {
     return this.transaction(() => {
+      // The write lock is held from here. The time is taken now, not before
+      // the wait for the lock, and is the one time this transaction judges
+      // the ceiling with and writes.
+      const now = typeof clock === 'function' ? clock() : clock;
       this.reconcileDeadClaims(now);
       const current = this.readIntent(intentId);
       const answer = current?.wait?.answer;

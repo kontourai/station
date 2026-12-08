@@ -561,9 +561,10 @@ Waiting and the budget:
   resume, and stays waiting, answered, while none is free. The wait ceiling
   keeps counting meanwhile, and the resume itself rechecks it: the ledger
   compares the wait it was asked about and that wait's seven days inside
-  the transaction that would queue the step, so an answer given in time
-  whose checks end after the ceiling queues nothing and the run ends as an
-  expired wait.
+  the transaction that would queue the step, with a time taken once its
+  write lock is held, so neither a check that ends after the ceiling nor a
+  wait for another writer lets an answer given in time queue a step. The
+  run ends as an expired wait.
 - Open stepped runs are capped: `maxWaitingRunsPerRule` (5) for one rule and
   `maxWaitingRuns` (20) for the Station. A stepped run counts from its start
   until it settles (running a step, or waiting), so the number waiting can
@@ -636,8 +637,10 @@ may still differ through amendments.
 Whether a run is a stepped run is decided before its mandate is trusted. Any
 one of three says so: the engine record on its intent (`stepEngine`), steps
 on its rule's action, or steps on its mandate. For such a run a missing
-step list is a difference like any other, so a stored mandate that lost its
-list fails the run `step_mandate_damaged` at final admission, and the
+step list is a difference like any other, and so is a missing mandate once
+the run has an engine record or a Session (the mandate is written before
+either). A stored mandate that lost its list, or is gone, fails the run
+`step_mandate_damaged` at final admission, and the
 resolver the adapters ask refuses its Session instead of answering "not a
 stepped run", which would hand the turn to an adapter's own default client.
 

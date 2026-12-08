@@ -1164,6 +1164,13 @@ export type AutomationProposalDescription = Readonly<{
    * without steps would say.
    */
   opensSteps?: string;
+  /**
+   * #5869: for a rule in steps, what its runs may do (they answer in text
+   * and have no approval mode), shown in place of `authority` only while
+   * the `automation-steps` preview is on. `authority` alone is what the
+   * same rule without steps would say.
+   */
+  authoritySteps?: string;
   wakes: string;
   authority: string;
   startsAs: string;

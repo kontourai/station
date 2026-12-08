@@ -2688,7 +2688,11 @@ class AutomationActionsRuntime implements AutomationActions {
     if (!this.options.inbox()) return;
     // The checks above took time. The ledger rechecks this wait and its
     // ceiling in the transaction that would queue the step.
-    const resumed = ledger.resumeStep(intent.intentId, Date.now(), wait.id);
+    const resumed = ledger.resumeStep(
+      intent.intentId,
+      () => Date.now(),
+      wait.id,
+    );
     if (resumed.kind === 'expired') {
       await this.endWaiting(intent, {
         state: 'failed',

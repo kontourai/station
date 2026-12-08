@@ -15,7 +15,11 @@ import {
 } from '../../hooks/usePresenceList';
 import { clockTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { AutomationStepList, WhenAutomationSteps } from '../AutomationStepList';
+import {
+  AutomationStepList,
+  useAutomationStepsEnabled,
+  WhenAutomationSteps,
+} from '../AutomationStepList';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -517,6 +521,7 @@ function AutomationProposalCard({
   const name =
     proposal.kind === 'source' ? proposal.source.name : proposal.rule.name;
   const rule = proposal.kind === 'rule' ? proposal.rule : undefined;
+  const stepsEnabled = useAutomationStepsEnabled();
   const untrusted =
     description.untrusted ??
     (proposal.untrustedContentNow
@@ -553,7 +558,14 @@ function AutomationProposalCard({
         <dt>Wakes</dt>
         <dd>{description.wakes}</dd>
         <dt>Authority</dt>
-        <dd>{description.authority}</dd>
+        <dd>
+          {/* #5869: what a rule in steps may do is said only while the
+              steps preview is on; otherwise the card reads as the same
+              rule without steps. */}
+          {stepsEnabled && description.authoritySteps
+            ? description.authoritySteps
+            : description.authority}
+        </dd>
         <dt>Starts</dt>
         <dd>{enable ? description.ifEnabled : description.startsAs}</dd>
       </dl>

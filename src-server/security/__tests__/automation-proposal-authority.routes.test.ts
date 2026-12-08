@@ -1757,16 +1757,54 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
       plain.body.data.description.opens,
     );
     expect(proposed.body.data.description.opens).not.toMatch(/step|wait/i);
-    // A rule in steps has no approval mode and nothing to act with.
-    expect(proposed.body.data.description.authority).toMatch(
+    // A rule in steps has no approval mode and nothing to act with. That
+    // too is its own field, beside the line the same rule without steps
+    // gets.
+    expect(proposed.body.data.description.authoritySteps).toMatch(
       /^Answers in text and cannot use tools: it has no approval mode/,
     );
-    expect(proposed.body.data.description.authority).not.toMatch(
+    expect(proposed.body.data.description.authoritySteps).not.toMatch(
       /before acting/,
     );
+    expect(plain.body.data.description.authoritySteps).toBeUndefined();
     expect(plain.body.data.description.authority).toMatch(
       /^Asks before acting \(approval mode ask\)/,
     );
+    expect(proposed.body.data.description.authority).toBe(
+      plain.body.data.description.authority,
+    );
+    // With the preview turned off afterwards, the chat's schedule and the
+    // agent's own list describe the stored proposal as the same rule
+    // without steps. The stored rule comes back as stored, steps included.
+    const describedAs = async (id: string) => ({
+      card: (
+        await person('GET', schedule(conversationId))
+      ).body.data.automationProposals.find((p: { id: string }) => p.id === id),
+      listed: (await agent('bound', sessionId, 'GET', LIST)).body.data.find(
+        (p: { id: string }) => p.id === id,
+      ),
+    });
+    const on = await describedAs(proposed.body.data.id);
+    for (const shown of [on.card, on.listed]) {
+      expect(shown.description.opensSteps).toContain('runs in 2 steps');
+      expect(shown.description.authoritySteps).toMatch(/^Answers in text/);
+    }
+    facts.stepsEnabled = false;
+    const off = await describedAs(proposed.body.data.id);
+    const same = await describedAs(plain.body.data.id);
+    for (const [shown, unstepped] of [
+      [off.card, same.card],
+      [off.listed, same.listed],
+    ]) {
+      expect(shown.description).not.toHaveProperty('opensSteps');
+      expect(shown.description).not.toHaveProperty('authoritySteps');
+      expect(shown.description).toEqual(unstepped.description);
+      expect(JSON.stringify(shown.description)).not.toMatch(
+        /step|wait|Answers in text/i,
+      );
+      expect(shown.rule.action.steps).toEqual(STEPS);
+    }
+    facts.stepsEnabled = true;
     expect(JSON.stringify(proposed.body.data.description)).not.toContain(
       'Open a pull request with the fix?',
     );
