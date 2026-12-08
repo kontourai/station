@@ -220,6 +220,14 @@ crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
 holds another repository; a preserve policy leaves it untouched.
 
+**A chat's own worktree.** A chat a person starts in a Project whose mode is
+worktree is provisioned with the preserve policy, unless the request states
+`cleanupOnCompletion` itself. A Session exit is not a decision about the work
+in it: the worktree, its branch and any change that was not committed stay,
+and the chat's next message runs in the same folder. They are removed by a
+person's `discarded` settlement, not by cleanup. A delegation and a Task state
+their own policy where they provision.
+
 **Scope and limits.** Task-owned worktrees ([#4507](task-dispatcher.md#workspace-isolation))
 are shared by a Task's Sessions and are refused here (`task-owned-worktree`).
 Station does not apply output onto a base that has moved, and records
