@@ -124,7 +124,9 @@
 
     "src-ui/src/components/updates/SavedStationUpdates.tsx",
 
-    "src-ui/src/hooks/useStationProbes.ts"
+    "src-ui/src/hooks/useStationProbes.ts",
+
+    "src-server/knowledge-store/memory-brief-provider.ts"
   ],
 
   "checks": [
