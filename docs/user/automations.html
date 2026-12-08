@@ -113,6 +113,65 @@
 <p>With the <strong>GitHub automation Tasks</strong> feature preview enabled, a Station operator can choose a standing Task for a GitHub workflow rule. Pick an existing Task created by that rule for the same workflow and branch. Use <code>station automation rules</code> to find the rule and <code>station automation rule-update &lt;rule-id&gt; --file=&lt;path&gt;</code> to update it. Keep its existing rule fields and set <code>episode.recurringTaskId</code> to the Task ID in the rule file. The episode must already have a recovery matcher in <code>episode.closeOn</code>.</p>
 <p>Future episodes reuse that Task and start a fresh session under the existing attempt and rate limits. The Task Overview shows <strong>Workflow history</strong> with links to observed failures and the run that closed each episode. Open prior agent sessions from <strong>Workflow history</strong>. When the next run is recorded, <strong>Previous Tasks</strong> links earlier Tasks that Station can match to the same rule and episode key. Use the Task status menu to mark it <strong>Done</strong> after reviewing the outcome. A later failure can reopen it. New episodes wait while the standing Task is in review or blocked. Mark the Task <strong>Done</strong> when that work is resolved. Canceled Tasks cannot reopen.</p>
 <p>For triage rules where a green run is the completion criterion, also set <code>episode.completeOnRecovery</code> to <code>true</code>. Station can then move a Task from <strong>In progress</strong> or <strong>Review</strong> to <strong>Done</strong> after the episode closes and its agent completes, provided there is no newer episode, open Task question, review thread, or declared or kept pull request. Use manual completion when the rule also owns remediation or review.</p>
+<h2 id="run-a-github-rule-in-steps-and-answer-between-them">Run a GitHub rule in steps and answer between them</h2>
+<p>With the <strong>Automation steps</strong> feature preview enabled (and <strong>GitHub automation Tasks</strong>), a GitHub rule can run in up to four steps and wait for your answer between them.</p>
+<p>A rule in steps needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider (<strong>Customize → Providers</strong>). For that rule the Agent answers in text and cannot use tools: it can draft, summarise and ask you something, and it cannot change files or run commands.</p>
+<p>What reaches the model is the Agent's instructions, its model, and the Task brief Station writes for every dispatched Task. Its tools, tool servers, skills, memory and access to the Project's files do not. The same Agent keeps all of them everywhere else: in a chat, on a schedule, and in a rule without steps.</p>
+<p>An Agent on any other engine (Claude Code, Codex and the rest), or one whose model comes from another kind of provider, cannot run a rule in steps yet. For an engine that can act, Station cannot yet show that a later step is allowed nothing the first step was not, after a wait that may last days. Those engines will be added one at a time.</p>
+<p>A step has its own instructions. Every step but the last also has a question and up to four choices; each choice either continues to the next step or stops. Add <code>steps</code> to the rule's <code>action</code> in the rule file and create or update it with <code>station automation rule-create</code> or <code>rule-update</code>:</p>
+<pre><code>
+&quot;steps&quot;: [
+  {
+    &quot;id&quot;: &quot;look&quot;,
+    &quot;instructions&quot;: &quot;Find the cause and report it. Change nothing.&quot;,
+    &quot;ask&quot;: {
+      &quot;question&quot;: &quot;Open a pull request with the fix?&quot;,
+      &quot;choices&quot;: [
+        { &quot;id&quot;: &quot;yes&quot;, &quot;label&quot;: &quot;Open it&quot;, &quot;next&quot;: &quot;continue&quot; },
+        { &quot;id&quot;: &quot;no&quot;, &quot;label&quot;: &quot;Leave it&quot;, &quot;next&quot;: &quot;stop&quot; }
+      ]
+    }
+  },
+  { &quot;id&quot;: &quot;act&quot;, &quot;instructions&quot;: &quot;Open a pull request with the fix.&quot; }
+]
+</code></pre>
+<p>The rule's turn budget (<code>budget.maxTurns</code>) must be at least the number of steps. An agent can also propose a rule with steps; its card shows them.</p>
+<p>When a step ends, the Task shows in <strong>Needs you</strong> with the question. Open the Task and choose an answer under <strong>Plan → Open questions</strong> or <strong>Details → Started by automation</strong>. The Station operator answers, in person. <code>station automation answer-step &lt;run-id&gt; &lt;wait-id&gt; &lt;choice-id&gt;</code> does the same; the run id, the question's wait id and the choice ids are <code>automation.steps</code> in the Task's API read.</p>
+<ul>
+<li>Station checks the Agent when you save the rule, when a run starts and before each later step. A rule whose Agent does not qualify is refused, and the refusal says what a rule in steps needs.
+</li>
+<li>A run stays on the provider it started on. If that provider is edited, turned off or removed while the run waits, or the Agent is given another provider, the run stops: no turn is sent and no prompt leaves Station. To check, Station may read the model list of the provider the Agent has now.
+</li>
+<li>A rule in steps states no approval mode (<code>approvalMode</code>): its steps never ask for approval. A rule that states one is refused when you save it.
+</li>
+<li>All steps run in the same Task and chat, under the rule's one budget. Waiting for your answer does not use the time budget.
+</li>
+<li>Write each step's instructions so they stand on their own. If Station restarts while a run waits, the model is sent only the next step's instructions, not what it wrote in the step before. The chat still shows you the earlier steps.
+</li>
+<li>Only your answer starts the next step. The agent cannot answer for you.
+</li>
+<li>A run waits at one question for at most 7 days, counted from when the question appeared. If you answer <strong>continue</strong> while every automation slot is busy, the step starts when one is free, and the 7 days keep counting.
+</li>
+<li>Sending your own message in the Task's chat while it waits stops the run: the chat is yours from then on.
+</li>
+<li>If the chat's Session ended or was replaced while it waited, the next step is not sent and the run stops. Station does not send a step to any other Session.
+</li>
+<li>One rule can have 5 runs in steps open at once, and the Station 20. A run past that does not start; <strong>Settings → Automations</strong> says so on its episode, and you can retry it after answering or ending one.
+</li>
+<li>The Task keeps each answer: what was chosen, by whom and when.
+</li>
+<li>Changing the rule's steps, turning the rule off, or turning the preview off stops a run that is waiting. Changing only its instructions or budget does not.
+</li>
+<li>Finished steps are not run again after a restart.
+</li>
+</ul>
+<p>When a run in steps stops early, its Task shows in <strong>Needs you</strong>, and after a failure its chat is marked <strong>Blocked</strong>. The Task does not show the reason yet: Station keeps it with the run. It is one of these:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Reason</th><th>What it means</th><th>What to do</th></tr></thead><tbody><tr><td><code>step_engine_unsupported</code></td><td>The rule's Agent cannot run steps: it is not on Station's own engine with a model from an Ollama or Amazon Bedrock provider, Station could not tell, or the provider the run started on was edited, turned off or removed.</td><td>Give the Agent such a model and retry the episode, or remove the steps.</td></tr>
+<tr><td><code>step_wait_ceiling</code></td><td>Nobody answered within 7 days, or the next step could not start in that time.</td><td>Retry the episode if the work is still wanted.</td></tr>
+<tr><td><code>step_session_ended</code></td><td>The Task's chat moved to another Session or its Session ended.</td><td>Start the work again.</td></tr>
+<tr><td><code>step_budget_exhausted</code></td><td>The rule's turn, token or time budget was used up before the next step.</td><td>Raise the budget in the rule.</td></tr>
+<tr><td><code>step_mandate_damaged</code></td><td>The steps stored with the run are not the steps the rule states.</td><td>Retry the episode; if it repeats, check the Station's data folder.</td></tr>
+<tr><td><code>step-wait-limit</code></td><td>Too many runs in steps are open (5 for a rule, 20 for the Station).</td><td>Answer or end one, then retry.</td></tr></tbody></table></div>
           </article>
         </div>
       </main>
