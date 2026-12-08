@@ -2938,7 +2938,7 @@ describe('TaskWorkspaceView', () => {
     fireEvent.click(gate);
     expect(within(strip).queryByText(headSha)).toBeNull();
     expect(
-      within(strip).getByText('No code revision is recorded here.'),
+      within(strip).getByText('Code revision was not recorded.'),
     ).toBeTruthy();
     expect(within(strip).getByText('fix')).toBeTruthy();
     expect(

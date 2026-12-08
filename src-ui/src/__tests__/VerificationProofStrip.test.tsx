@@ -142,7 +142,7 @@ test('keyboard switches between exact check details and invokes the matching act
   expect(second.getAttribute('aria-expanded')).toBe('true');
   expect(first.getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByText(headSha)).toBeNull();
-  expect(screen.getByText('No code revision is recorded here.')).toBeTruthy();
+  expect(screen.getByText('Code revision was not recorded.')).toBeTruthy();
   await user.tab();
   await user.keyboard('{Enter}');
   expect(onInspect).toHaveBeenCalledOnce();

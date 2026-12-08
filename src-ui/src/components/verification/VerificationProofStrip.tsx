@@ -6,6 +6,7 @@ import {
   describeFlowGateVerdict,
   FlowGateVerdictCard,
 } from '../flow/FlowGateVerdictCard';
+import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import './verification-proof-strip.css';
 
 export interface VerificationProofCheck {
@@ -66,9 +67,9 @@ export function VerificationProofStrip({
                       {check.proof}
                     </div>
                     {check.actions && (
-                      <div className="verification-proof-strip__actions">
+                      <ResponsiveSurfaceActions>
                         {check.actions}
-                      </div>
+                      </ResponsiveSurfaceActions>
                     )}
                   </>
                 )}
@@ -91,7 +92,7 @@ export function VerificationCodeProvenance({
   workspaceDigest?: string;
 }) {
   if (!baseSha && !headSha && !workspaceDigest)
-    return <p>No code revision is recorded here.</p>;
+    return <p>Code revision was not recorded.</p>;
   return (
     <>
       <dl className="verification-proof-strip__provenance">

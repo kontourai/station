@@ -58,7 +58,11 @@
   color: var(--k-text-muted);
 }
 
-.verification-proof-strip__actions {
+.verification-proof-strip__drawer ul {
+  padding-inline-start: var(--k-space-5);
+}
+
+.verification-proof-strip__drawer > .responsive-surface-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
