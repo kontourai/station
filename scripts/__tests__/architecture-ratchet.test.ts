@@ -1,12 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { makeTempDir } from '../../src-server/__test-utils__/temp-dirs.js';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   execFileSyncBounded,
   spawnSyncBounded,
 } from '../lib/bounded-capture.mjs';
 
+const makeTempDir = trackTempDirs();
 const script = resolve('scripts/architecture-ratchet.mjs');
 const baselinePath = 'scripts/architecture-baseline.json';
 

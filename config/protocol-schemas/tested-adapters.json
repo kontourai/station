@@ -40,7 +40,8 @@
             "terminal/release",
             "terminal/wait_for_exit"
           ],
-          "call": "onRequest"
+          "call": "onRequest",
+          "compare": true
         },
         {
           "file": "src-server/services/acp/acp-bridge-client.ts",
@@ -131,14 +132,16 @@
           "symbol": "handleServerRequest",
           "kind": "ServerRequest",
           "selector": "request.method",
-          "messages": ["item/tool/call"]
+          "messages": ["item/tool/call"],
+          "compare": true
         },
         {
           "file": "src-server/providers/adapters/codex-adapter-transport.ts",
           "symbol": "handleNotification",
           "kind": "ServerNotification",
           "selector": "notification.method",
-          "messages": ["serverRequest/resolved"]
+          "messages": ["serverRequest/resolved"],
+          "compare": true
         },
         {
           "file": "src-server/providers/adapters/codex-adapter.ts",

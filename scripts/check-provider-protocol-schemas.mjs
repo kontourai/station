@@ -70,6 +70,7 @@ function collectDispatch(owner, check) {
 
   visit(owner, (node) => {
     if (
+      !check.compare &&
       ts.isSwitchStatement(node) &&
       check.selector &&
       reference(node.expression) === check.selector
@@ -84,6 +85,7 @@ function collectDispatch(owner, check) {
       }
       add(cases, []);
     } else if (
+      check.compare &&
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
       check.selector &&
