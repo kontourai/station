@@ -3267,6 +3267,13 @@ describe('side chats', () => {
       for (const listener of [...sideChats.listeners]) listener();
     });
 
+  /** The preview is turned on now: every reader of it re-renders. */
+  const turnPreviewOn = () =>
+    act(() => {
+      sideChats.enabled = true;
+      for (const listener of [...sideChats.listeners]) listener();
+    });
+
   /** The real "+" menu, opened. */
   const openMenu = async () =>
     fireEvent.click(
@@ -3510,6 +3517,32 @@ describe('side chats', () => {
     expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
   });
 
+  // The late live checks (before the request, after it, before focus) read the
+  // preview as it is when they run. With the preview back on by then they pass,
+  // so only the intent's own retirement, which happened when it went off, can
+  // stop this fork: it must have recorded that it is marked when it began.
+  test('turning the preview off and on again while a marked fork is still starting still stops it', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    await mountParent();
+    await openMenu();
+    const row = sideChatRow();
+    // One turn: the click begins the marked fork, which cannot get past its
+    // imports before the preview goes off, commits, comes on again, and commits.
+    // Nothing in between yields, so the first import is still held when the
+    // preview reads on again.
+    fireEvent.click(row);
+    turnPreviewOff();
+    turnPreviewOn();
+    expect(sideChats.enabled).toBe(true);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    expect(sideChats.fork).not.toHaveBeenCalled();
+    expect(openConversationAction).not.toHaveBeenCalled();
+    expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
+  });
+
   test('turning the preview off after the marked request left but before it is answered focuses nothing', async () => {
     sideChats.enabled = true;
     stationForksAndOpens();
@@ -3541,6 +3574,55 @@ describe('side chats', () => {
   });
 
   // The fork dialog a marked request falls back to when it fails.
+  // The Station can answer a point read without the marker while it still has
+  // the preview off, and that answer must not outlive the preview being turned
+  // on: it is asked again, and until it answers the chat is unknown.
+  test('an answer read without the marker is not reused when the preview is turned on again: the read is asked again, and the chat is unknown until it answers', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    const asked = vi.fn();
+    let answerNow!: (value: unknown) => void;
+    const strippedAnswer = {
+      ...(pointRead(SIDE) as object),
+      forkProvenance: { forkedTo: [] },
+    };
+    sideChats.lookup = (id) => {
+      asked(id);
+      if (id !== SIDE) return pointRead(id);
+      // The first read is answered without the marker; the one after the
+      // preview was turned on again is held until the test answers it.
+      return asked.mock.calls.filter(([read]) => read === SIDE).length === 1
+        ? strippedAnswer
+        : new Promise((resolve) => {
+            answerNow = resolve;
+          });
+    };
+    reopenedSideChat();
+    await act(async () => {});
+    // Read without the marker, the chat looks ordinary: it is offered the row.
+    await waitFor(() => expect(rowState()).toBe('offered'), {
+      timeout: 10_000,
+    });
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+
+    await turnPreviewOff();
+    await turnPreviewOn();
+    await waitFor(() =>
+      expect(asked.mock.calls.filter(([read]) => read === SIDE)).toHaveLength(2),
+    );
+    // Asked again, not answered: neither the old answer's row nor a missing way
+    // back is shown.
+    expect(rowState()).toBe('none');
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    await act(async () => {
+      answerNow(pointRead(SIDE));
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Back to Pulse chat' }),
+    ).toBeTruthy();
+    expect(rowState()).toBe('none');
+  });
+
   test('turning the preview off closes a side chat dialog left open, and it cannot retry the marked request', async () => {
     sideChats.enabled = true;
     stationForksAndOpens();

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { ConversationForkProvenance } from '@kontourai/station-contracts/orchestration';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   type ConversationForkContextSnapshot,
@@ -170,9 +170,14 @@ describe('a side chat leaves its parent untouched', () => {
           targetConversationId: 'side-1',
           relation: 'side-chat',
           continuation: 'replay-seed',
-          branchPointTurnId: 'turn-1',
         }),
       ]);
+      // A side chat's list fact is made of its row's own columns: the turn it
+      // branched from (the row's "from turn" line reads it) is one; the source
+      // Session id, which no list reader uses, is not carried.
+      const [fact] = store.readConversationForkProvenance(PARENT).forkedTo;
+      expect(fact).toMatchObject({ branchPointTurnId: 'turn-1' });
+      expect(fact).not.toHaveProperty('sourceSessionId');
       expect(
         store.readConversationForkProvenance('side-1').forkedFrom,
       ).toMatchObject({ sourceConversationId: PARENT, relation: 'side-chat' });
@@ -407,18 +412,14 @@ describe('a side chat leaves its parent untouched', () => {
       expect(
         read.get(PARENT)?.forkedTo.map((fork) => fork.targetConversationId),
       ).toEqual(['ordinary-bad', 'side-ok', 'side-bad']);
-      // The marked sibling is still marked, with the facts of its row; the two
-      // optional facts that live only in its damaged snapshot are left out.
-      expect(read.get('side-bad')?.forkedFrom).toMatchObject({
-        relation: 'side-chat',
-        continuation: 'replay-seed',
-      });
-      expect(read.get('side-bad')?.forkedFrom).not.toHaveProperty(
-        'branchPointTurnId',
-      );
-      expect(read.get('side-ok')?.forkedFrom).toMatchObject({
-        branchPointTurnId: 'turn-1',
-      });
+      // The marked sibling is still marked, with the facts of its row. A healthy
+      // and a damaged side chat read alike: no snapshot is loaded for either.
+      for (const id of ['side-ok', 'side-bad'])
+        expect(read.get(id)?.forkedFrom).toMatchObject({
+          relation: 'side-chat',
+          continuation: 'replay-seed',
+          branchPointTurnId: 'turn-1',
+        });
       expect(read.get('ordinary-bad')?.forkedFrom).not.toHaveProperty(
         'relation',
       );
@@ -478,6 +479,81 @@ describe('a side chat leaves its parent untouched', () => {
       store.close();
     }
   }, 120_000);
+
+  // An inventory page asks for the facts of up to a page of conversations at
+  // once, each of which may hold fifty side chats whose saved snapshots hold the
+  // whole transcript: the read must never load one, and with the preview off it
+  // must not look at side chats at all (main's statements, and no others).
+  test('the inventory read selects no fork snapshot, and with side chats not asked for runs no statement about them', () => {
+    const { store, db } = fixture();
+    const statements: string[] = [];
+    publish(store, snapshotFor('side-a', 'side-chat'));
+    publish(store, snapshotFor('ordinary-a', undefined));
+    const original = DatabaseSync.prototype.prepare;
+    const recording = vi
+      .spyOn(DatabaseSync.prototype, 'prepare')
+      .mockImplementation(function (this: DatabaseSync, sql: string) {
+        statements.push(sql);
+        return original.call(this, sql);
+      });
+    try {
+      statements.length = 0;
+      const on = store.readConversationForkProvenanceBatch([PARENT, 'side-a'], {
+        includeSideChats: true,
+      });
+      const sideChatStatements = statements.filter((sql) =>
+        sql.includes("relation = 'side-chat'"),
+      );
+      expect(sideChatStatements).toHaveLength(1);
+      expect(sideChatStatements[0]).not.toContain('snapshot_json');
+      expect(statements.some((sql) => sql.includes('snapshot_json'))).toBe(
+        false,
+      );
+      expect(on.get(PARENT)?.forkedTo.map((f) => f.targetConversationId)).toEqual(
+        ['ordinary-a', 'side-a'],
+      );
+
+      statements.length = 0;
+      const off = store.readConversationForkProvenanceBatch(
+        [PARENT, 'side-a'],
+        { includeSideChats: false },
+      );
+      expect(
+        statements.filter(
+          (sql) =>
+            sql.includes("relation = 'side-chat'") ||
+            sql.includes('orchestration_conversation_fork_context'),
+        ),
+      ).toEqual([]);
+      // Exactly main's answer: the ordinary fork, and no fact for the side chat.
+      expect(off.get(PARENT)?.forkedTo.map((f) => f.targetConversationId)).toEqual(
+        ['ordinary-a'],
+      );
+      expect(off.get('side-a')).toEqual({ forkedTo: [] });
+    } finally {
+      recording.mockRestore();
+      db.close();
+      store.close();
+    }
+  });
+
+  test('a store read that is not told whether to include side chats includes them, as the nested and native checks need', () => {
+    const { store, db } = fixture();
+    try {
+      publish(store, snapshotFor('side-a', 'side-chat'));
+      expect(
+        store.readConversationForkProvenance(PARENT).forkedTo,
+      ).toHaveLength(1);
+      expect(
+        store.readConversationForkProvenance(PARENT, {
+          includeSideChats: false,
+        }).forkedTo,
+      ).toEqual([]);
+    } finally {
+      db.close();
+      store.close();
+    }
+  });
 
   test('a side chat is saved exactly as an ordinary fork is: the stored title is Fork of, with nothing side-chat-specific in it', () => {
     const side = snapshotFor('side-title', 'side-chat');

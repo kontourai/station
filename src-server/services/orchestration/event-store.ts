@@ -7450,8 +7450,8 @@ export class EventStore {
         .prepare(`INSERT INTO orchestration_conversation_fork_context (
         target_conversation_id, fork_event_id, source_conversation_id, source_agent, target_agent,
         owner_user_id, tenant_key, project_slug, requested_project_slug, requested_branch_point_turn_id,
-        idempotency_key, context_digest, state, snapshot_json, created_at, relation
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?, ?)`)
+        idempotency_key, context_digest, state, snapshot_json, created_at, relation, branch_point_turn_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?, ?, ?)`)
         .run(
           snapshot.targetConversationId,
           snapshot.forkEventId,
@@ -7468,6 +7468,7 @@ export class EventStore {
           JSON.stringify(snapshot),
           snapshot.createdAt,
           snapshot.relation ?? null,
+          snapshot.relation ? (snapshot.branchPointTurnId ?? null) : null,
         );
       const reference = this.conversationForkContextReference(
         snapshot.targetConversationId,
@@ -7600,17 +7601,30 @@ export class EventStore {
     }
   }
 
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
-    return this.readConversationForkProvenanceBatch([conversationId]).get(
-      conversationId,
-    )!;
+    return this.readConversationForkProvenanceBatch(
+      [conversationId],
+      options,
+    ).get(conversationId)!;
   }
 
-  /** Fold fork facts for an inventory page in one indexed-method query. */
-  readConversationForkProvenanceBatch(conversationIds: readonly string[]): Map<
+  /**
+   * Fold fork facts for an inventory page in one indexed-method query. Side
+   * chats (saved rows with a `relation`, no event on their source) are read in
+   * a second statement only when `includeSideChats` is not false: a caller
+   * that does not show them leaves them out, and the read is then `main`'s.
+   * The statement selects row columns only; no fork snapshot is loaded.
+   */
+  readConversationForkProvenanceBatch(
+    conversationIds: readonly string[],
+    options: { includeSideChats?: boolean } = {},
+  ): Map<
     string,
     {
       forkedFrom?: ConversationForkProvenance;
@@ -7673,54 +7687,42 @@ export class EventStore {
     });
     // Side chats are recorded on their own saved context, never on the
     // source's stream, so they are read from there, by either end.
-    const sideChats = this.db
-      .prepare(
-        `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
-                snapshot_json
+    const sideChats =
+      options.includeSideChats === false
+        ? []
+        : (this.db
+            .prepare(
+              `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
+                branch_point_turn_id
          FROM orchestration_conversation_fork_context
          WHERE state = 'ready'
            AND (source_conversation_id IN (${placeholders})
              OR target_conversation_id IN (${placeholders}))
            AND relation = 'side-chat'
          ORDER BY created_at ASC, target_conversation_id ASC`,
-      )
-      .all(...ids, ...ids) as Array<{
-      source_conversation_id: string;
-      target_conversation_id: string;
-      target_agent: string;
-      created_at: string;
-      snapshot_json: string | null;
-    }>;
+            )
+            .all(...ids, ...ids) as Array<{
+            source_conversation_id: string;
+            target_conversation_id: string;
+            target_agent: string;
+            created_at: string;
+            branch_point_turn_id: string | null;
+          }>);
     const listedPerSource = new Map<string, number>();
     for (const row of sideChats) {
       // A conversation lists at most the side chats it may have.
       const listed = listedPerSource.get(row.source_conversation_id) ?? 0;
       if (listed >= SIDE_CHATS_PER_CONVERSATION_MAX) continue;
       listedPerSource.set(row.source_conversation_id, listed + 1);
-      // Two optional facts of the row's own snapshot. A snapshot that is not
-      // valid JSON is read as having neither: it is still a side chat.
-      let branchPoint: unknown;
-      let sourceSession: unknown;
-      try {
-        const saved = JSON.parse(row.snapshot_json ?? 'null') as Record<
-          string,
-          unknown
-        > | null;
-        branchPoint = saved?.branchPointTurnId;
-        sourceSession = saved?.sourceSessionId;
-      } catch {
-        // Damaged: listed without them.
-      }
+      // The turn it branched from is a column of the row: no snapshot is read.
+      // The source Session id is not carried (no list reader uses it).
       facts.push({
         sourceConversationId: row.source_conversation_id,
         targetConversationId: row.target_conversation_id,
         targetAgent: row.target_agent,
         forkedAt: row.created_at,
-        ...(typeof branchPoint === 'string' && branchPoint
-          ? { branchPointTurnId: branchPoint }
-          : {}),
-        ...(typeof sourceSession === 'string' && sourceSession
-          ? { sourceSessionId: sourceSession }
+        ...(row.branch_point_turn_id
+          ? { branchPointTurnId: row.branch_point_turn_id }
           : {}),
         continuation: 'replay-seed' as const,
         relation: 'side-chat' as const,

@@ -626,12 +626,16 @@ export function createConversationRoutes(
     appendConversationForkIfAbsent?(
       event: import('@kontourai/station-contracts/runtime-events').CanonicalRuntimeEvent,
     ): boolean;
-    readConversationForkProvenance(conversationId: string): {
+    readConversationForkProvenance(
+      conversationId: string,
+      options?: { includeSideChats?: boolean },
+    ): {
       forkedFrom?: ConversationForkProvenance;
       forkedTo: ConversationForkProvenance[];
     };
     readConversationForkProvenanceBatch?(
       conversationIds: readonly string[],
+      options?: { includeSideChats?: boolean },
     ): Map<
       string,
       {
@@ -2921,11 +2925,17 @@ export function createConversationRoutes(
 }
 
 interface ConversationForkProvenanceReader {
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   };
-  readConversationForkProvenanceBatch?(conversationIds: readonly string[]): Map<
+  readConversationForkProvenanceBatch?(
+    conversationIds: readonly string[],
+    options?: { includeSideChats?: boolean },
+  ): Map<
     string,
     {
       forkedFrom?: ConversationForkProvenance;

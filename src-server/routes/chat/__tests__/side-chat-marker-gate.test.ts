@@ -17,44 +17,69 @@ const fork = (
   ...(relation ? { relation } : {}),
 });
 
+type Options = { includeSideChats?: boolean } | undefined;
+
 describe('the side chat marker on fork provenance reads', () => {
   const facts = {
     forkedFrom: fork('parent', 'child', 'side-chat'),
     forkedTo: [fork('child', 'grandchild'), fork('child', 'side', 'side-chat')],
   };
+  /** A store that answers as the real one does: side chats only when asked for. */
+  const answer = (options: Options) =>
+    options?.includeSideChats === false
+      ? {
+          forkedFrom: undefined,
+          forkedTo: [fork('child', 'grandchild')],
+        }
+      : facts;
+  const asked: Options[] = [];
   const store = {
-    readConversationForkProvenance: () => facts,
-    readConversationForkProvenanceBatch: (ids: readonly string[]) =>
-      new Map(ids.map((id) => [id, facts])),
+    readConversationForkProvenance: (_id: string, options?: Options) => {
+      asked.push(options);
+      return answer(options);
+    },
+    readConversationForkProvenanceBatch: (
+      ids: readonly string[],
+      options?: Options,
+    ) => {
+      asked.push(options);
+      return new Map(ids.map((id) => [id, answer(options)]));
+    },
   };
 
-  test('without the marker a side chat reads as an ordinary fork, in both directions and in both reads', () => {
+  test('with the preview off both reads ask the store to leave side chats out, so none is read and none is returned', () => {
+    asked.length = 0;
     const gated = gateSideChatMarker(store, () => false);
     const point = gated.readConversationForkProvenance('child');
     const batch = gated
       .readConversationForkProvenanceBatch?.(['child'])
       ?.get('child');
+    expect(asked).toEqual([
+      { includeSideChats: false },
+      { includeSideChats: false },
+    ]);
     for (const read of [point, batch]) {
-      expect(JSON.stringify(read)).not.toContain('relation');
-      // Every other fact is kept: it is the ordinary fork's projection.
-      expect(read?.forkedFrom).toEqual(fork('parent', 'child'));
-      expect(read?.forkedTo).toEqual([
-        fork('child', 'grandchild'),
-        fork('child', 'side'),
-      ]);
+      expect(JSON.stringify(read)).not.toContain('side-chat');
+      expect(read?.forkedTo).toEqual([fork('child', 'grandchild')]);
     }
   });
 
-  test('with the marker on, both reads carry it beside the same facts', () => {
+  test('with the preview on, both reads ask for side chats and carry the marker beside the same facts', () => {
+    asked.length = 0;
     const gated = gateSideChatMarker(store, () => true);
     expect(gated.readConversationForkProvenance('child')).toEqual(facts);
     expect(
       gated.readConversationForkProvenanceBatch?.(['child'])?.get('child'),
     ).toEqual(facts);
+    expect(asked).toEqual([
+      { includeSideChats: true },
+      { includeSideChats: true },
+    ]);
   });
 
-  test('the choice is read at each call, and an ordinary fork is never changed', () => {
+  test('the choice is read at each call', () => {
     let on = true;
+    asked.length = 0;
     const gated = gateSideChatMarker(store, () => on);
     expect(
       JSON.stringify(gated.readConversationForkProvenance('child')),
@@ -63,13 +88,10 @@ describe('the side chat marker on fork provenance reads', () => {
     expect(
       JSON.stringify(gated.readConversationForkProvenance('child')),
     ).not.toContain('side-chat');
-    // An ordinary fork's facts pass through unchanged.
-    const ordinary = { forkedTo: [fork('a', 'b')] };
-    const plain = gateSideChatMarker(
-      { readConversationForkProvenance: () => ordinary },
-      () => false,
-    );
-    expect(plain.readConversationForkProvenance('a')).toEqual(ordinary);
+    expect(asked).toEqual([
+      { includeSideChats: true },
+      { includeSideChats: false },
+    ]);
   });
 
   test('a store with no batch read gets none', () => {
