@@ -5584,7 +5584,10 @@ Record density changes framing; the adapters retain read-only access and explici
 continuation into an owned child. [SharedTaskHistoryList](../../src-ui/src/components/conversation/SharedTaskHistoryList.tsx)
 receives owner/member/guest history projections and paging ports without changing
 their publication or redaction rules. [useInboxPanelController](../../src-ui/src/components/chat-dock/useInboxPanelController.ts)
-owns activation currency, search, snooze, dismissal and undo for both Inbox shells.
+owns activation, scope, status filtering, snooze, dismissal and undo for the Inbox.
+[ChatWorkspaceLists](../../src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx)
+uses that controller for the sidebar and chat palette. The activation stays
+current while a stored conversation opens and the palette closes on success.
 
 The owning connection also scopes the managed approval-policy summary; remote
 controls never inherit the host's ceiling. Shared Stop awaits its action and

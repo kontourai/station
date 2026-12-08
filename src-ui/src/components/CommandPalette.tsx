@@ -19,6 +19,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { showChatPageOrDock } from '../app-shell/chat-placement';
 import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
 import {
   useApiBase,
@@ -50,20 +51,6 @@ import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { requestReportProblem } from '../lib/reportProblemEvents';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
-import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
-import { presentWorkspacePaneAvailability } from '../workspace-panes/workspacePaneAvailabilityPresentation';
-import {
-  workspacePaneDirectRoute,
-  workspacePaneRequiresLayoutIdentity,
-} from '../workspace-panes/workspacePaneDirectRoute';
-import { Button } from './Button';
-import { useStationRoutesPreview } from './connections/useStationRoutes';
-import { Dialog } from './Dialog';
-import { LazyBoundary } from './LazyBoundary';
-import { requestNewBoard } from './project-sidebar/new-board-events';
-import { Empty, ErrorState, SkeletonBlock } from './state';
-import './CommandPalette.css';
-import { showChatPageOrDock } from '../app-shell/chat-placement';
 import type {
   formatSettingsMessage,
   localizedSettingsTargetLabel,
@@ -73,6 +60,17 @@ import {
   SETTINGS_DEEP_LINK_PATH,
   settingsDeepLinkParams,
 } from '../views/settings/settings-deep-link';
+import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
+import { presentWorkspacePaneAvailability } from '../workspace-panes/workspacePaneAvailabilityPresentation';
+import {
+  workspacePaneDirectRoute,
+  workspacePaneRequiresLayoutIdentity,
+} from '../workspace-panes/workspacePaneDirectRoute';
+import { Button } from './Button';
+import {
+  CommandPaletteOverlay,
+  CommandPalettePanel,
+} from './CommandPaletteSurface';
 import { commandFrecencyStorage } from './command-frecency-storage';
 import {
   EMPTY_QUERY_SUGGESTION_IDS,
@@ -82,10 +80,15 @@ import {
   type PaletteCommand,
   rankCommands,
 } from './command-palette-utils';
+import { useStationRoutesPreview } from './connections/useStationRoutes';
+import { Dialog } from './Dialog';
+import { LazyBoundary } from './LazyBoundary';
 import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
 } from './plugin-command-registry';
+import { requestNewBoard } from './project-sidebar/new-board-events';
+import { Empty, ErrorState, SkeletonBlock } from './state';
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
@@ -101,6 +104,7 @@ export function WorkspaceSearchBoundary({
   onCommands?: () => void;
   find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
   projectId?: string;
+  initialFilter?: 'Messages';
 }) {
   const frame = (children: ReactNode) => (
     <Dialog
@@ -206,6 +210,7 @@ export function CommandPalette() {
   const [initialProject, setInitialProject] = useState<string>();
   const [connectedSearch, setConnectedSearch] = useState(false);
   const [workspaceSearch, setWorkspaceSearch] = useState(false);
+  const [messagesOnly, setMessagesOnly] = useState(false);
   const [messageSearch, setMessageSearch] = useState<LegacySearchData>();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -577,9 +582,16 @@ export function CommandPalette() {
         event instanceof CustomEvent ? event.detail?.projectId : undefined;
       if (projectId && !surfaceVisibilityFlags.has('global-find')) return;
       if (projectId) event?.preventDefault();
+      const messages =
+        event instanceof CustomEvent && event.type === 'open-message-search';
       setInitialProject(projectId);
       setConnectedSearch(false);
-      setWorkspaceSearch(false);
+      setWorkspaceSearch(messages);
+      setMessagesOnly(messages);
+      if (messages)
+        setQuery(
+          typeof event.detail?.query === 'string' ? event.detail.query : '',
+        );
       returnFocusRef.current = captureReturnFocus(trigger);
       setOpen(true);
     },
@@ -598,8 +610,10 @@ export function CommandPalette() {
   useEffect(() => {
     window.addEventListener('open-command-palette', openPalette);
     window.addEventListener('open-project-search', openPalette);
+    window.addEventListener('open-message-search', openPalette);
     return () => {
       window.removeEventListener('open-project-search', openPalette);
+      window.removeEventListener('open-message-search', openPalette);
       window.removeEventListener('open-command-palette', openPalette);
     };
   }, [openPalette]);
@@ -1132,6 +1146,7 @@ export function CommandPalette() {
         onQueryChange={setQuery}
         onClose={close}
         projectId={initialProject}
+        initialFilter={messagesOnly ? 'Messages' : undefined}
         find={{
           commands,
           openChats,
@@ -1161,7 +1176,8 @@ export function CommandPalette() {
         query={query}
         onQueryChange={setQuery}
         onClose={close}
-        onCommands={() => setWorkspaceSearch(false)}
+        onCommands={messagesOnly ? undefined : () => setWorkspaceSearch(false)}
+        initialFilter={messagesOnly ? 'Messages' : undefined}
       />
     );
 
@@ -1169,27 +1185,13 @@ export function CommandPalette() {
   let flatIndex = -1;
 
   return (
-    // A click-outside backdrop, not a control. Escape already closes the
-    // palette (see onKeyDown below), so giving this a role and a tab stop
-    // would add a second, unlabelled way to do the same thing and put a stop
-    // between the user and the input.
-    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismiss; keyboard path is Escape.
-    <div
-      className="command-palette-overlay"
-      role="presentation"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
+    <CommandPaletteOverlay onClose={close}>
       <LegacyMessageSearch
         query={debouncedMessageQuery}
         onData={setMessageSearch}
       />
-      <div
-        className="command-palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label={
+      <CommandPalettePanel
+        label={
           connectedSearch ? 'Search connected Stations' : 'Command palette'
         }
         onKeyDown={onKeyDown}
@@ -1408,8 +1410,8 @@ export function CommandPalette() {
           </ul>
         )}
         {!coarsePointer && <PaletteKeyLegend />}
-      </div>
-    </div>
+      </CommandPalettePanel>
+    </CommandPaletteOverlay>
   );
 }
 

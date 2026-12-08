@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
+import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
 import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -31,6 +32,8 @@ const disabled: ChatWorkspacePreview = {
 };
 
 export const ChatWorkspacePreviewContext = createContext(disabled);
+export const ChatWorkspaceStatusContext =
+  createContext<InboxPanelControllerOptions['status']>(undefined);
 
 export function useChatWorkspacePreview() {
   return useContext(ChatWorkspacePreviewContext);

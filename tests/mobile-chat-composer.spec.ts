@@ -3496,16 +3496,20 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
     dock.getByRole('separator', { name: 'Resize chat dock' }),
   ).toBeVisible();
   const chats = dock.getByRole('button', { name: 'Chats', exact: true });
-  const switcher = page.getByRole('region', { name: 'Switch chat' });
+  const palette = page.getByRole('dialog', { name: 'Open chat' });
   await chats.click();
   await expect(
-    switcher.getByRole('button', { name: /^All chats…/ }),
+    palette.getByRole('combobox', { name: 'Search chats' }),
+  ).toBeFocused();
+  await expect(
+    palette.getByRole('option', { name: 'Search messages' }),
   ).toBeVisible();
-  await chats.click();
-  await expect(switcher).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(chats).toBeFocused();
   await more.click();
   await page.getByRole('menuitem', { name: 'Chats', exact: true }).click();
-  await expect(switcher).toBeVisible();
+  await expect(palette).toBeVisible();
 });
 
 test('Chat workspace phone More opens Details from its sheet', async ({

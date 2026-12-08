@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
+import { ChatWorkspaceLists } from '../components/chat-dock/ChatWorkspaceLists';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
 import { useListRefresh } from '../components/refresh/ListRefresh';
@@ -61,7 +62,7 @@ function Harness({
   closeDuringOpen = false,
   bindDuringOpen = false,
 }: {
-  layout: 'desktop' | 'mobile';
+  layout: 'desktop' | 'mobile' | 'palette';
   loadError: boolean;
   openConversation: Open;
   failures: (message: string) => void;
@@ -155,7 +156,25 @@ function Harness({
       <button type="button" onClick={() => setStation('station-b')}>
         Switch Station
       </button>
-      {layout === 'desktop' ? (
+      {layout === 'palette' ? (
+        <ChatWorkspaceLists
+          {...common}
+          items={rows}
+          paletteId="test-chat-palette"
+          paletteOpen={open}
+          anchor={() => triggerRef.current}
+          isMobile={false}
+          pending={false}
+          loadError={failed}
+          project={undefined}
+          onShowPalette={() => setOpen(true)}
+          onClosePalette={() => setOpen(false)}
+          onSelectChat={() => {}}
+          onOpenInDock={() => navigationStore.setDockState(true)}
+          onNewChat={() => {}}
+          onSearchMessages={() => {}}
+        />
+      ) : layout === 'desktop' ? (
         <ChatDockInboxPanel
           {...common}
           items={rows}
@@ -180,7 +199,7 @@ function Harness({
 }
 
 function mount(
-  layout: 'desktop' | 'mobile',
+  layout: 'desktop' | 'mobile' | 'palette',
   openConversation: Open,
   namespace = 'principal-a',
   loadError = false,
@@ -212,6 +231,43 @@ function mount(
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
+
+test('the palette keeps a stored chat open request alive through Ctrl+Enter', async () => {
+  const user = userEvent.setup();
+  let finishOpen: (() => void) | undefined;
+  const open: Open = (
+    id,
+    _agent,
+    _project,
+    _name,
+    _model,
+    _updated,
+    _accepted,
+    activation,
+  ) =>
+    new Promise((resolve) => {
+      finishOpen = () => {
+        if (!activation?.beforeFocus?.()) {
+          resolve('cancelled');
+          return;
+        }
+        navigationStore.setActiveChat(id);
+        resolve(true);
+      };
+    });
+  mount('palette', open);
+  const search = screen.getByRole('combobox', { name: 'Search chats' });
+  await user.type(search, 'Second');
+  expect(screen.queryByRole('option', { name: /first selection/i })).toBeNull();
+  await user.keyboard('{Control>}{Enter}{/Control}');
+  expect(finishOpen).toBeDefined();
+  expect(screen.getByRole('dialog', { name: 'Open chat' })).toBeTruthy();
+  expect(navigationStore.getSnapshot().activeChat).toBeNull();
+  await act(async () => finishOpen?.());
+  expect(navigationStore.getSnapshot().activeChat).toBe('second');
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
+  expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
+});
 
 test('mobile search focuses when mounted and never steals a later keyboard selection', async () => {
   const open = vi.fn<Open>(async () => true);

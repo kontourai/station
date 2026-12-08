@@ -1904,6 +1904,18 @@ comparisons. Their duplicate callout and older dock chrome are not current
 acceptance evidence. See the [current improvement round](../plans/onboarding-improvement-rounds.md)
 for actual captures and remaining Terminal and pairing work.
 
+## Chat workspace preview
+
+On desktop, expand a project in the sidebar to see its chats and channels.
+Use **New chat** under a project to start a draft there. On phones, Chats keeps
+its status groups. Both lists use the same status filter.
+
+Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
+to open the chat palette. Type to filter chats by title, use the arrow keys to
+move, and press Enter to open. Ctrl+Enter opens the selected chat in the dock.
+The **All** and **This project** scope applies to both the desktop list and the
+palette. Choose **Search messages** to search message contents.
+
 ## Inbox shelves and conversation resolution
 
 The `conversation-resolution` Feature Preview groups actionable work under

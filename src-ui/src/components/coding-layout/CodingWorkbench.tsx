@@ -40,6 +40,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { subscribeCenterChatPageRequests } from '../../app-shell/chat-placement';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -1137,7 +1138,9 @@ export function CodingWorkbench({
   // pointers past the fold only — a coarse pointer has no hover to widen it.
   const [inboxNeedsYou, setInboxNeedsYou] = useState(0);
   const coarsePointer = useDockSlotDevice().coarsePointer;
-  const inboxEdge = wide && centerChat && !inboxOpen && !coarsePointer;
+  const { enabled: chatWorkspace } = useChatWorkspacePreview();
+  const inboxEdge =
+    !chatWorkspace && wide && centerChat && !inboxOpen && !coarsePointer;
   const inboxEdgeName = inboxToggleLabel(false, inboxNeedsYou);
   const chatBar = centerChat && page === 'chat';
   const mobileChatPage = isMobile && centerChat && page === 'chat';
@@ -1360,15 +1363,17 @@ export function CodingWorkbench({
               aria-label={`${stackName} navigation`}
             >
               <ol className="coding-workbench__crumbs" aria-label="Breadcrumb">
-                <li className="coding-workbench__crumb">
-                  <button
-                    type="button"
-                    className="coding-workbench__crumb-link"
-                    onClick={openInbox}
-                  >
-                    Chats
-                  </button>
-                </li>
+                {!chatWorkspace && (
+                  <li className="coding-workbench__crumb">
+                    <button
+                      type="button"
+                      className="coding-workbench__crumb-link"
+                      onClick={openInbox}
+                    >
+                      Chats
+                    </button>
+                  </li>
+                )}
                 {(!isMobile || page === 'drill-in') && (
                   <li className="coding-workbench__crumb">
                     {page === 'drill-in' ? (

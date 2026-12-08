@@ -16,6 +16,7 @@ import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
   ChatWorkspacePreviewContext,
+  ChatWorkspaceStatusContext,
   useChatWorkspaceGeometry,
 } from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
@@ -36,6 +37,7 @@ import {
   isDockOwnedViewType,
   isMobileDockFullscreen as isMobileDockFullscreenState,
 } from './components/chat-dock/mobile-chrome';
+import type { InboxStatusFilter } from './components/chat-dock/useInboxPanelController';
 import { DetailFooterSlot } from './components/DetailFooterSlot';
 import { DialogHistoryHostBoundary } from './components/DialogHistoryHost';
 import { Header } from './components/header/Header';
@@ -47,6 +49,10 @@ import {
   StationDetailsHost,
   WorkspaceStationState,
 } from './components/notifications/StationConditions';
+import {
+  ChatSidebarSlotsContext,
+  createChatSidebarSlots,
+} from './components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
 import { StationConnectionsProvider } from './connections/StationConnectionsContext';
@@ -1010,9 +1016,20 @@ function HomeRouteError({
 }
 
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
+  const [chatSidebarSlots] = useState(createChatSidebarSlots);
+  const [statusFilter, setStatusFilter] =
+    useState<InboxStatusFilter>('All statuses');
+  const status = useMemo(
+    () => ({ statusFilter, setStatusFilter }),
+    [statusFilter],
+  );
   return (
     <StationConnectionsProvider>
-      <App {...props} />
+      <ChatSidebarSlotsContext.Provider value={chatSidebarSlots}>
+        <ChatWorkspaceStatusContext.Provider value={status}>
+          <App {...props} />
+        </ChatWorkspaceStatusContext.Provider>
+      </ChatSidebarSlotsContext.Provider>
     </StationConnectionsProvider>
   );
 }
