@@ -126,7 +126,11 @@
 
     "src-ui/src/views/station/NearbyDiscovery.tsx",
 
-    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx"
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
+
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
+
+    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx"
   ],
 
   "checks": [
