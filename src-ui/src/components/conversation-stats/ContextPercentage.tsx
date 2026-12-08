@@ -21,6 +21,7 @@ export interface ContextPercentageSource {
 
 interface ContextPercentageProps extends ContextPercentageSource {
   onClick?: () => void;
+  showContextCache?: boolean;
   /** Server-owned policy/result, supplied by the existing stats/composer owner. */
   compaction?: { threshold: number; state: string };
 }
@@ -205,11 +206,20 @@ function ContextPercentageRead(props: ContextPercentageProps) {
 function ContextPercentageButton({
   meter: { percentage, reportedCost },
   onClick,
+  showContextCache,
   compaction,
-}: Pick<ContextPercentageProps, 'onClick' | 'compaction'> & {
+}: Pick<
+  ContextPercentageProps,
+  'onClick' | 'showContextCache' | 'compaction'
+> & {
   meter: ReturnType<typeof useContextMeter>;
 }) {
-  if (percentage === null) return null;
+  if (percentage === null)
+    return showContextCache && onClick ? (
+      <Button variant="ghost" className="context-meter" onClick={onClick}>
+        Context
+      </Button>
+    ) : null;
 
   const label = `Context ${percentage.toFixed(1)}% used${reportedCostLabel(reportedCost)}${compaction ? ` · Compaction ${compaction.state} at ${compaction.threshold}%` : ''}`;
   return (

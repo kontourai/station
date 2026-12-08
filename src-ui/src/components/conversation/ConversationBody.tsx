@@ -703,6 +703,11 @@ function LiveConversationBody({
     record: connectionRecord,
   } = useConversationConnection();
   const visibilityFlags = useSurfaceVisibilityFlags();
+  const showContextCache =
+    visibilityFlags.has('context-cache-inspector') &&
+    activeSession.providerId === 'station-agent' &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host');
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
@@ -2181,6 +2186,7 @@ function LiveConversationBody({
           isVisible={showStatsPanel}
           onToggle={() => setShowStatsPanel(!showStatsPanel)}
           messageCount={activeSession.messages.length}
+          showContextCache={showContextCache}
           engineMcpServers={activeSession.engineMcpServers}
           engineMcpReconnect={activeSession.engineMcpReconnect === true}
           engineMcpComplete={activeSession.engineMcpComplete === true}
@@ -3265,6 +3271,7 @@ function LiveConversationBody({
                   apiBase={apiBase}
                   messageCount={activeSession.messages.length}
                   liveUsage={activeSession.liveUsage}
+                  showContextCache={showContextCache}
                   onClick={() => setShowStatsPanel(true)}
                 />
               ) : undefined
