@@ -30,11 +30,21 @@ export type ExtensionTranscriptMarkerKind =
 export type ExtensionTranscriptMarkerEmitter =
   | 'codex-rollout-session-source'
   | 'grok-session-source'
-  | 'codex-adapter-transport';
+  | 'codex-adapter-transport'
+  | 'acp-adapter-events';
 
 /** Station's own workload notices (`codex-adapter-transport.ts`). */
 export const WORKLOAD_TRANSCRIPT_NAMESPACE = 'station-workload';
 export const WORKLOAD_COMMAND_OOM_KILLED_TYPE = 'command-oom-killed';
+
+/**
+ * Station's record of a Kiro compaction that finished (`acp-adapter-events.ts`).
+ * Kiro reports `_kiro.dev/compaction/status` twice, `status.type` `started`
+ * then `completed` (kiro-cli 3.8.2 v2 engine, live probe, station#5963); the
+ * marker is minted for the completed report only.
+ */
+export const KIRO_ACP_TRANSCRIPT_NAMESPACE = 'kiro-acp';
+export const KIRO_ACP_CONTEXT_COMPACTED_TYPE = 'context-compacted';
 
 export interface ExtensionTranscriptMarkerSource {
   readonly namespace: string;
@@ -107,6 +117,14 @@ const DECLARED_EXTENSION_TRANSCRIPT_MARKERS = [
     marker: 'workload-command-oom-killed',
     emitter: 'codex-adapter-transport',
   },
+  {
+    // `acp-adapter-events.ts`: a Kiro `_kiro.dev/compaction/status` report
+    // whose `status.type` is `completed`. Never an engine's own method.
+    namespace: 'kiro-acp',
+    type: 'context-compacted',
+    marker: 'context-compacted',
+    emitter: 'acp-adapter-events',
+  },
 ] as const satisfies readonly ExtensionTranscriptMarkerSource[];
 
 export const EXTENSION_TRANSCRIPT_MARKERS: readonly ExtensionTranscriptMarkerSource[] =
@@ -115,6 +133,13 @@ export const EXTENSION_TRANSCRIPT_MARKERS: readonly ExtensionTranscriptMarkerSou
       Object.freeze({ ...entry }),
     ),
   );
+
+/**
+ * Every namespace a marker tuple uses. Station's own sources mint these; an
+ * engine extension notification in one of them would be a forged marker.
+ */
+export const STATION_MINTED_TRANSCRIPT_NAMESPACES: ReadonlySet<string> =
+  new Set(EXTENSION_TRANSCRIPT_MARKERS.map((entry) => entry.namespace));
 
 /** The marker kind for an exact `(namespace, type)` tuple, or undefined. */
 export function extensionTranscriptMarker(
