@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { currentAuthorizedTurnCorrelation } from '../conversation/authorized-turn-correlation.js';
 import type { InvocationContext } from '../types.js';
 
@@ -10,6 +11,19 @@ export interface Binding {
 }
 export const modelConnectionConfigurationDigest = (connection: object) =>
   createHash('sha256').update(JSON.stringify(connection)).digest('hex');
+
+export function modelConnectionBinding(
+  connection: ProviderConnectionConfig,
+  modelId: string,
+): Binding {
+  return {
+    connectionId: connection.id,
+    modelId,
+    providerType: connection.type,
+    configurationDigest: modelConnectionConfigurationDigest(connection),
+  };
+}
+
 interface RawIdentity {
   id?: string;
   modelId?: string;

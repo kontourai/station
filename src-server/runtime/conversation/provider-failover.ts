@@ -14,17 +14,20 @@ export interface ModelConnectionFailover {
 
 export function wrapModelConnectionFailover(
   primary: LanguageModelV3,
-  primaryId: string,
+  primaryBinding: Candidate,
   policy: ModelConnectionFailover,
   build: (candidate: Candidate) => LanguageModelV3,
+  bindResponse: <T extends object>(response: T, candidate: Candidate) => T,
 ): LanguageModelV3 {
+  const primaryId = primaryBinding.connection.id;
+
   async function dispatch<T>(
     invoke: (model: LanguageModelV3) => PromiseLike<T>,
     signal: AbortSignal | undefined,
-  ): Promise<T> {
+  ): Promise<{ response: T; candidate: Candidate }> {
     let failure: unknown;
     try {
-      return await invoke(primary);
+      return { response: await invoke(primary), candidate: primaryBinding };
     } catch (error) {
       failure = error;
     }
@@ -47,18 +50,30 @@ export function wrapModelConnectionFailover(
         continue;
       }
       policy.accepted(primaryId, candidate);
-      return response;
+      return { response, candidate };
     }
     throw failure;
   }
+  const bind = <T extends object>({
+    response,
+    candidate,
+  }: {
+    response: T;
+    candidate: Candidate;
+  }) => bindResponse(response, candidate);
+
   return {
     specificationVersion: primary.specificationVersion,
     provider: primary.provider,
     modelId: primary.modelId,
     supportedUrls: primary.supportedUrls,
     doGenerate: (options) =>
-      dispatch((model) => model.doGenerate(options), options.abortSignal),
+      dispatch((model) => model.doGenerate(options), options.abortSignal).then(
+        bind,
+      ),
     doStream: (options) =>
-      dispatch((model) => model.doStream(options), options.abortSignal),
+      dispatch((model) => model.doStream(options), options.abortSignal).then(
+        bind,
+      ),
   };
 }

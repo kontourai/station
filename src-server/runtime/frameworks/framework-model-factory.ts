@@ -25,8 +25,11 @@ import {
   wrapModelConnectionFailover,
 } from '../conversation/provider-failover.js';
 import {
+  bindRoutedModel,
+  bindRoutedModelResponse,
   directModelImplementationBinding,
   inheritDirectModelIdentity,
+  modelConnectionBinding,
   modelConnectionConfigurationDigest,
 } from './model-generation-identity.js';
 import { durableStrandsModel } from './strands-durable-model.js';
@@ -311,26 +314,27 @@ export function createVoltAgentManagedModel(
     // in both fields. Pre-resolving made `createBedrockProvider`'s own
     // resolution a no-op that always hit its first branch, so the env
     // fallback it advertises was unreachable from the only caller it has.
-    return durableLanguageModel(
-      poolManagedModel(
-        options,
-        createBedrockProvider({
-          appConfig: {
-            defaultModel: options.modelId,
-            region: options.appConfig.region,
-          } as AppConfig,
-          agentSpec: {
-            model: options.modelId,
-            region: options.spec.region,
-          } as AgentSpec,
-          connectionRegion:
-            typeof options.providerConnection?.config.region === 'string'
-              ? options.providerConnection.config.region
-              : undefined,
-          auth: resolveBedrockAuth(options),
-        }),
-      ),
-      { layer: 'provider' },
+    const model = poolManagedModel(
+      options,
+      createBedrockProvider({
+        appConfig: {
+          defaultModel: options.modelId,
+          region: options.appConfig.region,
+        } as AppConfig,
+        agentSpec: {
+          model: options.modelId,
+          region: options.spec.region,
+        } as AgentSpec,
+        connectionRegion:
+          typeof options.providerConnection?.config.region === 'string'
+            ? options.providerConnection.config.region
+            : undefined,
+        auth: resolveBedrockAuth(options),
+      }),
+    );
+    return inheritDirectModelIdentity(
+      model,
+      durableLanguageModel(model, { layer: 'provider' }),
     );
   }
 
@@ -401,17 +405,24 @@ function poolManagedModel(
 ): LanguageModelV3 {
   const { providerConnection, modelConnectionFailover } = options;
   if (!providerConnection || !modelConnectionFailover) return primary;
-  return wrapModelConnectionFailover(
-    primary,
-    providerConnection.id,
-    modelConnectionFailover,
-    ({ connection, modelId }) =>
-      buildRawManagedModel({
-        ...options,
-        providerConnection: connection,
-        modelId,
-        spec: { ...options.spec, region: undefined },
-      }),
+  return bindRoutedModel(
+    wrapModelConnectionFailover(
+      primary,
+      { connection: providerConnection, modelId: options.modelId },
+      modelConnectionFailover,
+      ({ connection, modelId }) =>
+        buildRawManagedModel({
+          ...options,
+          providerConnection: connection,
+          modelId,
+          spec: { ...options.spec, region: undefined },
+        }),
+      (response, { connection, modelId }) =>
+        bindRoutedModelResponse(
+          response,
+          modelConnectionBinding(connection, modelId),
+        ),
+    ),
   );
 }
 
