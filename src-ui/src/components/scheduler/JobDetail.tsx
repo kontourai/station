@@ -8,11 +8,8 @@ import {
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
-import {
-  durationText,
-  relativeTimeAgo,
-  runInstant,
-} from '../../utils/relativeTime';
+import { relativeTimeAgo } from '../../utils/relativeTime';
+import { durationText, runInstant } from '../../utils/runTime';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import {

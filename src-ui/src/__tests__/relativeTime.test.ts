@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import {
   absoluteTime,
   clockTime,
-  durationText,
   formatDateTime,
   formatDuration,
   messageTime,
@@ -17,8 +16,8 @@ import {
   relativeTimeAgo,
   relativeTimeAgoFromIso,
   relativeTimeFromIso,
-  runInstant,
 } from '../utils/relativeTime';
+import { durationText, runInstant } from '../utils/runTime';
 
 const NOW = Date.parse('2026-10-01T17:32:00.000Z');
 const DAY = 86_400_000;

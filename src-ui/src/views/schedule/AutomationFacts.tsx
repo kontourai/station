@@ -9,7 +9,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
-import { runInstant } from '../../utils/relativeTime';
+import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
 import { automationAgentSlug, scheduleSentence } from './automationRow';
 import {

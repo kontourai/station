@@ -30,7 +30,7 @@ import { ElapsedWait } from './ElapsedWait';
 import { LazyBoundary } from './LazyBoundary';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
-import { StatusChip } from './StatusChip';
+import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
 
@@ -362,12 +362,12 @@ export function LocalUiSessionGate({
           <StartupHandoff recovery />
           <p role="alert">Station is taking longer than expected.</p>
           <div className="local-ui-session-wait__actions">
-            <StatusChip tone="neutral">
+            <StatusChipFrame tone="neutral">
               <ElapsedWait
                 startedAt={accessStartedAt}
                 label={waitLabel(identityAttempt)}
               />
-            </StatusChip>
+            </StatusChipFrame>
             <Button
               variant="secondary"
               onClick={() => window.location.reload()}
@@ -381,12 +381,12 @@ export function LocalUiSessionGate({
     return (
       <main aria-live="polite" className="local-ui-session-wait">
         <StartupScreen message="Checking this browser's Station access…" />
-        <StatusChip tone="neutral">
+        <StatusChipFrame tone="neutral">
           <ElapsedWait
             startedAt={accessStartedAt}
             label={waitLabel(identityAttempt)}
           />
-        </StatusChip>
+        </StatusChipFrame>
       </main>
     );
   }
