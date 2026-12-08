@@ -130,6 +130,7 @@ function renderPicker(
       engineName={name}
       engine={engine}
       onChange={onChange}
+      onConfigChange={async () => true}
       saving={false}
       feedback={null}
     />,
