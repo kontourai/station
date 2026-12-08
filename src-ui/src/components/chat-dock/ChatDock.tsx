@@ -19,7 +19,7 @@ import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { selectChatReadyAgents } from '../agent-selection-policy';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
-import type { CodingInspectorTab } from '../coding-layout/CodingInspectorPanel';
+import type { CodingInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
 import { ConversationConnectionContext } from '../conversation/ConversationConnectionContext';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
@@ -449,7 +449,7 @@ const loadAgentsSheet = () =>
  * eager parts.
  */
 const loadCodingInspectorPanel = () =>
-  import('../coding-layout/CodingInspectorPanel').then(
+  import('../coding-layout/ChatCodingInspectorPanel').then(
     ({ CodingInspectorPanel }) => ({ default: CodingInspectorPanel }),
   );
 const loadSessionContextCard = () =>

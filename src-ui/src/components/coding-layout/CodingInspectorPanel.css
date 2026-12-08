@@ -87,34 +87,3 @@
   color: var(--error-text);
   font-size: var(--k-text-sm);
 }
-
-.chat-inspector {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 min(340px, calc(100% - 480px));
-  min-inline-size: 0;
-  min-block-size: 0;
-  border-inline-start: 1px solid var(--border-primary);
-  background: var(--k-bg);
-}
-
-.chat-inspector--overlay {
-  border-inline-start: 0;
-}
-
-.chat-inspector__panel {
-  flex: 1;
-  min-block-size: 0;
-  overflow: auto;
-}
-
-.chat-inspector__panel[hidden] {
-  display: none;
-}
-
-.chat-inspector__details.session-context-card {
-  inline-size: auto;
-  max-inline-size: none;
-  block-size: auto;
-  border: 0;
-}

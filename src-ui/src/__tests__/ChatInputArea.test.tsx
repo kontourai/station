@@ -220,10 +220,9 @@ describe('ChatInputArea', () => {
     const options = within(
       await screen.findByRole('dialog', { name: 'Engine & model' }),
     );
-    expect(options.getByRole('button', { name: 'External' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(
+      await options.findByRole('button', { name: 'External' }),
+    ).toHaveProperty('disabled', true);
     expect(options.getAllByText('Other engines start a new chat')).toHaveLength(
       1,
     );
