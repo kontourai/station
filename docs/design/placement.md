@@ -243,9 +243,8 @@ every other route. These rules make it a region rather than a special case
     by adopting a surface deep link (`/?surface=…`) adds no entry of its
     own: the link's entry is the entry, and the adoption clears the command
     from it. Limits: a
-    page chosen from a dialog (the command palette) closes that dialog, as
-    any navigation does, and leaves its entry orphaned beneath, which costs
-    one extra Forward press on the way back; a swap also closes any other
+    page chosen from a dialog (the command palette) closes that dialog and
+    leaves its entry orphaned beneath; a swap also closes any other
     open dialog, and abandons a navigation still waiting on its precommit,
     as a navigation does; a swap asked for from inside another navigation's
     notification gets no entry of its own; and the page a traversal
@@ -259,18 +258,18 @@ every other route. These rules make it a region rather than a special case
     then closes the replacement. Synthetic navigation events do not settle that
     traversal. Removed views, changed captured URLs and failed history writes cancel
     unpublished registrations; they do not move an old dialog onto a new route.
-    Ordinary canonical navigation retires the old stack from top to bottom;
-    a native Back traversal dismisses only its top layer. A change to only the
-    address fragment (a same-page link, a link pasted into the open tab) is not
-    a traversal away: the browser adds an entry with no state on the same page,
-    and the top layer stays open. Entries are told apart by what they carry, not
-    by their address: a layer stamps the entry it opens over with the identity of
-    this registration (one per opening, so a layer opened again under the same
-    name is not mistaken for its earlier self), so an entry the browser makes at
-    the very address the layer was opened on (the fragment changed and then set
-    back) is still a new entry. Back from a fragment entry returns to the
-    layer's own entry; the next Back dismisses it. A retained phone reader
-    registers its own Back step at the selected destination, below new dialogs.
+    Ordinary navigation closes the stack from top to bottom. Native Back from
+    the layer's entry dismisses the top layer. Where the browser reports entry
+    positions, a jump behind the layer also dismisses it. Each opening stamps
+    the entry beneath it and subsequent same-page fragment entries. A fragment
+    change keeps the layer open, and Back from that fragment returns to it.
+    Browsers without entry positions distinguish those entries by their stamps
+    and state.
+    The first traversal onto an orphaned layer marks its entry closed. Every
+    landing skips it forward when the traversal came from below and an entry
+    follows it, or back otherwise. Without entry positions, the skip goes
+    back. A retained phone reader registers its own Back step at the selected
+    destination, below new dialogs.
     See [the history owner](../../src-ui/src/components/dialog-history.ts) and its
     [Chromium handoff tests](../../src-ui/src/__tests__/dialog-history.browser.test.tsx).
 

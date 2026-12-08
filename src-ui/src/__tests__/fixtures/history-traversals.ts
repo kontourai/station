@@ -1,4 +1,12 @@
 import { act } from '@testing-library/react';
+import { withoutDialogStamps } from '../../components/dialog-history';
+
+/** Compare entry data independently of the dialog layer's stamps. */
+export function entryState(state: unknown): unknown {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return state;
+  const rest = withoutDialogStamps(state as Record<string, unknown>);
+  return Object.keys(rest).length > 0 ? rest : null;
+}
 
 /**
  * Lets every history traversal already queued land. jsdom runs `history.back()`
