@@ -25,6 +25,7 @@ import { type AgentHooksDeps, createAgentHooks } from './agent-hooks.js';
 interface RuntimeAgentBuilderContext {
   observeModelContext?: AgentHooksDeps['observeModelContext'];
   pullRequestWatchPolicy?: AgentHooksDeps['pullRequestWatchPolicy'];
+  autopilotActive?: AgentHooksDeps['autopilotActive'];
   validateProjectTools?: (
     slug: string,
     spec: AgentSpec,
@@ -138,6 +139,7 @@ export async function prepareRuntimeAgentInstance(
   const hooks = createAgentHooks({
     observeModelContext: context.observeModelContext,
     pullRequestWatchPolicy: context.pullRequestWatchPolicy,
+    autopilotActive: context.autopilotActive,
     projectToolPolicy: (invocation, tool) => {
       const source = preparationState.toolNameMapping.get(
         tool.toolName,
