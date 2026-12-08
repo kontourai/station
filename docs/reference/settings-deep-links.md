@@ -159,7 +159,7 @@ Read `GET /config/app` for Station configuration values. Account and device pref
 | `route` | The deep link, already assembled. Prefer this over building the URL. |
 | `configKey` | The primary `AppConfig` or device-settings key behind the control, when it has one. |
 
-The `personal` scope names the operator-managed **My knowledge store** row.
+The `personal` scope names the operator-managed **Your knowledge** row.
 Its registration belongs to the Knowledge API and applies outside individual
 Projects. The `account` scope follows the connected Station account
 preferences contract, including its device fallback.

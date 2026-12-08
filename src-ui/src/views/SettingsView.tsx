@@ -1876,7 +1876,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               </section>
             )}
 
-            {/* ── My knowledge store (stays its own top-level card) ──
+            {/* ── Your knowledge (stays its own top-level card) ──
             The caption keeps the persistence fact the removed scope legend
             used to carry for knowledge (station#1826 delivery review, M2):
             this card sits outside every scope group, so without its own

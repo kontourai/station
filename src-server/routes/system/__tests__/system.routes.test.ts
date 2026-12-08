@@ -7,6 +7,7 @@ import { HEALTH_PROBE_TIMEOUT_MS } from '@kontourai/station-contracts/http';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { markAddedAddressRequest } from '../../../security/station-browser-origins.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   onboardingRecommendations: { add: vi.fn() },
@@ -2570,6 +2571,16 @@ describe('System Routes', () => {
     const body = await json(await app.request('/voice-port'));
     expect(body.success).toBe(true);
     expect(body.port).toBe(3143);
+  });
+
+  test('GET /voice-port tells a page on an added address that voice is closed to it, with no port', async () => {
+    const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+    const request = new Request('http://station.test/voice-port');
+    markAddedAddressRequest(request);
+    expect(await json(await app.request(request))).toEqual({
+      success: true,
+      voice: false,
+    });
   });
 
   test('POST /verify-managed-runtime remains available as a compatibility alias', async () => {

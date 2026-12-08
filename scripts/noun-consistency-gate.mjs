@@ -267,6 +267,19 @@ export const RETIRED_USER_TERMS = Object.freeze([
     use: 'what Station found, on Home',
     pattern: /\bchoose your ai\b/i,
   },
+  // Knowledge is one status page (first-release-customize.md, customize-14):
+  // Customize calls it Knowledge and Settings calls the person's own part Your
+  // knowledge, so neither place may send a reader to the old names.
+  {
+    term: 'Knowledge infrastructure',
+    use: 'Knowledge',
+    pattern: /\bknowledge infrastructure\b/i,
+  },
+  {
+    term: 'My knowledge store',
+    use: 'Your knowledge',
+    pattern: /\bmy knowledge store\b/i,
+  },
   // Retired by the first-release design (docs/design/first-release.md, "Words
   // that change"; epic #5386). Each stays pending until the slice that
   // removes its last uses lands and deletes the flag. Only distinctive

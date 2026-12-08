@@ -8,6 +8,7 @@ import type {
   ConnectionManagerActiveHealth,
   ConnectionManagerPanel,
 } from './connection-manager-modal-utils';
+import type { PairedDeviceSummary } from './pairingCompletion';
 
 // The modal body (discovery, pairing, QR, the connection list) is the largest
 // surface this package contributes, and it is only ever mounted behind a user
@@ -53,6 +54,8 @@ export interface ConnectionManagerModalProps {
   checkCompatibility?: (
     url: string,
     signal?: AbortSignal,
+    /** The device's own bearer for this Station, once it holds one. */
+    credential?: string,
   ) => Promise<StationCompatibilityResult>;
   initialPanel?: ConnectionManagerPanel;
   /** Optional host-owned connection route content in the Stations list footer. */
@@ -112,9 +115,11 @@ export interface ConnectionManagerModalProps {
   returnFocusTarget?: HTMLElement | null;
   /**
    * Optional success side-effect after a pairing exchange commits (station#1954
-   * mobile haptics). Connect stays free of platform imports.
+   * mobile haptics), told the device's name, the access it was granted and the
+   * address it reaches the Station at. Code, scanned link and approved access
+   * request all end here. Connect stays free of platform imports.
    */
-  onPairingSucceeded?: () => void;
+  onPairingSucceeded?: (paired: PairedDeviceSummary) => void;
   /** Move a submitted approval request into persistent application chrome. */
   onApprovalPending?: (pending: PendingPairingExchange) => void;
   /** The person stopped waiting on a request handed to `onApprovalPending`. */
