@@ -176,11 +176,6 @@ function InstallPreviewBody({
                       {component.type}
                     </span>
                     <span>{component.name || component.id}</span>
-                    {component.name && (
-                      <span className="plugins__preview-component-id">
-                        {component.id}
-                      </span>
-                    )}
                   </Checkbox>
                 </div>
                 {showEngine && (

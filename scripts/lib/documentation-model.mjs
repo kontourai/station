@@ -1,24 +1,8 @@
-const moduleMap = 'docs/architecture/module-map.md';
-
 export function headingId(text) {
   return text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/\s/g, '-');
-}
-
-export function extractModules(source) {
-  return documentSections(source).flatMap(({ title, text }) => {
-    if (title === 'Shared language' || title === 'Index') return [];
-    return [
-      {
-        title,
-        id: headingId(title),
-        document: `${moduleMap}#${headingId(title)}`,
-        text,
-      },
-    ];
-  });
 }
 
 export function documentSections(source) {

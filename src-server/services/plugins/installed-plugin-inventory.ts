@@ -189,6 +189,14 @@ export function rejectedInstalledPluginRecord(
   };
 }
 
+/**
+ * Station keeps its own storage under `<home>/plugins` in dot-directories
+ * (`.data`, `.generations`); a dot-named entry is never an installed plugin.
+ */
+export function isStationPluginStorageEntry(name: string): boolean {
+  return name.startsWith('.');
+}
+
 /** Fresh directory-backed inventory; no rejection registry or parallel store. */
 export function scanInstalledPluginInventory(
   pluginsDir: string,
@@ -211,7 +219,7 @@ export function scanInstalledPluginInventory(
     seen.add(entry.name);
     if (
       (!entry.isDirectory() && !entry.isSymbolicLink()) ||
-      entry.name.startsWith('.')
+      isStationPluginStorageEntry(entry.name)
     )
       continue;
     let packageRoot = join(root, entry.name);

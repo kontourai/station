@@ -756,8 +756,7 @@
   color: var(--accent-primary);
   font-size: var(--st-body);
 }
-.plugins__preview-required-tag,
-.plugins__preview-component-id {
+.plugins__preview-required-tag {
   color: var(--text-muted);
   font-size: var(--st-body);
 }

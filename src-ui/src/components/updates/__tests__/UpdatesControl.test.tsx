@@ -18,6 +18,10 @@ import {
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  entryState,
+  flushHistoryTraversals,
+} from '../../../__tests__/fixtures/history-traversals';
 import type { ConnectedServerUpdateContext } from '../../../hooks/useConnectedServerUpdateContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { PlatformProfile } from '../../../platform/PlatformProfileContext';
@@ -25,7 +29,6 @@ import {
   desktopUpdateFixture,
   installFakeNativeUpdater,
 } from '../../desktop-update/__tests__/fakeNativeUpdater';
-import { withoutDialogStamps } from '../../dialog-history';
 import { UpdatesControl } from '../UpdatesControl';
 import {
   clearUpdateNotice,
@@ -203,24 +206,8 @@ afterEach(async () => {
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   vi.unstubAllGlobals();
-  // Match the dialog surface suite: drain jsdom's chained traversal tasks so
-  // an unmount's pending Back cannot consume the next test's history entry.
-  for (let turn = 0; turn < 4; turn += 1) {
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-  }
+  await flushHistoryTraversals();
 });
-
-/**
- * A history entry's state as this suite compares it. The stamp a dialog layer
- * leaves on the entry it opened over belongs to the history owner (#5876) and
- * is not part of the entry's identity here; an entry left with nothing else
- * reads as one with no state.
- */
-function entryState(state: unknown): unknown {
-  if (!state || typeof state !== 'object' || Array.isArray(state)) return state;
-  const rest = withoutDialogStamps(state as Record<string, unknown>);
-  return Object.keys(rest).length > 0 ? rest : null;
-}
 
 async function closeUpdates(
   historyBeforeOpen: unknown,

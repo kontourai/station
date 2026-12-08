@@ -1160,6 +1160,35 @@ This imperative API requires the clean persisted Agent ID. Unlike
 `useSendToChat`, it does not accept a plugin-qualified reference. Failed
 operations throw; it does not return the outer `success`/`response` envelope.
 
+#### Calling your plugin's own MCP server
+
+A server declared in the plugin's `mcp.json` is registered under a derived
+name, not the key you gave it: `agent-plugin-` followed by the first 24 hex
+characters of the SHA-256 of `<plugin name>\0<server key>`
+([`toolId`](../../src-server/services/plugins/agent-plugin-loader.ts)). Its
+tools are named `<that id>_<tool>`. Use the full names wherever a server or
+tool is named:
+
+- the Agent's `tools.mcpServers` and `tools.autoApprove`;
+- the tool name passed to `callTool`.
+
+Renaming the plugin or the server key changes all of them, so compute the id
+in a test rather than copying it by hand.
+
+Station replaces the text of any tool result marked `isError` with the generic
+"MCP tool call failed" before it reaches a caller: `callTool` rejects with that
+message, and Agents receive the same text
+([`requireToolServerResult`](../../src-server/services/plugins/tool-server-oauth.ts)).
+A server's error text can carry secrets, so it is never passed on. When a
+person or an Agent should read the reason (bad input, a page that refused a
+read), return it as an ordinary result, for example
+`{ "refused": true, "message": "…" }`, and let the pane turn that into an
+error.
+
+[kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
+plugin with an Agent, a bundled MCP server called from both the Agent and its
+pane, scheduler jobs and Station browser use, with tests for each part.
+
 ### Server-Side Fetch Proxy
 
 `useServerFetch()` is exported but is not a working production proxy in the

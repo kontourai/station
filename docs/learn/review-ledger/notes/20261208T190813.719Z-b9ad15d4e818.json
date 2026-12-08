@@ -1,0 +1,7 @@
+{
+  "revision": "fa5b88fbc997cd81477153baf6af14d69aa96c69",
+
+  "notes": [
+    {"path":"examples/enterprise-layout/README.md","note":"Command skills: prompt-file scan now skips Station's dot-named storage folders under <home>/plugins; in-place read-only command-skill claims unchanged.","inputs":["examples/enterprise-layout/README.md","src-server/services/plugins/plugin-command-skill-source.ts"]}
+  ]
+}
