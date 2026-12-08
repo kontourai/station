@@ -125,21 +125,45 @@ ul{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px}li{display:gr
 .warning{border-left:3px solid #fb7185;padding:10px 12px;background:#fb718512;color:#fecdd3;border-radius:6px;margin-bottom:22px}.actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 button{min-height:44px;border-radius:10px;padding:0 18px;font:inherit;font-weight:650;cursor:pointer}.deny{border:1px solid #475569;background:#111923;color:#e8edf4}.approve{border:1px solid #5eead4;background:#5eead4;color:#09211d}
 .comparison{border:2px solid #5eead4;border-radius:12px;padding:16px;margin:18px 0}.comparison strong{display:block;font-size:32px;letter-spacing:.14em;overflow-wrap:anywhere}.comparison p{margin:8px 0 0}
+.match{display:grid;gap:6px;margin:0 0 22px}
+.match label{color:#e8edf4;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.match input{width:9ch;min-height:52px;padding:0 12px;border:1px solid #3f4c5f;border-radius:12px;background:#17212e;color:#e8edf4;font:600 28px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+.match input:focus{outline:2px solid #5eead4;outline-offset:2px}
+.match input[aria-invalid=true]{border-color:#fbbf24}
+.match p{margin:0;font-size:13px}
+#match-error{color:#fde68a}
+#match-error:empty{display:none}
 button:disabled{opacity:.45;cursor:wait}form[hidden]{display:none}
 @media(max-width:480px){main{padding:20px}.actions{display:grid;grid-template-columns:1fr}.actions form,.actions button{width:100%}}`;
 
 const STEP_UP_SCRIPT = `
 const form = document.querySelector('form');
+const matchField = document.getElementById('match-number');
+const matchError = document.getElementById('match-error');
+const normalize = value => value.normalize('NFKC').replace(/\\D/g, '');
+if (matchField) matchField.addEventListener('input', () => {
+  matchField.removeAttribute('aria-invalid');
+  matchError.textContent = '';
+  const digits = normalize(matchField.value);
+  matchField.value = digits.length === 6 ? digits.slice(0, 3) + ' ' + digits.slice(3) : digits;
+});
 const status = document.createElement('p'); status.setAttribute('role','status'); form.after(status);
 const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
 const encode = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const button = event.submitter;
+  const decision = event.submitter?.value === 'deny' ? 'deny' : 'approve';
+  const matchNumber = decision === 'approve' && matchField ? normalize(matchField.value) : undefined;
+  if (matchNumber !== undefined && !/^[0-9]{6}$/.test(matchNumber)) {
+    matchField.setAttribute('aria-invalid', 'true');
+    matchError.textContent = 'Type all six digits.';
+    matchField.focus();
+    return;
+  }
   for (const item of form.querySelectorAll('button')) item.disabled = true;
   try {
     let response;
-    if (button.value !== 'deny') {
+    if (decision === 'approve') {
       const options = JSON.parse(form.dataset.options);
       options.challenge = decode(options.challenge);
       options.allowCredentials = options.allowCredentials.map(item => ({...item, id:decode(item.id)}));
@@ -147,11 +171,15 @@ form.addEventListener('submit', async event => {
       if (!credential) throw new Error('The passkey prompt was cancelled.');
       response = {id:credential.id, rawId:encode(credential.rawId), type:credential.type, clientExtensionResults:credential.getClientExtensionResults(), response:{authenticatorData:encode(credential.response.authenticatorData), clientDataJSON:encode(credential.response.clientDataJSON), signature:encode(credential.response.signature), userHandle:credential.response.userHandle ? encode(credential.response.userHandle) : null}};
     }
-    const result = await fetch(form.action, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce:form.elements.nonce.value, decision:button.value, response})});
+    const result = await fetch(form.action, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce:form.elements.nonce.value, decision, response, matchNumber})});
     const body = await result.json();
     form.hidden = true;
     if (!result.ok) {
-      status.textContent = body.error === 'target_changed'
+      status.textContent = body.error === 'match_number_mismatch'
+        ? 'That number didn’t match, so this request was turned down. If the device is yours, ask for access again on it. It will show a new number.'
+        : body.error === 'match_number_invalid'
+          ? 'Type all six digits, then reopen this review. Nothing was applied.'
+          : body.error === 'target_changed'
         ? 'This changed since you asked. Nothing was applied; open a new request.'
         : body.error === 'session_ended'
           ? 'Your operator session ended; sign in again. Nothing was applied.'
@@ -162,7 +190,9 @@ form.addEventListener('submit', async event => {
             : 'The change was refused. Nothing was applied. Reopen this review to try again.';
       return;
     }
-    status.textContent = body.status === 'denied' ? 'Cancelled. Nothing changed. You can close this page.' : form.dataset.success;
+    status.textContent = body.status === 'denied'
+      ? (matchField ? 'Cancelled. Nothing changed. The request is still waiting in Station.' : 'Cancelled. Nothing changed. You can close this page.')
+      : form.dataset.success;
     if (body.secret) { const secret = document.createElement('code'); secret.textContent = body.secret; status.after(secret); status.textContent += ' Copy this token now; it will never be shown again.'; }
   } catch (error) { form.hidden = true; status.textContent = error.message + ' Nothing further will be submitted from this page. Reopen the review to check its status.'; }
 });`;
@@ -222,18 +252,28 @@ function reviewPage(
   const comparison = description.comparisonCode
     ? `<section class="comparison" aria-label="Comparison code"><span>Comparison code</span><strong>${escapeHtml(description.comparisonCode)}</strong><p>Check this matches the code shown where you started sign-in.</p></section>`
     : '';
+  const numberField =
+    transaction.entry === 'match-number'
+      ? `<div class="match">
+<label for="match-number">Number shown on “${escapeHtml(description.matchNumberDeviceName ?? 'the device')}”</label>
+<input id="match-number" name="matchNumber" inputmode="numeric" pattern="[0-9 ]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="16" autofocus aria-describedby="match-help match-error">
+<p id="match-help">Type the six digits on its screen. A different number turns the request down.</p>
+<p id="match-error" role="alert"></p>
+</div>`
+      : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(description.title)}</title>
 <style>${PAGE_STYLE}</style></head><body><main><div class="eyebrow">Station consent</div>
 <h1>${escapeHtml(description.title)}</h1>
 ${comparison}${warnings}
-<p>${escapeHtml(description.summary)}</p>
-<ul>${items}</ul>${details}${warning}
-<form method="post" action="./${encodeURIComponent(transaction.id)}/decide${partition ? `?scope=${encodeURIComponent(partition)}` : ''}" class="actions" ${passkey ? `data-success="${escapeHtml(transaction.target.kind === 'outside-agent-approval' ? 'Approval recorded. Access activates only when the requesting client completes sign-in.' : 'Applied. Return to Station.')}" data-options="${escapeHtml(JSON.stringify(passkey.options))}"` : ''}>
+${description.title !== description.summary ? `<p>${escapeHtml(description.summary)}</p>` : ''}
+<ul>${items}</ul>
+<form method="post" action="./${encodeURIComponent(transaction.id)}/decide${partition ? `?scope=${encodeURIComponent(partition)}` : ''}" ${passkey ? `novalidate data-success="${escapeHtml(transaction.target.kind === 'outside-agent-approval' ? 'Approval recorded. Access activates only when the requesting client completes sign-in.' : 'Applied. Return to Station.')}" data-options="${escapeHtml(JSON.stringify(passkey.options))}"` : ''}>
 <input type="hidden" name="nonce" value="${escapeHtml(nonce)}">
-<button class="deny" type="submit" name="decision" value="deny">${escapeHtml(description.denyLabel)}</button>
-<button class="approve" type="submit" name="decision" value="approve">${escapeHtml(description.approveLabel)}</button>
+${numberField}${details}${warning}
+<div class="actions"><button class="deny" type="submit" name="decision" value="deny">${escapeHtml(description.denyLabel)}</button>
+<button class="approve" type="submit" name="decision" value="approve">${escapeHtml(description.approveLabel)}</button></div>
 </form>
 </main>${passkey ? `<script type="module" nonce="${passkey.scriptNonce}">${STEP_UP_SCRIPT}</script>` : ''}</body></html>`;
 }
@@ -446,6 +486,9 @@ export function registerConsentRoutes(
         denied ? 'operator-session' : 'operator-passkey',
         {
           sessionId: actor.session.sessionId,
+          ...(!denied && Object.hasOwn(body, 'matchNumber')
+            ? { matchNumber: body.matchNumber }
+            : {}),
           verify: (challenge) =>
             deps.sessions!.verifyStepUp(
               actor.secret,

@@ -32,6 +32,7 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundRuntimeLocalOperator,
   isRuntimeRequestPrincipalCurrent,
+  runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../../security/runtime-request-security.js';
 import {
   createStationOriginPolicy,
@@ -143,6 +144,7 @@ async function build(
       accountBound
         ? { principalId: 'human:local:operator', kind: 'account' }
         : undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     return pairing.exchange({
       offerId: offer.offerId,
@@ -322,6 +324,11 @@ async function build(
       isRuntimeRequestPrincipalCurrent(request, security),
     isApprovalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
+    mayDenyPairingRequest: (request, id) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+        method: 'DELETE',
+        path: '/api/pairing/requests/' + encodeURIComponent(id),
+      }),
     operatorPasskeys: options.hosted ? undefined : enrollment,
     operatorSessions: options.hosted ? undefined : sessionService,
     accountAuthentication,
@@ -1575,6 +1582,7 @@ async function commitChange(
   review: Pick<Awaited<ReturnType<typeof reviewChange>>, 'nonce' | 'options'>,
   counter = 2,
   input: Partial<Parameters<SoftwareAuthenticator['authenticate']>[1]> = {},
+  matchNumber?: string,
 ) {
   return h.consent.request(`/consent/${id}/decide`, {
     method: 'POST',
@@ -1584,6 +1592,7 @@ async function commitChange(
     },
     body: JSON.stringify({
       nonce: review.nonce,
+      matchNumber,
       response: signed.authenticator.authenticate(review.options, {
         origin: ORIGIN,
         counter,
@@ -1612,7 +1621,11 @@ async function reviewRefusalText(
     /<script type="module" nonce="[^"]+">([\s\S]*?)<\/script>/,
   )![1];
   runInNewContext(script, {
-    document: { querySelector: () => form, createElement: () => status },
+    document: {
+      querySelector: () => form,
+      createElement: () => status,
+      getElementById: () => null,
+    },
     fetch: async () => result,
   });
   await submit({ preventDefault() {}, submitter: { value: 'deny' } });
@@ -1705,7 +1718,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
           origin: APP,
           'content-type': 'application/json',
         },
-        body: '{}',
+        body: JSON.stringify({ matchNumber: second.matchNumber }),
       },
     );
     expect(response.status).toBe(200);
@@ -1742,14 +1755,92 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
         .find((item) => item.requestId === pending.requestId)?.status,
     ).toBe('pending');
     const review = await reviewChange(h, signed, transaction.id);
-    expect(review.html).toContain('New browser');
-    const result = await commitChange(h, signed, transaction.id, review);
+    expect(review.html).toContain('Number shown on “New browser”');
+    expect(review.html).toContain('name="matchNumber"');
+    expect(review.html).not.toContain('value="' + pending.matchNumber + '"');
+    const result = await commitChange(
+      h,
+      signed,
+      transaction.id,
+      review,
+      2,
+      {},
+      pending.matchNumber,
+    );
     expect(result.status).toBe(200);
     expect(
       h.pairing
         .listRequests()
         .find((item) => item.requestId === pending.requestId)?.status,
     ).toBe('confirmed');
+  });
+
+  test('the consent decision checks proofs before the number', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const pending = h.pairing.requestAccess({
+      endpoint: APP,
+      scope: 'orchestration:read',
+      deviceName: 'Matching browser',
+      requesterPosition: 'unproven',
+    });
+    const confirmPath =
+      '/api/pairing/requests/' + pending.requestId + '/confirm';
+    const incorrect = pending.matchNumber === '000000' ? '111111' : '000000';
+    const attemptedStaging = await h.api.request(confirmPath, {
+      method: 'POST',
+      headers: {
+        cookie: signed.cookie,
+        origin: APP,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ matchNumber: incorrect }),
+    });
+    expect(attemptedStaging.status).toBe(400);
+    expect(await attemptedStaging.json()).toEqual({
+      error: 'match_number_on_passkey_page',
+    });
+    const transaction = await requestChange(h, signed, 'POST', confirmPath, {});
+    const firstReview = await reviewChange(h, signed, transaction.id);
+    const fromApp = await h.consent.request(
+      '/consent/' + transaction.id + '/decide',
+      {
+        method: 'POST',
+        headers: { ...h.headers(), cookie: signed.cookie, origin: APP },
+        body: JSON.stringify({
+          nonce: firstReview.nonce,
+          matchNumber: incorrect,
+        }),
+      },
+    );
+    expect(fromApp.status).toBe(403);
+    const missing = await commitChange(h, signed, transaction.id, firstReview);
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toEqual({ error: 'match_number_invalid' });
+    expect(() => h.pairing.exchange(pending)).toThrow('request_not_confirmed');
+    const replay = await commitChange(
+      h,
+      signed,
+      transaction.id,
+      firstReview,
+      3,
+      {},
+      incorrect,
+    );
+    expect(await replay.json()).toEqual({ error: 'nonce_invalid' });
+    const secondReview = await reviewChange(h, signed, transaction.id);
+    const mismatch = await commitChange(
+      h,
+      signed,
+      transaction.id,
+      secondReview,
+      3,
+      {},
+      incorrect,
+    );
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toEqual({ error: 'match_number_mismatch' });
+    expect(() => h.pairing.exchange(pending)).toThrow('request_denied');
   });
 
   test('an operator session can deny a pending request without a passkey, and the denied request is gone', async () => {
@@ -1811,10 +1902,17 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     );
     const review = await reviewChange(h, signed, transaction.id);
     h.pairing.denyRequest(pending.requestId);
-    await commitChange(h, signed, transaction.id, review);
-    expect(
-      h.channel.store.get(h.channel.tenantId, transaction.id)?.status,
-    ).toBe('target_changed');
+    const result = await commitChange(
+      h,
+      signed,
+      transaction.id,
+      review,
+      2,
+      {},
+      pending.matchNumber,
+    );
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: 'not_pending' });
     expect(
       h.pairing
         .listRequests()
@@ -1930,6 +2028,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
         pending.requestId,
         { kind: 'presented-credential' },
         { kind: 'verified-ingress', principalId },
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       const personDevice = h.pairing.exchange({
         offerId: offer.offerId,
@@ -2153,9 +2252,19 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     expect(
       h.pairing.approvedAccountBindingForRequest(pending.requestId),
     ).toBeUndefined();
-    expect((await commitChange(h, signed, transaction.id, review)).status).toBe(
-      200,
-    );
+    expect(
+      (
+        await commitChange(
+          h,
+          signed,
+          transaction.id,
+          review,
+          2,
+          {},
+          pending.matchNumber,
+        )
+      ).status,
+    ).toBe(200);
     expect(
       h.pairing.approvedAccountBindingForRequest(pending.requestId)?.candidate
         .subject,
@@ -2196,7 +2305,17 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       if (change === 'account changed') h.account.subject = 'other';
       if (change === 'account revoked') h.account.disabled = true;
       expect(
-        (await commitChange(h, signed, transaction.id, review)).status,
+        (
+          await commitChange(
+            h,
+            signed,
+            transaction.id,
+            review,
+            2,
+            {},
+            pending.matchNumber,
+          )
+        ).status,
       ).toBe(409);
       expect(
         h.pairing.approvedAccountBindingForRequest(pending.requestId),
@@ -2640,6 +2759,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       pending.requestId,
       { kind: 'presented-credential' },
       { kind: 'verified-ingress', principalId: 'human:tailscale-serve:casey' },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     h.pairing.exchange({
       offerId: offer.offerId,
@@ -3036,7 +3156,10 @@ describe('allowed addresses (first-release 2.5)', () => {
     h.api.request(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, {
       method: 'POST',
       headers: { origin, 'content-type': 'application/json' },
-      body: JSON.stringify({ deviceName: 'Laptop browser' }),
+      body: JSON.stringify({
+        deviceName: 'Laptop browser',
+        showsMatchNumber: true,
+      }),
     });
   /** A code request: the one pairing request a page on an added address may make. */
   const askToPair = (h: StepUpHarness, origin: string) => {
@@ -3049,6 +3172,7 @@ describe('allowed addresses (first-release 2.5)', () => {
       headers: { origin, 'content-type': 'application/json' },
       body: JSON.stringify({
         deviceName: 'Laptop browser',
+        showsMatchNumber: true,
         offerId: offer.offerId,
         proof: offer.challenge,
       }),
@@ -3389,7 +3513,10 @@ describe('allowed addresses (first-release 2.5)', () => {
               'sec-fetch-site': fetchSite,
               'content-type': 'application/json',
             },
-            body: JSON.stringify({ deviceName: 'Laptop browser' }),
+            body: JSON.stringify({
+              deviceName: 'Laptop browser',
+              showsMatchNumber: true,
+            }),
           })
         ).status;
       expect(await ask('same-origin')).toBe(true);
@@ -3517,9 +3644,12 @@ describe('allowed addresses (first-release 2.5)', () => {
         source: 'pairing-code',
         requesterPosition: 'unproven',
       });
-      h.pairing.confirmRequest(pending.requestId, {
-        kind: 'presented-credential',
-      });
+      h.pairing.confirmRequest(
+        pending.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       const exchanged = await h.api.request(
         PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
         {
@@ -3555,9 +3685,12 @@ describe('allowed addresses (first-release 2.5)', () => {
         source: 'pairing-code',
         requesterPosition: 'unproven',
       });
-      h.pairing.confirmRequest(pending.requestId, {
-        kind: 'presented-credential',
-      });
+      h.pairing.confirmRequest(
+        pending.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       const exchanged = await h.api.request(
         PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
         {
@@ -3881,7 +4014,10 @@ describe('allowed addresses (first-release 2.5)', () => {
             authorization: `Bearer ${credential}`,
             ...json,
           },
-          body: JSON.stringify({ deviceName: 'Laptop browser' }),
+          body: JSON.stringify({
+            deviceName: 'Laptop browser',
+            showsMatchNumber: true,
+          }),
         },
       );
       expect(withBearer.status).toBe(403);
@@ -3900,9 +4036,12 @@ describe('allowed addresses (first-release 2.5)', () => {
         source: 'pairing-code',
         requesterPosition: 'unproven',
       });
-      h.pairing.confirmRequest(pending.requestId, {
-        kind: 'presented-credential',
-      });
+      h.pairing.confirmRequest(
+        pending.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       // The request URL's own origin is the page's origin: the shape a page
       // served from the added address itself makes.
       const same = (delivery?: string) =>
@@ -3995,6 +4134,7 @@ describe('allowed addresses (first-release 2.5)', () => {
           headers: { origin: NEW_APP, ...json, ...withAccountCookie },
           body: JSON.stringify({
             deviceName: 'Laptop browser',
+            showsMatchNumber: true,
             offerId: offer.offerId,
             proof: offer.challenge,
           }),
@@ -4044,6 +4184,7 @@ describe('allowed addresses (first-release 2.5)', () => {
           headers: { origin: APP, ...json, ...withAccountCookie },
           body: JSON.stringify({
             deviceName: 'Laptop browser',
+            showsMatchNumber: true,
             offerId: offer.offerId,
             proof: offer.challenge,
           }),

@@ -17127,11 +17127,13 @@ export function configureDevicePairingHostRoutes(
       passkeyId: string,
       sessionId: string,
       assertCurrent: () => void,
+      matchNumber?: string,
     ) => Promise<ConsentEffect | ConsentSecretEffect>,
     forbiddenPasskeyId?: string,
     items: readonly { label: string; detail: string }[] = [],
     warning?: string,
     details?: readonly { label: string; detail: string }[],
+    matchNumberDeviceName?: string,
   ) => {
     const session = operatorSession(c.req.raw);
     const channel = options.consentChannel;
@@ -17150,44 +17152,54 @@ export function configureDevicePairingHostRoutes(
       tenantId: channel.tenantId,
       target,
       ceremony: 'webauthn',
+      ...(matchNumberDeviceName ? { entry: 'match-number' as const } : {}),
       operatorSessionId: session.sessionId,
       rateKey: session.sessionId,
       requester: { kind: 'operator-session', id: session.sessionId },
       description: {
-        title: 'Review access change',
+        title: matchNumberDeviceName ? summary : 'Review access change',
         summary,
+        ...(matchNumberDeviceName ? { matchNumberDeviceName } : {}),
         items,
         ...(details ? { details } : {}),
         ...(warning ? { warning } : {}),
-        approveLabel: 'Confirm with passkey',
+        approveLabel: matchNumberDeviceName
+          ? 'Approve'
+          : 'Confirm with passkey',
         denyLabel: 'Cancel',
       },
       revalidateTarget: async () => {
         assertSessionCurrent();
         return currentTarget();
       },
-      commitApproval: async (passkeyId) => {
-        // Recheck synchronously at the mutation seam, after the store's await.
-        assertSessionCurrent();
-        if (!passkeyId || currentTarget()?.fingerprint !== target.fingerprint)
+      commitApproval: async (passkeyId, matchNumber) => {
+        const assertTargetCurrent = () => {
+          assertSessionCurrent();
+          const liveTarget = currentTarget();
+          if (liveTarget?.fingerprint !== target.fingerprint)
+            throw new ConsentCommitRefusedError(
+              'This changed since you asked. Nothing was applied; open a new request.',
+              false,
+              matchNumberDeviceName && !liveTarget
+                ? 'not_pending'
+                : 'target_changed',
+            );
+        };
+        assertTargetCurrent();
+        if (!passkeyId)
           throw new ConsentCommitRefusedError(
-            'This changed since you asked. Nothing was applied; open a new request.',
-            false,
-            'target_changed',
+            'A fresh passkey assertion is required.',
           );
         if (passkeyId === forbiddenPasskeyId)
           throw new ConsentCommitRefusedError(
             'Use a different passkey to revoke this one.',
           );
-        return commit(passkeyId, session.sessionId, () => {
-          assertSessionCurrent();
-          if (currentTarget()?.fingerprint !== target.fingerprint)
-            throw new ConsentCommitRefusedError(
-              'This changed since you asked. Nothing was applied; open a new request.',
-              false,
-              'target_changed',
-            );
-        });
+        return commit(
+          passkeyId,
+          session.sessionId,
+          assertTargetCurrent,
+          matchNumber,
+        );
       },
     });
     if (!created.ok) return c.json({ error: created.reason }, 429);
@@ -17580,6 +17592,48 @@ export function configureDevicePairingHostRoutes(
       );
     }
   });
+  const approveWithPasskey = (
+    requestId: string,
+    passkeyId: string,
+    sessionId: string,
+    scope: string,
+    matchNumber: string | undefined,
+    binding?: { principalId: string; kind: 'account' },
+  ) => {
+    try {
+      return pairing.confirmRequest(
+        requestId,
+        { kind: 'operator-passkey', passkeyId, sessionId },
+        binding,
+        {
+          scope,
+          matchNumber,
+          mayDeny: true,
+          onMismatch: recordMismatch('operator-passkey'),
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof DevicePairingError &&
+        error.code === 'match_number_mismatch'
+      )
+        throw new ConsentCommitRefusedError(
+          'The number did not match.',
+          false,
+          error.code,
+        );
+      if (
+        error instanceof DevicePairingError &&
+        (error.code === 'request_decided' || error.code === 'request_not_found')
+      )
+        throw new ConsentCommitRefusedError(
+          'That request already ended.',
+          false,
+          'not_pending',
+        );
+      throw error;
+    }
+  };
   app.get('/api/pairing/requests', async (c) => {
     try {
       await options.relayEnrollment?.cleanupExpired();
@@ -17657,7 +17711,7 @@ export function configureDevicePairingHostRoutes(
       target,
       `Approve access for “${request.deviceName}” and link it to this account.`,
       snapshot,
-      async (_passkeyId, _sessionId, assertCurrent) => {
+      async (passkeyId, sessionId, assertCurrent, matchNumber) => {
         const verified = await accountAuthentication.verifySessionReference(
           account.sessionId,
           new AbortController().signal,
@@ -17675,11 +17729,13 @@ export function configureDevicePairingHostRoutes(
             'target_changed',
           );
         }
-        const confirmation = pairing.confirmRequest(
+        const confirmation = approveWithPasskey(
           requestId,
-          { kind: 'presented-credential' },
+          passkeyId,
+          sessionId,
+          PAIRING_SCOPE_ORCHESTRATION_READ,
+          matchNumber,
           { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'account' },
-          { scope: PAIRING_SCOPE_ORCHESTRATION_READ },
         );
         return { ...confirmation, personBindingApproved: true };
       },
@@ -17698,6 +17754,7 @@ export function configureDevicePairingHostRoutes(
         { label: 'Account provider', detail: account.candidate.issuer },
         { label: 'Account ID', detail: account.candidate.subject },
       ],
+      request.deviceName,
     );
   });
   app.post('/api/pairing/requests/:requestId/confirm', async (c) => {
@@ -17766,14 +17823,15 @@ export function configureDevicePairingHostRoutes(
             );
           return current ? targetFor(current) : null;
         },
-        async (_passkeyId, _sessionId, assertCurrent) => {
+        async (passkeyId, sessionId, assertCurrent, matchNumber) => {
           assertCurrent();
           return {
-            ...pairing.confirmRequest(
+            ...approveWithPasskey(
               requestId,
-              { kind: 'presented-credential' },
-              undefined,
-              { scope },
+              passkeyId,
+              sessionId,
+              scope,
+              matchNumber,
             ),
           };
         },
@@ -17789,6 +17847,8 @@ export function configureDevicePairingHostRoutes(
         deviceRequestedExtraScopes(scope).length
           ? 'This device can run commands or skip approval prompts.'
           : undefined,
+        undefined,
+        pending.deviceName,
       );
     }
     const approval: PairingApproval =
