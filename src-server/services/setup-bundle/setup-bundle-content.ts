@@ -42,7 +42,9 @@ function portablePathName(name: string, safe: (name: string) => boolean): void {
     PROTOTYPE_AFFECTING_KEYS.includes(name.toLowerCase()) ||
     name !== name.trim() ||
     /[<>:"|?*\p{Cc}]|\.$/u.test(name) ||
-    /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name)
+    /^(?:con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/i.test(
+      name,
+    )
   )
     throw new InvalidSetupBundleError(
       'Setup Bundle contains an unsafe resource name.',
