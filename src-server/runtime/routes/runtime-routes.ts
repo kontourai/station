@@ -405,7 +405,6 @@ import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contract
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { SETUP_BUNDLE_API_PATH } from '@kontourai/station-contracts/setup-bundle';
 import {
   capScopeToGroup,
   isStationGroup,
@@ -14680,7 +14679,7 @@ export function configureRuntimeRoutes(
       dedicatedSchedulesAvailable: scheduledConversationRuns !== undefined,
     });
     context.app.route(
-      SETUP_BUNDLE_API_PATH,
+      '/api/setup-bundles',
       createSetupBundleRoutes({
         service: setupBundles,
         operator: automationOperator,

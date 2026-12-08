@@ -3,7 +3,10 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import { LAYOUT_TYPE_REGISTRY_KEYS } from '@kontourai/station-contracts/layout';
-import type { SchedulerAutomationCreator } from '@kontourai/station-contracts/scheduler';
+import type {
+  SchedulerAutomationCreator,
+  SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
 import {
   InvalidSetupBundleError,
   parseSetupBundleExportOptions,
@@ -20,7 +23,7 @@ import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import type { Logger } from '../../utils/logger.js';
 import type { AgentService } from '../agents/agent-service.js';
-import type { SkillService } from '../agents/skill-service.js';
+import type { SkillListing, SkillService } from '../agents/skill-service.js';
 import { requireFeaturePreview } from '../feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import type { ProjectService } from '../projects/project-service.js';
@@ -99,6 +102,41 @@ function changes<T extends object>(current: T, update: Partial<T>): boolean {
     ([key, value]) => !isDeepStrictEqual(current[key as keyof T], value),
   );
 }
+
+function planEntries(operations: Operation[], overwrite: boolean) {
+  return (
+    subject: Pick<SetupBundlePlanEntry, 'kind' | 'name' | 'project'>,
+    existing: boolean,
+    reason: string | undefined,
+    create: () => Promise<unknown>,
+    replace: () => Promise<unknown>,
+    same = false,
+  ) => {
+    const action =
+      existing && (!overwrite || same)
+        ? 'skip-existing'
+        : reason
+          ? 'conflict'
+          : existing
+            ? 'overwrite'
+            : 'create';
+    operations.push({
+      entry: {
+        ...subject,
+        action,
+        ...(action === 'conflict' ? { reason } : {}),
+      },
+      write:
+        action === 'create'
+          ? create
+          : action === 'overwrite'
+            ? replace
+            : undefined,
+    });
+  };
+}
+
+type PlanEntries = ReturnType<typeof planEntries>;
 
 export class SetupBundleService {
   private readonly selector;
@@ -307,23 +345,15 @@ export class SetupBundleService {
   }
 
   private async planImport(bundle: SetupBundle, options: ImportOptions) {
-    const {
-      projects,
-      layouts,
-      agents,
-      agentFiles,
-      skills,
-      scheduler,
-      homeDir,
-    } = this.owners;
+    const { projects, agents, skills, scheduler } = this.owners;
     const overwrite = options.conflictPolicy === 'overwrite';
     const operations: Operation[] = [];
     const warnings: string[] = [];
-    const currentProjects = new Map(
-      projects.listProjects().map((project) => [project.slug, project]),
+    const currentProjects = new Set(
+      projects.listProjects().map(({ slug }) => slug),
     );
-    const currentAgents = new Map(
-      (await agents.listAgents()).map((agent) => [agent.slug, agent]),
+    const currentAgents = new Set(
+      (await agents.listAgents()).map(({ slug }) => slug),
     );
     const currentSkills = new Map(
       skills.listSkills().map((skill) => [skill.name, skill]),
@@ -345,37 +375,58 @@ export class SetupBundleService {
       ...currentSkills.keys(),
       ...bundle.skills.map(({ name }) => name),
     ]);
-    const add = (
-      subject: Pick<SetupBundlePlanEntry, 'kind' | 'name' | 'project'>,
-      existing: boolean,
-      reason: string | undefined,
-      create: () => Promise<unknown>,
-      replace: () => Promise<unknown>,
-      same = false,
-    ) => {
-      const action =
-        existing && (!overwrite || same)
-          ? 'skip-existing'
-          : reason
-            ? 'conflict'
-            : existing
-              ? 'overwrite'
-              : 'create';
-      operations.push({
-        entry: {
-          ...subject,
-          action,
-          ...(action === 'conflict' ? { reason } : {}),
-        },
-        write:
-          action === 'create'
-            ? create
-            : action === 'overwrite'
-              ? replace
-              : undefined,
-      });
+    const add = planEntries(operations, overwrite);
+    this.planProjects(bundle.projects, {
+      add,
+      overwrite,
+      currentProjects,
+      knownAgents,
+    });
+    await this.planSkills(bundle.skills, { add, overwrite, currentSkills });
+    await this.planAgents(bundle.agents, {
+      add,
+      overwrite,
+      currentAgents,
+      knownProjects,
+      knownSkills,
+    });
+    this.planLayouts(bundle.projects, { add, overwrite, currentProjects });
+    this.planSchedules(bundle.schedules, {
+      add,
+      currentSchedules,
+      knownAgents,
+      knownProjects,
+      creator: options.creator,
+    });
+    if (
+      operations.some(
+        ({ entry }) =>
+          entry.kind === 'schedule' &&
+          (entry.action === 'create' || entry.action === 'overwrite'),
+      )
+    )
+      warnings.push('Schedules in this plan will be saved disabled.');
+    return {
+      plan: { entries: operations.map(({ entry }) => entry), warnings },
+      operations,
     };
+  }
 
+  private planProjects(
+    declarations: SetupBundle['projects'],
+    {
+      add,
+      overwrite,
+      currentProjects,
+      knownAgents,
+    }: {
+      add: PlanEntries;
+      overwrite: boolean;
+      currentProjects: ReadonlySet<string>;
+      knownAgents: ReadonlySet<string>;
+    },
+  ): void {
+    const { projects } = this.owners;
     for (const {
       slug,
       name,
@@ -383,7 +434,7 @@ export class SetupBundleService {
       goal,
       starterBrief,
       agents: refs,
-    } of bundle.projects) {
+    } of declarations) {
       const update = {
         name,
         ...(description !== undefined ? { description } : {}),
@@ -391,9 +442,9 @@ export class SetupBundleService {
         ...(starterBrief !== undefined ? { instructions: starterBrief } : {}),
         ...(refs !== undefined ? { agents: refs } : {}),
       };
-      const existing = currentProjects.has(slug)
-        ? projects.getProject(slug)
-        : undefined;
+      const listed = currentProjects.has(slug);
+      const existing =
+        overwrite && listed ? projects.getProject(slug) : undefined;
       const reason =
         this.pathAlias(currentProjects, slug) ??
         (refs?.some((id) => !knownAgents.has(id))
@@ -401,7 +452,7 @@ export class SetupBundleService {
           : undefined);
       add(
         { kind: 'project', name: slug },
-        !!existing,
+        listed,
         reason,
         () =>
           projects.createProject({
@@ -413,7 +464,22 @@ export class SetupBundleService {
         !!existing && !changes(existing, update),
       );
     }
-    for (const skill of bundle.skills) {
+  }
+
+  private async planSkills(
+    declarations: SetupBundle['skills'],
+    {
+      add,
+      overwrite,
+      currentSkills,
+    }: {
+      add: PlanEntries;
+      overwrite: boolean;
+      currentSkills: ReadonlyMap<string, SkillListing>;
+    },
+  ): Promise<void> {
+    const { skills, homeDir } = this.owners;
+    for (const skill of declarations) {
       const { name, tags, ...fields } = skill;
       const update = {
         name,
@@ -445,9 +511,28 @@ export class SetupBundleService {
         same,
       );
     }
-    for (const agent of bundle.agents) {
+  }
+
+  private async planAgents(
+    declarations: SetupBundle['agents'],
+    {
+      add,
+      overwrite,
+      currentAgents,
+      knownProjects,
+      knownSkills,
+    }: {
+      add: PlanEntries;
+      overwrite: boolean;
+      currentAgents: ReadonlySet<string>;
+      knownProjects: ReadonlySet<string>;
+      knownSkills: ReadonlySet<string>;
+    },
+  ): Promise<void> {
+    const { agents, agentFiles } = this.owners;
+    for (const agent of declarations) {
       const { slug, project, skills: refs } = agent;
-      const listed = currentAgents.get(slug);
+      const listed = currentAgents.has(slug);
       const existing =
         overwrite && listed ? await agents.findAgent(slug) : undefined;
       const reason =
@@ -480,7 +565,22 @@ export class SetupBundleService {
         !!existing && !changes(existing, agentSettings(agent, existing)),
       );
     }
-    for (const project of bundle.projects) {
+  }
+
+  private planLayouts(
+    declarations: SetupBundle['projects'],
+    {
+      add,
+      overwrite,
+      currentProjects,
+    }: {
+      add: PlanEntries;
+      overwrite: boolean;
+      currentProjects: ReadonlySet<string>;
+    },
+  ): void {
+    const { layouts } = this.owners;
+    for (const project of declarations) {
       if (!project.layouts?.length) continue;
       const existingLayouts = new Map(
         (currentProjects.has(project.slug)
@@ -490,9 +590,11 @@ export class SetupBundleService {
       );
       for (const layout of project.layouts) {
         const { slug, name, description, type } = layout;
-        const existing = existingLayouts.has(slug)
-          ? layouts.getLayout(project.slug, slug)
-          : undefined;
+        const listed = existingLayouts.has(slug);
+        const existing =
+          overwrite && listed
+            ? layouts.getLayout(project.slug, slug)
+            : undefined;
         const update = {
           name,
           type,
@@ -506,7 +608,7 @@ export class SetupBundleService {
             : undefined);
         add(
           { kind: 'layout', name: slug, project: project.slug },
-          !!existing,
+          listed,
           reason,
           () => this.createLayout(project.slug, layout),
           async () => {
@@ -526,14 +628,33 @@ export class SetupBundleService {
         );
       }
     }
-    for (const schedule of bundle.schedules) {
+  }
+
+  private planSchedules(
+    declarations: SetupBundle['schedules'],
+    {
+      add,
+      currentSchedules,
+      knownAgents,
+      knownProjects,
+      creator,
+    }: {
+      add: PlanEntries;
+      currentSchedules: ReadonlyMap<string, SchedulerJob>;
+      knownAgents: ReadonlySet<string>;
+      knownProjects: ReadonlySet<string>;
+      creator: SchedulerAutomationCreator;
+    },
+  ): void {
+    const { scheduler } = this.owners;
+    for (const schedule of declarations) {
       const { name, displayName, agent, target, prompt } = schedule;
       const existing = currentSchedules.get(name);
       const targetAgent = target?.agent ?? agent;
       const project = target?.workspace?.projectSlug;
       const reason =
         existing &&
-        (existing.createdBy?.userId !== options.creator.userId ||
+        (existing.createdBy?.userId !== creator.userId ||
           existing.target?.conversationId ||
           !scheduleSettings(existing))
           ? 'The existing schedule belongs to another owner or has a nonportable target.'
@@ -556,7 +677,7 @@ export class SetupBundleService {
         reason,
         () =>
           scheduler.createJob(
-            { name, ...update, target, createdBy: options.creator },
+            { name, ...update, target, createdBy: creator },
             { initiallyDisabled: true },
           ),
         () =>
@@ -570,22 +691,10 @@ export class SetupBundleService {
           !changes(existing, { ...update, target }),
       );
     }
-    if (
-      operations.some(
-        ({ entry }) =>
-          entry.kind === 'schedule' &&
-          (entry.action === 'create' || entry.action === 'overwrite'),
-      )
-    )
-      warnings.push('Schedules in this plan will be saved disabled.');
-    return {
-      plan: { entries: operations.map(({ entry }) => entry), warnings },
-      operations,
-    };
   }
 
   private pathAlias(
-    records: ReadonlyMap<string, unknown>,
+    records: ReadonlySet<string> | ReadonlyMap<string, unknown>,
     name: string,
   ): string | undefined {
     return !records.has(name) &&
