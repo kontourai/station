@@ -3071,6 +3071,7 @@ create operator authority, and the `/mcp` transport and Connections management
 journey remain later slices. The reference records the exact loopback predicate,
 Serve suspension, HTTPS ingress requirements, quotas and raw-forwarding/cookie
 residuals; it is not a deployment or end-to-end compatibility qualification.
+
 ## Provider failover preview
 
 Enable **Provider failover** in **Settings → Advanced → Feature previews**.
