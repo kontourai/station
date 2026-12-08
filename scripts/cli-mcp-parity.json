@@ -606,6 +606,10 @@
       "exempt": "local-host",
       "reason": "Downloads/inspects transcription binaries for this host."
     },
+    "milestones": {
+      "exempt": "person-only",
+      "reason": "The feed answers the Station operator's own credential only; no Station Control tool reads it (#5868)."
+    },
     "monitoring events": {
       "tools": ["read_monitoring_events"]
     },

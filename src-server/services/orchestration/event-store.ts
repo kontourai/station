@@ -12605,6 +12605,182 @@ export class EventStore {
   }
 
   /**
+   * #5868: what one milestone read examines. It looks at the next `examine`
+   * events after `after`, in `global_sequence` order, and returns the ones
+   * that can be a milestone: a turn's end (`turn.completed`, `turn.aborted`,
+   * `runtime.error`) or an opened request (`request.opened`). No payload is
+   * read here.
+   *
+   * Both statements are pinned to `idx_events_global_sequence`: the first is
+   * an index-only range seek that stops after `examine` entries, and the
+   * second a range seek bounded by the last of them, so no read reaches past
+   * the window whatever the rest of the store holds. `last` is the position
+   * of the last event examined (`after` when there was none). `head` is the
+   * store's high-water mark, read in the same read transaction as the window:
+   * when the window is not full, nothing the record holds lies between `last`
+   * and `head` but positions that no longer hold events (a deleted Session's
+   * tail), so a reader may move to `head`.
+   */
+  scanMilestoneEvents(
+    after: number,
+    examine: number,
+  ): {
+    last: number;
+    head: number;
+    examined: number;
+    events: Array<{
+      globalSequence: number;
+      threadId: string;
+      turnId?: string;
+      provider: string;
+      method: string;
+      at: string;
+    }>;
+  } {
+    if (!Number.isSafeInteger(after) || after < 0)
+      throw new Error(
+        'A milestone read position must be a non-negative integer',
+      );
+    if (!Number.isSafeInteger(examine) || examine < 1 || examine > 10_000)
+      throw new Error('A milestone read examines from 1 to 10000 events');
+    const own = !this.db.isTransaction;
+    if (own) this.db.exec('BEGIN');
+    try {
+      const head = this.headGlobalSequence();
+      const window = this.readStatement(
+        `SELECT COUNT(*) AS examined, MAX(global_sequence) AS last FROM (
+         SELECT global_sequence FROM orchestration_events
+           INDEXED BY idx_events_global_sequence
+          WHERE global_sequence > ? ORDER BY global_sequence LIMIT ?)`,
+      ).get(after, examine) as { examined: number; last: number | null };
+      const examined = Number(window.examined);
+      if (examined === 0 || window.last === null)
+        return { last: after, head, examined: 0, events: [] };
+      const last = Number(window.last);
+      const rows = this.readStatement(
+        `SELECT global_sequence, thread_id, turn_id, provider, method, created_at, observed_at
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence > ? AND global_sequence <= ?
+          AND method IN ('turn.completed', 'turn.aborted', 'runtime.error', 'request.opened')
+        ORDER BY global_sequence`,
+      ).all(after, last) as Array<{
+        global_sequence: number;
+        thread_id: string;
+        turn_id: string | null;
+        provider: string;
+        method: string;
+        created_at: string;
+        observed_at: string | null;
+      }>;
+      return {
+        last,
+        head,
+        examined,
+        events: rows.map((row) => ({
+          globalSequence: Number(row.global_sequence),
+          threadId: row.thread_id,
+          ...(row.turn_id ? { turnId: row.turn_id } : {}),
+          provider: row.provider,
+          method: row.method,
+          at: row.observed_at ?? row.created_at,
+        })),
+      };
+    } finally {
+      if (own) this.db.exec('COMMIT');
+    }
+  }
+
+  /**
+   * #5868: what a milestone needs to know of one turn-ending event, read by
+   * its position (`idx_events_global_sequence`): the two payload fields that
+   * tell how it ended. Whether the turn had an earlier terminal event (the
+   * server's own classification, `canonicalTerminalOutcome`) is looked for
+   * among the `lookback` events of the same Session and turn that immediately
+   * precede it, newest first, through `idx_events_thread_turn_sequence`; the
+   * look stops at the first terminal one. A turn's milestone is its first
+   * terminal event, so one that has an earlier one in reach is not a
+   * milestone. `visited` is the number of rows the look read (0 to
+   * `lookback`), for a test of the bound.
+   */
+  readMilestoneTurnEnd(
+    globalSequence: number,
+    lookback: number,
+  ): {
+    finishReason?: string;
+    retriable?: boolean;
+    earlierEnd: boolean;
+    visited: number;
+  } {
+    if (!Number.isSafeInteger(lookback) || lookback < 1 || lookback > 10_000)
+      throw new Error('A milestone lookback is from 1 to 10000 events');
+    const row = this.readStatement(
+      `SELECT json_extract(payload, '$.finishReason') AS finish_reason,
+              json_extract(payload, '$.retriable') AS retriable,
+              thread_id, turn_id, sequence
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence = ? AND json_valid(payload)`,
+    ).get(globalSequence) as
+      | {
+          finish_reason: unknown;
+          retriable: unknown;
+          thread_id: string;
+          turn_id: string | null;
+          sequence: number;
+        }
+      | undefined;
+    let visited = 0;
+    let earlierEnd = false;
+    if (row?.turn_id) {
+      const earlier = this.readStatement(
+        `SELECT method, provider,
+                CASE WHEN method = 'runtime.error' AND json_valid(payload)
+                     THEN COALESCE(json_extract(payload, '$.retriable'), 0)
+                END AS retriable
+           FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+          WHERE thread_id = ? AND turn_id = ? AND sequence < ?
+          ORDER BY sequence DESC LIMIT ?`,
+      ).iterate(
+        row.thread_id,
+        row.turn_id,
+        row.sequence,
+        lookback,
+      ) as Iterator<{
+        method: string;
+        provider: string;
+        retriable: unknown;
+      }>;
+      try {
+        for (let step = earlier.next(); !step.done; step = earlier.next()) {
+          visited += 1;
+          if (
+            canonicalTerminalOutcome({
+              method: step.value.method,
+              turnId: row.turn_id,
+              provider: step.value.provider,
+              ...(step.value.retriable === 1 ? { retriable: true } : {}),
+            })
+          ) {
+            earlierEnd = true;
+            break;
+          }
+        }
+      } finally {
+        earlier.return?.();
+      }
+    }
+    return {
+      ...(typeof row?.finish_reason === 'string'
+        ? { finishReason: row.finish_reason }
+        : {}),
+      ...(row?.retriable === 1 || row?.retriable === true
+        ? { retriable: true }
+        : {}),
+      earlierEnd,
+      visited,
+    };
+  }
+
+  /**
    * #3075: bumps the Session's content version in the same write that
    * appends readable transcript content, monotonically.
    */
