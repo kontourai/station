@@ -855,6 +855,13 @@ describe('ResponsiveDialogSurface', () => {
 
   // The entry beneath a dialog can itself be a fragment entry with no state:
   // Back onto it is still Back, at the address the dialog was opened on.
+  //
+  // This guards the fix; it does not prove it. It passes on `main` too, where
+  // every entry off the layer is read as Back. It fails when the stamp on the
+  // entry beneath is removed while the fragment rule stays (the identity
+  // reverted), because a state-less entry beneath would then be taken for a
+  // fragment entry and Back would not close the dialog. The fragment cases
+  // above and the Chromium file prove the fix itself.
   test('Back onto a fragment entry the dialog was opened over still closes it', async () => {
     setMobileViewport(true);
     window.location.hash = 'opened-here';
