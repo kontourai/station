@@ -14,7 +14,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
-import { CodingDiffPaneBody } from './CodingDiffPaneBody';
+import { DiffPanel } from './DiffPanel';
 import { FileContentViewer } from './FileContentViewer';
 import { FileTreePanel } from './FileTreePanel';
 import { TerminalPanel } from './TerminalPanel';
@@ -102,7 +102,7 @@ export function ChatInspectorPanel({
               />
             )
           ) : key === 'changes' ? (
-            <CodingDiffPaneBody
+            <DiffPanel
               projectSlug={project.slug}
               workingDir={project.workingDir}
             />

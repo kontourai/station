@@ -19,6 +19,12 @@
   overflow: auto;
 }
 
+.chat-inspector__panel:has(> .coding-terminal-shell) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .chat-inspector__panel[hidden] {
   display: none;
 }
