@@ -1008,6 +1008,7 @@
 }
 .plugins__contribution {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   font-size: var(--st-prose);
@@ -1022,6 +1023,13 @@
 }
 .plugins__contribution-action {
   margin-left: auto;
+}
+.plugins__contribution-note {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+.plugins__contribution-error {
+  flex-basis: 100%;
 }
 
 /* ── Reinstall from source (#2323 S4) ── */

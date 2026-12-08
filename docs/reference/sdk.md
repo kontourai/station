@@ -2277,6 +2277,18 @@ removes the Board's own key, AND invalidates
 `['projects', projectSlug, 'layouts']` — the record crosses a scope boundary,
 so a cache that refreshed only one side would tell two stories about it.
 
+### `usePluginPaneAppsCapability()` and `useAddPluginPaneAppMutation(options?)`
+
+`usePluginPaneAppsCapability()` reads whether the host advertises
+`pluginPaneApps`; `null` means its handshake could not be read, and an older
+host answers the route 404. `useAddPluginPaneAppMutation()` posts
+`{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
+caller's Board that renders that pane, the one it already made when the pane
+was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
+that needs a project, a plugin the caller cannot see, and every call while the
+`pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
+subpath says which panes qualify.
+
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
 Fetches conversations for an agent. Disabled when `agentSlug` is undefined.
