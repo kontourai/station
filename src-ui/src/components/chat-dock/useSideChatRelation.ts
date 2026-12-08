@@ -60,7 +60,8 @@ export function useConversationPointRead(input: {
  * whole page, not one per mounted hook: a pane mounted after the preview was
  * turned on must not find an answer cached in an earlier stretch, and the last
  * value any pane saw is how it knows there was a change while it was not
- * there. It is bumped at each off-to-on change, whichever pane sees it first,
+ * there. (Before any pane has read the preview there is no earlier answer to
+ * reuse, so the first value starts the count at 0.) It is bumped at each off-to-on change, whichever pane sees it first,
  * and reads the same for the same value (so a render can repeat it). Every pane
  * passes the preview's own value, never a per-chat condition, so two panes
  * cannot disagree and bump it back and forth.

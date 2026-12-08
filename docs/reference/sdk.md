@@ -620,7 +620,8 @@ a side chat into another Project than its source's with `.sideChatOtherProject`.
 came from. The marker comes back as `relation` on a conversation list row and in
 the conversation point read, and only while the preview is on; with it off a
 side chat has no fork facts in either read, and its source lists none.
-`read_conversation` and every other read never carry the marker. A side chat's
+`read_conversation` and every other read never carry the marker (its provenance
+still names a side chat's parent with the preview off). A side chat's
 fact, in a list or a point read, carries the turn it branched from
 (`branchPointTurnId`) but not the answering Session (`sourceSessionId`); no
 reader of a side chat's fact uses it, and an inventory read never loads a fork's

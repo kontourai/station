@@ -3130,7 +3130,10 @@ preview is on; `read_conversation` and every other read return an ordinary
 fork's provenance and never the marker. With the preview off those two reads do
 not look at side chats at all: a side chat has no fork facts in them and its
 source lists none, as on a Station without the feature, so it reads as a chat
-with nothing saying where it came from. A side chat is saved under an ordinary
+with nothing saying where it came from. `read_conversation`'s provenance still
+names a side chat's parent and branch turn with the preview on or off (never the
+marker or a `sourceSessionId`), and the read-marker versions use no fork fact.
+A side chat is saved under an ordinary
 fork's title (`Fork of …`). The point read of a side chat is the read a client
 asks what a conversation is: with the preview on it carries the marker and the
 parent's id. A side chat's fact carries `branchPointTurnId`, saved as a column of

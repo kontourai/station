@@ -824,8 +824,10 @@ side chat with the rest, as it would with the preview off. Once something has
 been sent in a side chat it has run, and no chat that has run can be deleted, so
 its entry has no **×**, as the row of a fork that has run has none. What someone
 who reads a side chat can see of its chat is what a reader of any fork can see of
-its source. Turning the preview off lists a side chat as an ordinary chat, with
-nothing saying which chat it came from; none is deleted.
+its source. Turning the preview off keeps a side chat's **Fork of …** title but
+lists it as an ordinary chat: Station's lists show no line saying which chat it
+came from, and its chat does not list it. Turning the preview on brings both
+back; none is deleted.
 
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind

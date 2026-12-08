@@ -1209,7 +1209,7 @@ describe('scripted fork delivery and canonical history qualification', () => {
       .map(([key, value]) => `${key}:${typeof value}`)
       .sort();
 
-  test('the marker is read beside fork provenance only while the preview is on; off, a side chat reads exactly as an ordinary fork does', async () => {
+  test('the marker is read beside fork provenance only while the preview is on; off, a side chat has no fork facts on the list and point reads, and its source lists none', async () => {
     const f = await fixture('codex', {
       relation: 'side-chat',
       sideChats: { enabled: true },
@@ -1235,27 +1235,25 @@ describe('scripted fork delivery and canonical history qualification', () => {
       (await inventoryRow(f, f.conversationId))?.forkProvenance?.forkedFrom,
     ).toMatchObject({ relation: 'side-chat' });
 
-    // Off, after the side chat exists: no marker anywhere, and what is left
-    // has the shape of an ordinary fork's facts.
+    // Off, after the side chat exists: no marker anywhere, and no fact at all
+    // for the side chat (the reads do not look at side chats); the ordinary
+    // fork's facts are untouched and keep their shape.
     f.sideChats.enabled = false;
     const sideFrom = (await pointProvenance(f, f.conversationId))?.forkedFrom;
     const plainFrom = (await pointProvenance(f, plainId))?.forkedFrom;
-    expect(sideFrom).not.toHaveProperty('relation');
-    expect(shapeOf(sideFrom)).toEqual(shapeOf(plainFrom));
+    expect(sideFrom).toBeUndefined();
+    expect(shapeOf(plainFrom)).not.toEqual([]);
     const parentFacts = await pointProvenance(f, PARENT);
     expect(JSON.stringify(parentFacts)).not.toContain('relation');
-    expect(shapeOf(forkedToOf(parentFacts, f.conversationId))).toEqual(
-      shapeOf(forkedToOf(parentFacts, plainId)),
-    );
+    expect(forkedToOf(parentFacts, f.conversationId)).toBeUndefined();
+    expect(forkedToOf(parentFacts, plainId)).toBeDefined();
     const listedSide = (await inventoryRow(f, f.conversationId))
       ?.forkProvenance as { forkedFrom?: Record<string, unknown> };
     const listedPlain = (await inventoryRow(f, plainId))?.forkProvenance as {
       forkedFrom?: Record<string, unknown>;
     };
-    expect(listedSide.forkedFrom).not.toHaveProperty('relation');
-    expect(shapeOf(listedSide.forkedFrom)).toEqual(
-      shapeOf(listedPlain.forkedFrom),
-    );
+    expect(listedSide.forkedFrom).toBeUndefined();
+    expect(shapeOf(listedPlain.forkedFrom)).toEqual(shapeOf(plainFrom));
     const listedParent = (await inventoryRow(f, PARENT))?.forkProvenance;
     expect(JSON.stringify(listedParent)).not.toContain('relation');
     // Station's own records still know it: turning the preview on shows it.
@@ -1649,7 +1647,9 @@ describe('scripted fork delivery and canonical history qualification', () => {
       const ordinaryOnly = (ids: string[]) =>
         ids.filter((id) => id !== f.conversationId);
       expect(ordinaryOnly(await listed())).toEqual(streamOrder);
-      expect(await listed()).toContain(f.conversationId);
+      // The side chat is listed with the preview on, and not at all with it off.
+      if (enabled) expect(await listed()).toContain(f.conversationId);
+      else expect(await listed()).toEqual(streamOrder);
 
       const remove = async (id: string) =>
         f.routes.request(`/codex/conversations/${encodeURIComponent(id)}`, {
@@ -1700,7 +1700,7 @@ describe('scripted fork delivery and canonical history qualification', () => {
       const forkedFrom = (side?.forkProvenance as { forkedFrom?: object })
         ?.forkedFrom;
       if (enabled) expect(forkedFrom).toMatchObject({ relation: 'side-chat' });
-      else expect(forkedFrom).not.toHaveProperty('relation');
+      else expect(forkedFrom).toBeUndefined();
     },
   );
 
