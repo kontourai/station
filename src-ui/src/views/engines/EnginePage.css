@@ -4,11 +4,7 @@
   min-width: 0;
 }
 
-.engine-page__status,
-.engine-page__quiet {
+.engine-page__status {
   margin: 0;
   font-size: var(--k-text-sm);
-}
-.engine-page__quiet {
-  color: var(--k-text-muted);
 }

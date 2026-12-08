@@ -197,103 +197,65 @@ describe('handleExtensionNotificationEvent', () => {
     });
   });
 
-  test('_kiro.dev/compaction/status renders a plain-text status line', () => {
+  /** `_kiro.dev/<type>` exactly as kiro-cli 3.8.2 sent it (station#5963). */
+  const kiroReport = (
+    eventId: string,
+    type: 'compaction/status' | 'clear/status',
+    payload: Record<string, unknown>,
+  ) =>
     handleExtensionNotificationEvent({
-      eventId: 'evt-1',
+      eventId,
       provider: 'acp',
       threadId,
-      createdAt: '2026-07-03T00:00:00.000Z',
+      createdAt: '2026-12-07T00:00:00.000Z',
       method: 'extension.notification',
       namespace: '_kiro.dev',
-      type: 'compaction/status',
-      payload: {},
+      type,
+      payload: { sessionId: 'kiro-session', ...payload },
     });
+  const lines = () =>
+    activeChatsStore
+      .getSnapshot()
+      [threadId]?.ephemeralMessages?.map((message) => message.content);
 
-    const chat = activeChatsStore.getSnapshot()[threadId];
-    expect(chat?.ephemeralMessages).toHaveLength(1);
-    expect(chat?.ephemeralMessages?.[0]).toMatchObject({
-      role: 'system',
-      content: 'Context compacted.',
+  test('a started compaction reads as in progress, never as done', () => {
+    kiroReport('evt-1', 'compaction/status', {
+      status: { type: 'started' },
+      summary: null,
     });
-  });
-
-  test('_kiro.dev/clear/status renders a plain-text status line', () => {
-    handleExtensionNotificationEvent({
-      eventId: 'evt-1',
-      provider: 'acp',
-      threadId,
-      createdAt: '2026-07-03T00:00:00.000Z',
-      method: 'extension.notification',
-      namespace: '_kiro.dev',
-      type: 'clear/status',
-      payload: {},
-    });
-
-    const chat = activeChatsStore.getSnapshot()[threadId];
-    expect(chat?.ephemeralMessages).toHaveLength(1);
-    expect(chat?.ephemeralMessages?.[0]).toMatchObject({
-      role: 'system',
-      content: 'History cleared.',
-    });
-  });
-
-  test('status events prefer an explicit payload.message over the fallback text', () => {
-    handleExtensionNotificationEvent({
-      eventId: 'evt-1',
-      provider: 'acp',
-      threadId,
-      createdAt: '2026-07-03T00:00:00.000Z',
-      method: 'extension.notification',
-      namespace: '_kiro.dev',
-      type: 'compaction/status',
-      payload: { message: 'Compacted 42 messages.' },
-    });
-
-    const chat = activeChatsStore.getSnapshot()[threadId];
-    expect(chat?.ephemeralMessages?.[0]).toMatchObject({
-      content: 'Compacted 42 messages.',
-    });
-  });
-
-  test('a compaction in progress never reads as done, and each report replaces the one line', () => {
-    const report = (eventId: string, payload: Record<string, unknown>) =>
-      handleExtensionNotificationEvent({
-        eventId,
-        provider: 'acp',
-        threadId,
-        createdAt: '2026-07-03T00:00:00.000Z',
-        method: 'extension.notification',
-        namespace: '_kiro.dev',
-        type: 'compaction/status',
-        payload,
-      });
-    const lines = () =>
-      activeChatsStore
-        .getSnapshot()
-        [threadId]?.ephemeralMessages?.map((message) => message.content);
-
-    report('evt-1', { status: 'in_progress' });
     expect(lines()).toEqual(['Compacting context…']);
-    report('evt-2', { status: 'in_progress' });
+    kiroReport('evt-2', 'compaction/status', {
+      status: { type: 'started' },
+      summary: null,
+    });
     expect(lines()).toEqual(['Compacting context…']);
-    report('evt-3', {});
-    expect(lines()).toEqual(['Context compacted.']);
   });
 
-  test('a clear in progress never reads as done', () => {
-    handleExtensionNotificationEvent({
-      eventId: 'evt-1',
-      provider: 'acp',
-      threadId,
-      createdAt: '2026-07-03T00:00:00.000Z',
-      method: 'extension.notification',
-      namespace: '_kiro.dev',
-      type: 'clear/status',
-      payload: { status: 'in_progress' },
+  test('a completed compaction removes its progress line: the durable marker draws it', () => {
+    kiroReport('evt-1', 'compaction/status', {
+      status: { type: 'started' },
+      summary: null,
     });
+    kiroReport('evt-2', 'compaction/status', {
+      status: { type: 'completed' },
+      summary: '## OBJECTIVE\nNone established.',
+    });
+    // No ephemeral "Context compacted." beside the marker, and the summary
+    // (the engine's own working notes) is never shown.
+    expect(lines() ?? []).toEqual([]);
+  });
+
+  test('_kiro.dev/clear/status renders one plain-text line', () => {
+    kiroReport('evt-1', 'clear/status', {});
+    kiroReport('evt-2', 'clear/status', {});
     expect(
       activeChatsStore.getSnapshot()[threadId]?.ephemeralMessages,
-    ).toMatchObject([{ content: 'Clearing history…' }]);
+    ).toMatchObject([{ role: 'system', content: 'History cleared.' }]);
+  });
+
+  test('a clear report prefers an explicit payload.message over the fallback text', () => {
+    kiroReport('evt-1', 'clear/status', { message: 'Cleared 42 messages.' });
+    expect(lines()).toEqual(['Cleared 42 messages.']);
   });
 
   test('an unrelated namespace/type is a no-op', () => {

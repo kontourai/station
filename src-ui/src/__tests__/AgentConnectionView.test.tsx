@@ -21,6 +21,22 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+const defaultChoices = vi.hoisted(() => ({
+  current: undefined as
+    | { slug: string; execution: { agentConnectionId: string } }
+    | undefined,
+  choices: [] as Array<{
+    slug: string;
+    engineId?: string;
+    execution?: { agentConnectionId: string };
+  }>,
+  canChange: false,
+  record: vi.fn(),
+}));
+vi.mock('../components/NewChatDefaultChooser', () => ({
+  useNewChatDefaultChoices: () => defaultChoices,
+}));
+
 import { hostActionCopy } from '../components/host-action/host-action-copy';
 
 const removeAcp = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn() }));
@@ -64,13 +80,6 @@ const deleteProfileMutate = vi.fn();
 const resetMutate = vi.fn();
 const importProfileMutate = vi.fn();
 let saveFailure: Error | null = null;
-/** A save answer that arrives only when the test releases it, as a slow server's does. */
-let holdSaveAnswer = false;
-let heldSaveAnswer: (() => void) | null = null;
-let latestSaveOptions: {
-  onError?: (error: Error, variables: unknown) => void;
-  onSuccess?: (saved: unknown) => void;
-} | null = null;
 /** What a successful save answers; null leaves the save unanswered. */
 let saveResult: unknown = null;
 const checkConnection = vi.fn();
@@ -91,7 +100,10 @@ let devicePresentation:
   | undefined;
 // The Details card names the default engine; which one is the default is the
 // config's business, not this page's.
-vi.mock('../hooks/useNewChatDefaultEngineId', () => ({
+vi.mock('../hooks/useNewChatDefaultEngineId', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useNewChatDefaultEngineId')
+  >()),
   useNewChatDefaultEngineId: () => undefined,
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
@@ -235,7 +247,7 @@ const refetchEnrolment = vi.fn();
  * inventory reports with `setup.state: 'available'`. Both default to exactly
  * what they were, so every existing case is unchanged.
  */
-const DEFAULT_AGENT_CONNECTIONS: unknown[] = [
+const DEFAULT_AGENT_CONNECTIONS = [
   {
     id: 'codex',
     kind: 'agent',
@@ -292,7 +304,7 @@ let acpRegistryError: Error | null = null;
  * reconnect route 404s against) the detail header's Reconnect action. Empty
  * by default so non-ACP fixtures keep rendering without it.
  */
-let acpBridgeConnections: unknown[] = [];
+let acpBridgeConnections: unknown[] | undefined = [];
 const reconnectMutate = vi.fn();
 let reconnectMutationError: Error | null = null;
 
@@ -322,11 +334,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useUpdateACPConnectionMutation: () => ({
-    mutateAsync: vi.fn(),
-    mutate: (
-      variables: unknown,
-      options?: { onSuccess?: (data: unknown) => void },
-    ) => {
+    mutateAsync: async (variables: unknown) => {
       updateAcp(variables);
       // The change reaches the server before the answer, and the invalidation
       // then re-reads the engine: the record the page reads is the answer.
@@ -361,7 +369,7 @@ vi.mock('@kontourai/station-sdk', () => ({
           config: { ...saved.config, defaultModel: model },
         };
       }
-      options?.onSuccess?.(updateAcpAnswer);
+      return updateAcpAnswer ?? connectionQueryData;
     },
     isPending: false,
   }),
@@ -404,24 +412,27 @@ vi.mock('@kontourai/station-sdk', () => ({
     onError?: (error: Error, variables: unknown) => void;
     onSuccess?: (saved: unknown) => void;
   }) => {
-    latestSaveOptions = options;
     return {
+      mutateAsync: async (variables: { connection: unknown }) => {
+        save(variables);
+        if (saveFailure) throw saveFailure;
+        connectionQueryData = saveResult ?? variables.connection;
+        return connectionQueryData;
+      },
       mutate: (variables: unknown) => {
         save(variables);
-        if (saveFailure) {
-          const failure = saveFailure;
-          // A held answer arrives later, through the options of the latest
-          // render, as a pending mutation's callbacks do.
-          if (holdSaveAnswer)
-            heldSaveAnswer = () =>
-              latestSaveOptions?.onError?.(failure, variables);
-          else options.onError?.(failure, variables);
-        } else if (saveResult) options.onSuccess?.(saveResult);
+        if (saveFailure) options?.onError?.(saveFailure, variables);
+        else if (saveResult) options?.onSuccess?.(saveResult);
       },
       isPending: false,
       variables: undefined,
     };
   },
+  useRecordNewChatDefaultMutation: () => ({
+    mutate: defaultChoices.record,
+    isPending: false,
+  }),
+  useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
   useConnectAndMaterializeEngineMutation: () => ({
     mutate: (
       id: string,
@@ -438,8 +449,14 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
     isPending: false,
   }),
-  useDeleteAgentConnectionMutation: () => ({
-    mutate: resetMutate,
+  useDeleteAgentConnectionMutation: (options?: {
+    onSuccess?: (_result: undefined, id: string) => void;
+  }) => ({
+    mutate: (id: string) => {
+      resetMutate(id);
+      options?.onSuccess?.(undefined, id);
+    },
+    reset: vi.fn(),
     isPending: false,
   }),
   useTestAgentConnectionMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -669,6 +686,10 @@ describe('AgentConnectionView', () => {
       },
     }));
     devicePresentation = undefined;
+    defaultChoices.current = undefined;
+    defaultChoices.choices = [];
+    defaultChoices.canChange = false;
+    defaultChoices.record.mockClear();
     resetMutate.mockClear();
     save.mockReset();
     clearMutate.mockReset();
@@ -680,8 +701,6 @@ describe('AgentConnectionView', () => {
     importProfileMutate.mockReset();
     saveFailure = null;
     connectFailure = null;
-    holdSaveAnswer = false;
-    heldSaveAnswer = null;
     saveResult = null;
     agentConnections = DEFAULT_AGENT_CONNECTIONS;
     agentCatalog = DEFAULT_AGENT_CATALOG;
@@ -1463,7 +1482,7 @@ describe('AgentConnectionView', () => {
           category: 'required',
         },
       ],
-      'Ready',
+      'Not checked',
       null,
     ],
     [
@@ -1502,7 +1521,7 @@ describe('AgentConnectionView', () => {
           category: 'required',
         },
       ],
-      'Setup required',
+      'Not installed',
       'Claude executable required on PATH.',
     ],
   ] as const)(
@@ -1530,7 +1549,7 @@ describe('AgentConnectionView', () => {
       );
       await openAdvanced();
 
-      expect(screen.getAllByText(readiness)).not.toHaveLength(0);
+      expect(within(publishedTitle()).getByText(readiness)).toBeTruthy();
       if (detail) {
         expect(screen.getAllByText(detail)).not.toHaveLength(0);
       }
@@ -1555,7 +1574,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    expect(screen.getAllByText('Setup required')).not.toHaveLength(0);
+    expect(screen.getAllByText('Not installed')).not.toHaveLength(0);
     expect(
       screen.getAllByText('Required to launch the Muse Code engine.'),
     ).not.toHaveLength(0);
@@ -1601,7 +1620,7 @@ describe('AgentConnectionView', () => {
     // computer's own name; nothing else does.)
     for (const named of screen.queryAllByText(/desktop-win/))
       expect(named.closest('dd')).not.toBeNull();
-    expect(screen.getAllByText('Setup required')).not.toHaveLength(0);
+    expect(screen.getAllByText('Not installed')).not.toHaveLength(0);
   });
 
   /*
@@ -1623,7 +1642,7 @@ describe('AgentConnectionView', () => {
     // The one pill is in the title the page publishes to the frame's header.
     const pills = publishedTitle().querySelectorAll('.status-pill');
     expect(pills).toHaveLength(1);
-    expect(pills[0].textContent).toBe('Setup required');
+    expect(pills[0].textContent).toBe('Not installed');
   });
 
   test('a ready engine with no sign-in check is not called signed in', async () => {
@@ -2103,18 +2122,6 @@ describe('AgentConnectionView', () => {
     },
   });
 
-  test('Advanced says Off for a turned-off engine, as the pill does, not the raw Disabled', async () => {
-    agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
-    connectionQueryData = offCodex();
-    await render(
-      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
-    );
-    await openAdvanced();
-    const status = screen.getByText('Status').parentElement as HTMLElement;
-    expect(within(status).getByText('Off')).toBeTruthy();
-    expect(within(status).queryByText('Disabled')).toBeNull();
-  });
-
   test('a turned-off engine says its models are listed when it is on, on its page, and Refresh models is disabled', async () => {
     agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
     connectionQueryData = offCodex();
@@ -2127,21 +2134,11 @@ describe('AgentConnectionView', () => {
     // Refresh is disabled and says why.
     await openAdvanced();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' })
         .disabled,
     ).toBe(true);
     expect(
       screen.getByText('Turn this engine on to list its models.'),
-    ).toBeTruthy();
-    // Advanced: the catalogue value keeps the reason line, and the models help.
-    expect(screen.getByText('Not read while off')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Station lists this engine’s models once it is turned on.',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByText('Not listed while this engine is off.'),
     ).toBeTruthy();
     expect(screen.queryByText('No models reported.')).toBeNull();
   });
@@ -2169,6 +2166,13 @@ describe('AgentConnectionView', () => {
           id: 'codex-extra',
           name: 'Codex extra',
           description: 'A required check that really failed.',
+          installGuide: {
+            steps: ['Check the setup.'],
+            links: [
+              'https://example.test/setup',
+              'https://example.test/support',
+            ],
+          },
           status: 'error',
           category: 'required',
         },
@@ -2181,24 +2185,30 @@ describe('AgentConnectionView', () => {
     );
     await openAdvanced();
 
-    // The Prerequisites list only: a blocking row also shows in the notice.
-    const list = screen.getByText('Prerequisites').closest('.editor-field');
-    const chipOf = (name: string) =>
-      Array.from(
-        list?.querySelectorAll<HTMLElement>('.plugins__registry-name') ?? [],
-      )
-        .find((row) => row.textContent?.startsWith(name))
-        ?.querySelectorAll<HTMLElement>('.plugins__cap');
-    const login = chipOf('Codex login');
-    expect(login?.[0]?.textContent).toBe('Optional');
-    expect(login?.[1]?.textContent).toBe('Not checked');
-    expect(login?.[1]?.className).not.toContain('plugins__cap--error');
-    expect(login?.[1]?.className).not.toContain('plugins__cap--ok');
-    // A required row in error keeps its label and the error style.
-    const extra = chipOf('Codex extra');
-    expect(extra?.[1]?.textContent).toBe('Check failed');
-    expect(extra?.[1]?.className).toContain('plugins__cap--error');
-    expect(list?.textContent).not.toMatch(/\berror\b/);
+    const list = screen
+      .getByRole('heading', { name: 'Prerequisites' })
+      .closest('section')!;
+    const login = within(list).getByText('Codex login')
+      .nextElementSibling as HTMLElement;
+    expect(within(login).getByText('Optional')).toBeTruthy();
+    expect(within(login).getByText('Not checked').classList).toContain(
+      'status-pill--neutral',
+    );
+    const extra = within(list).getByText('Codex extra')
+      .nextElementSibling as HTMLElement;
+    expect(within(extra).getByText('Check failed').classList).toContain(
+      'status-pill--negative',
+    );
+    expect(
+      within(extra)
+        .getByRole('link', { name: 'Documentation for Codex extra (1 of 2)' })
+        .getAttribute('href'),
+    ).toBe('https://example.test/setup');
+    expect(
+      within(extra)
+        .getByRole('link', { name: 'Documentation for Codex extra (2 of 2)' })
+        .getAttribute('href'),
+    ).toBe('https://example.test/support');
   });
 
   test('the same sign-in row on an engine that is on is a real error: Check failed, never the bare word error', async () => {
@@ -2222,7 +2232,9 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
     await openAdvanced();
-    const list = screen.getByText('Prerequisites').closest('.editor-field');
+    const list = screen
+      .getByRole('heading', { name: 'Prerequisites' })
+      .closest('section');
     expect(list?.textContent).toContain('Check failed');
     expect(list?.textContent).not.toMatch(/\berror\b/);
   });
@@ -2239,7 +2251,7 @@ describe('AgentConnectionView', () => {
     ).toBeNull();
     await openAdvanced();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' })
         .disabled,
     ).toBe(false);
   });
@@ -2632,76 +2644,158 @@ describe('AgentConnectionView', () => {
    * a single tap with no confirmation, while the less destructive "Clear this
    * app home" five fields away confirmed.
    */
-  test('resetting an engine asks before it deletes', async () => {
-    connectionQueryData = museMissingBinaryConnection();
-
+  test('a native engine turns off from Manage, and Remove confirms before deleting it', async () => {
+    const navigate = vi.fn();
+    connectionQueryData = DEFAULT_AGENT_CONNECTIONS[0];
     await render(
-      <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={navigate} />,
     );
-
-    await openAdvanced();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Codex' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Turn off' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        connection: expect.objectContaining({ id: 'codex', enabled: false }),
+        isNew: false,
+      }),
+    );
+    await screen.findByRole('button', { name: 'Manage Codex' });
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Codex' }));
+    expect(screen.getByRole('menuitem', { name: 'Turn on' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove engine' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove Codex?' });
+    expect(dialog.textContent).toContain(
+      "Station won't add it again on its own.",
+    );
     expect(resetMutate).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(resetMutate).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(resetMutate).toHaveBeenCalledExactlyOnceWith('codex');
+    expect(navigate).toHaveBeenCalledWith({ type: 'connections-engines' });
   });
 
-  /*
-   * A refetch overwrote the form unconditionally, so pressing the re-check
-   * button -- or any background invalidation -- silently discarded whatever the
-   * user had typed. Re-rendering with a NEW query object is exactly what the
-   * effect keyed on.
-   */
-  test('refresh guidance follows unsaved edits through refetch and save recovery', async () => {
-    connectionQueryData = museMissingBinaryConnection();
-
-    const { rerender } = await render(
-      <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+  test.each([
+    { id: 'station', name: 'Station', type: 'station' },
+    { id: 'plugin-engine', name: 'Plugin Engine', type: 'acp' },
+  ])('does not offer Remove engine for $name', async ({ id, name, type }) => {
+    connectionQueryData = {
+      ...offCodex(),
+      id,
+      name,
+      type,
+      config: { engineId: type },
+    };
+    if (type === 'acp') acpBridgeConnections = [{ id, name, source: 'plugin' }];
+    await render(
+      <AgentConnectionView selectedRuntimeId={id} onNavigate={vi.fn()} />,
     );
-
-    await openAdvanced();
-    const refresh = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Refresh models',
-    });
-    expect(refresh.disabled).toBe(false);
-    expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
-
-    const nameInput = screen.getByLabelText('Name') as HTMLInputElement;
-    fireEvent.change(nameInput, { target: { value: 'My Muse' } });
-    expect(nameInput.value).toBe('My Muse');
-    expect(refresh.disabled).toBe(true);
-    expect(screen.getByText('Save changes before refreshing.')).toBeTruthy();
-
-    // A fresh object from the server, same connection: what an invalidation
-    // produces.
-    connectionQueryData = museMissingBinaryConnection();
-    rerender(
-      <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
-    );
-
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-      'My Muse',
-    );
-    expect(refresh.disabled).toBe(true);
-    expect(screen.getByText('Save changes before refreshing.')).toBeTruthy();
-
-    saveFailure = new Error('The settings could not be saved.');
-    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(nameInput.value).toBe('My Muse');
-    expect(refresh.disabled).toBe(true);
-    expect(screen.getByText('Save changes before refreshing.')).toBeTruthy();
-
-    saveFailure = null;
-    saveResult = { ...museMissingBinaryConnection(), name: 'My Muse' };
-    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
-    expect(save).toHaveBeenCalledTimes(2);
-    expect(refresh.disabled).toBe(false);
-    expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `Manage ${name}` }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Remove engine' }),
+    ).toBeNull();
   });
 
-  describe('the ACP Enabled switch', () => {
+  test('withholds Remove engine until the ACP connection source can be read', async () => {
+    const id = 'plugin-engine';
+    connectionQueryData = {
+      ...offCodex(),
+      id,
+      name: 'Plugin Engine',
+      type: 'acp',
+      config: { engineId: 'acp' },
+    };
+    acpBridgeConnections = undefined;
+    await render(
+      <AgentConnectionView selectedRuntimeId={id} onNavigate={vi.fn()} />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manage Plugin Engine' }),
+    );
+    expect(
+      screen.queryByRole('menuitem', { name: 'Remove engine' }),
+    ).toBeNull();
+  });
+
+  test.each(['station', 'acp-proof'])(
+    'Use for new chats follows the Station Agent binding to %s',
+    async (binding) => {
+      const providerBefore = modelConnections;
+      try {
+        connectionQueryData = DEFAULT_AGENT_CONNECTIONS[1];
+        modelConnections = [
+          {
+            id: 'ollama',
+            kind: 'model',
+            type: 'ollama',
+            name: 'Ollama',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['llm'],
+            prerequisites: [],
+            config: { baseUrl: 'http://localhost:11434' },
+            readinessEvidence: {
+              evidenceVersion: 1,
+              level: 'catalog-ready',
+              observedAt: '2026-12-02T09:00:00.000Z',
+              freshness: 'fresh',
+              summary: 'The provider listed its models.',
+              smoke: {
+                status: 'not-tested',
+                freshness: 'unknown',
+                turnLimit: 1,
+              },
+              check: {
+                status: 'passed',
+                checkedAt: '2026-12-02T09:00:00.000Z',
+              },
+            },
+          },
+        ];
+        defaultChoices.current = {
+          slug: 'acp-proof',
+          execution: { agentConnectionId: 'acp-proof' },
+        };
+        defaultChoices.choices = [
+          defaultChoices.current,
+          binding === 'station'
+            ? { slug: 'station', engineId: 'station' }
+            : {
+                slug: 'station',
+                engineId: 'acp',
+                execution: { agentConnectionId: binding },
+              },
+        ];
+        defaultChoices.canChange = true;
+
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="station"
+            onNavigate={vi.fn()}
+          />,
+        );
+        expect(within(publishedTitle()).getByText('Ready')).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Manage Station engine' }),
+        );
+        const action = screen.queryByRole('menuitem', {
+          name: 'Use for new chats',
+        });
+        if (binding === 'station') {
+          expect(action).not.toBeNull();
+          fireEvent.click(action!);
+          expect(defaultChoices.record).toHaveBeenCalledExactlyOnceWith({
+            agent: 'station',
+            reason: 'chosen',
+          });
+        } else {
+          expect(action).toBeNull();
+          expect(defaultChoices.record).not.toHaveBeenCalled();
+        }
+      } finally {
+        modelConnections = providerBefore;
+      }
+    },
+  );
+
+  describe('user ACP settings', () => {
     const opencode = () => ({
       id: 'opencode',
       kind: 'agent',
@@ -2711,384 +2805,86 @@ describe('AgentConnectionView', () => {
       status: 'ready',
       capabilities: ['agent-runtime'],
       prerequisites: [],
-      config: { engineId: 'acp' },
+      config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
       setup: { state: 'ready', detected: true, configured: true },
     });
 
     async function open() {
       acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
       connectionQueryData = opencode();
-      agentConnections = [opencode()];
       await render(
         <AgentConnectionView
           selectedRuntimeId="opencode"
           onNavigate={vi.fn()}
         />,
       );
-      await openAdvanced();
     }
 
-    /**
-     * A user ACP engine: the generic save refuses it before any write, exactly
-     * as the server does, so no change to it may be sent there.
-     */
-    const REGISTERED_REFUSAL = new Error(
-      "OpenCode's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
-    );
-
-    async function toggle(from: boolean) {
-      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
-      connectionQueryData = { ...opencode(), enabled: from };
-      agentConnections = [{ ...opencode(), enabled: from }];
-      saveFailure = REGISTERED_REFUSAL;
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
-      fireEvent.click(screen.getByLabelText(/Expose this engine/));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    }
-
-    function exposeSwitch() {
-      return screen.getByLabelText(/Expose this engine/) as HTMLInputElement;
-    }
-
-    test.each([
-      { from: true, to: false, word: 'off' },
-      { from: false, to: true, word: 'on' },
-    ])(
-      'turning a registered engine $word is saved by the ACP settings owner alone and settles from its answer',
-      async ({ from, to }) => {
-        updateAcpAnswer = { ...opencode(), enabled: to };
-        await toggle(from);
-        expect(updateAcp).toHaveBeenCalledWith({
-          id: 'opencode',
-          updates: { enabled: to },
-        });
-        // The generic save is refused for a user ACP engine, so a settled
-        // switch-only change never makes it and never reports its refusal.
-        expect(save).not.toHaveBeenCalled();
-        expect(screen.queryByText(/Nothing was saved/)).toBeNull();
-        expect(exposeSwitch().checked).toBe(to);
-      },
-    );
-
-    test('a change to the name and the switch goes to the ACP owner together, and the answer is what is shown', async () => {
-      updateAcpAnswer = {
-        ...opencode(),
-        enabled: false,
-        name: 'Work OpenCode',
-      };
-      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
-      connectionQueryData = opencode();
-      agentConnections = [opencode()];
-      saveFailure = REGISTERED_REFUSAL;
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'Work OpenCode' },
-      });
-      fireEvent.click(screen.getByLabelText(/Expose this engine/));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(updateAcp).toHaveBeenCalledWith({
-        id: 'opencode',
-        updates: { enabled: false, name: 'Work OpenCode' },
-      });
-      expect(save).not.toHaveBeenCalled();
-    });
-
-    test('a default model beside the switch goes to the ACP owner in the same request', async () => {
-      const withModels = () => ({
-        ...opencode(),
-        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
-      });
+    test('Manage Turn off uses the ACP owner and displays the saved switch', async () => {
       updateAcpAnswer = { ...opencode(), enabled: false };
-      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
-      connectionQueryData = withModels();
-      agentConnections = [withModels()];
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
-      fireEvent.change(screen.getByLabelText('Default model'), {
-        target: { value: 'm1' },
-      });
-      fireEvent.click(screen.getByLabelText(/Expose this engine/));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(updateAcp).toHaveBeenCalledTimes(1);
-      expect(updateAcp).toHaveBeenCalledWith({
-        id: 'opencode',
-        updates: { enabled: false, config: { defaultModel: 'm1' } },
-      });
-      expect(save).not.toHaveBeenCalled();
-    });
-
-    test('a name, the switch and a default model are one request, and every field settles from it', async () => {
-      const withModels = () => ({
-        ...opencode(),
-        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
-      });
-      updateAcpAnswer = {
-        ...opencode(),
-        enabled: false,
-        name: 'Work OpenCode',
-      };
-      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
-      connectionQueryData = withModels();
-      agentConnections = [withModels()];
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
-      fireEvent.change(screen.getByLabelText('Default model'), {
-        target: { value: 'm1' },
-      });
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'Work OpenCode' },
-      });
-      fireEvent.click(screen.getByLabelText(/Expose this engine/));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      expect(updateAcp).toHaveBeenCalledTimes(1);
-      expect(updateAcp).toHaveBeenCalledWith({
-        id: 'opencode',
-        updates: {
-          enabled: false,
-          name: 'Work OpenCode',
-          config: { defaultModel: 'm1' },
-        },
-      });
-      expect(save).not.toHaveBeenCalled();
-      expect(exposeSwitch().checked).toBe(false);
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-        'Work OpenCode',
-      );
-      expect(
-        (screen.getByLabelText('Default model') as HTMLSelectElement).value,
-      ).toBe('m1');
-    });
-
-    test('an answer that is still on is reported, and the generic save is not made', async () => {
-      updateAcpAnswer = opencode();
-      await toggle(true);
-      expect(updateAcp).toHaveBeenCalledTimes(1);
-      expect(save).not.toHaveBeenCalled();
-      expect(
-        screen.getByText("Station couldn't turn OpenCode off. It is still on."),
-      ).toBeTruthy();
-      // The switch shows what Station really has, not what was asked.
-      expect(exposeSwitch().checked).toBe(true);
-    });
-
-    test('a registered engine whose ACP inventory comes back empty is still saved by the ACP owner', async () => {
-      updateAcpAnswer = { ...opencode(), enabled: false };
-      // The canonical detail is registered; the separate ACP inventory is
-      // empty (slow, failed or stale). The detail alone decides the route.
-      acpBridgeConnections = [];
-      connectionQueryData = opencode();
-      agentConnections = [opencode()];
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
-      fireEvent.click(screen.getByLabelText(/Expose this engine/));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      expect(updateAcp).toHaveBeenCalledWith({
-        id: 'opencode',
-        updates: { enabled: false },
-      });
-      expect(save).not.toHaveBeenCalled();
-    });
-
-    test('an engine the detail says is not a user ACP connection is saved by the generic save, whatever the ACP inventory lists', async () => {
-      connectionQueryData = museMissingBinaryConnection();
-      acpBridgeConnections = [{ id: 'muse', name: 'Muse Code' }];
-      saveResult = museMissingBinaryConnection();
-      await render(
-        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
-      );
-      await openAdvanced();
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'My Muse' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(updateAcp).not.toHaveBeenCalled();
-    });
-
-    test('Save is off, with its reason, while the detail that says where it saves could not be read', async () => {
-      connectionQueryData = opencode();
-      connectionQueryError = Object.assign(new Error('Gateway Timeout'), {
-        status: 504,
-      });
-      agentConnections = [opencode()];
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
-      // Save appears once something under Advanced has changed.
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'Renamed' },
-      });
-
-      const saveButton = screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Save',
-      });
-      expect(saveButton.disabled).toBe(true);
-      expect(
-        screen.getByText(/Save is off because Station couldn't read where/),
-      ).toBeTruthy();
-      fireEvent.click(saveButton);
-      expect(save).not.toHaveBeenCalled();
-      expect(updateAcp).not.toHaveBeenCalled();
-    });
-
-    const engineRouteRefusal = () =>
-      Object.assign(
-        new Error(
-          "Muse Code's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
-        ),
-        { status: 400, code: 'use_engine_route' },
-      );
-    const REFUSED_TEXT =
-      "Station saves this engine's settings another way. Reload the page and save again.";
-
-    test('a use_engine_route refusal sends nothing more: it says to reload, and Reload only re-reads the detail', async () => {
-      // A detail that does not say ACP, for a connection the server owns as
-      // one: the server refuses before it writes, and no request follows.
-      connectionQueryData = museMissingBinaryConnection();
-      saveFailure = engineRouteRefusal();
-      await render(
-        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
-      );
-      await openAdvanced();
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'My Muse' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      expect(screen.getByText(REFUSED_TEXT)).toBeTruthy();
-      expect(screen.queryByText(/saved through its engine setup/)).toBeNull();
-      // Exactly the one refused request: no ACP save, no second generic save.
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(updateAcp).not.toHaveBeenCalled();
-
-      refetchConnection.mockClear();
-      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-      expect(refetchConnection).toHaveBeenCalledTimes(1);
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(updateAcp).not.toHaveBeenCalled();
-      expect(screen.queryByText(REFUSED_TEXT)).toBeNull();
-    });
-
-    test('a refusal that arrives after another engine was opened is not shown there, and sends nothing', async () => {
-      connectionQueryData = museMissingBinaryConnection();
-      saveFailure = engineRouteRefusal();
-      holdSaveAnswer = true;
-      const { rerender } = await render(
-        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
-      );
-      await openAdvanced();
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'My Muse' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(heldSaveAnswer).not.toBeNull();
-
-      connectionQueryData = {
-        ...museMissingBinaryConnection(),
-        id: 'codex',
-        name: 'Codex',
-      };
-      rerender(
-        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
-      );
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'Typed on the second engine' },
-      });
-      await act(async () => {
-        heldSaveAnswer?.();
-      });
-
-      expect(screen.queryByText(REFUSED_TEXT)).toBeNull();
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(updateAcp).not.toHaveBeenCalled();
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-        'Typed on the second engine',
-      );
-    });
-
-    test('a rename that leaves the switch alone is saved by the ACP owner without the switch', async () => {
-      updateAcpAnswer = { ...opencode(), name: 'My OpenCode' };
       await open();
-      saveFailure = new Error(
-        'Connection is already bound to a different runtime',
+      fireEvent.click(screen.getByRole('button', { name: 'Manage OpenCode' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Turn off' }));
+      await waitFor(() =>
+        expect(updateAcp).toHaveBeenCalledExactlyOnceWith({
+          id: 'opencode',
+          updates: { enabled: false },
+        }),
       );
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'My OpenCode' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(updateAcp).toHaveBeenCalledWith({
-        id: 'opencode',
-        updates: { name: 'My OpenCode' },
-      });
       expect(save).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(publishedTitle().textContent).toContain('Off'),
+      );
     });
 
-    test('a default model alone goes to the ACP owner, and the generic save is never made', async () => {
-      const withModels = () => ({
-        ...opencode(),
-        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
-      });
-      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
-      connectionQueryData = withModels();
-      agentConnections = [withModels()];
-      await render(
-        <AgentConnectionView
-          selectedRuntimeId="opencode"
-          onNavigate={vi.fn()}
-        />,
-      );
-      await openAdvanced();
+    test('the default model commits by itself through the ACP owner', async () => {
+      await open();
       fireEvent.change(screen.getByLabelText('Default model'), {
         target: { value: 'm1' },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(updateAcp).toHaveBeenCalledWith({
+      expect(await screen.findByText('Saved')).toBeTruthy();
+      expect(updateAcp).toHaveBeenCalledExactlyOnceWith({
         id: 'opencode',
         updates: { config: { defaultModel: 'm1' } },
       });
       expect(save).not.toHaveBeenCalled();
     });
+
+    test('Name commits on blur without touching the enabled setting', async () => {
+      await open();
+      await openAdvanced();
+      const name = screen.getByLabelText('Name');
+      fireEvent.change(name, { target: { value: 'Work OpenCode' } });
+      expect(updateAcp).not.toHaveBeenCalled();
+      fireEvent.blur(name);
+      expect(await screen.findByText('Saved')).toBeTruthy();
+      expect(updateAcp).toHaveBeenCalledExactlyOnceWith({
+        id: 'opencode',
+        updates: { name: 'Work OpenCode' },
+      });
+    });
   });
 
-  /*
-   * The engine page, on the provider page's frame (B4–B12). jsdom proves the
-   * structure here; the layout at 390px and 1440px is measured in a real
-   * browser in `EnginePage.layout.chromium.test.tsx`.
-   */
+  test('a wrong settings route refusal shows Reload and sends no second write', async () => {
+    connectionQueryData = DEFAULT_AGENT_CONNECTIONS[0];
+    saveFailure = Object.assign(new Error('Use the engine route'), {
+      code: 'use_engine_route',
+    });
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    await openAdvanced();
+    const name = screen.getByLabelText('Name');
+    fireEvent.change(name, { target: { value: 'Work Codex' } });
+    fireEvent.blur(name);
+    expect(await screen.findByText('Nothing was saved')).toBeTruthy();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(updateAcp).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(refetchConnection).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   describe('the engine page frame', () => {
     const claude = (extra: Record<string, unknown> = {}) => ({
       id: 'claude',
@@ -3260,34 +3056,56 @@ describe('AgentConnectionView', () => {
       },
     );
 
-    test('B8: Default model is the first field in Advanced, and Save appears only once a field changed', async () => {
-      await openClaude();
-      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-      // Closed by default, and the shared toggle, never a native summary.
-      const toggle = screen.getByRole('button', { name: 'Advanced' });
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(toggle.closest('.page-disclosure')).toBeTruthy();
-      expect(document.querySelector('summary')).toBeNull();
-      expect(screen.queryByLabelText('Default model')).toBeNull();
-      await openAdvanced();
-      const advanced = document.getElementById(
-        toggle.getAttribute('aria-controls') ?? '',
-      ) as HTMLElement;
-      const first = advanced.querySelector('.editor-field') as HTMLElement;
-      expect(first.textContent).toContain('Default model');
-      fireEvent.change(screen.getByLabelText('Name'), {
-        target: { value: 'Renamed' },
+    test('the default model saves with the existing environment names and launch settings', async () => {
+      const config = {
+        envConfigured: ['DEMO_TOKEN', 'EMPTY_MASK'],
+        configHome: '/fixture-config',
+      };
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config,
+        runtimeCatalog: {
+          source: 'live',
+          models: [{ id: 'm1', name: 'Model One', originalId: 'm1' }],
+        },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      const models = screen
+        .getByRole('heading', { name: 'Models' })
+        .closest('section')!;
+      const names = screen.getByRole('list', {
+        name: 'Engine environment variables',
       });
+      expect(within(names).getByText('DEMO_TOKEN')).toBeTruthy();
+      expect(within(names).getByText('EMPTY_MASK')).toBeTruthy();
+      fireEvent.change(within(models).getByLabelText('Default model'), {
+        target: { value: 'm1' },
+      });
+      expect(await within(models).findByText('Saved')).toBeTruthy();
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        connection: expect.objectContaining({
+          config: { ...config, defaultModel: 'm1' },
+        }),
+        isNew: false,
+      });
+      await openAdvanced();
+      expect(screen.queryByRole('button', { name: /^Save$/ })).toBeNull();
       expect(
-        within(advanced).getByRole('button', { name: 'Save' }),
-      ).toBeTruthy();
-      // The check waits for the save, and says why.
-      expect(
-        screen.getByRole('button', { name: /Check connection/ }),
-      ).toHaveProperty('disabled', true);
-      expect(
-        screen.getByText('Save your changes under Advanced first.'),
-      ).toBeTruthy();
+        screen.queryByRole('button', { name: /Reset to defaults/i }),
+      ).toBeNull();
+      for (const label of [
+        'Type',
+        'Status',
+        'Catalog',
+        'Model backend',
+        'Enabled',
+        'Description',
+        'Capabilities',
+      ]) {
+        expect(screen.queryByText(label, { exact: true })).toBeNull();
+      }
     });
 
     test('B10: with a proxy the route line comes first, then the warning for every chat; Details names the proxy key', async () => {
@@ -3483,7 +3301,13 @@ describe('AgentConnectionView', () => {
       const terms = Array.from(details.querySelectorAll('dt')).map(
         (term) => term.textContent,
       );
-      expect(terms).toEqual(['Version', 'Sign-in', 'Models', 'Last check']);
+      expect(terms).toEqual([
+        'Version',
+        'Sign-in',
+        'Models',
+        'Last check',
+        'Used by',
+      ]);
       expect(within(details).getByText('1.24.0')).toBeTruthy();
       // No name and no presentation yet: never "this computer", which is true
       // only on the host itself.
@@ -3531,16 +3355,18 @@ describe('AgentConnectionView', () => {
       await openClaude({ prerequisites: [row('error')] });
       await openAdvanced();
       const prerequisites = screen
-        .getByText('Prerequisites')
-        .closest('.editor-field') as HTMLElement;
+        .getByRole('heading', {
+          name: 'Prerequisites',
+        })
+        .closest('section') as HTMLElement;
       expect(within(prerequisites).getByText('Check failed')).toBeTruthy();
       expect(within(prerequisites).queryByText('error')).toBeNull();
       cleanup();
       await openClaude({ enabled: false, prerequisites: [row('error')] });
       await openAdvanced();
       const off = screen
-        .getByText('Prerequisites')
-        .closest('.editor-field') as HTMLElement;
+        .getByRole('heading', { name: 'Prerequisites' })
+        .closest('section') as HTMLElement;
       expect(within(off).getByText('Not checked')).toBeTruthy();
       expect(within(off).queryByText('Check failed')).toBeNull();
     });
@@ -3685,7 +3511,6 @@ describe('AgentConnectionView', () => {
         { target: { value: 'work' } },
       );
       expect(applyMutate).not.toHaveBeenCalled();
-      fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
       expect(screen.getByText('Switch to this account')).toBeTruthy();
       expect(applyMutate).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
@@ -3766,7 +3591,6 @@ describe('AgentConnectionView', () => {
     expect((pizzaCheckbox as HTMLInputElement).checked).toBe(false);
 
     fireEvent.click(pizzaCheckbox);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(save).toHaveBeenCalledWith({
       connection: expect.objectContaining({
@@ -3822,9 +3646,10 @@ describe('AgentConnectionView', () => {
       expect(screen.queryByRole('button', { name: importName })).toBeNull();
 
       fireEvent.click(appHomeCheckbox);
-      expect(screen.getByRole('button', { name: importName })).toBeTruthy();
+      expect(
+        await screen.findByRole('button', { name: importName }),
+      ).toBeTruthy();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(save).toHaveBeenCalledWith({
         connection: expect.objectContaining({
           id,
@@ -3919,13 +3744,15 @@ describe('AgentConnectionView', () => {
     });
     expect((clearButton as HTMLButtonElement).disabled).toBe(true);
 
-    // Turn the toggle off (unsaved) to enable the clear action.
+    // The clear action becomes available after the toggle saves.
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: /Run sessions in a Station-managed app home/,
       }),
     );
-    expect((clearButton as HTMLButtonElement).disabled).toBe(false);
+    await waitFor(() =>
+      expect((clearButton as HTMLButtonElement).disabled).toBe(false),
+    );
 
     fireEvent.click(clearButton);
     // Never window.confirm — a ConfirmModal renders and calling the
@@ -3966,7 +3793,7 @@ describe('AgentConnectionView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Manage Antigravity' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove engine' }));
     const confirmation = screen.getByRole('alertdialog', {
-      name: 'Remove engine',
+      name: 'Remove Antigravity?',
     });
     expect(confirmation.textContent).toContain('Drafting');
     expect(removeAcp.mutate).not.toHaveBeenCalled();
@@ -4367,8 +4194,15 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
-      await openAdvanced();
-      const field = screen.getByText('Continuity').parentElement!;
+      fireEvent.click(
+        screen.getByRole('button', { name: /^About Claude Code/ }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: /Recovery after a restart/ }),
+      );
+      const field = screen
+        .getByText('Resume', { selector: 'dt' })
+        .closest('dl')!;
       const facts = Object.fromEntries(
         Array.from(field.querySelectorAll('dt')).map((term) => [
           term.textContent,
@@ -4501,10 +4335,13 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
-    await openAdvanced();
-    expect(screen.getByText('Continuity').parentElement?.textContent).toContain(
-      'Not reported',
+    fireEvent.click(screen.getByRole('button', { name: /^About Claude Code/ }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Recovery after a restart, and other details',
+      }),
     );
+    expect(screen.getByText('Continuity not reported.')).toBeTruthy();
   });
 });
 
@@ -4559,10 +4396,8 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
         name: 'Check connection',
       }) as HTMLButtonElement
     ).disabled,
-  ).toBe(true);
-  fireEvent.click(
-    within(runsThroughCard()).getByRole('button', { name: 'Save' }),
-  );
+  ).toBe(false);
+  expect(await within(runsThroughCard()).findByText('Saved')).toBeTruthy();
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
       connection: expect.objectContaining({
@@ -4601,7 +4436,10 @@ test('the warning about existing chats stays in view on a saved proxy and when o
     capabilities: ['agent-runtime'],
     status: 'ready',
     prerequisites: [],
-    config: { proxyConnectionId: 'proxy-home' },
+    config: {
+      proxyConnectionId: 'proxy-home',
+      envConfigured: ['DEMO_TOKEN'],
+    },
   };
   await render(
     <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
@@ -4615,12 +4453,18 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   ).toBeTruthy();
   expect(within(panel).getByText(warning)).toBeTruthy();
   expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
-  // Proxy to proxy: the warning is still there when Save appears.
+  expect(
+    within(panel).getByText(
+      "Changing providers clears this engine's saved environment variables.",
+    ),
+  ).toBeTruthy();
   fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-work' },
   });
   expect(within(panel).getByText(warning)).toBeTruthy();
-  expect(within(panel).getByRole('button', { name: 'Save' })).toBeTruthy();
+  expect(await within(panel).findByText('Saved')).toBeTruthy();
+  const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
+  expect(sent.connection.config).toEqual({ proxyConnectionId: 'proxy-work' });
   modelConnections = [];
 });
 

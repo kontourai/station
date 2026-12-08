@@ -84,9 +84,10 @@ export async function createAgentDetailed(
  */
 export async function materializeEngineAgent(
   engineId: string,
+  options?: { explicitAdd?: true },
 ): Promise<{ data: unknown; created: boolean; warnings?: string[] }> {
   const apiBase = await _getApiBase();
-  return materializeEngineAgentRaw(apiBase, engineId);
+  return materializeEngineAgentRaw(apiBase, engineId, options);
 }
 
 export async function updateAgent(
@@ -210,14 +211,22 @@ export function useCreateAgentDetailedMutation(
 export function useMaterializeEngineAgentMutation(
   options?: MutationOptions<
     { data: unknown; created: boolean; warnings?: string[] },
-    string
+    string | { engineId: string; explicitAdd: true }
   >,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (engineId: string) => materializeEngineAgent(engineId),
+    mutationFn: async (
+      input: string | { engineId: string; explicitAdd: true },
+    ) =>
+      typeof input === 'string'
+        ? materializeEngineAgent(input)
+        : materializeEngineAgent(input.engineId, {
+            explicitAdd: input.explicitAdd,
+          }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {

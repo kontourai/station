@@ -1244,13 +1244,15 @@ notices; an outbox replay is not their send and removes none. Every slash
 command's output is `next-send`. A send failure stays readable after a later
 send, without its Retry (#4400).
 
-Kiro reports compaction and history clearing as progress
-(`_kiro.dev/compaction/status`, `_kiro.dev/clear/status`). The chat keeps one
-line for each and every report replaces it. A report whose status is
-`in_progress` reads **Compacting context…** or **Clearing history…**, never
-as done. These lines are still ephemeral: Kiro documents no completed status,
-so Station cannot draw a durable transcript marker for them the way it does
-for Codex and Grok compactions.
+Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
+`status: {type: "started"}`, then `{type: "completed"}` with the engine's
+summary (kiro-cli 3.8.2, observed in #5963). While it runs, the chat shows one
+ephemeral line, **Compacting context…**. The completed report removes that
+line, and the adapter records a durable `kiro-acp/context-compacted` marker,
+which the transcript draws as **Context compacted**, as it does for Codex and
+Grok. The summary is never shown. `_kiro.dev/clear/status` carries no status,
+so a clear stays one ephemeral **History cleared.** line. The v3 engine
+refuses `_kiro.dev/commands/execute` and sends neither report.
 
 ## 1. The principle: if an agent can't drive it, it's broken
 

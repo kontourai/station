@@ -78,6 +78,31 @@ describe('buildOpenApiSpec', () => {
     expect(spec.paths['/api/plugins']).toBeDefined();
   });
 
+  test('documents engine provenance and configured environment names', () => {
+    const spec = buildOpenApiSpec();
+    expect(
+      spec.paths['/api/connections/agents'].get?.responses['200'].content?.[
+        'application/json'
+      ].schema.$ref,
+    ).toBe('#/components/schemas/EngineInventoryResponse');
+    expect(spec.components.schemas.EngineInventoryResponse).toMatchObject({
+      properties: {
+        data: {
+          items: {
+            properties: {
+              addedBy: { const: 'station' },
+              config: {
+                properties: {
+                  envConfigured: { type: 'array', items: { type: 'string' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
   test('includes request schemas for mutating operations', () => {
     const spec = buildOpenApiSpec();
 
