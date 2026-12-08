@@ -4,6 +4,8 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   SETUP_BUNDLE_API_PATH,
   type SetupBundle,
+  type SetupBundleApplyResult,
+  type SetupBundlePlan,
 } from '@kontourai/station-contracts/setup-bundle';
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
@@ -184,9 +186,10 @@ function request(app: Hono, action: string, data: unknown) {
   });
 }
 
-async function data(response: Response) {
+async function data<T>(response: Response): Promise<T> {
   expect(response.status, await response.clone().text()).toBe(200);
-  return (await response.json()).data;
+  const body = (await response.json()) as { data: T };
+  return body.data;
 }
 
 describe('Setup Bundle operator routes', () => {
@@ -272,7 +275,7 @@ describe('Setup Bundle operator routes', () => {
   test('preview leaves files intact, apply matches the plan, and repeated imports preserve edits', async () => {
     await station.featurePreviews.setEnabled('setup-bundles', true);
     const before = fileSnapshot(home);
-    const plan = await data(
+    const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle: starter }),
     );
     expect(plan.entries).toEqual([
@@ -288,7 +291,7 @@ describe('Setup Bundle operator routes', () => {
       { kind: 'schedule', name: 'daily', action: 'create' },
     ]);
     expect(fileSnapshot(home)).toEqual(before);
-    const applied = await data(
+    const applied = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', { bundle: starter }),
     );
     expect(applied).toEqual({
@@ -339,26 +342,28 @@ describe('Setup Bundle operator routes', () => {
       ).success,
     ).toBe(true);
     const edited = fileSnapshot(home);
-    const repeated = await data(
+    const repeated = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', { bundle: starter }),
     );
-    expect(
-      repeated.entries.map(({ action }: { action: string }) => action),
-    ).toEqual(Array(5).fill('skip-existing'));
+    expect(repeated.entries.map(({ action }) => action)).toEqual(
+      Array(5).fill('skip-existing'),
+    );
     expect(repeated).toMatchObject({ complete: true, completed: [] });
     expect(fileSnapshot(home)).toEqual(edited);
 
     const overwrite = { bundle: starter, conflictPolicy: 'overwrite' };
-    const overwritePlan = await data(
+    const overwritePlan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', overwrite),
     );
-    const overwritten = await data(
+    const overwritten = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', overwrite),
     );
     expect(overwritten).toMatchObject({ ...overwritePlan, complete: true });
-    expect(
-      overwritten.completed.map(({ kind }: { kind: string }) => kind),
-    ).toEqual(['project', 'skill', 'agent']);
+    expect(overwritten.completed.map(({ kind }) => kind)).toEqual([
+      'project',
+      'skill',
+      'agent',
+    ]);
     expect(station.scheduleReconciliation).toHaveBeenCalledTimes(2);
     expect(station.projects.getProject('dispatch').name).toBe('Dispatch');
     expect((await station.agents.getAgent('helper')).prompt).toBe(
@@ -373,7 +378,7 @@ describe('Setup Bundle operator routes', () => {
     await station.featurePreviews.setEnabled('setup-bundles', true);
     const bundle = { ...starter, skills: [] };
     const before = fileSnapshot(home);
-    const plan = await data(
+    const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle }),
     );
     expect(plan.entries).toContainEqual({
@@ -384,7 +389,9 @@ describe('Setup Bundle operator routes', () => {
       reason: 'An Agent Skill reference is missing.',
     });
     expect(
-      await data(await request(station.authorized, 'import', { bundle })),
+      await data<SetupBundleApplyResult>(
+        await request(station.authorized, 'import', { bundle }),
+      ),
     ).toEqual({ ...plan, complete: false, completed: [] });
     expect(fileSnapshot(home)).toEqual(before);
   });
@@ -399,7 +406,7 @@ describe('Setup Bundle operator routes', () => {
       project: 'other',
     });
     const before = fileSnapshot(home);
-    const plan = await data(
+    const plan = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', { bundle: starter }),
     );
     expect(plan.complete).toBe(false);
@@ -417,13 +424,13 @@ describe('Setup Bundle operator routes', () => {
   test('warns when a new Project needs a shared workspace on a worktree Station', async () => {
     await station.featurePreviews.setEnabled('setup-bundles', true);
     station.settings.isolation = 'worktree';
-    const plan = await data(
+    const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle: starter }),
     );
     expect(plan.warnings).toContainEqual(
       expect.stringContaining('Station defaults to worktrees'),
     );
-    const applied = await data(
+    const applied = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', {
         bundle: starter,
         expectedPlanDigest: plan.digest,
@@ -437,7 +444,7 @@ describe('Setup Bundle operator routes', () => {
 
   test('a reviewed digest refuses changes to the file, policy, and planned actions', async () => {
     await station.featurePreviews.setEnabled('setup-bundles', true);
-    const plan = await data(
+    const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle: starter }),
     );
     const changed = {
@@ -445,13 +452,13 @@ describe('Setup Bundle operator routes', () => {
       agents: [{ ...starter.agents[0], prompt: 'A changed prompt' }],
     };
     const outcomes = [
-      await data(
+      await data<SetupBundleApplyResult>(
         await request(station.authorized, 'import', {
           bundle: changed,
           expectedPlanDigest: plan.digest,
         }),
       ),
-      await data(
+      await data<SetupBundleApplyResult>(
         await request(station.authorized, 'import', {
           bundle: starter,
           conflictPolicy: 'overwrite',
@@ -465,7 +472,7 @@ describe('Setup Bundle operator routes', () => {
       name: 'Another Project',
     });
     outcomes.push(
-      await data(
+      await data<SetupBundleApplyResult>(
         await request(station.authorized, 'import', {
           bundle: starter,
           expectedPlanDigest: plan.digest,
@@ -486,7 +493,7 @@ describe('Setup Bundle operator routes', () => {
     vi.spyOn(station.skills, 'createLocalSkillIfAbsent').mockRejectedValueOnce(
       new Error('Fixture storage unavailable'),
     );
-    const result = await data(
+    const result = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', { bundle: starter }),
     );
     expect(result).toMatchObject({
@@ -513,8 +520,11 @@ describe('Setup Bundle operator routes', () => {
       schedules: [{ ...starter.schedules[0], agent: undefined, target }],
     };
     expect(
-      (await data(await request(station.authorized, 'import', { bundle })))
-        .complete,
+      (
+        await data<SetupBundleApplyResult>(
+          await request(station.authorized, 'import', { bundle }),
+        )
+      ).complete,
     ).toBe(true);
     const [job] = await station.scheduler.listBuiltinJobs();
     await station.scheduler.enableJob('daily', job);
@@ -526,7 +536,7 @@ describe('Setup Bundle operator routes', () => {
       ...bundle,
       schedules: [{ ...bundle.schedules[0], prompt: 'New summary format.' }],
     };
-    const result = await data(
+    const result = await data<SetupBundleApplyResult>(
       await request(station.authorized, 'import', {
         bundle: edited,
         conflictPolicy: 'overwrite',
@@ -547,7 +557,7 @@ describe('Setup Bundle operator routes', () => {
     await station.featurePreviews.setEnabled('setup-bundles', true);
     expect(
       (
-        await data(
+        await data<SetupBundleApplyResult>(
           await request(station.authorized, 'import', { bundle: starter }),
         )
       ).complete,
@@ -580,7 +590,7 @@ describe('Setup Bundle operator routes', () => {
       { prompt: `password=${'fixture-schedule-secret'}` },
       job,
     );
-    const exported = await data(
+    const exported = await data<SetupBundle>(
       await request(station.authorized, 'export', {
         name: 'Portable',
         projects: ['dispatch'],

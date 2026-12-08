@@ -93,6 +93,10 @@ export interface SetupBundlePlan {
 type Check = (value: unknown) => boolean;
 type Fields<T> = { [K in keyof T]-?: Check };
 
+function hasOwnKey(value: object, key: string): boolean {
+  return Object.getOwnPropertyDescriptor(value, key) !== undefined;
+}
+
 function closed<T>(fields: Fields<T>): Check {
   const shape: Record<string, Check> = fields;
   return (value) => {
@@ -100,9 +104,9 @@ function closed<T>(fields: Fields<T>): Check {
       return false;
     const record = value as Record<string, unknown>;
     return (
-      Object.keys(record).every((key) => Object.hasOwn(shape, key)) &&
+      Object.keys(record).every((key) => hasOwnKey(shape, key)) &&
       Object.entries(shape).every(([key, check]) =>
-        check(Object.hasOwn(record, key) ? record[key] : undefined),
+        check(hasOwnKey(record, key) ? record[key] : undefined),
       )
     );
   };
