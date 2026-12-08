@@ -23555,7 +23555,10 @@ mod tests {
             (409, mismatch),
             (403, r#"{"error":"request_denied","reason":"other"}"#),
             (403, r#"{"error":"request_denied","reason":null}"#),
-            (403, r#"{"error":"invalid_request","reason":"match_mismatch"}"#),
+            (
+                403,
+                r#"{"error":"invalid_request","reason":"match_mismatch"}"#,
+            ),
         ] {
             let value = serde_json::to_value(sanitized_pairing_error(status, body)).unwrap();
             assert_eq!(value["error"], "pairing_exchange_failed");
