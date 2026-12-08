@@ -44,7 +44,7 @@ function controlApiBase(): string {
 }
 
 const LIST_CONVERSATIONS_UNPAGED_NOTICE =
-  'This listing is incomplete. On a personal Station, use source: runtime to page indexed conversations. The default first page may also contain file-only conversations.';
+  'This listing is incomplete. On a personal Station, page indexed conversations with source: runtime and file-backed conversations with source: store.';
 
 export function buildAgentPayload(params: {
   name?: string;
@@ -194,11 +194,11 @@ export function registerAgentTools(server: StationControlToolRegistry) {
 
   server.tool(
     'list_conversations',
-    'List Agent conversations. Filter by inboxState (preview). Page with source: runtime and nextCursor.',
+    'Agent chats. Page runtime or personal store using nextCursor. Filter inboxState (preview).',
     {
       agent: z.string().describe('Agent slug'),
       inboxState: z.enum(['open', 'settled']).optional(),
-      source: z.literal('runtime').optional(),
+      source: z.enum(['runtime', 'store']).optional(),
       cursor: z.string().min(1).max(512).optional(),
     },
     async ({ agent, inboxState, source, cursor }) => {

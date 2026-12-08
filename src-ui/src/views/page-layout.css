@@ -122,7 +122,7 @@
 .page-section__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1rem;
+  font-size: var(--st-heading);
   font-weight: 650;
 }
 
@@ -130,7 +130,7 @@
   max-width: 68ch;
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   line-height: 1.5;
 }
 
@@ -231,7 +231,7 @@
 
 .page-row__status {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 
 /* A row's facts line: short facts that share a line and stack on a phone. */
@@ -392,7 +392,7 @@
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   font-family: inherit;
   outline: none;
   transition: border-color var(--motion-fast) var(--ease-standard);
@@ -407,7 +407,7 @@
 }
 
 .page__message {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
@@ -563,7 +563,7 @@
 .agent-editor__section-title {
   margin: 0 0 var(--space-2);
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
 }
 
@@ -571,7 +571,7 @@
 .agent-editor__section-desc {
   margin: 0 0 var(--space-8);
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   line-height: var(--leading-normal);
 }
 
@@ -598,7 +598,7 @@
 }
 
 .page__card-desc {
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   color: var(--text-muted);
 }
 

@@ -55,6 +55,7 @@ export interface ChatDockInboxPanelProps {
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
   onOpenHistory: () => void;
   onNewChat?: (opener: HTMLButtonElement) => void;
+  onActivated?: () => void;
   sync?: {
     failed: boolean;
     pending: boolean;
@@ -73,6 +74,12 @@ export interface ChatDockInboxPanelProps {
    * abandoning.
    */
   exiting?: boolean;
+  /**
+   * `popover` is the header's chat switcher: the same search, scope and rows
+   * with none of the column's own chrome (its width edge, New chat, the
+   * browse-all link the switcher's footer carries).
+   */
+  variant?: 'column' | 'popover';
   now?: number;
   /**
    * Live agent catalog for the rows' leading agent icons
@@ -116,8 +123,10 @@ function ChatDockInboxPanelImpl({
   onAcknowledgeConversation,
   onOpenHistory,
   onNewChat,
+  onActivated,
   sync,
   exiting = false,
+  variant = 'column',
   now: suppliedNow,
   agents,
   gitLocationByThreadId,
@@ -160,6 +169,7 @@ function ChatDockInboxPanelImpl({
     onOpenFailed,
     onCloseChat,
     onAcknowledgeConversation,
+    onActivated,
   });
   const { now, scope, groups, query, setQuery } = controller;
 
@@ -174,13 +184,14 @@ function ChatDockInboxPanelImpl({
   // Offline, an empty list is not "Nothing here yet": it is the last one this
   // browser saw, and the held-read note above already says so.
   const online = useOnline();
+  const isColumn = variant === 'column';
 
   return (
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
-      aria-label="Chats"
+      aria-label={isColumn ? 'Chats' : 'Recent chats'}
       tabIndex={-1}
     >
       <div className="filter-toolbar chat-dock-inbox__toolbar">
@@ -262,7 +273,7 @@ function ChatDockInboxPanelImpl({
             key={controller.stateKey}
             swipeActions={swipeActions}
             groups={groups}
-            idPrefix="chat-dock-inbox"
+            idPrefix={isColumn ? 'chat-dock-inbox' : 'chat-switcher-inbox'}
             activeChatSessionId={activeChatSessionId}
             now={now}
             agents={agents}
@@ -277,8 +288,10 @@ function ChatDockInboxPanelImpl({
               sections,
               onToggle: toggleSection,
               order: sections.order,
-              onReorder: (order) =>
-                setDeviceSetting('inboxSections', { ...sections, order }),
+              onReorder: isColumn
+                ? (order) =>
+                    setDeviceSetting('inboxSections', { ...sections, order })
+                : undefined,
             }}
             {...controller.rowActions}
           />
@@ -286,14 +299,16 @@ function ChatDockInboxPanelImpl({
         {/* Every conversation, past the loaded and scoped list: a way out at
             the end of the list rather than a menu of one at the top. A
             failed read keeps its own Retry above. */}
-        <Button
-          variant="ghost"
-          className="chat-dock-inbox__browse"
-          onClick={onOpenHistory}
-        >
-          <MessageGlyph />
-          Browse all conversations
-        </Button>
+        {isColumn && (
+          <Button
+            variant="ghost"
+            className="chat-dock-inbox__browse"
+            onClick={onOpenHistory}
+          >
+            <MessageGlyph />
+            Browse all conversations
+          </Button>
+        )}
       </div>
       {controller.notice}
     </aside>

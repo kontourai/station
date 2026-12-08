@@ -254,6 +254,49 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     }
   });
 
+  // #5105: a hosted Station settles nothing on a merge, so the preview is
+  // not registered there: it is not listed and cannot be switched on.
+  test('hosted runtimes do not offer Settle when merged; a personal runtime offers it', async () => {
+    const offered = async (hosted: boolean) => {
+      const home = makeTempDir('station-lifecycle-previews-');
+      if (hosted) {
+        const registryPath = join(home, 'tenants.json');
+        writeFileSync(
+          registryPath,
+          JSON.stringify({
+            schemaVersion: 1,
+            tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+          }),
+        );
+        process.env[registryFileEnv] = registryPath;
+      } else delete process.env[registryFileEnv];
+      const previews = new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'lifecycle-previews-test', level: 'error' }),
+      );
+      const persistence = new FileStorageAdapter(home);
+      const app = new Hono();
+      bindOperatorPrincipal(app);
+      await configureRuntimeRoutes(
+        runtimeContext(app, home, {
+          featurePreviews: previews,
+          storageAdapter: persistence,
+          knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
+        }),
+      );
+      return previews;
+    };
+    const ids = (previews: FeaturePreviewRegistry) =>
+      previews
+        .list()
+        .map((preview) => preview.id)
+        .filter((id) => id === 'settle-when-done');
+    const hosted = await offered(true);
+    expect(ids(hosted)).toEqual([]);
+    await expect(hosted.setEnabled('settle-when-done', true)).rejects.toThrow();
+    expect(ids(await offered(false))).toEqual(['settle-when-done']);
+  });
+
   test('hosted runtimes do not offer or enable private memory', async () => {
     const home = makeTempDir('station-hosted-memory-');
     const registryPath = join(home, 'tenants.json');

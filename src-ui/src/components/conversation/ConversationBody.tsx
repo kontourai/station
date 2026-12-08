@@ -32,6 +32,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { outboundStationIdentity } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
@@ -114,9 +115,11 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
 import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import { ChatRunStrip } from '../chat/ChatRunStrip';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -693,6 +696,11 @@ function LiveConversationBody({
     record: connectionRecord,
   } = useConversationConnection();
   const visibilityFlags = useSurfaceVisibilityFlags();
+  const showContextCache =
+    visibilityFlags.has('context-cache-inspector') &&
+    activeSession.providerId === 'station-agent' &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host');
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
@@ -951,6 +959,14 @@ function LiveConversationBody({
     return Boolean(target && document.activeElement === target);
   }, [chatInput.textareaRef]);
   const streamCatchingUp = useStreamCatchingUp(apiBase);
+  const chatWorkspace = useChatWorkspacePreview().enabled;
+  const showRunStrip =
+    chatWorkspace &&
+    turnInFlight &&
+    !activeSession.replay &&
+    !observationUnavailable &&
+    !resyncPending &&
+    !streamCatchingUp;
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   const {
     pill: statusPill,
@@ -964,8 +980,8 @@ function LiveConversationBody({
         : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
-    enabled: !activeSession.replay,
-    stopControl: turnInFlight && (
+    enabled: !activeSession.replay && !showRunStrip,
+    stopControl: !chatWorkspace && turnInFlight && (
       <ConversationStopControl
         onCancel={chatInput.handleCancel}
         stopPending={!!activeSession.stopPending}
@@ -2132,6 +2148,12 @@ function LiveConversationBody({
       }
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
+      {showRunStrip && (
+        <ChatRunStrip
+          activity={activeSession.conversationActivity}
+          startedAt={activeSession.openTurnStartedAt}
+        />
+      )}
       {!activeSession.replay && (
         <CoordinatorToolsNotice
           conversationId={activeSession.conversationId ?? activeSession.id}
@@ -2145,6 +2167,7 @@ function LiveConversationBody({
           isVisible={showStatsPanel}
           onToggle={() => setShowStatsPanel(!showStatsPanel)}
           messageCount={activeSession.messages.length}
+          showContextCache={showContextCache}
           engineMcpServers={activeSession.engineMcpServers}
           engineMcpReconnect={activeSession.engineMcpReconnect === true}
           engineMcpComplete={activeSession.engineMcpComplete === true}
@@ -2293,8 +2316,9 @@ function LiveConversationBody({
               approvalsHeld: transcript.revalidating === true,
               historyLoading: transcript.loading,
               // The status pill owns turn activity for a live chat.
-              suppressActivity: statusInPill || Boolean(streamStatus),
-              statusShownElsewhere: statusInPill,
+              suppressActivity:
+                showRunStrip || statusInPill || Boolean(streamStatus),
+              statusShownElsewhere: showRunStrip || statusInPill,
               // #2309: the stall notice below presents the silence (with its
               // Stop action); the streaming row does not repeat it.
               progressSilenceShownElsewhere: Boolean(
@@ -2833,6 +2857,11 @@ function LiveConversationBody({
         apiBase={apiBase}
         sessionId={activeOrchestrationSession?.threadId}
       />
+      <AutopilotPostureControl
+        apiBase={apiBase}
+        sessionId={activeOrchestrationSession?.threadId}
+        conversationId={activeSession.conversationId}
+      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -3223,6 +3252,7 @@ function LiveConversationBody({
                   apiBase={apiBase}
                   messageCount={activeSession.messages.length}
                   liveUsage={activeSession.liveUsage}
+                  showContextCache={showContextCache}
                   onClick={() => setShowStatsPanel(true)}
                 />
               ) : undefined

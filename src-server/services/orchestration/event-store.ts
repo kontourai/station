@@ -68,7 +68,9 @@ import { appearanceProposalReferenceOfEvent } from '@kontourai/station-contracts
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { parseLearningContextContributions } from '@kontourai/station-contracts/learning-review';
 import {
+  CONVERSATION_FORK_REFUSAL_CODES,
   CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
+  type ConversationForkProvenance,
   type ConversationHandoffProjection,
   type InterruptTurnResult,
   type OrchestrationCommandReceipt,
@@ -206,6 +208,7 @@ import {
   WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION,
 } from '../../domain/migrations/029-worktree-output-settlements.js';
 import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-usage-projection-cache.js';
+import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -550,6 +553,8 @@ class EventAppendTransactionLostError extends Error {
   }
 }
 const SQLITE_BUSY_TIMEOUT_MS = 5_000;
+/** The most side chats one conversation may have (#5865). */
+const SIDE_CHATS_PER_CONVERSATION_MAX = 50;
 
 // The polling projection and writer cleanup must classify exactly the same rows.
 const SESSION_TURN_TERMINAL_RETIREMENT_PREDICATE = `state NOT IN ('lifecycle', 'settled') AND purpose != 'task-dispatch'
@@ -1940,15 +1945,7 @@ export interface PersistedRuntimeEventWindow {
   watermark: number;
 }
 
-export interface ConversationForkProvenance {
-  sourceConversationId: string;
-  targetConversationId: string;
-  targetAgent: string;
-  forkedAt: string;
-  branchPointTurnId?: string;
-  sourceSessionId?: string;
-  continuation?: 'native' | 'replay-seed';
-}
+export type { ConversationForkProvenance };
 
 interface ForkContextReferenceRow {
   target_conversation_id: string;
@@ -3309,6 +3306,7 @@ export class EventStore {
       this.db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
       this.db.exec(CONVERSATION_START_CONTEXT_MIGRATION);
       this.db.exec(CONVERSATION_FORK_CONTEXT_MIGRATION);
+      ensureConversationForkContextRelationColumn(this.db);
       this.db.exec(CONVERSATION_NATIVE_FORK_EFFECT_MIGRATION);
       this.db.exec(CONVERSATION_HANDOFF_MIGRATION);
       this.db.exec(NATIVE_SESSION_OWNERSHIP_MIGRATION);
@@ -6505,7 +6503,17 @@ export class EventStore {
       .get(targetId, contextDigest, forkEventId) as
       | { mode: 'native-intent' | 'replay' | 'unavailable' }
       | undefined;
-    return row?.mode ?? 'absent';
+    if (row) return row.mode;
+    // A side chat has no fork event on any stream: its ready saved context is
+    // the replay record.
+    const sideChat = this.db
+      .prepare(
+        `SELECT 1 AS present FROM orchestration_conversation_fork_context
+         WHERE target_conversation_id = ? AND state = 'ready' AND context_digest = ?
+           AND relation = 'side-chat'`,
+      )
+      .get(targetId, contextDigest);
+    return sideChat ? 'replay' : 'absent';
   }
 
   readNativeForkEffect(targetId: string): NativeForkEffectRecord | undefined {
@@ -7422,12 +7430,28 @@ export class EventStore {
         throw new ConversationForkContextError(
           'The fork identity already has a possible provider start.',
         );
+      // A conversation has at most this many side chats. Counted inside the
+      // reservation, so two requests cannot both take the last place.
+      if (snapshot.relation === 'side-chat') {
+        const held = this.db
+          .prepare(
+            `SELECT COUNT(*) AS held FROM orchestration_conversation_fork_context
+             WHERE source_conversation_id = ? AND state IN ('prepared', 'ready')
+               AND relation = 'side-chat'`,
+          )
+          .get(snapshot.sourceConversationId) as { held: number };
+        if (held.held >= SIDE_CHATS_PER_CONVERSATION_MAX)
+          throw new ConversationForkContextError(
+            'This chat already has the most side chats it can have.',
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatLimit,
+          );
+      }
       this.db
         .prepare(`INSERT INTO orchestration_conversation_fork_context (
         target_conversation_id, fork_event_id, source_conversation_id, source_agent, target_agent,
         owner_user_id, tenant_key, project_slug, requested_project_slug, requested_branch_point_turn_id,
-        idempotency_key, context_digest, state, snapshot_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?)`)
+        idempotency_key, context_digest, state, snapshot_json, created_at, relation, branch_point_turn_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?, ?, ?)`)
         .run(
           snapshot.targetConversationId,
           snapshot.forkEventId,
@@ -7443,6 +7467,8 @@ export class EventStore {
           snapshot.digest,
           JSON.stringify(snapshot),
           snapshot.createdAt,
+          snapshot.relation ?? null,
+          snapshot.relation ? (snapshot.branchPointTurnId ?? null) : null,
         );
       const reference = this.conversationForkContextReference(
         snapshot.targetConversationId,
@@ -7486,7 +7512,8 @@ export class EventStore {
         event.sourceConversationId !== snapshot.sourceConversationId ||
         event.targetAgent !== snapshot.targetAgent ||
         event.branchPointTurnId !== snapshot.branchPointTurnId ||
-        event.sourceSessionId !== snapshot.sourceSessionId
+        event.sourceSessionId !== snapshot.sourceSessionId ||
+        event.relation !== snapshot.relation
       )
         throw new ConversationForkContextError(
           'The fork publication does not match its reserved context.',
@@ -7498,6 +7525,18 @@ export class EventStore {
         throw new ConversationForkContextError(
           'Native fork intent forbids ordinary replay publication.',
         );
+      // A side chat records itself on its own saved context and appends
+      // nothing to its source's stream: the source's events, history time and
+      // archive state stay exactly as they were (#5865).
+      if (snapshot.relation === 'side-chat') {
+        if (reference.state !== 'ready')
+          this.db
+            .prepare(`UPDATE orchestration_conversation_fork_context SET state = 'ready'
+        WHERE target_conversation_id = ? AND state = 'prepared' AND context_digest = ?`)
+            .run(snapshot.targetConversationId, digest);
+        this.db.exec('RELEASE SAVEPOINT publish_fork_context');
+        return reference.state !== 'ready';
+      }
       if (reference.state === 'ready') {
         const persisted = this.listEvents(event.sourceConversationId).find(
           (row) => row.id === event.eventId,
@@ -7562,17 +7601,30 @@ export class EventStore {
     }
   }
 
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
-    return this.readConversationForkProvenanceBatch([conversationId]).get(
-      conversationId,
-    )!;
+    return this.readConversationForkProvenanceBatch(
+      [conversationId],
+      options,
+    ).get(conversationId)!;
   }
 
-  /** Fold fork facts for an inventory page in one indexed-method query. */
-  readConversationForkProvenanceBatch(conversationIds: readonly string[]): Map<
+  /**
+   * Fold fork facts for an inventory page in one indexed-method query. Side
+   * chats (saved rows with a `relation`, no event on their source) are read in
+   * a second statement only when `includeSideChats` is not false: a caller
+   * that does not show them leaves them out, and the read is then `main`'s.
+   * The statement selects row columns only; no fork snapshot is loaded.
+   */
+  readConversationForkProvenanceBatch(
+    conversationIds: readonly string[],
+    options: { includeSideChats?: boolean } = {},
+  ): Map<
     string,
     {
       forkedFrom?: ConversationForkProvenance;
@@ -7623,6 +7675,9 @@ export class EventStore {
                   ? { sourceSessionId: event.sourceSessionId }
                   : {}),
                 ...(continuation ? { continuation } : {}),
+                ...(event.relation === 'side-chat'
+                  ? { relation: 'side-chat' as const }
+                  : {}),
               },
             ]
           : [];
@@ -7630,6 +7685,51 @@ export class EventStore {
         return [];
       }
     });
+    // Side chats are recorded on their own saved context, never on the
+    // source's stream, so they are read from there, by either end.
+    const sideChats =
+      options.includeSideChats === false
+        ? []
+        : (this.db
+            .prepare(
+              `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
+                branch_point_turn_id
+         FROM orchestration_conversation_fork_context
+         WHERE state = 'ready'
+           AND (source_conversation_id IN (${placeholders})
+             OR target_conversation_id IN (${placeholders}))
+           AND relation = 'side-chat'
+         ORDER BY created_at ASC, target_conversation_id ASC`,
+            )
+            .all(...ids, ...ids) as Array<{
+            source_conversation_id: string;
+            target_conversation_id: string;
+            target_agent: string;
+            created_at: string;
+            branch_point_turn_id: string | null;
+          }>);
+    const listedPerSource = new Map<string, number>();
+    for (const row of sideChats) {
+      // A conversation lists at most the side chats it may have.
+      const listed = listedPerSource.get(row.source_conversation_id) ?? 0;
+      if (listed >= SIDE_CHATS_PER_CONVERSATION_MAX) continue;
+      listedPerSource.set(row.source_conversation_id, listed + 1);
+      // The turn it branched from is a column of the row: no snapshot is read.
+      // The source Session id is not carried (no list reader uses it).
+      facts.push({
+        sourceConversationId: row.source_conversation_id,
+        targetConversationId: row.target_conversation_id,
+        targetAgent: row.target_agent,
+        forkedAt: row.created_at,
+        ...(row.branch_point_turn_id
+          ? { branchPointTurnId: row.branch_point_turn_id }
+          : {}),
+        continuation: 'replay-seed' as const,
+        relation: 'side-chat' as const,
+      });
+    }
+    // Ordinary forks' facts are listed as they always were, in stream order.
+    // Side chats follow them, in creation order: none of them is moved.
     for (const fact of facts) {
       const target = provenance.get(fact.targetConversationId);
       if (target && !target.forkedFrom) target.forkedFrom = fact;
@@ -12605,6 +12705,182 @@ export class EventStore {
   }
 
   /**
+   * #5868: what one milestone read examines. It looks at the next `examine`
+   * events after `after`, in `global_sequence` order, and returns the ones
+   * that can be a milestone: a turn's end (`turn.completed`, `turn.aborted`,
+   * `runtime.error`) or an opened request (`request.opened`). No payload is
+   * read here.
+   *
+   * Both statements are pinned to `idx_events_global_sequence`: the first is
+   * an index-only range seek that stops after `examine` entries, and the
+   * second a range seek bounded by the last of them, so no read reaches past
+   * the window whatever the rest of the store holds. `last` is the position
+   * of the last event examined (`after` when there was none). `head` is the
+   * store's high-water mark, read in the same read transaction as the window:
+   * when the window is not full, nothing the record holds lies between `last`
+   * and `head` but positions that no longer hold events (a deleted Session's
+   * tail), so a reader may move to `head`.
+   */
+  scanMilestoneEvents(
+    after: number,
+    examine: number,
+  ): {
+    last: number;
+    head: number;
+    examined: number;
+    events: Array<{
+      globalSequence: number;
+      threadId: string;
+      turnId?: string;
+      provider: string;
+      method: string;
+      at: string;
+    }>;
+  } {
+    if (!Number.isSafeInteger(after) || after < 0)
+      throw new Error(
+        'A milestone read position must be a non-negative integer',
+      );
+    if (!Number.isSafeInteger(examine) || examine < 1 || examine > 10_000)
+      throw new Error('A milestone read examines from 1 to 10000 events');
+    const own = !this.db.isTransaction;
+    if (own) this.db.exec('BEGIN');
+    try {
+      const head = this.headGlobalSequence();
+      const window = this.readStatement(
+        `SELECT COUNT(*) AS examined, MAX(global_sequence) AS last FROM (
+         SELECT global_sequence FROM orchestration_events
+           INDEXED BY idx_events_global_sequence
+          WHERE global_sequence > ? ORDER BY global_sequence LIMIT ?)`,
+      ).get(after, examine) as { examined: number; last: number | null };
+      const examined = Number(window.examined);
+      if (examined === 0 || window.last === null)
+        return { last: after, head, examined: 0, events: [] };
+      const last = Number(window.last);
+      const rows = this.readStatement(
+        `SELECT global_sequence, thread_id, turn_id, provider, method, created_at, observed_at
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence > ? AND global_sequence <= ?
+          AND method IN ('turn.completed', 'turn.aborted', 'runtime.error', 'request.opened')
+        ORDER BY global_sequence`,
+      ).all(after, last) as Array<{
+        global_sequence: number;
+        thread_id: string;
+        turn_id: string | null;
+        provider: string;
+        method: string;
+        created_at: string;
+        observed_at: string | null;
+      }>;
+      return {
+        last,
+        head,
+        examined,
+        events: rows.map((row) => ({
+          globalSequence: Number(row.global_sequence),
+          threadId: row.thread_id,
+          ...(row.turn_id ? { turnId: row.turn_id } : {}),
+          provider: row.provider,
+          method: row.method,
+          at: row.observed_at ?? row.created_at,
+        })),
+      };
+    } finally {
+      if (own) this.db.exec('COMMIT');
+    }
+  }
+
+  /**
+   * #5868: what a milestone needs to know of one turn-ending event, read by
+   * its position (`idx_events_global_sequence`): the two payload fields that
+   * tell how it ended. Whether the turn had an earlier terminal event (the
+   * server's own classification, `canonicalTerminalOutcome`) is looked for
+   * among the `lookback` events of the same Session and turn that immediately
+   * precede it, newest first, through `idx_events_thread_turn_sequence`; the
+   * look stops at the first terminal one. A turn's milestone is its first
+   * terminal event, so one that has an earlier one in reach is not a
+   * milestone. `visited` is the number of rows the look read (0 to
+   * `lookback`), for a test of the bound.
+   */
+  readMilestoneTurnEnd(
+    globalSequence: number,
+    lookback: number,
+  ): {
+    finishReason?: string;
+    retriable?: boolean;
+    earlierEnd: boolean;
+    visited: number;
+  } {
+    if (!Number.isSafeInteger(lookback) || lookback < 1 || lookback > 10_000)
+      throw new Error('A milestone lookback is from 1 to 10000 events');
+    const row = this.readStatement(
+      `SELECT json_extract(payload, '$.finishReason') AS finish_reason,
+              json_extract(payload, '$.retriable') AS retriable,
+              thread_id, turn_id, sequence
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence = ? AND json_valid(payload)`,
+    ).get(globalSequence) as
+      | {
+          finish_reason: unknown;
+          retriable: unknown;
+          thread_id: string;
+          turn_id: string | null;
+          sequence: number;
+        }
+      | undefined;
+    let visited = 0;
+    let earlierEnd = false;
+    if (row?.turn_id) {
+      const earlier = this.readStatement(
+        `SELECT method, provider,
+                CASE WHEN method = 'runtime.error' AND json_valid(payload)
+                     THEN COALESCE(json_extract(payload, '$.retriable'), 0)
+                END AS retriable
+           FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+          WHERE thread_id = ? AND turn_id = ? AND sequence < ?
+          ORDER BY sequence DESC LIMIT ?`,
+      ).iterate(
+        row.thread_id,
+        row.turn_id,
+        row.sequence,
+        lookback,
+      ) as Iterator<{
+        method: string;
+        provider: string;
+        retriable: unknown;
+      }>;
+      try {
+        for (let step = earlier.next(); !step.done; step = earlier.next()) {
+          visited += 1;
+          if (
+            canonicalTerminalOutcome({
+              method: step.value.method,
+              turnId: row.turn_id,
+              provider: step.value.provider,
+              ...(step.value.retriable === 1 ? { retriable: true } : {}),
+            })
+          ) {
+            earlierEnd = true;
+            break;
+          }
+        }
+      } finally {
+        earlier.return?.();
+      }
+    }
+    return {
+      ...(typeof row?.finish_reason === 'string'
+        ? { finishReason: row.finish_reason }
+        : {}),
+      ...(row?.retriable === 1 || row?.retriable === true
+        ? { retriable: true }
+        : {}),
+      earlierEnd,
+      visited,
+    };
+  }
+
+  /**
    * #3075: bumps the Session's content version in the same write that
    * appends readable transcript content, monotonically.
    */
@@ -14945,6 +15221,11 @@ export class EventStore {
                WHERE fork.method = 'conversation.forked'
                  AND json_extract(fork.payload, '$.targetConversationId')
                    = asked.conversation_id
+             ) OR EXISTS (
+               SELECT 1 FROM orchestration_conversation_fork_context ctx
+               WHERE ctx.target_conversation_id = asked.conversation_id
+                 AND ctx.state = 'ready'
+                 AND ctx.relation = 'side-chat'
              ) AS has_copied_history
            FROM asked`,
         )

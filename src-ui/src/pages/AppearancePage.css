@@ -356,3 +356,24 @@
   color: var(--k-negative);
   font-size: var(--k-text-sm);
 }
+
+/* ── Text: size and fonts ── */
+.appearance-text-size,
+.appearance-font {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+}
+
+.appearance-font__custom {
+  display: grid;
+  gap: var(--k-space-1);
+  max-width: 24rem;
+  margin-top: var(--k-space-2);
+}
+
+.appearance-font__custom .appearance__hint {
+  margin: 0;
+}

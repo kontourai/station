@@ -10,7 +10,20 @@ import type {
   BrowserPaneAccessView,
   BrowserSessionView,
 } from '@kontourai/station-contracts/workspace-browser-pane';
-import type { Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
+
+export async function enableChatWorkspacePreview(page: Page) {
+  await page.route('**/api/feature-previews', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [
+          { id: 'chat-workspace', label: 'Chat workspace', enabled: true },
+        ],
+      },
+    }),
+  );
+}
 
 /** Explicit optional shell reads; keep each envelope aligned with its route owner. */
 const READS: Readonly<Record<string, unknown>> = {

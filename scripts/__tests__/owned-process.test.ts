@@ -165,6 +165,47 @@ describe('owned process lifecycle', () => {
     },
   );
 
+  test('reports a missing command result when a disconnected launcher exits zero', () => {
+    const owner = new URL('../lib/owned-process.mjs', import.meta.url);
+    const output = execFileSyncBounded(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import { spawn } from 'node:child_process';
+          import { captureOwnedProcessOutput, executeOwnedCommand } from ${JSON.stringify(owner.href)};
+          const execution = executeOwnedCommand('fixture', [], (file, _args, options) => {
+            const child = spawn(file, ['-e', 'console.log("check finished")'], options);
+            child.disconnect();
+            return child;
+          }, 'fixture', {
+            resolveParentIdentity: () => ({ pid: process.pid, start: 'fixture' }),
+            guardExecutable: 'unused',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          }, { platform: 'win32' });
+          const capture = captureOwnedProcessOutput(execution);
+          const result = await execution.completion;
+          console.log(JSON.stringify({
+            launcherStatus: execution.child.exitCode,
+            commandStatus: result.status,
+            error: result.error?.message,
+            stdout: capture.finish().stdout.text.trim(),
+            jobSettled: !execution.isAlive(),
+          }));
+        `,
+      ],
+      { encoding: 'utf8', timeout: 15_000 },
+    );
+    expect(JSON.parse(output)).toEqual({
+      launcherStatus: 0,
+      commandStatus: null,
+      error: 'Windows owned launcher exited before command completion',
+      stdout: 'check finished',
+      jobSettled: false,
+    });
+  });
+
   test('settles an abort only after the launcher Job-settlement acknowledgement', async () => {
     const sent: unknown[] = [];
     const child = Object.assign(mockChild(), {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { contrastRatio } from './helpers/color-contrast';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
   emitMockOrchestrationEvent,
@@ -830,6 +831,10 @@ test.describe('Default agent workflow', () => {
     await more.click();
     await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
     await expect(row).toBeVisible();
+    await row.hover();
+    expect(
+      await contrastRatio(row.getByText('2 messages', { exact: true })),
+    ).toBeGreaterThanOrEqual(4.5);
     await expect(dock).toHaveClass(/chat-dock--right/);
     await expect.poll(savedPlacement).toBe('right');
     await page.keyboard.press('Escape');

@@ -457,6 +457,95 @@ describe('Task dispatch binds its Session to the Task Agent (#4005)', () => {
     );
   });
 
+  /** A turn as the inbox places a stepped automation's entry (#5869). */
+  const pinnedStep = (
+    service: Parameters<typeof continueExecutionTargetMessage>[1],
+    sessionId: string,
+    message: string,
+  ) =>
+    continueExecutionTargetMessage(
+      {
+        conversationId: sessionId,
+        message,
+        userId: OWNER,
+        readAuthority: sessionReadAuthorityFromRequest(
+          OWNER,
+          undefined,
+          undefined,
+        ),
+      },
+      service,
+      undefined,
+      {
+        inboxPlacement: true,
+        sameSessionOnly: true,
+        expectedInboxSessionId: sessionId,
+      },
+    );
+
+  test('#5869: a turn pinned to its Session is sent to it while that Session is current', async () => {
+    installCurrentStation(workspace);
+    const { app, claude, service } = compose();
+    const taskId = await createTask(app, 'task-lead');
+    const dispatched = await dispatch(app, taskId, {
+      agentId: 'task-lead',
+      provider: 'claude',
+    });
+    const sessionId = dispatched.body.data.dispatch.sessionId as string;
+    const resolver = vi.spyOn(service, 'resolveConversationContinuation');
+    const handle = await pinnedStep(service, sessionId, 'Step two');
+    expect(handle).toMatchObject({ conversationId: sessionId, sessionId });
+    // The pin and the same-Session rule reach the resolver that picks the
+    // Session, through every hop of the foreground continuation.
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(resolver.mock.calls[0]![0]).toBe(sessionId);
+    expect(resolver.mock.calls[0]![2]).toMatchObject({
+      expectedInboxSessionId: sessionId,
+      sameSessionOnly: true,
+    });
+    expect(claude.sendTurn).toHaveBeenCalledTimes(1);
+    expect(claude.sendTurn.mock.calls[0]![0]).toMatchObject({
+      threadId: sessionId,
+    });
+  });
+
+  test('#5869: once the conversation has moved to a started successor, a pinned turn is refused and reaches no Session', async () => {
+    installCurrentStation(workspace);
+    const { app, claude, eventStore, service } = compose();
+    const taskId = await createTask(app, 'task-lead');
+    const dispatched = await dispatch(app, taskId, {
+      agentId: 'task-lead',
+      provider: 'claude',
+    });
+    const sessionId = dispatched.body.data.dispatch.sessionId as string;
+    // The conversation moves on, and its successor Session has started.
+    const successor = `${sessionId}:successor`;
+    eventStore.reserveConversationContextBoundary({
+      boundaryId: 'boundary-moved',
+      conversationId: sessionId,
+      predecessorSessionId: sessionId,
+      successorSessionId: successor,
+      idempotencyKey: 'moved-key',
+      policy: 'empty-next-cold-start',
+      status: 'reserved',
+      actorId: OWNER,
+      createdAt: new Date().toISOString(),
+    });
+    await service.dispatch({
+      type: 'startSession',
+      input: { threadId: successor, provider: 'claude', cwd: workspace },
+    });
+    expect(service.currentConversationSessionId(sessionId)).toBe(successor);
+    expect(claude.startSession).toHaveBeenCalledTimes(2);
+
+    await expect(pinnedStep(service, sessionId, 'Step two')).rejects.toThrow(
+      'The conversation changed while this message was waiting.',
+    );
+    // Neither the successor nor the Session the conversation left.
+    expect(claude.sendTurn).not.toHaveBeenCalled();
+    expect(claude.startSession).toHaveBeenCalledTimes(2);
+  });
+
   test("#4512: Station's own inbox turn into the dispatched Session is recorded as task-dispatch; a person's as interactive", async () => {
     installCurrentStation(workspace);
     const { app, claude, eventStore, service } = compose();

@@ -49,6 +49,7 @@ import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
 import '../components/Segmented.css';
+import { FontChoiceRow, TextSizeRow } from './TextAppearanceRows';
 import './AppearancePage.css';
 import '../views/page-layout.css';
 
@@ -464,6 +465,31 @@ export function AppearancePage() {
               onChange={(next) => setDeviceSetting('motion', next)}
             />
           }
+        />
+      </PageSection>
+
+      <PageSection
+        className="appearance__section"
+        title="Text"
+        description={formatSettingsMessage('scopeDevice', locale)}
+      >
+        <TextSizeRow
+          value={settings.textSize}
+          onChange={(next) => setDeviceSetting('textSize', next)}
+        />
+        <FontChoiceRow
+          kind="interface"
+          title="Interface font"
+          description="Buttons, lists and chat."
+          value={settings.interfaceFont}
+          onChange={(next) => setDeviceSetting('interfaceFont', next)}
+        />
+        <FontChoiceRow
+          kind="code"
+          title="Code font"
+          description="Code blocks and paths."
+          value={settings.codeFont}
+          onChange={(next) => setDeviceSetting('codeFont', next)}
         />
       </PageSection>
 

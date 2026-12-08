@@ -333,27 +333,32 @@ export function ChatSettingsPanel({
         </fieldset>
       )}
 
-      {developerToolsEnabled && onReplayConversation ? (
+      {developerToolsEnabled &&
+      (onReplayConversation || replayCaptureSource) ? (
         <fieldset className="chat-settings-modal__section">
           <legend className="chat-settings-modal__label">Event replay</legend>
           <ReplayCaptureControls
             source={replayCaptureSource}
             onOpen={onClose}
           />
-          <button
-            type="button"
-            className="chat-settings-modal__btn"
-            onClick={() => {
-              onReplayConversation();
-              onClose();
-            }}
-          >
-            Step through this chat
-          </button>
-          <p className="chat-settings-modal__hint">
-            Opens a copy of this chat and plays its recorded events one at a
-            time. The live chat isn't changed.
-          </p>
+          {onReplayConversation && (
+            <>
+              <button
+                type="button"
+                className="chat-settings-modal__btn"
+                onClick={() => {
+                  onReplayConversation();
+                  onClose();
+                }}
+              >
+                Step through this chat
+              </button>
+              <p className="chat-settings-modal__hint">
+                Opens a copy of this chat and plays its recorded events one at a
+                time. The live chat isn't changed.
+              </p>
+            </>
+          )}
         </fieldset>
       ) : null}
 

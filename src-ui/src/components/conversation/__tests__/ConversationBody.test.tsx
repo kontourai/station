@@ -75,6 +75,7 @@ const workState = vi.hoisted(() => ({
   current: {
     supported: false,
     settled: {} as Record<string, string>,
+    autoSettled: {} as Record<string, string>,
     query: { isError: false, refetch: vi.fn() },
     change: { isPending: false, mutate: vi.fn() },
   },
@@ -114,6 +115,7 @@ afterEach(() => {
   workState.current = {
     supported: false,
     settled: {},
+    autoSettled: {},
     query: { isError: false, refetch: vi.fn() },
     change: { isPending: false, mutate: vi.fn() },
   };
@@ -549,11 +551,17 @@ test.each([
 
 describe('a conversation this person settled', () => {
   const settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
-  function renderSettled(route: 'host' | 'relay', supported = true) {
+  function renderSettled(
+    route: 'host' | 'relay',
+    supported = true,
+    /** When the Station settled each chat because its pull requests merged. */
+    autoSettled: Record<string, string> = {},
+  ) {
     const connection = conversationConnection(route);
     workState.current = {
       supported,
       settled: supported ? { 'conversation-1': settledAt } : {},
+      autoSettled,
       query: { isError: false, refetch: vi.fn() },
       change: { isPending: false, mutate: vi.fn() },
     };
@@ -629,6 +637,48 @@ describe('a conversation this person settled', () => {
       conversationId: 'conversation-1',
       settled: false,
     });
+  });
+
+  test('a chat the Station settled because its pull requests merged says so, and reopens like any other', async () => {
+    const { container } = renderSettled('host', true, {
+      'conversation-1': settledAt,
+    });
+    await screen.findByText('Shipped');
+    const footer = await waitFor(() => {
+      const found = container.querySelector('.settled-conversation-footer');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(footer.textContent).toBe(
+      'Settled 2h ago when its pull requests merged·Reopen',
+    );
+    // Reopen is the same act as for a chat the person settled.
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Reopen' }));
+    expect(workState.current.change.mutate).toHaveBeenCalledWith({
+      conversationId: 'conversation-1',
+      settled: false,
+    });
+  });
+
+  test.each([
+    [
+      'a chat reopened and settled again by hand',
+      {
+        'conversation-1': new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+      },
+    ],
+    ['an automatic settle of another chat', { 'conversation-2': 'any' }],
+    ['no automatic settle at all', {}],
+  ])('%s leaves this footer as the person’s own', async (_name, marks) => {
+    const { container } = renderSettled('host', true, marks);
+    await screen.findByText('Shipped');
+    await waitFor(() =>
+      expect(
+        container.querySelector('.settled-conversation-footer')?.textContent,
+      ).toBe('Settled 2h ago·Reopen'),
+    );
   });
 
   test('the composer says sending reopens it, and a send re-reads the record', async () => {

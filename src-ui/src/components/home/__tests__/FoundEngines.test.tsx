@@ -489,9 +489,7 @@ describe('Home — what Station found', () => {
     render(<Harness />);
 
     expect(sdk.add).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('Installed. Not added yet, so it can’t run chats.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Found on this computer')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
     expect(sdk.add).toHaveBeenCalledTimes(1);
     expect(sdk.add.mock.calls[0][0]).toBe('kiro');
@@ -521,9 +519,7 @@ describe('Home — what Station found', () => {
     );
     expect(screen.getByTestId('home-found-engines')).toBeTruthy();
     const row = screen.getByRole('button', { name: 'Add Codex' });
-    expect(
-      screen.getByText('Installed. Not added yet, so it can’t run chats.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Found on this computer')).toBeTruthy();
     fireEvent.click(row);
     // The same Add flow the engine page's catalogue opens for this engine,
     // not the registry connect: nothing is written from Home.

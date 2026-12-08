@@ -16,8 +16,8 @@
   /* Sized for a rail by default; a wider host (Home) raises these. */
   /* 12px title and an 11px floor on the metadata (C7): the kit's smallest
      readable size, never the 10px the rail used to set. */
-  --inbox-row-title-size: var(--text-base);
-  --inbox-row-text-size: var(--text-sm);
+  --inbox-row-title-size: var(--st-body);
+  --inbox-row-text-size: var(--st-meta);
   --inbox-row-line: 18px;
   --inbox-row-pad-block: var(--space-3);
   --inbox-row-pad-inline: var(--space-4);

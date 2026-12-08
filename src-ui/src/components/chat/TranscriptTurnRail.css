@@ -311,3 +311,6 @@
 .transcript-turn-rail::before {
   background: transparent;
 }
+.transcript-turn-rail-host[data-steps-hidden] .transcript-turn-rail__step {
+  display: none;
+}

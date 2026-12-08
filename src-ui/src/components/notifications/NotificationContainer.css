@@ -41,7 +41,7 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   color: var(--text-primary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--st-body);
   font-weight: 650;
 }
 
@@ -68,7 +68,7 @@
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--text-on-accent);
-  font-size: 12px;
+  font-size: var(--st-meta);
   line-height: 1;
 }
 
@@ -228,7 +228,7 @@
   border-radius: 4px;
   background: var(--st-sunken);
   color: var(--st-text-muted);
-  font-family: var(--k-font-mono, monospace);
+  font-family: var(--k-font-mono);
   font-size: var(--st-meta);
 }
 

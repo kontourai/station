@@ -38,7 +38,14 @@
  */
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
@@ -423,7 +430,8 @@ describe('station#4543: delegate create -> status/events binding survives for an
         .toString()
         .trim(),
     ).toBe(baseCommit);
-    const reason = 'Own worktree: another agent is writing in this folder';
+    const reason =
+      'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
     expect(second.parallelWriterDecision).toEqual({
       policy: 'isolate',
       reason,
@@ -455,6 +463,42 @@ describe('station#4543: delegate create -> status/events binding survives for an
     expect(transcript.flatMap(({ parts }) => parts ?? [])).toContainEqual(
       expect.objectContaining({ text: reason }),
     );
+  });
+
+  test('a second delegated writer gets its worktree while the first leaves the folder dirty (#5960)', async () => {
+    const baseCommit = makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const parent = await delegateInProject();
+    const first = await delegateInProject(undefined, parent.taskId);
+    // The first writer's work in progress, uncommitted in the shared folder.
+    writeFileSync(join(projectDirectory, 'in-progress.txt'), 'first writer\n');
+
+    const second = await delegateInProject(undefined, parent.taskId);
+
+    expect(eventStore.readSessionByThread(first.taskId)?.cwd).toBe(
+      projectDirectory,
+    );
+    const secondCwd = eventStore.readSessionByThread(second.taskId)?.cwd;
+    expect(secondCwd).toBeTruthy();
+    expect(secondCwd).not.toBe(projectDirectory);
+    expect(
+      execFileSync('git', ['-C', secondCwd!, 'rev-parse', 'HEAD'], {
+        windowsHide: true,
+      })
+        .toString()
+        .trim(),
+    ).toBe(baseCommit);
+    expect(existsSync(join(secondCwd!, 'in-progress.txt'))).toBe(false);
+    expect(
+      readFileSync(join(projectDirectory, 'in-progress.txt'), 'utf8'),
+    ).toBe('first writer\n');
+    expect(decisions(second.taskId)).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'Its uncommitted changes there are not in this worktree.',
+        ),
+      }),
+    ]);
   });
 
   test.each(['share-with-warning', 'refuse', 'isolate'] as const)(

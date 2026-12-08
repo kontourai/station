@@ -16,6 +16,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   assertNoImportsSurvive,
@@ -76,6 +77,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
+import { STATION_PATH } from '../views/station/station-sections';
 
 afterEach(() => {
   cleanup();
@@ -84,26 +86,36 @@ afterEach(() => {
 });
 
 describe('the Customize landing links to Apps', () => {
-  test('a note beside the cards holds a plain link that opens Apps', () => {
+  test('Elsewhere contains the Apps and Station card links and both open from the keyboard', async () => {
+    const user = userEvent.setup();
     render(<CustomizeLanding />);
 
-    const apps = screen.getByRole('link', { name: 'Apps' });
-    expect(apps.getAttribute('href')).toBe('/apps');
-    // A note beside the cards, not a seventh card.
-    expect(apps.closest('ul')).toBeNull();
-    expect(apps.closest('p')?.textContent).toBe(
-      'Apps finds screens built for one job and manages the ones you added.',
+    const elsewhere = within(
+      screen.getByRole('region', { name: /^Elsewhere/ }),
     );
-    const cards = screen
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => within(heading).getByRole('link'));
-    expect(cards).toHaveLength(6);
+    expect(elsewhere.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(8);
+    const apps = elsewhere.getByRole('link', { name: 'Apps' });
+    const station = elsewhere.getByRole('link', { name: 'Station' });
+    for (const [link, path] of [
+      [apps, '/apps'],
+      [station, STATION_PATH],
+    ] as const) {
+      expect(link.getAttribute('href')).toBe(path);
+      expect(
+        link.closest('h3')?.closest('li')?.classList.contains('customize-card'),
+      ).toBe(true);
+    }
 
-    // A plain link, so Tab reaches it and Enter follows it.
-    apps.focus();
+    station.focus();
+    await user.tab({ shift: true });
     expect(document.activeElement).toBe(apps);
-    fireEvent.click(apps);
-    expect(navigate).toHaveBeenCalledWith('/apps');
+    await user.keyboard('{Enter}');
+    expect(navigate).toHaveBeenLastCalledWith('/apps');
+    await user.tab();
+    expect(document.activeElement).toBe(station);
+    await user.keyboard('{Enter}');
+    expect(navigate).toHaveBeenLastCalledWith(STATION_PATH);
   });
 
   test('a modified click is left to the browser', () => {

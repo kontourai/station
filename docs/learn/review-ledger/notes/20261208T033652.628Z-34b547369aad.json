@@ -1,0 +1,7 @@
+{
+  "revision": "caaee827dae95637dfd85b1025326046746603f3",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed against the one-sentence addition in connections.md, a pointer from the engine table to the public Supported engines page and its check. This guide cites the engine, pairing-scope and remote-computer parts of connections.md, none of which changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

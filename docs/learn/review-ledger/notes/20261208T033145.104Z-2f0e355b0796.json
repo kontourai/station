@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the docs:truth:gate rows and the host-slot notes: the aggregate gains one short source-reading lane under the same slot; nothing else changes.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/docs-truth-gate-aggregate.mjs"]}
+  ]
+}

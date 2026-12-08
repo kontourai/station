@@ -57,7 +57,7 @@
 }
 .home-view__intro h1 {
   margin: 4px 0 8px;
-  font-size: clamp(28px, 4vw, 44px);
+  font-size: clamp(var(--st-hero), 4vw, var(--st-display));
 }
 /* The lede under the h1 is subordinate copy, not chrome. It sat on
    --text-muted — the bottom of the scale — because --text-secondary used to be
@@ -167,8 +167,8 @@
 /* Home's rows are the shared inbox row (components/inbox-row/InboxRow.css),
    set at the page's reading size rather than the dock's rail size. */
 .home-view__task-list .inbox-row {
-  --inbox-row-title-size: var(--text-lg);
-  --inbox-row-text-size: var(--text-base);
+  --inbox-row-title-size: var(--st-prose);
+  --inbox-row-text-size: var(--st-body);
   --inbox-row-line: 22px;
   --inbox-row-pad-block: var(--space-5);
   --inbox-row-pad-inline: var(--space-2);
@@ -275,7 +275,7 @@
     padding: 8px 16px 32px;
   }
   .home-view__welcome h1 {
-    font-size: clamp(22px, 6vw, 26px);
+    font-size: clamp(var(--st-title), 6vw, var(--st-hero));
   }
   .home-view__start .start-composer__input {
     min-height: 44px;

@@ -18,7 +18,10 @@ import type {
 import { deriveFeatures } from '../../components/acp-connections/EngineCapabilitySummary';
 import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
 import { selectChatReadyAgents } from '../../components/agent-selection-policy';
-import { engineSignInVerified } from '../../components/home/found-engines';
+import {
+  engineSignInVerified,
+  foundEngineAddTarget,
+} from '../../components/home/found-engines';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import {
@@ -33,6 +36,7 @@ export type EngineGroupId =
   | 'running'
   | 'attention'
   | 'unchecked'
+  | 'setup'
   | 'off'
   | 'found';
 
@@ -41,6 +45,7 @@ export const ENGINE_GROUP_ORDER: readonly EngineGroupId[] = [
   'running',
   'attention',
   'unchecked',
+  'setup',
   'off',
   'found',
 ];
@@ -74,7 +79,7 @@ export interface EngineRowModel {
    */
   attention?: {
     retry: 'acp' | 'connection' | null;
-    fix?: { label: 'Open Providers' | 'Add provider'; to: string };
+    fix?: { label: string; to: string };
   };
   /** The machine's policy does not allow this engine (an Off row). */
   policy: boolean;
@@ -307,6 +312,24 @@ function savedEngineRow(
     };
   }
 
+  if (health.verdict === 'setup' && !health.needsAttention)
+    return {
+      ...base,
+      group: 'setup',
+      status: { label: health.label, tone: VERDICT_TONE.setup },
+      attention: {
+        retry: null,
+        ...(health.action
+          ? {
+              fix: {
+                label: health.action.label,
+                to: engineRoute(connection.id),
+              },
+            }
+          : {}),
+      },
+    };
+
   return {
     ...base,
     group: 'attention',
@@ -316,6 +339,10 @@ function savedEngineRow(
     attention: { retry: null },
     ...(lastTried(connection) ? { lastTriedAt: lastTried(connection) } : {}),
   };
+}
+
+export function engineRoute(id: string): string {
+  return `/customize/engines/${encodeURIComponent(id)}`;
 }
 
 /**
@@ -399,7 +426,11 @@ export function buildEngineRows({
   for (const connection of connections) {
     if (connection.setup?.state === 'available') continue;
     const row = describeEngine(connection, providers, isDisallowed(connection));
-    if (row.attention && row.attention.retry === null && !row.attention.fix)
+    if (
+      row.group === 'attention' &&
+      row.attention?.retry === null &&
+      !row.attention.fix
+    )
       row.attention.retry = isAcp(connection) ? 'acp' : 'connection';
     rows.push(row);
   }
@@ -447,24 +478,19 @@ export function buildEngineRows({
     if (engine.registryId) known.add(engine.registryId);
   }
   for (const entry of detected) {
-    if (
-      !entry.detected ||
-      entry.reason !== 'not_connected' ||
-      !entry.registryEntryId ||
-      known.has(entry.registryEntryId)
-    )
-      continue;
+    const target = foundEngineAddTarget(entry, connections);
+    if (!target || known.has(target.id)) continue;
     rows.push({
+      ...target,
       group: 'found',
-      id: entry.registryEntryId,
       name: entry.name,
       builtIn: false,
       off: false,
       policy: false,
       models: null,
-      registryEntryId: entry.registryEntryId,
       status: { label: 'Not added', tone: 'neutral' },
     });
+    known.add(target.id);
   }
   return rows;
 }

@@ -21,7 +21,7 @@
   align-items: baseline;
   flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -129,7 +129,7 @@
      `var(--diffs-font-size, 13px)` over `var(--diffs-line-height, 20px)`,
      so File and Changes read at one size and the same tokens would move
      both. */
-  font-size: var(--diffs-font-size, var(--text-md));
+  font-size: var(--diffs-font-size, var(--st-body));
   line-height: var(--diffs-line-height, 20px);
   color: var(--text-secondary);
   /* Horizontal scroll stays inside the code block, so an unwrapped long line

@@ -209,6 +209,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   // is navigation, so an empty notification list keeps it silent.
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: [] }),
+  // App reads Feature Previews for the chat workspace layout; none enabled
+  // keeps this route on the default layout.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   // The deferred overlays' troubleshooting host (#4470) reads these at module
   // load; a name missing here fails that lazy chunk into a second alert.
   useEngineConnectionsQuery: () => ({ data: [] }),

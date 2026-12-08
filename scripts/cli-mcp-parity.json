@@ -108,6 +108,10 @@
       "exempt": "person-only",
       "reason": "Person directory lookup (/api/users/search)."
     },
+    "automation answer-step": {
+      "exempt": "person-only",
+      "reason": "Records a person's choice at a stepped automation run's question, which is the only thing that admits the run's next step; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never approve its own continuation."
+    },
     "automation delete": {
       "exempt": "person-only",
       "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
@@ -605,6 +609,10 @@
     "media-tools status": {
       "exempt": "local-host",
       "reason": "Downloads/inspects transcription binaries for this host."
+    },
+    "milestones": {
+      "exempt": "person-only",
+      "reason": "The feed answers the Station operator's own credential only; no Station Control tool reads it (#5868)."
     },
     "monitoring events": {
       "tools": ["read_monitoring_events"]

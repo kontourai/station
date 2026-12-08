@@ -69,7 +69,13 @@ const DISPATCH_KEYS = [
   'instructions',
   'approvalMode',
   'budget',
+  'steps',
 ] as const;
+const STEP_KEYS = ['id', 'instructions', 'ask'] as const;
+const STEP_ASK_KEYS = ['question', 'choices'] as const;
+const STEP_CHOICE_KEYS = ['id', 'label', 'next'] as const;
+/** A step id or choice id: a short lowercase slug. */
+const STEP_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BUDGET_KEYS = ['maxTurns', 'maxTokens', 'maxWallRuntimeMs'] as const;
 const RATE_LIMIT_KEYS = ['maxStartsPerHour'] as const;
 
@@ -314,6 +320,104 @@ function validateEpisode(
   }
 }
 
+function stepId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= LIMITS.maxStepIdLength &&
+    STEP_ID_PATTERN.test(value)
+  );
+}
+
+/**
+ * #5869: a fixed linear list. Every step but the last asks a person; the
+ * last ends the run, so it cannot. A question offers one to
+ * `maxStepChoices` choices, at least one of which continues.
+ */
+function validateSteps(
+  value: unknown,
+  maxTurns: unknown,
+  where: string,
+  problems: string[],
+): void {
+  if (
+    !Array.isArray(value) ||
+    value.length < 2 ||
+    value.length > LIMITS.maxSteps
+  ) {
+    problems.push(`${where}: must list 2 to ${LIMITS.maxSteps} steps`);
+    return;
+  }
+  // Each step is at least one turn of the one budget.
+  if (typeof maxTurns === 'number' && value.length > maxTurns)
+    problems.push(`${where}: more steps than budget.maxTurns`);
+  const ids = new Set<unknown>();
+  value.forEach((step: unknown, index) => {
+    const at = `${where}[${index}]`;
+    if (!isRecord(step)) {
+      problems.push(`${at}: must be an object`);
+      return;
+    }
+    unknownKeys(step, STEP_KEYS, at, problems);
+    if (!stepId(step.id)) problems.push(`${at}: id invalid`);
+    if (ids.has(step.id)) problems.push(`${at}: duplicate id`);
+    ids.add(step.id);
+    if (
+      !nonBlank(step.instructions) ||
+      step.instructions.length > LIMITS.maxInstructionsLength
+    )
+      problems.push(`${at}: instructions invalid`);
+    const last = index === value.length - 1;
+    if (last) {
+      if (step.ask !== undefined)
+        problems.push(`${at}: the last step cannot ask`);
+      return;
+    }
+    const ask = step.ask;
+    if (!isRecord(ask)) {
+      problems.push(`${at}: every step but the last needs ask`);
+      return;
+    }
+    unknownKeys(ask, STEP_ASK_KEYS, `${at}.ask`, problems);
+    if (
+      !nonBlank(ask.question) ||
+      ask.question.length > LIMITS.maxStepQuestionLength
+    )
+      problems.push(`${at}.ask: question invalid`);
+    if (
+      !Array.isArray(ask.choices) ||
+      ask.choices.length === 0 ||
+      ask.choices.length > LIMITS.maxStepChoices
+    ) {
+      problems.push(
+        `${at}.ask: must offer 1 to ${LIMITS.maxStepChoices} choices`,
+      );
+      return;
+    }
+    const choiceIds = new Set<unknown>();
+    let continues = false;
+    ask.choices.forEach((choice: unknown, choiceIndex) => {
+      const choiceAt = `${at}.ask.choices[${choiceIndex}]`;
+      if (!isRecord(choice)) {
+        problems.push(`${choiceAt}: must be an object`);
+        return;
+      }
+      unknownKeys(choice, STEP_CHOICE_KEYS, choiceAt, problems);
+      if (!stepId(choice.id)) problems.push(`${choiceAt}: id invalid`);
+      if (choiceIds.has(choice.id)) problems.push(`${choiceAt}: duplicate id`);
+      choiceIds.add(choice.id);
+      if (
+        !nonBlank(choice.label) ||
+        choice.label.length > LIMITS.maxStepChoiceLabelLength
+      )
+        problems.push(`${choiceAt}: label invalid`);
+      if (choice.next !== 'continue' && choice.next !== 'stop')
+        problems.push(`${choiceAt}: next must be continue or stop`);
+      if (choice.next === 'continue') continues = true;
+    });
+    if (!continues) problems.push(`${at}.ask: no choice continues`);
+  });
+}
+
 export function isAutomationAction(value: unknown): value is AutomationAction {
   const problems: string[] = [];
   validateAction(value, 'action', problems);
@@ -386,6 +490,15 @@ function validateAction(
     if (!boundedInteger(budget[key], 1, LIMITS.maxBudget[key])) {
       problems.push(`${where}.budget.${key}: out of range`);
     }
+  }
+  if (value.steps !== undefined) {
+    validateSteps(value.steps, budget.maxTurns, `${where}.steps`, problems);
+    // #5869: steps run only on engines that answer in text. Those never ask
+    // for approval and take no approval mode, so a stepped rule states none.
+    if (value.approvalMode !== undefined)
+      problems.push(
+        `${where}: a rule that runs in steps states no approvalMode; steps run only on engines that answer in text, which never ask for approval`,
+      );
   }
 }
 

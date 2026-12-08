@@ -1,17 +1,26 @@
 .sidebar {
+  /* The resize edge is positioned against the sidebar. */
+  position: relative;
   flex-shrink: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--bg-secondary);
   border-right: 1px solid var(--border-primary);
-  width: calc(var(--k-space-5) * 9);
-  min-width: calc(var(--k-space-5) * 9);
-  max-width: calc(var(--k-space-5) * 9);
+  /* `--sidebar-width` is the width dragged on this device (ProjectSidebar);
+     unset, the default below applies. */
+  width: var(--sidebar-width, calc(var(--k-space-5) * 9));
+  min-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
+  max-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   transition:
     width var(--motion-fast) var(--ease-standard),
     min-width var(--motion-fast) var(--ease-standard),
     max-width var(--motion-fast) var(--ease-standard);
+}
+
+/* While the edge is dragged the width follows the pointer, not a transition. */
+.sidebar[data-resizing] {
+  transition: none;
 }
 
 .sidebar--collapsed {
@@ -83,7 +92,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -721,7 +730,7 @@
 .sidebar__recent-task span {
   /* Row size — archive#1300: this had no rule at all and inherited the
      root default, rendering as the largest text in the sidebar. */
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 .sidebar__recent-task small {
   /* Metadata size, matching the status line's session count. */

@@ -18,7 +18,7 @@
 }
 .usage-rollup__header p {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   margin-top: 0.25rem;
 }
 .usage-rollup__coverage--gap {
@@ -60,7 +60,7 @@
 .usage-rollup table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 .usage-rollup th,
 .usage-rollup td {

@@ -969,3 +969,75 @@ describe('an open dock re-derives its snap height when the viewport turns (#4392
     },
   );
 });
+
+/**
+ * The side region's width resize is `ResizeEdge`'s: a drag, a key press and a
+ * double-click all end in `sidePanelResize.onCommit`, which must write the
+ * region's size (the persistence the old drag hook did on release), and a
+ * drag's release must write it once.
+ */
+describe('a side shell persists its resized width into its region', () => {
+  function mountSide(regionId: 'left' | 'right') {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <RegionModelProvider>{children}</RegionModelProvider>
+      </QueryClientProvider>
+    );
+    return renderHook(
+      () => ({
+        chrome: useDockShellChrome({
+          publishesDockSlotClearance: false,
+          registersDockShortcuts: false,
+          regionId,
+        }),
+        model: useRegionModel(),
+      }),
+      { wrapper },
+    );
+  }
+
+  beforeEach(() => {
+    harness.dockMode = 'right';
+    harness.settings.regionArrangement = undefined;
+    Object.defineProperty(window, 'innerWidth', {
+      value: 1600,
+      configurable: true,
+    });
+  });
+
+  test('a committed width (key press or double-click) is the region’s saved size', () => {
+    const { result } = mountSide('right');
+    act(() => result.current.model.placeSurface('workspace-agents', 'right'));
+
+    act(() => result.current.chrome.sidePanelResize.onCommit(520));
+
+    expect(result.current.chrome.dockWidth).toBe(520);
+    expect(result.current.model.regions.right.size).toBe(520);
+  });
+
+  test('a drag shows the live width and saves it once, at release', () => {
+    const { result } = mountSide('right');
+    act(() => result.current.model.placeSurface('workspace-agents', 'right'));
+    const before = result.current.model.regions.right.size;
+
+    act(() => result.current.chrome.sidePanelResize.onDragStateChange(true));
+    act(() => result.current.chrome.sidePanelResize.onResize(610));
+    expect(result.current.chrome.dockWidth).toBe(610);
+    expect(result.current.model.regions.right.size).toBe(before);
+
+    act(() => result.current.chrome.sidePanelResize.onCommit(610));
+    act(() => result.current.chrome.sidePanelResize.onDragStateChange(false));
+    expect(result.current.model.regions.right.size).toBe(610);
+  });
+
+  test('the bounds and default are the dock’s own, and the pointer is the width from the shell’s edge', () => {
+    const right = mountSide('right').result.current.chrome.sidePanelResize;
+    expect(right.min).toBe(280);
+    expect(right.max()).toBe(1600 * 0.6);
+    expect(right.defaultSize).toBe(400);
+    expect(right.pointerToSize(1200)).toBe(400);
+  });
+});

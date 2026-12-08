@@ -450,10 +450,7 @@ function validateImportedValue<K extends keyof DeviceSettings>(
       return { valid: true, value: candidate as DeviceSettings[K] };
     case 'number': {
       if (candidate === null) {
-        // `chatFontSize` is the one nullable number-kind device setting —
-        // `null` is its legitimate "follow the Station default" value (see
-        // the field doc on `DeviceSettings.chatFontSize`).
-        return definition.key === 'chatFontSize'
+        return definition.defaultValue === null
           ? { valid: true, value: null as DeviceSettings[K] }
           : { valid: false };
       }

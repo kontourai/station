@@ -282,6 +282,9 @@ export interface InitializeRuntimeDeps {
   hostImagesPreview?: FeaturePreviewSelector;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
+  stationAgentPromptPolicy?: ConstructorParameters<
+    typeof VoltAgentFramework
+  >[0];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
   /** #5068: a Project's coordinator effort, while its preview is on. */
@@ -492,7 +495,7 @@ export async function initializeRuntime(
       ? new (
           await import('../frameworks/strands-adapter.js')
         ).StrandsFramework()
-      : new VoltAgentFramework();
+      : new VoltAgentFramework(deps.stationAgentPromptPolicy);
 
   logger.info('App config loaded', {
     region: appConfig.region,

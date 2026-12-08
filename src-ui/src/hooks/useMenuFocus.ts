@@ -40,10 +40,16 @@ export function useMenuFocus<T extends HTMLElement>(
   options?: {
     /** Where focus goes on close, when the control that opened the menu is gone. */
     returnFocusTarget?: HTMLElement | null;
+    /**
+     * Focus that moves to a node this accepts, outside the menu, is not
+     * leaving it (a control the menu belongs with, such as its own trigger).
+     */
+    retainFocus?: (target: Node) => boolean;
   },
 ) {
   const ownRef = useRef<T>(null);
   const containerRef = externalRef ?? ownRef;
+  const retainFocus = options?.retainFocus;
 
   // DECLARED FIRST, ahead of focus entry and return. React runs a
   // component's effect cleanups in declaration order, so this listener is
@@ -98,13 +104,17 @@ export function useMenuFocus<T extends HTMLElement>(
     const handleFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget;
       // Moving between items inside the menu is not leaving it.
-      if (next instanceof Node && container.contains(next)) return;
+      if (
+        next instanceof Node &&
+        (container.contains(next) || retainFocus?.(next))
+      )
+        return;
       askClose('focus');
     };
 
     container.addEventListener('focusout', handleFocusOut);
     return () => container.removeEventListener('focusout', handleFocusOut);
-  }, [isOpen, onClose, containerRef, askClose]);
+  }, [isOpen, onClose, containerRef, askClose, retainFocus]);
 
   useEffect(() => {
     if (!isOpen) return;

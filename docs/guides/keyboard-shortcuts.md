@@ -118,8 +118,9 @@ anything; rebind **Undo last action** in Keyboard shortcuts instead.
 
 The registry orders matching shortcuts by priority, then registry order.
 It checks the registered `when` expression and current input/modal state before
-running a handler. An active modal suppresses global registry shortcuts;
-Escape and chat shortcuts have additional input-ownership rules. A visible
+running a handler. An active modal suppresses global registry shortcuts,
+with the exception of **Quit Station** on Windows and Linux desktop. Escape
+and chat shortcuts have additional input-ownership rules. A visible
 row or saved binding does not bypass those conditions or a browser-reserved key.
 A handler that returns `false` declines the key: it is not prevented, the next
 matching shortcut is tried, and otherwise the browser keeps it. The Coding
@@ -161,7 +162,8 @@ plugin. Only a verified plugin's pane can register shortcuts.
 
 The command palette (⌘K), Settings (⌘,) and the shortcut list (⌘/) are
 reserved, so a user can always get back in control of a misbehaving plugin.
-So are the text-editing chords: ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z and ⌘A, which are Ctrl
+On Windows and Linux desktop, **Quit Station** (default **Ctrl+Q**) is also
+reserved. So are the text-editing chords: ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z and ⌘A, which are Ctrl
 off a Mac, and Ctrl+Y.
 Station refuses a plugin chord that equals one of their defaults or their
 current bindings. If you later move a reserved shortcut onto a plugin's chord,

@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
@@ -16,6 +17,10 @@ import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import { useMenuFocus } from '../hooks/useMenuFocus';
+import {
+  DockPlacementTargets,
+  usePlacementDrag,
+} from '../regions/placement-drag';
 import {
   type DockRegionId,
   type RegionId,
@@ -298,7 +303,7 @@ function maximizeLabel(isDockMaximized: boolean): string {
  * The region's commands as overflow rows, for a pane that folds them into
  * its own menu (`RegionMenu`). The same gates as the bar's buttons: move and
  * add only on a fine pointer, move only where the shown pane has somewhere
- * to go, maximize only where the shell offers it.
+ * to go, and maximize where the shell offers it.
  */
 function useRegionMenuActions({
   chrome,
@@ -306,23 +311,21 @@ function useRegionMenuActions({
   selectedSurfaceId,
   onMoveTab,
   onAddPane,
+  previewChat,
 }: {
   chrome: DockShellChrome;
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
   onMoveTab?: (surfaceId: string, region: RegionId) => void;
   onAddPane?: (trigger: HTMLButtonElement) => void;
+  previewChat: boolean;
 }): OverflowAction[] {
-  const registeredMaximizeShortcut = useShortcutDisplay('dock.maximize');
-  const maximizeShortcut = chrome.ownsMaximizeShortcut
-    ? registeredMaximizeShortcut
-    : '';
+  const shortcut = useShortcutDisplay('dock.maximize');
   const selectedTab = tabs.find((tab) => tab.surfaceId === selectedSurfaceId);
   const targets =
     selectedTab && onMoveTab && !chrome.isMobile
       ? regionMoveTargets(chrome, selectedTab.surfaceId)
       : [];
-  const { toggleDockMaximize, isDockMaximized } = chrome;
   const rows: OverflowAction[] = [
     ...targets.map((region) => ({
       key: `region-move-${region}`,
@@ -341,17 +344,15 @@ function useRegionMenuActions({
           },
         ]
       : []),
-    ...(chrome.canMaximize
-      ? [
-          {
-            key: 'region-maximize',
-            label: isDockMaximized ? 'Restore size' : 'Maximize',
-            ...(maximizeShortcut ? { shortcut: maximizeShortcut } : {}),
-            onSelect: () => toggleDockMaximize(),
-          },
-        ]
-      : []),
   ];
+  if (chrome.canMaximize && !previewChat) {
+    rows.push({
+      key: 'region-maximize',
+      label: chrome.isDockMaximized ? 'Restore size' : 'Maximize',
+      ...(chrome.ownsMaximizeShortcut && shortcut ? { shortcut } : {}),
+      onSelect: chrome.toggleDockMaximize,
+    });
+  }
   return rows.map((row, index) =>
     index === 0 ? { ...row, separatorBefore: true } : row,
   );
@@ -387,6 +388,10 @@ export function RegionChromeSlotsProvider({
     selectedSurfaceId,
     onMoveTab,
     onAddPane,
+    previewChat:
+      useChatWorkspacePreview().enabled &&
+      !chrome.isMobile &&
+      selectedSurfaceId === 'chat',
   });
   // Rows are rebuilt each render; the context changes only when what they
   // say does, so a pane reading it does not re-render on every drag frame.
@@ -758,6 +763,54 @@ export function RegionChromeBar({
   const applyDockSnap = chrome.applyDockSnap;
   const toggleDockMaximize = chrome.toggleDockMaximize;
   const mobileChat = chrome.isMobile && selectedSurfaceId === 'chat';
+  const previewChat =
+    useChatWorkspacePreview().enabled &&
+    !chrome.isMobile &&
+    selectedSurfaceId === 'chat';
+  const placementDrag = usePlacementDrag({
+    placements: chrome.availableDockSlotPlacements,
+    onDrop: chrome.commitDockPlacement,
+    activateOnMove: true,
+  });
+  const placementHandlers = useRef(placementDrag.handlers);
+  placementHandlers.current = placementDrag.handlers;
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!previewChat || !bar) return;
+    const start = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          '[role="tab"], input, select, textarea, [contenteditable=true]',
+        )
+      )
+        return;
+      placementHandlers.current.onPointerDown(event);
+    };
+    const move = (event: PointerEvent) =>
+      placementHandlers.current.onPointerMove(event);
+    const end = (event: PointerEvent) =>
+      placementHandlers.current.onPointerUp(event);
+    const cancel = () => placementHandlers.current.onPointerCancel();
+    const click = (event: MouseEvent) => {
+      placementHandlers.current.onClick(event);
+      if (event.defaultPrevented) event.stopImmediatePropagation();
+    };
+    bar.addEventListener('pointerdown', start);
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', cancel);
+    bar.addEventListener('lostpointercapture', cancel);
+    bar.addEventListener('click', click, true);
+    return () => {
+      bar.removeEventListener('pointerdown', start);
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', end);
+      bar.removeEventListener('pointercancel', cancel);
+      bar.removeEventListener('lostpointercapture', cancel);
+      bar.removeEventListener('click', click, true);
+    };
+  }, [previewChat]);
   const addLabel = `Add pane to ${regionLabel(chrome.effectiveDockSlotPlacement)}`;
   const moveTargets = (surfaceId: string): RegionId[] =>
     regionMoveTargets(chrome, surfaceId);
@@ -809,7 +862,13 @@ export function RegionChromeBar({
     const revealForChatAction = (event: MouseEvent) => {
       if (
         event.target instanceof Element &&
-        event.target.closest('.chat-dock__pane-toolbar button')
+        event.target.closest('.chat-dock__pane-toolbar button') &&
+        (!previewChat ||
+          Boolean(
+            event.target.closest(
+              '[data-reveal-chat], .chat-workspace-header__more',
+            ),
+          ))
       ) {
         applyDockSnap('half');
       }
@@ -829,7 +888,7 @@ export function RegionChromeBar({
       bar.removeEventListener('click', revealForChatAction, true);
       bar.removeEventListener('click', onClick);
     };
-  }, [applyDockSnap, isDockOpen, mobileChat, selectedSurfaceId]);
+  }, [applyDockSnap, isDockOpen, mobileChat, previewChat, selectedSurfaceId]);
 
   if (mobileChat) return null;
 
@@ -856,9 +915,10 @@ export function RegionChromeBar({
     <div
       ref={barRef}
       className={`chat-dock__header region-chrome ${isDockMaximized ? 'is-maximized' : ''} ${chrome.isDragging ? 'is-dragging' : ''}${isCompact ? ' is-compact' : ''}`}
-      onPointerDown={onDragPointerDown}
-      onClickCapture={chrome.onHeaderDragClickCapture}
+      onPointerDown={previewChat ? undefined : onDragPointerDown}
+      onClickCapture={previewChat ? undefined : chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
+      data-chat-header-drag={previewChat || undefined}
     >
       <div className="chat-dock__title">
         <span className="chat-dock__pane-toolbar" ref={startSlotRef} />
@@ -875,11 +935,13 @@ export function RegionChromeBar({
             <span className="region-chrome__back-label">{backLabel}</span>
           </button>
         ) : null}
-        <DockPlacementControl
-          availablePlacements={chrome.availableDockSlotPlacements}
-          effectivePlacement={chrome.effectiveDockSlotPlacement}
-          onPlacementChange={chrome.commitDockPlacement}
-        />
+        {!previewChat && (
+          <DockPlacementControl
+            availablePlacements={chrome.availableDockSlotPlacements}
+            effectivePlacement={chrome.effectiveDockSlotPlacement}
+            onPlacementChange={chrome.commitDockPlacement}
+          />
+        )}
         {showStrip ? (
           <RegionTabStrip
             groupId={groupId}
@@ -942,7 +1004,7 @@ export function RegionChromeBar({
             <RegionAddGlyph />
           </button>
         ) : null}
-        {chrome.canMaximize && !regionActionsAbsorbed ? (
+        {chrome.canMaximize && (!regionActionsAbsorbed || previewChat) ? (
           <button
             type="button"
             className="chat-dock__maximize-btn"
@@ -998,6 +1060,16 @@ export function RegionChromeBar({
           </svg>
         </button>
       </div>
+      {previewChat &&
+        placementDrag.dragging &&
+        createPortal(
+          <DockPlacementTargets
+            placements={chrome.availableDockSlotPlacements}
+            active={placementDrag.hovered}
+            wide
+          />,
+          document.body,
+        )}
       {moving && !movingIsStale && onMoveTab ? (
         <RegionTabMoveMenu
           tab={moving.tab}

@@ -7,20 +7,59 @@ and keeping Station updated. To share a Project with someone, read the
 
 ## Quickstart
 
-1. [Install Nightly](#install-nightly) on the computer that will run Station.
-   Open the app or use the single-use sign-in link printed by the installer.
-2. On Home, open the Agent control beside **Start** and choose an Agent that is
-   ready. If Home offers **Set up an agent engine**, use that action to open
-   **Customize → Engines**. For an existing Codex account, follow
-   [First chat with Codex](#first-chat-with-codex).
-3. Try a small request such as “Give me three questions to check before I
-   review a documentation change. Use no tools.” Choose **Start** to open a
-   direct chat.
-4. Read the answer in the chat. If an approval or question appears, inspect
-   it before responding. To inspect the recorded inputs, choose **Basis** on the
-   answer. On a phone, open the answer’s **⋯** menu to find **Basis**.
-5. Keep talking in the same chat, create a Project for shared context, or
-   track a deliverable in a Task. [Choose what fits](concepts.md#choose-a-project-task-or-direct-chat).
+This walkthrough goes from a fresh install to a Task you can answer from your
+phone. Each step links to the section that explains it in full.
+
+### 1. Install and open Station
+
+[Install Nightly](#install-nightly) on the computer that will run Station.
+Open the app or the single-use sign-in link the installer prints.
+
+### 2. Connect an agent
+
+On Home, Station lists the coding engines it found on this computer. Choose
+**Add** beside one you are signed in to, or **Connect something else** to see
+every engine. To run Station’s own agent on a local or hosted model, open
+**Customize → Providers** and choose **Add provider**. Startup can register
+supported CLIs and their default Agents; check their readiness before starting
+work. The [Connections guide](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#add-an-engine)
+lists the engines Station knows by name, and [Supported engines](engines.md)
+describes each one. For an existing Codex account, follow
+[First chat with Codex](#first-chat-with-codex).
+
+### 3. Ask something small
+
+Type a request such as “Give me three questions to check before I review a
+documentation change. Use no tools.” Choose **Start** to open a direct chat,
+then read the answer. If an approval or question appears, inspect it before
+responding. To inspect the recorded inputs, choose **Basis** on the answer. On
+a phone, open the answer’s **⋯** menu to find **Basis**.
+
+### 4. Open a Project and create a Task
+
+Choose **New Project** on Home. Pick **A folder** to use one already on the
+computer, or **Clone from Git** for a repository. Open the Project and choose
+**New Task**, describe the idea and choose **Start**. The agent proposes a
+title, a goal and a checklist; choose **Create Task** on the proposal.
+[Start Your First Task](#start-your-first-task) explains what creating a Task
+does, and what it leaves to you.
+
+### 5. Ask an agent inside the Task
+
+In the Task room, write a message, choose **Ask an agent** and pick an agent.
+Its answer arrives in the same room with the Task brief attached, and the
+**Work chats** tab shows each agent conversation.
+
+### 6. Answer from your phone
+
+Open the Station name at the top of the computer’s window and choose
+**Connect a device**. If the dialog offers a pairing code, scan it with the
+phone app. Otherwise open the Station’s address in the phone’s browser, choose
+**Other ways to connect**, then **Enter Station address** and **Request
+access**. Under **Notifications** on the computer, choose **Review** and
+approve the phone. Open the Task on the phone, write a reply and send it; the
+room on the computer shows it. [Connect your phone](#connect-your-phone) has
+the address options and the approval steps.
 
 ### How a turn works
 
@@ -779,6 +818,59 @@ of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
 
+### Open a side chat
+
+With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
+can ask about the work in a chat without adding to that chat. Choose **Open a
+side chat** in the composer's **+** menu. Station opens an empty side chat with
+the same Agent, in the same Project (a side chat never goes to another
+Project), and you ask your question there. There is no slash
+command for it yet: typing `/side` is handled exactly as it is with the preview
+off.
+
+A side chat is a fork of the chat at its last finished reply, made the way
+**Fork from here** makes one, so it knows what that chat said up to then. It is
+saved as an ordinary fork is, with an ordinary fork's title (**Fork of …**). It
+does not see a reply still being written, and it needs one finished reply to
+start from. When the chat's messages are on screen and none is finished, the
+menu row is disabled and says **No finished reply yet**. For a chat whose
+messages the dock has not loaded (an older one reopened) the row may be offered,
+and Station decides: it forks at the latest finished reply, and says so when
+there is none. Your first message there re-reads the chat's text, which costs about as
+much as that chat's history; a very long chat is read in part, so a side chat
+can miss its oldest messages. Opening the side chat appends nothing to the chat
+you asked from, and does not touch its messages, title, times or archive state.
+Station writes no fact about it to that chat either, so deleting an unsent side
+chat leaves nothing of it there. A side chat is not offered inside a side chat,
+which cannot have one of its own, and not in a chat until Station has said
+whether it is one. A chat has at most 50 side chats.
+
+The side chat takes the chat's place on screen. **Back to …** in its header
+returns to the chat it was asked from (on a phone, **Back to parent chat** in
+the chat's **⋯** sheet). It is there when you reopen an older side chat from a
+link too, whether or not its chat is in the lists you have loaded.
+
+In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
+row, as an ordinary fork is, in the lane its own work puts it in. Only History
+nests it: there it is listed under **Side chats** on its chat's row and left out
+of the top level. A side chat in another Project than the one History is
+scoped to has no entry, as its row would not be listed. Closing a side chat
+closes its tab, exactly as closing any fork's tab does, and it stays listed with
+its chat. A side chat with nothing sent in it stays listed until you delete it,
+like any unsent fork, and Home does not list it until something is sent in it.
+To delete a side chat with nothing sent in it, choose the **×** beside its
+entry under **Side chats** in History. It asks the same question and deletes the
+same way as the **×** on any History row; the chat it was asked from is not
+changed, and its entry leaves the list. **Clear all** in History deletes such a
+side chat with the rest, as it would with the preview off. Once something has
+been sent in a side chat it has run, and no chat that has run can be deleted, so
+its entry has no **×**, as the row of a fork that has run has none. What someone
+who reads a side chat can see of its chat is what a reader of any fork can see of
+its source. Turning the preview off keeps a side chat's **Fork of …** title but
+lists it as an ordinary chat: Station's lists show no line saying which chat it
+came from, and its chat does not list it. Turning the preview on brings both
+back; none is deleted.
+
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind
 conversation to here**. After you confirm, the agent no longer sees that message
@@ -1038,7 +1130,8 @@ With **Open and Settled inbox** enabled in Feature previews, unfinished
 conversations stay **Open** after an Agent finishes a turn. Choose **Mark
 done** when the conversation's work is done, or **Reopen** to bring it back. Closed
 Tasks follow their existing close-on-merge setting; standalone linked PRs do
-not settle a conversation automatically. Sending a message reopens a settled
+not settle a conversation automatically, unless the
+[Settle when merged](settings.md#settle-when-merged) preview is on. Sending a message reopens a settled
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and

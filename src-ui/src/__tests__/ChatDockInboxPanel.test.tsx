@@ -939,6 +939,19 @@ describe('ChatDockInboxPanel', () => {
     ).toBeTruthy();
   });
 
+  it('offers section arrangement in the Chats column and leaves the switcher free of nested arrange menus', () => {
+    const column = renderPanel();
+    expect(
+      screen.getByRole('button', { name: 'Arrange Working section' }),
+    ).toBeTruthy();
+    column.unmount();
+    renderPanel({ variant: 'popover' });
+    expect(screen.queryByRole('button', { name: /^Arrange / })).toBeNull();
+    const working = screen.getByRole('button', { name: /^Working/ });
+    fireEvent.click(working);
+    expect(working.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('arranges shelves with the keyboard menu and preserves the choice after reload', () => {
     const first = renderPanel();
     const trigger = screen.getByRole('button', {

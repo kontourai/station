@@ -1,0 +1,21 @@
+{
+  "revision": "21f78bd54d01203c3af5f6c95ed28bc67ba0063d",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The only change is that a new route's history entry is made without the dialog history owner's two entry stamps, and the state object is typed as a plain record. Searched docs/contexts/workspace-surfaces/CONTEXT.md, docs/guides/responsive-ui.md, docs/user/getting-started.md and src-ui/AGENTS.md for claims about history state, dialog markers, stamps or fragments and found none that this touches; read the one history hit in responsive-ui.md (line 152) and it still holds.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The only change is that a new route's history entry is made without the dialog history owner's two entry stamps, and the state object is typed as a plain record. Searched docs/contexts/workspace-surfaces/CONTEXT.md, docs/guides/responsive-ui.md, docs/user/getting-started.md and src-ui/AGENTS.md for claims about history state, dialog markers, stamps or fragments and found none that this touches; read the one history hit in responsive-ui.md (line 152) and it still holds.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The only change is that a new route's history entry is made without the dialog history owner's two entry stamps, and the state object is typed as a plain record. Searched docs/contexts/workspace-surfaces/CONTEXT.md, docs/guides/responsive-ui.md, docs/user/getting-started.md and src-ui/AGENTS.md for claims about history state, dialog markers, stamps or fragments and found none that this touches; read the one history hit in responsive-ui.md (line 152) and it still holds.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The only change is that a new route's history entry is made without the dialog history owner's two entry stamps, and the state object is typed as a plain record. Searched docs/contexts/workspace-surfaces/CONTEXT.md, docs/guides/responsive-ui.md, docs/user/getting-started.md and src-ui/AGENTS.md for claims about history state, dialog markers, stamps or fragments and found none that this touches; read the one history hit in responsive-ui.md (line 152) and it still holds.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The only change is that a new route's history entry is made without the dialog history owner's two entry stamps, and the state object is typed as a plain record. Searched docs/contexts/workspace-surfaces/CONTEXT.md, docs/guides/responsive-ui.md, docs/user/getting-started.md and src-ui/AGENTS.md for claims about history state, dialog markers, stamps or fragments and found none that this touches; read the one history hit in responsive-ui.md (line 152) and it still holds.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The only change is that a new route's history entry is made without the dialog history owner's two entry stamps, and the state object is typed as a plain record. Searched docs/contexts/workspace-surfaces/CONTEXT.md, docs/guides/responsive-ui.md, docs/user/getting-started.md and src-ui/AGENTS.md for claims about history state, dialog markers, stamps or fragments and found none that this touches; read the one history hit in responsive-ui.md (line 152) and it still holds.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The history layer now stamps the entry it opens over with a per-registration token and the fragment entries it sees, so a fragment-only change keeps an open layer. docs/design/placement.md and docs/design/chat-composer.md were updated in this change to say so; read both paragraphs against the code.","inputs":["src-ui/src/components/dialog-history.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Two assertions compare the history state without the history owner's stamps. No documented behavior changed; docs/design/placement.md still describes the phone layer consuming its entry by travelling back, which the tests still prove.","inputs":["src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx"]}
+  ]
+}

@@ -6,8 +6,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
-import { Button } from '../../components/Button';
+import { type ReactNode, useId, useState } from 'react';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
@@ -25,19 +24,16 @@ type AccountEngine = 'claude' | 'codex' | 'muse';
 
 /**
  * "Runs through": the provider and the account an engine's chats use, as one
- * pair. It merges the old "Connect through" list and the view-only account
- * select. A provider choice is a change to the engine's saved settings, saved
- * with the page's own Save; an account choice is the existing apply action,
- * which checks the account with one engine turn first, so it asks to confirm.
+ * pair. The provider saves on selection. An account switch asks before
+ * checking the account with an engine turn.
  */
 export function EngineRunsThrough({
   connection,
   engineName,
   engine,
   onChange,
-  onSave,
   saving,
-  savedProxyId,
+  feedback,
   managedLocked = false,
 }: {
   connection: AgentConnectionView;
@@ -48,10 +44,8 @@ export function EngineRunsThrough({
   /** #4520: the managed policy owns the launch environment; not applied. */
   managedLocked?: boolean;
   onChange: (config: Record<string, unknown>) => void;
-  onSave: () => void;
   saving: boolean;
-  /** The provider the engine is saved with ('' for its own sign-in). */
-  savedProxyId: string;
+  feedback: ReactNode;
 }) {
   const id = useId();
   const scope = useHostRequestAuthorityScope();
@@ -64,19 +58,16 @@ export function EngineRunsThrough({
   );
   const recovery = useCredentialRecoveryQuery(connection.id);
   const apply = useApplyCredentialProfileMutation();
-  const [account, setAccount] = useState<string | null | undefined>();
-  const [confirming, setConfirming] = useState(false);
+  const [account, setAccount] = useState<string | null>(null);
 
   const selected =
     typeof connection.config.proxyConnectionId === 'string'
       ? connection.config.proxyConnectionId
       : '';
   const envNames = connection.config.envConfigured ?? [];
+  const hasSavedEnv = envNames.length > 0;
   const custom =
-    !selected &&
-    Boolean(
-      envNames.length || connection.config.env || connection.config.configHome,
-    );
+    !selected && Boolean(hasSavedEnv || connection.config.configHome);
   const candidates = (providers as ProviderConnection[]).filter(
     (item) => item.enabled && item.type === 'openai-compat',
   );
@@ -91,23 +82,17 @@ export function EngineRunsThrough({
   const own = engine ? subscriptionName(engine) : 'Your account';
   const known = accounts.data?.accounts ?? [];
   const active = accounts.data?.activeProfileRef ?? null;
-  const picked = account === undefined ? active : account;
   const canSwitch = recovery.data?.application?.capability === 'restart_resume';
   const showAccount = !selected && !custom && known.length > 0;
-  const accountChanged = showAccount && picked !== active;
-  // Save shows only for a change made here; the page's own Save saves the rest.
-  const providerChanged = selected !== savedProxyId;
 
   function chooseProvider(value: string) {
     if (value === 'custom') return;
-    const config = { ...connection.config };
-    delete config.env;
-    delete config.envConfigured;
-    delete config.configHome;
-    delete config.proxyConnectionId;
-    delete config.defaultModel;
-    if (value) config.proxyConnectionId = value;
-    onChange(config);
+    onChange({
+      proxyConnectionId: value || undefined,
+      envConfigured: undefined,
+      configHome: undefined,
+      defaultModel: undefined,
+    });
   }
 
   return (
@@ -125,7 +110,7 @@ export function EngineRunsThrough({
           <Select
             id={`${id}-provider`}
             value={selected || (custom ? 'custom' : '')}
-            disabled={managedLocked}
+            disabled={managedLocked || saving || apply.isPending}
             onChange={(event) => chooseProvider(event.target.value)}
           >
             <option value="">{own}</option>
@@ -162,8 +147,8 @@ export function EngineRunsThrough({
             </label>
             <Select
               id={`${id}-account`}
-              value={picked ?? ''}
-              disabled={!canSwitch || apply.isPending}
+              value={account ?? active ?? ''}
+              disabled={!canSwitch || saving || apply.isPending}
               onChange={(event) => setAccount(event.target.value || null)}
             >
               {known.map((entry) => (
@@ -181,20 +166,13 @@ export function EngineRunsThrough({
             </Select>
           </div>
         )}
-        {(providerChanged || accountChanged) && (
-          <Button
-            variant="secondary"
-            disabled={saving || apply.isPending}
-            pending={saving || apply.isPending}
-            onClick={() => {
-              if (accountChanged) setConfirming(true);
-              else onSave();
-            }}
-          >
-            Save
-          </Button>
-        )}
       </div>
+      {feedback}
+      {apply.isSuccess && (
+        <p className="editor-help" role="status">
+          Account switched
+        </p>
+      )}
       {showAccount && !canSwitch && known.length > 1 && (
         <p className="engine-runs-through__note">
           {engineName} can't switch accounts from here.
@@ -219,6 +197,11 @@ export function EngineRunsThrough({
           ))}
         </ul>
       )}
+      {hasSavedEnv && selected && (
+        <p className="engine-runs-through__note">
+          Changing providers clears this engine's saved environment variables.
+        </p>
+      )}
       {/* Whatever Provider and Account are set to, a change here reaches every
           chat on the engine, so the warning is always in view before one. */}
       <p className="engine-runs-through__note">
@@ -238,21 +221,20 @@ export function EngineRunsThrough({
         </p>
       )}
       <ConfirmModal
-        isOpen={confirming}
+        isOpen={account !== null}
         title="Switch to this account"
         message="One engine turn checks this account first and may be billed. If the check fails, the current account stays active."
         confirmLabel="Check and switch"
         cancelLabel="Cancel"
         variant="warning"
-        onCancel={() => setConfirming(false)}
+        onCancel={() => setAccount(null)}
         onConfirm={() => {
-          setConfirming(false);
-          if (picked === null || picked === undefined) return;
+          if (account === null) return;
+          setAccount(null);
           apply.mutate(
-            { id: connection.id, ref: picked, confirmed: true },
+            { id: connection.id, ref: account, confirmed: true },
             {
               onSuccess: () => {
-                setAccount(undefined);
                 void accounts.refetch();
               },
             },

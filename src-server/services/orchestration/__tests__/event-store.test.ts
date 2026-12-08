@@ -4939,7 +4939,11 @@ describe('EventStore', () => {
     );
     const prepare = vi.spyOn((store as any).db, 'prepare');
 
-    const actual = store.readConversationForkProvenanceBatch(ids);
+    // The one-query claim is for the read as `main` makes it: side chats (#5865)
+    // are a second statement, which a caller that does not show them leaves out.
+    const actual = store.readConversationForkProvenanceBatch(ids, {
+      includeSideChats: false,
+    });
 
     expect(actual).toEqual(expected);
     expect(prepare).toHaveBeenCalledOnce();

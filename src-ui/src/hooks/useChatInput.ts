@@ -435,9 +435,14 @@ export function useChatInput({
   // launch declaration decides whether this existing conversation can accept
   // a per-turn override. ACP is start-only, so keep its picker available for
   // a fresh chat but refuse to present an unusable continuation control.
+  const stationModels =
+    activeChatState?.executionMode === EXECUTION_MODE.STATION;
+  const hasSelectableStationModel = availableModels.some(
+    (model) => model.providerId && model.available !== false,
+  );
   const engineModelSelection = resolveEngineCapabilityMatrix(
     activeChatState?.agentConnectionId,
-    activeChatState?.executionMode === EXECUTION_MODE.STATION
+    stationModels
       ? { engineId: 'station' }
       : (runtimeConnection ?? { type: activeChatState?.provider }),
   ).modelSelection;
@@ -447,9 +452,10 @@ export function useChatInput({
   // (`conversation-lineage.ts` `needsModelRestart`), which is free for a
   // conversation that never ran a turn — nothing to carry over — so only a
   // conversation with engine history keeps the picker closed.
-  const continuationModelSelection =
-    ENGINE_CAPABILITY_MATRICES[activeChatState?.provider ?? '']
-      ?.modelSelection ?? engineModelSelection;
+  const continuationModelSelection = stationModels
+    ? engineModelSelection
+    : (ENGINE_CAPABILITY_MATRICES[activeChatState?.provider ?? '']
+        ?.modelSelection ?? engineModelSelection);
   const continuationOverrideUnsupported =
     Boolean(conversationId) &&
     continuationModelSelection.overridePerTurn === false &&
@@ -474,9 +480,11 @@ export function useChatInput({
     !continuationOverrideUnsupported &&
     engineModelSelection.state !== 'unsupported' &&
     (!requiresObservedModelCatalog || hasObservedModelCatalog) &&
-    (availableModels.length === 0 ||
-      support.model_selection ||
-      runtimeHasSessionOptions);
+    (stationModels
+      ? hasSelectableStationModel
+      : availableModels.length === 0 ||
+        support.model_selection ||
+        runtimeHasSessionOptions);
 
   const flushDraft = useCallback(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);

@@ -25,6 +25,7 @@ import { type AgentHooksDeps, createAgentHooks } from './agent-hooks.js';
 interface RuntimeAgentBuilderContext {
   observeModelContext?: AgentHooksDeps['observeModelContext'];
   pullRequestWatchPolicy?: AgentHooksDeps['pullRequestWatchPolicy'];
+  autopilotActive?: AgentHooksDeps['autopilotActive'];
   validateProjectTools?: (
     slug: string,
     spec: AgentSpec,
@@ -101,6 +102,8 @@ export type RuntimeAgentPreparationState = Pick<
   | 'toolNameReverseMapping'
 >;
 
+import { stationTemplatePrompt } from './runtime-template-variables.js';
+
 export interface PreparedRuntimeAgentInstance {
   agent: Agent;
   bundle: AgentBundle;
@@ -123,10 +126,17 @@ export async function prepareRuntimeAgentInstance(
   const spec = await context.configLoader.loadAgent(context.agentSlug);
   context.validateProjectTools?.(context.agentSlug, spec);
 
-  const instructions = createRuntimeInstructions(
-    spec,
+  const rawPrompt = [context.appConfig.systemPrompt, spec.prompt]
+    .filter(Boolean)
+    .join('\n\n');
+  const skillCatalog = context.skillService.getSkillCatalogPrompt(spec.skills);
+  const withSkills = (prompt: string) =>
+    [prompt, skillCatalog].filter(Boolean).join('\n\n');
+  const instructions = () =>
+    withSkills(context.replaceTemplateVariables(rawPrompt));
+  const templatePrompt = stationTemplatePrompt(
+    rawPrompt,
     context.appConfig,
-    context.skillService,
     context.replaceTemplateVariables,
   );
 
@@ -138,6 +148,7 @@ export async function prepareRuntimeAgentInstance(
   const hooks = createAgentHooks({
     observeModelContext: context.observeModelContext,
     pullRequestWatchPolicy: context.pullRequestWatchPolicy,
+    autopilotActive: context.autopilotActive,
     projectToolPolicy: (invocation, tool) => {
       const source = preparationState.toolNameMapping.get(
         tool.toolName,
@@ -196,6 +207,10 @@ export async function prepareRuntimeAgentInstance(
     },
     {
       processedPrompt: instructions,
+      templatePrompt: {
+        ...templatePrompt,
+        instructions: withSkills(templatePrompt.instructions),
+      },
       memoryAdapter,
       configLoader: context.configLoader,
       mcpConfigs: preparationState.mcpConfigs,
@@ -250,26 +265,6 @@ export function activatePreparedRuntimeAgentInstance(
     context,
   );
   return prepared.agent;
-}
-
-function createRuntimeInstructions(
-  spec: AgentSpec,
-  appConfig: AppConfig,
-  skillService: SkillService,
-  replaceTemplateVariables: (text: string, agentName?: string) => string,
-): () => string {
-  const rawSystemPrompt = appConfig.systemPrompt || '';
-  const rawAgentPrompt = spec.prompt;
-  const skillCatalog = skillService.getSkillCatalogPrompt(spec.skills);
-
-  return () => {
-    const parts = [
-      rawSystemPrompt ? replaceTemplateVariables(rawSystemPrompt) : '',
-      replaceTemplateVariables(rawAgentPrompt),
-      skillCatalog,
-    ].filter(Boolean);
-    return parts.join('\n\n');
-  };
 }
 
 function applyRuntimeAgentBundle(

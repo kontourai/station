@@ -1,4 +1,5 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -50,6 +51,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
   const agents = useAgents();
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
+  const { foldSidebar } = useChatWorkspacePreview();
   const { projects } = useProjects();
   const { productName: configuredProductName } = usePlatformProfile();
   const productName = configuredProductName ?? 'Station';
@@ -80,6 +82,12 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       <button
         type="button"
         className="app-toolbar__sidebar-toggle"
+        aria-disabled={!isMobile && foldSidebar ? true : undefined}
+        title={
+          !isMobile && foldSidebar
+            ? 'Make more room to expand the workspace map'
+            : undefined
+        }
         onClick={(event) =>
           window.dispatchEvent(
             new CustomEvent('toggle-sidebar', {
@@ -90,11 +98,13 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         aria-label={
           isMobile
             ? 'Toggle menu'
-            : projectSidebarCollapsed
+            : projectSidebarCollapsed || foldSidebar
               ? 'Expand workspace map'
               : 'Collapse workspace map'
         }
-        aria-expanded={isMobile ? undefined : !projectSidebarCollapsed}
+        aria-expanded={
+          isMobile ? undefined : !projectSidebarCollapsed && !foldSidebar
+        }
         aria-controls="mobile-navigation"
       >
         {isMobile ? <MenuGlyph /> : <SidebarGlyph />}

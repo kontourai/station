@@ -1,0 +1,7 @@
+{
+  "revision": "d605526b7b441c57fb3f38d7515a3bd25eebca82",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Kiro compaction/clear bullets match acp-adapter-events.ts (mints kiro-acp/context-compacted on status.type completed, drops engine notifications in marker namespaces) and extensionHandlers.ts (started line, completed removes it, clear line); payload shapes are the observed ones.","inputs":["docs/guides/acp.md","src-server/providers/adapters/acp-adapter-events.ts"]}
+  ]
+}

@@ -135,7 +135,7 @@
 .app-toolbar__region-layout {
   width: auto;
   padding: 6px 8px;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-family: inherit;
 }
 
@@ -262,7 +262,7 @@
 
 .app-toolbar__icon-btn {
   font-family: var(--font-sans);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   /* #1552 D1: one button size for the four controls this row now holds. 32px is
      the hit target inside the 46px row (`--app-toolbar-height`); the mobile
@@ -351,7 +351,7 @@
    Station that cannot be reached is danger ink. The chip's width follows its
    state, as the agreed render draws it. */
 .app-toolbar__conn-state {
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   font-weight: 500;
   color: var(--k-text-muted);
   white-space: nowrap;
@@ -387,7 +387,7 @@
   /* 10px, the size the 22px chip in the ⋯ menu has always used — not the 9px
      `--text-2xs` a first pass reached for, which is the badge-counter size and
      too small for two letters anyone is meant to read (#1552 review L5). */
-  font-size: var(--text-xs);
+  font-size: var(--st-meta);
 }
 
 /* The Live work row's state ("2 active"), trailing its label. */
@@ -407,7 +407,7 @@
   height: 22px;
   border: 1px solid var(--border-primary);
   border-radius: 50%;
-  font-size: var(--text-xs);
+  font-size: var(--st-meta);
   font-weight: 600;
 }
 
@@ -1654,7 +1654,7 @@
 .composer-actions-menu__trigger {
   min-width: 44px;
   min-height: 44px;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   line-height: 1;
 }
@@ -1895,6 +1895,12 @@
   .turn-footer__actions {
     opacity: 0;
     /* Reserve the action row so hover and keyboard focus never move messages. */
+    pointer-events: none;
+  }
+
+  .message-row[data-message-mobile="false"]:not(:hover):not(:focus-within)
+    .message-action-bar:not([data-coarse]) {
+    opacity: 0;
     pointer-events: none;
   }
 
@@ -2300,7 +2306,12 @@
 
   .chat-input textarea {
     min-height: 40px;
-    font-size: var(--text-xl); /* prevents iOS zoom on focus */
+    /* Prevents iOS zoom on focus, and keeps a larger chat size: the same size
+       index.css gives this textarea, so load order cannot change it. */
+    font-size: max(
+      var(--st-field-floor),
+      var(--composer-font-size, var(--st-prose))
+    );
   }
 
   /* The row's only gap declaration at this breakpoint — the `--space-1` copy
@@ -2533,6 +2544,35 @@
 }
 
 @container (max-width: 640px) {
+  :root:has(.windows-caption)
+    .app-toolbar
+    .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
+    flex: none;
+    justify-content: center;
+    margin-inline-end: 0;
+    padding-inline: var(--k-space-2);
+  }
+
+  :root:has(.windows-caption)
+    .app-toolbar
+    :is(
+      .app-toolbar__palette-entry-label,
+      .app-toolbar__palette-entry-chord,
+      .app-toolbar__conn-state
+    ) {
+    display: none;
+  }
+
+  :root:has(.windows-caption) .app-toolbar .app-toolbar__actions {
+    flex-shrink: 1;
+    min-width: 0;
+    gap: var(--k-space-2);
+  }
+
+  :root:has(.windows-caption) .app-toolbar .app-toolbar__conn {
+    min-width: 0;
+  }
+
   .chat-input__activity {
     justify-content: center;
     order: -1;
@@ -2696,4 +2736,12 @@ div.chat-input
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
+}
+.chat-scroll-to-bottom[data-labelled] {
+  display: inline-flex;
+  width: auto;
+  min-height: 28px;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+  border-radius: var(--st-radius-pill);
 }

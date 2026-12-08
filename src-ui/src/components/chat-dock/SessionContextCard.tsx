@@ -5,8 +5,13 @@ import {
   type ReactNode,
   useLayoutEffect,
 } from 'react';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
+import {
+  formatDateTime,
+  relativeTimeAgoFromIso,
+} from '../../utils/relativeTime';
 import type { WorkStatusTone } from '../../views/home/work-status';
-import { BranchGlyph, FolderGlyph } from '../icons/Glyph';
+import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
@@ -71,6 +76,13 @@ export interface SessionContextCardProps {
     label: string;
     onSelect: (trigger: HTMLElement) => void;
   }[];
+  details?: {
+    agentModel?: string;
+    approvals?: string;
+    startedAt?: string;
+    usage?: ReactNode;
+    runningWork?: ReactNode;
+  };
 }
 
 /** A folder Station made for this chat, named instead of shown as its hash path. */
@@ -206,6 +218,7 @@ export function SessionContextRows({
   copyActions,
   wrap = (action) => action(),
   inventoryTrigger,
+  details,
 }: SessionContextCardProps & {
   wrap?: (action: () => void) => void;
   /**
@@ -215,11 +228,35 @@ export function SessionContextRows({
   inventoryTrigger?: HTMLElement | null;
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
+  const startedAt = details?.startedAt;
+  const now = useCoarseNow(undefined, { enabled: Boolean(startedAt) });
+  const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
   return (
     <>
+      {details && (
+        <div className="session-context-card__summary">
+          {status && (
+            <span
+              className="session-context-card__status"
+              data-tone={status.tone}
+            >
+              {status.text}
+            </span>
+          )}
+          {relativeStart && (
+            <>
+              {status && <span aria-hidden="true">·</span>}
+              <time dateTime={startedAt} title={formatDateTime(startedAt)}>
+                {relativeStart}
+              </time>
+            </>
+          )}
+        </div>
+      )}
       <ul className="session-context-card__rows">
+        {details && <li className="session-context-card__section">Setup</li>}
         {workspace && (workspace.projectName || workspace.directory) ? (
           <Row
             label="Workspace"
@@ -268,28 +305,52 @@ export function SessionContextRows({
           <Row
             label="Branch"
             icon={<BranchGlyph className="session-context-card__glyph" />}
-            onSelect={run(onOpenChanges)}
-            actionHint="Open changed files"
+            onSelect={details ? undefined : run(onOpenChanges)}
+            actionHint={details ? undefined : 'Open changed files'}
           >
             <span className="session-context-card__primary">
               {gitStatus.branch}
             </span>
             <span className="session-context-card__secondary">
-              {changed === 0
-                ? 'Working tree is clean'
-                : `${changed} changed file${changed === 1 ? '' : 's'}`}
+              {!details &&
+                (changed === 0
+                  ? 'Working tree is clean'
+                  : `${changed} changed file${changed === 1 ? '' : 's'}`)}
               {gitStatus.ahead > 0 ? ` · ${gitStatus.ahead} ahead` : ''}
               {gitStatus.behind > 0 ? ` · ${gitStatus.behind} behind` : ''}
             </span>
           </Row>
         ) : null}
-        {status || onOpenBackgroundTasks ? (
+        {details?.agentModel && (
+          <Row label="Agent and model">
+            <span className="session-context-card__primary">
+              {details.agentModel}
+            </span>
+          </Row>
+        )}
+        {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
+        {details && <li className="session-context-card__section">Work</li>}
+        {details && changed > 0 && (
+          <Row
+            label="Changes"
+            icon={<DiffGlyph className="session-context-card__glyph" />}
+            onSelect={run(onOpenChanges)}
+            actionHint="Open changed files"
+          >
+            {changed} changed {changed === 1 ? 'file' : 'files'}
+          </Row>
+        )}
+        {(
+          details
+            ? backgroundTasksRunning > 0 || pendingMessages > 0
+            : status || onOpenBackgroundTasks
+        ) ? (
           <Row
             label="Activity"
             onSelect={run(onOpenBackgroundTasks)}
             actionHint="Open background tasks"
           >
-            {status ? (
+            {status && !details ? (
               <span
                 className="session-context-card__status"
                 data-tone={status.tone}
@@ -297,11 +358,13 @@ export function SessionContextRows({
                 {status.text}
               </span>
             ) : null}
-            <span className="session-context-card__secondary">
-              {backgroundTasksRunning > 0
-                ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                : 'No background tasks running'}
-            </span>
+            {(!details || backgroundTasksRunning > 0) && (
+              <span className="session-context-card__secondary">
+                {backgroundTasksRunning > 0
+                  ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
+                  : 'No background tasks running'}
+              </span>
+            )}
             {pendingMessages > 0 ? (
               <span className="session-context-card__secondary">
                 {pendingMessages} pending message
@@ -310,6 +373,7 @@ export function SessionContextRows({
             ) : null}
           </Row>
         ) : null}
+        {details?.runningWork && <li>{details.runningWork}</li>}
         {origin ? (
           <Row label="From">
             <span className="session-context-card__primary">{origin}</span>
@@ -321,6 +385,12 @@ export function SessionContextRows({
             onOpenChatDetails={run(onOpenChatDetails)}
           />
         ) : null}
+        {details?.usage && (
+          <>
+            <li className="session-context-card__section">Usage</li>
+            <Row label="Context">{details.usage}</Row>
+          </>
+        )}
       </ul>
       {conversationId ? (
         <SessionScheduledSection conversationId={conversationId} wrap={wrap} />

@@ -1,0 +1,7 @@
+{
+  "revision": "e62e9f3f145da19b4bf7a5485cef6005a24d361f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Classified supported-engines-doc-check.mjs in EXECUTED_BY_OWN_TEST. The named test spawns that script through spawnSyncBounded: it accepts this repository and rejects a page that drops a catalogue engine. The exact-set equality is unchanged. Focused runs passed, 5/5 for the coverage partition and 10/10 for the engines check. docs/guides/testing.md does not name this list, and none of its sentences changed.","inputs":["scripts/__tests__/guardrail-execution-coverage.test.ts"]}
+  ]
+}

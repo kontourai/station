@@ -53,7 +53,7 @@
   gap: var(--k-space-4);
 }
 .task-code-review .control {
-  font-size: max(var(--k-text-md), 1rem);
+  font-size: max(var(--st-prose), var(--st-field-floor));
 }
 .task-code-review .disclosure-toggle {
   min-height: calc(var(--k-space-6) + var(--k-space-3));

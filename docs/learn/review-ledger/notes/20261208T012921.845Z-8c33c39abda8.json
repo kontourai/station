@@ -1,0 +1,7 @@
+{
+  "revision": "437bd47bce1595238749242cea6a74cece54e0de",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"#5960 adds tests for the refusal text and the excludeUncommittedSource path (base commit checkout, uncommitted files neither copied nor disturbed). isolated-agent-runs.md cites these real-git tests for source pinning; that claim still holds.","inputs":["src-server/services/projects/__tests__/worktree-provisioning-service.test.ts"]}
+  ]
+}
