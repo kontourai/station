@@ -471,6 +471,21 @@ describe('Connection Routes', () => {
       };
       try {
         await loadOrCreateAgentRegistry(loader);
+        if (path === '/api/connections/codex') {
+          await loader.updateAppConfig({
+            agentConnections: {
+              codex: { enabled: false, config: { binaryPath: program } },
+            },
+          });
+          const denied = await send(
+            {},
+            'device',
+            403,
+            'clear a program on an engine before it is added',
+          );
+          expect(denied.code).toBe('command-not-granted');
+          expect(readDisk().binaryPath).toBe(program);
+        }
         await loader.updateAppConfig({
           agentConnections: {
             codex: { enabled: false, config: { env: originalEnv } },

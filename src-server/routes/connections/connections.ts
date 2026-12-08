@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/connection';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -422,17 +423,31 @@ export function createConnectionRoutes(
           async (beginMutation) => {
             // This read shares the configuration queue with the settings update.
             // Inspecting prerequisites here could start an engine being turned off.
-            const existing = await connectionService.getConnection(id, {
+            const inspection = {
               includePrerequisites: false,
               includeModelCatalog: false,
               includeCommands: false,
-            });
+            };
+            const existing = await connectionService.getConnection(
+              id,
+              inspection,
+            );
             if (body.kind !== 'model') {
+              const launchSettings =
+                existing?.kind === 'agent'
+                  ? existing
+                  : hasConfigurableEngineProgram(id)
+                    ? (
+                        await connectionService.listRuntimeConnectionCatalog(
+                          inspection,
+                        )
+                      ).find((candidate) => candidate.id === id)
+                    : undefined;
               const refused = engineLaunchWriteRefusal(
                 c,
-                existing?.kind === 'agent' ? existing.type : id,
+                launchSettings?.type ?? id,
                 body.config,
-                existing?.kind === 'agent' ? existing.config : undefined,
+                launchSettings?.config,
               );
               if (refused) return { refused };
             }
