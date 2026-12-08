@@ -1656,6 +1656,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4771: a real StationRuntime's Session-exit handler removing a real
   // worktree and recording it, spawning real git.
   'src-server/runtime/bootstrap/__tests__/station-runtime-worktree-exit-settlement.test.ts',
+  // #5957: a real StationRuntime behind the real chat route, provisioning
+  // and keeping real worktrees across a Stop and a restart, spawning real git.
+  'src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts',
   // #4771: the settlement route through the production runtime route
   // composition, discarding a real worktree with real git.
   'src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts',
