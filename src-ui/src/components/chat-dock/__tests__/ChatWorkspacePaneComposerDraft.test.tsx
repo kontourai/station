@@ -3608,7 +3608,9 @@ describe('side chats', () => {
     await turnPreviewOff();
     await turnPreviewOn();
     await waitFor(() =>
-      expect(asked.mock.calls.filter(([read]) => read === SIDE)).toHaveLength(2),
+      expect(asked.mock.calls.filter(([read]) => read === SIDE)).toHaveLength(
+        2,
+      ),
     );
     // Asked again, not answered: neither the old answer's row nor a missing way
     // back is shown.

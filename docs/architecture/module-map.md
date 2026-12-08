@@ -2333,8 +2333,9 @@ person's own request, into the source's own Project): the saved context and the
 fork provenance carry the marker, and nothing is appended to the source's
 stream. A request naming another Project is refused 409
 (`sideChatOtherProject`) after the source has been read and authorized.
-The marker is a `relation` column of the saved context row (migration 031),
-written in the reservation's own statement. `readConversationForkProvenanceBatch`
+The marker is a `relation` column of the saved context row (migration 031, which
+adds `relation` and `branch_point_turn_id`), written in the reservation's own
+statement. `readConversationForkProvenanceBatch`
 reads a side chat from that row (indexed by source), so the source's `forkedTo`
 list does not depend on any event of the source, and survives its archive. A
 source lists at most 50 side chats, counted from the column inside the
@@ -2343,14 +2344,17 @@ builds, before the column, read as ordinary forks and are not migrated (nothing
 has shipped). The conversation list rows and the
 conversation point read return the marker beside fork provenance only while the
 preview is on (`gateSideChatMarker`); `read_conversation` and every other read
-are an ordinary fork's, and with the preview off a side chat reads as an
-ordinary fork. The saved title is an ordinary fork's (`Fork of …`). A source's
+never carry it. With the preview off the gate asks the store not to look at side
+chats (`includeSideChats: false`), so the read runs `main`'s statements and a
+side chat has no fork facts in it. The saved title is an ordinary fork's
+(`Fork of …`). A source's
 ordinary facts are listed in stream order whether or not it has side chats; the
 side chats follow, in creation order, and a deleted unsent side chat leaves no
-fact. A damaged snapshot cannot change what is listed, counted or marked, and
-never breaks a read of another conversation: it leaves a side chat's listing
-without the two optional facts that live only in its snapshot (the resolved
-branch point and the answering Session). Reading the damaged fork itself is
+fact. A side chat's list fact is made of its row's own columns (`relation`, and
+`branch_point_turn_id`, written in the same reservation): no inventory read
+loads a fork's snapshot, and a damaged snapshot cannot change what is listed,
+counted or marked or break a read of another conversation. The fact does not
+carry the answering Session. Reading the damaged fork itself is
 `main`'s behaviour for any fork, marker or not: the point read answers as it
 always did for a fork whose saved context is unavailable.
 Opening it returns `fork-ready` without inventing a provider Session. First send

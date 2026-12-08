@@ -145,7 +145,8 @@ recorded on the side chat alone, so the source conversation gains no event and
 keeps its history time and archive state; a source that was archived stays
 archived, and still lists its side chats. The side chat is saved under an
 ordinary fork's title, and it never wrote a fact to its source, so deleting an
-unsent one leaves none there. `read_conversation` does not return the marker.
+unsent one leaves none there. `read_conversation` does not return the marker, and
+with the preview off no read lists a side chat among a conversation's forks.
 
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;

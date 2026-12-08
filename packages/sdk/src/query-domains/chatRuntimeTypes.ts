@@ -57,7 +57,8 @@ export interface ConversationLookup {
   environmentId?: string;
   /**
    * Where this conversation was forked from and to. The side chat marker
-   * (`relation`) is present only while the host's Side chats preview is on.
+   * (`relation`) is present only while the host's Side chats preview is on;
+   * with it off a side chat has no fork facts here.
    */
   forkProvenance?: {
     forkedFrom?: ConversationForkProvenance;

@@ -790,8 +790,11 @@ A side chat is a fork of the chat at its last finished reply, made the way
 **Fork from here** makes one, so it knows what that chat said up to then. It is
 saved as an ordinary fork is, with an ordinary fork's title (**Fork of …**). It
 does not see a reply still being written, and it needs one finished reply to
-start from: until then the menu row is disabled and says **No finished reply
-yet**. Your first message there re-reads the chat's text, which costs about as
+start from. When the chat's messages are on screen and none is finished, the
+menu row is disabled and says **No finished reply yet**. For a chat whose
+messages the dock has not loaded (an older one reopened) the row may be offered,
+and Station decides: it forks at the latest finished reply, and says so when
+there is none. Your first message there re-reads the chat's text, which costs about as
 much as that chat's history; a very long chat is read in part, so a side chat
 can miss its oldest messages. Opening the side chat appends nothing to the chat
 you asked from, and does not touch its messages, title, times or archive state.
@@ -821,8 +824,8 @@ side chat with the rest, as it would with the preview off. Once something has
 been sent in a side chat it has run, and no chat that has run can be deleted, so
 its entry has no **×**, as the row of a fork that has run has none. What someone
 who reads a side chat can see of its chat is what a reader of any fork can see of
-its source. Turning the preview off lists a side chat as an ordinary fork; none
-is deleted.
+its source. Turning the preview off lists a side chat as an ordinary chat, with
+nothing saying which chat it came from; none is deleted.
 
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind

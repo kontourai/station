@@ -2594,6 +2594,10 @@ export interface ConversationForkProvenance {
    * chat, the conversation list rows and the conversation point read carry it,
    * and only while the Side chats preview is on. `read_conversation` and every
    * other read of fork provenance are an ordinary fork's and never carry it.
+   * With the preview off those two reads do not look at side chats at all, so a
+   * side chat has no fork facts in them. A side chat's fact carries
+   * `branchPointTurnId` but not `sourceSessionId`: both are optional here, and
+   * no list reader uses the second.
    */
   relation?: ConversationForkRelation;
 }

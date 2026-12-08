@@ -3127,13 +3127,17 @@ caller; a conversation with 50 side chats refuses the next 409
 `conversation_fork_side_chat_limit`. Fork provenance carries the marker on the
 conversation list rows and in the conversation point read, and only while the
 preview is on; `read_conversation` and every other read return an ordinary
-fork's provenance and never the marker. Off, a side chat reads exactly as an
-ordinary fork does, and its parent, title and replay receipt are exposed as any
-fork's are. A side chat is saved under an ordinary fork's title (`Fork of …`).
-The point read of a side chat is the read a client asks what a conversation is:
-with the preview on it carries the marker and the parent's id.
-A damaged saved context breaks no read of another conversation; reading the
-damaged fork itself answers as it does for any damaged fork.
+fork's provenance and never the marker. With the preview off those two reads do
+not look at side chats at all: a side chat has no fork facts in them and its
+source lists none, as on a Station without the feature, so it reads as a chat
+with nothing saying where it came from. A side chat is saved under an ordinary
+fork's title (`Fork of …`). The point read of a side chat is the read a client
+asks what a conversation is: with the preview on it carries the marker and the
+parent's id. A side chat's fact carries `branchPointTurnId`, saved as a column of
+its row, and no `sourceSessionId`; an inventory read never loads a fork's saved
+snapshot. A damaged saved context breaks no read of another conversation and
+does not change whether a side chat is listed, counted or marked; reading the
+damaged fork itself answers 409 as it does for any damaged fork, marker or not.
 It never wrote a fact to its source, so deleting an unsent one leaves none there,
 while an ordinary fork's fact stays as it always did, in the same order. One `idempotencyKey` names either an ordinary fork or
 a side chat, never both

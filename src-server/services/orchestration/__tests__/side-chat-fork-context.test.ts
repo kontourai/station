@@ -509,9 +509,9 @@ describe('a side chat leaves its parent untouched', () => {
       expect(statements.some((sql) => sql.includes('snapshot_json'))).toBe(
         false,
       );
-      expect(on.get(PARENT)?.forkedTo.map((f) => f.targetConversationId)).toEqual(
-        ['ordinary-a', 'side-a'],
-      );
+      expect(
+        on.get(PARENT)?.forkedTo.map((f) => f.targetConversationId),
+      ).toEqual(['ordinary-a', 'side-a']);
 
       statements.length = 0;
       const off = store.readConversationForkProvenanceBatch(
@@ -526,9 +526,9 @@ describe('a side chat leaves its parent untouched', () => {
         ),
       ).toEqual([]);
       // Exactly main's answer: the ordinary fork, and no fact for the side chat.
-      expect(off.get(PARENT)?.forkedTo.map((f) => f.targetConversationId)).toEqual(
-        ['ordinary-a'],
-      );
+      expect(
+        off.get(PARENT)?.forkedTo.map((f) => f.targetConversationId),
+      ).toEqual(['ordinary-a']);
       expect(off.get('side-a')).toEqual({ forkedTo: [] });
     } finally {
       recording.mockRestore();
