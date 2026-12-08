@@ -47,7 +47,9 @@ baseline was captured: with the preview off these surfaces render as on
 The proposal card of a rule in steps, with the **Automation steps** preview
 [on](proposal-card-preview-on-1440-light.png) and
 [off](proposal-card-preview-off-1440-light.png) (1440 light only). With it
-off the card says nothing of steps or of a wait. The proposal is real data
+off the card reads as the card of the same rule without steps: nothing of
+steps or of a wait, and the authority line of a rule without steps (retaken
+after that line was gated too). The proposal is real data
 read by the server, with one exception: no agent with tools ran on this
 instance, so it was stored while the instance was stopped, by Station's own
 planner and proposal store, as the proposal route does after its checks.
