@@ -4,6 +4,7 @@ import {
   parseSetupBundleImportRequest,
   SETUP_BUNDLE_MAX_BYTES,
 } from '@kontourai/station-contracts/setup-bundle';
+import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
@@ -81,8 +82,10 @@ export function createSetupBundleRoutes(options: {
     } catch (error) {
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404);
-      if (error instanceof InvalidSetupBundleError)
-        return c.json({ success: false, error: error.message }, 400);
+      if (error instanceof InvalidSetupBundleError) {
+        const message = sanitizeFreeText(error.message);
+        return c.json({ success: false, error: message }, 400);
+      }
       try {
         await assertCurrent();
       } catch {
