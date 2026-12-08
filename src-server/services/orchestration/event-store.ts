@@ -68,7 +68,9 @@ import { appearanceProposalReferenceOfEvent } from '@kontourai/station-contracts
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { parseLearningContextContributions } from '@kontourai/station-contracts/learning-review';
 import {
+  CONVERSATION_FORK_REFUSAL_CODES,
   CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
+  type ConversationForkProvenance,
   type ConversationHandoffProjection,
   type InterruptTurnResult,
   type OrchestrationCommandReceipt,
@@ -206,6 +208,7 @@ import {
   WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION,
 } from '../../domain/migrations/029-worktree-output-settlements.js';
 import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-usage-projection-cache.js';
+import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -550,6 +553,8 @@ class EventAppendTransactionLostError extends Error {
   }
 }
 const SQLITE_BUSY_TIMEOUT_MS = 5_000;
+/** The most side chats one conversation may have (#5865). */
+const SIDE_CHATS_PER_CONVERSATION_MAX = 50;
 
 // The polling projection and writer cleanup must classify exactly the same rows.
 const SESSION_TURN_TERMINAL_RETIREMENT_PREDICATE = `state NOT IN ('lifecycle', 'settled') AND purpose != 'task-dispatch'
@@ -1940,15 +1945,7 @@ export interface PersistedRuntimeEventWindow {
   watermark: number;
 }
 
-export interface ConversationForkProvenance {
-  sourceConversationId: string;
-  targetConversationId: string;
-  targetAgent: string;
-  forkedAt: string;
-  branchPointTurnId?: string;
-  sourceSessionId?: string;
-  continuation?: 'native' | 'replay-seed';
-}
+export type { ConversationForkProvenance };
 
 interface ForkContextReferenceRow {
   target_conversation_id: string;
@@ -3309,6 +3306,7 @@ export class EventStore {
       this.db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
       this.db.exec(CONVERSATION_START_CONTEXT_MIGRATION);
       this.db.exec(CONVERSATION_FORK_CONTEXT_MIGRATION);
+      ensureConversationForkContextRelationColumn(this.db);
       this.db.exec(CONVERSATION_NATIVE_FORK_EFFECT_MIGRATION);
       this.db.exec(CONVERSATION_HANDOFF_MIGRATION);
       this.db.exec(NATIVE_SESSION_OWNERSHIP_MIGRATION);
@@ -6505,7 +6503,17 @@ export class EventStore {
       .get(targetId, contextDigest, forkEventId) as
       | { mode: 'native-intent' | 'replay' | 'unavailable' }
       | undefined;
-    return row?.mode ?? 'absent';
+    if (row) return row.mode;
+    // A side chat has no fork event on any stream: its ready saved context is
+    // the replay record.
+    const sideChat = this.db
+      .prepare(
+        `SELECT 1 AS present FROM orchestration_conversation_fork_context
+         WHERE target_conversation_id = ? AND state = 'ready' AND context_digest = ?
+           AND relation = 'side-chat'`,
+      )
+      .get(targetId, contextDigest);
+    return sideChat ? 'replay' : 'absent';
   }
 
   readNativeForkEffect(targetId: string): NativeForkEffectRecord | undefined {
@@ -7422,12 +7430,28 @@ export class EventStore {
         throw new ConversationForkContextError(
           'The fork identity already has a possible provider start.',
         );
+      // A conversation has at most this many side chats. Counted inside the
+      // reservation, so two requests cannot both take the last place.
+      if (snapshot.relation === 'side-chat') {
+        const held = this.db
+          .prepare(
+            `SELECT COUNT(*) AS held FROM orchestration_conversation_fork_context
+             WHERE source_conversation_id = ? AND state IN ('prepared', 'ready')
+               AND relation = 'side-chat'`,
+          )
+          .get(snapshot.sourceConversationId) as { held: number };
+        if (held.held >= SIDE_CHATS_PER_CONVERSATION_MAX)
+          throw new ConversationForkContextError(
+            'This chat already has the most side chats it can have.',
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatLimit,
+          );
+      }
       this.db
         .prepare(`INSERT INTO orchestration_conversation_fork_context (
         target_conversation_id, fork_event_id, source_conversation_id, source_agent, target_agent,
         owner_user_id, tenant_key, project_slug, requested_project_slug, requested_branch_point_turn_id,
-        idempotency_key, context_digest, state, snapshot_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?)`)
+        idempotency_key, context_digest, state, snapshot_json, created_at, relation, branch_point_turn_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepared', ?, ?, ?, ?)`)
         .run(
           snapshot.targetConversationId,
           snapshot.forkEventId,
@@ -7443,6 +7467,8 @@ export class EventStore {
           snapshot.digest,
           JSON.stringify(snapshot),
           snapshot.createdAt,
+          snapshot.relation ?? null,
+          snapshot.relation ? (snapshot.branchPointTurnId ?? null) : null,
         );
       const reference = this.conversationForkContextReference(
         snapshot.targetConversationId,
@@ -7486,7 +7512,8 @@ export class EventStore {
         event.sourceConversationId !== snapshot.sourceConversationId ||
         event.targetAgent !== snapshot.targetAgent ||
         event.branchPointTurnId !== snapshot.branchPointTurnId ||
-        event.sourceSessionId !== snapshot.sourceSessionId
+        event.sourceSessionId !== snapshot.sourceSessionId ||
+        event.relation !== snapshot.relation
       )
         throw new ConversationForkContextError(
           'The fork publication does not match its reserved context.',
@@ -7498,6 +7525,18 @@ export class EventStore {
         throw new ConversationForkContextError(
           'Native fork intent forbids ordinary replay publication.',
         );
+      // A side chat records itself on its own saved context and appends
+      // nothing to its source's stream: the source's events, history time and
+      // archive state stay exactly as they were (#5865).
+      if (snapshot.relation === 'side-chat') {
+        if (reference.state !== 'ready')
+          this.db
+            .prepare(`UPDATE orchestration_conversation_fork_context SET state = 'ready'
+        WHERE target_conversation_id = ? AND state = 'prepared' AND context_digest = ?`)
+            .run(snapshot.targetConversationId, digest);
+        this.db.exec('RELEASE SAVEPOINT publish_fork_context');
+        return reference.state !== 'ready';
+      }
       if (reference.state === 'ready') {
         const persisted = this.listEvents(event.sourceConversationId).find(
           (row) => row.id === event.eventId,
@@ -7562,17 +7601,30 @@ export class EventStore {
     }
   }
 
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
-    return this.readConversationForkProvenanceBatch([conversationId]).get(
-      conversationId,
-    )!;
+    return this.readConversationForkProvenanceBatch(
+      [conversationId],
+      options,
+    ).get(conversationId)!;
   }
 
-  /** Fold fork facts for an inventory page in one indexed-method query. */
-  readConversationForkProvenanceBatch(conversationIds: readonly string[]): Map<
+  /**
+   * Fold fork facts for an inventory page in one indexed-method query. Side
+   * chats (saved rows with a `relation`, no event on their source) are read in
+   * a second statement only when `includeSideChats` is not false: a caller
+   * that does not show them leaves them out, and the read is then `main`'s.
+   * The statement selects row columns only; no fork snapshot is loaded.
+   */
+  readConversationForkProvenanceBatch(
+    conversationIds: readonly string[],
+    options: { includeSideChats?: boolean } = {},
+  ): Map<
     string,
     {
       forkedFrom?: ConversationForkProvenance;
@@ -7623,6 +7675,9 @@ export class EventStore {
                   ? { sourceSessionId: event.sourceSessionId }
                   : {}),
                 ...(continuation ? { continuation } : {}),
+                ...(event.relation === 'side-chat'
+                  ? { relation: 'side-chat' as const }
+                  : {}),
               },
             ]
           : [];
@@ -7630,6 +7685,51 @@ export class EventStore {
         return [];
       }
     });
+    // Side chats are recorded on their own saved context, never on the
+    // source's stream, so they are read from there, by either end.
+    const sideChats =
+      options.includeSideChats === false
+        ? []
+        : (this.db
+            .prepare(
+              `SELECT source_conversation_id, target_conversation_id, target_agent, created_at,
+                branch_point_turn_id
+         FROM orchestration_conversation_fork_context
+         WHERE state = 'ready'
+           AND (source_conversation_id IN (${placeholders})
+             OR target_conversation_id IN (${placeholders}))
+           AND relation = 'side-chat'
+         ORDER BY created_at ASC, target_conversation_id ASC`,
+            )
+            .all(...ids, ...ids) as Array<{
+            source_conversation_id: string;
+            target_conversation_id: string;
+            target_agent: string;
+            created_at: string;
+            branch_point_turn_id: string | null;
+          }>);
+    const listedPerSource = new Map<string, number>();
+    for (const row of sideChats) {
+      // A conversation lists at most the side chats it may have.
+      const listed = listedPerSource.get(row.source_conversation_id) ?? 0;
+      if (listed >= SIDE_CHATS_PER_CONVERSATION_MAX) continue;
+      listedPerSource.set(row.source_conversation_id, listed + 1);
+      // The turn it branched from is a column of the row: no snapshot is read.
+      // The source Session id is not carried (no list reader uses it).
+      facts.push({
+        sourceConversationId: row.source_conversation_id,
+        targetConversationId: row.target_conversation_id,
+        targetAgent: row.target_agent,
+        forkedAt: row.created_at,
+        ...(row.branch_point_turn_id
+          ? { branchPointTurnId: row.branch_point_turn_id }
+          : {}),
+        continuation: 'replay-seed' as const,
+        relation: 'side-chat' as const,
+      });
+    }
+    // Ordinary forks' facts are listed as they always were, in stream order.
+    // Side chats follow them, in creation order: none of them is moved.
     for (const fact of facts) {
       const target = provenance.get(fact.targetConversationId);
       if (target && !target.forkedFrom) target.forkedFrom = fact;
@@ -15121,6 +15221,11 @@ export class EventStore {
                WHERE fork.method = 'conversation.forked'
                  AND json_extract(fork.payload, '$.targetConversationId')
                    = asked.conversation_id
+             ) OR EXISTS (
+               SELECT 1 FROM orchestration_conversation_fork_context ctx
+               WHERE ctx.target_conversation_id = asked.conversation_id
+                 AND ctx.state = 'ready'
+                 AND ctx.relation = 'side-chat'
              ) AS has_copied_history
            FROM asked`,
         )

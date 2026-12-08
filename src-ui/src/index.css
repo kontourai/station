@@ -5727,6 +5727,32 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   list-style: none;
 }
 
+/* A side chat's entry: its link and its Delete stay on one row, the link
+   taking the width and wrapping inside it. Each entry takes a line of its own,
+   so no two entries' Delete targets can share or overlap a line. */
+.session-item__side-chat {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.session-item__side-chat .session-item__provenance-link {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* A finger needs the full target, and each target its own space: the entry
+   grows to hold it, with no negative margin to let a neighbour's overlap it.
+   The touch floor is the shared token, set to 44px by the mobile block. */
+.session-item__side-chat .session-item__action-btn {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, 0px);
+}
+
 .session-item__date {
   position: absolute;
   bottom: 12px;

@@ -99,6 +99,8 @@ interface ChatDockContentAreaProps {
     typeof ChatDockBody
   >['agentHandoffTriggerRef'];
   isHistoryOpen: boolean;
+  /** The Side chats preview is on; History lists side chats under their chat. */
+  sideChatsEnabled?: boolean;
   onCloseHistory: () => void;
   onToggleStatsPanel: (show: boolean) => void;
   onTitleUpdate: (sessionId: string, title: string) => void;
@@ -167,6 +169,7 @@ function ChatDockContentAreaImpl({
   modelAgentChoices,
   agentHandoffTriggerRef,
   isHistoryOpen,
+  sideChatsEnabled = false,
   onCloseHistory,
   onToggleStatsPanel,
   onTitleUpdate,
@@ -249,6 +252,7 @@ function ChatDockContentAreaImpl({
               agents,
               projects,
               projectScope,
+              sideChats: sideChatsEnabled,
               onTitleUpdate,
               onDelete: onDeleteSession,
               onSelect: onFocusSession,
