@@ -14,7 +14,7 @@ export function ChatWorkspaceScope({
   const followsProject =
     value === INBOX_SCOPE_CURRENT_PROJECT && !followPageHidden;
   return (
-    <fieldset className="chat-workspace-scope" aria-label="Chat scope">
+    <fieldset className="chat-workspace-scope-actions" aria-label="Chat scope">
       <button
         type="button"
         aria-pressed={

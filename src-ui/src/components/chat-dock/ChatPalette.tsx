@@ -232,7 +232,7 @@ export function ChatPalette({
                 })}
               </fieldset>
             ))}
-            <fieldset className="chat-palette__fieldset">
+            <fieldset className="chat-palette-actions">
               <legend className="chat-palette__group">Actions</legend>
               {actions.map(({ id, label, glyph: Glyph, run }, i) => {
                 const actionIndex = rows.length + i;

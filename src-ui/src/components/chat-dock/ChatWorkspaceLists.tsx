@@ -205,10 +205,10 @@ export function ChatWorkspaceLists({
         [...slots].map(([key, slot]) => {
           if (slot.kind === 'tools') {
             return createPortal(
-              <div className="chat-sidebar-tools">
+              <div className="chat-sidebar-toolbar">
                 <Button
                   variant="ghost"
-                  className="chat-sidebar-tools__search"
+                  className="chat-sidebar-toolbar__search"
                   aria-haspopup="dialog"
                   aria-expanded={paletteOpen}
                   aria-controls={paletteOpen ? paletteId : undefined}
@@ -217,7 +217,7 @@ export function ChatWorkspaceLists({
                   <SearchGlyph />
                   Search chats
                 </Button>
-                <div className="chat-sidebar-tools__filters">
+                <div className="chat-sidebar-toolbar__filters">
                   <ChatWorkspaceScope {...controller.scope} />
                   <select
                     className="choice-trigger"
