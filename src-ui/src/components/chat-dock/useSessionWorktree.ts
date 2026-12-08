@@ -2,6 +2,7 @@ import {
   discardSessionWorktree,
   getSessionWorktreeSettlement,
 } from '@kontourai/station-sdk/worktree-settlement';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -57,7 +58,7 @@ export function useSessionWorktree(
       expectedHead?: string;
       acceptUncommittedLoss?: boolean;
     }) => {
-      requestKey.current ??= `discard-${crypto.randomUUID()}`;
+      requestKey.current ??= `discard-${randomCorrelationId()}`;
       return discardSessionWorktree(
         scope!.apiBase,
         conversationId,
