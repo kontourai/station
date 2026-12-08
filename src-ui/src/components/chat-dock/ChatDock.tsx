@@ -6299,7 +6299,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               details: {
                                 ...sessionContextCardProps,
                                 gitStatus: visibleSessionGit,
-                                status: previewStatus,
+                                status: previewStatus
+                                  ? {
+                                      tone: previewStatus.tone,
+                                      text: previewStatus.word,
+                                    }
+                                  : null,
                                 onOpenBackgroundTasks: undefined,
                                 copyActions: copyActions.filter(
                                   ({ key }) => key !== 'copy-session-id',

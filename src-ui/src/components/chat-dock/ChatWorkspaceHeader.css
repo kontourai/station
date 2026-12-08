@@ -21,6 +21,10 @@
   --chat-header-hit: 44px;
 }
 
+.chat-workspace-pane--fullscreen .chat-workspace-header {
+  flex: none;
+}
+
 .chat-workspace-header[data-mobile] {
   flex: none;
   min-block-size: 56px;

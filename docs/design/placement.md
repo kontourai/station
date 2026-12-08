@@ -117,6 +117,13 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
+The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+conversation pane the full height below the app toolbar. Opening a conversation
+on this route selects `/chats/<id>` and creates a browser history entry. The chat
+header's **Details** and **Changes** controls activate the inspector. The panel
+also offers **Files** and **Terminal** for the chat's Project. On narrow screens
+the same panel opens on demand.
+
 **Layer 1: shell regions.** The shell owns four fixed slots: `main`, `left`,
 `right`, `bottom` (`REGION_IDS`, `src-ui/src/regions/region-model.ts`). Each
 holds registered **surfaces** — `RegionState.panes`, in tab order, with

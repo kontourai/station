@@ -394,7 +394,13 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-New chat, the active composer and the handoff dialog use the shared model picker.
+With the Chat workspace preview enabled, the reply composer's model chip opens a
+searchable picker anchored to the chip on desktop and in a sheet on phones. It
+uses the current engine's catalog for changes within this chat and shows
+thinking effort on the selected model. The other engines appear under one
+**New chat** action. A compatible Agent uses the existing handoff flow.
+
+New chat, the default reply composer and the handoff dialog use the shared model picker.
 Their catalogs prefer the executing engine's models; another engine's profile
 aliases are not offered. Handoff runtime settings are retained with the exact
 request when a lost response requires a safe retry.
