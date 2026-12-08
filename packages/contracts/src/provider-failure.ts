@@ -323,6 +323,7 @@ export const PROVIDER_FAILURE_KINDS = {
   // The engine's own scope neared its memory limit, or left that state.
   [WORKLOAD_MEMORY_PRESSURE_CODE]: 'warning',
   [WORKLOAD_MEMORY_PRESSURE_CLEARED_CODE]: 'warning',
+  engine_proxy_unavailable: 'provider_error',
   [ENGINE_SIGN_IN_REQUIRED_CODE]: 'auth',
   [ENGINE_CREDENTIAL_PROFILE_UNSUPPORTED_CODE]: 'input_unsupported',
   [MUSE_TURN_IDLE_TIMEOUT_CODE]: 'timeout',
@@ -370,6 +371,10 @@ export const PROVIDER_FAILURE_KINDS = {
   // #4520: an engine the managed policy does not allow, or a launch that
   // cannot honor a locked pin.
   [MANAGED_POLICY_ENGINE_REFUSED_CODE]: 'permission_denied',
+  // #5869: a turn of an automation that runs in steps, refused before it
+  // reaches an engine that may not run one. Asking again does not change the
+  // engine, so it is not retryable.
+  step_engine_unsupported: 'input_unsupported',
 } as const satisfies Readonly<
   Record<string, ProviderFailureKind> &
     Record<DelegationFileRefusalCode, ProviderFailureKind>

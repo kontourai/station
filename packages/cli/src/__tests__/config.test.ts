@@ -345,7 +345,7 @@ describe('configSet', () => {
               scope: 'approval:full-access',
               uiSteps: [
                 "Open the Station desktop app on the Station's host.",
-                'Select the Station name (top right), then Paired devices.',
+                'Open Station › Devices with access.',
                 'Select the device by its name, then Change access.',
                 'Turn on Skip approval prompts, then Apply.',
               ],
@@ -377,7 +377,7 @@ Ask the operator to allow full access for device "[Grant here](https://evil.exam
     station environment access scope ffb80147 --add approval:full-access
   Or, in the Station desktop app:
     1. Open the Station desktop app on the Station's host.
-    2. Select the Station name (top right), then Paired devices.
+    2. Open Station › Devices with access.
     3. Select the device by its name, then Change access.
     4. Turn on Skip approval prompts, then Apply.
 
@@ -643,6 +643,276 @@ Nothing was sent at another approval mode.`);
     );
     expect(consoleLog).toHaveBeenCalledWith(
       expect.stringContaining('next Station boot'),
+    );
+  });
+});
+
+const ROUTE =
+  '{"claude":{"enabled":true,"config":{"proxyConnectionId":"proxy-1"}}}';
+
+describe('an engine proxy route and `station config set` (Sol 2)', () => {
+  test('live: the agentConnections composite goes to the route as an object, not as a string', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ success: true, data: { agentConnections: {} } }),
+    );
+    const { configSet } = await import('../commands/config.js');
+
+    await configSet('agentConnections', ROUTE, NONE);
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    const body = JSON.parse(String(init?.body));
+    expect(body).toEqual({ agentConnections: JSON.parse(ROUTE) });
+    expect(typeof body.agentConnections).toBe('object');
+  });
+
+  test('live: a proxy refusal carries its own code, and a schema refusal does not', async () => {
+    const { configSet } = await import('../commands/config.js');
+    // What the route answers for a proxy that does not answer the format.
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          success: false,
+          error:
+            "This proxy does not answer Anthropic's format, which Claude Code needs. Station does not translate between formats.",
+          code: 'engine_proxy_format_unanswered',
+          persisted: false,
+        },
+        400,
+      ),
+    );
+    // What the route answers for a value of the wrong shape.
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        { success: false, error: 'agentConnections: must be object' },
+        400,
+      ),
+    );
+
+    const proxyRefusal = await configSet('agentConnections', ROUTE, NONE).then(
+      () => undefined,
+      (error: Error & { code?: string }) => error,
+    );
+    const schemaRefusal = await configSet('agentConnections', ROUTE, NONE).then(
+      () => undefined,
+      (error: Error & { code?: string }) => error,
+    );
+
+    expect(proxyRefusal?.message).toContain('does not answer');
+    expect(proxyRefusal).toMatchObject({
+      code: 'engine_proxy_format_unanswered',
+    });
+    expect(schemaRefusal?.message).toBe('agentConnections: must be object');
+    expect((schemaRefusal as { code?: string }).code).toBeUndefined();
+  });
+
+  test('a value that is not JSON is refused before anything is sent, live or offline', async () => {
+    const { configSet } = await import('../commands/config.js');
+
+    await expect(
+      configSet('agentConnections', 'not json', NONE),
+    ).rejects.toThrow(/takes a JSON object/);
+    await expect(
+      configSet('agentConnections', 'not json', OFFLINE),
+    ).rejects.toThrow(/takes a JSON object/);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(existsSync(join(tempHome, 'config', 'app.json'))).toBe(false);
+  });
+
+  test('distributionProfile takes its bare built-in name live and offline, and a JSON-quoted name as the same string', async () => {
+    const { configSet } = await import('../commands/config.js');
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ success: true, data: { distributionProfile: 'minimal' } }),
+    );
+
+    await configSet('distributionProfile', 'minimal', NONE);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      distributionProfile: 'minimal',
+    });
+
+    await configSet('distributionProfile', 'minimal', OFFLINE);
+    const stored = () =>
+      JSON.parse(readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'));
+    expect(stored().distributionProfile).toBe('minimal');
+
+    await configSet('distributionProfile', '"standard"', OFFLINE);
+    expect(stored().distributionProfile).toBe('standard');
+  });
+
+  test('distributionProfile still takes an organization profile as a JSON object', async () => {
+    const { configSet } = await import('../commands/config.js');
+    const profile = { id: 'org', registrySources: [] };
+
+    await configSet('distributionProfile', JSON.stringify(profile), OFFLINE);
+
+    expect(
+      JSON.parse(readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'))
+        .distributionProfile,
+    ).toEqual(profile);
+  });
+
+  test('templateVariables is an array: a JSON array is stored as one, and a refusal names an array, live or offline', async () => {
+    const { configSet } = await import('../commands/config.js');
+    const variables = [{ key: 'team', type: 'static', value: 'platform' }];
+    await configSet('templateVariables', JSON.stringify(variables), OFFLINE);
+    expect(
+      JSON.parse(readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'))
+        .templateVariables,
+    ).toEqual(variables);
+
+    for (const bad of ['platform', '{"key":"team"}']) {
+      for (const mode of [NONE, OFFLINE]) {
+        const refusal = await configSet('templateVariables', bad, mode).then(
+          () => undefined,
+          (error: Error) => error,
+        );
+        expect(refusal?.message).toMatch(/takes a JSON array/);
+        expect(refusal?.message).not.toMatch(/JSON object/);
+      }
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('every composite setting is read as the shape its schema holds, and a bare word is refused except where a name is allowed', async () => {
+    const { APP_SETTINGS_REGISTRY } = await import(
+      '@kontourai/station-contracts/settings-registry'
+    );
+    const schema = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../../schemas/app.schema.json'),
+        'utf-8',
+      ),
+    ).properties as Record<
+      string,
+      { type?: string; oneOf?: unknown[]; $ref?: string }
+    >;
+    const composites = APP_SETTINGS_REGISTRY.filter(
+      (setting) => setting.descriptor.kind === 'composite',
+    ).map((setting) => setting.key as string);
+    // Sixteen at this point. firstRun and newChatDefault have their own write
+    // routes, and the CLI offers the allowance receipts only through the
+    // operator page, so none of those three is a value to parse here.
+    expect(composites).toHaveLength(16);
+    const { configSet } = await import('../commands/config.js');
+
+    for (const key of composites) {
+      const own = [
+        'firstRun',
+        'newChatDefault',
+        'providerAllowanceReceipts',
+      ].includes(key);
+      // A setting with its own route is refused offline in the route's words
+      // before its value is read. Every other value is read live, where the
+      // parse comes before anything is sent (some are refused offline for their
+      // own reasons first).
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ success: true, data: { [key]: 'minimal' } }),
+      );
+      const refusal = await configSet(key, 'bare', own ? OFFLINE : NONE).then(
+        () => undefined,
+        (error: Error) => error,
+      );
+      // What the schema holds: its own type, a reference's, or every arm's.
+      let declared = schema[key];
+      if (declared?.$ref)
+        declared = schema[declared.$ref.replace('#/properties/', '')];
+      const arms = declared?.oneOf as { type?: string }[] | undefined;
+      const types = new Set(
+        arms ? arms.map((arm) => arm.type) : [declared?.type],
+      );
+      if (key === 'distributionProfile') {
+        expect([...types].sort(), key).toEqual(['object', 'string']);
+        expect(refusal, key).toBeUndefined();
+      } else if (own) {
+        // Not a value parse: the setting's own route is named.
+        expect(refusal?.message, key).toMatch(/is written through/);
+      } else if (types.size === 1 && types.has('array')) {
+        expect(refusal?.message, key).toMatch(/takes a JSON array/);
+      } else {
+        expect([...types], key).toEqual(['object']);
+        expect(refusal?.message, key).toMatch(/takes a JSON object/);
+      }
+    }
+  });
+
+  test('--offline refuses to set an engine proxy route, names the live command, and writes nothing', async () => {
+    const { configSet } = await import('../commands/config.js');
+
+    const refusal = await configSet('agentConnections', ROUTE, OFFLINE).then(
+      () => undefined,
+      (error: Error) => error,
+    );
+
+    expect(refusal?.message).toContain(
+      'station config set agentConnections <json> without --offline',
+    );
+    expect(refusal?.message).toContain('cannot be written offline');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(existsSync(join(tempHome, 'config', 'app.json'))).toBe(false);
+  });
+
+  test('--offline refuses to replace a route with another, and leaves the file as it was', async () => {
+    markCurrentHome();
+    mkdirSync(join(tempHome, 'config'), { recursive: true });
+    const stored = JSON.stringify({
+      agentConnections: {
+        claude: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+      },
+    });
+    writeFileSync(join(tempHome, 'config', 'app.json'), stored);
+    const { configSet } = await import('../commands/config.js');
+
+    await expect(
+      configSet(
+        'agentConnections',
+        ROUTE.replace('proxy-1', 'proxy-2'),
+        OFFLINE,
+      ),
+    ).rejects.toThrow(/cannot be written offline/);
+
+    expect(readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8')).toBe(
+      stored,
+    );
+  });
+
+  test('--offline still writes engines that carry no route, and as an object', async () => {
+    const { configSet } = await import('../commands/config.js');
+
+    await configSet(
+      'agentConnections',
+      '{"claude":{"enabled":false,"config":{}}}',
+      OFFLINE,
+    );
+
+    const written = JSON.parse(
+      readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'),
+    );
+    expect(written.agentConnections).toEqual({
+      claude: { enabled: false, config: {} },
+    });
+  });
+
+  test('--offline writes back a route the file already has: nothing new to ask', async () => {
+    markCurrentHome();
+    mkdirSync(join(tempHome, 'config'), { recursive: true });
+    writeFileSync(
+      join(tempHome, 'config', 'app.json'),
+      JSON.stringify({ agentConnections: JSON.parse(ROUTE) }),
+    );
+    const { configSet } = await import('../commands/config.js');
+
+    await configSet(
+      'agentConnections',
+      ROUTE.replace('"enabled":true', '"enabled":false'),
+      OFFLINE,
+    );
+
+    const written = JSON.parse(
+      readFileSync(join(tempHome, 'config', 'app.json'), 'utf-8'),
+    );
+    expect(written.agentConnections.claude.enabled).toBe(false);
+    expect(written.agentConnections.claude.config.proxyConnectionId).toBe(
+      'proxy-1',
     );
   });
 });

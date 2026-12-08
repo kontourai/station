@@ -296,7 +296,7 @@ Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
 on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
-operator may grant or remove `access:devices`. CLI and Paired devices UI use the
+operator may grant or remove `access:devices`. CLI and Devices with access UI use the
 same authenticated principal. See the [CLI reference](../reference/cli.md#environment)
 and [threat model](../security/remote-access-threat-model.md).
 
@@ -701,7 +701,8 @@ commands/URLs/headers.
 **Intent and Interface.** `createDestinationRegistry(definitions)` composes one
 immutable destination inventory. Callers read registered destinations, advertised
 destinations for an explicit flag set, ordered sidebar, Customize-navigation or
-command-palette projections, exact root routes, the destination owning a
+command-palette projections (a palette entry's `goTo` places it under the empty
+palette's Go to list, and an entry without one is found by typing), exact root routes, the destination owning a
 `NavigationView`, and the Customize items a person pinned
 (`resolveCustomizePins`). Labels and badges resolve when projected, after locale, branding, and
 live attention facts exist. The built-in application composition is
@@ -2539,6 +2540,16 @@ reserved only when the current session cannot take the turn:
   connection) was replaced and the engine cannot resume; the old engine is
   then stopped. A resumable one is instead parked by the turn's dispatch and
   restarted in place under the current configuration.
+
+One caller never takes a child: a stepped automation's turns ask the
+resolver for `sameSessionOnly`. Wherever one of the reasons above would
+reserve or start a child, the resolver refuses instead
+([`ConversationSameSessionRequiredError`](../../src-server/services/orchestration/conversation-same-session.ts)),
+before it reserves, retires or starts anything. Such a turn also names the
+Session it belongs to (`expectedInboxSessionId`), so the resolver refuses it
+as well once the conversation's current Session is another one, including a
+child that has already started
+([steps](../design/automations.md#steps)).
 
 The conversation-open read reports that decision for the next ordinary turn
 without reserving anything (`nextTurnStartsSession`, from
@@ -6102,6 +6113,13 @@ runtime adopts an instructions/budget amendment or stops a revoked action with
 a reason on its Session and Task ([policy changes](../design/automations.md#policy-changes-and-the-start-mandate)).
 The [operator routes](../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../design/automations.md#operator-surface)).
+Behind the `automation-steps` preview a native Task action may run in ordered
+steps: the intent waits in the ledger between steps, and only the operator's
+recorded answer, naming that wait, admits the next one, in the same Session
+and under the approval posture the run started with
+([steps](../design/automations.md#steps)). The operator check for every
+Automation mutation is
+[`automationOperatorProof`](../../src-server/routes/operations/automation-operator-proof.ts).
 
 [Ledger tests](../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),

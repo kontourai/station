@@ -150,3 +150,32 @@ export const CONTEXT_BOUNDARY_PRESERVED = Object.freeze([
   'Agent, system, project, safety policy, tools, and skills',
   'current user turn',
 ] as const);
+
+export interface ConversationPromptTokenBreakdown {
+  systemAndTools: number;
+  memoryAndBrief: number;
+  messages: number;
+  toolWork: number;
+  delegated: number;
+}
+
+export interface ConversationContextCacheView {
+  sessionId: string;
+  prompt?: {
+    turnId: string;
+    modelId: string;
+    inputTokens: number;
+    contextWindowTokens?: number;
+    estimatedTokens?: ConversationPromptTokenBreakdown;
+    cache: {
+      state: 'warm' | 'cold' | 'unknown';
+      readTokens?: number;
+      writeTokens?: number;
+      readRate?: number;
+    };
+  };
+  compaction: {
+    mode: 'tool-folding' | 'summary' | 'full-history';
+    summary?: { autoEnabled: boolean; threshold: number };
+  };
+}

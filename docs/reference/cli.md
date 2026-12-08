@@ -917,7 +917,7 @@ station config set <key> <value> [--offline]
 | Argument | Description |
 |----------|-------------|
 | `<key>` | A top-level configuration field, e.g. `registryUrl`. |
-| `<value>` | `true`/`false` become booleans, all-digit values become numbers, and other values stay strings. `null` is retained for registry-nullable fields and clears other accepted fields. |
+| `<value>` | `true`/`false` become booleans, all-digit values become numbers, and other values stay strings. `null` is retained for registry-nullable fields and clears other accepted fields. A setting that holds an object or an array (`agentConnections`, `templateVariables`) takes it as JSON; see below. |
 | `--offline` | Skip the live Station route and write `config/app.json` directly. A setting the installed [managed policy](../guides/managed-policy.md#settings) locks is refused, as it is by the live route, and so are `firstRun` and `newChatDefault`, which only their own routes write. |
 
 `config get <key>` prints `(not set)` for an absent key.
@@ -927,6 +927,20 @@ station config
 station config get registryUrl
 station config set registryUrl https://example.com/registry.json
 station config set registryUrl null      # unset
+```
+
+A setting that holds an object or an array takes its value as JSON, quoted for
+your shell. `templateVariables` and `publicTelemetryRegistries` take an array;
+every other such setting takes an object. A value that is not valid JSON, or is
+the other shape, is refused before anything is sent or written. A setting whose
+schema also allows a plain name keeps taking it bare: `distributionProfile`
+accepts `standard` or `minimal` as is, or a JSON object for an organization
+profile.
+
+```bash
+station config set agentConnections '{"claude":{"enabled":true}}'
+station config set templateVariables '[{"key":"team","type":"static","value":"platform"}]'
+station config set distributionProfile minimal
 ```
 
 **`config set` writes through Station's live `PUT /config/app` route by
@@ -2491,6 +2505,7 @@ intentionally API-only.
 station automation deliveries [--limit=<1-200>]
 station automation episodes [--limit=<1-200>]
 station automation retry-episode <rule-id> <episode-id>
+station automation answer-step <run-id> <wait-id> <choice-id>
 station automation sources
 station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
@@ -2550,6 +2565,15 @@ it.
 rule's current policy; it is refused for an indeterminate episode, one with
 pending or running work, an event older than 72 hours, or a rule that may not
 act now.
+
+`answer-step` records your choice at a stepped run's open question (the
+**Automation steps** Feature Preview): the run then continues with its next
+step or stops, as the choice says. The run id, the open question's wait id
+and the choice ids are on the Task (`automation.steps` in
+`GET /api/tasks/<task-id>`: `runId`, `question.waitId`,
+`question.choices`). The wait id names the question being answered, so an
+answer meant for an earlier question is refused instead of answering the
+next one. Like every automation change it needs the operator in person.
 
 ### `runs`
 
@@ -3523,7 +3547,7 @@ station environment peers remove <environment-id>
   than loopback; test it from the joining Device. Offer expiry
   never changes Serve and Station never enables Funnel. The printed QR and
   link grant **Standard** (`orchestration:read orchestration:operate
-  terminal:operate`), the same grant the **Paired devices** panel offers.
+  terminal:operate`), the same grant the **Devices with access** panel offers.
   Preapproved invitations cannot carry protected management or consent scopes
   such as `relay:manage`, `access:approve` or `consent:decide`; those permissions
   need their separate operator promotion. Running commands and full Device

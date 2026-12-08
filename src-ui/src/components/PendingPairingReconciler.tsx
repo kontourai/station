@@ -110,6 +110,9 @@ export function PendingPairingReconciler({
             const compatibility = await checkHostCompatibility(
               pending.endpoint,
               signal,
+              // The bearer the approval just issued: a Station answers a page
+              // on an address it only added to its list solely with it.
+              result.credential,
             );
             if (signal.aborted) {
               return failed(
@@ -187,7 +190,7 @@ export function PendingPairingReconciler({
         }
         if (completion.status === 'not-started') {
           finish(
-            'Pairing could not start',
+            'Couldn’t start connecting',
             'Local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use a supported Station app.',
           );
           return;

@@ -981,10 +981,11 @@ export class StationRuntime {
         guard.credentialProfileRef,
         guard.expectedCredential,
       );
-    return engineProxyLaunch(
+    // A route that arrives from the stored file with no passing check for its
+    // current configuration is asked once here, before the engine is started.
+    return this.connectionService.checkedEngineProxyLaunch(
       'claude',
       config.agentConnections?.claude?.config,
-      this.providerService.listProviderConnections(),
     );
   };
   private claudeAdapter = new ClaudeAdapter({
@@ -1185,10 +1186,9 @@ export class StationRuntime {
           guard.credentialProfileRef,
           guard.expectedCredential,
         );
-      return engineProxyLaunch(
+      return this.connectionService.checkedEngineProxyLaunch(
         'codex',
         config.agentConnections?.codex?.config,
-        this.providerService.listProviderConnections(),
       );
     },
     // archive#1195: the wire-safe substitution for the built-in
@@ -1414,6 +1414,9 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
+  private readonly stationAgentPromptPolicy?: ConstructorParameters<
+    typeof VoltAgentFramework
+  >[0];
   private codexToolDispatch?: (request: Request) => Promise<Response>;
   private projectWorkingConfiguration: ProjectWorkingRuntime | undefined;
   private learningReview: LearningReviewRuntime | undefined;
@@ -2092,6 +2095,24 @@ export class StationRuntime {
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
+        const inspector = this.featurePreviews.bind({
+          id: 'context-cache-inspector',
+          label: 'Context and cache inspector',
+          description:
+            'See recent Station Agent context estimates and provider cache measurements.',
+        });
+        const toolFolding = this.featurePreviews.bind({
+          id: 'context-tool-folding',
+          label: 'Tool folding',
+          description:
+            'Shorten completed tool work in future Station Agent prompts without a model call.',
+        });
+        this.stationAgentPromptPolicy = {
+          inspect: () =>
+            inspector.select({ enabled: () => true, disabled: () => false }),
+          foldTools: () =>
+            toolFolding.select({ enabled: () => true, disabled: () => false }),
+        };
         const publicationPreview = this.featurePreviews.bind({
           id: 'dynamic-route-publications',
           label: 'Dynamic HTTPS routes',
@@ -4830,6 +4851,7 @@ export class StationRuntime {
       // revision-fenced agent-construction phase inside initializeRuntime.
       initialized = await initializeRuntime(
         createRuntimeInitializationDeps({
+          stationAgentPromptPolicy: this.stationAgentPromptPolicy,
           externalSessionHistoryPreview: isHostedTenantExecutionRequired()
             ? undefined
             : this.featurePreviews.bind({
@@ -6027,6 +6049,7 @@ export class StationRuntime {
       getMcpUiFrameOrigin: () => this.mcpUiFrameServer?.origin,
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
+      stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
       coordinatorSessionPreview: this.coordinatorSessionPreview,
       projectCoordination: this.projectCoordination,

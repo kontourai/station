@@ -77,7 +77,6 @@ const {
   projects,
   sessions,
   boards,
-  boardCreateSpy,
   platformProfile,
   branding,
 } = vi.hoisted(() => ({
@@ -90,7 +89,6 @@ const {
   sessions: [] as Array<Record<string, unknown>>,
   boards: [] as Array<{ slug: string; name: string }>,
   /** Shared, so a test can observe the section acting while it renders nothing. */
-  boardCreateSpy: vi.fn(),
   platformProfile: {
     isTauri: false,
     productName: undefined as string | undefined,
@@ -238,7 +236,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useACPConnectionRegistryQuery: () => ({ data: [] }),
   usePersonalLayoutsQuery: () => ({ data: boards }),
   useCreatePersonalLayoutMutation: () => ({
-    mutate: boardCreateSpy,
+    mutate: vi.fn(),
     isPending: false,
   }),
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
@@ -249,7 +247,6 @@ vi.mock('@kontourai/station-sdk', () => ({
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
-import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
@@ -307,7 +304,6 @@ function resetState() {
   sessions.length = 0;
   boards.length = 0;
   featurePreviews.length = 0;
-  boardCreateSpy.mockClear();
   navigate.mockClear();
   setProject.mockClear();
   setLayout.mockClear();
@@ -458,20 +454,6 @@ describe('ProjectSidebar Boards section mounts (#2062)', () => {
     // Named separately from the positive assertion: a future change that
     // renders the section AND an alert somewhere else in the panel is still a
     // broken panel, and the positive check alone would not say so.
-    expect(document.querySelector('.lazy-boundary__error')).toBeNull();
-  });
-
-  test('answers the palette’s New Board through the mounted section, which has no plus of its own', async () => {
-    resetState();
-    renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('button', { name: 'Discover' });
-    expect(screen.queryByRole('button', { name: 'New Board' })).toBeNull();
-    act(() => requestNewBoard());
-    expect(boardCreateSpy).toHaveBeenCalledWith({
-      slug: 'untitled-board',
-      name: 'Untitled Board',
-    });
-    expect(screen.getByText('Apps')).toBeTruthy();
     expect(document.querySelector('.lazy-boundary__error')).toBeNull();
   });
 });

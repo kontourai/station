@@ -122,7 +122,7 @@ station environment access scope <device> --add approval:full-access
 station environment access scope <device> --remove approval:full-access
 ```
 
-The **Paired devices** panel (Station name, top right → **Paired devices** →
+The **Devices with access** panel (Station name, top right → **Devices with access** →
 the device → **Change access**) uses its authenticated credential. A client with
 **Manage device access** (`access:devices`) can administer devices remotely.
 Only the operator can grant or remove that permission; **Skip approval prompts**

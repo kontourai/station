@@ -469,7 +469,8 @@ export interface RuntimeHttpSecurityOptions {
    */
   allowedOrigins?: readonly string[];
   /** The Station's one browser-origin policy (`stationOriginPolicy`). */
-  originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+  originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+    Partial<Pick<StationOriginPolicy, 'admitsForPairing' | 'isAddedOnly'>>;
   /**
    * Test seam for the client-protocol range this host enforces. Production
    * omits it and enforces the same block the public handshake advertises

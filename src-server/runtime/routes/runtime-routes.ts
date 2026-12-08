@@ -77,6 +77,7 @@ import { createApplicationSessionRoutes } from '../../routes/system/application-
 import { createAutopilotGrantRoutes } from '../../routes/system/autopilot-grants.js';
 import { createDelegationGrantRoutes } from '../../routes/system/delegation-grants.js';
 import { createDeploymentAuthenticationRoutes } from '../../routes/system/deployment-authentication-routes.js';
+import { resolveStationName } from '../../routes/system/device-presentation.js';
 import { createLocalAccountAdministrationRoutes } from '../../routes/system/local-account-administration-routes.js';
 import {
   createNativeRelayEnrollmentOperatorRoutes,
@@ -363,6 +364,7 @@ import {
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+  type DevicePairingExchangeAccess,
   deviceRequestedExtraScopes,
   type FullAccessRevocationReport,
   isDeviceRequestableScope,
@@ -373,6 +375,7 @@ import {
   type PairedDevice,
   type PairingScope,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_API_DOCS_LAUNCH_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
@@ -478,7 +481,6 @@ import { createAgentRoutes } from '../../routes/agents/agents.js';
 import {
   agentCatalogReadSeam,
   createEnrichedAgentRoutes,
-  isHonestlyAvailableConnectedAgent,
   runtimeConnectionSummary,
 } from '../../routes/agents/enriched-agents.js';
 import { createInvokeRoutes } from '../../routes/agents/invoke.js';
@@ -561,6 +563,7 @@ import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js'
 import { createActionOperationRoutes } from '../../routes/operations/action-operations.js';
 import { createAgentNotificationRoutes } from '../../routes/operations/agent-notifications.js';
 import { createAnalyticsRoutes } from '../../routes/operations/analytics.js';
+import { automationOperatorProof } from '../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../routes/operations/automations.js';
 import { createFeedbackRoutes } from '../../routes/operations/feedback.js';
 import { createInsightsRoutes } from '../../routes/operations/insights.js';
@@ -721,6 +724,12 @@ import { createTelemetryProducerRoutes } from '../../routes/telemetry-producers.
 import { createInboundWebhookRoutes } from '../../routes/webhooks/inbound-webhooks.js';
 import { createWebhookTurnStarter } from '../../routes/webhooks/webhook-turn-starter.js';
 import { launchesCommand } from '../../routes/working-directory-authority.js';
+import {
+  ALLOWED_ADDRESS_LIMIT,
+  type AllowedAddressStore,
+  allowedAddressStoreFor,
+  parseAllowedAddress,
+} from '../../security/allowed-addresses.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
@@ -760,6 +769,7 @@ import {
 } from '../../security/runtime-request-security.js';
 import {
   createStationOriginPolicy,
+  describeFixedStationOrigins,
   type StationOriginPolicy,
   stationOriginPolicy,
 } from '../../security/station-browser-origins.js';
@@ -1179,7 +1189,10 @@ import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
 } from '../agents/request-delegation.js';
-import type { createAutomationActionsRuntime } from '../automation-actions-runtime.js';
+import {
+  bindAutomationStepsPreview,
+  type createAutomationActionsRuntime,
+} from '../automation-actions-runtime.js';
 import {
   accountBoundProjectRouteMayPass,
   installAccountBoundDeviceGate,
@@ -1277,9 +1290,12 @@ import {
   pullRequestFeedbackTaskBranchPorts,
 } from './runtime-pull-request-feedback.js';
 import {
+  checkStarterAgentReadiness as checkStarterAgentReadinessFor,
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
+  readExecutionTargetAgent,
 } from './runtime-route-support.js';
+import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
   createTaskMemberAdmission,
@@ -1560,6 +1576,7 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
@@ -2064,9 +2081,16 @@ export function configureRuntimeRoutes(
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
   // The one browser-origin policy: configured origins, then this Station's
   // own Tailscale Serve origin (attested by the daemon, not the request).
+  // The operator's allowed addresses are pairing-only: the policy hands them
+  // to the code request, the bearer exchange and the address check, and to
+  // nothing that reads `admits` (credentialed CORS, the WebSocket listeners).
+  const allowedAddresses = allowedAddressStoreFor(
+    context.configLoader.getProjectHomeDir(),
+  );
   const originPolicy = stationOriginPolicy({
     port: context.port,
     host: context.host,
+    pairingOnly: () => allowedAddresses.origins(),
   });
   const allowedOrigins = originPolicy.configured;
   // #4519: the managed policy allows no remote clients.
@@ -3370,15 +3394,7 @@ export function configureRuntimeRoutes(
   // the pairing handshake and the ongoing reachability probe. Echo the trusted
   // origin onto every public /.well-known/station/v1 response so these
   // cross-origin discovery/pairing calls actually resolve.
-  const publicOrigins = new Set(allowedOrigins);
-  context.app.use('/.well-known/station/v1/*', async (c, next) => {
-    await next();
-    applyPublicCorsHeaders(c, publicOrigins);
-  });
-  context.app.use('/.well-known/station/v1', async (c, next) => {
-    await next();
-    applyPublicCorsHeaders(c, publicOrigins);
-  });
+  configurePublicDiscoveryCors(context.app, new Set(allowedOrigins));
   // These are the only unauthenticated HTTP routes. Register them before the
   // fail-closed middleware so a future business mount cannot accidentally
   // inherit public access from a broad path prefix.
@@ -3424,6 +3440,13 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
+      stationName: async () => {
+        const name = resolveStationName(
+          (await context.configLoader.loadAppConfig()).stationName,
+        );
+        // "the host" is the resolver's no-name answer, not a name.
+        return name === 'the host' ? undefined : name;
+      },
       originPolicy,
       localGrant: {
         secretPath: join(
@@ -3887,6 +3910,17 @@ export function configureRuntimeRoutes(
       audit: pairingApprovalAudit,
       auditDeviceAccess: (record) =>
         context.logger.warn('Device access changed', { ...record }),
+      allowedAddresses: {
+        store: allowedAddresses,
+        fixed: () =>
+          describeFixedStationOrigins({
+            port: context.port,
+            host: context.host,
+          }),
+        isStationPage: (origin) => originPolicy.admits(origin),
+      },
+      auditAllowedAddress: (record) =>
+        context.logger.warn('Allowed address changed', { ...record }),
       verifyOperatorCredential: (credential) =>
         context.environmentSecurityService.verifyOperatorCredential(credential),
       isApprovalCurrent: (request) =>
@@ -6530,45 +6564,8 @@ export function configureRuntimeRoutes(
   // Starter Work's TaskGraph adapter is personal-home authority. Hosted
   // requests have no equivalent per-tenant task owner, so do not expose a
   // global home-backed ledger across tenant boundaries.
-  const checkStarterAgentReadiness = async (requestedAgentId?: string) => {
-    const agents = await context.agentService.listAgents();
-    const agentId =
-      requestedAgentId ??
-      agents.map((agent) => agent.slug).find((slug) => slug === 'station') ??
-      agents[0]?.slug;
-    if (!agentId)
-      return {
-        state: 'unavailable' as const,
-        reason:
-          'No ready Agent is available. Choose an Agent before starting Starter Work.',
-      };
-    try {
-      const spec = await context.agentService.getAgent(agentId);
-      const managed = createStationEngineAvailabilityReader(context)(spec);
-      if (managed) return { state: 'unavailable' as const, reason: managed };
-      if (!spec.execution?.agentConnectionId)
-        return { state: 'ready' as const, agentId };
-      const connections = new Map(
-        (await context.connectionService.listRuntimeConnections()).map(
-          (connection) => [
-            connection.id,
-            runtimeConnectionSummary({ ...connection, parseEngineId }),
-          ],
-        ),
-      );
-      return isHonestlyAvailableConnectedAgent(spec, connections)
-        ? { state: 'ready' as const, agentId }
-        : {
-            state: 'deferred' as const,
-            reason: 'The selected Agent engine is still becoming ready.',
-          };
-    } catch {
-      return {
-        state: 'unavailable' as const,
-        reason: 'The selected Agent is unavailable.',
-      };
-    }
-  };
+  const checkStarterAgentReadiness = (requestedAgentId?: string) =>
+    checkStarterAgentReadinessFor(context, requestedAgentId);
   const createPersonalStarterRegistry = !isHostedTenantExecutionRequired()
     ? (
         owners: StarterOwnerAdapter,
@@ -7456,6 +7453,7 @@ export function configureRuntimeRoutes(
           submissionDigest: input.inputDigest,
           ...(input.inboxPlacement ? { inboxPlacement: true } : {}),
           expectedInboxSessionId: input.expectedInboxSessionId,
+          ...(input.sameSessionOnly ? { sameSessionOnly: true } : {}),
           ...(input.dispatchOrigin
             ? { dispatchOrigin: input.dispatchOrigin }
             : {}),
@@ -8102,6 +8100,13 @@ export function configureRuntimeRoutes(
               undefined,
               context.projectService,
             ),
+            // #5869: read at each proposal and each confirmation.
+            stepsEnabled: () =>
+              bindAutomationStepsPreview(context.featurePreviews).select({
+                enabled: () => true,
+                disabled: () => false,
+              }),
+            steppedEngine: composeSteppedEngine(context).check,
             projectSlugForId: (projectId: string) =>
               context.projectService
                 .listProjects()
@@ -10813,18 +10818,7 @@ export function configureRuntimeRoutes(
             environmentName: hostname(),
           };
         },
-        getAgent: async (_access, id) => {
-          const spec = await context.agentService.getAgent(id);
-          const unavailable = spec.execution?.agentConnectionId
-            ? null
-            : createStationEngineAvailabilityReader(context)(spec);
-          return {
-            ...spec,
-            ...(unavailable
-              ? { available: false, unavailableReason: unavailable }
-              : {}),
-          };
-        },
+        getAgent: (_access, id) => readExecutionTargetAgent(context, id),
         getConnection: async (_access, id) => {
           const connection = await context.connectionService.getConnection(id);
           if (!connection) throw new ProjectMembershipRefusal('unavailable');
@@ -14658,22 +14652,17 @@ export function configureRuntimeRoutes(
   // One operator proof for every Automation and isolated-repair mutation: a
   // person acting in person (never an agent session or Station Control),
   // still current, with operator membership; never in hosted mode.
-  const automationOperator = async (request: Request) => {
-    const assertCurrent = async () => {
-      if (
-        isHostedTenantExecutionRequired() ||
-        !isOperatorInPersonNotAgent(request) ||
-        !isRuntimeRequestPrincipalCurrent(
-          request,
-          context.environmentSecurityService,
-        )
-      )
-        throw new Error('Operator access required');
-      await projectMembershipAuthority(request).operator();
-    };
-    await assertCurrent();
-    return { id: getCachedUser().alias, assertCurrent };
-  };
+  const automationOperator = automationOperatorProof({
+    hosted: isHostedTenantExecutionRequired,
+    principalCurrent: (request) =>
+      isRuntimeRequestPrincipalCurrent(
+        request,
+        context.environmentSecurityService,
+      ),
+    membershipOperator: (request) =>
+      projectMembershipAuthority(request).operator(),
+    operatorId: () => getCachedUser().alias,
+  });
   context.app.route(
     '/automations',
     createAutomationRoutes(
@@ -14708,6 +14697,13 @@ export function configureRuntimeRoutes(
                   );
               },
               actionsUnavailable: () => automationActions?.unavailable(),
+              stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              steppedEngine: composeSteppedEngine(context).check,
+              // No action runtime (no event store): steps are unavailable.
+              answerStep: async (input) =>
+                (await automationActions?.answerStep(input)) ?? {
+                  kind: 'preview-disabled' as const,
+                },
               retryEpisode: (ruleId: string, episodeId: string) =>
                 retryAutomationEpisode({
                   ledger: automationLedger.get(),
@@ -15247,6 +15243,7 @@ function consumePairingAttempt(
   peer: string,
   bucket:
     | 'access-request'
+    | 'address-status'
     | 'local-grant'
     | 'ui-bootstrap-mint'
     | 'request'
@@ -15368,6 +15365,25 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
 
 function pairingErrorCode(error: unknown): string {
   return error instanceof DevicePairingError ? error.code : 'invalid_request';
+}
+
+/**
+ * Echoes a configured origin onto every public `/.well-known/station/v1`
+ * response, after its handler ran. The address check is the one exception: it
+ * answers every page, never carries credentials, and sets its own headers, so
+ * nothing here may touch it.
+ */
+export function configurePublicDiscoveryCors(
+  app: HonoApp,
+  allowedOrigins: ReadonlySet<string>,
+): void {
+  const echo = async (c: Context, next: () => Promise<void>) => {
+    await next();
+    if (c.req.path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH) return;
+    applyPublicCorsHeaders(c, allowedOrigins);
+  };
+  app.use('/.well-known/station/v1/*', echo);
+  app.use('/.well-known/station/v1', echo);
 }
 
 function applyPublicCorsHeaders(
@@ -15549,10 +15565,13 @@ export function configureDevicePairingPublicRoutes(
      * that tells a person what to run there. `station` when omitted.
      */
     operatorCli?: () => string;
+    /** The name this Station goes by, told to a device that has just connected. */
+    stationName?: () => Promise<string | undefined>;
     /** Shorthand for a configured-only origin policy; ignored with `originPolicy`. */
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
     /**
      * Same-user local self-authorization (station#1715). Present in every
      * production boot; omitted only by tests/harnesses that do not exercise
@@ -16116,6 +16135,45 @@ export function configureDevicePairingPublicRoutes(
       );
     }
   });
+  // Whether this Station takes a code from the asking page's address, so a
+  // device can say so before it spends one. The gates would answer an unlisted
+  // page with a 403 its browser hides, so this route is exempt from them
+  // (`runtime-http.ts`, which is also its one CORS owner: the asking Origin
+  // echoed, never credentials, for every origin alike). It is built to leak
+  // nothing: one fixed answer, `{ accepts: boolean }`, with no name and no
+  // list; a peer-keyed budget runs before any origin is looked at; no
+  // credential is read. It asks the pairing half of the origin policy, which
+  // is the one a code request and a bearer exchange apply, so "accepted"
+  // means a code from that page would not be refused for its address. (An
+  // access request also applies the browser's fetch-site rule; see the note
+  // on `isTrustedBrowserPairingOrigin`.)
+  app.get(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (
+      !consumePairingAttempt(
+        attemptBudget,
+        pairingRateLimitSource(c),
+        'address-status',
+        60,
+        60_000,
+        options.now?.(),
+      )
+    ) {
+      return c.json({ error: 'rate_limited' }, 429);
+    }
+    if (new URL(c.req.url).search) {
+      return c.json({ error: 'invalid_request' }, 400);
+    }
+    const origin = c.req.header('origin');
+    if (!origin) return c.json({ accepts: false });
+    const policy =
+      options.originPolicy ??
+      createStationOriginPolicy({ configured: options.allowedOrigins ?? [] });
+    const accepts = await (policy.admitsForPairing ?? policy.admits)(
+      origin,
+    ).catch(() => false);
+    return c.json({ accepts });
+  });
   app.post(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, async (c) => {
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
@@ -16544,7 +16602,22 @@ export function configureDevicePairingPublicRoutes(
         replacement,
       });
       failureLimiter.finalize(admission.admission, 'success');
-      if (!browserCookieDelivery) return c.json(result);
+      // The device's own receipt: what it may use now, which is the grant
+      // capped by its person's group, and whether it acts as an owner device.
+      // A device must not have to guess either from the scope it was given.
+      const effectiveScope = pairing.effectiveScopeOfDevice(result.device.id);
+      const stationName = await options.stationName?.().catch(() => undefined);
+      const access: DevicePairingExchangeAccess | undefined = effectiveScope
+        ? {
+            effectiveScope,
+            ownerStanding: pairing.credentialHasOwnerStanding(
+              result.credential,
+            ),
+            ...(stationName ? { stationName } : {}),
+          }
+        : undefined;
+      if (!browserCookieDelivery)
+        return c.json(access ? { ...result, access } : result);
 
       const origin = new URL(c.req.header('origin')!);
       setCookie(
@@ -16566,6 +16639,7 @@ export function configureDevicePairingPublicRoutes(
         environmentId: result.environmentId,
         device: result.device,
         delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+        ...(access ? { access } : {}),
       });
     } catch (error) {
       if (isPairingAuthenticationFailure(error)) {
@@ -16606,14 +16680,47 @@ async function isTrustedBrowserPairingOrigin(
   request: Request,
   options: {
     allowedOrigins?: readonly string[];
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
   },
 ): Promise<boolean> {
+  const admission = await pairingOriginAdmission(request, options);
+  if (admission === null) return false;
+  if (admission === 'native-shell') return true;
+  const fetchSite = request.headers.get('sec-fetch-site');
+  // A native shell reaching a REMOTE Station is inherently cross-site: its page
+  // origin is the packaged app's own (tauri.localhost), never the Station's. It
+  // therefore always sent sec-fetch-site: cross-site and was always refused,
+  // which made "Request access" impossible from the desktop and mobile apps —
+  // the one flow that exists precisely for pairing to a remote host.
+  //
+  // The guard's security property is that a browser cannot forge `Origin`, so a
+  // hostile site cannot pose as an allow-listed one. That still holds here: no
+  // web page can present a tauri.localhost origin. Relaxing sec-fetch-site for
+  // exactly those origins restores the native flow without letting any site in,
+  // and the operator still approves every request out of band.
+  return fetchSite === null || fetchSite === 'same-origin';
+}
+
+/**
+ * How the asking page's address is admitted, or null when it is not. This is
+ * the address half of the pairing trust decision: the code-pairing requests
+ * stop here (the runtime's origin gate), while the access request also applies
+ * the browser's fetch-site rule on top.
+ */
+async function pairingOriginAdmission(
+  request: Request,
+  options: {
+    allowedOrigins?: readonly string[];
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
+  },
+): Promise<'native-shell' | 'admitted' | null> {
   const policy =
     options.originPolicy ??
     createStationOriginPolicy({ configured: options.allowedOrigins ?? [] });
   const origin = request.headers.get('origin');
-  if (!origin) return false;
+  if (!origin) return null;
   // A native shell reaching a REMOTE Station is inherently cross-site and its
   // origin is the packaged app's own (tauri.localhost), so it satisfies neither
   // the allow-list nor the same-origin check below. It was therefore always
@@ -16624,7 +16731,7 @@ async function isTrustedBrowserPairingOrigin(
   // hostile site cannot pose as an allow-listed one. That still holds: no web
   // page can present a tauri origin. Only the packaged app can, and the
   // operator still approves every request out of band.
-  if (isStationNativeShellOrigin(origin)) return true;
+  if (isStationNativeShellOrigin(origin)) return 'native-shell';
   // Trust the origin when it's explicitly allow-listed, OR when it equals the
   // address the requester actually reached us at (the request's own host
   // authority). The latter lets a direct-IP client — a CLI, or a browser/native
@@ -16643,21 +16750,20 @@ async function isTrustedBrowserPairingOrigin(
   // is plain HTTP and can never equal the HTTPS origin a caller addressed; the
   // origin policy's owned-Serve-origin answer is the equivalent proof.
   if (origin !== requestOrigin && !(await policy.admits(origin))) {
-    return false;
+    return null;
   }
-  const fetchSite = request.headers.get('sec-fetch-site');
-  // A native shell reaching a REMOTE Station is inherently cross-site: its page
-  // origin is the packaged app's own (tauri.localhost), never the Station's. It
-  // therefore always sent sec-fetch-site: cross-site and was always refused,
-  // which made "Request access" impossible from the desktop and mobile apps —
-  // the one flow that exists precisely for pairing to a remote host.
-  //
-  // The guard's security property is that a browser cannot forge `Origin`, so a
-  // hostile site cannot pose as an allow-listed one. That still holds here: no
-  // web page can present a tauri.localhost origin. Relaxing sec-fetch-site for
-  // exactly those origins restores the native flow without letting any site in,
-  // and the operator still approves every request out of band.
-  return fetchSite === null || fetchSite === 'same-origin';
+  // An address the operator only added is bearer-only, even when it is the
+  // very address this request reached: such a page is not one of Station's
+  // own, so it is never handed a cookie, never asked for an access request and
+  // never given a launcher session. Its pairing is by bearer delivery.
+  if (
+    policy.admitsForPairing &&
+    !(await policy.admits(origin).catch(() => false)) &&
+    (await policy.admitsForPairing(origin).catch(() => false))
+  ) {
+    return null;
+  }
+  return 'admitted';
 }
 
 /**
@@ -16706,6 +16812,14 @@ function isPairingAuthenticationFailure(error: unknown): boolean {
     error instanceof DevicePairingError &&
     (error.code === 'invalid_offer' || error.code === 'invalid_request')
   );
+}
+
+/** An allowed-address change. It names no address: only what happened, and who. */
+export interface AllowedAddressAuditRecord {
+  readonly event: 'station.allowed_address.changed';
+  readonly action: 'add' | 'remove';
+  readonly actor: 'operator-credential' | 'operator-passkey';
+  readonly timestamp: number;
 }
 
 export interface DeviceAccessAuditRecord {
@@ -16782,6 +16896,22 @@ export function configureDevicePairingHostRoutes(
     operatorPasskeys?: OperatorPasskeyEnrollmentService;
     operatorSessions?: OperatorSessionService;
     consentChannel?: ConsentChannelService;
+    /**
+     * The addresses this Station lists as its own and as set at start-up, and
+     * the store of the ones the operator adds. Omitted, the allowed-address
+     * routes answer 404 (a harness that does not exercise them).
+     */
+    allowedAddresses?: {
+      store: AllowedAddressStore;
+      fixed: () => { own: string[]; startup: string[] };
+      /**
+       * Whether a browser Origin is one of Station's own pages (the origin
+       * policy's `admits`, which never includes an added address). A change
+       * that rides on the operator's session cookie must come from one.
+       */
+      isStationPage: (origin: string) => Promise<boolean>;
+    };
+    auditAllowedAddress?: (record: AllowedAddressAuditRecord) => void;
   },
 ): void {
   const audit = options.audit;
@@ -18647,6 +18777,184 @@ export function configureDevicePairingHostRoutes(
         pairingErrorStatus(error),
       );
     }
+  });
+
+  // Allowed addresses: the web addresses whose pages may pair a device with
+  // this Station using a code. The list widens who may ask to pair (never who
+  // may call the API), so only the operator may change it: the host's operator credential, or an operator
+  // passkey session, which confirms an addition with the passkey. A device
+  // with device administration may read the list but never change it.
+  const allowedAddresses = options.allowedAddresses;
+  const auditAllowedAddress = (
+    action: AllowedAddressAuditRecord['action'],
+    actor: AllowedAddressAuditRecord['actor'],
+  ): void => {
+    try {
+      options.auditAllowedAddress?.({
+        event: 'station.allowed_address.changed',
+        action,
+        actor,
+        timestamp: Date.now(),
+      });
+    } catch {
+      // A dropped observation cannot undo a committed change.
+    }
+  };
+  const allowedAddressBody = async (request: Request) => {
+    const body = await readPairingOfferJson(request, new Set(['origin']));
+    return body ? parseAllowedAddress(body.origin) : null;
+  };
+  // The operator's session cookie rides on every request a browser sends, so a
+  // change made with it must name one of Station's own pages as its Origin: a
+  // page on any other address cannot add or remove, whatever else admits it.
+  const fromStationPage = async (request: Request): Promise<boolean> => {
+    const origin = request.headers.get('origin');
+    return (
+      origin !== null &&
+      (await allowedAddresses!.isStationPage(origin).catch(() => false))
+    );
+  };
+  const fixedAllowedAddresses = async () => {
+    const fixed = allowedAddresses!.fixed();
+    const served = await options.resolvePublicIngressOrigin?.().catch(() => []);
+    return {
+      own: [...new Set([...fixed.own, ...(served ?? [])])],
+      startup: fixed.startup,
+    };
+  };
+  // What adding and removing share before they differ: who is asking, that a
+  // session's request comes from one of Station's own pages, the address named
+  // and the addresses Station keeps fixed. A refusal is returned as the answer.
+  const allowedAddressChange = async (c: Context) => {
+    const request = c.req.raw;
+    const session = operatorSession(request);
+    const operator = currentOperator(c, request);
+    if (!operator && !session)
+      return { refusal: operatorRequired(c, 'operator_session_required') };
+    if (session && !(await fromStationPage(request)))
+      return { refusal: c.json({ error: 'origin_forbidden' }, 403) };
+    const origin = await allowedAddressBody(request);
+    if (!origin) return { refusal: c.json({ error: 'invalid_address' }, 400) };
+    return {
+      origin,
+      operator,
+      session,
+      fixed: await fixedAllowedAddresses(),
+    };
+  };
+  app.get('/api/pairing/allowed-addresses', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const request = c.req.raw;
+    if (
+      !currentOperator(c, request) &&
+      !currentDeviceAccessApproval(c, request) &&
+      !operatorSession(request)
+    )
+      return c.json({ error: 'authentication_required' }, 401);
+    const fixed = await fixedAllowedAddresses();
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      addresses: [
+        ...fixed.own.map((origin) => ({ origin, kind: 'own' as const })),
+        ...fixed.startup.map((origin) => ({
+          origin,
+          kind: 'startup' as const,
+        })),
+        // An added address that is also one of Station's own is listed once,
+        // under the more specific label.
+        ...allowedAddresses.store
+          .list()
+          .filter(
+            (entry) => ![...fixed.own, ...fixed.startup].includes(entry.origin),
+          )
+          .map((entry) => ({
+            origin: entry.origin,
+            kind: 'added' as const,
+            addedAt: entry.addedAt,
+          })),
+      ],
+      limit: ALLOWED_ADDRESS_LIMIT,
+      // Whether this caller may add or remove, so the page offers only what
+      // would go through.
+      viewerCanChange:
+        currentOperator(c, request) || !!operatorSession(request),
+    });
+  });
+  app.post('/api/pairing/allowed-addresses', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const change = await allowedAddressChange(c);
+    if ('refusal' in change) return change.refusal;
+    const { origin, session, fixed } = change;
+    if (
+      [...fixed.own, ...fixed.startup].includes(origin) ||
+      allowedAddresses.store.origins().includes(origin)
+    )
+      return c.json({ error: 'address_exists' }, 409);
+    if (allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT)
+      return c.json({ error: 'address_limit_reached' }, 409);
+    const apply = (actor: AllowedAddressAuditRecord['actor']) => {
+      const result = allowedAddresses.store.add(origin, Date.now());
+      if (result.status !== 'added')
+        throw new ConsentCommitRefusedError(
+          result.status === 'exists'
+            ? 'That address is already allowed.'
+            : 'This Station already keeps as many allowed addresses as it allows.',
+          false,
+          'target_changed',
+        );
+      auditAllowedAddress('add', actor);
+      return {
+        status: 'added',
+        origin: result.address.origin,
+        addedAt: result.address.addedAt,
+      };
+    };
+    if (session) {
+      const targetFor = (): ConsentTargetSnapshot => ({
+        kind: 'allowed-address-change',
+        subject: origin,
+        fingerprint: JSON.stringify({ op: 'add', origin }),
+      });
+      return stepUp(
+        c,
+        targetFor(),
+        `Allow pages on ${origin} to connect with a code.`,
+        () =>
+          allowedAddresses.store.origins().includes(origin) ||
+          allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT
+            ? null
+            : targetFor(),
+        (_passkeyId, _sessionId, assertCurrent) => {
+          assertCurrent();
+          return Promise.resolve(apply('operator-passkey'));
+        },
+        undefined,
+        [{ label: 'Address', detail: origin }],
+        "Pages on this address can connect a device to this Station with a code from this Station. That device can then use this Station from there, with the access it was given. Voice isn't available there.",
+      );
+    }
+    try {
+      return c.json(apply('operator-credential'), 201);
+    } catch {
+      return c.json({ error: 'address_exists' }, 409);
+    }
+  });
+  // A POST, not a DELETE with a body: a body on DELETE does not survive every
+  // proxy a Station sits behind.
+  app.post('/api/pairing/allowed-addresses/remove', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const change = await allowedAddressChange(c);
+    if ('refusal' in change) return change.refusal;
+    const { origin, operator, fixed } = change;
+    if ([...fixed.own, ...fixed.startup].includes(origin))
+      return c.json({ error: 'address_fixed' }, 409);
+    if (!allowedAddresses.store.remove(origin))
+      return c.json({ error: 'address_not_found' }, 404);
+    auditAllowedAddress(
+      'remove',
+      operator ? 'operator-credential' : 'operator-passkey',
+    );
+    return c.json({ status: 'removed', origin });
   });
 }
 

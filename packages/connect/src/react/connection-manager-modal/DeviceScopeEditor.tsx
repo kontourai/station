@@ -18,6 +18,7 @@ import {
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import { useState } from 'react';
+import { DEVICE_ACCESS_LEVELS } from '../../core/deviceAccessLevels';
 
 /**
  * Inline editor for a paired device's access (station#3816).
@@ -54,21 +55,9 @@ const BASE_PRESETS: ReadonlyArray<{
   label: string;
   detail: string;
 }> = [
-  {
-    preset: 'read-only',
-    label: 'Read-only',
-    detail: 'Can view and stream state. Cannot change anything.',
-  },
-  {
-    preset: 'delegation',
-    label: 'Delegation',
-    detail: 'Can read and operate. No terminal.',
-  },
-  {
-    preset: 'standard',
-    label: 'Standard',
-    detail: 'Can read, operate, and open a terminal.',
-  },
+  { preset: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
+  { preset: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
+  { preset: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
 ];
 
 /**
@@ -87,9 +76,9 @@ export type ScopeBaseChoice =
   | typeof COLLABORATOR_MANAGEMENT_CHOICE;
 const COLLABORATOR_MANAGEMENT_OPTION = {
   choice: COLLABORATOR_MANAGEMENT_CHOICE,
-  label: 'Participate in shared Projects',
-  detail:
-    'Lets this browser send replies and take actions allowed by the person’s Project role. Project admins can manage members. Selecting this clears the extra capabilities below.',
+  label: DEVICE_ACCESS_LEVELS['collaborator-management'].label,
+  // The shared line, then what only this editor can say about choosing it.
+  detail: `${DEVICE_ACCESS_LEVELS['collaborator-management'].detail} Project admins can manage members. Selecting this clears the extra capabilities below.`,
 } as const;
 
 /**

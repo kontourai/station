@@ -148,7 +148,7 @@ check is reused for it. The key you typed is cleared from the page once
 the check has finished, whatever it found, so a retry means pasting it again. Ollama with more than one model asks which to use; Amazon Bedrock asks for
 a region and one of default AWS credentials, a named AWS profile or a Bedrock API key. A
 provider added as **Proxy or gateway** is stored as a proxy, so it is tagged **Proxy** before
-anything uses it. The check is the `POST /api/connections/check` route: only the Station
+anything uses it. A proxy or **Custom endpoint** asks for its name, then its address (an empty one is refused under the field, with what goes there, and the button waits with the reason beside it), then a key that may be left out because a local server may want none; the page says, before the check, that engines can only be routed through a proxy that has a key. Behind **Advanced**, "What the server speaks" is "Detect when I check" (the default), "OpenAI format" or "Anthropic format", saved as `apiFormat`. Detecting asks the server's chat, Responses and Messages routes one empty request each (and a path that cannot exist, to tell a served route from an address that answers everything alike), so no model runs, and the saved-provider step then lists Claude Code, Codex and OpenCode with whether each can use it, and offers the route where it can. The detected answers are kept with the provider, for the address, format and key they were asked of. Choosing "Anthropic format" checks Anthropic's own model list and Messages route, so an endpoint that serves only Messages can be added. The check is the `POST /api/connections/check` route: only the Station
 operator can run it, it uses only the key you typed (never a saved one), it refuses link-local
 and cloud metadata addresses and does not follow a redirect, and it stores nothing. When it does not pass, the reason it gives is one of Station's own sentences for that kind of failure (the key refused, the address not found, no answer in time, and so on), never the error's own text, so a host name, a file path or a token in a network error is not shown. If the provider's model list only repeats the key you typed, Station hides the list, does not call the check passed, and asks for a default model to finish. A save that fails after the check says "nothing was saved" only when the Station itself said it stored nothing, and it says so as the Station refusing the save with the reason it gave ("Station refused to save …"), never as the provider refusing the key; that answer is final, and the saved list is not read to second-guess it. Any other failure leaves the outcome unknown, and a provider found afterwards never completes the add. Deleting a provider from its header menu says the result on the provider's page, not under Advanced. When the Station refused ("persisted: false") it still reads the provider by its id before saying anything is still set up: a 200 reads "Station didn't delete {name}. It said: \"…\". The provider is still set up.", quoting only that refusal's short reason after credentials, addresses and paths are scrubbed; a 404 means another client already deleted it, so the page returns to Providers with no message; anything else reads "Station didn't delete {name}, and couldn't confirm whether it's still set up. Refresh to check." with a **Refresh** button and no quoted reason. After any other failure Station reads the provider by its id the same way: a 404 means it was deleted, a 200 reads "Station didn't delete {name}. The provider is still set up.", and anything else reads "Station couldn't confirm whether {name} was deleted. Refresh to check." with a **Refresh** button. **Refresh** repeats that read by id, so a delete that could not be confirmed stays on the page until a read settles it. A provider's absence from the model list is never taken as proof of a delete, as a partial read leaves out the rows it could not read: the page keeps the provider's last-known row and says "This provider isn't here" only when a read by its id answers 404. An address that names an engine, or any connection that cannot serve a model, reads "This provider isn't here" too (with **Open it in Engines**, a link to that engine's own page, for an engine) and offers no provider action, so a deep link cannot delete one. A read by its id that fails otherwise reads "Couldn't read this provider" with the failure's own sentence (on this page only, a refused read says "Station refused this device access.", not that a message was not accepted; every other screen keeps the shared sentence), and **Retry** only when asking again could help; a saved provider whose record could not be read answers 503 from the Station, never 404. Settling a delete never reuses a read that began before the delete was answered, even one begun while the delete was pending, and a 404 found after a refusal takes the provider out of the saved list before the page returns to Providers. The text of a 500 or a failed request is never shown. A Station
 too old to have the route says it needs updating; it does not save the provider unchecked.
@@ -392,8 +392,10 @@ When that request is handed to the application shell, the dialog's status line
 follows it: waiting for approval, then saved. Station checks compatibility and displays the destination's
 reported identity. That public response is not a signing-key trust decision.
 In a browser, the destination must permit the current page's exact origin
-through its existing `--allowed-origin` startup setting. HTTPS pages may also
-block an HTTP destination. If identification fails, no access request has been
+through its existing `--allowed-origin` startup setting. (An address added on
+the destination's Station page lets a device there connect with a code; it does
+not let the page read the destination's identity before it holds a bearer.)
+HTTPS pages may also block an HTTP destination. If identification fails, no access request has been
 submitted. Use the native app or open the destination directly for Device
 pairing when the browser cannot read its response. The current receiver also
 checks browser pairing-request provenance separately: Chromium requests from
@@ -404,9 +406,9 @@ Station's trusted session.
 
 If the Station approves a request but this device cannot save the access, the
 request is held for review rather than retried automatically, because its
-one-time proof is spent. Choose **Pair again**: it retires the held request and
+one-time proof is spent. Choose **Connect again**: it retires the held request and
 sends a new one from the same per-origin client instance, and the Station's
-approval of that request supersedes the unsaved grant. Nothing needs revoking
+approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
@@ -600,7 +602,7 @@ and choose **Set up a broker route** in the list footer. This opens the same
 saved-route setup used by **Add computer**; the address, QR and pairing-code
 actions remain available in the manager.
 
-On iOS, a public setup link opens **Connect to a Station**. Give the Station a
+On iOS, a public setup link opens **Connect to your Station**. Give the Station a
 name with **Save this Station → Save Station**. The address comes from the link
 and is not yet verified; inspect it under **Connection details**. Saving does
 not connect, sign in, approve a Device, or grant Project access.
@@ -814,7 +816,7 @@ In the browser, open Computers (`/connections/computers`), then **Broker routes 
 broker setup**, to start the **Station signing key** step. This disclosure stays
 closed for ordinary direct-address and pairing use; saved route actions remain
 outside it. A fresh browser with no Device cookie can reach the same
-setup from **Connect to a Station → Use a broker invitation**. The operator can run
+setup from the broker invitation entry (hidden from the connect screen for the first release, and reached from the Station page). The operator can run
 `npm run --silent connection:key -- inspect --home=<absolute-home-path>` and
 send its public JSON report through a separate trusted channel. Compare the
 complete SHA-256 JWK thumbprint shown by the browser with the operator before
@@ -1582,12 +1584,60 @@ tested against local stand-ins for AWS sign-in and Kiro's portal and service.
 
 In **Providers**, save an OpenAI-compatible connection with the proxy address and key.
 Then open **Engines → Claude Code** or **Engines → Codex**, select that connection
-as the **Provider** under **Runs through**, and save. Choose a **Default model** from the discovered
-list and save it. **Check connection** sends one short message and reports whether
-the engine answered. A failed check is shown as **Check failed**; a model catalog
-alone does not override that result. **Refresh models** refreshes the catalog.
+as the **Provider** under **Runs through**. Selecting it saves the route. Choose
+a **Default model** in **Models**. **Check connection** sends one short message
+and reports whether the engine answered. **Check failed** stays visible even
+when a model catalog is available. Use **Refresh** in **Models** to update
+the catalog.
 
 Model requests use the proxy; the engine and its tools still run on this Station.
+
+Station does no translation between request formats, so a proxy can run an engine
+only if it answers that engine's own format: Claude Code speaks Anthropic's
+Messages format and Codex speaks OpenAI's Responses format. Station asks for it
+instead of assuming. A proxy's page lists **Engines that can use it**, each with
+the format it needs and whether the proxy answered it, and offers **Route Claude
+Code here** (or **Route Codex here**) only once it did. OpenCode keeps its own
+provider setup, and its row says Station cannot route it. On the engine's page the
+**Provider** list groups the proxies it can use apart from a disabled **Can't be
+used by Claude Code** group, and each one there says why: the address does not
+answer the format, the format could not be confirmed, it has no key, it has no
+server address, its last check failed, it has not been checked yet, it is a local Ollama, or it is a service
+preset rather than an address you added (Station routes an engine only through a
+proxy address; to use a service's own Anthropic or Responses address, add that
+address as a custom endpoint). Nothing asks on its own: a proxy with no stored
+answer shows "Not checked yet", and the Station operator is offered **Check**
+there. A device that may not ask sees the stored answer, or "Not checked yet".
+**Check connection** on the proxy asks again. The answer is kept with the
+provider, for the address, key and settings it was asked of, so editing the
+address or the key retires it. The key is tracked by a credential revision that
+Station mints when the key changes; it is not computed from the key, so nothing
+stored beside the answer can be used to test a guess at the key.
+
+Every way of routing an engine meets the same rules. The proxy must be an
+existing, enabled OpenAI-compatible provider with a valid HTTP or HTTPS address
+that carries no credentials, query or fragment, and a key, and a write that names
+one that is not is refused with the same fixed sentence on every path (the
+engine's page, the proxy's page after a confirmation, `PUT /config/app` and so
+`station config set` and Station Control's `update_config`). A keyless provider is
+still saved for ordinary model use; editing or disabling one an engine runs
+through, so that it would no longer qualify, is refused the same way. Then the
+proxy is asked, and one that does not answer, or cannot be asked, is refused
+before anything is written. The whole question has one 20-second deadline, both
+engines together, because it runs while the configuration is being written.
+Editing a provider an engine already runs through asks the new address and key
+too, and refuses the edit when the proxy would stop answering that engine's
+format. A route that arrives by any other way (a file edited by hand, a
+configuration from before this was asked, a proxy whose key changed) has no
+passing answer, so it is asked once before the engine's first launch through it;
+if the proxy does not answer, the launch is refused with a sentence that says to
+check the proxy under Providers, and Station never starts the engine on another
+connection in its place. `station config set --offline` writes the file with no
+Station running and cannot ask, so it refuses any change that sets or replaces an
+engine's proxy route and names the live command, `station config set
+agentConnections <json>` without `--offline`. An older Station that has no format
+check says so, and says to update it; there, a keyed, healthy proxy you added can
+still be chosen and saved as it could before formats were checked.
 
 A proxy's HTTP 429 or rate-limit cooldown does not mean its key is invalid and
 does not create a retained sign-in failure. Wait for the provider's reset or
@@ -2090,7 +2140,21 @@ Agent can bind its own provider through `execution.modelConnectionId`.
 For Station-engine Agents, connection selection uses that explicit binding,
 then `defaultLLMProvider`, then the sole enabled LLM connection. Several enabled
 connections without a default are ambiguous; readiness does not silently choose
-one. See [Agent configuration](agent-configuration.md#agent-configuration).
+one. A turn that names a model, whether Station relays it or a direct chat sends
+it with no provider, runs on the same binding, ahead of the Project's and
+Station's defaults, so readiness and the turn agree; a binding that is off,
+missing or lacks a server URL is refused naming the Agent's provider, and the
+turn never falls back to a default connection instead. The same binding makes
+the Agent not ready when it lacks a server URL. Without a binding, a relayed
+turn that names a model keeps the Project, then Station default chain, while a
+direct chat that names a model still has to name a configured provider
+connection. See
+[Agent configuration](agent-configuration.md#agent-configuration).
+
+A saved connection that cannot be used as it is saved (an OpenAI-compatible
+connection with no server URL, left by a save made before addresses were
+required) is skipped whenever Station picks a connection for a capability: it is
+never the Knowledge search model, whatever its order in the list.
 
 Search models or browse Favorites, Recent and provider collections. Filter by
 capability and adjust settings beside the list; on phones, switch between
@@ -2857,7 +2921,7 @@ Each relationship has one clear home:
   person's account. Save definition changes before managing the account.
   These controls expose the existing remote manual OAuth flow; they do not add
   hosted, unattended or membership-revocation support to personal credentials.
-- **Knowledge** manages Knowledge sources; see the [Knowledge guide](knowledge.md).
+- **Knowledge** is one status page with nothing to add: whether agents can search your files, the search model, what is indexed and when, links to each project's knowledge and to Your knowledge in Settings, and where the index is stored under Advanced; see the [Knowledge guide](knowledge.md).
 - When an agent tool depends on a disconnected tool server, **Repair
   connection** opens that exact server. Station does not label the tool
   available or ask the user to add it first.
@@ -2881,7 +2945,7 @@ and stream permitted state, but cannot mutate resources. Terminals
 additionally require `terminal:operate` (or `terminal:observe` to watch) and a
 device that belongs to the operator; **Standard** includes `terminal:operate`
 along with read and operate. The operator changes an existing Device's
-scope in place with **Paired devices** → the Device → **Change access**, or on
+scope in place with **Devices with access** → the Device → **Change access**, or on
 the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
@@ -2902,7 +2966,7 @@ screen says the same level, and a grant approved as asked is listed as
 either place, removes it for good and says so.
 
 An operator can separately grant **Manage device access** (`access:devices`)
-to an already-paired Device. Its CLI and Paired devices panel can then list,
+to an already-paired Device. Its CLI and Devices with access panel can then list,
 change scopes, revoke and remove revoked records remotely, using that Device's
 own credential. Only the operator may grant or remove `access:devices`; it
 never comes from pairing defaults, legacy `access:manage` or permission to use
@@ -2915,7 +2979,7 @@ devices** panel, the CLI and every approval. A new browser is named from its
 system and browser, for example `Windows · Chrome`. A browser an earlier
 release paired through a sign-in link may still be stored as `Station local UI`
 or `Station local UI (2)`; it keeps that name, and the CLI selects it by that
-name, until someone renames it from **Paired devices**. Starting the Station
+name, until someone renames it from **Devices with access**. Starting the Station
 never changes a stored name.
 
 An operator can separately grant **Approve pairing requests** (`access:approve`).

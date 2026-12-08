@@ -1003,6 +1003,9 @@
   font-weight: 400;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
+  /* A long example (a glob with several paths) wraps inside the dialog; at
+     phone width it used to run off the edge and clip. */
+  overflow-wrap: anywhere;
 }
 
 .project-page__scan-input {

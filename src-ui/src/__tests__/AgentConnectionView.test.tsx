@@ -78,6 +78,7 @@ const policyMutate = vi.fn();
 const upsertMutate = vi.fn();
 const deleteProfileMutate = vi.fn();
 const resetMutate = vi.fn();
+const checkFormats = vi.fn(async () => ({ formats: {}, checkedAt: 'now' }));
 const importProfileMutate = vi.fn();
 let saveFailure: Error | null = null;
 /** What a successful save answers; null leaves the save unanswered. */
@@ -468,6 +469,12 @@ vi.mock('@kontourai/station-sdk', () => ({
     error: smokeError,
   }),
   useModelConnectionsQuery: () => ({ data: modelConnections }),
+  useCheckProviderFormatsMutation: () => ({
+    mutateAsync: checkFormats,
+    isPending: false,
+  }),
+  usePluginVisibilityQuery: () => ({ isSuccess: true }),
+  ProviderFormatsUnsupportedError: class extends Error {},
   useReconnectACPConnectionMutation: (options: {
     onError?: (error: Error) => void;
   }) => ({
@@ -4542,7 +4549,15 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
       type: 'openai-compat',
       name: 'home-media',
       enabled: true,
-      config: { apiKeyConfigured: true },
+      config: {
+        apiKeyConfigured: true,
+        baseUrl: 'https://proxy.example.test',
+        isProxy: true,
+      },
+      readinessEvidence: {
+        level: 'prerequisite-ready',
+        check: { status: 'passed', formats: { 'openai-responses': 'answers' } },
+      },
       capabilities: ['llm'],
       status: 'ready',
       prerequisites: [],
@@ -4597,6 +4612,7 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   const stored = save.mock.calls.at(-1)?.[0];
   expect(stored.connection.config).not.toHaveProperty('apiKey');
   expect(stored.connection.config).not.toHaveProperty('env');
+  expect(stored.connection.config).not.toHaveProperty('defaultModel');
   modelConnections = [];
 });
 
@@ -4607,7 +4623,15 @@ test('the warning about existing chats stays in view on a saved proxy and when o
     type: 'openai-compat',
     name,
     enabled: true,
-    config: { apiKeyConfigured: true },
+    config: {
+      apiKeyConfigured: true,
+      baseUrl: 'https://proxy.example.test',
+      isProxy: true,
+    },
+    readinessEvidence: {
+      level: 'prerequisite-ready',
+      check: { status: 'passed', formats: { 'openai-responses': 'answers' } },
+    },
     capabilities: ['llm'],
     status: 'ready',
     prerequisites: [],

@@ -84,6 +84,19 @@ export type DispatchIntent = TaskDispatchInput & {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly monitor?: MonitorTaskDispatchIntent;
+  /**
+   * #5869: set by the Automation runtime alone, for a rule in steps whose
+   * Agent runs on Station's own engine. The Session starts on the engine
+   * adapter that answers from the Agent's saved model provider, with the
+   * model resolved against that provider, and with no model options. Every
+   * other part of the start (the Agent, its Project, its directory, the
+   * Session's binding) is what the Agent's own resolution answered. No
+   * route accepts this field.
+   */
+  readonly steppedAutomationStart?: {
+    readonly provider: EngineId;
+    readonly modelId: string;
+  };
   /** Exact standing Task incarnation admitted by the Automation runtime. */
   readonly recurringAutomationTask?: {
     createdAt: string;

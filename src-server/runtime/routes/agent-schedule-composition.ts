@@ -41,7 +41,9 @@ import { stationControlRequestAuthority } from '../../security/station-control-r
 import {
   type AutomationProposalStore,
   agentDefinitionDigest,
+  automationProposalForSurface,
 } from '../../services/automation/automation-proposals.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   type AgentScheduleStore,
@@ -143,6 +145,10 @@ export interface AutomationProposalCompositionDeps {
   proposingTurn(sessionId: string): string | undefined;
   untrustedContent(conversationId: string): Promise<boolean>;
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
+  /** #5869: whether the `automation-steps` preview is on; absent means off. */
+  stepsEnabled?(): boolean;
+  /** #5869: whether a rule's Agent runs on an engine that may run steps. */
+  steppedEngine?: SteppedEngineCheck;
 }
 
 /** The conversation a recorded wake-up belongs to; the guard's read. */
@@ -540,6 +546,10 @@ export function composeAgentSchedule(
     untrustedContent: async (conversationId) =>
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
+    stepsEnabled: () => proposals?.stepsEnabled?.() === true,
+    ...(proposals?.steppedEngine
+      ? { steppedEngine: proposals.steppedEngine }
+      : {}),
     person,
     operator: async (request) => proposals?.operator(request),
     logger: deps.logger,
@@ -582,8 +592,11 @@ export function composeAgentSchedule(
             } catch {
               marked = true;
             }
+            // #5869: read at each listing. With the steps preview off a
+            // rule in steps is described as the same rule without steps.
+            const stepsEnabled = proposals?.stepsEnabled?.() === true;
             return open.map((proposal) => ({
-              ...proposal,
+              ...automationProposalForSurface(proposal, stepsEnabled),
               untrustedContentNow: marked,
             }));
           },
