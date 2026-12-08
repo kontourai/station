@@ -238,7 +238,11 @@ describe('a new Session in a Project starts with its brief and memory on every e
           threadId,
           provider: engine,
           cwd: tmp,
-          metadata: { projectSlug, agentSlug: 'agent' },
+          metadata: {
+            projectSlug,
+            agentSlug: 'agent',
+            ...(userId ? { userId } : {}),
+          },
         },
       },
       { userId },
@@ -277,6 +281,7 @@ describe('a new Session in a Project starts with its brief and memory on every e
     async (engine) => {
       const userId = 'human:owner';
       const threadId = await startIn(engine, 'export', userId);
+      expect(service.sessionRecordedOwnerId(threadId)).toBe(userId);
       const adapter = adapters.find((item) => item.provider === engine)!;
       const text =
         'Private background. Use the owner-specific release checklist.';
@@ -299,19 +304,22 @@ describe('a new Session in a Project starts with its brief and memory on every e
 
       await send('Start the export.');
       const first = adapter.sendTurn.mock.calls[0]?.[0];
-      expect(read).toHaveBeenCalledWith({
-        relayOwner: userId,
-        conversationId: threadId,
-      });
+      expect(read).toHaveBeenCalledWith(
+        expect.objectContaining({
+          relayOwner: userId,
+          conversationId: threadId,
+        }),
+      );
       expect(first?.input).toContain(text);
       expect(first?.displayInput).toBe('Start the export.');
-      expect(first?.ambientContext).not.toContain(text);
+      expect(first?.ambientContext ?? '').not.toContain(text);
       expect(delivered).toHaveBeenCalledOnce();
       await vi.waitFor(() =>
         expect(
           canonicalEvents(threadId).some((e) => e.method === 'turn.completed'),
         ).toBe(true),
       );
+      expect(JSON.stringify(canonicalEvents(threadId))).not.toContain(text);
 
       await send('Continue the export.');
       expect(adapter.sendTurn.mock.calls[1]?.[0].input).not.toContain(text);
