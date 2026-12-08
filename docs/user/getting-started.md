@@ -853,10 +853,11 @@ returns to the chat it was asked from (on a phone, **Back to parent chat** in
 the chat's **⋯** sheet). It is there when you reopen an older side chat from a
 link too, whether or not its chat is in the lists you have loaded.
 
-In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
-row, as an ordinary fork is, in the lane its own work puts it in. Only History
-nests it: there it is listed under **Side chats** on its chat's row and left out
-of the top level. A side chat in another Project than the one History is
+Home, the Inbox and the legacy **Open chat** picker show a side chat in the
+status group for its own work. With **Chat workspace** on, the desktop Project
+sidebar and chat palette list it beneath its parent when both chats are visible.
+History lists it under **Side chats** on its parent's row. A side chat in another
+Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat
 closes its tab, exactly as closing any fork's tab does, and it stays listed with
 its chat. A side chat with nothing sent in it stays listed until you delete it,

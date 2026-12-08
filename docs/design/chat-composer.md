@@ -1938,7 +1938,9 @@ Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
 to open the chat palette. Type to filter chats by title, use the arrow keys to
 move, and press Enter to open. Ctrl+Enter opens the selected chat in the dock.
 The **All** and **This project** scope applies to both the desktop list and the
-palette. Choose **Search messages** to search message contents.
+palette. Choose **Search messages** to search message contents. With **Side chats**
+enabled, both lists place a side chat beneath its parent when both rows are
+visible. The conversation inventory supplies the parent relationship.
 
 ## Inbox shelves and conversation resolution
 
