@@ -5839,6 +5839,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/config/app/log-level' },
     { method: 'PUT', path: '/config/app/log-level' },
     // The leaf also requires a current operator principal.
+    { method: 'GET', path: '/config/autopilot-grants' },
+    { method: 'POST', path: '/config/autopilot-grants' },
+    { method: 'DELETE', path: '/config/autopilot-grants' },
+    { method: 'DELETE', path: '/config/autopilot-grants/:id' },
+    { method: 'GET', path: '/config/autopilot-grants/sessions/:id' },
+    // The leaf also requires a current operator principal.
     { method: 'GET', path: '/config/delegation-grants' },
     { method: 'POST', path: '/config/delegation-grants' },
     { method: 'DELETE', path: '/config/delegation-grants/:id' },

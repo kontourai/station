@@ -56,5 +56,5 @@
 .skeleton-status-label {
   display: var(--loading-label-display, none);
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
 }

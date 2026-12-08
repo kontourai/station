@@ -11,7 +11,7 @@
 
 .shortcuts-cheatsheet__category {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: var(--st-prose);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -42,7 +42,7 @@
   background: var(--bg-tertiary);
   border: 1px solid var(--border-primary);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   font-family: var(--font-mono, monospace);
   color: var(--text-primary);
 }

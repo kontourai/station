@@ -114,11 +114,11 @@ reference. Choosing a route explicitly replaces custom connection environment/co
 overrides. Station never edits the user's global CLI configuration. A managed policy that
 locks the engine's environment (#4520) makes the route and those overrides inert.
 
-Save the connection to discover its models, choose a **Default model**, and use **Check
-connection**. The check sends one short, potentially billable message. It can retry an old
+Choose the route to save it and discover its models. Choose a **Default model** in
+**Models** and use **Check connection**. The check sends one short, potentially billable message. It can retry an old
 authentication failure, but cannot bypass missing binaries or other prerequisites. A failed
 or timed-out check leaves failure evidence; only a proven successful turn restores runtime
-health. **Refresh models** re-reads the connection catalog and does not send a chat turn.
+health. **Refresh** in **Models** re-reads the connection catalog without sending a chat turn.
 
 Claude uses the proxy's Messages root. Codex uses child-process provider overrides and its
 native model catalog, preserving the existing config home and resume history. A selected
@@ -235,11 +235,10 @@ observed there. `rules/` is deliberately excluded pending evidence it is codex-o
 not a third-party addition. Disclosed caveat: `config.toml` may itself carry
 `[mcp_servers.*.env]` secrets and `[projects]` trust entries — accepted under the same
 explicit-user-action reasoning as claude's `settings.json`. Auth-state detection
-(`detectCodexAuthState`) reads only `<profileDir>/auth.json` — unlike Claude, there is no
-env-var shortcut and no macOS Keychain analog (`keychainAuthPossible` is always `false` for
-codex); a user whose real CLI reads `cli_auth_credentials_store = "keychain"` in
-`config.toml` shows as `unauthenticated` here even though the CLI itself may authenticate
-fine outside Station's app-home profile — a conservative, disclosed direction, not a bug.
+(`detectCodexAuthState`) reads `<profileDir>/auth.json` for file-backed sign-in.
+On macOS, it also reads the Keychain entry tied to the profile's canonical path
+when its `config.toml` selects `keyring` or `auto`. Importing a profile does
+not copy the original profile's Keychain entry.
 
 **The global-config refusal guard — workspace-overlay channel policy.** Any materializer
 using the workspace-overlay channel (today: Claude skills materialization,

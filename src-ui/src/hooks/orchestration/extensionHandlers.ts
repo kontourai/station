@@ -17,6 +17,12 @@ function readPayloadString(payload: unknown, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** `status.type` of a Kiro status report, when it has one. */
+function kiroStatusType(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== 'object') return undefined;
+  return readPayloadString((payload as Record<string, unknown>).status, 'type');
+}
+
 function readPayloadNumber(payload: unknown, key: string): number | undefined {
   if (!payload || typeof payload !== 'object') return undefined;
   const value = (payload as Record<string, unknown>)[key];
@@ -192,6 +198,7 @@ export function handleExtensionNotificationEvent(
     if (!url) return;
     chatStore.addEphemeralMessage(event.threadId, {
       role: 'system',
+      endsWhen: 'dismissed',
       content: `**Authentication required** — An MCP server needs you to sign in:\n[Open authentication page](${url})`,
     });
     return;
@@ -201,14 +208,40 @@ export function handleExtensionNotificationEvent(
     binding.consumer === 'ui.kiro.compaction-status' ||
     binding.consumer === 'ui.kiro.clear-status'
   ) {
-    const fallback =
-      binding.consumer === 'ui.kiro.compaction-status'
-        ? 'Context compacted.'
-        : 'History cleared.';
-    const message = readPayloadString(event.payload, 'message') || fallback;
+    // Kiro sends a compaction report twice, `status: {type: 'started'}` then
+    // `{type: 'completed'}` (kiro-cli 3.8.2, station#5963), and a clear report
+    // once with no status. One line per kind is kept and each report replaces
+    // it. A finished compaction is drawn by the durable transcript marker the
+    // adapter mints (`kiro-acp/context-compacted`), so its progress line goes.
+    const kind =
+      binding.consumer === 'ui.kiro.compaction-status' ? 'compaction' : 'clear';
+    if (kind === 'compaction' && kiroStatusType(event.payload) !== 'started') {
+      const kept = chat.ephemeralMessages?.filter(
+        (message) => message.extensionStatus !== 'compaction',
+      );
+      if (kept && kept.length !== chat.ephemeralMessages?.length)
+        chatStore.updateChat(event.threadId, { ephemeralMessages: kept });
+      return;
+    }
+    const content =
+      readPayloadString(event.payload, 'message') ||
+      (kind === 'compaction' ? 'Compacting context…' : 'History cleared.');
+    const existing = chat.ephemeralMessages?.find(
+      (message) => message.extensionStatus === kind,
+    );
+    if (existing) {
+      chatStore.updateChat(event.threadId, {
+        ephemeralMessages: chat.ephemeralMessages?.map((message) =>
+          message === existing ? { ...message, content } : message,
+        ),
+      });
+      return;
+    }
     chatStore.addEphemeralMessage(event.threadId, {
       role: 'system',
-      content: message,
+      endsWhen: 'dismissed',
+      extensionStatus: kind,
+      content,
     });
     return;
   }

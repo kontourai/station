@@ -1,0 +1,7 @@
+{
+  "revision": "d605526b7b441c57fb3f38d7515a3bd25eebca82",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Marker paragraph now names the ACP mapper's Kiro compaction marker and its marker-namespace drop, matching extension-transcript-markers.ts and acp-adapter-events.ts. Other module claims unchanged.","inputs":["docs/architecture/module-map.md","packages/shared/src/extension-transcript-markers.ts","src-server/providers/adapters/acp-adapter-events.ts","src-shared/__tests__/extension-notification-bindings.test.ts","src-ui/src/hooks/orchestration/extensionHandlers.ts"]}
+  ]
+}

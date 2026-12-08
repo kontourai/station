@@ -728,8 +728,11 @@ finishing in the background updates its conversation without selecting it again.
 Switching conversations and coming back in the same tab keeps the message the
 reader was on at the same point in the viewport when it is still available.
 That position belongs to the verified Station, account and Project scope. A
-message link takes precedence without adding a Back step to the mobile reader.
-Leaving before that link can show its message keeps the reader's previous place.
+link to a message in the current chat takes precedence without adding a Back
+step. A link from one transcript to another chat creates a history entry.
+Back restores the originating chat, including its draft and reading position
+when that message is still available. Forward reopens the linked chat.
+Leaving before a message link can resolve keeps the reader's previous place.
 If a pending message arrives while the Inbox covers the reader, **Back to chat**
 reveals that message once the transcript is visible again.
 Opening Inbox while reading keeps the saved row even if a reply completes
@@ -745,8 +748,9 @@ messages and try again by reopening the conversation; the failed read does not
 erase their saved place.
 Returning to the latest message clears the remembered position so the next
 visit follows new replies.
-Moving between Inbox and its reader uses a short, interruptible entry transition;
-input and navigation do not wait for it. The existing **Appearance → Motion →
+Moving between Inbox and its reader, or following a link between chats on a
+phone, uses a short transition in the direction of navigation. Input and
+navigation stay available during the transition. The existing **Appearance → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.
 Completed answers expose an
 icon-only Branch action beside Copy, using the recorded turn's existing fork
@@ -1088,7 +1092,11 @@ the summary counts reasoning steps separately from tools. Opening the group
 keeps reasoning disclosures among the calls in their original order. The
 **Show reasoning** setting removes both the steps and their count. Standalone
 reasoning keeps its existing disclosure; commentary, artifacts, errors and
-approval controls retain their visible boundaries.
+approval controls retain their visible boundaries. While the summary's code is
+still loading, or if it fails to load, the group stays one line counting its
+tool calls and reasoning steps; as in the summary, a call waiting on a grant
+and the calls running now stay visible below it. Opening that line lists the rows in order and retries the load
+([boundary](../../src-ui/src/components/chat/ToolCallBatchBoundary.tsx)).
 
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
@@ -1211,6 +1219,38 @@ without the directory retain the explicitly labelled loaded-window map.
   move it back when the glide finishes.
 
 History replay has its own timeline and shows no rail.
+
+### Ephemeral notices
+
+An ephemeral notice is a system line the browser adds to a chat. It is not part
+of the conversation record, so a reload or opening another conversation drops
+it. A notice describes one moment or one condition, so each one names what ends
+it (`EphemeralEnd`, `endsWhen`), and the type checker refuses a notice that
+names nothing:
+
+| Ends when | Used for | Examples |
+| --- | --- | --- |
+| The next send (`next-send`) | The result of something the person just did | Command output and refusals, Stop outcomes, "Model selected", "Approval mode set", a message not sent again because it was already delivered |
+| No turn is running (`turn-idle`) | Advice about the running turn | "Send it after the turn finishes", MCP prompts and attachments that cannot be queued during a turn, steering confirmations and held steers |
+| The turn starts (`turn-started`) | Waiting for the turn to start | "Wait for the turn to start before using Send now" |
+| Nothing waits to send (`retry-settled`) | The queued-retry notice | "Send wasn't confirmed — queued to retry automatically" |
+| Dismissal (`dismissed`) | A failure to read and act on, or text kept nowhere else | Send failures, a full-access refusal, a dropped queued message with its text, background task results, Station's session-posture warnings, an MCP sign-in link |
+
+The chat store removes `turn-idle` and `turn-started` notices on the update
+that ends their condition. A send the person makes removes `next-send`
+notices; an outbox replay is not their send and removes none. Every slash
+command's output is `next-send`. A send failure stays readable after a later
+send, without its Retry (#4400).
+
+Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
+`status: {type: "started"}`, then `{type: "completed"}` with the engine's
+summary (kiro-cli 3.8.2, observed in #5963). While it runs, the chat shows one
+ephemeral line, **Compacting context…**. The completed report removes that
+line, and the adapter records a durable `kiro-acp/context-compacted` marker,
+which the transcript draws as **Context compacted**, as it does for Codex and
+Grok. The summary is never shown. `_kiro.dev/clear/status` carries no status,
+so a clear stays one ephemeral **History cleared.** line. The v3 engine
+refuses `_kiro.dev/commands/execute` and sends neither report.
 
 ## 1. The principle: if an agent can't drive it, it's broken
 
@@ -1730,6 +1770,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   sheet on a phone) so the short dock cannot clip it: focus moves to **Keep
   it**, and Keep it, Escape or a tap outside returns focus to **Discard…**.
   Confirming from any of these places removes the queued turn and its notice.
+  The notice also goes as soon as Station accepts the message, even while the
+  turn it started is still running, so it never offers Discard for a message
+  that was delivered.
   With composer priority, the chip strip drops to one scrolling row before
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
@@ -1917,7 +1960,11 @@ linked pull request chips and observed worktree diff counts. The PR chip opens
 the selected pull request beside Chat. If several are linked, it opens a chooser.
 The pull request picker below search and scope filters or sorts Chats by observed state.
 Filtering includes only matching observations. Closing a PR opened from a row
-returns focus to that row.
+returns focus to that row. With the device Linked pull requests preview on, the
+chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
+its tooltip and accessible name, and inbox search and Search's Chats rows also
+match a linked pull request's number, `owner/repo#N`, URL or observed title
+through one shared matcher (`linked-pull-request-search.ts`).
 Mark done offers a
 transient Undo toast, which **Undo last action** (⌘Z / Ctrl+Z, rebindable)
 also reaches while the toast is shown. Native editor and terminal undo retain

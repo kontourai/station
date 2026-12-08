@@ -145,7 +145,7 @@ function CommandBlock({ command }: { command: string }) {
           // Break between words, so a device id stays whole and copies the
           // way it reads; only a word too long for the line is split.
           overflowWrap: 'anywhere',
-          fontFamily: 'var(--font-mono, monospace)',
+          fontFamily: 'var(--font-mono)',
           fontSize: '0.9em',
         }}
       >
@@ -163,7 +163,7 @@ function CommandBlock({ command }: { command: string }) {
           borderRadius: '4px',
           color: 'var(--text-secondary, inherit)',
           cursor: 'pointer',
-          fontSize: '12px',
+          fontSize: 'var(--st-meta)',
           padding: '2px 8px',
         }}
       >

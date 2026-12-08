@@ -36,6 +36,7 @@ import {
   DefaultAgentMutationError,
   isRegistryDefaultAgent,
   materializeEngineAgent as materializeEngineAgentFile,
+  registerEngineConnection,
   withoutReservedStationBinding,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
@@ -314,9 +315,11 @@ export class AgentService {
     }
   }
 
-  private async registryDefaults(): Promise<AgentMetadata[]> {
-    if (!this.getAgentRegistry) return [];
-    const registry = await this.getAgentRegistry();
+  private async registryDefaults(
+    registry?: AgentRegistry,
+  ): Promise<AgentMetadata[]> {
+    registry ??= await this.getAgentRegistry?.();
+    if (!registry) return [];
     const runtimeDefaultExecution = runtimeStationEngineExecution(
       this.agentMetadataMap,
     );
@@ -614,8 +617,10 @@ export class AgentService {
    */
   async materializeEngineAgent(
     engineId: string,
+    options: { explicitAdd?: boolean } = {},
   ): Promise<{ slug: string; created: boolean; spec: AgentSpec }> {
-    const defaults = await this.registryDefaults();
+    const registry = await this.getAgentRegistry?.();
+    const defaults = await this.registryDefaults(registry);
     const identity = defaults.find(
       (agent) =>
         agent.execution?.agentConnectionId === engineId ||
@@ -630,6 +635,21 @@ export class AgentService {
       identity.name,
     );
     const spec = await this.configLoader.loadAgent(slug);
+    const adopted = registry?.engineConnections.find(
+      (item) => item.id === identity.execution?.agentConnectionId,
+    );
+    if (
+      options.explicitAdd &&
+      adopted?.source?.kind === 'native' &&
+      adopted.source.addedBy === 'station'
+    ) {
+      await registerEngineConnection(
+        this.configLoader,
+        adopted.id,
+        { kind: 'native' },
+        { requireExplicitAdd: true },
+      );
+    }
     if (created) agentOps.add(1, { operation: 'create', agent: slug });
     return { slug, created, spec };
   }

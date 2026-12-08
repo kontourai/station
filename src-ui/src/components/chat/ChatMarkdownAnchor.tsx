@@ -333,10 +333,14 @@ export function ChatMarkdownAnchor({ href, children, ...props }: AnchorProps) {
         onClick={(event) => {
           if (!isPlainClick(event) || sessionLink.hash) return;
           event.preventDefault();
-          navigationStore.navigate(sessionLink.pathname, {
-            ...clearSurfaceDeepLinkParams(),
-            ...Object.fromEntries(sessionLink.searchParams),
-          });
+          navigationStore.navigate(
+            sessionLink.pathname,
+            {
+              ...clearSurfaceDeepLinkParams(),
+              ...Object.fromEntries(sessionLink.searchParams),
+            },
+            { transcriptChatLink: true },
+          );
         }}
       >
         {children}
