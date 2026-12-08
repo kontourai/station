@@ -24,23 +24,24 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateConfigMutation: () => state.update,
 }));
 
-import { LanDiscoveryControl } from '../LanDiscoveryControl';
+import { NearbyDiscovery } from '../NearbyDiscovery';
+
+const NAME = 'Let nearby devices find Studio Mac';
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.query.isPending = false;
   state.provenance = {};
 });
-it('shows saved opt-in separately from loopback-only runtime status and sends only the intended setting', () => {
-  render(<LanDiscoveryControl />);
-  const toggle = screen.getByRole('switch', {
-    name: 'Discover this Station nearby',
-  });
+
+it('names the Station, shows saved opt-in apart from loopback-only status, and sends only the intended setting', () => {
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  const toggle = screen.getByRole('switch', { name: NAME });
   expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(screen.getByRole('status').textContent).toContain(
     'Configure a LAN listener.',
   );
-  expect(screen.getByText(/name and local address visible/)).toBeTruthy();
+  expect(screen.getByText(/same Wi-Fi see it in their list/)).toBeTruthy();
   fireEvent.click(toggle);
   expect(state.update.mutate).toHaveBeenCalledWith({
     lanDiscoveryEnabled: false,
@@ -49,13 +50,14 @@ it('shows saved opt-in separately from loopback-only runtime status and sends on
 
 it('keeps discovery disabled while reading the host status', () => {
   state.query.isPending = true;
-  render(<LanDiscoveryControl />);
+  render(<NearbyDiscovery stationName="Studio Mac" />);
   expect(
     screen.getByRole('status', { name: 'Reading discovery status' }),
   ).toBeTruthy();
-  expect(
-    screen.getByRole('switch', { name: 'Discover this Station nearby' }),
-  ).toHaveProperty('disabled', true);
+  expect(screen.getByRole('switch', { name: NAME })).toHaveProperty(
+    'disabled',
+    true,
+  );
   expect(state.update.mutate).not.toHaveBeenCalled();
 });
 
@@ -68,10 +70,8 @@ it('#4517: a managed lock disables the toggle and names the organization', () =>
       supportUrl: 'https://help.example/station',
     },
   };
-  render(<LanDiscoveryControl />);
-  const toggle = screen.getByRole('switch', {
-    name: 'Discover this Station nearby',
-  });
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  const toggle = screen.getByRole('switch', { name: NAME });
   expect(toggle).toHaveProperty('disabled', true);
   expect(screen.getByText('Managed by Acme')).toBeTruthy();
   expect(
@@ -79,4 +79,28 @@ it('#4517: a managed lock disables the toggle and names the organization', () =>
   ).toBeNull();
   fireEvent.click(toggle);
   expect(state.update.mutate).not.toHaveBeenCalled();
+});
+
+it('says nothing about its status when it is Off, or On and found', () => {
+  const { unmount } = render(<NearbyDiscovery stationName="Studio Mac" />);
+  unmount();
+  state.query.data = {
+    lanDiscoveryEnabled: false,
+    lanDiscoveryStatus: { state: 'disabled', message: 'Discovery is off.' },
+  } as never;
+  const off = render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.queryByRole('status')).toBeNull();
+  off.unmount();
+  state.query.data = {
+    lanDiscoveryEnabled: true,
+    lanDiscoveryStatus: {
+      state: 'published',
+      message: 'Visible on the local network.',
+      serviceName: 'Studio',
+      addresses: ['192.0.2.4'],
+      port: 3141,
+    },
+  } as never;
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.queryByRole('status')).toBeNull();
 });

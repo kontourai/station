@@ -112,21 +112,55 @@ RAG namespaces for the user's message and adds the best-matching chunks
 (at most four, above a minimum score) to the turn's context. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
-adds new files only: a path already in the namespace is reported as already
-indexed and is not re-read, so an edited file keeps its earlier content until
-it is removed and indexed again.
+adds files new to the namespace and reads again a file that changed since a
+scan indexed it. The stored hash of the file's raw bytes is compared with the
+file's, so an edit to its front matter alone counts as a change and an
+unchanged file costs a read and no embedding; when only the front matter
+changed, the vectors already stored are kept. A rescan refreshes only documents
+a scan wrote: a document uploaded at the same path is never overwritten, and
+the scan counts it as already there. The result counts files added, refreshed,
+unchanged and skipped, and what the walk left out, in exact numbers. A file
+removed from the folder stays in the namespace until it is removed there.
 
 Because indexed files reach that Project's chat turns, check what a scan
-picks up. "Index directory" does not read `.gitignore`. It skips only the
-directories `.git`, `node_modules`, `dist`, `build`, `.cache`, `__pycache__`,
-`target` and `.next`, and picks files by extension, including configuration
-types such as `.json`, `.yaml`, `.yml` and `.toml`, which can hold secrets. A
-scan takes at most 200 files and goes at most eight directories deep. It skips
-empty files, files over 500,000 characters, and symbolic links, which it never
-follows. To narrow it, use the exclude patterns in the scan dialog under the
-Project's Files & connections; the button in Project settings › Project
-knowledge scans with no patterns. The scan API and `useKnowledgeScanMutation`
-accept `includePatterns` and `excludePatterns` too.
+picks up. "Index directory" follows the `.gitignore` files at and below the
+scanned folder, in git's order (the last matching rule wins, a deeper file
+overrides a shallower one, `!` brings a path back unless a folder above it is
+left out). It supports blank lines, `#` comments, `!`, a trailing `/` for
+folders only, a leading or inner `/` to anchor, `*`, `?` and `**`, and the
+escapes `\#`, `\!` and `\ `. Names match as git matches them in that folder:
+without regard to case when the checkout's git config says
+`core.ignorecase=true` (or says nothing and the folder's file system treats
+`A.md` and `a.md` as one name), and by exact case otherwise. If Station cannot
+tell which applies, it counts the folder as one it could not use and leaves it
+out. A rule it does not interpret, a character class
+(`[abc]`) or any other backslash escape, means Station cannot tell what git
+would leave out, so the folder holding that `.gitignore` is left out and
+counted. The same holds for a `.gitignore` that cannot be read, is a symbolic
+link, is over 256 KB or has over 2,000 rules. The scan does not read a parent
+repository's `.gitignore`, `.git/info/exclude` or a global ignore file. It also
+skips every file and folder whose name starts with a dot, so `.env`, `.npmrc`
+and `.secrets.yaml` are never read, and the directories `node_modules`, `dist`,
+`build`, `.cache`, `__pycache__` and `target`, and picks files by extension,
+including configuration types such as `.json`, `.yaml`, `.yml` and `.toml`,
+which can hold secrets that no `.gitignore` names. A scan takes at most 200
+files, reads at most 20,000 directory entries (each folder's entries are read
+as a stream and charged as they come, so one huge folder costs no more than
+that) and goes at most eight directories deep, visiting entries in name order;
+when it stops at a limit the result says so, and when folders were too deep it
+says that too. Files after a limit are not indexed until the include patterns
+choose them. It skips empty files, files over 500,000 characters, and symbolic
+links and Windows junctions, which it never follows. A namespace tied to a
+named repository starts from that checkout's real path: if its folder path
+passes through a link or junction that leads outside the checkout, the scan is
+refused ("Station can't scan that folder") and nothing is listed or stored. It holds on to the folder
+you chose while it reads: each file is opened once and checked against what
+the walk saw, and its real location must still lie inside the chosen folder, so
+a path swapped for a link after the walk is not read; a file that grows past
+the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
+in the scan dialog under the Project's Files & connections; the button in
+Project settings › Project knowledge scans with no patterns. The scan API and
+`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
@@ -178,7 +212,7 @@ Proposals submitted through this route are attributed to the operator; Corpus
 refuses that same person as an approver. Corpus permits the proposer to reject a
 proposal, but rejection retains its content. Proposal content remains in the
 store until erased through a separately authorized flow.
-With the preview enabled, **My knowledge store** lists proposals for lookup and
+With the preview enabled, **Your knowledge** lists proposals for lookup and
 can look up a record or proposal by ID. The preview identifies the target; affected claims are
 unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
 Corpus provides a cascade preview, but Station does not show it yet.
@@ -187,7 +221,7 @@ Erasure remains unavailable until index cleanup and recovery are fenced
 
 ### Review, recall and brief
 
-With the preview on, **Settings → My knowledge → My knowledge store → Your
+With the preview on, **Settings → Your knowledge → Your
 saved memories** does three things with what your agents have
 learned about you and your work:
 
@@ -531,7 +565,7 @@ only results.
 Station's own conversation history — everything under `station runs`/the chat history, both
 native-SDK (Claude/Codex) sessions and managed-runtime chats — is itself registered as a read-only
 knowledge store root, `root:conversations`, when the `knowledgeStores` setting is on in a personal-host runtime. Hosted
-tenant runtimes suppress this root. Turn it on in **Settings → My knowledge store → Past conversations in
+tenant runtimes suppress this root. Turn it on in **Settings → Your knowledge → Past conversations in
 Knowledge** (off by default) and restart Station. Then run a reindex (below), which needs an embedding
 connection and the Station operator. Turning the setting off does not remove the root, and it cannot be
 deleted. This means
@@ -557,9 +591,9 @@ this differs from a Kit-format file-tree adapter).
 Everything above describes the store/index model once it exists. This section covers how a new
 Station user actually gets a knowledge store in the first place, without reading any of it.
 
-### Settings: My knowledge store
+### Settings: Your knowledge
 
-**My knowledge store** in Settings is an operator-managed personal store on
+**Your knowledge** in Settings is an operator-managed personal store on
 the connected Station. Settings search and the published registry identify
 this row as personal. The card displays the first ordinary personal root
 returned by the server. It skips author-private memory roots and the read-only
@@ -839,7 +873,7 @@ npm run build --prefix examples/meeting-notes
 
 Once installed, open the **Meeting Notes** layout in a project (or your personal workspace). It
 needs at least one registered knowledge store — create your personal one first via
-**My knowledge store** in Settings if you haven't already (see
+**Your knowledge** in Settings if you haven't already (see
 ["Optional setup in Settings"](#optional-setup-in-settings) above). The layout has
 three tabs: **Capture**, **Library**, and **Ask**.
 

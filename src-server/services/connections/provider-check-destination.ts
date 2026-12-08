@@ -23,6 +23,7 @@
  */
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import { raceWithSignal } from '../../utils/bounded-async.js';
 
 type ProviderCheckDestinationReason =
   | 'unreadable-address'
@@ -106,6 +107,7 @@ const resolveAll: Resolve = async (host) =>
 export async function assertProviderCheckDestination(
   address: string,
   resolve: Resolve = resolveAll,
+  signal?: AbortSignal,
 ): Promise<void> {
   let url: URL;
   try {
@@ -127,8 +129,12 @@ export async function assertProviderCheckDestination(
   if (isIP(host) !== 0) return;
   let resolved: string[];
   try {
-    resolved = await resolve(host);
-  } catch {
+    // A resolver that never answers must not outlast the caller's deadline.
+    resolved = await raceWithSignal(resolve(host), signal);
+  } catch (error) {
+    // The caller's own deadline is not "the provider did not resolve": it ends
+    // the request the way an aborted request ends.
+    if (signal?.aborted) throw error;
     // Not resolving is the provider being unreachable, which the check reports
     // itself; it is not a reason to refuse here.
     return;
@@ -159,7 +165,11 @@ export function createProviderCheckFetch(
         : input instanceof URL
           ? input.href
           : input.url;
-    await assertProviderCheckDestination(target, resolve);
+    await assertProviderCheckDestination(
+      target,
+      resolve,
+      init?.signal ?? undefined,
+    );
     const response = await base(input, { ...init, redirect: 'manual' });
     if (
       REDIRECT_STATUSES.has(response.status) ||

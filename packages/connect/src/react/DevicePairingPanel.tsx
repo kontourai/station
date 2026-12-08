@@ -2,6 +2,7 @@ import { restoreHeldPairingExchanges } from '../core/pendingPairingExchangeJourn
 import './DevicePairingPanel.css';
 import {
   DEFAULT_PAIRING_SCOPE_PRESET,
+  type DevicePairingExchangeAccess,
   type DevicePairingOffer,
   type DevicePairingRequest,
   type PairedDevice,
@@ -10,6 +11,7 @@ import {
   pairingScopePresetString,
   type StationProfileCredentialRef,
 } from '@kontourai/station-contracts';
+import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
 import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   parseStationRoutesResponse,
@@ -17,7 +19,10 @@ import {
   type StationRoute,
 } from '@kontourai/station-contracts/station-routes';
 import {
+  Fragment,
+  type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -30,12 +35,15 @@ import {
   hasCameraApi,
 } from '../core/cameraSupport';
 import { isLoopbackUrl } from '../core/connectionProfile';
+import { DEVICE_ACCESS_LEVELS } from '../core/deviceAccessLevels';
 import { describeDeviceScope, deviceRevokeError } from '../core/deviceActivity';
 import {
   deriveDefaultDeviceName,
   type NavigatorUAData,
 } from '../core/deviceLabel';
 import {
+  accessRequestNeedsOwnAddress,
+  checkPairingAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   describeAccessRequestFailure,
@@ -43,12 +51,14 @@ import {
   encodeDevicePairingPayload,
   knownOperatorCli,
   loadPendingExchange,
+  type PairingAddressCheck,
   type PendingPairingExchange,
   requestCurrentStationAccess,
   requestDevicePairing,
   retirePendingExchangeAfterReview,
   type ScannedPairingOffer,
   savePendingExchange,
+  stationAddressForDisplay,
 } from '../core/devicePairing';
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';
@@ -107,6 +117,8 @@ export interface PairingResult {
   /** Native host-allocated target keyring reference. */
   credentialRef?: StationProfileCredentialRef;
   browserSession: boolean;
+  /** What the Station resolved for the issued credential, when it said. */
+  access?: DevicePairingExchangeAccess;
   /** Expected account receipt for immutable guest onboarding intent. */
   requiredAccountBinding?: DevicePairingRequest['accountCandidate'];
 }
@@ -205,6 +217,21 @@ function CopyCommandButton({
   );
 }
 
+const TYPED_CODE_LENGTH = 10;
+
+/** What a person typed or pasted, as a code: upper case, no dash or spaces. */
+function normalizeTypedCode(input: string): string {
+  return input
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/gu, '')
+    .slice(0, TYPED_CODE_LENGTH);
+}
+
+/** A code as it is drawn: two groups of five, as the Station shows it. */
+function formatTypedCode(code: string): string {
+  return code.length > 5 ? `${code.slice(0, 5)}-${code.slice(5)}` : code;
+}
+
 /** A Station address is a URL: URL keyboard, no autocapitalize or autocorrect. */
 /** The inline button styles carry no disabled look; a disabled action must read as one. */
 const DISABLED_BTN_STYLE = { opacity: 0.45, cursor: 'not-allowed' } as const;
@@ -218,6 +245,177 @@ const STATION_ADDRESS_INPUT_PROPS = {
   autoComplete: 'url',
   spellCheck: false,
 } as const;
+
+/**
+ * What asking the Station about this page's address came back with, under the
+ * address field. A refused or unanswered address says what is wrong, that the
+ * code is unused, and what to do, in one block with one way forward: Check
+ * again. It is never a bare refusal after the code was spent.
+ *
+ * On the connect screen the copyable address is a row in that page's own list
+ * (see `onAddressRefused`); in the dialog it follows this block.
+ */
+function AddressCheckNote({
+  check,
+  pageAddress,
+  onCheckAgain,
+  copyBelow,
+}: {
+  check: PairingAddressCheck | 'checking' | null;
+  pageAddress: string;
+  onCheckAgain: () => void;
+  /** Offer copying the page's address under the block (the dialog has no row list). */
+  copyBelow: boolean;
+}) {
+  if (check === null || (check !== 'checking' && check.state === 'unchecked'))
+    return null;
+  if (check === 'checking')
+    return (
+      <p role="status" className="pairing-address-check">
+        Checking this address…
+      </p>
+    );
+  if (check.state === 'accepted')
+    return (
+      <p role="status" className="pairing-address-check">
+        <svg
+          viewBox="0 0 16 16"
+          width="14"
+          height="14"
+          aria-hidden="true"
+          focusable="false"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 8.5l3.2 3L13 4.5" />
+        </svg>{' '}
+        Found a Station at this address, and it accepts this page’s address.
+      </p>
+    );
+  const checkAgain = (
+    <button
+      type="button"
+      onClick={onCheckAgain}
+      className="pairing-address-state__action"
+      style={primaryBtnStyle}
+    >
+      Check again
+    </button>
+  );
+  if (check.state === 'unreachable')
+    return (
+      <div className="pairing-address-state" role="alert">
+        <p className="pairing-address-state__title">
+          No answer from a Station at this address
+        </p>
+        <p>
+          Your code hasn’t been used. Check the address, that the Station is
+          running, and that it allows this page’s address.
+        </p>
+        {checkAgain}
+      </div>
+    );
+  return (
+    <div className="pairing-address-state" role="alert">
+      <p className="pairing-address-state__title">
+        This Station can’t accept this page yet
+      </p>
+      <p>Your code hasn’t been used.</p>
+      <div className="pairing-warning">
+        <p>
+          <strong>This page’s address isn’t on the Station’s list</strong>
+        </p>
+        {pageAddress ? <code>{pageAddress}</code> : null}
+        <p>
+          <strong>Scan the square code instead.</strong> It opens Station from
+          the Station’s own address, so this check passes.
+        </p>
+        <p>
+          <strong>Or allow this address</strong> on the Station: Station ›
+          Devices with access › Allowed addresses.
+        </p>
+      </div>
+      {checkAgain}
+      {copyBelow && pageAddress ? (
+        <div style={{ display: 'grid', gap: 4 }}>
+          <CopyCommandButton
+            command={pageAddress}
+            label="Copy this address"
+            fieldLabel="This page’s address"
+          />
+          <small style={{ color: 'var(--text-secondary, #999)' }}>
+            To paste into the Station’s allowed addresses
+          </small>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** An arrow leaving a box, 16px, in the text colour: the link opens elsewhere. */
+function ExternalMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" />
+    </svg>
+  );
+}
+
+/**
+ * The typed code as ten cells with a dash after the fifth: filled cells show a
+ * character, empty ones are plain boxes, and there are no words in the field.
+ * One real input, laid over the cells and named "Pairing code", takes what is
+ * typed or pasted; the cells only draw it.
+ */
+function CodeCells({
+  value,
+  inputProps,
+  inputRef,
+}: {
+  value: string;
+  inputProps: InputHTMLAttributes<HTMLInputElement>;
+  inputRef: Ref<HTMLInputElement>;
+}) {
+  return (
+    <div className="pairing-code-field">
+      <div className="pairing-code-field__cells" aria-hidden="true">
+        {Array.from({ length: TYPED_CODE_LENGTH }, (_, index) => (
+          <Fragment key={index}>
+            {index === TYPED_CODE_LENGTH / 2 ? (
+              <span className="pairing-code-field__dash">–</span>
+            ) : null}
+            <span
+              className="pairing-code-field__cell"
+              data-filled={value[index] ? 'true' : undefined}
+              data-current={index === value.length ? 'true' : undefined}
+            >
+              {value[index] ?? ''}
+            </span>
+          </Fragment>
+        ))}
+      </div>
+      <input
+        ref={inputRef}
+        className="pairing-code-field__input"
+        {...inputProps}
+      />
+    </div>
+  );
+}
 
 export function JoinDevicePairingPanel({
   onPaired,
@@ -235,6 +433,12 @@ export function JoinDevicePairingPanel({
   initialPairingPayload,
   onReviewDismissed,
   accountBoundDeviceRequest,
+  openOwnAddressInSameTab = false,
+  ownAddressNotSavedHere = false,
+  onCameraUnavailable,
+  layout = 'dialog',
+  onAddressChange,
+  onAddressRefused,
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -296,6 +500,33 @@ export function JoinDevicePairingPanel({
   onReviewDismissed?: () => void;
   /** Guest onboarding: require an account-bound grant under this fresh correlation. */
   accountBoundDeviceRequest?: { clientInstanceId: string };
+  /**
+   * Where the Station's own address opens when this page may not ask for
+   * access itself. A new tab by default; the unpaired screen has nowhere else
+   * to go, so it opens in place.
+   */
+  openOwnAddressInSameTab?: boolean;
+  /** Say the Station opened in a new tab is saved there, not in this page's list. */
+  ownAddressNotSavedHere?: boolean;
+  /** A scan attempt found no camera: the dialog around this panel retitles itself. */
+  onCameraUnavailable?: () => void;
+  /**
+   * `card`: the code form as the connect screen draws it inline in a page: the
+   * code first in cells, the address after it, one full-width Connect, and no
+   * back or paste controls. Only the typed-code form changes.
+   */
+  layout?: 'dialog' | 'card';
+  /**
+   * The Station address as typed, whenever it changes, so the page around a
+   * card can offer what depends on it (asking for access at that address).
+   */
+  onAddressChange?: (typed: string) => void;
+  /**
+   * Told this page's own address while the Station refuses it, and null again
+   * once it does not. On a card the page lists "Copy this address" as one of
+   * its own rows, so the panel leaves that button out of its block.
+   */
+  onAddressRefused?: (pageAddress: string | null) => void;
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -319,13 +550,17 @@ export function JoinDevicePairingPanel({
   const [mode, setMode] = useState<'direct' | 'scan' | 'manual'>(() =>
     initialMode === 'scan' && cameraUnavailable ? 'manual' : initialMode,
   );
+  // Set when a scan attempt fell back to typing, so the code field takes
+  // focus and a polite status says why the camera is gone.
+  const [fellBackToTyping, setFellBackToTyping] = useState(false);
   const markCameraUnavailable = useCallback(() => {
     setCameraUnavailable(true);
+    setFellBackToTyping(true);
     setMode((current) => (current === 'scan' ? 'manual' : current));
-  }, []);
-  const [deviceName, setDeviceName] = useState(
-    hostAppName ? 'This device' : 'This browser',
-  );
+    onCameraUnavailable?.();
+  }, [onCameraUnavailable]);
+  // Until detection names this device, the neutral "This device".
+  const [deviceName, setDeviceName] = useState('This device');
   // Device detection is only allowed to own this value until the user begins
   // interacting with the field. Claim ownership on focus, before a browser's
   // multi-step fill/edit sequence starts: the async Client Hints promise can
@@ -334,6 +569,11 @@ export function JoinDevicePairingPanel({
   const deviceNameOwnedByUserRef = useRef(false);
   const [manualEndpoint, setManualEndpoint] = useState(initialManualEndpoint);
   const [manualCode, setManualCode] = useState(initialManualCode);
+  const [addressChecks, setAddressChecks] = useState<{
+    endpoint: string;
+    result: PairingAddressCheck | 'checking';
+  } | null>(null);
+  const [recheck, setRecheck] = useState(0);
   const [reviewOffer, setReviewOffer] = useState<ScannedPairingOffer | null>(
     () =>
       initialPairingPayload
@@ -364,6 +604,7 @@ export function JoinDevicePairingPanel({
           ? window.location.origin
           : undefined
       : undefined;
+  const [recoveryWarning, setRecoveryWarning] = useState(false);
   const [pending, setPending] = useState<PendingPairingExchange | null>(() =>
     restorableEndpoint
       ? loadPendingExchange(restorableEndpoint, 'direct')
@@ -373,10 +614,7 @@ export function JoinDevicePairingPanel({
     if (!restorableEndpoint) return;
     let disposed = false;
     void restoreHeldPairingExchanges().then(({ status, held }) => {
-      if (!disposed && status !== 'available')
-        setError(
-          'Previous pairing attempts could not be fully recovered. Check paired devices on the computer before creating another invitation.',
-        );
+      if (!disposed) setRecoveryWarning(status !== 'available');
       const current = held.find(
         (entry) =>
           new URL(entry.endpoint).origin === new URL(restorableEndpoint).origin,
@@ -400,6 +638,8 @@ export function JoinDevicePairingPanel({
   // An address the panel itself refused, shown on that field.
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressErrorId = useId();
+  const codeHintId = useId();
+  const deviceNameHintId = useId();
   const manualEndpointRef = useRef<HTMLInputElement>(null);
   const manualCodeRef = useRef<HTMLInputElement>(null);
   // Code entry is the whole point of the manual form, so put the cursor in the
@@ -407,13 +647,55 @@ export function JoinDevicePairingPanel({
   // already known. Nothing moves when both are prefilled.
   useEffect(() => {
     if (mode !== 'manual') return;
-    const field = !manualEndpointRef.current?.value
-      ? manualEndpointRef.current
-      : !manualCodeRef.current?.value
-        ? manualCodeRef.current
-        : null;
+    // After a scan fell back to typing the person came for the code: go to it.
+    const field = fellBackToTyping
+      ? manualCodeRef.current
+      : !manualEndpointRef.current?.value
+        ? manualEndpointRef.current
+        : !manualCodeRef.current?.value
+          ? manualCodeRef.current
+          : null;
     field?.focus();
-  }, [mode]);
+  }, [mode, fellBackToTyping]);
+  // The address typed, as the origin a request would go to; null until it is
+  // one. Wherever a code is typed the Station is asked first: a Station too
+  // old to answer reads as unchecked, so nothing is lost by always asking.
+  const checkedOrigin = useMemo(() => {
+    if (mode !== 'manual') return null;
+    try {
+      return new URL(normalizeHostInput(manualEndpoint)).origin;
+    } catch {
+      return null;
+    }
+  }, [mode, manualEndpoint]);
+  // Ask once the person stops typing, and again when they ask to check again.
+  // `recheck` is in the dependencies only to re-run the same address.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
+  useEffect(() => {
+    if (!checkedOrigin) {
+      setAddressChecks(null);
+      return;
+    }
+    const abort = new AbortController();
+    setAddressChecks({ endpoint: checkedOrigin, result: 'checking' });
+    const timer = setTimeout(() => {
+      void checkPairingAddress(checkedOrigin, abort.signal).then((result) => {
+        if (!abort.signal.aborted)
+          setAddressChecks({ endpoint: checkedOrigin, result });
+      });
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [checkedOrigin, recheck]);
+  // What the last check said about the address typed now, never about an earlier one.
+  const addressCheck =
+    checkedOrigin && addressChecks?.endpoint === checkedOrigin
+      ? addressChecks.result
+      : checkedOrigin
+        ? 'checking'
+        : null;
   const [requestingAccess, setRequestingAccess] = useState(false);
   const requestInFlight = useRef(false);
   // Set while the exchange is retrying something worth waiting out, so the
@@ -531,7 +813,7 @@ export function JoinDevicePairingPanel({
         if (completion.status === 'not-started') {
           setPending(null);
           setError(
-            'Pairing could not start because local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use the Station app.',
+            'Couldn’t start connecting because local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use the Station app.',
           );
           return;
         }
@@ -572,7 +854,7 @@ export function JoinDevicePairingPanel({
                   ).message
                 : completion.status === 'identity-changed'
                   ? 'The Station identity changed during pairing.'
-                  : 'Pairing failed. Check the code and try again.';
+                  : 'Couldn’t connect. Check the code and try again.';
         setError(message);
         setPending(null);
       });
@@ -649,6 +931,12 @@ export function JoinDevicePairingPanel({
       );
       return;
     }
+    // The code is single-use, so it is spent only on an address that has just
+    // said it accepts this page (or on a Station too old to be asked). Asked
+    // again here rather than trusting a result typed seconds ago.
+    const verdict = await checkPairingAddress(endpoint);
+    setAddressChecks({ endpoint, result: verdict });
+    if (verdict.state === 'blocked' || verdict.state === 'unreachable') return;
     try {
       const request = await requestDevicePairing({
         endpoint,
@@ -714,6 +1002,25 @@ export function JoinDevicePairingPanel({
   // to request access from, so neither the page origin nor a typed address
   // applies. Otherwise fall back to the existing origin/manual-entry split.
   const knowsEndpoint = Boolean(directEndpoint) || originIsStation;
+  // Where an access request from this page would go, when this page may not
+  // send it: the target's address is not this page's and the page is not the
+  // packaged app. Null while there is nothing to send, or nothing in the way.
+  const ownAddressTarget = (() => {
+    if (mode !== 'direct' || accountBoundDeviceRequest) return null;
+    try {
+      const target = directEndpoint
+        ? new URL(directEndpoint).origin
+        : originIsStation
+          ? null
+          : new URL(normalizeHostInput(manualEndpoint)).origin;
+      return target &&
+        accessRequestNeedsOwnAddress(target, Boolean(hostAppName))
+        ? target
+        : null;
+    } catch {
+      return null;
+    }
+  })();
   const httpConsent = useHttpConnectionConsent(
     reviewOffer?.endpoint ??
       (mode === 'direct'
@@ -722,10 +1029,39 @@ export function JoinDevicePairingPanel({
         : manualEndpoint),
   );
 
+  // Blocked or unanswered: one way forward (Check again), and no Connect.
+  const addressRefused =
+    addressCheck !== null &&
+    addressCheck !== 'checking' &&
+    (addressCheck.state === 'blocked' || addressCheck.state === 'unreachable');
+  const addressBlocked =
+    addressCheck !== null &&
+    addressCheck !== 'checking' &&
+    addressCheck.state === 'blocked';
+  const pageAddress =
+    typeof window === 'undefined' ? '' : window.location.origin;
+  useEffect(() => {
+    onAddressChange?.(manualEndpoint);
+  }, [manualEndpoint, onAddressChange]);
+  useEffect(() => {
+    onAddressRefused?.(addressBlocked && pageAddress ? pageAddress : null);
+  }, [addressBlocked, pageAddress, onAddressRefused]);
+  // On the card the code is held normalized, so a complete one is exactly ten
+  // characters; a shorter one would only spend a failed attempt.
+  const codeComplete =
+    layout === 'card'
+      ? manualCode.length === TYPED_CODE_LENGTH
+      : manualCode.trim().length > 0;
   const manualReady =
     httpConsent.allowed &&
     manualEndpoint.trim().length > 0 &&
-    manualCode.trim().length > 0;
+    codeComplete &&
+    // With the check on, an address it has not cleared is not ready: still
+    // being asked, refused, or out of reach. A Station too old to answer is.
+    (addressCheck === null ||
+      (addressCheck !== 'checking' &&
+        addressCheck.state !== 'blocked' &&
+        addressCheck.state !== 'unreachable'));
 
   const beginDirect = async () => {
     if (requestInFlight.current || !httpConsent.allowed) return;
@@ -734,11 +1070,12 @@ export function JoinDevicePairingPanel({
     setError(null);
     setNotice(null);
     setWaitingOnConnection(false);
+    let endpoint: string | undefined;
     try {
       // When the page was served by a Station, the origin is the host itself
       // (web case). Otherwise (native shell), target the host the user entered
       // in the address field this panel now presents up front.
-      const endpoint = directEndpoint
+      endpoint = directEndpoint
         ? directEndpoint
         : originIsStation
           ? window.location.origin
@@ -825,7 +1162,7 @@ export function JoinDevicePairingPanel({
       savePendingExchange(nextPending);
       handOffPending(nextPending);
     } catch (requestError) {
-      setError(describeAccessRequestFailure(requestError));
+      setError(describeAccessRequestFailure(requestError, endpoint));
     } finally {
       requestInFlight.current = false;
       setRequestingAccess(false);
@@ -843,8 +1180,8 @@ export function JoinDevicePairingPanel({
           save that access. It will not be sent again automatically.
         </p>
         <p>
-          Pair again to send a new request. Once it is approved, it replaces the
-          unsaved access; you do not need to revoke anything on the computer
+          Connect again to send a new request. Once it is approved, it replaces
+          the unsaved access; you do not need to remove anything on the computer
           first.
         </p>
         <button
@@ -874,7 +1211,7 @@ export function JoinDevicePairingPanel({
           }}
           style={primaryBtnStyle}
         >
-          Pair again
+          Connect again
         </button>
         <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
           Close
@@ -1055,18 +1392,17 @@ export function JoinDevicePairingPanel({
     );
   }
 
-  return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      {notice && (
-        <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>
-          {notice}
-        </p>
-      )}
-      <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>
-        Device name
+  const deviceNameField = (
+    <div className="pairing-field-group">
+      <label className="pairing-field-label">
+        <span className={layout === 'card' ? 'pairing-card-label' : undefined}>
+          Name this device
+        </span>
         <input
           value={deviceName}
           maxLength={64}
+          aria-describedby={deviceNameHintId}
+          className="pairing-field"
           onFocus={() => {
             deviceNameOwnedByUserRef.current = true;
           }}
@@ -1074,10 +1410,78 @@ export function JoinDevicePairingPanel({
             deviceNameOwnedByUserRef.current = true;
             setDeviceName(event.target.value);
           }}
-          style={inputStyle}
         />
       </label>
-      {mode !== 'direct' && !cameraUnavailable && (
+      <small id={deviceNameHintId} className="pairing-field-hint">
+        Shown on the Station so you can tell your devices apart.
+      </small>
+    </div>
+  );
+  // The code the Station shows under its square code. On the card it leads, as
+  // the thing most people came to type, drawn in cells; in the dialog it
+  // follows the address as it always has.
+  const codeInputProps: InputHTMLAttributes<HTMLInputElement> = {
+    'aria-label': 'Pairing code',
+    'aria-describedby': codeHintId,
+    autoCapitalize: 'characters',
+    autoCorrect: 'off',
+    spellCheck: false,
+    autoComplete: 'one-time-code',
+    enterKeyHint: 'go',
+    value: layout === 'card' ? formatTypedCode(manualCode) : manualCode,
+    onChange: (event) =>
+      setManualCode(
+        layout === 'card'
+          ? normalizeTypedCode(event.target.value)
+          : event.target.value,
+      ),
+  };
+  const codeBlock = (
+    <div className="pairing-field-group">
+      {layout === 'card' && (
+        <span className="pairing-card-label" aria-hidden="true">
+          Or type the code
+        </span>
+      )}
+      {layout === 'card' ? (
+        <CodeCells
+          value={manualCode}
+          inputProps={codeInputProps}
+          inputRef={manualCodeRef}
+        />
+      ) : (
+        <input
+          ref={manualCodeRef}
+          {...codeInputProps}
+          placeholder="10-character code"
+          className="pairing-field"
+        />
+      )}
+      <small id={codeHintId} className="pairing-field-hint">
+        Shown under the square code on your computer. It works for{' '}
+        {Math.round(DEVICE_PAIRING_OFFER_TTL_MS / 60_000)} minutes.
+      </small>
+    </div>
+  );
+  // The name is asked once the Station has said it takes this page (or is too
+  // old to be asked): not before an address is typed, while it is still being
+  // asked, or when it is refused or out of reach.
+  const showDeviceName =
+    addressCheck !== null &&
+    addressCheck !== 'checking' &&
+    (addressCheck.state === 'accepted' || addressCheck.state === 'unchecked');
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {notice && (
+        <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>
+          {notice}
+        </p>
+      )}
+      {/* Typing a code puts the name after the address check, in the form.
+          Asking across addresses sends nothing, so it needs no name. */}
+      {mode !== 'manual' && !ownAddressTarget && deviceNameField}
+      {mode !== 'direct' && !cameraUnavailable && layout !== 'card' && (
         <fieldset
           style={{ border: 0, display: 'grid', gap: 6, margin: 0, padding: 0 }}
         >
@@ -1108,28 +1512,36 @@ export function JoinDevicePairingPanel({
       )}
       {mode === 'direct' ? (
         <div style={{ display: 'grid', gap: 10 }}>
-          <p
-            style={{
-              margin: 0,
-              color: 'var(--text-secondary, #999)',
-              fontSize: 13,
-              lineHeight: 1.45,
-            }}
-          >
-            {accountBoundDeviceRequest ? (
-              'Ask the Station owner to approve this browser for shared Projects.'
-            ) : (
-              <>
-                {directLabel
-                  ? `Ask to connect to ${directLabel}. Approve this device on that computer.`
-                  : originIsStation
-                    ? 'Ask to connect. Approve this device on the computer running Station.'
-                    : 'Enter the address of the computer running Station, then request access.'}{' '}
-                It asks for full device access; whoever approves it can limit
-                that.
-              </>
-            )}
-          </p>
+          {restorableEndpoint && recoveryWarning && (
+            <div className="pairing-error" role="alert">
+              Previous pairing attempts could not be fully recovered. Check
+              paired devices on the computer before creating another invitation.
+            </div>
+          )}
+          {!ownAddressTarget && (
+            <p
+              style={{
+                margin: 0,
+                color: 'var(--text-secondary, #999)',
+                fontSize: 13,
+                lineHeight: 1.45,
+              }}
+            >
+              {accountBoundDeviceRequest ? (
+                'Ask the Station owner to approve this browser for shared Projects.'
+              ) : (
+                <>
+                  {directLabel
+                    ? `Ask to connect to ${directLabel}. Approve this device on that computer.`
+                    : originIsStation
+                      ? 'Ask to connect. Approve this device on the computer running Station.'
+                      : 'Enter the address of the computer running Station, then request access.'}{' '}
+                  It asks for full device access; whoever approves it can limit
+                  that.
+                </>
+              )}
+            </p>
+          )}
           {!knowsEndpoint && (
             <input
               aria-label="Station server address"
@@ -1137,54 +1549,92 @@ export function JoinDevicePairingPanel({
               placeholder="https://station.example.ts.net"
               value={manualEndpoint}
               onChange={(event) => setManualEndpoint(event.target.value)}
-              style={inputStyle}
+              className="pairing-field"
             />
           )}
           <HttpConnectionConsent consent={httpConsent} />
-          {directEndpoint && (
+          {directEndpoint && !ownAddressTarget && (
             <details className="pairing-target">
               <summary>Connection details</summary>
               <span className="pairing-target__address">{directEndpoint}</span>
             </details>
           )}
-          {error && (
-            <div className="pairing-error" role="alert">
-              <strong>Connection request failed</strong>
-              <p>{error}</p>
+          {ownAddressTarget ? (
+            // The device knows before it sends: a Station takes an access
+            // request only from its own address, so it offers the way there.
+            <div className="pairing-own-address">
+              <p>
+                <strong>No code? Ask from the Station’s own address</strong>
+              </p>
+              <p>
+                The Station takes access requests only from its own address.
+                Open {stationAddressForDisplay(ownAddressTarget)} and ask there,
+                or use a code.
+              </p>
+              <a
+                href={ownAddressTarget}
+                {...(openOwnAddressInSameTab
+                  ? {}
+                  : { target: '_blank', rel: 'noopener noreferrer' })}
+                className="pairing-own-address__open"
+                style={secondaryBtnStyle}
+              >
+                Open {stationAddressForDisplay(ownAddressTarget)}
+                <ExternalMark />
+              </a>
+              {ownAddressNotSavedHere && (
+                <p>
+                  It opens in a new tab and is saved there, not in Stations you
+                  can open here. Use a code to add it here.
+                </p>
+              )}
             </div>
+          ) : (
+            <>
+              {error && (
+                <div className="pairing-error" role="alert">
+                  <strong>Connection request failed</strong>
+                  <p>{error}</p>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={beginDirect}
+                disabled={requestingAccess || !httpConsent.allowed}
+                style={
+                  requestingAccess || !httpConsent.allowed
+                    ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
+                    : primaryBtnStyle
+                }
+              >
+                {requestingAccess
+                  ? 'Sending request…'
+                  : error
+                    ? 'Retry'
+                    : 'Request access'}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={beginDirect}
-            disabled={requestingAccess || !httpConsent.allowed}
-            style={
-              requestingAccess || !httpConsent.allowed
-                ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
-                : primaryBtnStyle
-            }
-          >
-            {requestingAccess
-              ? 'Sending request…'
-              : error
-                ? 'Retry'
-                : 'Request access'}
-          </button>
           <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
             Back
           </button>
         </div>
       ) : mode === 'scan' ? (
         <div style={{ display: 'grid', gap: 8 }}>
-          <p
-            style={{
-              margin: 0,
-              color: 'var(--text-secondary, #999)',
-              fontSize: 12,
-            }}
-          >
-            Camera scanning requires HTTPS or localhost. Enter the Station
-            address and code manually if camera access is unavailable.
-          </p>
+          {insecureContextBlocksCamera && (
+            // Only where the page is what blocks the camera: on a secure page
+            // the hint named a cause that was not there.
+            <p
+              style={{
+                margin: 0,
+                color: 'var(--text-secondary, #999)',
+                fontSize: 12,
+              }}
+            >
+              Camera scanning requires HTTPS or localhost. Enter the Station
+              address and code manually if camera access is unavailable.
+            </p>
+          )}
           <button
             type="button"
             onClick={pastePairingPayload}
@@ -1207,7 +1657,8 @@ export function JoinDevicePairingPanel({
       ) : (
         <form
           noValidate
-          style={{ display: 'grid', gap: 8 }}
+          className={layout === 'card' ? 'pairing-card-form' : undefined}
+          style={layout === 'card' ? undefined : { display: 'grid', gap: 8 }}
           onSubmit={(event) => {
             // Return in either field submits, like Connect.
             event.preventDefault();
@@ -1227,71 +1678,102 @@ export function JoinDevicePairingPanel({
               Camera scanning requires HTTPS or localhost.
             </p>
           )}
-          <button
-            type="button"
-            onClick={pastePairingPayload}
-            style={secondaryBtnStyle}
-          >
-            Paste pairing code
-          </button>
-          <input
-            ref={manualEndpointRef}
-            aria-label="Station server address"
-            {...STATION_ADDRESS_INPUT_PROPS}
-            enterKeyHint="next"
-            placeholder="https://station.example.ts.net"
-            value={manualEndpoint}
-            aria-invalid={addressError ? true : undefined}
-            aria-describedby={addressError ? addressErrorId : undefined}
-            onChange={(event) => {
-              setManualEndpoint(event.target.value);
-              setAddressError(null);
-            }}
-            style={inputStyle}
-          />
-          {addressError && (
+          {fellBackToTyping && (
             <p
-              id={addressErrorId}
-              className="pairing-error"
-              role="alert"
-              style={{ margin: 0 }}
+              role="status"
+              aria-live="polite"
+              style={{
+                margin: 0,
+                color: 'var(--text-secondary, #999)',
+                fontSize: 12,
+              }}
             >
-              {addressError}
+              No camera here. Type the code instead.
             </p>
           )}
-          <HttpConnectionConsent consent={httpConsent} />
-          <input
-            ref={manualCodeRef}
-            aria-label="Pairing code"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            autoComplete="one-time-code"
-            enterKeyHint="go"
-            placeholder="10-character code"
-            value={manualCode}
-            onChange={(event) => setManualCode(event.target.value)}
-            style={inputStyle}
-          />
+          {layout === 'dialog' && (
+            <button
+              type="button"
+              onClick={pastePairingPayload}
+              style={secondaryBtnStyle}
+            >
+              Paste pairing code
+            </button>
+          )}
+          {layout === 'card' && codeBlock}
+          <div className="pairing-field-group">
+            {layout === 'card' && (
+              <span className="pairing-card-label" aria-hidden="true">
+                Station address
+              </span>
+            )}
+            <input
+              ref={manualEndpointRef}
+              aria-label={
+                layout === 'card' ? 'Station address' : 'Station server address'
+              }
+              {...STATION_ADDRESS_INPUT_PROPS}
+              enterKeyHint="next"
+              placeholder={
+                layout === 'card'
+                  ? 'Also shown under the square code'
+                  : 'https://station.example.ts.net'
+              }
+              value={manualEndpoint}
+              aria-invalid={addressError ? true : undefined}
+              aria-describedby={addressError ? addressErrorId : undefined}
+              onChange={(event) => {
+                setManualEndpoint(event.target.value);
+                setAddressError(null);
+              }}
+              className="pairing-field"
+            />
+            {addressError && (
+              <p
+                id={addressErrorId}
+                className="pairing-error"
+                role="alert"
+                style={{ margin: 0 }}
+              >
+                {addressError}
+              </p>
+            )}
+            <HttpConnectionConsent consent={httpConsent} />
+            <AddressCheckNote
+              check={addressCheck}
+              pageAddress={pageAddress}
+              onCheckAgain={() => setRecheck((count) => count + 1)}
+              copyBelow={layout === 'dialog'}
+            />
+          </div>
+          {layout === 'dialog' && codeBlock}
+          {showDeviceName && deviceNameField}
           {error && (
             <div className="pairing-error" role="alert">
               {error}
             </div>
           )}
-          <button
-            type="submit"
-            disabled={!manualReady}
-            style={
-              manualReady
-                ? primaryBtnStyle
-                : { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
-            }
-          >
-            Connect
-          </button>
-          <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
-            Back
-          </button>
+          {/* While the address is refused or unanswered, Check again is the one
+              way forward and Connect is not offered. */}
+          {!addressRefused && (
+            <button
+              type="submit"
+              disabled={!manualReady}
+              className={layout === 'card' ? 'pairing-card-connect' : undefined}
+              style={
+                manualReady
+                  ? primaryBtnStyle
+                  : { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
+              }
+            >
+              Connect
+            </button>
+          )}
+          {layout === 'dialog' && (
+            <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
+              Back
+            </button>
+          )}
         </form>
       )}
       {error && mode === 'scan' && (
@@ -1360,7 +1842,7 @@ async function pairingOfferError(response: Response): Promise<{
     return {
       auth: false,
       message:
-        'This Station does not allow pairing from the current app address. Update its trusted app address, then try again.',
+        'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
     };
   }
   if (code === 'managed-policy-remote-clients') {
@@ -1368,7 +1850,7 @@ async function pairingOfferError(response: Response): Promise<{
     return {
       auth: false,
       message:
-        'Your organization’s policy allows only this computer to connect to Station, so it cannot pair other devices. Contact your administrator for help.',
+        'Your organization’s policy allows only this computer to connect to Station, so it cannot connect other devices. Contact your administrator for help.',
     };
   }
   if (response.status === 403) {
@@ -1429,17 +1911,16 @@ const SCOPE_PRESET_COPY: Record<
   { label: string; description: string }
 > = {
   'full-device': {
-    label: 'Full device access',
-    description:
-      'Can run commands and use full access without approval prompts.',
+    label: DEVICE_ACCESS_LEVELS['full-device'].label,
+    description: DEVICE_ACCESS_LEVELS['full-device'].detail,
   },
   standard: {
-    label: 'Standard',
-    description: 'Can use chats, files, and the terminal.',
+    label: DEVICE_ACCESS_LEVELS.standard.label,
+    description: DEVICE_ACCESS_LEVELS.standard.detail,
   },
   'read-only': {
-    label: 'Read-only',
-    description: 'Can view conversations and activity. Cannot make changes.',
+    label: DEVICE_ACCESS_LEVELS['read-only'].label,
+    description: DEVICE_ACCESS_LEVELS['read-only'].detail,
   },
 };
 
@@ -1926,7 +2407,7 @@ export function HostDevicePairingPanel({
           response.status === 404
             ? 'Update this Station to approve account-bound access in the browser.'
             : response.status === 409
-              ? 'Identity binding is no longer available for this request. Refresh the account, then pair again.'
+              ? 'Identity binding is no longer available for this request. Refresh the account, then connect again.'
               : 'This account access review is unavailable. Try again.',
         );
         return;
@@ -1948,7 +2429,7 @@ export function HostDevicePairingPanel({
           response.status === 409
         ) {
           setError(
-            'Identity binding is no longer available for this request. Refresh the account or verified identity, then pair again. Ordinary device approval does not link an identity.',
+            'Identity binding is no longer available for this request. Refresh the account or verified identity, then connect again. Ordinary device approval does not link an identity.',
           );
           return;
         }
@@ -2035,8 +2516,8 @@ export function HostDevicePairingPanel({
         ) {
           setError(
             bindAccount
-              ? 'Device access was approved, but this Station did not confirm account binding. Update this Station and pair the device again to link its identity.'
-              : 'Device access was approved, but this Station did not confirm person binding. Update this Station and pair the device again to link its identity.',
+              ? 'Device access was approved, but this Station did not confirm account binding. Update this Station and connect the device again to link its identity.'
+              : 'Device access was approved, but this Station did not confirm person binding. Update this Station and connect the device again to link its identity.',
           );
         }
       }
@@ -2517,7 +2998,7 @@ export function HostDevicePairingPanel({
                         }}
                       >
                         {request.requireAccountBinding
-                          ? 'They can read shared work in this browser. To allow replies, choose “Participate in shared Projects” under Paired devices after they connect.'
+                          ? 'They can read shared work in this browser. To allow replies, choose “Participate in shared Projects” under Station › Devices with access after they connect.'
                           : 'Requires this account to sign in again. This pilot can view permitted Projects; editing and running work are unavailable. It does not grant membership.'}
                       </small>
                     </span>
@@ -3208,7 +3689,7 @@ export function HostDevicePairingPanel({
       )}
 
       {devices.length > 0 && (
-        <section aria-label="Paired devices">
+        <section aria-label="Devices with access">
           <PairedDeviceList
             devices={devices}
             now={now}

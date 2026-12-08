@@ -15,6 +15,14 @@ import type { StorageAdapter } from '../core/types';
 import { ConnectionManagerModalContent } from '../react/ConnectionManagerModalContent';
 import { ConnectionsProvider } from '../react/ConnectionsContext';
 
+// These cases drive the saved-Station flows as the packaged app, which may ask
+// any Station for access. The rule that a web page asks only from the
+// Station's own address is tested in `DevicePairingPanel.ownAddress`.
+vi.mock('../core/devicePairing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../core/devicePairing')>()),
+  accessRequestNeedsOwnAddress: () => false,
+}));
+
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
@@ -286,10 +294,10 @@ describe('Connection Manager credential recovery', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(store.getActive()?.id).toBe(current.id);
     expect(store.getCredential(target.id)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Pair again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     // Recovery never sends the user to revoke on the other computer.
     expect(document.body.textContent).toContain(
-      'you do not need to revoke anything',
+      'you do not need to remove anything',
     );
   });
 

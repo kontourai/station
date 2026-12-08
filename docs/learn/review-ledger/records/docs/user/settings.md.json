@@ -26,8 +26,6 @@
 
     "src-server/services/devices/hosts/device-host-store.ts",
 
-    "src-ui/src/views/settings/LanDiscoveryControl.tsx",
-
     "src-server/runtime/bootstrap/station-runtime.ts",
 
     "scripts/feature-preview-docs-check.mjs",
@@ -125,6 +123,8 @@
     "src-ui/src/components/updates/SavedStationUpdates.tsx",
 
     "src-ui/src/hooks/useStationProbes.ts",
+
+    "src-ui/src/views/station/NearbyDiscovery.tsx",
 
     "src-server/knowledge-store/memory-brief-provider.ts"
   ],

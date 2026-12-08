@@ -699,7 +699,7 @@ describe('station model binding', () => {
     id: 'lancedb-builtin',
     kind: 'model',
     type: 'lancedb',
-    name: 'Station Built-In',
+    name: 'Station built-in',
     enabled: true,
     status: 'ready',
     capabilities: ['vectordb'],

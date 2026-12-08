@@ -379,6 +379,7 @@ export interface ModelGenerationObservation {
   outputTokens: number;
   cacheReadInputTokens?: number;
   cacheWriteInputTokens?: number;
+  promptTokenBreakdown?: import('@kontourai/station-contracts/conversation-context-boundary').ConversationPromptTokenBreakdown;
 }
 
 // ── Framework Adapter ──────────────────────────────────
@@ -539,6 +540,7 @@ export interface IAgentFramework {
     agentId?: string;
     name: string;
     instructions: string | (() => string);
+    templatePrompt?: import('./agents/runtime-template-variables.js').StationTemplatePrompt;
     model: any;
     tools?: ITool[];
     maxSteps?: number;

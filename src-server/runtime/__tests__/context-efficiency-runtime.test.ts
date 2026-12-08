@@ -98,8 +98,14 @@ test('the actual compaction route confirms only fresh launchable capacity for th
   const listLaunchableModelInventory = vi.fn(async () => ({
     models: [inventoryEntry],
   }));
+  let inspector = false;
+  let canRead = true;
   const context = {
     app,
+    stationAgentPromptPolicy: {
+      inspect: () => inspector,
+      foldTools: () => true,
+    },
     orchestrationEventStore: store,
     orchestrationService: service,
     eventBus: bus,
@@ -115,7 +121,11 @@ test('the actual compaction route confirms only fresh launchable capacity for th
     hosted: false,
     inbox: {} as never,
     person: () =>
-      ({ userId: owner, mayRead: () => true, mayMutate: () => true }) as never,
+      ({
+        userId: owner,
+        mayRead: () => canRead,
+        mayMutate: () => true,
+      }) as never,
     authority: () =>
       sessionReadAuthorityFromRequest(owner, undefined, undefined),
     currentRequest: () => true,
@@ -165,6 +175,75 @@ test('the actual compaction route confirms only fresh launchable capacity for th
       },
     },
   });
+  const inspect = () =>
+    app.request(`/api/orchestration/conversations/${session}/context-cache`);
+  listLaunchableModelInventory.mockClear();
+  const disabled = await inspect();
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'context-cache-inspector',
+  });
+  expect(listLaunchableModelInventory).not.toHaveBeenCalled();
+  inspector = true;
+  canRead = false;
+  expect((await inspect()).status).toBe(404);
+  expect(listLaunchableModelInventory).not.toHaveBeenCalled();
+  canRead = true;
+  const missingCache = await inspect();
+  expect(missingCache.status).toBe(200);
+  expect(await missingCache.json()).toHaveProperty('data.prompt.cache', {
+    state: 'unknown',
+  });
+  recordManagedModelContext(store, {
+    ...measured,
+    cacheReadInputTokens: 400,
+    cacheWriteInputTokens: 0,
+    promptTokenBreakdown: {
+      systemAndTools: 90,
+      memoryAndBrief: 55,
+      messages: 210,
+      toolWork: 15,
+      delegated: 12,
+    },
+  });
+  const warm = await inspect();
+  expect(warm.status).toBe(200);
+  expect(await warm.json()).toHaveProperty('data', {
+    sessionId: session,
+    prompt: {
+      turnId: 'turn-1',
+      modelId: 'actual-model',
+      inputTokens: 800,
+      contextWindowTokens: 2000,
+      estimatedTokens: {
+        systemAndTools: 90,
+        memoryAndBrief: 55,
+        messages: 210,
+        toolWork: 15,
+        delegated: 12,
+      },
+      cache: { state: 'warm', readTokens: 400, writeTokens: 0, readRate: 0.5 },
+    },
+    compaction: {
+      mode: 'tool-folding',
+      summary: { autoEnabled: false, threshold: 90 },
+    },
+  });
+  recordManagedModelContext(store, {
+    ...measured,
+    cacheReadInputTokens: 0,
+    cacheWriteInputTokens: 400,
+  });
+  expect(await (await inspect()).json()).toHaveProperty('data.prompt.cache', {
+    state: 'cold',
+    readTokens: 0,
+    writeTokens: 400,
+    readRate: 0,
+  });
+  inspector = false;
+  expect((await inspect()).status).toBe(404);
+
   const valid = { ...inventoryEntry };
   for (const invalid of [
     { freshness: 'configured' },

@@ -31,6 +31,22 @@ export interface PaletteCommand {
   /** Rendered as unavailable while retaining its explanatory command row. */
   disabled?: boolean;
   /**
+   * The quiet tag at a row's right when it has no chord: what kind of place
+   * the row goes to ("Project", "Customize"). Without one the group names it.
+   */
+  kind?: string;
+  /**
+   * Where a row stands in Go to when the palette is empty. A row without one
+   * is found by typing only (`navigation-22` 2 and 4: the common rows lead,
+   * the rest appear as you type).
+   */
+  goToOrder?: number;
+  /**
+   * What ⌘↵ does with the row: open it beside the page, not instead of it. A
+   * row without one opens as it does on Enter.
+   */
+  beside?: () => void;
+  /**
    * A live execution guard for commands whose availability can change after
    * the palette index was built. Unavailable rows that explain themselves do
    * not use this; this is for registry actions that must never run raw.
@@ -141,6 +157,7 @@ export function isFrecencyEligible(command: PaletteCommand): boolean {
     !command.disabled &&
     command.closeOnRun !== false &&
     !command.id.startsWith('message:') &&
+    command.id !== ASK_COMMAND_ID &&
     command.id !== 'action:reset-command-history'
   );
 }
@@ -194,86 +211,86 @@ export interface PaletteGroup {
   commands: ScoredCommand[];
 }
 
-/** Group an already-ranked list, preserving first-seen group order. */
-export function groupRanked(ranked: ScoredCommand[]): PaletteGroup[] {
-  const order: string[] = [];
-  const byGroup = new Map<string, ScoredCommand[]>();
-  for (const cmd of ranked) {
-    if (!byGroup.has(cmd.group)) {
-      byGroup.set(cmd.group, []);
-      order.push(cmd.group);
-    }
-    byGroup.get(cmd.group)?.push(cmd);
-  }
-  return order.map((label) => ({ label, commands: byGroup.get(label) ?? [] }));
+/** The groups the palette is drawn in, in the order it draws them. */
+export const GO_TO_GROUP = 'Go to';
+export const ACTIONS_GROUP = 'Actions';
+export const CHATS_GROUP = 'Chats';
+export const ASK_GROUP = 'Ask';
+
+/** The one "Ask Station about …" row, which is never ranked or remembered. */
+export const ASK_COMMAND_ID = 'ask:station';
+
+/**
+ * The Actions an empty palette leads with, in display order (`navigation-22`
+ * 4). Each is shown only when the live index holds it and it can run; every
+ * other Action appears once something is typed.
+ */
+const EMPTY_QUERY_ACTION_IDS: readonly string[] = [
+  'command:dock.newChat',
+  'command:app.newLayout',
+  'action:connect-device',
+  'action:add-provider',
+];
+
+/**
+ * `>` with nothing after it (`navigation-22` 6): the Actions the empty palette
+ * leads with come first, in its order, then every other row as it was ranked. A
+ * lead Action that is disabled keeps its ranked place instead.
+ */
+export function leadWithEmptyQueryActions(
+  ranked: ScoredCommand[],
+): ScoredCommand[] {
+  const lead = EMPTY_QUERY_ACTION_IDS.flatMap((id) =>
+    ranked.filter((command) => command.id === id && !command.disabled),
+  );
+  const led = new Set(lead.map((command) => command.id));
+  return [...lead, ...ranked.filter((command) => !led.has(command.id))];
+}
+
+/** Open chats listed when the query is empty; typing reaches the rest. */
+const EMPTY_QUERY_CHAT_LIMIT = 6;
+
+/** The query's own text, and whether a leading `>` asked for actions only. */
+export function parsePaletteQuery(query: string): {
+  text: string;
+  actionsOnly: boolean;
+} {
+  const actionsOnly = query.startsWith('>');
+  return { text: actionsOnly ? query.slice(1) : query, actionsOnly };
 }
 
 /**
- * Ids offered under Suggestions when the query is empty (#4694), in display
- * order. Each is shown only when the live index holds it and it can run, so
- * a command that is unregistered in this view, or unavailable here, is
- * skipped rather than advertised.
- */
-export const EMPTY_QUERY_SUGGESTION_IDS: readonly string[] = [
-  'command:dock.newChat',
-  'command:app.newLayout',
-  'action:new-board',
-  'command:app.shortcuts',
-];
-
-/** Recent rows shown on an empty query, newest first. */
-export const EMPTY_QUERY_RECENT_LIMIT = 5;
-
-/** The group that holds registry destinations; listed as Places. */
-const PLACES_SOURCE_GROUP = 'Navigation';
-
-/**
- * The guided empty-query list (#4694): Suggestions, then Recent (this
- * device's command history, newest first), then Places, followed by every
- * remaining command under its usual group so the full index stays
- * browsable. A row appears once, in its first section. Sections with no
- * rows are omitted. Rows keep their own `group`, which is the kind tag a
- * row without a shortcut shows.
+ * The empty palette (`navigation-22` 2 and 4): Go to, the common Actions,
+ * then the open Chats. Everything else is found by typing, so the first view
+ * is a short list, not the whole index. A row appears once. Sections with no
+ * rows are omitted.
  */
 export function emptyQueryGroups(
   commands: readonly PaletteCommand[],
-  frecency: readonly CommandFrecencyEntry[],
-  suggestionIds: readonly string[] = EMPTY_QUERY_SUGGESTION_IDS,
 ): PaletteGroup[] {
   const byId = new Map(commands.map((command) => [command.id, command]));
   const shown = new Set<string>();
   const take = (command: PaletteCommand | undefined): ScoredCommand[] => {
-    if (!command || shown.has(command.id)) return [];
+    if (!command || command.disabled || shown.has(command.id)) return [];
     shown.add(command.id);
     return [{ ...command, score: 0 }];
   };
 
-  const suggestions = suggestionIds.flatMap((id) => {
-    const command = byId.get(id);
-    return command && !command.disabled ? take(command) : [];
-  });
-  const recent = [...frecency]
-    .sort((a, b) => b.lastUsedAt - a.lastUsedAt)
-    .map((entry) => byId.get(entry.commandId))
-    .filter(
-      (command): command is PaletteCommand =>
-        !!command && !shown.has(command.id) && isFrecencyEligible(command),
-    )
-    .slice(0, EMPTY_QUERY_RECENT_LIMIT)
+  const goTo = commands
+    .filter((command) => command.goToOrder !== undefined)
+    // Array.prototype.sort is stable, so rows that share a place (every
+    // project, every app) keep the order they were listed in.
+    .sort((a, b) => (a.goToOrder ?? 0) - (b.goToOrder ?? 0))
     .flatMap(take);
-  const places = commands
-    .filter((command) => command.group === PLACES_SOURCE_GROUP)
+  const actions = EMPTY_QUERY_ACTION_IDS.flatMap((id) => take(byId.get(id)));
+  const chats = commands
+    .filter((command) => command.group === CHATS_GROUP)
+    .slice(0, EMPTY_QUERY_CHAT_LIMIT)
     .flatMap(take);
-  const rest = groupRanked(
-    commands
-      .filter((command) => !shown.has(command.id))
-      .map((command) => ({ ...command, score: 0 })),
-  );
 
   return [
-    { label: 'Suggestions', commands: suggestions },
-    { label: 'Recent', commands: recent },
-    { label: 'Places', commands: places },
-    ...rest,
+    { label: GO_TO_GROUP, commands: goTo },
+    { label: ACTIONS_GROUP, commands: actions },
+    { label: CHATS_GROUP, commands: chats },
   ].filter((group) => group.commands.length > 0);
 }

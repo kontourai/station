@@ -177,7 +177,7 @@ export const SETTINGS_SECTIONS = [
   // #2144 decision 5: Knowledge keeps a group of its own this slice.
   // What this installed app is, and the notices a store release must carry.
   { id: 'about', title: 'About Station', group: 'you' },
-  { id: 'knowledge', title: 'My knowledge store', group: 'knowledge' },
+  { id: 'knowledge', title: 'Your knowledge', group: 'knowledge' },
 ] as const satisfies readonly {
   id: SettingsSectionId;
   title: string;
@@ -1031,7 +1031,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'personal-knowledge-store',
-    title: 'My knowledge store',
+    title: 'Your knowledge',
     section: 'knowledge',
     keywords: ['personal project obsidian adapter root vault'],
   },

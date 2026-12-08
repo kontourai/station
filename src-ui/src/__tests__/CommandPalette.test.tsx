@@ -35,6 +35,9 @@ import { REGION_SURFACE_REGISTRY } from '../regions/region-model';
 
 let enableGlobalFind = false;
 let agentsMock: any[] = [];
+let appsMock: any[] = [];
+let stationNameMock: string | undefined;
+const openInRegionMock = vi.fn();
 let projectsMock: any[] = [];
 let skillsMock: any[] = [];
 let pluginsMock: any[] = [];
@@ -93,6 +96,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useAgentsQuery: () => ({ data: agentsMock }),
   useProjectsQuery: () => ({ data: projectsMock }),
   useSkillsQuery: () => ({ data: skillsMock }),
+  usePersonalLayoutsQuery: () => ({ data: appsMock }),
   useMessageSearchQuery: () => ({ data: messageSearchMock }),
   // #1418/#1419: keep the plugin command rows' source inert here too, rather
   // than letting the real hook fetch in a test with no server.
@@ -150,6 +154,16 @@ vi.mock('../contexts/NavigationContext', () => ({
   },
 }));
 vi.mock('../contexts/RegionModelContext', () => ({}));
+// The regions an app may open beside, and the call that opens it.
+vi.mock('../components/project-sidebar/pill-region-open', () => ({
+  useSidebarPillRegions: () => ({
+    regions: ['left', 'right', 'bottom'],
+    openInRegion: openInRegionMock,
+  }),
+}));
+vi.mock('../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => stationNameMock,
+}));
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurfaceMock,
   useShowSurfacePage: () => showSurfacePageMock,
@@ -227,6 +241,20 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
         description: 'New chat',
         handler: vi.fn(),
       },
+      {
+        id: 'app.newLayout',
+        key: 'n',
+        modifiers: ['cmd'],
+        description: 'New project',
+        handler: vi.fn(),
+      },
+      {
+        id: 'app.settings',
+        key: ',',
+        modifiers: ['cmd'],
+        description: 'Toggle settings',
+        handler: vi.fn(),
+      },
     ],
   }),
 }));
@@ -254,6 +282,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 }));
 
 import { CommandPalette } from '../components/CommandPalette';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { DesktopWindowShortcuts } from '../platform/native/DesktopWindowShortcuts';
 
 afterEach(() => {
@@ -269,6 +298,9 @@ afterEach(() => {
   registeredCommand.mockReset();
   openHandler = null;
   agentsMock = [];
+  appsMock = [];
+  stationNameMock = undefined;
+  openInRegionMock.mockReset();
   projectsMock = [];
   skillsMock = [];
   pluginsMock = [];
@@ -323,6 +355,16 @@ async function streamTokensCommitted(sessionId: string, count: number) {
       } as never);
     });
   }
+}
+
+/** Types into the palette: the rest of the index appears as you type. */
+async function typeQuery(value: string) {
+  fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('[aria-label="Loading additional commands"]'),
+    ).toBeNull(),
+  );
 }
 
 function open() {
@@ -657,15 +699,15 @@ describe('CommandPalette', () => {
     });
   });
 
-  test('identifies My knowledge store as personal and opens its Settings row', async () => {
+  test('identifies Your knowledge as personal and opens its Settings row', async () => {
     await renderCommandPalette();
     open();
     fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'my knowledge store' },
+      target: { value: 'your knowledge' },
     });
 
     const command = await screen.findByRole('option', {
-      name: /Settings: My knowledge store/i,
+      name: /Settings: Your knowledge/i,
     });
     expect(command.textContent).toContain('Managed by the Station operator.');
     fireEvent.click(command);
@@ -923,6 +965,13 @@ describe('CommandPalette', () => {
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
     expect(dialog).toBeTruthy();
     expect(screen.getByRole('option', { name: /Agents/ })).toBeTruthy();
+    // The rest of the index appears as you type, not at once.
+    expect(
+      screen.queryByRole('option', { name: /Run registered command/ }),
+    ).toBeNull();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'registered' },
+    });
     expect(
       screen.getByRole('option', { name: /Run registered command/ }),
     ).toBeTruthy();
@@ -944,6 +993,7 @@ describe('CommandPalette', () => {
     try {
       await renderCommandPalette();
       open();
+      await typeQuery('developer');
       expect(
         screen.getByRole('option', { name: /^Developer/ }).textContent,
       ).toContain('Logs, diagnostics and internals of this Station');
@@ -964,6 +1014,9 @@ describe('CommandPalette', () => {
     additionalRegisteredShortcutIdentities = [];
     await renderCommandPalette();
     open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'region' },
+    });
     expect(
       screen.queryByRole('option', { name: /Toggle Activity region/ }),
     ).toBeNull();
@@ -1029,32 +1082,21 @@ describe('CommandPalette', () => {
     }
   });
 
-  /**
-   * #2062 review MED-6: the Boards section is hidden when the viewer owns
-   * none, and its `+` lives inside it, so this row is the ONLY way to make a
-   * first Board. The panel half — what the dispatch does — is asserted in
-   * `ProjectSidebarBoards.test.tsx` against the real `ProjectSidebar`; both
-   * sides import the trigger itself rather than writing the event name down,
-   * so they cannot drift apart silently.
-   */
-  test('registers New Board and dispatches its create request', async () => {
-    const { NEW_BOARD_REQUEST_EVENT } = await import(
-      '../components/project-sidebar/new-board-events'
-    );
-    const listener = vi.fn();
-    window.addEventListener(NEW_BOARD_REQUEST_EVENT, listener);
-    try {
-      await renderCommandPalette();
-      open();
+  // `navigation-22`: Boards and Layouts are not palette entries. Apps are the
+  // viewer's own Boards, one Go to row each; making one is the sidebar's.
+  test('offers no Board or Layout entry, empty or typed', async () => {
+    await renderCommandPalette();
+    open();
+    for (const typed of ['', 'board', 'layout', 'new board', 'kit', 'tour']) {
       fireEvent.change(screen.getByRole('combobox'), {
-        target: { value: 'new board' },
+        target: { value: typed },
       });
-      fireEvent.click(screen.getByRole('option', { name: /New Board/ }));
-      expect(listener).toHaveBeenCalledTimes(1);
-      // The palette closes so the panel's rename input is what has focus next.
-      expect(screen.queryByRole('dialog')).toBeNull();
-    } finally {
-      window.removeEventListener(NEW_BOARD_REQUEST_EVENT, listener);
+      expect(
+        screen.queryByRole('option', {
+          name: /New Board|Boards?\b|Layouts?\b|Kits?\b|Take the tour/,
+        }),
+        `"${typed}" listed a retired entry`,
+      ).toBeNull();
     }
   });
 
@@ -1244,6 +1286,7 @@ describe('CommandPalette', () => {
     };
     await renderCommandPalette();
     open();
+    await typeQuery('Preview');
     // Exact-prefix match: the palette now also contains a "Feature Previews"
     // navigation entry (archive#2961), which the loose /Preview/ regex matched too.
     // Anchored to the pane row's own accessible name ("Preview Temporarily
@@ -1301,6 +1344,7 @@ describe('CommandPalette', () => {
     try {
       await renderCommandPalette();
       open();
+      await typeQuery('Reports');
       fireEvent.click(
         screen.getByRole('option', { name: /^Reports ?Extensions are off/ }),
       );
@@ -1328,7 +1372,9 @@ describe('CommandPalette', () => {
       target: { value: 'Desktop app updates' },
     });
     const option = await screen.findByRole('option', {
-      name: /Desktop app updates/,
+      // Not the "Ask Station about …" row, which carries the typed words.
+      name: (name) =>
+        name.includes('Desktop app updates') && !name.startsWith('Ask Station'),
     });
     expect(option.getAttribute('aria-disabled')).toBe('true');
     expect(option.textContent).toContain('Available in the desktop app.');
@@ -1390,8 +1436,9 @@ describe('CommandPalette', () => {
     };
     await renderCommandPalette();
     open();
+    await typeQuery('Browser Preview');
 
-    const option = screen.getByRole('option', { name: /Browser Preview/ });
+    const option = screen.getByRole('option', { name: /^Browser Preview/ });
     expect(option.textContent).toContain('Coming soon');
     fireEvent.click(option);
     expect(screen.getByRole('status').textContent).toContain(
@@ -1429,8 +1476,9 @@ describe('CommandPalette', () => {
     };
     await renderCommandPalette();
     open();
+    await typeQuery('Files');
 
-    fireEvent.click(screen.getByRole('option', { name: /Files/ }));
+    fireEvent.click(screen.getByRole('option', { name: /^Files/ }));
 
     expect(navigateMock).toHaveBeenCalledWith(
       '/projects/alpha/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Afile-browser/workspace-files',
@@ -1465,8 +1513,9 @@ describe('CommandPalette', () => {
     };
     await renderCommandPalette();
     open();
+    await typeQuery('Terminal');
 
-    const option = screen.getByRole('option', { name: /Terminal/ });
+    const option = screen.getByRole('option', { name: /^Terminal/ });
     expect(option.getAttribute('aria-disabled')).toBe('true');
     expect(option.textContent).toContain('Layout needed');
     fireEvent.click(option);
@@ -1517,8 +1566,9 @@ describe('CommandPalette', () => {
     };
     await renderCommandPalette();
     open();
+    await typeQuery('Coding');
 
-    fireEvent.click(screen.getByRole('option', { name: /Coding/ }));
+    fireEvent.click(screen.getByRole('option', { name: /^Coding/ }));
 
     expect(navigateMock).toHaveBeenCalledWith(
       `/projects/alpha/layouts/coding/panes/${encodeURIComponent(coding.descriptor.id)}/${encodeURIComponent(coding.instance.instanceId)}`,
@@ -1566,8 +1616,10 @@ describe('CommandPalette active-option announcement', () => {
     await renderCommandPalette();
     open();
     const input = screen.getByRole('combobox');
+    // An actions-only search that matches nothing: any other typed text ends
+    // with the "Ask Station about …" row, so the list is never empty.
     fireEvent.change(input, {
-      target: { value: 'zzzznotacommandzzzz' },
+      target: { value: '>zzzznotacommandzzzz' },
     });
 
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -1725,7 +1777,10 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     await renderCommandPalette();
     open();
-    const option = screen.getByRole('option', { name: /Open Agents \(demo\)/ });
+    await typeQuery('Open Agents (demo)');
+    const option = screen.getByRole('option', {
+      name: /^Open Agents \(demo\)/,
+    });
     fireEvent.click(option);
 
     // `run()` dispatches through a dynamic import of the coordinator module;
@@ -1770,8 +1825,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       ];
       await renderCommandPalette();
       open();
+      await typeQuery('Open retired (demo)');
       const option = screen.getByRole('option', {
-        name: /Open retired \(demo\)/,
+        name: /^Open retired \(demo\)/,
       });
       expect(option.textContent).not.toContain('does not expose');
       fireEvent.click(option);
@@ -1802,8 +1858,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     await renderCommandPalette();
     open();
+    await typeQuery('Open Agents (demo)');
     const option = screen.getByRole('option', {
-      name: /Open Agents \(demo\)/,
+      name: /^Open Agents \(demo\)/,
     });
     expect(option.textContent).toContain(
       'The current plugin command installation could not be confirmed.',
@@ -1832,8 +1889,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     await renderCommandPalette();
     open();
+    await typeQuery('Open Agents (demo)');
     fireEvent.click(
-      screen.getByRole('option', { name: /Open Agents \(demo\)/ }),
+      screen.getByRole('option', { name: /^Open Agents \(demo\)/ }),
     );
     await vi.waitFor(() =>
       expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
@@ -1878,8 +1936,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     try {
       await renderCommandPalette();
       open();
+      await typeQuery('Open Agents (demo)');
       fireEvent.click(
-        screen.getByRole('option', { name: /Open Agents \(demo\)/ }),
+        screen.getByRole('option', { name: /^Open Agents \(demo\)/ }),
       );
       await vi.waitFor(() =>
         expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
@@ -1924,7 +1983,10 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     await renderCommandPalette();
     open();
-    fireEvent.click(screen.getByRole('option', { name: /Open Home \(demo\)/ }));
+    await typeQuery('Open Home (demo)');
+    fireEvent.click(
+      screen.getByRole('option', { name: /^Open Home \(demo\)/ }),
+    );
     await vi.waitFor(() =>
       expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
     );
@@ -1976,7 +2038,8 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       });
       await renderCommandPalette();
       open();
-      fireEvent.click(screen.getByRole('option', { name: /Draft with demo/ }));
+      await typeQuery('Draft with demo');
+      fireEvent.click(screen.getByRole('option', { name: /^Draft with demo/ }));
 
       await vi.waitFor(() =>
         expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
@@ -2025,8 +2088,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     await renderCommandPalette();
     open();
+    await typeQuery('Draft with demo');
     expect(
-      screen.getByRole('option', { name: /Draft with demo/ }).textContent,
+      screen.getByRole('option', { name: /^Draft with demo/ }).textContent,
     ).toContain('Open a chat before staging this command in the composer.');
 
     activeChatsStore.initChat('chat-1', {
@@ -2046,7 +2110,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         target: { value: 'Draft with demo' },
       });
       expect(
-        screen.getByRole('option', { name: /Draft with demo/ }).textContent,
+        screen.getByRole('option', { name: /^Draft with demo/ }).textContent,
       ).toContain('Open a chat before staging this command in the composer.');
 
       // navigationStore names chat-2 active, but no Chat surface is showing
@@ -2058,7 +2122,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         target: { value: 'Draft with demo' },
       });
       expect(
-        screen.getByRole('option', { name: /Draft with demo/ }).textContent,
+        screen.getByRole('option', { name: /^Draft with demo/ }).textContent,
       ).toContain('Open a chat before staging this command in the composer.');
 
       // The dock opens: now available, and it seeds chat-2 specifically —
@@ -2066,7 +2130,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       act(() => {
         navigationStore.setDockState(true);
       });
-      fireEvent.click(screen.getByRole('option', { name: /Draft with demo/ }));
+      fireEvent.click(screen.getByRole('option', { name: /^Draft with demo/ }));
       await vi.waitFor(() =>
         expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
       );
@@ -2086,13 +2150,368 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
   });
 });
 
-test('Mod+K opens global find and a command prefix runs the registered shortcut without a Project result', async () => {
+const optionLabels = (container: ParentNode = document) =>
+  Array.from(
+    container.querySelectorAll(
+      '[role="option"] .command-palette__option-label',
+    ),
+    (node) => node.firstChild?.textContent ?? '',
+  );
+const groupHeadings = () =>
+  Array.from(
+    document.querySelectorAll('.command-palette__group-label'),
+    (node) => node.textContent,
+  );
+const rowsOf = (heading: string) => {
+  const label = Array.from(
+    document.querySelectorAll('.command-palette__group-label'),
+  ).find((node) => node.textContent === heading);
+  return optionLabels(label?.parentElement ?? document.body);
+};
+
+// navigation-22 (slice 2.18): the regrouped palette.
+describe('CommandPalette regrouped (navigation-22)', () => {
+  const appId = '0f0e0d0c-0b0a-4908-8706-050403020100';
+
+  // Change 2: Go to, in the design's order.
+  test('Go to lists Home, Automations, each project, each app, Customize and its six items, the Station page, Discover apps and Settings', async () => {
+    projectsMock = [
+      { slug: 'acme-web', name: 'Acme Web' },
+      { slug: 'notes-api', name: 'Notes API' },
+    ];
+    appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
+    stationNameMock = 'Studio Mac';
+    await renderCommandPalette();
+    open();
+
+    expect(groupHeadings().slice(0, 2)).toEqual(['Go to', 'Actions']);
+    expect(rowsOf('Go to')).toEqual([
+      'Home',
+      'Automations',
+      'Acme Web',
+      'Notes API',
+      'Daily brief',
+      'Customize',
+      'Agents',
+      'Skills',
+      'Engines',
+      'Providers',
+      'Tools',
+      'Knowledge',
+      'Studio Mac',
+      'Discover apps',
+      'Settings',
+    ]);
+  });
+
+  test('Go to names what each row is: a project, an app, a Customize item, the Station, Apps', async () => {
+    projectsMock = [{ slug: 'acme-web', name: 'Acme Web' }];
+    appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
+    stationNameMock = 'Studio Mac';
+    await renderCommandPalette();
+    open();
+    const kind = (label: RegExp) =>
+      screen
+        .getByRole('option', { name: label })
+        .querySelector('.command-palette__option-group')?.textContent;
+
+    expect(kind(/^Acme Web/)).toBe('Project');
+    expect(kind(/^Daily brief/)).toBe('App');
+    expect(kind(/^Engines/)).toBe('Customize');
+    expect(kind(/^Studio Mac/)).toBe('Station');
+    expect(kind(/^Discover apps/)).toBe('Apps');
+  });
+
+  test('Settings shows its chord and opens Settings', async () => {
+    await renderCommandPalette();
+    open();
+    const row = screen.getByRole('option', { name: /^Settings/ });
+    expect(row.querySelector('kbd')?.textContent).toMatch(/^(⌘,|Ctrl\+,)$/);
+    fireEvent.click(row);
+    expect(navigateMock).toHaveBeenCalledWith('/settings');
+  });
+
+  // Change 3: the Station page by its name.
+  test('the Station page is reached by the Station’s own name, and by the word station', async () => {
+    stationNameMock = 'Studio Mac';
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'studio' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: /^Studio Mac/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/station');
+
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'station' },
+    });
+    expect(screen.getByRole('option', { name: /^Studio Mac/ })).toBeTruthy();
+  });
+
+  // Change 4: the common actions lead, the rest appear as you type.
+  test('Actions lead with New chat, New project, Connect a device and Add a provider', async () => {
+    await renderCommandPalette();
+    open();
+
+    expect(rowsOf('Actions')).toEqual([
+      'New chat',
+      'New project',
+      'Connect a device',
+      'Add a provider',
+    ]);
+    expect(rowsOf('Actions')).not.toContain('Troubleshoot an issue');
+    expect(rowsOf('Actions')).not.toContain('Report a problem');
+  });
+
+  // ">" leads with the same four Actions as the empty palette (navigation-22 6).
+  test('a ">" with nothing after it leads with the empty palette’s four Actions in the same order, then the rest once each', async () => {
+    await renderCommandPalette();
+    open();
+    const lead = rowsOf('Actions');
+    expect(lead).toEqual([
+      'New chat',
+      'New project',
+      'Connect a device',
+      'Add a provider',
+    ]);
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '>' } });
+    const listed = rowsOf('Actions');
+
+    expect(listed.slice(0, lead.length)).toEqual(lead);
+    expect(listed.length).toBeGreaterThan(lead.length);
+    expect(listed).toContain('Report a problem');
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  test('more Actions appear as you type', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'report' },
+    });
+    expect(
+      screen.getByRole('option', { name: /^Report a problem/ }),
+    ).toBeTruthy();
+  });
+
+  test('Add a provider opens the provider form', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.click(screen.getByRole('option', { name: /^Add a provider/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/providers/new');
+  });
+
+  test('Connect a device asks the connections dialog to invite a device', async () => {
+    const { OPEN_CONNECTIONS_MODAL_EVENT } = await import(
+      '../lib/connectionModalEvents'
+    );
+    const listener = vi.fn();
+    window.addEventListener(OPEN_CONNECTIONS_MODAL_EVENT, listener);
+    try {
+      await renderCommandPalette();
+      open();
+      fireEvent.click(
+        screen.getByRole('option', { name: /^Connect a device/ }),
+      );
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({
+        mode: 'pair-host',
+      });
+    } finally {
+      window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, listener);
+    }
+  });
+
+  // Change 6: ">" for actions only.
+  test('a leading > lists only the Actions, ranked by the rest of the query', async () => {
+    projectsMock = [{ slug: 'acme-web', name: 'Acme Web' }];
+    await renderCommandPalette();
+    open();
+    const input = screen.getByRole('combobox');
+
+    fireEvent.change(input, { target: { value: '>' } });
+    expect(groupHeadings()).toEqual(['Actions']);
+    expect(rowsOf('Actions')).toEqual(
+      expect.arrayContaining(['New chat', 'Report a problem']),
+    );
+
+    fireEvent.change(input, { target: { value: '>report' } });
+    expect(rowsOf('Actions')).toEqual(['Report a problem']);
+    // No Go to row and no Ask row answers an actions-only search.
+    expect(screen.queryByRole('option', { name: /Acme Web/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+  });
+
+  // Change 5: Ask.
+  test('a typed query ends with "Ask Station about …", which puts the text in a new chat', async () => {
+    const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
+    const received: Array<{ initialPrompt?: string }> = [];
+    const listener = (event: Event) => {
+      received.push((event as CustomEvent).detail);
+      event.preventDefault();
+    };
+    window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
+    try {
+      await renderCommandPalette();
+      open();
+      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'why is my engine offline' },
+      });
+      expect(optionLabels().at(-1)).toBe(
+        'Ask Station about “why is my engine offline”',
+      );
+      const ask = screen.getByRole('option', {
+        name: 'Ask Station about “why is my engine offline”',
+      });
+      fireEvent.click(ask);
+
+      expect(received).toEqual([
+        expect.objectContaining({ initialPrompt: 'why is my engine offline' }),
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // Asking is not a command the palette remembers.
+      expect(commandFrecencyStorage.read()).toEqual([]);
+    } finally {
+      window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
+    }
+  });
+
+  test('Ask is the last row even when nothing else matches', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'qqzzxx' },
+    });
+    expect(optionLabels()).toEqual(['Ask Station about “qqzzxx”']);
+  });
+
+  // Change 6: ⌘Enter opens beside, where a row can.
+  test.each([false, true])(
+    '⌘Enter opens an app beside the page, and plain Enter opens it as the page (Global find: %s)',
+    async (preview) => {
+      enableGlobalFind = preview;
+      appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
+      await renderCommandPalette();
+      open();
+      const input = await screen.findByRole('combobox', {
+        name: preview ? 'Search' : /Search commands/,
+      });
+      fireEvent.change(input, { target: { value: 'daily brief' } });
+
+      fireEvent.keyDown(input, {
+        key: 'Enter',
+        metaKey: true,
+      });
+      expect(openInRegionMock).toHaveBeenCalledWith(`board:${appId}`, 'right');
+      expect(navigateMock).not.toHaveBeenCalled();
+
+      open();
+      const reopened = await screen.findByRole('combobox', {
+        name: preview ? 'Search' : /Search commands/,
+      });
+      fireEvent.change(reopened, { target: { value: 'daily brief' } });
+      fireEvent.keyDown(reopened, { key: 'Enter' });
+      expect(navigateMock).toHaveBeenCalledWith('/boards/daily-brief');
+      expect(openInRegionMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('⌘Enter on a row with no beside opens it as Enter does', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'automations' },
+    });
+    fireEvent.keyDown(screen.getByRole('dialog'), {
+      key: 'Enter',
+      ctrlKey: true,
+    });
+    expect(navigateMock).toHaveBeenCalledWith('/automations');
+    expect(openInRegionMock).not.toHaveBeenCalled();
+  });
+
+  // A row's chord is a keyboard hint like the footer, so both hide together.
+  describe.each([
+    ['a phone', (query: string) => query === MOBILE_MEDIA_QUERY],
+    ['a coarse pointer', (query: string) => query === '(pointer: coarse)'],
+  ])('on %s', (_label, matches) => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    test('rows draw no chord, there is no Esc key and no footer', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: matches(query),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderCommandPalette();
+      open();
+
+      expect(rowsOf('Actions')).toContain('New chat');
+      expect(document.querySelectorAll('.command-palette__key')).toHaveLength(
+        0,
+      );
+      expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
+      // A row with no kind tag shows nothing on the right.
+      const row = screen.getByRole('option', { name: /^New chat/ });
+      expect(row.querySelector('kbd')).toBeNull();
+      expect(row.textContent).toBe('New chat');
+    });
+  });
+
+  test('on a desktop a row draws its chord, in the same keycap as the footer and Esc', async () => {
+    await renderCommandPalette();
+    open();
+
+    const row = screen.getByRole('option', { name: /^New chat/ });
+    const chord = row.querySelector('kbd');
+    expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
+    expect(chord?.className).toBe('command-palette__key');
+    const keycaps = Array.from(document.querySelectorAll('kbd'));
+    expect(keycaps.length).toBeGreaterThan(4);
+    for (const keycap of keycaps) {
+      expect(keycap.className).toBe('command-palette__key');
+    }
+  });
+
+  // Change 6: the footer's hints.
+  test('the footer names Move, Open, Open beside and ">" for actions only', async () => {
+    await renderCommandPalette();
+    open();
+    const footer = screen.getByRole('list', { name: 'Palette keys' });
+    expect(footer.textContent).toContain('↑↓ Move');
+    expect(footer.textContent).toContain('Enter Open');
+    expect(footer.textContent).toMatch(/(⌘|Ctrl\+)Enter Open beside/);
+    expect(footer.textContent).toContain('Type > for actions only');
+  });
+});
+
+test('Mod+K opens global find with > for Actions and Commands for registered shortcuts', async () => {
   enableGlobalFind = true;
   projectsMock = [{ slug: 'registered', name: 'Run registered Project' }];
   await renderCommandPalette();
   open();
   const field = await screen.findByRole('combobox', { name: 'Search' });
-  fireEvent.change(field, { target: { value: '>registered' } });
+  const lead = rowsOf('Actions');
+  expect(groupHeadings().slice(0, 2)).toEqual(['Go to', 'Actions']);
+  expect(lead).toEqual([
+    'New chat',
+    'New project',
+    'Connect a device',
+    'Add a provider',
+  ]);
+  fireEvent.change(field, { target: { value: '>' } });
+  expect(groupHeadings()).toEqual(['Actions']);
+  expect(optionLabels().slice(0, 4)).toEqual(lead);
+  expect(
+    screen.queryByRole('option', { name: /Run registered command/i }),
+  ).toBeNull();
+  fireEvent.change(field, { target: { value: 'registered' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Commands' }));
   const command = await screen.findByRole('option', {
     name: /Run registered command/i,
   });
