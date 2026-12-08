@@ -1254,7 +1254,7 @@ transfer execution authority.
 The sidebar **Updates** control opens one panel for the app and connected server.
 Their actions remain separate. The desktop app update includes its built-in
 server; a separately installed server keeps its own update and restart steps.
-Update policies remain in Settings.
+The app's download policy is in the panel; server policies remain in Settings.
 
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. Extra messages wait behind **View all**.

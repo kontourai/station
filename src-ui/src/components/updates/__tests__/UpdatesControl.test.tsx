@@ -303,7 +303,7 @@ test('the preview shows the local service while another Station is selected and 
     </ConnectionsProvider>,
   );
   act(() => openUpdates());
-  await screen.findByRole('heading', { name: 'Desktop app' });
+  await screen.findByRole('heading', { name: 'Station Nightly' });
   expect(screen.queryByText('desktop-win')).toBeNull();
   expect(fetcher).not.toHaveBeenCalledWith(handshake, expect.anything());
   act(() => {
@@ -311,20 +311,26 @@ test('the preview shows the local service while another Station is selected and 
     deviceSettingsStore.set('experimentalStationUpdatesEnabled', true);
   });
   const panel = screen.getByRole('dialog', { name: 'Updates' });
-  expect(within(panel).getByRole('heading', { name: 'This app' })).toBeTruthy();
-  expect(await within(panel).findByText(reported)).toBeTruthy();
-  expect(within(panel).getByText(/Runs on this computer/)).toBeTruthy();
+  const others = await within(panel).findByRole('region', {
+    name: 'Other Stations',
+  });
+  // A compact row: the reported version as a date, the exact one on hover.
+  expect((await within(others).findByTitle(reported)).textContent).toMatch(
+    /^Nov 27 · Runs on this computer/,
+  );
   expect(fetcher).toHaveBeenCalledWith(
     handshake,
     expect.objectContaining({ credentials: 'omit' }),
   );
   fireEvent.click(
-    within(panel).getByRole('button', { name: 'Switch to check: desktop-win' }),
+    within(others).getByRole('button', { name: 'Switch to desktop-win' }),
   );
   await waitFor(() => expect(store.getActive()?.id).toBe('desktop-win'));
   expect(serverAction).not.toHaveBeenCalled();
   act(() => deviceSettingsStore.set('developerToolsEnabled', false));
-  expect(within(panel).queryByRole('heading', { name: 'Stations' })).toBeNull();
+  expect(
+    within(panel).queryByRole('heading', { name: 'Other Stations' }),
+  ).toBeNull();
 });
 
 test('one panel offers independently labelled app and server downloads, and opening it starts neither', async () => {
@@ -338,26 +344,26 @@ test('one panel offers independently labelled app and server downloads, and open
       name: 'Updates: App update available',
     }),
   );
-  await screen.findByRole('heading', { name: 'Desktop app' });
+  await screen.findByRole('heading', { name: 'Station Nightly' });
   const panel = screen.getByRole('dialog', { name: 'Updates' });
   expect(fake.commands()).toEqual([]);
   expect(serverAction).not.toHaveBeenCalled();
+  // An installed service updates on its own, so it keeps its own card.
   expect(
-    within(panel).getByRole('heading', { name: 'Desktop app' }),
+    within(panel).getByRole('heading', { name: 'Test Station' }),
   ).toBeTruthy();
   expect(
-    within(panel).getByRole('heading', { name: 'Server · Test Station' }),
+    within(panel).getByText(
+      'Runs on this computer · Updates separately from this app',
+    ),
   ).toBeTruthy();
-  expect(
-    within(panel).queryByLabelText('Automatic desktop app download'),
-  ).toBeNull();
   fireEvent.click(
     within(panel).getByRole('button', { name: 'Download server update' }),
   );
   expect(serverAction.mock.calls[0]?.[0]).toEqual({ action: 'stage' });
   expect(fake.commands()).toEqual([]);
   fireEvent.click(
-    await within(panel).findByRole('button', { name: 'Download update' }),
+    await within(panel).findByRole('button', { name: 'Download' }),
   );
   await waitFor(() =>
     expect(fake.commands()).toEqual(['desktop_update_download']),
@@ -375,23 +381,114 @@ test('one panel offers independently labelled app and server downloads, and open
   expect(fake.commands()).toEqual(['desktop_update_download']);
 });
 
-test('the built-in server has one app update path and retains source installation details', async () => {
+test('a built-in server is one line under the app, with no server card or source details', async () => {
   context.kind = 'embedded-sidecar';
   installFakeNativeUpdater(native, desktopUpdateFixture('available'));
   render(<UpdatesControl collapsed onNavigate={vi.fn()} />);
   act(() => openUpdates('server'));
-  await screen.findByText('Built-in server — updated with this desktop app.');
+  const app = await screen.findByRole('region', { name: 'Station Nightly' });
   const panel = screen.getByRole('dialog', { name: 'Updates' });
   expect(
-    within(panel).getByText('Built-in server — updated with this desktop app.'),
+    within(app).getByText('Built-in server updates with the app.'),
   ).toBeTruthy();
+  // A server request lands on the app, which owns the built-in server.
+  await waitFor(() => expect(document.activeElement).toBe(app));
   expect(
-    await within(panel).findByText(/including the built-in server/),
-  ).toBeTruthy();
+    within(panel).queryByRole('heading', { name: 'Test Station' }),
+  ).toBeNull();
+  expect(
+    within(panel).queryByRole('button', { name: 'Check for server updates' }),
+  ).toBeNull();
   expect(
     within(panel).queryByRole('button', { name: 'Download server update' }),
   ).toBeNull();
-  expect(within(panel).getByText('Source installation details')).toBeTruthy();
+  expect(within(panel).queryByText('Source installation details')).toBeNull();
+  expect(within(panel).queryByText(/no install record/)).toBeNull();
+  // Release notes offer the app only: its server ships inside it.
+  fireEvent.click(within(panel).getByRole('button', { name: 'Release notes' }));
+  expect(within(panel).queryByRole('tab', { name: 'Server' })).toBeNull();
+  act(() => deviceSettingsStore.set('developerToolsEnabled', true));
+  expect(
+    within(app).getByRole('button', { name: 'Source installation details' }),
+  ).toBeTruthy();
+});
+
+test('the app row offers one action that follows the update phase', async () => {
+  const fake = installFakeNativeUpdater(
+    native,
+    desktopUpdateFixture('upToDate'),
+  );
+  render(<UpdatesControl onNavigate={vi.fn()} />);
+  act(() => openUpdates('desktop'));
+  const app = await screen.findByRole('region', { name: 'Station Nightly' });
+  const action = () => {
+    const buttons = app.querySelectorAll('.status-summary__action button');
+    expect(buttons).toHaveLength(1);
+    return buttons[0] as HTMLButtonElement;
+  };
+  await waitFor(() => expect(action().textContent).toBe('Check now'));
+  expect(within(app).getByText('Up to date')).toBeTruthy();
+  expect(within(app).getByText(/^Checked /)).toBeTruthy();
+  fireEvent.click(action());
+  await waitFor(() =>
+    expect(fake.commands()).toEqual(['desktop_update_check']),
+  );
+  act(() => fake.emit(desktopUpdateFixture('available')));
+  await waitFor(() => expect(action().textContent).toBe('Download'));
+  fireEvent.click(action());
+  await waitFor(() =>
+    expect(fake.commands()).toEqual([
+      'desktop_update_check',
+      'desktop_update_download',
+    ]),
+  );
+  act(() => fake.emit(desktopUpdateFixture('downloading')));
+  await waitFor(() => expect(action().disabled).toBe(true));
+  expect(action().textContent).toBe('Download');
+  act(() => fake.emit(desktopUpdateFixture('ready')));
+  await waitFor(() => expect(action().textContent).toBe('Restart to update…'));
+  expect(action().getAttribute('aria-haspopup')).toBe('dialog');
+  // The download policy is inline, under its own plain label.
+  const policy = within(app).getByRole('combobox', {
+    name: 'Download updates',
+  }) as HTMLSelectElement;
+  expect([...policy.options].map((option) => option.text)).toEqual([
+    'Never',
+    'After 24 hours',
+    'Automatically',
+  ]);
+  fireEvent.change(policy, { target: { value: 'never' } });
+  await waitFor(() =>
+    expect(fake.commands()).toContain('desktop_update_set_policy'),
+  );
+  expect(fake.commands()).not.toContain('desktop_update_install');
+});
+
+test('identity and install facts are copied as diagnostics rather than shown', async () => {
+  installFakeNativeUpdater(native, desktopUpdateFixture('upToDate'));
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  render(<UpdatesControl onNavigate={vi.fn()} />);
+  act(() => openUpdates());
+  await screen.findByRole('heading', { name: 'Test Station' });
+  const panel = screen.getByRole('dialog', { name: 'Updates' });
+  expect(
+    within(panel).queryByText(context.apiBase, { exact: false }),
+  ).toBeNull();
+  const app = within(panel).getByRole('region', { name: 'Station Nightly' });
+  expect(within(app).queryByText(/build \d+/)).toBeNull();
+  await within(app).findByRole('button', { name: 'Check now' });
+  expect(within(panel).queryByText('Details')).toBeNull();
+  fireEvent.click(
+    within(panel).getByRole('button', { name: 'Copy diagnostics' }),
+  );
+  expect(await within(panel).findByText('Copied')).toBeTruthy();
+  const copied = String(writeText.mock.calls[0]?.[0]);
+  expect(copied).toContain(`Server address: ${context.apiBase}`);
+  expect(copied).toContain(`Server instance: ${identity.instanceId}`);
+  expect(copied).toContain('Server version: 0.8.0-nightly.1');
+  expect(copied).toMatch(/App version: \S+ \(/);
+  expect(copied).toContain('App update: up-to-date');
 });
 
 test.each([false, true])(
@@ -429,15 +526,21 @@ test.each([false, true])(
       within(panel).getByRole('button', { name: 'Check for server updates' }),
     ).toBeTruthy();
     expect(
-      within(panel).queryByRole('button', {
-        name: 'Check for desktop app updates',
-      }),
+      within(panel).queryByRole('button', { name: 'Check now' }),
     ).toBeNull();
     expect(
       within(panel)
         .getByRole('link', { name: 'View app release' })
         .getAttribute('href'),
     ).toBe('https://example.test/releases/0.9.0');
+    // Release notes have one entry point; the app's offered version leads.
+    expect(within(panel).queryByText('Mobile release features')).toBeNull();
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Release notes' }),
+    );
+    expect(
+      within(panel).getByRole('tab', { name: 'App', selected: true }),
+    ).toBeTruthy();
     expect(
       await within(panel).findByText('Mobile release features'),
     ).toBeTruthy();
@@ -759,18 +862,15 @@ test('mobile keeps its installed version and channel when no app update is avail
   render(<UpdatesControl onNavigate={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Updates' }));
   expect(
-    await screen.findByRole('heading', { name: 'Station app · nightly' }),
+    await screen.findByRole('heading', { name: 'Station Nightly' }),
   ).toBeTruthy();
   const panel = screen.getByRole('dialog', { name: 'Updates' });
+  // The date reads as prose; the exact version stays on hover.
   expect(
-    within(panel).getByText('Nightly · Nov 5 (build 250001)'),
-  ).toBeTruthy();
-  expect(within(panel).getByTitle('0.1.11-nightly.20261105.1')).toBeTruthy();
-  expect(
-    within(panel).queryByRole('button', {
-      name: 'Check for desktop app updates',
-    }),
-  ).toBeNull();
+    within(panel).getByTitle('0.1.11-nightly.20261105.1').textContent,
+  ).toBe('Nov 5');
+  expect(within(panel).queryByText(/build 250001/)).toBeNull();
+  expect(within(panel).queryByRole('button', { name: 'Check now' })).toBeNull();
 });
 
 test('server upgrades open the installed server changelog and another server never inherits it', async () => {
@@ -812,7 +912,7 @@ test('server upgrades open the installed server changelog and another server nev
   context.apiBase = original;
 });
 
-test('Updates shows the installed server changelog alongside an offered release', async () => {
+test("Release notes offer the server's available and installed versions in one place", async () => {
   installFakeNativeUpdater(native, desktopUpdateFixture('idle'));
   vi.stubGlobal(
     'fetch',
@@ -829,8 +929,17 @@ test('Updates shows the installed server changelog alongside an offered release'
   );
   render(<UpdatesControl onNavigate={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: /^Updates$/ }));
-  expect(await screen.findByText('Installed server fixes')).toBeTruthy();
-  expect(await screen.findByText('Available server fixes')).toBeTruthy();
+  await screen.findByRole('heading', { name: 'Test Station' });
+  const panel = screen.getByRole('dialog', { name: 'Updates' });
+  // Nothing loads until the one Release notes entry opens.
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(within(panel).getByRole('button', { name: 'Release notes' }));
+  fireEvent.click(within(panel).getByRole('tab', { name: 'Server' }));
+  expect(await within(panel).findByText('Available server fixes')).toBeTruthy();
+  const version = within(panel).getByRole('combobox', { name: 'Version' });
+  fireEvent.change(version, { target: { value: 'version:0.8.0-nightly.1' } });
+  expect(await within(panel).findByText('Installed server fixes')).toBeTruthy();
+  expect(within(panel).queryByText('Available server fixes')).toBeNull();
 });
 
 test('simultaneous app and server upgrades mount one changelog dialog at a time', async () => {

@@ -428,8 +428,12 @@ recheck its outcome. The section shows the running version once in its
 header, with one status badge and one primary action; address, channel,
 install facts, finished-update history and the method explanation fold into a
 collapsed **Details**, while errors, warnings and the restart confirmation stay
-visible. Manual host instructions remain in the server section, the source
-disclosure inside its **Details**, and **Update policies and details** opens
+visible. In the Updates dialog that card is compact: address, instance and
+install facts move to **Copy diagnostics** instead of a **Details** fold, and a
+built-in server shows no card, only one line under the app. Manual host
+instructions remain in the server section. **Source installation details**
+appears only with Developer tools on, and for a built-in server a missing
+source record is expected rather than a warning. **Update settings** opens
 System settings.
 
 ### When the server is older than the app
