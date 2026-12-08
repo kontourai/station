@@ -154,7 +154,11 @@
 
     "packages/shared/package.json#/dependencies/esbuild",
 
-    "packages/shared/package.json#/dependencies/@modelcontextprotocol~1client"
+    "packages/shared/package.json#/dependencies/@modelcontextprotocol~1client",
+
+    "packages/shared/src/sample-workspace/index.ts",
+
+    "src-ui/src/components/first-run/unpaired-sample.ts"
   ],
 
   "checks": [
