@@ -111,7 +111,7 @@ export function ContextCacheInspector({
           )}
         </dl>
       ) : (
-        <Empty title="Waiting for model usage" />
+        <Empty label="Waiting for model usage" />
       )}
       {prompt?.estimatedTokens && (
         <>
