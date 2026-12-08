@@ -7,14 +7,43 @@ export const MAX_HIDDEN_SESSIONS_PER_PERSON = 1000;
 type PersonMaps = Record<string, Record<string, string>>;
 
 /**
+ * `marks` without those of `ids`: `person`'s only, or everyone's when
+ * `person` is absent. Answers nothing when no mark is left, so the field is
+ * not written.
+ */
+function withoutMarks(
+  marks: PersonMaps | undefined,
+  ids: readonly string[],
+  person?: string,
+): PersonMaps | undefined {
+  if (!marks) return undefined;
+  const next: PersonMaps = {};
+  for (const [key, entries] of Object.entries(marks)) {
+    const kept =
+      person !== undefined && key !== person
+        ? entries
+        : Object.fromEntries(
+            Object.entries(entries).filter(([id]) => !ids.includes(id)),
+          );
+    if (Object.keys(kept).length > 0) next[key] = kept;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
  * Personal resolution state, independent of turn completion, read state and dismissal.
  *
  * `autoSettled` (#5105) marks a settled record the Station wrote because the
  * chat's pull requests merged: per person and chat, the same time as that
  * `settled` record. It is display only and is written by
- * `settleAutomatically` alone, in the one write that settles the chat; every
- * other write carries it through as it found it. A file that never had one
- * is written without the field.
+ * `settleAutomatically` alone, in the one write that settles the chat.
+ *
+ * A mark says the Station settled the chat and nobody has touched that
+ * settlement since. So a settle by hand and a reopen each remove the chat's
+ * mark, in the one write they already make: a chat a person settles is never
+ * left with a mark, whatever its settled time is. Marks of other chats are
+ * carried through as found. A file with no marks is written without the
+ * field.
  */
 export class ConversationWorkStateStore {
   private readonly store: JsonFileStore<{
@@ -108,10 +137,17 @@ export class ConversationWorkStateStore {
       ? { ...data.settled[person], [conversationId]: at }
       : { ...data.settled[person] };
     if (!settled) delete entries[conversationId];
+    // A person's own settle or reopen: the chat's automatic mark goes with
+    // it, in this same write.
+    const autoSettled = withoutMarks(
+      data.autoSettled,
+      [conversationId],
+      person,
+    );
     this.store.write({
       version: 1,
       settled: { ...data.settled, [person]: entries },
-      ...(data.autoSettled ? { autoSettled: data.autoSettled } : {}),
+      ...(autoSettled ? { autoSettled } : {}),
     });
   }
   /** When each of `person`'s chats was settled because its pull requests merged. */
@@ -174,11 +210,13 @@ export class ConversationWorkStateStore {
         }
       settled[key] = kept;
     }
+    // The reopened chats' automatic marks go in the same write.
+    const autoSettled = withoutMarks(data.autoSettled, conversationIds, person);
     if (changed)
       this.store.write({
         version: 1,
         settled,
-        ...(data.autoSettled ? { autoSettled: data.autoSettled } : {}),
+        ...(autoSettled ? { autoSettled } : {}),
       });
     return changed;
   }

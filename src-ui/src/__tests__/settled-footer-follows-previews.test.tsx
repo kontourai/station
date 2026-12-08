@@ -15,6 +15,8 @@ import { SettledConversationFooter } from '../components/conversation/SettledCon
 const host = vi.hoisted(() => ({
   previews: new Set<string>(),
   settledAt: '',
+  /** The Station holds an automatic mark for the chat. */
+  marked: true,
   reads: 0,
   scope: {
     apiBase: 'http://localhost',
@@ -32,7 +34,9 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
           settled: { 'chat-1': host.settledAt },
           hidden: {},
           ...(host.previews.has('settle-when-done')
-            ? { autoSettled: { 'chat-1': host.settledAt } }
+            ? {
+                autoSettled: host.marked ? { 'chat-1': host.settledAt } : {},
+              }
             : {}),
         }
       : null;
@@ -73,6 +77,7 @@ const BY_HAND = 'Settled 2h ago·Reopen';
 beforeEach(() => {
   host.previews = new Set(['conversation-resolution', 'settle-when-done']);
   host.settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+  host.marked = true;
   host.reads = 0;
 });
 afterEach(cleanup);
@@ -81,6 +86,14 @@ describe('the settled footer follows the previews as they are now', () => {
   it('with both previews on, a chat the Station settled says so', async () => {
     const view = mount();
     await waitFor(() => expect(view.footer()).toBe(AUTOMATIC));
+  });
+
+  // Review 6: a chat settled by hand has no automatic mark on the Station,
+  // whatever its settled time is.
+  it('with both previews on, a chat the read carries no automatic mark for has the ordinary footer', async () => {
+    host.marked = false;
+    const view = mount();
+    await waitFor(() => expect(view.footer()).toBe(BY_HAND));
   });
 
   it('the settle preview switched off: the wording goes at once, before any read, and the work state is read again', async () => {

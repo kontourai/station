@@ -538,8 +538,12 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
       await h.linkAndRead('a', 'p');
       h.world.forge.set('p', 'MERGED');
       const release = h.holdNextRead();
+      // The earlier poll already read this pull request once. Wait for the
+      // read this poll makes: only then is the forge request under way.
+      const readsBefore = h.reads.length;
       const poll = h.tick();
-      await vi.waitFor(() => expect(h.reads.at(-1)).toBe('p'));
+      await vi.waitFor(() => expect(h.reads.slice(readsBefore)).toEqual(['p']));
+      expect(h.feedback.claim(key('p'))?.conversationId).toBe('a');
       // While the forge is answering, chat B takes the claim. The pull
       // request stays linked to A, which is idle and the operator's own.
       if (linked) h.world.links.set('b', ['p']);
@@ -572,8 +576,9 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     await h.linkAndRead('a', 'p');
     h.world.forge.set('p', 'MERGED');
     const release = h.holdNextRead();
+    const readsBefore = h.reads.length;
     const poll = h.tick();
-    await vi.waitFor(() => expect(h.reads.at(-1)).toBe('p'));
+    await vi.waitFor(() => expect(h.reads.slice(readsBefore)).toEqual(['p']));
     h.feedback.deleteClaim(key('p'));
     release();
     await poll;
@@ -933,16 +938,87 @@ describe('the settled record and its mark are one write', () => {
     expect(store.readAutoSettled(OPERATOR)).toEqual({});
   });
 
+  // Review 6: the footer tells an automatic settle from one made by hand by
+  // comparing two times. Equal times must not be enough: the mark itself
+  // goes when a person reopens or settles the chat.
+  test.each([
+    [
+      'Reopen through the route',
+      (store: ConversationWorkStateStore) =>
+        store.set(OPERATOR, 'chat', false, '2026-12-01T10:00:00.000Z'),
+    ],
+    [
+      'the reopen a new message causes',
+      (store: ConversationWorkStateStore) => {
+        store.reopen(['chat']);
+      },
+    ],
+    [
+      'the reopen of one person’s record',
+      (store: ConversationWorkStateStore) => {
+        store.reopen(['chat'], OPERATOR);
+      },
+    ],
+  ])(
+    'an automatic settle, %s, then a settle by hand at the very same time: the read carries no automatic mark',
+    (_name, reopen) => {
+      const directory = temp('work-state-manual-');
+      const store = new ConversationWorkStateStore(directory);
+      const at = '2026-12-01T10:00:00.000Z';
+      const fileOf = () =>
+        JSON.parse(
+          readFileSync(join(directory, 'conversation-work-state.json'), 'utf8'),
+        );
+      const write = vi.spyOn(JsonFileStore.prototype, 'write');
+      expect(store.settleAutomatically(OPERATOR, 'chat', at)).toBe(true);
+      expect(store.readAutoSettled(OPERATOR)).toEqual({ chat: at });
+
+      // Reopened: the mark went in the one write that removed the record.
+      write.mockClear();
+      reopen(store);
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(store.read(OPERATOR)).toEqual({});
+      expect(store.readAutoSettled(OPERATOR)).toEqual({});
+      expect(fileOf().autoSettled).toBeUndefined();
+
+      // Settled by hand, with the clock reading what it read then.
+      store.set(OPERATOR, 'chat', true, at);
+      expect(store.read(OPERATOR)).toEqual({ chat: at });
+      expect(store.readAutoSettled(OPERATOR)).toEqual({});
+    },
+  );
+
+  test('a settle by hand of a chat that still has an automatic mark removes the mark in its own write', () => {
+    const directory = temp('work-state-manual-mark-');
+    const at = '2026-12-01T10:00:00.000Z';
+    // A file a Station wrote before marks were removed on Reopen: the chat
+    // was settled automatically and reopened, and its mark stayed behind.
+    writeFileSync(
+      join(directory, 'conversation-work-state.json'),
+      JSON.stringify({
+        version: 1,
+        settled: { [OPERATOR]: {} },
+        autoSettled: { [OPERATOR]: { chat: at, other: at } },
+      }),
+    );
+    const store = new ConversationWorkStateStore(directory);
+    const write = vi.spyOn(JsonFileStore.prototype, 'write');
+    store.set(OPERATOR, 'chat', true, at);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(store.read(OPERATOR)).toEqual({ chat: at });
+    // Its own mark is gone; another chat's is untouched.
+    expect(store.readAutoSettled(OPERATOR)).toEqual({ other: at });
+  });
+
   test('settling writes both in one write, and drops marks whose chat is no longer settled', async () => {
     const h = await setup();
     await h.linkAndRead('first', 'a');
     await h.linkAndRead('second', 'b');
     h.world.forge.set('a', 'MERGED');
     await h.tick();
-    // Reopened by hand: the mark stays in the file, unread, until the next
-    // automatic settle.
+    // Reopened by hand: its mark goes in that same write.
     h.work.reopen(['first'], OPERATOR);
-    expect(h.automatic()).toEqual({ first: expect.any(String) });
+    expect(h.automatic()).toEqual({});
     const write = vi.spyOn(JsonFileStore.prototype, 'write');
     h.world.forge.set('b', 'MERGED');
     await h.tick();
@@ -988,7 +1064,7 @@ describe('settling and reopening by hand store what they store without this feat
     );
   });
 
-  test('a file that has marks carries them through a settle, a reopen and a forget by hand, untouched', () => {
+  test('a settle or a Reopen by hand of one chat leaves every other chat’s mark as it found it', () => {
     const directory = temp('work-state-carry-');
     const store = new ConversationWorkStateStore(directory);
     store.settleAutomatically(
@@ -1003,13 +1079,14 @@ describe('settling and reopening by hand store what they store without this feat
       ).autoSettled;
     store.set('personal:owner', 'hand', true, '2026-12-02T00:00:00.000Z');
     expect(autoSettled()).toEqual(marks);
-    // Reopen deletes the settled entry and writes nothing else.
-    store.reopen(['auto']);
+    store.reopen(['hand']);
     expect(autoSettled()).toEqual(marks);
-    expect(store.read('personal:owner')).toEqual({
-      hand: '2026-12-02T00:00:00.000Z',
-    });
+    store.set('personal:owner', 'hand', true, '2026-12-03T00:00:00.000Z');
     store.forget(['hand']);
+    expect(autoSettled()).toEqual(marks);
+    // Another person's settle of the same chat leaves the operator's mark.
+    store.set('human:other', 'auto', true, '2026-12-04T00:00:00.000Z');
+    store.reopen(['auto'], 'human:other');
     expect(autoSettled()).toEqual(marks);
   });
 });

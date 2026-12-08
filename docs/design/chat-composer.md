@@ -1934,8 +1934,9 @@ The preview is the opt-in: there is no setting.
   never settles a chat, and neither does one a delegation only watches the
   status of.
 - **The operator's own chats.** The chat must be recorded as the operator's:
-  every Session of it names the operator as its owner. A chat another member
-  started is never settled, though the operator can read it.
+  at least one Session of it has a recorded owner, and no Session of it has
+  a recorded owner other than the operator. A chat another member started is
+  never settled, though the operator can read it.
 - **A quiet chat.** Nothing settles while a turn is running or a message is
   queued, an approval or a question is open, delegated work is outstanding,
   or the last turn failed.
@@ -1954,18 +1955,27 @@ the marks of chats that are no longer settled.
 The transcript then ends "Settled 2h ago when its pull requests merged ·
 Reopen", for as long as the two times are equal and both previews are on.
 When the settle preview is switched, the browser reads the work state again;
-with it off the footer reads "Settled 2h ago · Reopen" at once. Reopen is the
-ordinary Reopen: it removes the settled record and writes nothing else.
+with it off the footer reads "Settled 2h ago · Reopen" at once.
 
-Nothing of the feature is in the poller's read path. While it reads, the
-poller only adds a line to a list kept for that poll; it calls nothing and
-reads no file. After that poll's deliveries and head reviews have finished,
+A mark says the Station settled the chat and nobody has touched that
+settlement since. Reopen is the ordinary Reopen, and a settle by hand the
+ordinary settle; each also removes the chat's mark, in the one write it
+already makes. So a chat a person settles is never shown as settled by the
+Station, also not when the two times happen to be equal. Marks of other chats
+are left as they were.
+
+The feature adds two things to a poll's reads. Each poll starts an empty list.
+When a read stores a merge, the poller reads that pull request's claim once
+more from the feedback store, in the same step as the write, and adds a line
+to the list. It calls nothing else and reads no file while it reads. After
+that poll's deliveries and head reviews have finished,
 and only if the list is not empty, it passes the list on, inside a guard.
 The two previews are read then, once, from one read of the preview file;
 with either off the list is discarded. In a poll that sees no merge, and on a
-hosted Station, the poller does exactly what it does without the feature.
-Nothing the feature does or throws delays or changes a read or a delivery.
-Settling and reopening by hand store what they store without it.
+hosted Station, the poller does what it does without the feature, apart from
+that empty list. Nothing the feature does or throws delays or changes a read
+or a delivery. Settling and reopening by hand store what they store without
+it, except that they remove the chat's mark where it has one.
 
 What is not covered, on purpose:
 

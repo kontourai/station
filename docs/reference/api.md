@@ -213,9 +213,13 @@ conversation recorded as its operator's when its pull request poller sees a
 pull request change to merged (stored as not merged, then stored as merged)
 whose claim that conversation holds, if every pull request linked to the
 conversation is then recorded merged and the conversation is quiet. A pull
-request first read when it was already merged settles nothing. It makes no
-forge request of its own. Reopening is the ordinary
-`PUT /api/conversations/:id/work-state`. With the preview off the field is
+request first read when it was already merged settles nothing. The preview is
+read once, in the poll that first stores the merge, after that poll's
+feedback is delivered: off at that read, the merge is never acted on later.
+It makes no forge request of its own. Reopening is the ordinary
+`PUT /api/conversations/:id/work-state`; that write, and a settle made with
+it, also removes the conversation's entry from `autoSettled`, so a
+conversation a person settles is never listed there. With the preview off the field is
 absent and every route here answers as described above. A hosted Station does
 not offer the preview.
 
