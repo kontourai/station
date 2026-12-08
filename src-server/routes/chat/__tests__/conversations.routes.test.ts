@@ -1200,6 +1200,51 @@ describe('Conversation Routes', () => {
     );
   });
 
+  test('GET /:slug/conversations continues personal file history after a newer record arrives', async () => {
+    const adapter = new FileMemoryAdapter({
+      projectHomeDir: makeForkDir('station-file-history-'),
+    });
+    const add = (id: string, userId = 'agent:default') =>
+      adapter.createConversation({
+        id,
+        userId,
+        resourceId: 'default',
+        title: id,
+        metadata: {},
+      });
+    await add('old-file');
+    await add('recent-file');
+    await add('other-owner', 'another-person');
+    const reader = emptyHistoryReader();
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]),
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      reader,
+    );
+
+    const path = '/station/conversations?source=store&limit=1';
+    const first = await json(await app.request(path));
+    expect(first.data).toEqual({
+      items: [expect.objectContaining({ id: 'recent-file', source: 'store' })],
+      hasMore: true,
+      nextCursor: expect.any(String),
+    });
+    await add('z-new-file');
+    const second = await json(
+      await app.request(`${path}&cursor=${first.data.nextCursor}`),
+    );
+    expect(second.data).toEqual({
+      items: [expect.objectContaining({ id: 'old-file', source: 'store' })],
+      hasMore: false,
+    });
+  });
+
   test('rejects the retired default Agent identity at the conversation boundary', async () => {
     const adapters = new Map([['default', createMockAdapter()]]);
     const app = createConversationRoutes(adapters as any, mockLogger);
@@ -1346,6 +1391,11 @@ describe('Conversation Routes', () => {
     expect(messages.data).toEqual([
       expect.objectContaining({ role: 'assistant' }),
     ]);
+    const fileHistory = await app.request(
+      '/station/conversations?source=store',
+    );
+    expect(fileHistory.status).toBe(404);
+    expect(adapter.queryConversations).not.toHaveBeenCalled();
     expect(adapter.getConversations).not.toHaveBeenCalled();
     expect(adapter.getMessages).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
