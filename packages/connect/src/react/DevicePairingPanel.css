@@ -421,58 +421,6 @@
   margin-top: 4px;
 }
 
-/* The code: ten cells with a dash after the fifth, drawn under one real input. */
-.pairing-code-field {
-  position: relative;
-  container-type: inline-size;
-}
-.pairing-code-field__cells {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-.pairing-code-field__cell {
-  flex: 1 1 0;
-  min-width: 0;
-  display: grid;
-  place-items: center;
-  height: 48px;
-  border: 1px solid var(--border-primary, #555);
-  border-radius: 8px;
-  background: var(--bg-primary, #111);
-  color: var(--text-primary, #eee);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 20px;
-}
-.pairing-code-field__dash {
-  flex: none;
-  color: var(--text-secondary, #999);
-  font-size: 16px;
-}
-.pairing-code-field:focus-within .pairing-code-field__cell[data-current] {
-  border-color: var(--accent-primary, #8b5cf6);
-  outline: 2px solid var(--accent-primary, #8b5cf6);
-  outline-offset: 1px;
-}
-/* The real input: invisible, over every cell, so typing, pasting and the
-   keyboard's one-time-code suggestion all work. It stays 16px for iOS. */
-.pairing-code-field__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: transparent;
-  caret-color: transparent;
-  font-size: 16px;
-  opacity: 0.01;
-  cursor: text;
-}
-
 /* A refused or unanswered address: the same block either way. */
 .pairing-address-state {
   display: grid;
@@ -501,4 +449,9 @@
   /* The warning's own ink, which holds its contrast on the soft fill in both
      themes; the lighter status colour does not on a light page. */
   color: var(--warning-text);
+}
+
+.pairing-wait__destinations {
+  display: grid;
+  gap: var(--k-space-1, 4px);
 }

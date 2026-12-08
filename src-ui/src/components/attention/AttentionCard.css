@@ -350,3 +350,8 @@
 .attention-item__footer > .exact-request {
   margin-top: 0;
 }
+
+.access-request-review {
+  display: grid;
+  gap: var(--k-space-4);
+}

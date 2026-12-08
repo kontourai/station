@@ -3,42 +3,14 @@ import {
   type DevicePairingOffer,
   pairingScopePresetString,
 } from '@kontourai/station-contracts';
-import {
-  PUBLIC_HANDSHAKE_SCHEMA_VERSION,
-  PUBLIC_STATION_HANDSHAKE_PATH,
-  REMOTE_AUTH_PROTOCOL_VERSION,
-  STATION_COMPAT_MIN_CLIENT_PROTOCOL,
-  STATION_COMPAT_PROTOCOL_VERSION,
-} from '@kontourai/station-contracts/environment-security';
+import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import { describe, expect, test, vi } from 'vitest';
-
-function handshake(supported = true): Response {
-  return Response.json({
-    schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
-    environmentId: '11111111-1111-4111-8111-111111111111',
-    authentication: {
-      scheme: 'bearer',
-      protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
-    },
-    transports: {
-      http: REMOTE_AUTH_PROTOCOL_VERSION,
-      sse: REMOTE_AUTH_PROTOCOL_VERSION,
-      websocket: REMOTE_AUTH_PROTOCOL_VERSION,
-    },
-    compatibility: {
-      serverVersion: '1.0.0',
-      protocolVersion: STATION_COMPAT_PROTOCOL_VERSION,
-      minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
-    },
-    ...(supported
-      ? { capabilities: { accessRequestMatchNumberV1: true } }
-      : {}),
-  });
-}
+import { pairingHandshake } from './fixtures/pairing-handshake';
 
 function isHandshake(url: URL | string): boolean {
   return new URL(url).pathname === PUBLIC_STATION_HANDSHAKE_PATH;
 }
+
 import {
   clearPendingExchange,
   decodeDevicePairingPayload,
@@ -211,7 +183,7 @@ describe('pairing client-instance identity', () => {
     const requestBodies: Record<string, unknown>[] = [];
     const fetchSpy = vi.fn(async (url: URL | string, init?: RequestInit) => {
       expect(init?.redirect).toBe('error');
-      if (isHandshake(url)) return handshake();
+      if (isHandshake(url)) return pairingHandshake();
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       requestBodies.push(body);
       expect(body.clientInstanceId).toMatch(
@@ -284,7 +256,7 @@ describe('pairing client-instance identity', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: URL | string, init?: RequestInit) => {
-        if (isHandshake(url)) return handshake();
+        if (isHandshake(url)) return pairingHandshake();
         bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
         return Response.json(
           { status: 'pending', matchNumber: '007120' },
@@ -383,7 +355,7 @@ describe('describePairingRequestFailure (station#3158)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: URL | string) =>
-        isHandshake(url) ? handshake() : respond(),
+        isHandshake(url) ? pairingHandshake() : respond(),
       ),
     );
     try {
@@ -468,7 +440,9 @@ describe('describePairingRequestFailure (station#3158)', () => {
 
   test('declares the client protocol on a pairing request', async () => {
     const fetchSpy = vi.fn(async (url: URL | string) =>
-      isHandshake(url) ? handshake() : Response.json({ status: 'confirmed' }),
+      isHandshake(url)
+        ? pairingHandshake()
+        : Response.json({ status: 'confirmed' }),
     );
     vi.stubGlobal('fetch', fetchSpy);
     try {
@@ -886,7 +860,7 @@ test.each([true, false])(
   'client checks matching-number capability before either request route (%s)',
   async (supported) => {
     const fetchSpy = vi.fn(async (url: URL | string, init?: RequestInit) => {
-      if (isHandshake(url)) return handshake(supported);
+      if (isHandshake(url)) return pairingHandshake(supported);
       expect(JSON.parse(String(init?.body)).showsMatchNumber).toBe(true);
       return Response.json(
         { status: 'pending', matchNumber: '007120' },
@@ -931,7 +905,7 @@ test('a flagged Station’s pending receipt without a valid number is refused', 
     'fetch',
     vi.fn(async (url: URL | string) =>
       isHandshake(url)
-        ? handshake()
+        ? pairingHandshake()
         : Response.json({ status: 'pending' }, { status: 202 }),
     ),
   );

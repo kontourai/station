@@ -124,6 +124,7 @@ export interface ConnectionManagerModalProps {
   onApprovalPending?: (pending: PendingPairingExchange) => void;
   /** The person stopped waiting on a request handed to `onApprovalPending`. */
   onApprovalCancelled?: (pending: PendingPairingExchange) => void;
+  mismatchedRequestId?: string;
   /**
    * #4519: set when this Station cannot pair other devices (its managed
    * policy allows no remote clients): the explanation to show, rendered by
@@ -161,6 +162,7 @@ export function ConnectionManagerModal({
   onPairingSucceeded,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   pairingRefusal,
   connectionLabel,
 }: ConnectionManagerModalProps) {
@@ -194,6 +196,7 @@ export function ConnectionManagerModal({
         onPairingSucceeded={onPairingSucceeded}
         onApprovalPending={onApprovalPending}
         onApprovalCancelled={onApprovalCancelled}
+        mismatchedRequestId={mismatchedRequestId}
         pairingRefusal={pairingRefusal}
         connectionLabel={connectionLabel}
       />

@@ -1,4 +1,8 @@
 /** @vitest-environment jsdom */
+import {
+  clearPendingExchange,
+  loadPendingExchange,
+} from '@kontourai/station-connect';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +20,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const requestCurrentStationAccess = vi.fn();
 const navigate = vi.fn();
 
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({
+    activeConnection: {
+      id: 'station-connection',
+      url: 'http://station.test:3141',
+      name: 'Station',
+    },
+  }),
   requestCurrentStationAccess: (input: unknown) =>
     requestCurrentStationAccess(input),
 }));
@@ -33,7 +45,16 @@ const { ShareAnswerPairingPrompt } = await import(
 
 beforeEach(() => {
   requestCurrentStationAccess.mockReset();
-  requestCurrentStationAccess.mockResolvedValue({ requestId: 'r1' });
+  clearPendingExchange('http://station.test:3141', 'direct');
+  requestCurrentStationAccess.mockResolvedValue({
+    environmentId: 'station-identity',
+    requestId: 'r1',
+    offerId: 'offer-id',
+    proof: 'request-proof',
+    expiresAt: Date.now() + 60_000,
+    deviceName: 'This browser',
+    matchNumber: '482913',
+  });
   navigate.mockReset();
 });
 
@@ -57,12 +78,15 @@ describe('ShareAnswerPairingPrompt', () => {
       endpoint: 'http://station.test:3141',
       deviceName: 'This browser',
     });
-    // The confirm/exchange half must not be reachable from here at all.
+    expect(await screen.findByText('482 913')).toBeTruthy();
     expect(
-      await screen.findByText(
-        'Request sent. Approve this browser in Devices with access, then share again.',
-      ),
-    ).toBeTruthy();
+      loadPendingExchange('http://station.test:3141', 'direct'),
+    ).toMatchObject({
+      requestId: 'r1',
+      targetConnectionId: 'station-connection',
+      matchNumber: '482913',
+    });
+    expect(screen.queryByText(/request-proof/)).toBeNull();
   });
 
   it('points at the surface where the operator approves it themselves', async () => {

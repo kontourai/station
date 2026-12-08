@@ -382,13 +382,11 @@ describe('completePendingPairing interface', () => {
   });
 
   test('a proven mismatch ends polling and clears the matching record', async () => {
-    const exchange = vi
-      .fn()
-      .mockRejectedValue({
-        status: 403,
-        code: 'request_denied',
-        reason: 'match_mismatch',
-      });
+    const exchange = vi.fn().mockRejectedValue({
+      status: 403,
+      code: 'request_denied',
+      reason: 'match_mismatch',
+    });
     const { clearPending, complete } = harness(exchange);
     const receipt = pending();
     await expect(complete(receipt, completionOptions())).resolves.toEqual({

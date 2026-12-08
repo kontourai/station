@@ -127,6 +127,7 @@ export function ConnectionManagerModalContent({
   onPairingSucceeded,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   pairingRefusal,
   presentation = 'dialog',
   onOpenStep,
@@ -1106,9 +1107,10 @@ export function ConnectionManagerModalContent({
             const persisted = { ...pending, ...target };
             savePendingExchange(persisted);
             onApprovalPending(persisted);
-            onCloseRef.current();
+            return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1133,6 +1135,7 @@ export function ConnectionManagerModalContent({
             return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1155,6 +1158,7 @@ export function ConnectionManagerModalContent({
             return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 

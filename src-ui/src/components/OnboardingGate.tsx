@@ -12,6 +12,7 @@ import {
   clearPendingExchange,
   connectionFailureCopy,
   loadPendingExchange,
+  PENDING_EXCHANGE_CHANGE_EVENT,
   type PendingPairingExchange,
   restoreHeldPairingExchanges,
   retryLocalSelfProvisionAfterRejection,
@@ -168,8 +169,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // The request the open manager is showing a waiting view for. The shell's
   // reconciler owns its completion; the manager closes once it settles.
   const modalAwaitingRequestIdRef = useRef<string | null>(null);
+  const [mismatchedRequestId, setMismatchedRequestId] = useState<string>();
   const closeConnectionModal = () => {
     modalAwaitingRequestIdRef.current = null;
+    setMismatchedRequestId(undefined);
     showModalRef.current = false;
     setShowModal(false);
     pairingPayloadRef.current = undefined;
@@ -424,6 +427,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // transport state, so every health probe looks like a dead host until a
   // human approves it. Read the request persisted by the pairing flow and
   // disclose that real, bounded state above the generic offline strip.
+  const [pendingJournalRevision, setPendingJournalRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setPendingJournalRevision((revision) => revision + 1);
+    window.addEventListener(PENDING_EXCHANGE_CHANGE_EVENT, refresh);
+    return () =>
+      window.removeEventListener(PENDING_EXCHANGE_CHANGE_EVENT, refresh);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: journal writes invalidate the restored record.
   const restoredPendingExchange = useMemo(() => {
     const candidates = (connections ?? []).flatMap((connection) =>
       (['direct', 'code'] as const).map((requestKind) =>
@@ -441,7 +452,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           ),
       ) ?? null
     );
-  }, [connections]);
+  }, [connections, pendingJournalRevision]);
   const effectivePendingExchange =
     pendingExchange ??
     (restoredPendingExchange?.requestId === ignoredPendingRequestId
@@ -463,6 +474,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         effectivePendingExchange.expiresAt > Date.now())
         ? {
             requestKind: effectivePendingExchange.requestKind,
+            matchNumber: effectivePendingExchange.matchNumber,
             expiresAt: effectivePendingExchange.expiresAt,
             remainingMs: effectivePendingExchange.expiresAt - Date.now(),
           }
@@ -488,6 +500,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             ? 'waiting-for-code-approval'
             : 'waiting-for-approval',
           serverLabel,
+          { matchNumber: pendingApproval.matchNumber },
         ).message;
     return waitMessage;
   }, [
@@ -740,8 +753,23 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             // it wins the connectionBlocking band's id tie-break — a declined
             // phone went on reading that it was still waiting, with the
             // decline and its only remedy collapsed behind the stack cap.
-            onTerminalFailure: (title: string, message: string) => {
-              closeModalAwaiting(effectivePendingExchange.requestId);
+            onTerminalFailure: (
+              title: string,
+              message: string,
+              reason?: 'match_mismatch',
+            ) => {
+              const requestId = effectivePendingExchange.requestId;
+              if (
+                reason === 'match_mismatch' &&
+                modalAwaitingRequestIdRef.current === requestId
+              ) {
+                setMismatchedRequestId(requestId);
+                setPendingExchange(null);
+                setIgnoredPendingRequestId(requestId);
+                setWaitingForTransport(false);
+                return;
+              }
+              closeModalAwaiting(requestId);
               // The target is optional on the record's type. Every producer
               // sets it (`resolvePendingTarget`), and `restoredPendingExchange`
               // will not surface a record missing it — so the fallback is for a
@@ -890,14 +918,15 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           // modal's own success never passes through it.
           void primeNativeNotifications();
         }}
+        mismatchedRequestId={mismatchedRequestId}
         onApprovalPending={(pending) => {
+          setMismatchedRequestId(undefined);
           setPairingFailure(null);
           setPendingExchange(pending);
           setIgnoredPendingRequestId(null);
           setWaitingForTransport(false);
           setPairingPayload(undefined);
-          // The manager stays open on its waiting view (or closes itself for
-          // an address-only request); the reconciler polls either way.
+          // The manager stays open on its waiting view as the reconciler polls.
           modalAwaitingRequestIdRef.current = pending.requestId;
         }}
         onApprovalCancelled={(pending) => {

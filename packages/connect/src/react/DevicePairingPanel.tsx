@@ -11,7 +11,10 @@ import {
   pairingScopePresetString,
   type StationProfileCredentialRef,
 } from '@kontourai/station-contracts';
-import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
+import {
+  DEVICE_PAIRING_OFFER_TTL_MS,
+  MATCH_NUMBER_PATTERN,
+} from '@kontourai/station-contracts/environment-security';
 import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   parseStationRoutesResponse,
@@ -19,10 +22,8 @@ import {
   type StationRoute,
 } from '@kontourai/station-contracts/station-routes';
 import {
-  Fragment,
   type InputHTMLAttributes,
   type ReactNode,
-  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -101,9 +102,12 @@ import {
   elevatedLabels,
   FULL_DEVICE_ACCESS_SCOPE,
   keptScopeForApproval,
+  MatchNumber,
+  MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
 } from './RequestedAccess';
+import { SegmentedCodeField } from './SegmentedCodeField';
 
 export interface PairingResult {
   endpoint: string;
@@ -375,53 +379,12 @@ function ExternalMark() {
   );
 }
 
-/**
- * The typed code as ten cells with a dash after the fifth: filled cells show a
- * character, empty ones are plain boxes, and there are no words in the field.
- * One real input, laid over the cells and named "Pairing code", takes what is
- * typed or pasted; the cells only draw it.
- */
-function CodeCells({
-  value,
-  inputProps,
-  inputRef,
-}: {
-  value: string;
-  inputProps: InputHTMLAttributes<HTMLInputElement>;
-  inputRef: Ref<HTMLInputElement>;
-}) {
-  return (
-    <div className="pairing-code-field">
-      <div className="pairing-code-field__cells" aria-hidden="true">
-        {Array.from({ length: TYPED_CODE_LENGTH }, (_, index) => (
-          <Fragment key={index}>
-            {index === TYPED_CODE_LENGTH / 2 ? (
-              <span className="pairing-code-field__dash">–</span>
-            ) : null}
-            <span
-              className="pairing-code-field__cell"
-              data-filled={value[index] ? 'true' : undefined}
-              data-current={index === value.length ? 'true' : undefined}
-            >
-              {value[index] ?? ''}
-            </span>
-          </Fragment>
-        ))}
-      </div>
-      <input
-        ref={inputRef}
-        className="pairing-code-field__input"
-        {...inputProps}
-      />
-    </div>
-  );
-}
-
 export function JoinDevicePairingPanel({
   onPaired,
   onCancel,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   initialMode = 'scan',
   initialManualEndpoint = '',
   initialManualCode = '',
@@ -457,6 +420,7 @@ export function JoinDevicePairingPanel({
   ) => PendingPairingExchange | undefined;
   /** The person stopped waiting; the caller's owner must stop its exchange. */
   onApprovalCancelled?: (pending: PendingPairingExchange) => void;
+  mismatchedRequestId?: string;
   initialMode?: 'direct' | 'scan' | 'manual';
   /** Destination and short code already collected by the host setup journey. */
   initialManualEndpoint?: string;
@@ -635,6 +599,7 @@ export function JoinDevicePairingPanel({
   const [error, setError] = useState<string | null>(null);
   // Guidance after a recovery step; not a failure, so not the error box.
   const [notice, setNotice] = useState<string | null>(null);
+  const [numberMismatch, setNumberMismatch] = useState(false);
   // An address the panel itself refused, shown on that field.
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressErrorId = useId();
@@ -835,9 +800,19 @@ export function JoinDevicePairingPanel({
         // request-subject decline; `PendingPairingReconciler` renders chrome
         // about a device and takes the other. The two states this map does
         // not carry stay here.
+        if (
+          completion.status === 'declined' &&
+          completion.reason === 'match_mismatch'
+        )
+          setNumberMismatch(true);
         const message =
           completion.status === 'declined'
-            ? pairingStateCopy('declined-access-request', directLabel).message
+            ? pairingStateCopy(
+                completion.reason === 'match_mismatch'
+                  ? 'mismatch-access-request'
+                  : 'declined-access-request',
+                directLabel,
+              ).message
             : completion.status === 'expired'
               ? pairingStateCopy(
                   pending.requestKind === 'direct'
@@ -898,7 +873,8 @@ export function JoinDevicePairingPanel({
         proof: offer.challenge,
         requestId: request.requestId,
         deviceName: request.deviceName,
-        expiresAt: offer.expiresAt,
+        matchNumber: request.matchNumber,
+        expiresAt: Math.min(request.expiresAt, offer.expiresAt),
         expectedEnvironmentId: offer.environmentId,
         browserSession: canUseBrowserSession(offer.endpoint),
         requestKind: 'code',
@@ -957,7 +933,8 @@ export function JoinDevicePairingPanel({
         proof: manualCode.trim().toUpperCase(),
         requestId: request.requestId,
         deviceName: request.deviceName,
-        expiresAt: Date.now() + 5 * 60_000,
+        matchNumber: request.matchNumber,
+        expiresAt: request.expiresAt,
         browserSession: canUseBrowserSession(endpoint),
         requestKind: 'code',
       };
@@ -1131,6 +1108,7 @@ export function JoinDevicePairingPanel({
         // A Station that predates the field omits it; the form value stands.
         ...(request.deviceName ? { deviceName: request.deviceName } : {}),
         expiresAt: request.expiresAt,
+        matchNumber: request.matchNumber,
         expectedEnvironmentId: request.environmentId,
         // A served-from-Station request keeps its same-origin browser session;
         // a request to an entered or caller-supplied host uses the same origin
@@ -1221,9 +1199,69 @@ export function JoinDevicePairingPanel({
     );
   }
 
+  const ownedMismatch = pending && pending.requestId === mismatchedRequestId;
+  if (numberMismatch || ownedMismatch) {
+    return (
+      <div className="pairing-wait">
+        <strong role="alert">Number didn’t match</strong>
+        <p>
+          {ownedMismatch
+            ? pairingStateCopy(
+                'mismatch-access-request',
+                directLabel || pending?.targetConnectionLabel,
+              ).message
+            : error}
+        </p>
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          onClick={() => {
+            setNumberMismatch(false);
+            setPending(null);
+            setError(null);
+            void beginDirect();
+          }}
+        >
+          Ask again
+        </button>
+      </div>
+    );
+  }
+
+  if (pending?.requestKind === 'direct' && !pending.matchNumber) {
+    const legacy = pairingStateCopy('legacy-pending');
+    return (
+      <div className="pairing-wait">
+        <strong role="status">{legacy.title}</strong>
+        <p>{legacy.message}</p>
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          onClick={() => {
+            clearPendingExchange(
+              pending.endpoint,
+              pending.requestKind,
+              undefined,
+              pending.requestId,
+            );
+            onApprovalCancelled?.(pending);
+            setPending(null);
+            void beginDirect();
+          }}
+        >
+          Ask again
+        </button>
+      </div>
+    );
+  }
+
   if (pending) {
     const pendingLabel = directLabel || pending.targetConnectionLabel;
-    const target = pendingLabel || 'this Station';
+    const target = pendingLabel || 'the Station';
+    const matchNumber =
+      pending.expiresAt > now && !waitingOnConnection
+        ? pending.matchNumber
+        : undefined;
     const approveCommand = `${pending.operatorCli ?? 'station'} environment access approve ${pending.requestId}`;
     // The name the approver sees: the Station's accepted one, which differs
     // from the form value when that name was taken.
@@ -1267,10 +1305,22 @@ export function JoinDevicePairingPanel({
             </>
           )}
         </p>
-        <span className="pairing-wait__timer" aria-live="off">
-          {requestExpiryLabel(pending.expiresAt, now)}
-        </span>
-        {pending.requestKind === 'direct' && !accountBoundDeviceRequest && (
+        {matchNumber ? (
+          <>
+            <MatchNumber
+              value={matchNumber}
+              note={'Whoever approves on ' + target + ' types this number.'}
+            />
+            <div className="pairing-wait__destinations">
+              <strong className="pairing-card-label">
+                Where to approve it
+              </strong>
+              <span>In Notifications on {target}</span>
+              <span>At the top of Station › Devices with access</span>
+            </div>
+          </>
+        ) : null}
+        {matchNumber && (
           // Closed by default: this is available when no other
           // trusted session is available, not the instruction. The command
           // itself gets a Copy button — the wrapped monospace text beneath
@@ -1318,8 +1368,7 @@ export function JoinDevicePairingPanel({
                 <CopyCommandButton command={approveCommand} />
               </div>
               <small style={{ color: 'var(--text-secondary, #999)' }}>
-                Run this on the Station or over SSH. From a source checkout, use{' '}
-                <code>./station</code>.
+                It asks for the number.
               </small>
             </div>
           </details>
@@ -1330,6 +1379,9 @@ export function JoinDevicePairingPanel({
             clear its site data.
           </span>
         )}
+        <span className="pairing-wait__timer" aria-live="off">
+          {requestExpiryLabel(pending.expiresAt, now)}
+        </span>
         <button
           type="button"
           onClick={() => {
@@ -1444,7 +1496,10 @@ export function JoinDevicePairingPanel({
         </span>
       )}
       {layout === 'card' ? (
-        <CodeCells
+        <SegmentedCodeField
+          length={10}
+          groupAt={5}
+          separator="dash"
           value={manualCode}
           inputProps={codeInputProps}
           inputRef={manualCodeRef}
@@ -1803,10 +1858,10 @@ export function approvalRefusalRemedy(input: {
   const scopeFlag = input.keptScope
     ? ` --scope=${input.keptScope.split(' ').join(',')}`
     : '';
-  const command = `${input.operatorCli} environment access approve ${input.requestId}${scopeFlag} --force${input.extraFlag ?? ''}`;
+  const command = `${input.operatorCli} environment access approve ${input.requestId}${scopeFlag}${input.extraFlag ?? ''}`;
   return input.keptElevated.length > 0
-    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Use Limit access to leave ${input.keptElevated.length > 1 ? 'them' : 'it'} out of “${input.deviceName}”'s access, or run this on the Station: ${command}`
-    : `Approving “${input.deviceName}” needs a trusted Station session. Run this on the Station: ${command}`;
+    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Use Limit access to leave ${input.keptElevated.length > 1 ? 'them' : 'it'} out of “${input.deviceName}”'s access, or run this on the Station: ${command}. It asks for the number the device shows.`
+    : `Approving “${input.deviceName}” needs a trusted Station session. Run this on the Station: ${command}. It asks for the number the device shows.`;
 }
 
 function authHeaders(credential: string | undefined): HeadersInit {
@@ -2291,11 +2346,62 @@ export function HostDevicePairingPanel({
     }
   }, [operatorLink, requests, setError]);
 
+  const [matchEntries, setMatchEntries] = useState(
+    new Map<string, { value: string; error: string | null }>(),
+  );
+  const matchInputs = useRef(new Map<string, HTMLInputElement>());
+  const matchEntryKey = (request: DevicePairingRequest) =>
+    apiBase + ':' + request.requestId + ':' + request.expiresAt;
+  const entryFor = (request: DevicePairingRequest) =>
+    matchEntries.get(matchEntryKey(request)) ?? { value: '', error: null };
+  const setEntry = (
+    request: DevicePairingRequest,
+    edit: { value?: string; error?: string | null },
+  ) => {
+    const key = matchEntryKey(request);
+    setMatchEntries((current) =>
+      new Map(current).set(key, {
+        ...(current.get(key) ?? { value: '', error: null }),
+        ...edit,
+      }),
+    );
+  };
+  const needsPasskeyPage = (request: DevicePairingRequest) =>
+    request.numberEntry === 'passkey-page' ||
+    accountBindingRequests.has(request.requestId);
+
+  useEffect(() => {
+    setMatchEntries((current) => {
+      const next = new Map<string, { value: string; error: string | null }>();
+      for (const request of requests) {
+        if (
+          request.status !== 'pending' ||
+          request.numberEntry === 'passkey-page' ||
+          accountBindingRequests.has(request.requestId)
+        )
+          continue;
+        const key = apiBase + ':' + request.requestId + ':' + request.expiresAt;
+        const entry = current.get(key);
+        if (entry) next.set(key, entry);
+      }
+      return current.size === next.size ? current : next;
+    });
+  }, [apiBase, requests, accountBindingRequests]);
+
   const actOnRequest = async (
     request: DevicePairingRequest,
     action: 'approve' | 'deny',
   ) => {
     if (requestActionIdsRef.current.has(request.requestId)) return;
+    const typed =
+      action === 'approve' && !needsPasskeyPage(request)
+        ? entryFor(request).value
+        : undefined;
+    if (typed !== undefined && !MATCH_NUMBER_PATTERN.test(typed)) {
+      setEntry(request, { error: 'Type all six digits.' });
+      matchInputs.current.get(matchEntryKey(request))?.focus();
+      return;
+    }
     setError(null);
     setOperatorLink(null);
     refreshGeneration.current += 1;
@@ -2322,6 +2428,7 @@ export function HostDevicePairingPanel({
             ? { bindVerifiedIdentity: true }
             : {}),
         ...(scope !== undefined ? { scope } : {}),
+        ...(typed !== undefined ? { matchNumber: typed } : {}),
       };
       const response = await authenticatedFetch(
         `/api/pairing/requests/${request.requestId}${
@@ -2423,6 +2530,30 @@ export function HostDevicePairingPanel({
         return;
       }
       if (!response.ok) {
+        if (action === 'approve' && response.status === 409) {
+          const decision = await response
+            .clone()
+            .json()
+            .catch(() => null);
+          if (decision?.error === 'match_number_mismatch') {
+            setEntry(request, { value: '', error: null });
+            setError(
+              'That number didn’t match, so the request from ' +
+                request.deviceName +
+                ' was turned down.',
+            );
+            await refresh();
+            return;
+          }
+          if (decision?.error === 'request_decided') {
+            setEntry(request, { value: '', error: null });
+            setError(
+              'That request has already been decided or has expired. Nothing was changed.',
+            );
+            await refresh();
+            return;
+          }
+        }
         if (
           action === 'approve' &&
           (bindPerson || bindAccount) &&
@@ -2821,6 +2952,27 @@ export function HostDevicePairingPanel({
                   </span>
                 )}
               </div>
+              {request.status === 'pending' &&
+                (needsPasskeyPage(request) ? (
+                  <p className="match-number__note">
+                    Next, type the number {request.deviceName} shows on the
+                    passkey page.
+                  </p>
+                ) : (
+                  <MatchNumberField
+                    deviceName={request.deviceName}
+                    value={entryFor(request).value}
+                    error={entryFor(request).error}
+                    onChange={(value) => setEntry(request, { value })}
+                    onError={(error) => setEntry(request, { error })}
+                    inputRef={(element) => {
+                      const key = matchEntryKey(request);
+                      if (element) matchInputs.current.set(key, element);
+                      else matchInputs.current.delete(key);
+                    }}
+                    disabled={requestActionIds.has(request.requestId)}
+                  />
+                ))}
               {request.kind === 'delegation' ? (
                 <span style={{ color: 'var(--text-secondary, #999)' }}>
                   Lets this Station send work here. Project resource consent is
@@ -3161,7 +3313,7 @@ export function HostDevicePairingPanel({
                     }
                     onClick={() => void actOnRequest(request, 'approve')}
                   >
-                    Approve
+                    {needsPasskeyPage(request) ? 'Continue' : 'Approve'}
                   </button>
                   <button
                     type="button"
@@ -3243,7 +3395,7 @@ export function HostDevicePairingPanel({
                   browser host, then restart. Or run{' '}
                   <code>
                     station environment access approve {accountPasskeyRequired}{' '}
-                    --force --bind-account
+                    --bind-account
                   </code>{' '}
                   on the Station host.{' '}
                 </>

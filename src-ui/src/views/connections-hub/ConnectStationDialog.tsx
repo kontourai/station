@@ -4,6 +4,7 @@ import {
   decodeDevicePairingPayload,
   hasCameraApi,
   JoinDevicePairingPanel,
+  MatchNumber,
   normalizeHostInput,
   type PendingPairingExchange,
   QRScanner,
@@ -14,7 +15,10 @@ import {
 } from '@kontourai/station-connect';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts';
 import type { PeerEnrollment } from '@kontourai/station-contracts/environment-security';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  formatMatchNumber,
+  pairingStateCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
@@ -440,6 +444,10 @@ export function ConnectStationDialog({
   };
   const close = () => onClose();
   const status = observed?.status;
+  const peerNumber =
+    status === 'pending' && observed && observed.expiresAt > Date.now()
+      ? observed.matchNumber
+      : undefined;
   const peerNeedsRetry = !observed;
   const peerBusy = start.isPending || complete.isPending || cancel.isPending;
   const peerAuthorityRefused = [
@@ -493,6 +501,17 @@ export function ConnectStationDialog({
             : status === 'pending'
               ? 'Waiting for peer approval'
               : (status ?? 'Request outcome unknown')}
+          {peerNumber && (
+            <>
+              <span aria-hidden="true">
+                {' '}
+                · {formatMatchNumber(peerNumber).visual}
+              </span>
+              <span className="sr-only">
+                . Your number is {formatMatchNumber(peerNumber).spoken}.
+              </span>
+            </>
+          )}
         </span>
         <Button onClick={onReopen}>Review Station connection</Button>
       </aside>
@@ -756,11 +775,24 @@ export function ConnectStationDialog({
                     : status === 'connected'
                       ? 'Peer access approved.'
                       : status === 'pending'
-                        ? 'Waiting for approval from the destination’s operator session or host CLI. This device can’t approve itself.'
-                        : status === 'outcome-unknown' || !status
-                          ? 'Request outcome unknown. Check it before starting a new one.'
-                          : `Peer setup: ${status}.`}
+                        ? 'Waiting for ' + destination.label + ' to approve.'
+                        : status === 'mismatch'
+                          ? destination.label +
+                            ' turned this down because the number typed there didn’t match. Start a new request to get a new number.'
+                          : status === 'outcome-unknown' || !status
+                            ? 'Request outcome unknown. Check it before starting a new one.'
+                            : `Peer setup: ${status}.`}
                 </p>
+                {peerNumber && (
+                  <MatchNumber
+                    value={peerNumber}
+                    note={
+                      'Whoever approves on ' +
+                      destination.label +
+                      ' types this number.'
+                    }
+                  />
+                )}
                 {observed?.error ? <p role="alert">{observed.error}</p> : null}
                 {peerStatus.error && !peerAuthorityRefused ? (
                   <p role="alert">
@@ -1048,6 +1080,7 @@ function DeviceRequestStatus({
                 ? 'waiting-for-code-approval'
                 : 'waiting-for-approval',
               label,
+              { matchNumber: approval.matchNumber },
             ).message
           : `This request to ${label} has ended. Stations shows what happened.`}
     </p>

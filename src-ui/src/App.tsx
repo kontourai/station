@@ -955,6 +955,7 @@ function HomeRouteHostFailure({
               ? 'waiting-for-code-approval'
               : 'waiting-for-approval',
             host,
+            { matchNumber: pendingApproval.matchNumber },
           ).message
         }
         description="This device connects as soon as it is approved."
