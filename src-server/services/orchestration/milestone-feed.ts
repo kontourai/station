@@ -92,7 +92,7 @@ export const MILESTONE_EXAMINE_MAX = 2_000;
  * The most events of a turn's own, immediately before a terminal event, that
  * are looked at to see whether the turn already ended.
  */
-export const MILESTONE_LOOKBACK_MAX = 200;
+const MILESTONE_LOOKBACK_MAX = 200;
 
 const DIGEST_KIND = {
   completed: 'turn.finished',
