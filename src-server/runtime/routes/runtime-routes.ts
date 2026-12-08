@@ -12041,6 +12041,7 @@ export function configureRuntimeRoutes(
     createUnattendedGrantRoutes(unattendedGrantStore, {
       operatorIdentityForRequest: (routeContext) =>
         ownerIdentityForRequest(routeContext.req.raw),
+      isRequestPrincipalCurrent,
       logger: context.logger,
     }),
   );

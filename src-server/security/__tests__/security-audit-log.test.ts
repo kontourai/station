@@ -12,6 +12,7 @@ import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   SecurityAuditLog,
   SecurityAuditWriteError,
+  securityAuditHeadPath,
   securityAuditKeyPath,
   securityAuditLogPath,
 } from '../security-audit-log.js';
@@ -214,6 +215,21 @@ describe('SecurityAuditLog', () => {
     expect(log.verifyChain()).toMatchObject({
       valid: false,
       problem: 'corrupt-json',
+    });
+
+    // Restore full log, then delete the signed head checkpoint while key/log exist.
+    writeFileSync(logPath, full, { encoding: 'utf8', mode: 0o600 });
+    unlinkSync(securityAuditHeadPath(home));
+    expect(log.verifyChain()).toMatchObject({
+      valid: false,
+      problem: 'chain-break',
+    });
+
+    // Deleting both log and checkpoint while the signing key remains is also detected.
+    unlinkSync(logPath);
+    expect(log.verifyChain()).toMatchObject({
+      valid: false,
+      problem: 'chain-break',
     });
   });
 

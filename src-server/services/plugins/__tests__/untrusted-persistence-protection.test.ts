@@ -395,6 +395,13 @@ describe('fix round 2: every global git option is read (#4828)', () => {
     'sh <<< "git config core.hooksPath /tmp/evil"',
     'echo x > $TARGET',
     "echo x > $'CLAUDE\\x2emd'",
+    'echo ""#; tee .git/hooks/pre-commit',
+    "echo ''# ; echo x > .git/hooks/pre-commit",
+    "bash -c -- 'tee .git/hooks/pre-commit'",
+    'tee .gi?/hooks/pre-commit',
+    'tee .g*/hooks/pre-commit',
+    'tee .gi{t,}/hooks/pre-commit',
+    'env -S "sh -c \'tee .git/hooks/pre-commit\'"',
     'echo "unterminated',
   ])('chained or nested shell payload `%s` asks (fail-closed)', (command) => {
     expect(untrustedPersistenceTarget('Bash', { command })).toMatchObject({

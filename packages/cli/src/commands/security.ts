@@ -34,10 +34,25 @@ function unwrapEnvelope(payload: unknown, endpoint: string): unknown {
   );
 }
 
-/** Strip ASCII control characters before printing untrusted fields to a terminal. */
+const VALID_VERIFY_PROBLEMS: ReadonlySet<string> = new Set([
+  'missing-key',
+  'corrupt-json',
+  'invalid-entry',
+  'seq-gap',
+  'chain-break',
+  'hmac-mismatch',
+]);
+
+const VALID_APPROVAL_MODES: ReadonlySet<string> = new Set([
+  'ask',
+  'auto',
+  'never',
+]);
+
+/** Strip C0/DEL/C1 control characters before printing untrusted fields to a terminal. */
 function sanitizeTerminalText(text: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional terminal control-character neutralization
-  return text.replace(/[\u0000-\u001f\u007f]/g, ' ');
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
 }
 
 function parseVerificationResult(
@@ -54,11 +69,23 @@ function parseVerificationResult(
   if (
     typeof record.valid !== 'boolean' ||
     typeof record.eventCount !== 'number' ||
+    !Number.isInteger(record.eventCount) ||
+    record.eventCount < 0 ||
     typeof record.headSeq !== 'number' ||
-    typeof record.headHmac !== 'string'
+    !Number.isInteger(record.headSeq) ||
+    record.headSeq < 0 ||
+    typeof record.headHmac !== 'string' ||
+    (record.problem !== undefined &&
+      (typeof record.problem !== 'string' ||
+        !VALID_VERIFY_PROBLEMS.has(record.problem))) ||
+    (record.failedLine !== undefined &&
+      (typeof record.failedLine !== 'number' ||
+        !Number.isInteger(record.failedLine) ||
+        record.failedLine < 1)) ||
+    (record.detail !== undefined && typeof record.detail !== 'string')
   ) {
     throw new Error(
-      `Invalid security verification response from ${endpoint}: missing required boolean/count/head fields.`,
+      `Invalid security verification response from ${endpoint}: missing or invalid verification fields.`,
     );
   }
   return record as unknown as SecurityAuditVerificationResult;
@@ -81,13 +108,25 @@ function parsePostureResponse(
   const unattended = record.unattendedGrants as
     | Record<string, unknown>
     | undefined;
+  const ceiling = record.managedApprovalCeiling;
   if (
     typeof record.observedAt !== 'string' ||
+    (ceiling !== null &&
+      (typeof ceiling !== 'string' || !VALID_APPROVAL_MODES.has(ceiling))) ||
     !guardian ||
     typeof guardian.enabled !== 'boolean' ||
     (guardian.mode !== 'review' && guardian.mode !== 'enforce') ||
     !unattended ||
-    typeof unattended.available !== 'boolean'
+    typeof unattended.available !== 'boolean' ||
+    (unattended.activeCount !== undefined &&
+      (typeof unattended.activeCount !== 'number' ||
+        !Number.isInteger(unattended.activeCount) ||
+        unattended.activeCount < 0)) ||
+    (unattended.revokedCount !== undefined &&
+      (typeof unattended.revokedCount !== 'number' ||
+        !Number.isInteger(unattended.revokedCount) ||
+        unattended.revokedCount < 0)) ||
+    (unattended.error !== undefined && typeof unattended.error !== 'string')
   ) {
     throw new Error(
       `Invalid security posture response from ${endpoint} (the target Station may be too old).`,
@@ -193,7 +232,7 @@ export async function runSecurityCommand(
     }
     if (verification.valid !== true) {
       throw new Error(
-        `Security audit chain verification failed (${verification.problem ?? 'unknown'}).`,
+        `Security audit chain verification failed (${sanitizeTerminalText(verification.problem ?? 'unknown')}).`,
       );
     }
     return;

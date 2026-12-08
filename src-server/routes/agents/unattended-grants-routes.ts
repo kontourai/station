@@ -24,10 +24,18 @@ type OperatorIdentityForRequest = (context: Context) => string | undefined;
  * operator-authority context, never request data: an unattended principal must
  * not be able to record itself as the grantor.
  */
+class UnattendedGrantAuthorizationLostError extends Error {
+  constructor() {
+    super('Operator authorization is no longer current.');
+    this.name = 'UnattendedGrantAuthorizationLostError';
+  }
+}
+
 export function createUnattendedGrantRoutes(
   store: UnattendedGrantStore,
   options: {
     operatorIdentityForRequest: OperatorIdentityForRequest;
+    isRequestPrincipalCurrent?: (request: Request) => boolean;
     logger?: Pick<Logger, 'warn'>;
   },
 ) {
@@ -67,13 +75,26 @@ export function createUnattendedGrantRoutes(
       // grantTool returns the exact receipt it commits. Do not read the store
       // after a successful mutation: a later read failure must not report a
       // committed authority grant as a failed request.
-      const receipt = await store.grantTool(
-        body.principalKey,
-        body.toolName,
-        grantedBy,
-      );
+      const receipt = options.isRequestPrincipalCurrent
+        ? await store.grantTool(body.principalKey, body.toolName, grantedBy, {
+            assertCurrent: () => {
+              if (
+                !requireOperator(c) ||
+                !options.isRequestPrincipalCurrent?.(c.req.raw)
+              ) {
+                throw new UnattendedGrantAuthorizationLostError();
+              }
+            },
+          })
+        : await store.grantTool(body.principalKey, body.toolName, grantedBy);
       return c.json({ success: true, data: receipt });
     } catch (error) {
+      if (error instanceof UnattendedGrantAuthorizationLostError) {
+        return c.json(
+          { success: false, error: 'Authentication required' },
+          401,
+        );
+      }
       if (error instanceof UnattendedGrantValidationError) {
         return c.json({ success: false, error: error.message }, 400);
       }

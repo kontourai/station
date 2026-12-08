@@ -57,7 +57,7 @@ const ALL_SHELL_INTERPRETERS: ReadonlySet<string> = new Set([
 
 /** Prefix wrappers whose flags may consume a following value argument. */
 const WRAPPER_VALUE_FLAGS: Record<string, ReadonlySet<string>> = {
-  env: new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string']),
+  env: new Set(['-u', '--unset', '-C', '--chdir']),
   exec: new Set(['-a']),
   sudo: new Set(['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U']),
   doas: new Set(['-u', '-C']),
@@ -113,6 +113,13 @@ function extractNestedShellPayloads(segment: readonly string[]): {
           index += 1;
           break;
         }
+        if (base === 'env' && (arg === '-S' || arg === '--split-string')) {
+          const splitArg = segment[index + 1];
+          if (splitArg && splitArg.trim().length > 0) {
+            return { payloads: [splitArg], unresolvedShell: false };
+          }
+          return { payloads: [], unresolvedShell: true };
+        }
         if (arg.startsWith('-')) {
           index += valueFlags.has(arg) ? 2 : 1;
           continue;
@@ -148,9 +155,33 @@ function extractNestedShellPayloads(segment: readonly string[]): {
         extractedFromHead = true;
       }
     } else if (POSIX_SHELL_INTERPRETERS.has(program)) {
+      let sawC = false;
       for (let cursor = index + 1; cursor < segment.length; cursor += 1) {
         const arg = segment[cursor]!;
-        if (arg === '--') break;
+        if (arg === '--') {
+          if (sawC) {
+            const payload = segment[cursor + 1];
+            if (payload && payload.trim().length > 0) {
+              payloads.push(payload);
+              extractedFromHead = true;
+            }
+          }
+          break;
+        }
+        if (sawC) {
+          if (arg === '-o' || arg === '+o') {
+            cursor += 1;
+            continue;
+          }
+          if (arg.startsWith('-') || arg.startsWith('+')) {
+            continue;
+          }
+          if (arg.trim().length > 0) {
+            payloads.push(arg);
+            extractedFromHead = true;
+          }
+          break;
+        }
         if (!arg.startsWith('-') && !arg.startsWith('+')) break;
         // `-o <opt>` / `+o <opt>` take a following option name before `-c`.
         if (arg === '-o' || arg === '+o') {
@@ -158,12 +189,7 @@ function extractNestedShellPayloads(segment: readonly string[]): {
           continue;
         }
         if (arg === '-c' || (/^-[a-zA-Z]+$/.test(arg) && arg.includes('c'))) {
-          const payload = segment[cursor + 1];
-          if (payload && payload.trim().length > 0) {
-            payloads.push(payload);
-            extractedFromHead = true;
-          }
-          break;
+          sawC = true;
         }
       }
     } else if (WINDOWS_CMD_INTERPRETERS.has(program)) {
@@ -277,6 +303,7 @@ function parseChain(
   const nestedPayloads: string[] = [];
   let currentSegment: string[] = [];
   let currentWord = '';
+  let wordStarted = false;
   let quote: '"' | "'" | undefined;
   let unparseable = false;
 
@@ -285,6 +312,7 @@ function parseChain(
       currentSegment.push(currentWord);
       currentWord = '';
     }
+    wordStarted = false;
   };
 
   const flushSegment = () => {
@@ -374,8 +402,9 @@ function parseChain(
     }
 
     // Outside quotes.
-    if (ch === '#' && currentWord.length === 0) {
-      // Unquoted shell comment runs to end of line.
+    if (ch === '#' && !wordStarted) {
+      // Unquoted shell comment at the start of a word runs to end of line.
+      // `""#` or `''#` already started a word, so `#` is a literal character.
       while (index < command.length && command[index] !== '\n') {
         index += 1;
       }
@@ -383,10 +412,12 @@ function parseChain(
       continue;
     }
     if (ch === '"' || ch === "'") {
+      wordStarted = true;
       quote = ch;
       continue;
     }
     if (ch === '\\' && index + 1 < command.length) {
+      wordStarted = true;
       const next = command[index + 1]!;
       // Backslash-newline line continuation is removed by the shell.
       if (next === '\n') {
@@ -396,6 +427,13 @@ function parseChain(
       } else {
         currentWord += command[++index];
       }
+      continue;
+    }
+    if (ch === '*' || ch === '?' || ch === '[' || ch === '{') {
+      // Unquoted glob or brace expansion can expand to protected paths.
+      wordStarted = true;
+      unparseable = true;
+      currentWord += ch;
       continue;
     }
     if (ch === '$' && command[index + 1] === '(') {
@@ -469,6 +507,7 @@ function parseChain(
       flushWord();
       continue;
     }
+    wordStarted = true;
     currentWord += ch;
   }
 

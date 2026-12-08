@@ -218,8 +218,10 @@ export class UnattendedGrantStore {
     principal: string,
     toolName: string,
     grantedBy: string,
+    options?: { assertCurrent?: () => void },
   ): Promise<UnattendedToolGrant> {
     validateMutationInputs(principal, toolName, { grantedBy });
+    options?.assertCurrent?.();
     const key = grantKey(principal, toolName);
     const receipt: UnattendedToolGrant = {
       principalKey: principal,
@@ -239,6 +241,9 @@ export class UnattendedGrantStore {
     }
     try {
       await this.grants.mutate(key, (current) => {
+        // Recheck caller authority inside the mutation lock right before
+        // persisting so a revoked credential cannot commit a pending grant.
+        options?.assertCurrent?.();
         current[key] = receipt;
         return current;
       });

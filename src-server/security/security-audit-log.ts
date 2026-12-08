@@ -517,7 +517,7 @@ export class SecurityAuditLog {
       try {
         return this.appendEntryLocked(input);
       } finally {
-        release();
+        await release();
       }
     };
     const next = this.writeQueue.then(run, run);
@@ -556,6 +556,28 @@ export class SecurityAuditLog {
     events: SecurityAuditEvent[];
     snapshot?: LogSnapshot;
   } {
+    // Read the signed head checkpoint BEFORE the log file so a concurrent
+    // writer (which appends the log before advancing the checkpoint) can never
+    // produce a false truncation reading (`log.headSeq < checkpoint.seq`).
+    let checkpointState:
+      | { present: false }
+      | { present: true; checkpoint: SignedHeadCheckpoint };
+    try {
+      checkpointState = readHeadCheckpoint(this.headPath);
+    } catch (error) {
+      return {
+        events: [],
+        result: {
+          valid: false,
+          eventCount: 0,
+          headSeq: 0,
+          headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+          problem: 'hmac-mismatch',
+          detail: errorMessage(error),
+        },
+      };
+    }
+
     let snapshot: LogSnapshot;
     try {
       snapshot = readLogSnapshot(this.logPath);
@@ -573,11 +595,9 @@ export class SecurityAuditLog {
       };
     }
 
-    let checkpointState:
-      | { present: false }
-      | { present: true; checkpoint: SignedHeadCheckpoint };
+    let key: Buffer | null;
     try {
-      checkpointState = readHeadCheckpoint(this.headPath);
+      key = readExistingKey(this.keyPath);
     } catch (error) {
       return {
         events: [],
@@ -587,7 +607,7 @@ export class SecurityAuditLog {
           eventCount: snapshot.lines.length,
           headSeq: 0,
           headHmac: SECURITY_AUDIT_GENESIS_HMAC,
-          problem: 'hmac-mismatch',
+          problem: 'missing-key',
           detail: errorMessage(error),
         },
       };
@@ -605,6 +625,21 @@ export class SecurityAuditLog {
             headHmac: SECURITY_AUDIT_GENESIS_HMAC,
             problem: 'chain-break',
             detail: `Security audit log is missing or empty, but signed head checkpoint expects seq ${checkpointState.checkpoint.seq}.`,
+          },
+        };
+      }
+      if (key && !checkpointState.present) {
+        return {
+          events: [],
+          snapshot,
+          result: {
+            valid: false,
+            eventCount: 0,
+            headSeq: 0,
+            headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+            problem: 'chain-break',
+            detail:
+              'Security audit signing key exists without its signed head checkpoint (possible checkpoint or log deletion).',
           },
         };
       }
@@ -636,23 +671,6 @@ export class SecurityAuditLog {
       };
     }
 
-    let key: Buffer | null;
-    try {
-      key = readExistingKey(this.keyPath);
-    } catch (error) {
-      return {
-        events: [],
-        snapshot,
-        result: {
-          valid: false,
-          eventCount: snapshot.lines.length,
-          headSeq: 0,
-          headHmac: SECURITY_AUDIT_GENESIS_HMAC,
-          problem: 'missing-key',
-          detail: errorMessage(error),
-        },
-      };
-    }
     if (!key) {
       return {
         events: [],
@@ -669,26 +687,40 @@ export class SecurityAuditLog {
       };
     }
 
-    if (checkpointState.present) {
-      const expectedSig = computeHeadSignature(
-        key,
-        checkpointState.checkpoint.seq,
-        checkpointState.checkpoint.headHmac,
-      );
-      if (!timingSafeHexEqual(expectedSig, checkpointState.checkpoint.sig)) {
-        return {
-          events: [],
-          snapshot,
-          result: {
-            valid: false,
-            eventCount: 0,
-            headSeq: 0,
-            headHmac: SECURITY_AUDIT_GENESIS_HMAC,
-            problem: 'hmac-mismatch',
-            detail: 'Security audit head checkpoint signature is invalid.',
-          },
-        };
-      }
+    if (!checkpointState.present) {
+      return {
+        events: [],
+        snapshot,
+        result: {
+          valid: false,
+          eventCount: snapshot.lines.length,
+          headSeq: 0,
+          headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+          problem: 'chain-break',
+          detail:
+            'Security audit log has entries, but the signed head checkpoint is missing.',
+        },
+      };
+    }
+
+    const expectedSig = computeHeadSignature(
+      key,
+      checkpointState.checkpoint.seq,
+      checkpointState.checkpoint.headHmac,
+    );
+    if (!timingSafeHexEqual(expectedSig, checkpointState.checkpoint.sig)) {
+      return {
+        events: [],
+        snapshot,
+        result: {
+          valid: false,
+          eventCount: 0,
+          headSeq: 0,
+          headHmac: SECURITY_AUDIT_GENESIS_HMAC,
+          problem: 'hmac-mismatch',
+          detail: 'Security audit head checkpoint signature is invalid.',
+        },
+      };
     }
 
     let expectedSeq = 1;
