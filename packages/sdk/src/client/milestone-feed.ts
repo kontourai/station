@@ -181,6 +181,8 @@ const TRANSPORT_CODES = new Set([
   'EPIPE',
   'UND_ERR_SOCKET',
   'UND_ERR_CONNECT_TIMEOUT',
+  // A connection that closes before the promised body is complete.
+  'UND_ERR_RES_CONTENT_LENGTH_MISMATCH',
 ]);
 
 /**
@@ -199,7 +201,7 @@ function isTransportFailure(error: unknown): boolean {
   // also what a refused redirect, a bad certificate or a malformed response is
   // called, and asking again changes none of them.
   let cause: unknown = (error as { cause?: unknown }).cause;
-  if (cause) {
+  if (cause !== undefined && cause !== null) {
     for (let depth = 0; depth < 4 && cause; depth += 1) {
       const code = (cause as { code?: unknown }).code;
       if (typeof code === 'string' && TRANSPORT_CODES.has(code)) return true;
@@ -312,7 +314,16 @@ export function followMilestones(
   request: MilestoneQuery,
   opts: MilestoneFollowOptions,
 ): AsyncGenerator<MilestonePage, void, void> {
-  const { intervalMs, readTimeoutMs } = opts;
+  // Read once, now, and validated as read: a later change to the caller's
+  // object, or an option that answers differently the second time it is read,
+  // does not reach the loop (the generator body does not run until the first
+  // `next()`).
+  const options: MilestoneFollowOptions = {
+    ...opts,
+    ...(opts.headers ? { headers: { ...opts.headers } } : {}),
+    ...(opts.requestScope ? { requestScope: { ...opts.requestScope } } : {}),
+  };
+  const { intervalMs, readTimeoutMs } = options;
   if (
     readTimeoutMs !== undefined &&
     (!Number.isInteger(readTimeoutMs) ||
@@ -330,17 +341,7 @@ export function followMilestones(
     throw new RangeError(
       `followMilestones needs intervalMs to be a whole number from ${MILESTONE_FOLLOW_MIN_INTERVAL_MS} to ${MILESTONE_FOLLOW_MAX_INTERVAL_MS}, because Station answers each read at once and holds nothing open.`,
     );
-  // Read once, now: a later change to the caller's object does not reach the
-  // loop (the generator body does not run until the first `next()`).
-  return follow(
-    apiBase,
-    { ...request },
-    {
-      ...opts,
-      ...(opts.headers ? { headers: { ...opts.headers } } : {}),
-      ...(opts.requestScope ? { requestScope: { ...opts.requestScope } } : {}),
-    },
-  );
+  return follow(apiBase, { ...request }, options);
 }
 
 async function* follow(

@@ -1099,6 +1099,79 @@ describe('followMilestones, against a Station that answers by script', () => {
       await following.return(undefined);
     });
 
+    test('a connection closed before the promised body is complete is a transport failure too, on a response that is not kept alive', async () => {
+      const received: number[] = [];
+      const server = createServer((request, response) => {
+        received.push(Date.now());
+        if (received.length === 1) {
+          response.writeHead(200, {
+            'content-type': 'application/json',
+            'content-length': '200',
+            connection: 'close',
+          });
+          response.write('{"success":tr');
+          setTimeout(() => request.socket.destroy(), 20);
+          return;
+        }
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({
+            success: true,
+            data: { milestones: [row], cursor: 'c2', more: true },
+          }),
+        );
+      });
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      closers.push(
+        () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
+      );
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const retries: unknown[] = [];
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000, onRetry: (error) => retries.push(error) },
+      );
+      expect((await following.next()).value?.milestones).toHaveLength(1);
+      expect(retries).toHaveLength(1);
+      expect(retries[0]).toBeInstanceOf(TypeError);
+      expect(received[1]! - received[0]!).toBeGreaterThanOrEqual(950);
+      await following.return(undefined);
+    });
+
+    test('the deadline is the one validated: an option that answers differently the second time it is read does not lengthen it', async () => {
+      const deadlines: number[] = [];
+      const timeout = AbortSignal.timeout.bind(AbortSignal);
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        deadlines.push(ms);
+        return timeout(ms);
+      });
+      const { origin } = await scripted((n) => page(n, false));
+      const controller = new AbortController();
+      let reads = 0;
+      const options = {
+        intervalMs: 1000,
+        signal: controller.signal,
+        get readTimeoutMs() {
+          reads += 1;
+          return reads === 1 ? 5_000 : 60_000;
+        },
+      };
+      const following = followMilestones(origin, { projectSlug: 'a' }, options);
+      const next = following.next();
+      await expect.poll(() => deadlines.length, { timeout: 10_000 }).toBe(1);
+      controller.abort();
+      await next;
+      expect(reads).toBe(1);
+      expect(deadlines).toEqual([5_000]);
+    });
+
     test('a redirect the caller refuses is not a transport failure: the follower ends on the first one and does not ask again', async () => {
       const received: number[] = [];
       const server = createServer((_request, response) => {
