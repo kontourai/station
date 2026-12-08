@@ -77,6 +77,7 @@ import { AccountSharingSection } from './settings/AccountSharingSection';
 import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
+import { AutopilotGrantSettings } from './settings/AutopilotGrantSettings';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
 import { DelegationGrantSettings } from './settings/DelegationGrantSettings';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
@@ -1282,6 +1283,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   couldn't stop show either way. */}
                     <WorkloadBudgetSettings />
                     <DelegationGrantSettings />
+                    <AutopilotGrantSettings />
                   </EnvironmentStatus>
                 )}
 

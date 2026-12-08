@@ -16,7 +16,10 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushHistoryTraversals } from '../../__tests__/fixtures/history-traversals';
-import { DIALOG_HISTORY_KEY } from '../../components/dialog-history';
+import {
+  DIALOG_HISTORY_KEY,
+  withoutDialogStamps,
+} from '../../components/dialog-history';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { toRegionArrangementRecord } from '../../regions/region-arrangement-record';
@@ -545,7 +548,11 @@ describe('a pane opened on a phone opens over Chat', () => {
     // live entry is the one before the layer's push, state and all (a
     // collapse would leave the marker's entry live, restamped with a new
     // navigation index, and a later Back would land on a duplicate).
-    expect(window.history.state).toEqual(stateBefore);
+    // The layer's own stamp on the entry beneath is the history owner's, not
+    // part of the entry's identity here.
+    expect(withoutDialogStamps(window.history.state)).toEqual(
+      withoutDialogStamps(stateBefore),
+    );
   });
 
   test('switching to Chat from the menu dismisses the layer: minted tab removed, maximize undone, entry consumed', async () => {
@@ -569,7 +576,11 @@ describe('a pane opened on a phone opens over Chat', () => {
     await waitFor(() => expect(onLayerEntry()).toBe(false));
     expect(maximizeParam()).toBeNull();
     // Consumed by travelling back, not collapsed into a residue entry.
-    expect(window.history.state).toEqual(stateBefore);
+    // The layer's own stamp on the entry beneath is the history owner's, not
+    // part of the entry's identity here.
+    expect(withoutDialogStamps(window.history.state)).toEqual(
+      withoutDialogStamps(stateBefore),
+    );
   });
 
   // Review M1: the folded menu's "Hide <pane>" row is `toggleSurface`, whose

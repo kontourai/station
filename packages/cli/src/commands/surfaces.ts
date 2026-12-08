@@ -11,6 +11,7 @@ import {
 import type { AddJobOpts } from '@kontourai/station-contracts/scheduler';
 import type { AuthenticatedFetchInit } from '@kontourai/station-sdk/client';
 import {
+  answerAutomationStep,
   authenticatedFetch,
   createAutomationRule,
   createAutomationSource,
@@ -945,6 +946,16 @@ async function runAutomationCommand(args: string[]) {
       announceMutationTarget(parsed);
       printFetched(
         await retryAutomationEpisode(apiBase, { ruleId, episodeId }),
+      );
+      return;
+    }
+    case surface['answer-step'].cli: {
+      const runId = requirePositional(parsed, 1, 'run id');
+      const waitId = requirePositional(parsed, 2, 'wait id');
+      const choiceId = requirePositional(parsed, 3, 'choice id');
+      announceMutationTarget(parsed);
+      printFetched(
+        await answerAutomationStep(apiBase, { runId, waitId, choiceId }),
       );
       return;
     }

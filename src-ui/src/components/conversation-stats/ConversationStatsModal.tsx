@@ -21,6 +21,7 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
+import { ContextCacheInspector } from './ContextCacheInspector';
 import { ContextCompactionControl } from './ContextCompactionControl';
 import {
   type EngineMcpReconnect,
@@ -40,6 +41,7 @@ import {
 interface ConversationStatsModalProps {
   context?: { apiBase: string; conversationId: string };
   stats: ConversationStatsSnapshot | null;
+  showContextCache?: boolean;
   isVisible: boolean;
   isLoading: boolean;
   /**
@@ -162,10 +164,7 @@ function TokenRows({
         />
       )}
       {promptSideTotal !== undefined && (
-        <StatRow
-          label="Prompt total"
-          value={promptSideTotal.toLocaleString()}
-        />
+        <StatRow label="Input total" value={promptSideTotal.toLocaleString()} />
       )}
       <StatRow label="Out" value={formatMeasuredTokens(figures.outputTokens)} />
       {/* When the declared inclusivity backs it, the total includes
@@ -182,6 +181,7 @@ function TokenRows({
 export function ConversationStatsModal({
   context,
   stats,
+  showContextCache,
   isVisible,
   isLoading,
   error,
@@ -278,7 +278,7 @@ export function ConversationStatsModal({
         border: '1px solid var(--border-primary)',
         borderRadius: '12px',
         padding: '24px',
-        fontSize: '13px',
+        fontSize: 'var(--st-body)',
         color: 'var(--text-primary)',
         minWidth: 'min(320px, 90vw)',
         maxHeight: '90dvh',
@@ -296,7 +296,7 @@ export function ConversationStatsModal({
       >
         <h3
           id="conversation-statistics-title"
-          style={{ margin: 0, fontSize: '16px' }}
+          style={{ margin: 0, fontSize: 'var(--st-heading)' }}
         >
           Conversation Statistics
         </h3>
@@ -587,7 +587,7 @@ export function ConversationStatsModal({
                         padding: '8px',
                         background: 'var(--bg-primary)',
                         borderRadius: '6px',
-                        fontSize: '12px',
+                        fontSize: 'var(--st-meta)',
                       }}
                     >
                       <div
@@ -655,7 +655,10 @@ export function ConversationStatsModal({
         <div>No stats available</div>
       )}
       {context && (!target?.station || target.station.routeKind === 'host') && (
-        <ContextCompactionControl {...context} />
+        <>
+          {showContextCache && <ContextCacheInspector {...context} />}
+          <ContextCompactionControl {...context} />
+        </>
       )}
     </ResponsiveDialogSurface>
   );

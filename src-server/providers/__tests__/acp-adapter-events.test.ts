@@ -2,7 +2,7 @@ import type {
   PermissionOption,
   StopReason,
 } from '@agentclientprotocol/sdk/unstable';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type {
   CanonicalRuntimeEvent,
   ProviderSession,
@@ -905,6 +905,73 @@ describe('mapAcpExtensionNotification', () => {
       type: 'compaction/status',
       payload: { status: 'in_progress' },
     });
+  });
+
+  test('station#5963: a completed Kiro compaction also mints the durable kiro-acp marker', () => {
+    const events: CanonicalRuntimeEvent[] = [];
+    const ctx = makeCtx(events);
+
+    // The exact params kiro-cli 3.8.2 (v2 engine) sent for `/compact`.
+    mapAcpExtensionNotification(
+      '_kiro.dev/compaction/status',
+      { sessionId: 'kiro-session', status: { type: 'started' }, summary: null },
+      ctx,
+    );
+    expect(events.map((event) => event.method)).toEqual([
+      'extension.notification',
+    ]);
+
+    mapAcpExtensionNotification(
+      '_kiro.dev/compaction/status',
+      {
+        sessionId: 'kiro-session',
+        status: { type: 'completed' },
+        summary: '## OBJECTIVE\nNone established.',
+      },
+      ctx,
+    );
+    expect(events.slice(1)).toMatchObject([
+      {
+        method: 'extension.notification',
+        namespace: '_kiro.dev',
+        type: 'compaction/status',
+      },
+      {
+        method: 'extension.notification',
+        namespace: 'kiro-acp',
+        type: 'context-compacted',
+        turnId: 'turn-1',
+        payload: {},
+      },
+    ]);
+  });
+
+  test('a clear report mints no marker', () => {
+    const events: CanonicalRuntimeEvent[] = [];
+    mapAcpExtensionNotification(
+      '_kiro.dev/clear/status',
+      { sessionId: 'kiro-session' },
+      makeCtx(events),
+    );
+    expect(events).toMatchObject([
+      { method: 'extension.notification', type: 'clear/status' },
+    ]);
+    expect(events).toHaveLength(1);
+  });
+
+  test('an engine notification in a Station-minted marker namespace is dropped, never drawn', () => {
+    const events: CanonicalRuntimeEvent[] = [];
+    const warn = vi.fn();
+    const ctx = makeCtx(events, { logger: { warn } });
+    for (const method of [
+      'kiro-acp/context-compacted',
+      'station-workload/command-oom-killed',
+      'codex-rollout/context-compacted',
+      'grok-session/conversation-rewound',
+    ])
+      mapAcpExtensionNotification(method, {}, ctx);
+    expect(events).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(4);
   });
 
   test('falls back to method-as-namespace when the extension method has no slash', () => {

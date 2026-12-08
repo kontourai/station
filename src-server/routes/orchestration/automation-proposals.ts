@@ -40,6 +40,7 @@ import {
   type AutomationProposalStore,
   type AutomationTargetBinding,
   automationIdForProposal,
+  automationProposalForSurface,
   planRuleProposal,
   planSourceProposal,
   sameAutomationTargetBinding,
@@ -48,6 +49,7 @@ import {
   type AutomationStore,
   AutomationValidationError,
 } from '../../services/automation/automation-store.js';
+import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import {
   type StationControlPolicyCaller,
   stationControlRefusal,
@@ -128,6 +130,13 @@ export interface AutomationProposalRoutesDeps {
   /** The conversation (or a child it delegated to) read untrusted content. */
   untrustedContent(conversationId: string): Promise<boolean>;
   projectName?(projectId: string): string | undefined;
+  /** #5869: whether the `automation-steps` preview is on; absent means off. */
+  stepsEnabled?(): boolean;
+  /**
+   * #5869: whether a rule's Agent runs on an engine that may run a rule in
+   * steps. Absent, no stepped rule is proposed or created.
+   */
+  steppedEngine?: SteppedEngineCheck;
   /** The person making a UI request, or undefined when it is not current. */
   person(c: Context): AgentSchedulePerson | undefined;
   /** The operator in person, or undefined. */
@@ -169,6 +178,17 @@ export function createAutomationProposalRoutes(
   const app = new Hono();
   const now = () => deps.now?.() ?? Date.now();
 
+  /** Why a stepped rule's engine refuses it, or undefined when it may run. */
+  const steppedEngineRefused = async (action: {
+    agentId: string;
+    projectId: string;
+  }): Promise<string | undefined> => {
+    const answer = await deps.steppedEngine?.(action);
+    if (answer?.supported === true) return undefined;
+    return answer && answer.supported === false
+      ? answer.message
+      : 'Station cannot tell right now which engine this rule’s Agent runs on, so it cannot run in steps. Try again.';
+  };
   const refusal = (
     c: Context,
     code: AutomationProposalRefusalCode,
@@ -271,9 +291,16 @@ export function createAutomationProposalRoutes(
         proposal: (id) => store.proposal(id),
         ...(deps.projectName ? { projectName: deps.projectName } : {}),
         untrusted,
+        stepsEnabled: deps.stepsEnabled?.() === true,
       });
       if (!result.ok)
         return refusal(c, result.code, result.error, result.problems);
+      // #5869: a rule in steps is proposable only for an Agent whose engine
+      // may run one, known now and on this Station.
+      if (result.kind === 'rule' && result.rule.action.steps?.length) {
+        const refused = await steppedEngineRefused(result.rule.action);
+        if (refused) return refusal(c, 'automation_proposal_invalid', refused);
+      }
       const inserted = store.insert({
         conversationId: caller.conversationId,
         sessionId: caller.sessionId,
@@ -342,10 +369,16 @@ export function createAutomationProposalRoutes(
     return c.json(
       {
         success: true,
-        data: deps.store.recentProposals(
-          caller.conversationId,
-          AGENT_LIST_LIMIT,
-        ),
+        // #5869: with the steps preview off a rule in steps is described
+        // as the same rule without steps, here as on the person's card.
+        data: deps.store
+          .recentProposals(caller.conversationId, AGENT_LIST_LIMIT)
+          .map((proposal) =>
+            automationProposalForSurface(
+              proposal,
+              deps.stepsEnabled?.() === true,
+            ),
+          ),
       },
       200,
       NO_STORE,
@@ -456,6 +489,38 @@ export function createAutomationProposalRoutes(
       const enable = parsed.data.enable === true;
       if (proposal.state !== 'open')
         return settled(c, store.storedState(proposal.id));
+      // #5869: a stepped rule proposed while its preview was on is not
+      // created once the preview is off.
+      if (
+        proposal.kind === 'rule' &&
+        proposal.rule.action.steps &&
+        deps.stepsEnabled?.() !== true
+      )
+        return c.json(
+          {
+            success: false,
+            code: 'automation_proposal_invalid',
+            error:
+              'This rule runs in steps, and Automation steps are off in Feature previews. Turn them on, or decline it.',
+          },
+          409,
+          NO_STORE,
+        );
+      // #5869: asked again at confirmation: the Agent may have moved to
+      // another engine since the proposal.
+      if (proposal.kind === 'rule' && proposal.rule.action.steps?.length) {
+        const refused = await steppedEngineRefused(proposal.rule.action);
+        if (refused)
+          return c.json(
+            {
+              success: false,
+              code: 'automation_proposal_invalid',
+              error: refused,
+            },
+            409,
+            NO_STORE,
+          );
+      }
       // A rule on a proposed source attaches to the source that source's
       // confirmation created; until then there is nothing to attach to.
       let sourceId: string | undefined;

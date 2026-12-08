@@ -20,6 +20,7 @@ export interface ContextPercentageSource {
 
 interface ContextPercentageProps extends ContextPercentageSource {
   onClick?: () => void;
+  showContextCache?: boolean;
   /** Server-owned policy/result, supplied by the existing stats/composer owner. */
   compaction?: { threshold: number; state: string };
 }
@@ -68,6 +69,7 @@ function useContextMeter({
 }: ContextPercentageSource): {
   percentage: number | null;
   reportedCost: ChatLiveUsage['reportedCost'] | undefined;
+  stats: ReturnType<typeof useStats>['stats'];
 } {
   const { stats, refetch } = useStats(agentSlug, conversationId, apiBase, true);
   useEffect(() => {
@@ -92,7 +94,45 @@ function useContextMeter({
     (stored
       ? { amount: stored.amount, unit: stored.unit, scope: 'session' as const }
       : undefined);
-  return { percentage, reportedCost };
+  return { percentage, reportedCost, stats };
+}
+
+export function ChatDetailsUsage(source: ContextPercentageSource) {
+  const { percentage, stats } = useContextMeter(source);
+  if (percentage === null && !stats) return <>Usage unavailable</>;
+  return (
+    <>
+      {percentage !== null && (
+        <div className="chat-details-usage__context">
+          <meter
+            min={0}
+            max={100}
+            value={Math.min(100, percentage)}
+            aria-label="Context used"
+          />
+          <span>{Math.round(percentage)}%</span>
+        </div>
+      )}
+      {stats && (
+        <dl className="chat-details-usage__totals">
+          <div>
+            <dt>Turns</dt>
+            <dd>{stats.turns}</dd>
+          </div>
+          <div>
+            <dt>Tool calls</dt>
+            <dd>{stats.toolCalls}</dd>
+          </div>
+          {stats.totalTokens !== undefined && (
+            <div>
+              <dt>Tokens</dt>
+              <dd>{stats.totalTokens.toLocaleString()}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </>
+  );
 }
 
 /** The live engine-reported cost, in the engine's unit, for the meter's label. */
@@ -114,6 +154,7 @@ export function ContextPercentage({
   messageCount,
   liveUsage,
   onClick,
+  showContextCache,
   compaction,
 }: ContextPercentageProps) {
   const { percentage, reportedCost } = useContextMeter({
@@ -124,7 +165,12 @@ export function ContextPercentage({
     liveUsage,
   });
 
-  if (percentage === null) return null;
+  if (percentage === null)
+    return showContextCache && onClick ? (
+      <Button variant="ghost" className="context-meter" onClick={onClick}>
+        Context
+      </Button>
+    ) : null;
 
   const label = `Context ${percentage.toFixed(1)}% used${reportedCostLabel(reportedCost)}${compaction ? ` · Compaction ${compaction.state} at ${compaction.threshold}%` : ''}`;
   return (

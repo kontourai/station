@@ -151,6 +151,14 @@ or Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
 
+**Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
+and Code font. Unlike Density, the device-setting keys `textSize`,
+`interfaceFont` and `codeFont` have `scope: 'device'`: they are not account
+preferences, are never written to a Station, and are read at first paint from
+the device envelope itself rather than the appearance cache. A font installed
+on one device is not assumed on another, and nothing here needs server state
+([theming](../guides/theming.md#text-size-and-fonts)).
+
 The Customize items a person pinned to the sidebar (`customizePins`, an ordered list
 of item ids) are an account preference with no Settings row: the Customize page's
 cards and the sidebar's pinned rows own them. Like the send-mode default, they sit in

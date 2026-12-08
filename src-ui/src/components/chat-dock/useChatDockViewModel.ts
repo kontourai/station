@@ -490,9 +490,10 @@ export function useChatDockViewModel({
       activeSessionForHook?.providerId,
       providerConnection?.name ?? modelProviderLabel,
       providerConnection?.type ?? activeSessionForHook?.provider,
-      providerConnection
-        ? providerConnection.enabled && providerConnection.status === 'ready'
-        : true,
+      activeSessionForHook?.executionMode !== EXECUTION_MODE.STATION &&
+        (!providerConnection ||
+          (providerConnection.enabled &&
+            providerConnection.status === 'ready')),
       providerConnection
         ? connectionStatusLabel(providerConnection.status)
         : undefined,

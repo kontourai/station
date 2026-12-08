@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed the package.json scripts pointer: one check-only docs script was added; no hygiene marker, allowlist or scan changed.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]}
+  ]
+}

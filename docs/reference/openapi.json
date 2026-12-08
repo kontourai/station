@@ -118,6 +118,31 @@
         }
       }
     },
+    "/api/connections/agents": {
+      "get": {
+        "operationId": "listEngineConnections",
+        "summary": "List added engine connections",
+        "tags": ["connections"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineInventoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
     "/agents/{slug}": {
       "put": {
         "operationId": "updateAgent",
@@ -1359,6 +1384,45 @@
       "AgentCatalogResponse": {
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
+      "EngineInventoryResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "properties": {
+                    "envConfigured": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "addedBy": {
+                  "type": "string",
+                  "const": "station",
+                  "description": "Absent for an explicit Add or an older Station that did not record who added it."
+                }
+              },
+              "required": ["config"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["success", "data"],
+        "additionalProperties": true,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
       "AgentUpdate": {
         "type": "object",
         "properties": {
@@ -1522,6 +1586,29 @@
             "required": ["owner"],
             "additionalProperties": false
           },
+          "contentTrust": {
+            "type": "string",
+            "enum": ["untrusted", "trusted"]
+          },
+          "trustReadOnlyHints": {
+            "type": "boolean"
+          },
+          "untrustedContentPermissions": {
+            "type": "object",
+            "properties": {
+              "default": {
+                "type": "string",
+                "enum": ["ask", "allow", "deny"]
+              },
+              "tools": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/Integration/properties/untrustedContentPermissions/properties/default"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
           "oauthClient": {
             "type": "object",
             "properties": {
@@ -1546,36 +1633,6 @@
                   "pattern": "^[\\x21\\x23-\\x5b\\x5d-\\x7e]{1,256}$"
                 },
                 "maxItems": 32
-              }
-            },
-            "additionalProperties": false
-          },
-          "contentTrust": {
-            "type": "string",
-            "enum": [
-              "untrusted",
-              "trusted"
-            ]
-          },
-          "trustReadOnlyHints": {
-            "type": "boolean"
-          },
-          "untrustedContentPermissions": {
-            "type": "object",
-            "properties": {
-              "default": {
-                "type": "string",
-                "enum": [
-                  "ask",
-                  "allow",
-                  "deny"
-                ]
-              },
-              "tools": {
-                "type": "object",
-                "additionalProperties": {
-                  "$ref": "#/components/schemas/Integration/properties/untrustedContentPermissions/properties/default"
-                }
               }
             },
             "additionalProperties": false
@@ -1699,6 +1756,29 @@
             "required": ["owner"],
             "additionalProperties": false
           },
+          "contentTrust": {
+            "type": "string",
+            "enum": ["untrusted", "trusted"]
+          },
+          "trustReadOnlyHints": {
+            "type": "boolean"
+          },
+          "untrustedContentPermissions": {
+            "type": "object",
+            "properties": {
+              "default": {
+                "type": "string",
+                "enum": ["ask", "allow", "deny"]
+              },
+              "tools": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/IntegrationUpdate/properties/untrustedContentPermissions/properties/default"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
           "oauthClient": {
             "type": "object",
             "properties": {
@@ -1723,36 +1803,6 @@
                   "pattern": "^[\\x21\\x23-\\x5b\\x5d-\\x7e]{1,256}$"
                 },
                 "maxItems": 32
-              }
-            },
-            "additionalProperties": false
-          },
-          "contentTrust": {
-            "type": "string",
-            "enum": [
-              "untrusted",
-              "trusted"
-            ]
-          },
-          "trustReadOnlyHints": {
-            "type": "boolean"
-          },
-          "untrustedContentPermissions": {
-            "type": "object",
-            "properties": {
-              "default": {
-                "type": "string",
-                "enum": [
-                  "ask",
-                  "allow",
-                  "deny"
-                ]
-              },
-              "tools": {
-                "type": "object",
-                "additionalProperties": {
-                  "$ref": "#/components/schemas/IntegrationUpdate/properties/untrustedContentPermissions/properties/default"
-                }
               }
             },
             "additionalProperties": false

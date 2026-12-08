@@ -109,6 +109,8 @@ afterEach(() => {
     'data-motion',
   ])
     root.removeAttribute(name);
+  for (const property of ['--st-font-scale', '--st-font-ui', '--st-font-mono'])
+    root.style.removeProperty(property);
   for (const link of document.head.querySelectorAll('link[rel="stylesheet"]'))
     link.remove();
 });
@@ -259,6 +261,177 @@ describe('Appearance page', () => {
     fireEvent.click(radio('System'));
     expect(root.hasAttribute('data-motion')).toBe(false);
     expect(prefersReducedMotion()).toBe(false);
+  });
+
+  test('Text size scales at the root, resets, and survives a reload, saved on this device only', () => {
+    const view = renderPage();
+    const group = () => screen.getByRole('radiogroup', { name: 'Text size' });
+    const radio = (name: string) =>
+      within(group()).getByRole('radio', { name }) as HTMLInputElement;
+    const scale = () => root.style.getPropertyValue('--st-font-scale');
+    expect(
+      within(group())
+        .getAllByRole('radio')
+        .map((input) => input.closest('label')?.textContent),
+    ).toEqual(['90%', '100%', '110%', '125%']);
+    expect(radio('100%').checked).toBe(true);
+    expect(scale()).toBe('');
+    // Nothing to reset at the default.
+    expect(
+      screen.queryByRole('button', { name: 'Reset text size' }),
+    ).toBeNull();
+
+    fireEvent.click(radio('125%'));
+    expect(deviceSettingsStore.getSnapshot().textSize).toBe(125);
+    expect(scale()).toBe('1.25');
+    expect(radio('125%').checked).toBe(true);
+    // The device envelope, which is what the startup script reads.
+    expect(
+      JSON.parse(localStorage.getItem('station-device-settings-v1')!).values
+        .textSize,
+    ).toBe(125);
+
+    fireEvent.click(radio('90%'));
+    expect(scale()).toBe('0.9');
+
+    // A reload reads it back from storage.
+    view.unmount();
+    root.style.removeProperty('--st-font-scale');
+    act(() => deviceSettingsStore.reloadFromStorage());
+    renderPage();
+    expect(scale()).toBe('0.9');
+    expect(radio('90%').checked).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset text size' }));
+    expect(deviceSettingsStore.getSnapshot().textSize).toBe(100);
+    expect(scale()).toBe('');
+    expect(radio('100%').checked).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: 'Reset text size' }),
+    ).toBeNull();
+  });
+
+  test('a hand-edited Text size the registry refuses is 100% on the page and the root, as at startup', () => {
+    renderPage();
+    for (const bad of [112.4, 400, 84, 131, '125', null]) {
+      localStorage.setItem(
+        'station-device-settings-v1',
+        JSON.stringify({ version: 1, values: { textSize: bad } }),
+      );
+      act(() => deviceSettingsStore.reloadFromStorage());
+      // The store keeps what was written; every reader resolves it with
+      // resolveTextSize, which is the rule public/startup-theme.js applies
+      // before React (font-preferences.test.ts runs both over these inputs).
+      expect(root.style.getPropertyValue('--st-font-scale'), String(bad)).toBe(
+        '',
+      );
+      expect(
+        (screen.getByRole('radio', { name: '100%' }) as HTMLInputElement)
+          .checked,
+        String(bad),
+      ).toBe(true);
+    }
+  });
+
+  test('Interface font applies a preset, takes a custom name only when it passes the check, and resets', async () => {
+    renderPage();
+    const family = () => root.style.getPropertyValue('--st-font-ui');
+    const select = () =>
+      screen.getByRole('combobox', {
+        name: 'Interface font',
+      }) as HTMLSelectElement;
+    expect(select().value).toBe('default');
+    expect([...select().options].map((option) => option.textContent)).toEqual([
+      'Station',
+      'System',
+      'Humanist',
+      'Serif',
+      'Custom…',
+    ]);
+    expect(family()).toBe('');
+
+    fireEvent.change(select(), { target: { value: 'serif' } });
+    expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe('serif');
+    expect(family()).toMatch(/^Georgia/);
+
+    // Custom opens a field; nothing changes until a name is committed.
+    fireEvent.change(select(), { target: { value: 'custom' } });
+    const field = () =>
+      screen.getByRole('textbox', {
+        name: 'Interface font family name',
+      }) as HTMLInputElement;
+    expect(family()).toMatch(/^Georgia/);
+    // Choosing Custom… puts the cursor in the new field.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(field());
+    // The select still names the font in force until a valid name is applied.
+    expect(select().value).toBe('serif');
+    // Leaving the field empty closes it and changes nothing.
+    fireEvent.blur(field());
+    expect(
+      screen.queryByRole('textbox', { name: 'Interface font family name' }),
+    ).toBeNull();
+    expect(select().value).toBe('serif');
+    expect(family()).toMatch(/^Georgia/);
+    fireEvent.change(select(), { target: { value: 'custom' } });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.change(field(), { target: { value: 'Fira Code' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe(
+      'custom:Fira Code',
+    );
+    expect(family()).toBe('"Fira Code", system-ui, sans-serif');
+    expect(field().value).toBe('Fira Code');
+    expect(select().value).toBe('custom');
+
+    // A name that could leave its quotes is not saved, and the page says what
+    // is accepted.
+    fireEvent.change(field(), {
+      target: { value: 'x"; } body { display: none' },
+    });
+    expect(screen.getByRole('alert').textContent).toContain('letters, numbers');
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    fireEvent.blur(field());
+    expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe(
+      'custom:Fira Code',
+    );
+    expect(family()).toBe('"Fira Code", system-ui, sans-serif');
+    // Escape drops the draft and shows the saved name again.
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(field().value).toBe('Fira Code');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // A valid name commits when the field loses focus too.
+    fireEvent.change(field(), { target: { value: 'Source Sans 3' } });
+    fireEvent.blur(field());
+    expect(family()).toBe('"Source Sans 3", system-ui, sans-serif');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset interface font' }),
+    );
+    expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe('default');
+    expect(family()).toBe('');
+    expect(select().value).toBe('default');
+    expect(
+      screen.queryByRole('textbox', { name: 'Interface font family name' }),
+    ).toBeNull();
+  });
+
+  test('Code font is chosen independently of the interface font', () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Code font' }), {
+      target: { value: 'system' },
+    });
+    expect(deviceSettingsStore.getSnapshot().codeFont).toBe('system');
+    expect(root.style.getPropertyValue('--st-font-mono')).toMatch(
+      /^ui-monospace/,
+    );
+    expect(root.style.getPropertyValue('--st-font-ui')).toBe('');
+    expect(deviceSettingsStore.getSnapshot().interfaceFont).toBe('default');
   });
 
   // A custom hex `accentColor` wins over a theme's accent (lane A's

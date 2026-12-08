@@ -59,6 +59,7 @@ import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import type { InitialConversationForkContext } from '../orchestration/conversation-fork-context.js';
 import type { ConversationContextSeedPin } from '../orchestration/conversation-handoff-module.js';
+import { ConversationSameSessionRequiredError } from '../orchestration/conversation-same-session.js';
 import { markCreateRequestStarting } from '../orchestration/create-request-claims.js';
 import {
   assertInheritedDelegationToolBinding,
@@ -139,6 +140,12 @@ export interface ForegroundMessageContext {
   submissionDigest?: string;
   inboxPlacement?: true;
   expectedInboxSessionId?: string;
+  /**
+   * #5869: the turn runs in the conversation's current Session as itself,
+   * or not at all. A continuation that would start a Session (a reserved
+   * child, a handoff's, a successor) is refused before anything starts.
+   */
+  sameSessionOnly?: true;
   /** #4512: forwarded to `sendTurn` and stamped on `turn.started`. */
   dispatchOrigin?: TurnDispatchOrigin;
 }
@@ -616,6 +623,7 @@ export interface ExecutionTargetExecutionDependencies
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ) => Promise<{
     sessionId: string;
@@ -836,6 +844,23 @@ export async function executeForegroundMessage(
     throw new Error('The conversation changed while this message was waiting.');
   if (!input.handoffIntent?.stagedHandoff)
     resolved = keepConversationProvider(resolved, binding);
+  // #5869: a turn bound to its own Session (`sameSessionOnly`, a stepped
+  // automation's) runs on the engine that Session started on. The Agent
+  // resolves to Station's own engine; its stepped runs start on the adapter
+  // that answers from its saved model provider, and stay there. Only an
+  // adapter that declares it serves such runs is kept, and only for an
+  // Agent bound to no engine connection. Whether the engine still
+  // qualifies is the run's own check, before this and at the handoff.
+  if (
+    context?.sameSessionOnly &&
+    binding?.provider &&
+    binding.provider !== resolved.provider &&
+    resolved.engine.kind === 'station' &&
+    !binding.connectionId &&
+    deps.getProviderAdapter(binding.provider)?.metadata.steppedAutomation
+      ?.modelProviderTypes
+  )
+    resolved = { ...resolved, provider: binding.provider };
   const initialContext = binding
     ? undefined
     : await deps.readInitialConversationContext(resolved.access, {
@@ -1264,6 +1289,7 @@ export async function executeForegroundMessage(
           {
             provider: resolved.provider,
             expectedInboxSessionId: context?.expectedInboxSessionId,
+            ...(context?.sameSessionOnly ? { sameSessionOnly: true } : {}),
             ...(resolved.engine.kind === 'connection'
               ? { connectionId: resolved.engine.connectionId }
               : {}),
@@ -1279,6 +1305,11 @@ export async function executeForegroundMessage(
             transcriptSeed: initialContext.seed.text,
           }
         : undefined;
+  // #5869: whatever chose it (the resolver refuses before reserving; a
+  // staged handoff or a first-context start is caught here), a turn bound
+  // to its own Session never starts one. Nothing has been launched yet.
+  if (context?.sameSessionOnly && continuation?.startRequired)
+    throw new ConversationSameSessionRequiredError();
   const sessionId = continuation?.sessionId ?? conversationId;
   if (binding && !continuation?.startRequired) {
     const retained = deps.readSessionStartMetadata?.(

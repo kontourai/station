@@ -30,7 +30,7 @@
 
 .guided-connect__title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--st-title);
   font-weight: 650;
   line-height: 1.25;
 }
@@ -46,7 +46,7 @@
 }
 .guided-connect__description {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--st-heading);
   line-height: 1.5;
   color: var(--text-secondary);
 }
@@ -67,7 +67,7 @@
   border: 1px solid var(--border-primary);
   background: var(--bg-secondary);
   color: inherit;
-  font-size: 15px;
+  font-size: var(--st-heading);
   font-weight: 550;
   cursor: pointer;
   transition:
@@ -100,7 +100,7 @@
 
 .guided-connect__footer {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--st-body);
   line-height: 1.5;
   color: var(--text-tertiary, var(--text-secondary));
 }
@@ -120,7 +120,7 @@
 }
 .guided-connect__destination h2 {
   margin: 0 0 8px;
-  font-size: 17px;
+  font-size: var(--st-lead);
 }
 .guided-connect__destination p {
   color: var(--text-secondary);

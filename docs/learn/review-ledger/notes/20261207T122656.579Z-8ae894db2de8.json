@@ -1,0 +1,7 @@
+{
+  "revision": "fc2aa931f9bfd6091ef42223de58dc0562944640",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Read the regenerated shipped documentation content: the Corpus bundle digest and the topics for the documents edited in this change (the guide, the settings row, the API, SDK and session references, the glossary, the module map and the composer design note) changed. This reference describes how the corpus is built and checked, which did not change; nothing to update.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

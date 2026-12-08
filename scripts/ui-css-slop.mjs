@@ -19,10 +19,26 @@
  *   counted: component-style-hygiene already counts that reference, and one
  *   edit should fail one gate. Any other fallback hex counts.
  *
- * - `font-size-literal`: a `font-size` (or the size in a `font` shorthand) that
- *   is a number with any unit (`13px`, `1em`, `120%`) or a `calc`/`clamp`,
- *   not a `--st-*` type role, a `--text-*` alias or a keyword. Five sizes
- *   are the system.
+ * - `font-size-literal`: a `font-size` (or the size in a `font` shorthand) in an
+ *   absolute or viewport unit (`13px`, `0.8rem`, `4vw`), or a `calc`/`clamp`/
+ *   `min`/`max` that carries one. Sizes are the `--st-*` type roles, which
+ *   scale with the person's Text size (src-ui/src/tokens.css), so a literal
+ *   size does not follow the setting. A math function built only from `var()`
+ *   calls and unitless factors (`calc(var(--st-label) * 0.8)`) is fine. The
+ *   baseline holds none of these: each exception is an exact declaration in
+ *   `FONT_SIZE_ALLOWED` below, with its reason.
+ * - `font-size-relative`: a `font-size` in `em` or `%`, relative to the parent
+ *   text (inline code inside prose, a glyph inside its label), which follows
+ *   the parent's role and so the Text size. These are allowed, and counted in
+ *   the baseline so the set only shrinks: a new one needs a reviewed
+ *   `--update`, and a size that is not meant to track its parent should be a
+ *   role instead.
+ * - `font-family-literal`: a `font-family` (or the family in a `font`
+ *   shorthand) that is anything but `inherit` and its keywords or a `var()`
+ *   call with no fallback of its own. Families are `--k-font-ui` and
+ *   `--k-font-mono` (new CSS; `component-style-hygiene` retires the older
+ *   `--font-sans` and `--font-mono`, which still work where they are read),
+ *   and the Interface font and Code font settings change all four.
  * - `heavy-weight`: a `font-weight` (or the weight in a `font` shorthand) of
  *   650 or more, `bold` or `bolder`. The system has regular, medium and
  *   strong (400, 500, 600).
@@ -69,9 +85,17 @@ import { compareUiCopy } from './ui-copy-length.mjs';
 export { cssDeclarations };
 
 const ROOTS = ['src-ui/src'];
+// The pane packages are UI scope but have their own baselines for the rest of
+// this ratchet's kinds, so only the type kinds apply to them.
+const TYPE_ONLY_ROOTS = ['packages/basis-pane', 'packages/board-pane'];
+const TYPE_KINDS = new Set([
+  'font-size-literal',
+  'font-size-relative',
+  'font-family-literal',
+]);
 const BASELINE_PATH = 'scripts/ui-css-slop-baseline.json';
 const EXCLUDED_FILE =
-  /(?:^|\/)(?:__tests__|__fixtures__|__mocks__)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$/;
+  /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|node_modules|dist)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$|\.(?:test|spec)\.[jt]sx?$/;
 
 const GRADIENT = /\b(?:repeating-)?(?:linear|radial|conic)-gradient\(/i;
 const BLUR = /\bblur\(/i;
@@ -84,11 +108,104 @@ const MASK_PROPERTY = /^(?:-webkit-)?mask(?:-|$)/;
 // optional exponent (`1e2`, `.5E-1`). An `e` that no digit follows starts the
 // unit instead (`1em`), so the exponent group is tried first and may be empty.
 const CSS_NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
-// A number with a unit of any kind, or a math function.
-const FONT_SIZE_LITERAL = new RegExp(
-  `^${CSS_NUMBER}(?:[a-z]+|%)$|^(?:calc|clamp|min|max)\\(`,
+// Units that do not follow the parent's text or the Text size: lengths and
+// viewport/container units. `em`, `%` and the font-relative units do follow it.
+const LENGTH_UNIT = '(?:px|rem|pt|pc|cm|mm|in|q)';
+const VIEWPORT_UNIT = '(?:[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max))';
+// A bare size in either kind of unit ignores the Text size. Inside a math
+// function only a length does: `clamp(var(--st-hero), 4vw, var(--st-display))`
+// is fluid between two roles, which do follow it.
+const ABSOLUTE_SIZE = new RegExp(
+  `^${CSS_NUMBER}(?:${LENGTH_UNIT}|${VIEWPORT_UNIT})$`,
   'i',
 );
+const RELATIVE_SIZE = new RegExp(
+  `^${CSS_NUMBER}(?:em|%|ex|ch|lh|rlh|cap|ic)$`,
+  'i',
+);
+const MATH_FUNCTION = /^(?:calc|clamp|min|max)\(/i;
+// `font-size: x-large` and `larger` are browser-chosen sizes that ignore the
+// Text size as much as `13px` does.
+const SIZE_KEYWORD =
+  /^(?:xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|larger|smaller)$/i;
+const HAS_VIEWPORT_SIZE = new RegExp(
+  `(?:^|[^\\w.-])${CSS_NUMBER}${VIEWPORT_UNIT}(?![\\w-])`,
+  'i',
+);
+const HAS_ABSOLUTE_SIZE = new RegExp(
+  `(?:^|[^\\w.-])${CSS_NUMBER}${LENGTH_UNIT}(?![\\w-])`,
+  'i',
+);
+const HAS_RELATIVE_SIZE = new RegExp(
+  `(?:^|[^\\w.-])${CSS_NUMBER}(?:em|%|ex|ch|lh|rlh|cap|ic)(?![\\w-])`,
+  'i',
+);
+
+/** `literal`, `relative` or `null` for one value that is not a `var()` call. */
+function sizeKindOf(candidate) {
+  if (ABSOLUTE_SIZE.test(candidate) || SIZE_KEYWORD.test(candidate))
+    return 'literal';
+  if (RELATIVE_SIZE.test(candidate)) return 'relative';
+  if (MATH_FUNCTION.test(candidate)) {
+    if (HAS_ABSOLUTE_SIZE.test(candidate)) return 'literal';
+    if (HAS_RELATIVE_SIZE.test(candidate)) return 'relative';
+  }
+  return null;
+}
+
+/**
+ * Exact `font-size` declarations that stay a literal, each in its own file and
+ * with why. Text drawn inside a box of another size is the only reason: it is a
+ * fraction of that box, or a fixed size inside a fixed-size frame, so it
+ * follows the box, not the Text size. An entry matches that file only.
+ */
+export const FONT_SIZE_ALLOWED = [
+  {
+    file: 'src-ui/src/components/icons/BrandIcon.css',
+    declaration: 'font-size: calc(var(--icon-size, 24px) * 0.72)',
+    reason: 'a glyph that fills 72% of the icon box it sits in',
+  },
+  {
+    file: 'src-ui/src/components/icons/BrandIcon.css',
+    declaration: 'font-size: max(calc(var(--icon-size, 24px) * 0.42), 9px)',
+    reason: 'initials at 42% of the icon box, never under 9px',
+  },
+  {
+    file: 'src-ui/src/workspace-panes/device/DeviceToolsDrawer.css',
+    declaration: 'font-size: 9px',
+    reason:
+      'the tag drawn over a device screenshot has a fixed 14px line; the label must stay inside it at every Text size',
+  },
+];
+const fontSizeAllowed = (file, declaration) =>
+  file !== undefined &&
+  FONT_SIZE_ALLOWED.some(
+    (entry) => entry.file === file && entry.declaration === declaration,
+  );
+
+const CSS_WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
+const GENERIC_NAME =
+  'serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|emoji|math|fangsong';
+const GENERIC_FAMILY = new RegExp(`\\b(?:${GENERIC_NAME})\\b`, 'i');
+const GENERIC_ONLY = new RegExp(`^(?:${GENERIC_NAME})$`, 'i');
+
+/**
+ * A `font-family` that names a family itself: any top-level text but a CSS-wide
+ * keyword (a quoted name was blanked to `""`), or a `var()` fallback that is
+ * more than generic families and further `var()` calls. `var(--font-mono,
+ * ui-monospace, monospace)` is a token with a safety net, not a literal.
+ */
+function familyIsLiteral(value) {
+  const { rest, fallbacks } = splitVarCalls(value);
+  const top = rest.trim();
+  if (top && !CSS_WIDE_KEYWORD.test(top)) return true;
+  return fallbacks.some((fallback) =>
+    fallback.split(',').some((part) => {
+      const name = part.trim();
+      return name && !GENERIC_ONLY.test(name) && !name.startsWith('var(');
+    }),
+  );
+}
 const HEAVY_KEYWORD = /^(?:bold|bolder)$/i;
 const NUMBER = new RegExp(`^${CSS_NUMBER}$`, 'i');
 const HEAVY_FROM = 650;
@@ -154,17 +271,21 @@ const isHeavyWeight = (part) =>
   HEAVY_KEYWORD.test(part) ||
   (NUMBER.test(part) && Number.parseFloat(part) >= HEAVY_FROM);
 
-/** The size and weight of a `font` shorthand: `bold 12px/1.4 Family`. */
+/**
+ * The size kind, weight and family of a `font` shorthand: `bold 12px/1.4
+ * Family`. `size` is `literal`, `relative` or `null`; `family` is true when a
+ * quoted name or a generic family follows (names that are bare words are not
+ * told from weight or style keywords here).
+ */
 function fontShorthandParts(candidate) {
   const parts = topLevelParts(candidate);
-  const size = parts.findIndex((part) =>
-    FONT_SIZE_LITERAL.test(part.split('/')[0]),
-  );
+  const size = parts.findIndex((part) => sizeKindOf(part.split('/')[0]));
   return {
-    size: size !== -1,
+    size: size === -1 ? null : sizeKindOf(parts[size].split('/')[0]),
     heavy: parts
       .slice(0, size === -1 ? parts.length : size)
       .some(isHeavyWeight),
+    family: /""/.test(candidate) || GENERIC_FAMILY.test(candidate),
   };
 }
 
@@ -207,7 +328,11 @@ const REMEDIES = Object.freeze({
   'numeric-z-index': 'use a --layer-* role from src-ui/src/tokens.css.',
   'hex-color': 'use a --k-* color token.',
   'font-size-literal':
-    'use a type role: --st-body, --st-meta, --st-heading, --st-title or --st-hero.',
+    'use a type role (--st-label, --st-meta, --st-body, --st-prose, --st-heading, --st-lead, --st-title, --st-hero or --st-display); a literal size ignores the Text size setting.',
+  'font-size-relative':
+    'use a type role, or keep em/% only where the text must track its parent; the baseline lists the reviewed cases.',
+  'font-family-literal':
+    'use var(--k-font-ui) or var(--k-font-mono), with no fallback of its own; a literal family ignores the Interface and Code font settings.',
   'heavy-weight': 'use --st-w-regular, --st-w-medium or --st-w-strong.',
   'radius-literal':
     'use --st-radius-control, --st-radius-card or --st-radius-pill.',
@@ -215,7 +340,7 @@ const REMEDIES = Object.freeze({
 });
 
 /** The slop kinds one declaration carries. */
-export function declarationKinds({ property, value }) {
+export function declarationKinds({ property, value }, file) {
   const kinds = [];
   const custom = property.startsWith('--');
   const mask = MASK_PROPERTY.test(property);
@@ -243,13 +368,31 @@ export function declarationKinds({ property, value }) {
   // A legacy-token call carries its fallback with it: component-style-hygiene
   // already counts that reference, so one edit fails one gate.
   const candidates = literalCandidates(withoutLegacyVarCalls(literal));
+  // Math with a viewport unit and no `var()` role to scale it (`calc(2vw + 1vh)`)
+  // ignores the Text size; fluid between roles (`clamp(var(--st-hero), 4vw, …)`)
+  // does not.
+  const viewportOnlyMath =
+    property === 'font-size' &&
+    MATH_FUNCTION.test(literal) &&
+    HAS_VIEWPORT_SIZE.test(literal) &&
+    !/\bvar\(/.test(literal);
+  const sizeKinds =
+    property === 'font-size' && !fontSizeAllowed(file, `${property}: ${value}`)
+      ? [
+          ...candidates.map(sizeKindOf),
+          ...(viewportOnlyMath ? ['literal'] : []),
+        ]
+      : property === 'font'
+        ? candidates.map((part) => fontShorthandParts(part).size)
+        : [];
+  if (sizeKinds.includes('literal')) kinds.push('font-size-literal');
+  else if (sizeKinds.includes('relative')) kinds.push('font-size-relative');
   if (
-    (property === 'font-size' &&
-      candidates.some((part) => FONT_SIZE_LITERAL.test(part))) ||
+    (property === 'font-family' && familyIsLiteral(literal)) ||
     (property === 'font' &&
-      candidates.some((part) => fontShorthandParts(part).size))
+      candidates.some((part) => fontShorthandParts(part).family))
   )
-    kinds.push('font-size-literal');
+    kinds.push('font-family-literal');
   if (
     (property === 'font-weight' && candidates.some(isHeavyWeight)) ||
     (property === 'font' &&
@@ -274,10 +417,10 @@ export function declarationKinds({ property, value }) {
 }
 
 /** Every slop finding in one stylesheet: `{ kind, declaration }`. */
-export function inspectCssSlop(source) {
+export function inspectCssSlop(source, file) {
   const findings = [];
   for (const declaration of cssDeclarations(source))
-    for (const kind of declarationKinds(declaration))
+    for (const kind of declarationKinds(declaration, file))
       findings.push({
         kind,
         declaration: `${declaration.property}: ${declaration.value}`,
@@ -285,37 +428,192 @@ export function inspectCssSlop(source) {
   return findings;
 }
 
+/**
+ * Inline text sizes in script: a React `fontSize: 13` or `fontSize: '0.8rem'`,
+ * and a `font-size: 13px` inside a CSS string. Only literal values count: a
+ * computed size (`fontSize: chatFontSize`, `${size / 2}px`) is not a literal.
+ * A comment line is skipped. Returns the same `{ kind, declaration }` findings
+ * as {@link inspectCssSlop}.
+ */
+const INLINE_PROPERTY = {
+  fontSize: 'font-size',
+  fontFamily: 'font-family',
+  font: 'font',
+};
+// A quoted value (group 2 is its text) or a bare number (group 3).
+// The quote is a named group so the closing quote does not depend on where the
+// fragment sits in a larger pattern.
+const QUOTED_OR_NUMBER =
+  String.raw`(?:(?<quote>['"` +
+  '`' +
+  String.raw`])((?:(?!\k<quote>).)*)\k<quote>|(-?\d*\.?\d+)(?![\w.]))`;
+const REACT_STYLE = new RegExp(
+  String.raw`\b(fontSize|fontFamily|font)\s*:\s*` + QUOTED_OR_NUMBER,
+  'g',
+);
+const STYLE_ASSIGN = new RegExp(
+  String.raw`\.(fontSize|fontFamily|font)\s*=\s*` + QUOTED_OR_NUMBER,
+  'g',
+);
+const SET_PROPERTY =
+  /setProperty\(\s*(['"])(font-size|font-family|font)\1\s*,\s*(['"`])((?:(?!\3).)*)\3/g;
+const CSS_STRING_DECLARATION =
+  /(?<![\w-])(font-size|font-family|font)\s*:\s*([^;"'`}\n]+)/g;
+const INLINE_TYPE_KINDS = new Set([
+  'font-size-literal',
+  'font-size-relative',
+  'font-family-literal',
+]);
+
+/** The type kinds of one inline declaration; a computed value has none. */
+function inlineKinds(property, value) {
+  const text = value
+    .replace(/\s*!important\s*$/i, '')
+    .replace(/"[^"]*"|'[^']*'/g, '""')
+    .trim();
+  if (!text || text.includes('${')) return [];
+  return declarationKinds({ property, value: text }).filter((kind) =>
+    INLINE_TYPE_KINDS.has(kind),
+  );
+}
+
+export function inspectInlineFontSizes(source) {
+  const findings = [];
+  const add = (match, property, value) => {
+    for (const kind of inlineKinds(property, value))
+      findings.push({ kind, declaration: match[0] });
+  };
+  for (const line of source.split('\n')) {
+    if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) continue;
+    for (const pattern of [REACT_STYLE, STYLE_ASSIGN])
+      for (const match of line.matchAll(pattern)) {
+        const property = INLINE_PROPERTY[match[1]];
+        // A bare number is px for a size and means nothing for the others.
+        const bare = match[4];
+        const value =
+          bare === undefined
+            ? match[3]
+            : property === 'font-size'
+              ? `${bare}px`
+              : '';
+        add(match, property, value);
+      }
+    for (const match of line.matchAll(SET_PROPERTY))
+      add(match, match[2], match[4]);
+    for (const match of line.matchAll(CSS_STRING_DECLARATION))
+      add(match, match[1], match[2]);
+  }
+  return findings;
+}
+
+/** Inline sizes that stay: a stylesheet written into a frame that has no Station tokens. */
+export const INLINE_FONT_SIZE_ALLOWED = new Map([
+  [
+    'src-ui/src/lib/custom-appearance/keep-bar.ts',
+    'the keep bar renders in its own isolated frame, which has none of the shell tokens',
+  ],
+  [
+    'src-ui/src/components/chat/transcriptLayoutTracer.ts',
+    'a developer diagnostics overlay drawn above the app at a fixed size, deliberately independent of display settings',
+  ],
+]);
+
 export function cssSlopFiles(root) {
-  const files = execFileSyncBounded(
-    'git',
-    ['ls-files', '-co', '--exclude-standard', '-z', '--', ...ROOTS],
-    { cwd: root, encoding: 'utf8', windowsHide: true },
-  )
-    .split('\0')
-    .filter((file) => file.endsWith('.css') && !EXCLUDED_FILE.test(file));
+  const listed = (roots, test) =>
+    execFileSyncBounded(
+      'git',
+      ['ls-files', '-co', '--exclude-standard', '-z', '--', ...roots],
+      { cwd: root, encoding: 'utf8', windowsHide: true },
+    )
+      .split('\0')
+      .filter((file) => test(file) && !EXCLUDED_FILE.test(file));
+  const css = (file) => file.endsWith('.css');
+  const script = (file) =>
+    /\.(?:ts|tsx)$/.test(file) && !file.endsWith('.d.ts');
+  const files = listed(ROOTS, css);
   if (!files.length) throw new Error('UI CSS scan found no stylesheets');
-  return [...new Set(files)].sort();
+  return {
+    css: [...new Set([...files, ...listed(TYPE_ONLY_ROOTS, css)])].sort(),
+    script: [
+      ...new Set(
+        listed([...ROOTS, ...TYPE_ONLY_ROOTS.map((r) => `${r}/src`)], script),
+      ),
+    ].sort(),
+  };
 }
 
 /** Per-file kind counts, plus the declarations behind each count. */
 export function cssSlopInventory(root = process.cwd()) {
   const counts = {};
   const declarations = {};
-  for (const file of cssSlopFiles(root)) {
-    const source = readFileSync(resolve(root, file), 'utf8');
-    for (const { kind, declaration } of inspectCssSlop(source)) {
+  const record = (file, findings) => {
+    const typeOnly = TYPE_ONLY_ROOTS.some((prefix) =>
+      file.startsWith(`${prefix}/`),
+    );
+    for (const { kind, declaration } of findings) {
+      if (typeOnly && !TYPE_KINDS.has(kind)) continue;
       counts[file] ??= {};
       declarations[file] ??= {};
       counts[file][kind] = (counts[file][kind] ?? 0) + 1;
       declarations[file][kind] ??= [];
       declarations[file][kind].push(declaration);
     }
-  }
+  };
+  const { css, script } = cssSlopFiles(root);
+  for (const file of css)
+    record(
+      file,
+      inspectCssSlop(readFileSync(resolve(root, file), 'utf8'), file),
+    );
+  for (const file of script)
+    if (!INLINE_FONT_SIZE_ALLOWED.has(file))
+      record(
+        file,
+        inspectInlineFontSizes(readFileSync(resolve(root, file), 'utf8')),
+      );
   return { counts, declarations };
+}
+
+/**
+ * Kinds with no baseline: any finding fails, and `--update` cannot record one.
+ * The only exceptions are `FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED`,
+ * each an exact entry with its reason, reviewed in the diff that adds it.
+ */
+export const STRICT_KINDS = ['font-size-literal', 'font-family-literal'];
+
+/** The strict findings in an inventory: `{ file, key, added }` per file and kind. */
+export function strictFindings(counts) {
+  return Object.entries(counts).flatMap(([file, byKind]) =>
+    STRICT_KINDS.filter((kind) => byKind[kind]).map((kind) => ({
+      file,
+      key: kind,
+      added: byKind[kind],
+    })),
+  );
 }
 
 function main() {
   const { counts, declarations } = cssSlopInventory();
+  const strict = strictFindings(counts);
+  if (strict.length) {
+    for (const finding of strict) {
+      console.error(
+        `${finding.file}: ${finding.key} (${finding.added}); ${REMEDIES[finding.key]} One of:`,
+      );
+      for (const declaration of declarations[finding.file][finding.key])
+        console.error(`  ${declaration}`);
+    }
+    console.log(
+      `UI CSS slop: ${strict.length} file(s) with literal type values, which have no baseline.`,
+    );
+    process.exitCode = 1;
+    // Never recorded: the baseline holds none of these kinds.
+    if (process.argv.includes('--update')) return;
+    for (const { file, key } of strict) {
+      delete counts[file][key];
+      if (!Object.keys(counts[file]).length) delete counts[file];
+    }
+  }
   if (process.argv.includes('--update')) {
     const total = Object.values(counts)
       .flatMap((byKind) => Object.values(byKind))

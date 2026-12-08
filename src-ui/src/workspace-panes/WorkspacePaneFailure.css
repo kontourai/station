@@ -51,7 +51,7 @@
 
 .workspace-pane-failure__icon {
   color: var(--color-error, var(--k-negative));
-  font-size: 1.5rem;
+  font-size: var(--st-title);
   line-height: 1;
 }
 

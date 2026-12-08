@@ -27,6 +27,11 @@ import {
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import {
+  type AutopilotGrant,
+  type AutopilotPosture,
+  autopilotPostureForGrant,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ChildWorkItem,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
@@ -259,6 +264,11 @@ import {
 } from '../../providers/provider-session-identity.js';
 import { AsyncEventQueueConsumerConflictError } from '../../providers/sessions/async-event-queue.js';
 import { assertProviderChatAttachments } from '../../providers/sessions/chat-attachments.js';
+import {
+  runSteppedTurn,
+  type SteppedAutomationGround,
+  type SteppedModelProviderResolver,
+} from '../../providers/stepped-automation.js';
 import { withTenantExecutionContext } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import {
   createAuthorizedTurnCorrelation,
@@ -1704,7 +1714,17 @@ export type OrchestrationTurnAdmission = (input: {
    * resume), which an observer must treat as not a person's turn.
    */
   dispatchOrigin?: TurnDispatchOrigin;
-}) => { allowed: true } | { allowed: false; reason: string };
+}) =>
+  | {
+      allowed: true;
+      /**
+       * #5869: the turn belongs to a stepped automation run. The service
+       * then calls the adapter under the ground that adapter declares
+       * (`runSteppedTurn`), and refuses an adapter that declares none.
+       */
+      steppedAutomation?: true;
+    }
+  | { allowed: false; reason: string };
 
 /**
  * archive#685 choke point: compose ambient, model-facing context into the turn's
@@ -2969,6 +2989,11 @@ export class OrchestrationService {
     string,
     NonNullable<SessionCommandInternalOptions['delegationLaunch']>
   >();
+  private autopilotGrantResolver?: (target: {
+    ownerPrincipalId?: string;
+    conversationId?: string;
+    ancestorConversationIds?: readonly string[];
+  }) => readonly AutopilotGrant[];
   private readonly sessionCommandImplementation: SessionCommandImplementation;
   readonly sessionQueries: SessionQueryModule;
   /** Authoritative inventory-to-session open state; routes do not restitch it. */
@@ -3350,6 +3375,8 @@ export class OrchestrationService {
   /** Threads whose missing configuration has already been logged for monitoring. */
   private readonly monitoringUnconfiguredThreads = new Set<string>();
   private readonly turnAdmissions = new Set<OrchestrationTurnAdmission>();
+  /** #5869: see `configureSteppedModelProviders`. */
+  private steppedModelConnectionId?: (threadId: string) => string | undefined;
   private started = false;
   /**
    * #2540: threads whose engine this service is parking. Their engine's
@@ -3517,6 +3544,7 @@ export class OrchestrationService {
       options.resolveStationDefaultWorkspaceIsolation;
     this.approvalPosture = new ApprovalPosture({
       store: options.eventStore,
+      autopilotActive: (threadId) => this.isAutopilotActiveFor(threadId),
       resolveStationDefault: options.resolveStationDefaultApprovalMode,
       // #2436: the Agent's own default, from the same execution-config read
       // the credential-profile pin uses (`loadAgentExecutionConfig`).
@@ -7361,6 +7389,7 @@ export class OrchestrationService {
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ): Promise<{
     sessionId: string;
@@ -9361,12 +9390,16 @@ export class OrchestrationService {
   }
 
   /** Pure fold; this intentionally does not initialize or rehydrate anything. */
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
     return this.conversationLineage.readConversationForkProvenance(
       conversationId,
+      options,
     );
   }
 
@@ -9696,6 +9729,35 @@ export class OrchestrationService {
             delegationLaunch?.grant.access === 'full-access' &&
             delegationLaunch.current() &&
             !managedCeilingRefuses('never');
+          const attestedStartDelegation =
+            internal?.delegationProvenance &&
+            (internal.delegationProvenance.provenance === 'caller-derived' ||
+              internal.delegationProvenance.provenance ===
+                'runtime-attested') &&
+            isDeepStrictEqual(
+              postureInput.metadata?.delegation,
+              internal.delegationProvenance.context,
+            )
+              ? internal.delegationProvenance.context
+              : undefined;
+          const startDispatchOrigin: TurnDispatchOrigin = isPersonChatStart(
+            postureInput,
+            context,
+            internal,
+          )
+            ? 'interactive'
+            : attestedStartDelegation
+              ? 'delegation'
+              : 'unknown';
+          const autopilotActive =
+            !managedCeilingRefuses('never') &&
+            this.isAutopilotActiveFor(postureInput.threadId, {
+              ...(context.userId ? { ownerPrincipalId: context.userId } : {}),
+              ...(attestedStartDelegation
+                ? { attestedDelegation: attestedStartDelegation }
+                : {}),
+              dispatchOrigin: startDispatchOrigin,
+            });
           const confinement = inheritedHost
             ? 'host'
             : this.approvalPosture.startConfinement(
@@ -9727,6 +9789,7 @@ export class OrchestrationService {
             threadId: postureInput.threadId,
             provider: adapter.provider,
             phase: 'start',
+            autopilotActive,
             ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
@@ -10178,6 +10241,8 @@ export class OrchestrationService {
             adapter,
             startInput,
             startInput.resumeCursor === undefined ? 'start' : 'resume',
+            undefined,
+            this.modelLaunchFor(adapter, startInput.threadId),
           );
           // An engine that takes only a person's own words starts only from a
           // person's own chat: never a delegation, task dispatch, schedule,
@@ -10187,7 +10252,11 @@ export class OrchestrationService {
             internal?.personChatStart !== true
           )
             throw new PersonAuthoredTurnRequiredError();
-          await this.assertAdapterReady(adapter, connectionId);
+          await this.assertAdapterReady(
+            adapter,
+            connectionId,
+            startInput.threadId,
+          );
           startInput = await this.modelLaunch.validateConnectedCliModelSelector(
             adapter,
             startInput,
@@ -10739,10 +10808,11 @@ export class OrchestrationService {
     return () => this.turnAdmissions.delete(admission);
   }
 
+  /** Returns whether an admission marked the turn a stepped automation's. */
   private assertTurnAdmitted(
     threadId: string,
     dispatchOrigin?: TurnDispatchOrigin,
-  ): void {
+  ): boolean {
     const delegationLaunch = this.activeDelegationGrants.get(threadId);
     if (delegationLaunch && !delegationLaunch.current()) {
       throw new SendTurnRefusedError(
@@ -10753,13 +10823,115 @@ export class OrchestrationService {
     assertInheritedDelegationToolPolicy(
       this.firstStartedMetadataOfThread(threadId)?.delegation,
     );
+    let stepped = false;
     for (const admission of this.turnAdmissions) {
       const result = admission({
         threadId,
         ...(dispatchOrigin ? { dispatchOrigin } : {}),
       });
       if (!result.allowed) throw new Error(result.reason);
+      if (result.steppedAutomation) stepped = true;
     }
+    return stepped;
+  }
+
+  /**
+   * The one call to an adapter for a turn. A stepped automation's turn runs
+   * under the ground its adapter declares, so that ground's own guard holds
+   * for this exact call; an adapter that declares none never receives it.
+   */
+  private sendTurnToAdapter(
+    adapter: ProviderAdapterShape,
+    turnInput: ProviderSendTurnInput,
+    steppedAutomation: boolean,
+  ): Promise<ProviderTurnStartResult> {
+    if (!steppedAutomation) return adapter.sendTurn(turnInput);
+    const ground = adapter.metadata.steppedAutomation?.ground;
+    if (!ground)
+      throw new SendTurnRefusedError(
+        'This engine may not run an automation in steps. Nothing was sent.',
+        'conflict',
+      );
+    return runSteppedTurn(ground, () => adapter.sendTurn(turnInput));
+  }
+
+  /**
+   * #5869: the engines that may run an automation rule in steps, read from
+   * each adapter's own declaration (`metadata.steppedAutomation`). Admission
+   * and the text a person is shown both come from here; no engine is named
+   * anywhere else.
+   */
+  steppedAutomationEngines(): {
+    provider: EngineId;
+    displayName: string;
+    ground: SteppedAutomationGround;
+    modelProviderTypes?: readonly string[];
+  }[] {
+    return this.options.adapterRegistry.list().flatMap((adapter) =>
+      adapter.metadata.steppedAutomation
+        ? [
+            {
+              provider: adapter.provider,
+              displayName: adapter.metadata.displayName,
+              ground: adapter.metadata.steppedAutomation.ground,
+              ...(adapter.metadata.steppedAutomation.modelProviderTypes
+                ? {
+                    modelProviderTypes:
+                      adapter.metadata.steppedAutomation.modelProviderTypes,
+                  }
+                : {}),
+            },
+          ]
+        : [],
+    );
+  }
+
+  /**
+   * #5869: hands every adapter that answers from a saved model provider the
+   * one resolver that says which provider a Session's stepped run is bound
+   * to. Called once, when the automation runtime is composed.
+   */
+  configureSteppedModelProviders(
+    resolver: SteppedModelProviderResolver,
+    /** The saved provider's id for a Session, read without waiting. */
+    modelConnectionId: (threadId: string) => string | undefined,
+  ): void {
+    this.steppedModelConnectionId = modelConnectionId;
+    for (const adapter of this.options.adapterRegistry.list())
+      if (adapter.metadata.steppedAutomation?.modelProviderTypes)
+        adapter.configureSteppedModelProvider?.(resolver);
+  }
+
+  /** The engine adapter `threadId` runs on, from the stored Session. */
+  sessionEngineProvider(threadId: string): string | undefined {
+    return (
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider
+    );
+  }
+
+  /** The name a person knows `provider`'s engine by, if it is known here. */
+  engineDisplayName(provider: string): string | undefined {
+    return this.options.adapterRegistry
+      .list()
+      .find((adapter) => adapter.provider === provider)?.metadata.displayName;
+  }
+
+  /**
+   * The ground the engine `threadId` runs on declares for stepped rules,
+   * from the stored Session. Undefined when the Session or its engine is
+   * not known here, or its adapter declares none.
+   */
+  sessionSteppedAutomationGround(
+    threadId: string,
+  ): SteppedAutomationGround | undefined {
+    const provider =
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider;
+    return provider
+      ? this.options.adapterRegistry.get(provider)?.metadata.steppedAutomation
+          ?.ground
+      : undefined;
   }
 
   /**
@@ -11414,6 +11586,7 @@ export class OrchestrationService {
             turnInput.modelId,
             'turn',
             retainedModelId,
+            this.modelLaunchFor(adapter, turnInput.threadId),
           );
           turnInput = {
             ...turnInput,
@@ -11476,10 +11649,19 @@ export class OrchestrationService {
               agentSlug: typeof agentSlug === 'string' ? agentSlug : undefined,
               prior: this.approvalPosture.appliedOf(turnInput.threadId),
             };
+            const turnDispatchOrigin = classifyTurnDispatchOrigin(
+              internal?.dispatchOrigin,
+              context?.clientOrigin,
+            );
+            const autopilotActive = this.isAutopilotActiveFor(
+              turnInput.threadId,
+              { dispatchOrigin: turnDispatchOrigin },
+            );
             const modelOptions = await this.approvalPosture.resolve({
               threadId: turnInput.threadId,
               provider: adapter.provider,
               phase: 'turn',
+              autopilotActive,
               acpControl: this.acpApprovalControlOfThread(
                 turnInput.threadId,
                 adapter.provider,
@@ -12026,10 +12208,11 @@ export class OrchestrationService {
                               turnInput.threadId,
                               turnInput.clientTurnId ?? '',
                             );
-                            this.assertTurnAdmitted(
-                              turnInput.threadId,
-                              dispatchOrigin,
-                            );
+                            const steppedAutomationTurn =
+                              this.assertTurnAdmitted(
+                                turnInput.threadId,
+                                dispatchOrigin,
+                              );
                             this.assertForkContextAtProviderTurn(
                               turnInput,
                               context,
@@ -12098,9 +12281,18 @@ export class OrchestrationService {
                                 nativeForeground
                                   ? runWithNativeForegroundRelay(
                                       nativeForeground,
-                                      () => adapter.sendTurn(turnInput),
+                                      () =>
+                                        this.sendTurnToAdapter(
+                                          adapter,
+                                          turnInput,
+                                          steppedAutomationTurn,
+                                        ),
                                     )
-                                  : adapter.sendTurn(turnInput),
+                                  : this.sendTurnToAdapter(
+                                      adapter,
+                                      turnInput,
+                                      steppedAutomationTurn,
+                                    ),
                               );
                             return adapter.provider === 'station-agent' &&
                               turnCorrelation &&
@@ -16664,10 +16856,19 @@ export class OrchestrationService {
   private async readPrerequisites(
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    threadId?: string,
   ): Promise<Prerequisite[]> {
     if (!adapter.getPrerequisites) return [];
     try {
-      return await adapter.getPrerequisites({ connectionId });
+      return await adapter.getPrerequisites({
+        connectionId,
+        // #5869: only an adapter that can answer from a saved model
+        // provider is told which Session is starting; every other adapter
+        // is asked exactly as before.
+        ...(threadId && adapter.metadata.steppedAutomation?.modelProviderTypes
+          ? { threadId }
+          : {}),
+      });
     } catch (error) {
       this.options.logger.warn('Failed to read adapter prerequisites', {
         provider: adapter.provider,
@@ -16680,11 +16881,17 @@ export class OrchestrationService {
   private async assertAdapterReady(
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    /** #5869: the Session being started, for an adapter that reads it. */
+    threadId?: string,
   ): Promise<void> {
     // #4520: every engine start (new, recovered or child work) passes here;
     // an engine the managed policy does not allow starts nothing.
     assertEngineAllowedByManagedPolicy(adapter.provider);
-    const prerequisites = await this.readPrerequisites(adapter, connectionId);
+    const prerequisites = await this.readPrerequisites(
+      adapter,
+      connectionId,
+      threadId,
+    );
     const readiness = resolveRuntimeAdapterReadiness({
       adapter,
       engineId: engineIdForAdapter(adapter),
@@ -18088,6 +18295,278 @@ export class OrchestrationService {
    * `workspace`: the grant it recorded has been taken back. The operator's
    * stamps, and stamps with no recorded grantor, apply as written.
    */
+  setAutopilotGrantResolver(
+    resolver:
+      | ((target: {
+          ownerPrincipalId?: string;
+          conversationId?: string;
+          ancestorConversationIds?: readonly string[];
+        }) => readonly AutopilotGrant[])
+      | undefined,
+  ): void {
+    this.autopilotGrantResolver = resolver;
+  }
+
+  private readAttestedDelegationOfThread(
+    threadId: string,
+  ): Record<string, unknown> | undefined {
+    const store = this.options.eventStore;
+    if (!store) return undefined;
+    for (const event of [
+      store.firstEventByMethod(threadId, 'session.started'),
+      store.latestEventByMethod(threadId, 'session.started'),
+    ]) {
+      const metadata = (
+        event?.payload as { metadata?: Record<string, unknown> } | undefined
+      )?.metadata;
+      const provenance = metadata?.[DELEGATION_PROVENANCE_METADATA_KEY];
+      if (
+        (provenance === 'caller-derived' ||
+          provenance === 'runtime-attested') &&
+        metadata?.delegation &&
+        typeof metadata.delegation === 'object'
+      ) {
+        return metadata.delegation as Record<string, unknown>;
+      }
+    }
+    return undefined;
+  }
+
+  private autopilotLineageOf(
+    threadId: string,
+    attestedDelegation?: {
+      readonly rootConversationId?: string;
+      readonly parentConversationId?: string;
+      readonly parentSessionId?: string;
+    },
+  ): {
+    conversationId: string;
+    ancestorConversationIds: string[];
+    attestedAncestorSessionIds: string[];
+  } {
+    const conversationId =
+      this.options.eventStore?.conversationForSession(threadId)
+        ?.conversationId ?? threadId;
+    const ancestorConversationIds = new Set<string>();
+    const attestedAncestorSessionIds = new Set<string>();
+    const visited = new Set<string>([threadId]);
+    const queue: Array<{
+      id?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+    }> = [{ id: threadId, attestedDelegation }];
+    let steps = 0;
+    while (queue.length > 0 && steps < 16) {
+      steps += 1;
+      const current = queue.shift()!;
+      const attestedRecords: Array<{
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      }> = [];
+      if (current.attestedDelegation) {
+        attestedRecords.push(current.attestedDelegation);
+      }
+      if (current.id) {
+        const stored = this.readAttestedDelegationOfThread(current.id);
+        if (stored) attestedRecords.push(stored);
+        const lineage = this.options.eventStore?.conversationForSession(
+          current.id,
+        );
+        if (
+          lineage?.conversationId &&
+          lineage.conversationId !== conversationId
+        ) {
+          ancestorConversationIds.add(lineage.conversationId);
+        }
+        if (
+          lineage?.predecessorSessionId &&
+          !visited.has(lineage.predecessorSessionId)
+        ) {
+          visited.add(lineage.predecessorSessionId);
+          queue.push({ id: lineage.predecessorSessionId });
+        }
+      }
+      for (const d of attestedRecords) {
+        if (typeof d.rootConversationId === 'string' && d.rootConversationId) {
+          ancestorConversationIds.add(d.rootConversationId);
+        }
+        if (
+          typeof d.parentConversationId === 'string' &&
+          d.parentConversationId
+        ) {
+          ancestorConversationIds.add(d.parentConversationId);
+        }
+        if (typeof d.parentSessionId === 'string' && d.parentSessionId) {
+          attestedAncestorSessionIds.add(d.parentSessionId);
+          const parentConv = this.options.eventStore?.conversationForSession(
+            d.parentSessionId,
+          )?.conversationId;
+          if (parentConv) ancestorConversationIds.add(parentConv);
+          if (!visited.has(d.parentSessionId)) {
+            visited.add(d.parentSessionId);
+            queue.push({ id: d.parentSessionId });
+          }
+        }
+      }
+    }
+    attestedAncestorSessionIds.delete(threadId);
+    return {
+      conversationId,
+      ancestorConversationIds: [...ancestorConversationIds],
+      attestedAncestorSessionIds: [...attestedAncestorSessionIds],
+    };
+  }
+
+  private hasNonInteractiveAttestedAncestor(
+    attestedAncestorSessionIds: readonly string[],
+  ): boolean {
+    const store = this.options.eventStore;
+    if (!store) return false;
+    for (const ancestorId of attestedAncestorSessionIds) {
+      const facts = readSessionDispatchFacts(store, ancestorId);
+      const origin = facts.priorOrigin();
+      if (
+        facts.taskBound ||
+        origin === 'automation' ||
+        origin === 'task-dispatch'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isAutopilotDispatchEligible(
+    threadId: string,
+    attestedAncestorSessionIds: readonly string[],
+    options?: {
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): boolean {
+    const store = this.options.eventStore;
+    const facts = store ? readSessionDispatchFacts(store, threadId) : undefined;
+    const isAttestedDelegation = Boolean(
+      options?.attestedDelegation ||
+        facts?.delegatedChild ||
+        attestedAncestorSessionIds.length > 0,
+    );
+    const blockedByAncestor = this.hasNonInteractiveAttestedAncestor(
+      attestedAncestorSessionIds,
+    );
+
+    if (options?.dispatchOrigin !== undefined) {
+      if (options.dispatchOrigin === 'interactive') {
+        return !blockedByAncestor;
+      }
+      if (options.dispatchOrigin === 'delegation') {
+        return isAttestedDelegation && !blockedByAncestor;
+      }
+      return false;
+    }
+
+    if (!facts) return false;
+    const prior = facts.priorOrigin();
+    if (prior === 'automation' || prior === 'task-dispatch') {
+      return false;
+    }
+    if (prior === 'interactive') {
+      return !blockedByAncestor;
+    }
+    if (prior === 'delegation' || isAttestedDelegation) {
+      return isAttestedDelegation && !blockedByAncestor;
+    }
+    // `unknown` is rejected for execution/tool checks (fail closed); only the
+    // read-only banner posture query may display an armed grant before the
+    // first turn is sent on a non-Task-bound session.
+    return options?.allowPreFirstTurnDisplay === true && !facts.taskBound;
+  }
+
+  autopilotGrantsFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): readonly AutopilotGrant[] {
+    if (!this.autopilotGrantResolver || !threadId) return [];
+    if (managedCeilingRefuses('never')) return [];
+    const ownerPrincipalId =
+      options?.ownerPrincipalId ?? this.sessionRecordedOwnerId(threadId);
+    if (!ownerPrincipalId) return [];
+    const {
+      conversationId,
+      ancestorConversationIds,
+      attestedAncestorSessionIds,
+    } = this.autopilotLineageOf(threadId, options?.attestedDelegation);
+    if (
+      !this.isAutopilotDispatchEligible(
+        threadId,
+        attestedAncestorSessionIds,
+        options,
+      )
+    ) {
+      return [];
+    }
+    return this.autopilotGrantResolver({
+      ownerPrincipalId,
+      conversationId,
+      ancestorConversationIds,
+    });
+  }
+
+  autopilotGrantFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): AutopilotGrant | undefined {
+    return this.autopilotGrantsFor(threadId, options)[0];
+  }
+
+  isAutopilotActiveFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+    },
+  ): boolean {
+    return this.autopilotGrantsFor(threadId, options).length > 0;
+  }
+
+  autopilotPosture(threadId: string): AutopilotPosture {
+    return autopilotPostureForGrant(
+      this.autopilotGrantFor(threadId, { allowPreFirstTurnDisplay: true }),
+    );
+  }
+
   delegationGrantPosture(threadId: string) {
     const launch = this.activeDelegationGrants.get(threadId);
     if (!launch || !this.delegationParentActive(threadId)) return null;
@@ -18230,7 +18709,31 @@ export class OrchestrationService {
       input,
       lifecycle,
       retainedModelId,
+      this.modelLaunchFor(adapter, input.threadId),
     );
+  }
+
+  /**
+   * #5869: what `adapter` declares for model launch, for this Session. An
+   * adapter that answers from a saved model provider resolves a Session's
+   * model against that provider, so the launch plan names it as the model
+   * connection. Every other adapter, and every Session bound to no saved
+   * provider, gets exactly what the adapter declares.
+   */
+  private modelLaunchFor(
+    adapter: ProviderAdapterShape,
+    threadId: string,
+  ): ProviderAdapterShape['metadata']['modelLaunch'] {
+    const declared = adapter.metadata.modelLaunch;
+    if (!declared || !adapter.metadata.steppedAutomation?.modelProviderTypes)
+      return declared;
+    let modelConnectionId: string | undefined;
+    try {
+      modelConnectionId = this.steppedModelConnectionId?.(threadId);
+    } catch {
+      modelConnectionId = undefined;
+    }
+    return modelConnectionId ? { ...declared, modelConnectionId } : declared;
   }
 
   private warnBestEffort(
@@ -19575,8 +20078,8 @@ export class OrchestrationService {
         );
       },
       eventStore: this.options.eventStore,
-      assertAdapterReady: (adapter, connectionId) =>
-        this.assertAdapterReady(adapter, connectionId),
+      assertAdapterReady: (adapter, connectionId, threadId) =>
+        this.assertAdapterReady(adapter, connectionId, threadId),
       trackStartedSession: (session, adapter) =>
         this.trackSession(session, adapter),
       logger: this.options.logger,
@@ -20278,7 +20781,11 @@ export class OrchestrationService {
         setWorkloadTurnActive(threadId, true);
         try {
           const result = await runEngineOutsideStationServerScope(() =>
-            adapter.sendTurn(stored.capture.adapterInput),
+            this.sendTurnToAdapter(
+              adapter,
+              stored.capture.adapterInput,
+              this.assertTurnAdmitted(threadId),
+            ),
           );
           if (
             owned.claim.accepted(result.turnId, new Date().toISOString())

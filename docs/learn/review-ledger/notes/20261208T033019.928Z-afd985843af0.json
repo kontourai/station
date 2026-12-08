@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the paragraph on docs:feature-previews:check: unchanged. It still runs in ci:fast and docs:truth:gate, and the new engines lane does not alter it.","inputs":["docs/guides/feature-previews.md","scripts/docs-truth-gate-aggregate.mjs"]}
+  ]
+}

@@ -5,6 +5,7 @@ import {
 import { useMemo } from 'react';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
 import { type AutoSelectItem, AutoSelectModal } from './AutoSelectModal';
+import './SessionPickerModal.css';
 
 interface SessionPickerModalProps {
   isOpen: boolean;
@@ -97,16 +98,8 @@ export function SessionPickerModal({
         if (!messageCount) return null;
 
         return (
-          <div
-            style={{
-              fontSize: '12px',
-              color: 'var(--text-muted)',
-              display: 'flex',
-              gap: '12px',
-              marginTop: '4px',
-            }}
-          >
-            <span>{messageCount} messages</span>
+          <div className="session-picker__message-count">
+            {messageCount} {messageCount === 1 ? 'message' : 'messages'}
           </div>
         );
       }}

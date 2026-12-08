@@ -136,11 +136,13 @@ export function ConversationBoundaryDialogs({
           // A new dialog per fork source: no choice crosses turns.
           key={`${forkSource.id}\0${forkSource.turnId}`}
           title={
-            forkSource.followUp?.mode === 'regenerate'
-              ? 'Regenerate'
-              : forkSource.followUp
-                ? 'Edit and resend'
-                : 'Fork from here'
+            forkSource.relation === 'side-chat'
+              ? 'Open a side chat'
+              : forkSource.followUp?.mode === 'regenerate'
+                ? 'Regenerate'
+                : forkSource.followUp
+                  ? 'Edit and resend'
+                  : 'Fork from here'
           }
           sourceAgentId={forkSource.agentSlug}
           sourceModel={forkSource.model}

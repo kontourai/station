@@ -1,0 +1,13 @@
+{
+  "revision": "702d7a6370c7145af0b53b99bb174e81574e583e",
+
+  "notes": [
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Checked local exec settlement and cleanup against the native model channel lab callers and their POSIX owned process path.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked Windows wrapper exit and Job settlement against the owned-command runner. Exit plus IPC disconnect reports a missing command result. Success requires the command result and the Job and output barriers. Fault injection reproduced Node exit 13, and the restored runner passed.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Checked POSIX process-group creation, reaping, and signal dispatch against the owned-process implementation that the station weight capture uses.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked process-tree ownership and bounded output. The regression runs the owned coordinator with real Node IPC and bounded child output. It reproduces exit 13 with the fallback removed.","inputs":["scripts/lib/owned-process.mjs"]}
+  ]
+}
