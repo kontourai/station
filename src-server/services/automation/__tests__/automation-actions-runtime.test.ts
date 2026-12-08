@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionIntent,
@@ -110,19 +110,6 @@ import {
   QUALIFICATION_RULE,
   workflowRun,
 } from './fixtures/workflow-run-fixture.js';
-
-const require = createRequire(import.meta.url);
-const { DatabaseSync } = require('node:sqlite') as {
-  DatabaseSync: new (
-    path: string,
-  ) => {
-    prepare(sql: string): {
-      get(...values: unknown[]): unknown;
-      run(...values: unknown[]): unknown;
-    };
-    close(): void;
-  };
-};
 
 const makeTempDir = trackTempDirs();
 const cleanup: (() => Promise<void>)[] = [];

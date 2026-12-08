@@ -370,6 +370,10 @@ export const PROVIDER_FAILURE_KINDS = {
   // #4520: an engine the managed policy does not allow, or a launch that
   // cannot honor a locked pin.
   [MANAGED_POLICY_ENGINE_REFUSED_CODE]: 'permission_denied',
+  // #5869: a turn of an automation that runs in steps, refused before it
+  // reaches an engine that may not run one. Asking again does not change the
+  // engine, so it is not retryable.
+  step_engine_unsupported: 'input_unsupported',
 } as const satisfies Readonly<
   Record<string, ProviderFailureKind> &
     Record<DelegationFileRefusalCode, ProviderFailureKind>
