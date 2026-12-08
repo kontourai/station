@@ -1610,7 +1610,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : linkedReaderDirection.current;
     linkedReaderDirection.current = undefined;
     if (
-      inChatsRoute ||
       !isMobile ||
       !isPaneOpen ||
       (isFullscreenPlacement && !fullscreenOnScreen) ||
@@ -1647,7 +1646,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       animation?.cancel();
     };
   }, [
-    inChatsRoute,
     isMobile,
     isPaneOpen,
     isFullscreenPlacement,
@@ -1667,9 +1665,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const readerHistoryHost = useDialogHistoryHost();
   const readerHistoryVisible = useRef(false);
   readerHistoryVisible.current =
-    isMobile && isPaneOpen && (!isFullscreenPlacement || fullscreenOnScreen);
+    !inChatsRoute &&
+    isMobile &&
+    isPaneOpen &&
+    (!isFullscreenPlacement || fullscreenOnScreen);
   useLayoutEffect(() => {
     if (
+      inChatsRoute ||
       !isMobile ||
       !isPaneOpen ||
       (isFullscreenPlacement && !fullscreenOnScreen) ||
@@ -1697,6 +1699,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       { adoptLiveEntry: true },
     );
   }, [
+    inChatsRoute,
     isMobile,
     isPaneOpen,
     isFullscreenPlacement,
@@ -6276,7 +6279,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   canFocusDraft,
                                   returnFocusOverride: inboxDraftReturnFocus,
                                   historyActive:
-                                    workspaceShown && !mobileInboxShown,
+                                    workspaceShown &&
+                                    !mobileInboxShown &&
+                                    (!inChatsRoute || Boolean(chatsRouteId)),
                                   onReturnFromSetup: revealDockForDraft,
                                 }}
                                 pending={
