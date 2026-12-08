@@ -220,7 +220,9 @@ local component that passes its props to the shared `Button`, by spread or by
 name (`function Button(props) { return <SharedButton {...props} /> }`,
 `<SharedButton variant={props.variant} />`). A write counts for a variable only
 when it resolves to that variable's own binding: an assignment to a `let` of the
-same name in a nested block or function is that block's variable. A named import is read by the symbol it
+same name in a nested block or function is that block's variable. A forwarded
+prop counts only where its name still means the parameter, and a quoted key
+(`{ "variant": choice }`) is read by its value. A named import is read by the symbol it
 imports and the module it comes from, never by the local name: `import { Field
 as Button }` is a Field. An alias resolves in the scope it is written in. The nearest enclosing block,
 function or file that declares the name wins, so an alias in one function never
