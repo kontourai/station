@@ -13,6 +13,8 @@
  */
 
 export const COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES = 16 * 1024;
+export const COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE =
+  'invalid_client_observation';
 
 /** A client-reported UI view. Identifiers here confer no authority. */
 export interface CoordinatorClientObservation {

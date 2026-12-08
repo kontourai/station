@@ -33,6 +33,7 @@ import type {
   ConversationContextBoundaryRequest,
 } from '@kontourai/station-contracts/conversation-context-boundary';
 import {
+  COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE,
   COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES,
   type CoordinatorClientObservation,
   type CoordinatorForegroundTurnContext,
@@ -1215,7 +1216,7 @@ const clientObservationSchema = z
   .refine(coordinatorObservationFits);
 
 class InvalidClientObservation extends Error {
-  readonly code = 'invalid_client_observation';
+  readonly code = COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE;
   constructor() {
     super(
       'clientObservation must be a valid Coordinator UI snapshot of at most 16 KiB.',
