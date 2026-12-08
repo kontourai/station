@@ -11,6 +11,7 @@ export function InlineLink({
   className,
   label,
   onNavigate,
+  external = false,
   children,
 }: {
   to: string;
@@ -19,6 +20,7 @@ export function InlineLink({
   label?: string;
   /** Runs just before the page changes in place, such as closing a menu. */
   onNavigate?: () => void;
+  external?: boolean;
   children: ReactNode;
 }) {
   const { navigate } = useNavigation();
@@ -34,7 +36,9 @@ export function InlineLink({
       href={to}
       className={className ? `inline-link ${className}` : 'inline-link'}
       aria-label={label}
-      onClick={onClick}
+      {...(external
+        ? { target: '_blank', rel: 'noopener noreferrer' }
+        : { onClick })}
     >
       {children}
     </a>

@@ -73,6 +73,7 @@ import { createProjectRoomRoutes } from '../../routes/projects/project-room-rout
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
 import { createAccountSharingRoutes } from '../../routes/system/account-sharing-routes.js';
 import { createApplicationSessionRoutes } from '../../routes/system/application-session-routes.js';
+import { createAutopilotGrantRoutes } from '../../routes/system/autopilot-grants.js';
 import { createDelegationGrantRoutes } from '../../routes/system/delegation-grants.js';
 import { createDeploymentAuthenticationRoutes } from '../../routes/system/deployment-authentication-routes.js';
 import { resolveStationName } from '../../routes/system/device-presentation.js';
@@ -92,6 +93,7 @@ import { createTelemetryIncidentLinkRoutes } from '../../routes/system/telemetry
 import { createToolLibraryRoutes } from '../../routes/tool-library.js';
 import { createTranscriptionRoutes } from '../../routes/transcription.js';
 import { createWalkthroughRoutes } from '../../routes/walkthroughs.js';
+import { AutopilotGrantStore } from '../../security/autopilot-grants.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
   isOperatorAtHostNotAgent,
@@ -5194,6 +5196,34 @@ export function configureRuntimeRoutes(
         isRequestPrincipalCurrent,
         (id) => context.orchestrationService.delegationGrantChildren(id),
         (id) => context.orchestrationService.delegationGrantPosture(id),
+      ),
+    );
+    const autopilotPreview = context.featurePreviews.bind({
+      id: 'autopilot-mode',
+      label: 'Autopilot mode',
+      description:
+        'Allow bounded prompt-free execution for a chat tree or all your chats across engines.',
+    });
+    const autopilotGrants = new AutopilotGrantStore(
+      context.configLoader.getProjectHomeDir(),
+      context.logger,
+    );
+    context.orchestrationService.setAutopilotGrantResolver((target) =>
+      autopilotPreview
+        ? autopilotPreview.select({
+            enabled: () => autopilotGrants.activeGrantsFor(target),
+            disabled: () => [],
+          })
+        : [],
+    );
+    context.app.route(
+      '/config/autopilot-grants',
+      createAutopilotGrantRoutes(
+        autopilotGrants,
+        autopilotPreview,
+        isRequestPrincipalCurrent,
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+        (id) => context.orchestrationService.autopilotPosture(id),
       ),
     );
   }

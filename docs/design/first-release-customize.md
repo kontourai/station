@@ -20,8 +20,9 @@ Engines, Providers and Knowledge become items in the Customize page, and the old
 ## Agreed structure
 
 - Connections no longer exists as a destination. Its parts are items in the Customize page: Engines and Providers under "What they run on", Tools and Knowledge under "What they can reach". The old Connections overview becomes the Customize landing.
-- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, Off, and Found on this computer. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
-- Engine detail shows Runs through (provider and account), the in-use account's limits, an "About <engine>" summary of features and safety notes, and a details aside.
+- The **Elsewhere** group links to Apps and Station.
+- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, Not set up, Off, and Found on this computer. The added rows have on/off switches. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
+- Engine detail shows Runs through, the account in use, Models, About and a details aside. Each setting saves on commit. The Manage menu holds the engine switch, new-chat default and removal actions.
 - Providers replaces Models, in two groups: Subscriptions (signed in through an engine, with accounts and limits) and Keys and local models (kept by Station, one key or address each).
 - Add provider is a catalogue grouped by service, then key or sign-in, then a check, then "use it for". Nothing is saved until the check passes.
 - Tools is covered in the Agents, Skills and Tools area.

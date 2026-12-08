@@ -268,6 +268,42 @@ describe('extension transcript markers (station#3415)', () => {
     ]);
   });
 
+  it("station#5963: Station's Kiro compaction record is a durable marker; Kiro's own report is not", () => {
+    const messages = projectRuntimeEventsToMessages(
+      [
+        ev('e0', {
+          method: 'extension.notification',
+          provider: 'acp',
+          namespace: '_kiro.dev',
+          type: 'compaction/status',
+          payload: { status: { type: 'started' }, summary: null },
+        }),
+        ev('e1', {
+          method: 'extension.notification',
+          provider: 'acp',
+          namespace: '_kiro.dev',
+          type: 'compaction/status',
+          payload: { status: { type: 'completed' }, summary: 'notes' },
+        }),
+        ev('e2', {
+          method: 'extension.notification',
+          provider: 'acp',
+          namespace: 'kiro-acp',
+          type: 'context-compacted',
+          payload: {},
+        }),
+      ],
+      { stableIds: true },
+    );
+    expect(shape(messages)).toEqual([
+      {
+        id: 'e2:transcript-marker',
+        role: 'system',
+        text: 'transcript-marker:Context compacted',
+      },
+    ]);
+  });
+
   it('drops an unknown tuple and leaves its turn whole', () => {
     for (const [namespace, type] of [
       ['codex-rollout', 'context-compacted-v2'],
@@ -321,6 +357,7 @@ describe('extension transcript markers (station#3415)', () => {
       ['grok-session', 'context-compacted', 'context-compacted'],
       ['grok-session', 'conversation-rewound', 'conversation-rewound'],
       ['station-workload', 'command-oom-killed', 'workload-command-oom-killed'],
+      ['kiro-acp', 'context-compacted', 'context-compacted'],
     ]);
     expect(
       extensionTranscriptMarker('codex-rollout', 'Context-Compacted'),

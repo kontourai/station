@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
+  adoptNativeEngineConnection,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
   unregisterEngineConnection,
@@ -105,7 +106,68 @@ function createMockConnectionService() {
 }
 
 describe('Connection Routes', () => {
-  test('engine inventory and saves publish only configured environment names', async () => {
+  test('projects a registered missing native engine and remembers its removal', async () => {
+    const loader = new ConfigLoader({
+      projectHomeDir: makeTempDir('station-engine-origin-'),
+      watchFiles: false,
+    });
+    await adoptNativeEngineConnection(loader, 'muse');
+    await registerEngineConnection(loader, 'codex');
+    const load = vi.fn(() => loadOrCreateAgentRegistry(loader));
+    const adapters = ['codex', 'muse'].map((id) => ({
+      provider: id,
+      metadata: { displayName: id, capabilities: ['agent-runtime'] },
+      getPrerequisites: async () => [
+        {
+          id: `${id}-cli`,
+          name: id,
+          description: id,
+          category: 'required',
+          status: id === 'muse' ? 'missing' : 'installed',
+        },
+      ],
+    }));
+    const service = createConnectionServiceForTest(
+      { listProviderConnections: () => [] },
+      () => adapters,
+      async () => [],
+      () => ({}),
+      () => loader.loadAppConfig(),
+      (updates: never) => loader.updateAppConfig(updates),
+      undefined,
+      undefined,
+      [],
+      (mutate: never) => loader.mutateAppConfig(mutate),
+      {
+        load,
+        register: (id: string) => registerEngineConnection(loader, id),
+        unregister: (id: string) => unregisterEngineConnection(loader, id),
+      },
+    );
+    const app = createConnectionRoutes(service);
+    const rows = (await json(await app.request('/agents'))).data;
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row: { id: string }) => row.id === 'muse')).toMatchObject(
+      {
+        addedBy: 'station',
+        setup: { state: 'configured', detected: false },
+      },
+    );
+    expect(
+      rows.find((row: { id: string }) => row.id === 'codex'),
+    ).not.toHaveProperty('addedBy');
+    expect(load).toHaveBeenCalledTimes(1);
+
+    const removed = await app.request('/muse', { method: 'DELETE' });
+    expect(removed.status).toBe(200);
+    expect(await loadOrCreateAgentRegistry(loader)).toMatchObject({
+      declinedEngineConnections: ['muse'],
+    });
+    expect(await adoptNativeEngineConnection(loader, 'muse')).toBe('declined');
+    loader.dispose();
+  });
+
+  test('engine inventory hides environment values and changing the default model keeps them', async () => {
     const home = makeTempDir('station-connection-env-');
     const loader = new ConfigLoader({
       projectHomeDir: home,
@@ -197,7 +259,6 @@ describe('Connection Routes', () => {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             ...connection,
-            name: 'Renamed engine',
             config,
           }),
         });
@@ -206,8 +267,15 @@ describe('Connection Routes', () => {
         expect(JSON.stringify(result)).not.toContain(secret);
         connection = result.data;
       };
-      await save(connection.config, originalEnv.DEMO_TOKEN);
-      expect(readDisk()).toMatchObject({ env: originalEnv });
+      await save(
+        { ...connection.config, defaultModel: 'fixture-model' },
+        originalEnv.DEMO_TOKEN,
+      );
+      expect(connection.config.defaultModel).toBe('fixture-model');
+      expect(readDisk()).toMatchObject({
+        defaultModel: 'fixture-model',
+        env: originalEnv,
+      });
       expect(readDisk()).not.toHaveProperty('envConfigured');
       const refusedEdits = [
         { env: { NODE_OPTIONS: '--no-warnings' } },

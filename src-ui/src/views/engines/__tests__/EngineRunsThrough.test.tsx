@@ -110,8 +110,7 @@ const OPENAI_ONLY = {
 function pickerElement(
   engine: 'claude' | 'codex' = 'claude',
   handlers: {
-    onChange?: (config: Record<string, unknown>) => void;
-    onSave?: () => void;
+    onChange?: (proxyId: string) => void;
     /** The provider the page is holding as the engine's choice. */
     selected?: string;
   } = {},
@@ -137,9 +136,8 @@ function pickerElement(
       engineName={name}
       engine={engine}
       onChange={handlers.onChange ?? vi.fn()}
-      onSave={handlers.onSave ?? vi.fn()}
       saving={false}
-      savedProxyId=""
+      feedback={null}
     />
   );
 }
@@ -411,15 +409,14 @@ describe('the route picker groups proxies by what the engine can use (customize-
     ]);
   });
 
-  test('Sol 4: on a host that cannot check formats, a keyed healthy proxy with no stored answers is chosen and saved as before', async () => {
+  test('Sol 4: on a host that cannot check formats, choosing a healthy keyed proxy requests a save immediately', async () => {
     const { ProviderFormatsUnsupportedError } = await import(
       '@kontourai/station-sdk'
     );
     checkFormats.mockRejectedValue(new ProviderFormatsUnsupportedError());
     state.providers = [addedProxy('legacy', 'Legacy proxy')];
     const onChange = vi.fn();
-    const onSave = vi.fn();
-    const { rerender } = renderPicker('claude', { onChange, onSave });
+    renderPicker('claude', { onChange });
     // Before the host is known to be old, a proxy with no answers is not chosen.
     expect(options('Through a proxy')).toEqual([]);
 
@@ -432,12 +429,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     fireEvent.change(screen.getByLabelText('Provider'), {
       target: { value: 'legacy' },
     });
-    expect(onChange).toHaveBeenCalledWith({ proxyConnectionId: 'legacy' });
-
-    // The page's own save action then keeps the original choice.
-    rerender(pickerElement('claude', { onChange, onSave, selected: 'legacy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('legacy');
   });
 
   test('Sol 4: the older-host path never offers what the legacy picker never did: a preset, a keyless proxy, a failing one', async () => {

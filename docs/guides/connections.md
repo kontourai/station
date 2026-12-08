@@ -57,6 +57,7 @@ settings from a check that actually reached the provider:
 - **Reachable — no model catalog** — the endpoint answered, but its model list did not establish a usable selection.
 - **Unreachable — retrying** or **Cannot reach provider** — the latest reachability check failed; the former retains a recent pass within the retry grace period.
 - **Found, not connected** — Station observed a service-specific setup signal; connect it to Station.
+- **Not installed** — install the engine's program on the Station computer. This resting state stays out of Customize's attention count.
 - **Setup required** — finish the remaining setup.
 - **Slow to answer** — the engine was still running when its check ran out of time. Station checks again automatically.
 - **Unavailable** — the engine failed a check or missed two deadlines in a row. A successful check clears the streak.
@@ -65,8 +66,7 @@ settings from a check that actually reached the provider:
 - **Not allowed** — the managed policy does not allow this engine. It is its own state, not **Disabled**, because there is nothing to turn on.
 - **Unreachable** — configured, but Station cannot reach it.
 
-The engine page's status pill, its Status in Advanced and its readiness notice show the
-same state as its row. If a saved ACP engine is still checking access, wait for
+The engine page's status chip and readiness notice show the same state as its row. If a saved ACP engine is still checking access, wait for
 the check to finish and retry. The current list describes the latest observation.
 Starting a Session checks readiness again. A live model catalog alone does not
 verify a completed turn.
@@ -92,7 +92,9 @@ it records one), why (signed in first, or chosen), and **Change**, which stays o
 sentence's last word. A remembered or recent Agent can
 still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
 (an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
-and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page. Cards
+and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page.
+**Turn off** beside an engine's fix moves that engine to **Off** and clears its attention mark.
+The **Elsewhere** cards open **Apps** and **Station**. The other cards
 without a problem show **Open** and one next step. Every card has a pin in its top-right corner
 (**Pin Providers to sidebar**, for example) that keeps the item in the sidebar as a row of its own, with
 the item's own dot; a pinned card's pin is filled. Pins are saved with the signed-in person's account, and
@@ -104,11 +106,12 @@ provider, a key or a tool server, which it cannot add for you. When the Assistan
 draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
-attention mark only for a failure Station recorded: an engine whose required sign-in or install
-is unmet, whose check failed, or that is unreachable or limited; a provider missing a
+attention mark for unfinished setup on an engine you added or a failure Station recorded.
+Examples include an engine that failed a check, couldn't start or became limited, a provider missing a
 required key or sign-in, refused by its last check, or unreachable after retrying; or a tool
 server whose last probe failed. Turned off on purpose, found but not connected, saved but
-untested, added but never checked, reachable without a model catalog, engines the managed
+untested, missing an engine program, unfinished setup on an engine Station adopted,
+reachable without a model catalog, engines the managed
 policy refuses, and Knowledge (it records no readiness) carry no mark, and Agents and Skills
 never do. The rows, the engine page, the cards and the marks share one [readiness
 derivation](../../src-ui/src/views/connections-hub/connection-health.ts).
@@ -1020,21 +1023,20 @@ on this computer's `PATH`; detection does not mean it is signed in or ready.
 
 Detecting an engine never starts it. Listing engines (Customize → Engines, the
 engine pages, Home's found engines and the connections APIs) finds an engine's
-command on `PATH` and reads its sign-in files, and runs none of its programs:
-no version or sign-in command, no model list, no quota read. Station starts an
+command on `PATH` and reads its local sign-in. Listing skips version, sign-in,
+model list and quota commands. Station starts an
 engine's program only for an engine that is added and turned on, and only when
 the work needs it (a model list, a chat turn, a sign-in). An engine that is
-turned off, or that you have not added, shows what Station could read without
-starting it: found or not found, and its sign-in from the engine's own
-credential files where it has them (Claude Code, Codex and Muse Code; a
-command engine Station signs in shows its Station sign-in or the last status
-it recorded, with its date when that is not from today). Where the files give
-no answer, such as a Codex credential file that cannot be read, the sign-in
-reads "Not checked" until the engine is turned on, and **Check again** checks
-it once. That row is optional: it never blocks the engine and adds no sign-in
-step. A Codex that keeps its login in the system keyring reads "Signed out"
-while it is off, because only `auth.json` is read; turning it on asks Codex
-itself.
+turned off, or that you have not added, shows whether Station found it and
+what Station could read from local credentials without starting the engine.
+Station can read Claude Code and Codex sign-ins from the macOS Keychain and
+uses credential files for file-backed sign-ins. A command engine Station
+signs in shows its Station sign-in or the last recorded status, with its
+date when that is not from today. If a credential read fails, the sign-in
+shows "Not checked." Turn the engine on and choose **Check again** to check
+it once. This optional row adds no sign-in step. On other platforms, a Codex
+login kept only in the system keyring shows "Signed out" while the engine is
+off; turning it on asks Codex itself.
 
 Station does not ask an engine that is off for its allowance, even for an account that
 opted into **Show allowance from the provider**: the page says "Station reads this once
@@ -1163,6 +1165,10 @@ Add an engine opens a focused page with one search field and these groups: saved
 once it is added); **Install one**, six engines Station can install, with **Show N more** for the rest and, folded in
 with them, **From the public registry** (the count says how many of them cannot run here, and each says why);
 and **Your own**, a custom command. Search by name or command (for example, **Antigravity** or `agy`).
+On **Engines**, the **Not set up** group lists missing programs and setup still needed on
+engines Station adopted. **Install** or **Sign in** opens the engine's page. Use the row's
+switch to turn any added engine on or off where policy permits.
+
 A line at the foot names the engines already added, with a link back to Engines. Setup stays on this page, at the same width as Add provider, and each step names the engine
 once, in the page header, with its one sentence under it; **Done** returns to Engines with the new engine selected.
 A deep link to one entry (`/customize/engines/new/<id>`, or `custom`)
@@ -1198,9 +1204,9 @@ opens on that entry's first step.
    Choose **Done** to finish without opening a chat.
 
 An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
-It has two columns: Runs through, the account in use with every limit it reports, **Sign-in** and **Station tools**
-as sections of their own with the install steps between them, **About**, **Activity** and **Advanced** on the left; **Details**
-and what happens when an account runs out on the right. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
+The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
+installation, **Models**, **Station tools**, **About** and **Advanced**, where applicable.
+The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
 is off adds no account and polls no sign-in.
@@ -1213,27 +1219,44 @@ yet**, and its page names it with a **Not connected** state beside its name, say
 **Sign-in** section, and offers **Retry check**,
 **Remove engine** under **Manage**, and, for a custom engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what
-it reported when it connected and the tool servers Station passes to it. Its
-**Default model** is saved with **Save**, together with a new name or the
-on/off switch when those change too, and reads back on the page afterwards.
+it reported when it connected and the tool servers Station passes to it.
+The **Models** section shows the catalog, its source and **Refresh**. The default model
+saves on selection. In **Advanced**, the name saves on blur or Enter, and skills and
+app-home settings save when changed.
+
+The header's **Manage** menu turns the engine on or off. **Use for new chats** sets
+the default through its Agent. **Remove engine** disconnects it and removes its
+saved settings and Station sign-in bindings. Existing chats stay readable. Station's
+own engine, plugin-owned engines and managed-locked engines have no Remove action.
+Station remembers a native engine's removal. Add it from **Engines** to bring it back.
 An engine whose ID is `acp` may still hold a default model that an earlier version saved under the global ACP setting. The first saved change, a rename included, moves that model to the engine's own settings and removes it from the global one, which keeps its on/off switch and every other field. Every later saved change removes a model left on the global setting too, and keeps the engine's own model as it is, so a config write that drops the engine's own settings cannot bring the old model back. Nothing is left behind, so a model you clear stays cleared, even after a config write that sends the settings back unchanged, and an engine added later under the same ID starts with none.
-**Save** is off until the page has read the engine itself, because that read says where the save goes.
-If Station still refuses a save because the engine saves another way, nothing is sent again: the page says so and offers **Reload**, which only reads the engine again, and you save once more from there.
+If the engine refuses a settings change because it saves through a different route,
+**Nothing was saved** offers **Reload** to reread the engine before you try again.
 In the Add catalogue, an app that still needs setup offers **Add and set up**:
 after its confirm step it is added, and **Finish setup** opens its page, where
 setup continues. A **Setup required** result also offers **Sign in to** the
 engine, which opens the sign-in described in [Sign an engine in](#sign-an-engine-in).
 
-Discovery reports a possible local engine; it does not guarantee readiness.
-Separately, startup can register detected Claude Code, Codex, and Muse CLIs and
-persist their default Agents. With the `copilot-sdk-engine` Feature Preview on,
-it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`;
-turning the preview on takes effect at the next start. That engine runs your
-own Copilot CLI and its sign-in, and is separate from the ACP `copilot`
+At startup, Station adopts Claude Code, Codex and Muse only when it finds
+the program and can read a signed-in state from local credentials. On macOS,
+Station can read Claude Code's Keychain login and Codex's direct Keychain
+store when its config selects `keyring` or `auto`. These reads leave the
+engine programs stopped. Station creates the engine and its default Agent and
+records that Station added it. Unfinished setup on an adopted engine stays
+quiet. Failed checks, runtime sign-in rejections, and other recorded failures
+still need attention.
+
+An installed engine that Station did not adopt appears under **Found on this
+computer** on Home and Engines. Choose **Add** to bring it into Station.
+With the `copilot-sdk-engine` Feature Preview on,
+it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`.
+The preview registers the engine before its first sign-in check. Turning the
+preview on takes effect at the next start. That engine runs your own Copilot
+CLI and its sign-in, and is separate from the ACP `copilot`
 connection; see [the decision](../decisions/copilot-sdk-engine.md) for what it
 binds and what it does not. Automatic adoption respects an engine's recorded
-removal and refuses an identity already bound to another connection. It does
-not sign the engine in. During shutdown, adoption stops waiting for a
+removal and refuses an identity already bound to another connection.
+During shutdown, adoption stops waiting for a
 contended registry or Agent lock. Committed connections stay registered, and
 the next startup can create any default Agent whose write was interrupted.
 See [startup adoption](../../src-server/runtime/bootstrap/native-engine-adoption.ts)
@@ -1556,10 +1579,11 @@ tested against local stand-ins for AWS sign-in and Kiro's portal and service.
 
 In **Providers**, save an OpenAI-compatible connection with the proxy address and key.
 Then open **Engines → Claude Code** or **Engines → Codex**, select that connection
-as the **Provider** under **Runs through**, and save. Choose a **Default model** from the discovered
-list and save it. **Check connection** sends one short message and reports whether
-the engine answered. A failed check is shown as **Check failed**; a model catalog
-alone does not override that result. **Refresh models** refreshes the catalog.
+as the **Provider** under **Runs through**. Selecting it saves the route. Choose
+a **Default model** in **Models**. **Check connection** sends one short message
+and reports whether the engine answered. **Check failed** stays visible even
+when a model catalog is available. Use **Refresh** in **Models** to update
+the catalog.
 
 Model requests use the proxy; the engine and its tools still run on this Station.
 
@@ -1657,8 +1681,10 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex). It wins over the
   station-managed app-home opt-in (`useAppHome`); a selected credential
   profile still wins over both. In **Advanced → App home**, a configured
-  home disables the Station-managed toggle and snapshot import. You can
-  still clear a leftover Station-managed home.
+  home disables the Station-managed toggle and snapshot import. Saved
+  environment values also disable the toggle because changing the app home
+  requires entering those values again. You can still clear a leftover
+  Station-managed home.
 
 On a machine whose [managed policy](managed-policy.md#pinned-launch-fields)
 locks the engine's environment, `env`, `configHome` and **Runs through** are

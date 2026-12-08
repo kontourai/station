@@ -1513,6 +1513,43 @@ describe('System Routes', () => {
       expect(body.recommendation.code).toBe('runtime-only');
     });
 
+    test('reports a detected native engine without a saved connection as not connected', async () => {
+      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      const adapter = fakeExternalEngineAdapter({
+        provider: 'claude',
+        engineId: 'claude',
+        prerequisites: [
+          { id: 'claude-cli', status: 'installed' },
+          { id: 'claude-auth', status: 'installed' },
+        ],
+      });
+      vi.mocked(getProviderAdapters).mockReturnValue([adapter]);
+      const app = createSystemRoutes(
+        {
+          ...createMockDeps(),
+          listEngineConnectionStates: async () => [],
+        } as any,
+        mockLogger,
+      );
+
+      const body = await waitForStatusDiscovery(app);
+      expect(body.ready).toBe(false);
+      expect(body.capabilities.runtime.ready).toBe(false);
+      expect(body.externalEngines).toEqual([
+        {
+          engineId: 'claude',
+          name: 'claude',
+          detected: true,
+          ready: false,
+          source: null,
+          reason: 'not_connected',
+        },
+      ]);
+      expect(adapter.getPrerequisites).toHaveBeenCalledWith(
+        expect.objectContaining({ detectOnly: true }),
+      );
+    });
+
     test('ready when a Codex-shaped external engine is CLI-resolvable AND authenticated', async () => {
       vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([

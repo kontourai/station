@@ -15,6 +15,7 @@ export interface ConnectionProblem {
   key: string;
   /** What is wrong, as a clause: "Example API needs an API key". */
   words: string;
+  turnOff?: { kind: 'engine'; id: string };
   /**
    * The fix, labelled as the button on the connection's own page, and where
    * it opens. `check` is set when the fix needs no input: the card runs it.
@@ -108,5 +109,8 @@ export function connectionProblem(
       ? words(subject.name, subject.kind)
       : `${subject.name} needs you`,
     fix: problemFix(health, subject),
+    ...(subject.kind === 'engine'
+      ? { turnOff: { kind: 'engine' as const, id: subject.id } }
+      : {}),
   };
 }
