@@ -876,6 +876,12 @@ export interface AutomationInboxPlacement {
     clientTurnId: string;
     payload: ThreadInboxPayload;
   }): { reasonCode: string; reason: string } | undefined;
+  /**
+   * Runs the entry's start under the automation's own authority. `start`
+   * takes `sameSessionOnly` when the turn may run only in the Session the
+   * run already has (#5869): the continuation then refuses, before any
+   * reservation or launch, rather than start a successor Session.
+   */
   runPlacement(
     input: {
       conversationId: string;
@@ -883,7 +889,9 @@ export interface AutomationInboxPlacement {
       clientTurnId: string;
       payload: ThreadInboxPayload;
     },
-    start: () => Promise<SessionStartResult>,
+    start: (options?: {
+      readonly sameSessionOnly?: true;
+    }) => Promise<SessionStartResult>,
   ): Promise<SessionStartResult>;
 }
 
@@ -983,6 +991,8 @@ export interface ThreadInboxDeliveryPorts {
     readonly threadId: string;
     readonly payload: ThreadInboxPayload;
     readonly clientTurnId: string;
+    /** #5869: this turn never starts a Session (see `runPlacement`). */
+    readonly sameSessionOnly?: true;
   }): Promise<SessionStartResult>;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
@@ -2536,8 +2546,12 @@ export class ThreadInboxDelivery {
               };
               if (payload.serverAutomationIntentId) {
                 if (!this.ports.automation) return { outcome: 'indeterminate' };
-                return this.ports.automation.runPlacement(input, () =>
-                  this.ports.start(input),
+                return this.ports.automation.runPlacement(input, (options) =>
+                  this.ports.start(
+                    options?.sameSessionOnly
+                      ? { ...input, sameSessionOnly: true }
+                      : input,
+                  ),
                 );
               }
               return this.ports.start(input);

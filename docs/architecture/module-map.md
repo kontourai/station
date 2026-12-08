@@ -2540,6 +2540,16 @@ reserved only when the current session cannot take the turn:
   then stopped. A resumable one is instead parked by the turn's dispatch and
   restarted in place under the current configuration.
 
+One caller never takes a child: a stepped automation's turns ask the
+resolver for `sameSessionOnly`. Wherever one of the reasons above would
+reserve or start a child, the resolver refuses instead
+([`ConversationSameSessionRequiredError`](../../src-server/services/orchestration/conversation-same-session.ts)),
+before it reserves, retires or starts anything. Such a turn also names the
+Session it belongs to (`expectedInboxSessionId`), so the resolver refuses it
+as well once the conversation's current Session is another one, including a
+child that has already started
+([steps](../design/automations.md#steps)).
+
 The conversation-open read reports that decision for the next ordinary turn
 without reserving anything (`nextTurnStartsSession`, from
 `ConversationLineage.nextTurnStartsSession`, #4179): the first two reasons, or
@@ -6102,6 +6112,13 @@ runtime adopts an instructions/budget amendment or stops a revoked action with
 a reason on its Session and Task ([policy changes](../design/automations.md#policy-changes-and-the-start-mandate)).
 The [operator routes](../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../design/automations.md#operator-surface)).
+Behind the `automation-steps` preview a native Task action may run in ordered
+steps: the intent waits in the ledger between steps, and only the operator's
+recorded answer, naming that wait, admits the next one, in the same Session
+and under the approval posture the run started with
+([steps](../design/automations.md#steps)). The operator check for every
+Automation mutation is
+[`automationOperatorProof`](../../src-server/routes/operations/automation-operator-proof.ts).
 
 [Ledger tests](../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),

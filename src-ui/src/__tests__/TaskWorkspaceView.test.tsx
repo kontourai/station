@@ -135,6 +135,7 @@ const pluginsResult: {
   data: Array<{ enabled?: boolean; manifest?: { capabilities?: string[] } }>;
 } = { data: [] };
 const bindStarterWork = vi.hoisted(() => vi.fn());
+const answerAutomationStep = vi.hoisted(() => vi.fn());
 const roomCommand = vi.hoisted(() =>
   vi.fn(async () => ({
     kind: 'available',
@@ -240,6 +241,12 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useWriteTaskRecordMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  // #5869: the choice buttons' mutation; the test reads what was sent.
+  useAnswerAutomationStep: () => ({
+    mutate: answerAutomationStep,
+    isPending: false,
+    error: null,
+  }),
   TaskSummaryConflictError: class extends Error {},
   useTaskTurnReferencesQuery: () => turnReferencesResult,
   useAnswerSupportBundlesQuery: () => answerSupportBundlesResult,
@@ -1125,6 +1132,208 @@ describe('TaskWorkspaceView', () => {
         'https://github.com/kontourai/station/actions/runs/42',
       ],
     ]);
+  });
+
+  /** A stepped automation Task, waiting at its first question or not. */
+  const steppedTask = (
+    waiting: boolean,
+    answers?: {
+      stepIndex: number;
+      choiceId: string;
+      label: string;
+      next: 'continue' | 'stop';
+      principalId: string;
+      at: string;
+    }[],
+  ) =>
+    graph({
+      createdBy: 'automation-rule',
+      automation: {
+        state: waiting ? 'waiting' : 'running',
+        amendments: [],
+        steps: {
+          runId: 'a'.repeat(64),
+          stepIndex: waiting ? 0 : 1,
+          stepCount: 2,
+          ...(answers ? { answers } : {}),
+          ...(waiting
+            ? {
+                question: {
+                  waitId: 'b'.repeat(32),
+                  text: 'Open a pull request with the fix?',
+                  choices: [
+                    { id: 'yes', label: 'Open it', next: 'continue' },
+                    { id: 'no', label: 'Leave it', next: 'stop' },
+                  ],
+                  openedAt: '2026-12-01T00:00:00.000Z',
+                  expiresAt: '2026-12-08T00:00:00.000Z',
+                },
+              }
+            : {}),
+        },
+        mandate: {
+          ruleId: 'rule-1',
+          ruleName: 'Diagnose',
+          sourceId: 'source-1',
+          episodeId: '42',
+          policyFingerprint: 'a'.repeat(64),
+          capturedAt: '2026-11-06T00:00:00.000Z',
+          event: {
+            type: 'github.workflow_run.completed',
+            semanticKey: 'workflow_run:42:1:completed',
+            occurredAt: '2026-11-06T00:00:00.000Z',
+            fields: {
+              repository: 'kontourai/station',
+              'workflow.path': '.github/workflows/ci.yml',
+              'run.id': '42',
+              'run.conclusion': 'failure',
+              'run.html_url':
+                'https://github.com/kontourai/station/actions/runs/42',
+            },
+          },
+          action: {
+            kind: 'dispatch-task',
+            projectId: 'project-alpha',
+            agentId: 'agent-alpha',
+            instructions: 'Diagnose the failing run.',
+            budget: { maxTurns: 2, maxTokens: 1000, maxWallRuntimeMs: 60000 },
+            steps: [
+              {
+                id: 'look',
+                instructions: 'Find the cause.',
+                ask: {
+                  question: 'Open a pull request with the fix?',
+                  choices: [
+                    { id: 'yes', label: 'Open it', next: 'continue' },
+                    { id: 'no', label: 'Leave it', next: 'stop' },
+                  ],
+                },
+              },
+              { id: 'act', instructions: 'Open the pull request.' },
+            ],
+          },
+        },
+      },
+    });
+
+  test('with the steps preview off a waiting stepped Task shows no question, no choice buttons and no step list (#5869)', () => {
+    queryResult.data = steppedTask(true);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByTestId('automation-step-list')).toBeNull();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open it' })).toBeNull();
+  });
+
+  test('a stepped automation waiting for an answer shows its question and choices on Overview, and a choice answers the run (#5869)', () => {
+    answerAutomationStep.mockReset();
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
+    queryResult.data = steppedTask(true);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    // Overview is where a Needs you row opens the Task.
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    const asking = screen.getByRole('region', { name: 'Needs your answer' });
+    expect(
+      within(asking).getByText('Open a pull request with the fix?'),
+    ).toBeTruthy();
+    expect(
+      within(asking).getByRole('button', { name: 'Leave it' }),
+    ).toBeTruthy();
+    fireEvent.click(within(asking).getByRole('button', { name: 'Open it' }));
+    // The button names the wait the Task read showed, not only the choice.
+    expect(answerAutomationStep).toHaveBeenCalledWith({
+      runId: 'a'.repeat(64),
+      waitId: 'b'.repeat(32),
+      choiceId: 'yes',
+    });
+    // The automation's own record shows the same question, and its steps.
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(within(block).getByRole('button', { name: 'Open it' })).toBeTruthy();
+    expect(within(block).getByText('Step 1 of 2')).toBeTruthy();
+    // A run in steps answers in text: no approval posture is claimed.
+    expect(
+      within(block).getByText('None: answers in text, no tools'),
+    ).toBeTruthy();
+    expect(
+      within(within(block).getByTestId('automation-step-list'))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Find the cause. Then asks: Open a pull request with the fix? (Open it: continues; Leave it: stops)',
+      'Open the pull request.',
+    ]);
+  });
+
+  test('a stepped automation shows the choice a person recorded beside the step it answered (#5869)', () => {
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
+    queryResult.data = steppedTask(false, [
+      {
+        stepIndex: 0,
+        choiceId: 'no',
+        label: 'Leave it',
+        next: 'stop',
+        principalId: 'operator',
+        at: '2026-12-01T10:00:00.000Z',
+      },
+    ]);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    const items = within(
+      within(block).getByTestId('automation-step-list'),
+    ).getAllByRole('listitem');
+    expect(
+      within(items[0]!).getByTestId('automation-step-answer').textContent,
+    ).toMatch(/^ Answered: Leave it · /);
+    expect(
+      within(items[1]!).queryByTestId('automation-step-answer'),
+    ).toBeNull();
+  });
+
+  test('a stepped automation that is not waiting offers no answer, and an unstepped one shows no steps (#5869)', () => {
+    featurePreviews = [{ id: 'automation-steps', enabled: true }];
+    queryResult.data = steppedTask(false);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByRole('button', { name: 'Open it' })).toBeNull();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Started by automation' }),
+      ).getByText('Step 2 of 2'),
+    ).toBeTruthy();
+    view.unmount();
+    const plain = steppedTask(false);
+    const { steps: _steps, ...automation } = (
+      plain.task as unknown as {
+        automation: {
+          steps: unknown;
+          mandate: { action: Record<string, unknown> };
+        };
+      }
+    ).automation;
+    const { steps: _actionSteps, ...action } = automation.mandate.action;
+    queryResult.data = graph({
+      createdBy: 'automation-rule',
+      automation: { ...automation, mandate: { ...automation.mandate, action } },
+    });
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(within(block).queryByTestId('automation-step-list')).toBeNull();
+    expect(within(block).queryByText(/^Step \d/)).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Needs your answer' }),
+    ).toBeNull();
   });
 
   test('a Task no automation started shows no mandate block', () => {

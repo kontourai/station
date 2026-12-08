@@ -130,6 +130,45 @@ export function registerAutomationProposalTools(
             .min(1)
             .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxWallRuntimeMs),
         }),
+        steps: z
+          .array(
+            z.object({
+              id: z.string().min(1).describe('A short lowercase slug.'),
+              instructions: z
+                .string()
+                .min(1)
+                .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength),
+              ask: z
+                .object({
+                  question: z
+                    .string()
+                    .min(1)
+                    .max(AUTOMATION_EXECUTION_LIMITS.maxStepQuestionLength),
+                  choices: z
+                    .array(
+                      z.object({
+                        id: z.string().min(1),
+                        label: z
+                          .string()
+                          .min(1)
+                          .max(
+                            AUTOMATION_EXECUTION_LIMITS.maxStepChoiceLabelLength,
+                          ),
+                        next: z.enum(['continue', 'stop']),
+                      }),
+                    )
+                    .min(1)
+                    .max(AUTOMATION_EXECUTION_LIMITS.maxStepChoices),
+                })
+                .optional(),
+            }),
+          )
+          .min(2)
+          .max(AUTOMATION_EXECUTION_LIMITS.maxSteps)
+          .optional()
+          .describe(
+            'Optional ordered steps. Only with the Automation steps preview on at this Station: while it is off, a proposal that names steps is refused. Every step but the last needs ask: the Task stops there and a person chooses; only a continue choice starts the next step. The last step has no ask. budget.maxTurns must be at least the number of steps.',
+          ),
       }),
       rateLimit: z.object({
         maxStartsPerHour: z

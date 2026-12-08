@@ -57,7 +57,7 @@
  *   replay old enough to escape it is refused as stale.
  */
 
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -85,7 +85,10 @@ import {
   type AutomationRuleDecision,
   type AutomationRuleDecisionOutcome,
   type AutomationStartFailure,
+  type AutomationStepAnswerResult,
+  type AutomationStepChoice,
   type AutomationSuppressionReason,
+  automationStepQuestionKey,
 } from '@kontourai/station-contracts/automation';
 import {
   exactProcessIdentity,
@@ -96,6 +99,8 @@ import { resolveHomeDir } from '../../utils/paths.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 import {
   automationIntentId,
+  automationStepChoice,
+  automationSteps,
   decodeAutomationActionIntent,
 } from './automation-intent.js';
 import { AutomationPolicyUnavailableError } from './automation-store.js';
@@ -255,6 +260,7 @@ const START_FAILURES: Readonly<Record<string, AutomationStartFailure>> = {
   agent_option_unsupported: 'agent-option-unsupported',
   agent_own_approval_required: 'agent-own-approval-required',
   task_not_canceled: 'task-not-canceled',
+  'step-wait-limit': 'step-wait-limit',
 };
 
 /**
@@ -392,6 +398,68 @@ export type RetryEpisodePolicy = (latest: AutomationActionIntent) =>
     }>
   | undefined;
 
+/** What recording a person's choice at a step's question did (#5869). */
+export type AnswerStepOutcome =
+  | Readonly<{
+      kind: 'answered';
+      intent: AutomationActionIntent;
+      choice: AutomationStepChoice;
+      /** The same choice was already recorded; nothing was written. */
+      repeated?: true;
+    }>
+  | Readonly<{
+      kind:
+        | 'not-found'
+        /** The run is not waiting: it ended, was revoked or has moved on. */
+        | 'not-waiting'
+        /** A person took over the chat; the run no longer acts. */
+        | 'taken-over'
+        /**
+         * The answer names a wait that is not the run's open one (an earlier
+         * question's delayed retry or stale click). Nothing was written.
+         */
+        | 'stale-wait'
+        /** A different choice is already recorded for this wait. */
+        | 'already-answered'
+        | 'unknown-choice'
+        /** Nobody answered within the wait ceiling. */
+        | 'expired';
+    }>;
+
+/**
+ * What the answer route's caller is told (#5869): the applied choice, or
+ * why nothing was recorded.
+ */
+export type AutomationStepAnswerOutcome =
+  | Readonly<{ kind: 'answered'; result: AutomationStepAnswerResult }>
+  | Readonly<{
+      kind:
+        | Exclude<AnswerStepOutcome['kind'], 'answered'>
+        /** The `automation-steps` preview is off. */
+        | 'preview-disabled'
+        /** Authority could not be checked; nothing was recorded. */
+        | 'unavailable';
+    }>;
+
+/** What resuming a waiting run did (#5869). */
+export type ResumeStepOutcome =
+  | Readonly<{ kind: 'resumed'; intent: AutomationActionIntent }>
+  /** A concurrency limit holds it; it stays waiting, answered. */
+  | Readonly<{
+      kind: 'busy';
+      reason: 'concurrency-limit' | 'rule-active-limit';
+    }>
+  /**
+   * Not waiting with a recorded `continue`, or waiting at another wait than
+   * the one named: nothing was changed.
+   */
+  | Readonly<{ kind: 'stale' }>
+  /**
+   * The wait passed its ceiling before this resume: nothing was changed,
+   * and the caller ends the run as an expired wait.
+   */
+  | Readonly<{ kind: 'expired' }>;
+
 type TaskObservation = {
   closedEpisodeId?: string | null;
   ruleId: string;
@@ -430,7 +498,34 @@ export interface AutomationLedger {
     sessionId?: string,
     excludeIntentId?: string,
   ): AutomationActionIntent | undefined;
-  listActionIntents(): AutomationActionIntent[];
+  /**
+   * The intents a tick looks at. Three scans, each with its own bound, so
+   * none can crowd out another (#5869): work in flight (`invoking`, `queued`,
+   * `running`, and `indeterminate` runs that still hold a slot), runs
+   * waiting for a person, and pending intents.
+   *
+   * `scope` names what the caller can act on, and is applied in the query,
+   * before any limit: rows it would only skip never take a place. `actionKind`
+   * keeps one consumer's intents out of the other's scan; `steppedPending:
+   * false` leaves out pending stepped intents (held while their preview is
+   * off). The pending scan is also fair between rules: it reads the oldest
+   * pending intent of every rule, then every rule's second oldest, and so
+   * on, up to `maxRules` rows. So one rule's backlog cannot hide another
+   * rule's work, and every rule's oldest is always read.
+   */
+  listActionIntents(
+    scope?: Readonly<{
+      actionKind?: AutomationActionIntent['action']['kind'];
+      steppedPending?: boolean;
+    }>,
+  ): AutomationActionIntent[];
+  /**
+   * #5869: an `indeterminate` run stops holding an execution slot. The
+   * caller has established, from durable facts, that nothing of it is
+   * running or queued. The run stays `indeterminate`: fenced against replay
+   * as before. Returns whether it applied.
+   */
+  releaseIndeterminateSlot(intentId: string, now: number): boolean;
   /**
    * Records why a pending intent's claim was held (#4513): its delivery row
    * becomes `suppressed(reason)` while the delivery is still `matched` or
@@ -485,10 +580,67 @@ export interface AutomationLedger {
         | 'mandate'
         | 'revocation'
         | 'personTakeoverAt'
+        | 'firstTurnId'
+        | 'stepEngine'
       >
     >,
     now: number,
   ): void;
+  /**
+   * #5869: a stepped run's step `stepIndex` ended, so it now waits for a
+   * person. Applies only to a `queued` or `running` intent at that step
+   * whose step asks; anything else returns undefined and writes nothing.
+   * The wait gets a new opaque id. Repeating it for a wait already open
+   * returns that wait unchanged, id included.
+   */
+  enterStepWait(
+    intentId: string,
+    stepIndex: number,
+    now: number,
+  ): AutomationActionIntent | undefined;
+  /**
+   * #5869: records a person's choice on the open wait. This row is the only
+   * thing that admits the next step; Task memory never does. The answer
+   * names the wait it answers, compared here, inside the transaction: one
+   * for any other wait is `stale-wait` and writes nothing. Refused once the
+   * run is revoked, taken over, ended, or past `stepWaitCeilingMs`.
+   */
+  answerStep(
+    intentId: string,
+    answer: Readonly<{ waitId: string; choiceId: string; principalId: string }>,
+    now: number,
+  ): AnswerStepOutcome;
+  /**
+   * #5869: moves a waiting run with a recorded `continue` to its next step
+   * (`queued`), under the global and per-rule concurrency limits a start
+   * takes. The wall deadline moves later by the time waited, so waiting is
+   * not working time. Inside the same transaction it rechecks the wait it
+   * is asked about (`waitId`, when given) and that wait's ceiling: an
+   * answer given in time does not let a later resume queue a turn. Given a
+   * clock for `now`, it is read inside the transaction, once the write lock
+   * is held, and that one time judges the ceiling and is written: waiting
+   * for another writer cannot carry a resume past the ceiling.
+   */
+  resumeStep(
+    intentId: string,
+    now: number | (() => number),
+    waitId?: string,
+  ): ResumeStepOutcome;
+  /**
+   * #5869: ends a waiting run (a `stop` choice, the wait ceiling, a
+   * revocation, a takeover, an engine that may no longer run it). Applies only while
+   * `waiting`; returns whether it did. An answer recorded on the wait is
+   * moved to `stepAnswers` in this same transaction (wait id, choice, who,
+   * when), so the settled row keeps what the person chose.
+   */
+  endStepWait(
+    intentId: string,
+    end: Readonly<{
+      state: 'completed' | 'failed' | 'stopped';
+      reason: string;
+    }>,
+    now: number,
+  ): boolean;
   /**
    * Adopts an amendment (#4511): the intent's action and fingerprint move to
    * the new version and the amendment is listed. Its mandate never changes.
@@ -618,9 +770,26 @@ function deliveryEffect(
   return { outcome: 'refused', reason: 'admission_refused' };
 }
 
-/** Intent states that have not reached a terminal outcome. */
+/**
+ * Intent states that have not reached a terminal outcome. `waiting` (#5869)
+ * is live: it holds its episode. It is deliberately absent from the
+ * concurrency counts (`queued`, `running`, `indeterminate`): a run waiting
+ * for a person holds no slot, and takes one again when it resumes.
+ */
 const LIVE_INTENT_STATES_SQL =
-  "('pending','invoking','queued','running','indeterminate')";
+  "('pending','invoking','queued','running','waiting','indeterminate')";
+
+/** Rows each of a tick's scans reads (see `listActionIntents`). */
+const ACTION_SCAN_LIMIT = 200;
+
+/**
+ * Which intents hold an execution slot. An `indeterminate` run holds one
+ * until the runtime releases it (`releaseIndeterminateSlot`): its outcome is
+ * unknown and it is never replayed, but once its Session is quiescent
+ * nothing of it is running, so it must not keep other work out for ever.
+ */
+const HOLDS_SLOT_SQL =
+  "(state IN ('queued', 'running') OR (state = 'indeterminate' AND json_extract(body, '$.slotReleasedAt') IS NULL))";
 
 const SEMANTIC_OUTCOMES_SQL = AUTOMATION_SEMANTIC_DEDUPE_OUTCOMES.map(
   (outcome) => `'${outcome}'`,
@@ -1150,13 +1319,13 @@ class SqliteAutomationLedger implements AutomationLedger {
       'SELECT COUNT(*) AS count FROM automation_action_claims',
     );
     const active = count(
-      "SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('queued', 'running', 'indeterminate')",
+      `SELECT COUNT(*) AS count FROM automation_action_intents WHERE ${HOLDS_SLOT_SQL}`,
     );
     if (claims + active >= limits.maxConcurrentActions)
       return { outcome: 'suppressed', reason: 'concurrency-limit' };
     const ruleActive =
       count(
-        "SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND state IN ('queued', 'running', 'indeterminate')",
+        `SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND ${HOLDS_SLOT_SQL}`,
         candidate.ruleId,
       ) +
       count(
@@ -1204,20 +1373,70 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
-  listActionIntents(): AutomationActionIntent[] {
+  listActionIntents(
+    scope: Readonly<{
+      actionKind?: AutomationActionIntent['action']['kind'];
+      steppedPending?: boolean;
+    }> = {},
+  ): AutomationActionIntent[] {
     return this.transaction(() => {
       this.reconcileDeadClaims(Date.now());
-      const rows = this.db
+      // What the caller cannot act on is left out here, in the query, so it
+      // can never fill a scan ahead of work the caller can act on.
+      const kind = scope.actionKind
+        ? " AND json_extract(body, '$.action.kind') = ?"
+        : '';
+      const args = scope.actionKind ? [scope.actionKind] : [];
+      type Row = { intent_id: string; state: string; body: string };
+      const scan = (where: string) =>
+        this.db
+          .prepare(
+            `SELECT intent_id, state, body FROM automation_action_intents WHERE ${where}${kind} ORDER BY created_ms, intent_id LIMIT ${ACTION_SCAN_LIMIT}`,
+          )
+          .all(...args) as Row[];
+      const pending = this.db
         .prepare(
-          "SELECT intent_id, state, body FROM automation_action_intents WHERE state NOT IN ('completed', 'failed', 'stopped', 'refused') ORDER BY CASE WHEN state='pending' THEN 1 ELSE 0 END, created_ms, intent_id LIMIT 200",
+          `SELECT intent_id, state, body FROM (
+             SELECT intent_id, state, body, created_ms,
+                    ROW_NUMBER() OVER (
+                      PARTITION BY rule_id ORDER BY created_ms, intent_id
+                    ) AS rule_rank
+               FROM automation_action_intents
+              WHERE state = 'pending'${kind}${
+                scope.steppedPending === false
+                  ? " AND json_extract(body, '$.action.steps') IS NULL"
+                  : ''
+              }
+           )
+           ORDER BY rule_rank, created_ms, intent_id
+           LIMIT ${AUTOMATION_EXECUTION_LIMITS.maxRules}`,
         )
-        .all() as { intent_id: string; state: string; body: string }[];
+        .all(...args) as Row[];
+      const rows = [
+        ...scan(`(state = 'invoking' OR ${HOLDS_SLOT_SQL})`),
+        ...scan("state = 'waiting'"),
+        ...pending,
+      ];
       return rows.map((row) => {
         const decoded = decodeAutomationActionIntent(row.body);
         if (decoded.intentId !== row.intent_id || decoded.state !== row.state)
           throw new Error('Retained Automation intent binding mismatch');
         return decoded;
       });
+    });
+  }
+
+  releaseIndeterminateSlot(intentId: string, now: number): boolean {
+    return this.transaction(() => {
+      const current = this.readIntent(intentId);
+      if (current?.state !== 'indeterminate' || current.slotReleasedAt)
+        return false;
+      this.writeStepTransition(
+        current,
+        { ...current, slotReleasedAt: iso(now) },
+        now,
+      );
+      return true;
     });
   }
 
@@ -1237,6 +1456,8 @@ class SqliteAutomationLedger implements AutomationLedger {
         | 'mandate'
         | 'revocation'
         | 'personTakeoverAt'
+        | 'firstTurnId'
+        | 'stepEngine'
       >
     >,
     now: number,
@@ -1247,7 +1468,45 @@ class SqliteAutomationLedger implements AutomationLedger {
         throw new AutomationPolicyUnavailableError(
           'Automation intent not found',
         );
-      const next = { ...current, ...update, updatedAt: now };
+      // #5869: a wait is entered, answered, resumed and ended only by its
+      // own transactions, which keep the step index, the wait and the
+      // answers consistent. A terminal settlement of a waiting run goes
+      // through `endStepWait`.
+      if (
+        update.state !== undefined &&
+        update.state !== current.state &&
+        (current.state === 'waiting' || update.state === 'waiting')
+      )
+        throw new AutomationPolicyUnavailableError(
+          'Automation step wait changes only through its own transitions',
+        );
+      // #5869: the engine a stepped run starts on is recorded before its
+      // Session exists and never changes once it does.
+      if (
+        update.stepEngine !== undefined &&
+        current.sessionId !== undefined &&
+        // Field by field: a stored record's keys are not in written order.
+        (
+          [
+            'provider',
+            'modelProviderId',
+            'modelProviderDigest',
+            'modelId',
+          ] as const
+        ).some((key) => update.stepEngine?.[key] !== current.stepEngine?.[key])
+      )
+        throw new AutomationPolicyUnavailableError(
+          'Automation step engine is written before the run has a Session',
+        );
+      const next = {
+        ...current,
+        ...update,
+        // Written once: the first turn the action ran never changes.
+        ...(current.firstTurnId !== undefined
+          ? { firstTurnId: current.firstTurnId }
+          : {}),
+        updatedAt: now,
+      };
       if (!Number.isSafeInteger(now) || now < current.updatedAt)
         throw new AutomationPolicyUnavailableError(
           'Automation intent clock moved backwards',
@@ -1295,6 +1554,234 @@ class SqliteAutomationLedger implements AutomationLedger {
           .prepare(`UPDATE automation_episodes SET state='closed', updated_ms=?
           WHERE rule_id=? AND episode_id=? AND closes_on_settle=1`)
           .run(now, next.ruleId, next.episodeId);
+    });
+  }
+
+  /** Stores a step transition's next body, validated before it is written. */
+  private writeStepTransition(
+    current: AutomationActionIntent,
+    next: Record<string, unknown>,
+    now: number,
+  ): AutomationActionIntent {
+    if (!Number.isSafeInteger(now) || now < current.updatedAt)
+      throw new AutomationPolicyUnavailableError(
+        'Automation intent clock moved backwards',
+      );
+    const decoded = decodeAutomationActionIntent(
+      JSON.stringify({ ...next, updatedAt: now }),
+    );
+    this.db
+      .prepare(
+        'UPDATE automation_action_intents SET state = ?, updated_ms = ?, body = ? WHERE intent_id = ?',
+      )
+      .run(decoded.state, now, JSON.stringify(decoded), current.intentId);
+    return decoded;
+  }
+
+  enterStepWait(
+    intentId: string,
+    stepIndex: number,
+    now: number,
+  ): AutomationActionIntent | undefined {
+    return this.transaction(() => {
+      const current = this.readIntent(intentId);
+      if (!current || (current.stepIndex ?? 0) !== stepIndex) return undefined;
+      if (current.state === 'waiting') return current;
+      if (
+        (current.state !== 'queued' && current.state !== 'running') ||
+        current.personTakeoverAt ||
+        current.revocation ||
+        !automationSteps(current)?.[stepIndex]?.ask
+      )
+        return undefined;
+      // Opaque and unguessable: it names this question in every answer.
+      const id = randomBytes(16).toString('hex');
+      return this.writeStepTransition(
+        current,
+        {
+          ...current,
+          state: 'waiting',
+          wait: {
+            id,
+            stepIndex,
+            questionKey: automationStepQuestionKey(stepIndex, id),
+            openedAt: iso(now),
+          },
+        },
+        now,
+      );
+    });
+  }
+
+  answerStep(
+    intentId: string,
+    answer: Readonly<{ waitId: string; choiceId: string; principalId: string }>,
+    now: number,
+  ): AnswerStepOutcome {
+    return this.transaction(() => {
+      const current = this.readIntent(intentId);
+      if (!current) return { kind: 'not-found' };
+      if (current.personTakeoverAt) return { kind: 'taken-over' };
+      if (current.state !== 'waiting' || !current.wait || current.revocation)
+        return { kind: 'not-waiting' };
+      // Choice ids repeat between questions; the wait id does not. An
+      // answer for any wait but the open one changes nothing.
+      if (current.wait.id !== answer.waitId) return { kind: 'stale-wait' };
+      const choice = automationStepChoice(
+        current,
+        current.wait.stepIndex,
+        answer.choiceId,
+      );
+      if (!choice) return { kind: 'unknown-choice' };
+      if (current.wait.answer)
+        return current.wait.answer.choiceId === answer.choiceId
+          ? { kind: 'answered', intent: current, choice, repeated: true }
+          : { kind: 'already-answered' };
+      if (
+        now - Date.parse(current.wait.openedAt) >=
+        AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
+      )
+        return { kind: 'expired' };
+      const intent = this.writeStepTransition(
+        current,
+        {
+          ...current,
+          wait: {
+            ...current.wait,
+            answer: {
+              choiceId: answer.choiceId,
+              principalId: answer.principalId,
+              at: iso(now),
+            },
+          },
+        },
+        now,
+      );
+      return { kind: 'answered', intent, choice };
+    });
+  }
+
+  resumeStep(
+    intentId: string,
+    clock: number | (() => number),
+    waitId?: string,
+  ): ResumeStepOutcome {
+    return this.transaction(() => {
+      // The write lock is held from here. The time is taken now, not before
+      // the wait for the lock, and is the one time this transaction judges
+      // the ceiling with and writes.
+      const now = typeof clock === 'function' ? clock() : clock;
+      this.reconcileDeadClaims(now);
+      const current = this.readIntent(intentId);
+      const answer = current?.wait?.answer;
+      if (
+        current?.state !== 'waiting' ||
+        !current.wait ||
+        (waitId !== undefined && current.wait.id !== waitId) ||
+        !answer ||
+        current.personTakeoverAt ||
+        current.revocation ||
+        automationStepChoice(current, current.wait.stepIndex, answer.choiceId)
+          ?.next !== 'continue'
+      )
+        return { kind: 'stale' };
+      // The ceiling counts from when the wait opened. Whatever was checked
+      // before this transaction may have taken time.
+      if (
+        now - Date.parse(current.wait.openedAt) >=
+        AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
+      )
+        return { kind: 'expired' };
+      // The limits a start takes: a resumed step is running work again.
+      const count = (sql: string, ...args: unknown[]) =>
+        (this.db.prepare(sql).get(...args) as { count: number }).count;
+      const active =
+        count('SELECT COUNT(*) AS count FROM automation_action_claims') +
+        count(
+          `SELECT COUNT(*) AS count FROM automation_action_intents WHERE ${HOLDS_SLOT_SQL}`,
+        );
+      if (active >= AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions)
+        return { kind: 'busy', reason: 'concurrency-limit' };
+      const ruleActive =
+        count(
+          'SELECT COUNT(*) AS count FROM automation_action_claims WHERE rule_id = ?',
+          current.ruleId,
+        ) +
+        count(
+          `SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = ? AND ${HOLDS_SLOT_SQL}`,
+          current.ruleId,
+        );
+      if (ruleActive >= AUTOMATION_EXECUTION_LIMITS.maxActivePerRule)
+        return { kind: 'busy', reason: 'rule-active-limit' };
+      const { wait, turnId: _turnId, ...rest } = current;
+      const waitedMs = Math.max(0, now - Date.parse(wait.openedAt));
+      const intent = this.writeStepTransition(
+        current,
+        {
+          ...rest,
+          state: 'queued',
+          stepIndex: wait.stepIndex + 1,
+          stepAnswers: [
+            ...(current.stepAnswers ?? []),
+            { stepIndex: wait.stepIndex, waitId: wait.id, ...answer },
+          ],
+          ...(current.deadlineAt !== undefined
+            ? { deadlineAt: current.deadlineAt + waitedMs }
+            : {}),
+        },
+        now,
+      );
+      return { kind: 'resumed', intent };
+    });
+  }
+
+  endStepWait(
+    intentId: string,
+    end: Readonly<{
+      state: 'completed' | 'failed' | 'stopped';
+      reason: string;
+    }>,
+    now: number,
+  ): boolean {
+    return this.transaction(() => {
+      const current = this.readIntent(intentId);
+      if (current?.state !== 'waiting') return false;
+      const { wait, ...rest } = current;
+      const next = this.writeStepTransition(
+        current,
+        {
+          ...rest,
+          state: end.state,
+          reason: end.reason,
+          // The person's choice outlives the wait: it settles with the run.
+          ...(wait?.answer
+            ? {
+                stepAnswers: [
+                  ...(current.stepAnswers ?? []),
+                  {
+                    stepIndex: wait.stepIndex,
+                    waitId: wait.id,
+                    ...wait.answer,
+                  },
+                ],
+              }
+            : {}),
+        },
+        now,
+      );
+      if (end.state !== 'completed') {
+        const effect = deliveryEffect(end.state, next.reason);
+        this.db
+          .prepare(
+            'UPDATE automation_deliveries SET outcome = ?, reason = ?, updated_ms = ? WHERE dedupe_key = ?',
+          )
+          .run(effect.outcome, effect.reason, now, current.deliveryKey);
+      }
+      this.db
+        .prepare(`UPDATE automation_episodes SET state='closed', updated_ms=?
+          WHERE rule_id=? AND episode_id=? AND closes_on_settle=1`)
+        .run(now, next.ruleId, next.episodeId);
+      return true;
     });
   }
 
@@ -1442,10 +1929,44 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
+  /**
+   * #5869: why a stepped run may not start now, or undefined. A stepped run
+   * is counted from its start until it settles (running a step, or waiting
+   * for a person), so the number waiting can never pass the cap later.
+   */
+  private stepWaitLimitReached(intent: AutomationActionIntent): boolean {
+    if (!automationSteps(intent)) return false;
+    const open = (sql: string, ...args: string[]) =>
+      (
+        this.db
+          .prepare(
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE (state IN ('invoking', 'waiting') OR ${HOLDS_SLOT_SQL}) AND intent_id <> ? AND json_extract(body, '$.action.steps') IS NOT NULL${sql}`,
+          )
+          .get(intent.intentId, ...args) as { count: number }
+      ).count;
+    return (
+      open('') >= AUTOMATION_EXECUTION_LIMITS.maxWaitingRuns ||
+      open(' AND rule_id = ?', intent.ruleId) >=
+        AUTOMATION_EXECUTION_LIMITS.maxWaitingRunsPerRule
+    );
+  }
+
   claimIntent(
     intent: AutomationActionIntent,
     input: Readonly<{ now: number; maxStartsPerHour: number }>,
   ): AutomationActionReceipt | undefined {
+    // Refused before any claim: a stepped run past the cap starts nothing.
+    // Counted and refused in one transaction.
+    const capped = this.transaction(() => {
+      if (!this.stepWaitLimitReached(intent)) return false;
+      this.updateIntent(
+        intent.intentId,
+        { state: 'refused', reason: 'step-wait-limit' },
+        input.now,
+      );
+      return true;
+    });
+    if (capped) return undefined;
     const claim = this.claimAction({
       episodeKey: intent.episodeKey,
       expectedEpisodeId: intent.episodeId,
@@ -1924,14 +2445,14 @@ class SqliteAutomationLedger implements AutomationLedger {
           .get() as { count: number };
         const active = this.db
           .prepare(
-            "SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('queued', 'running', 'indeterminate')",
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE ${HOLDS_SLOT_SQL}`,
           )
           .get() as { count: number };
         if (claims.count + active.count >= input.maxConcurrentActions)
           return { kind: 'busy', reason: 'concurrency-limit' };
         const perRule = this.db
           .prepare(
-            "SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = (SELECT rule_id FROM automation_episodes WHERE episode_key = ? AND state <> 'closed') AND state IN ('queued', 'running', 'indeterminate')",
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE rule_id = (SELECT rule_id FROM automation_episodes WHERE episode_key = ? AND state <> 'closed') AND ${HOLDS_SLOT_SQL}`,
           )
           .get(input.episodeKey) as { count: number };
         const reserved = this.db
@@ -2122,7 +2643,7 @@ class SqliteAutomationLedger implements AutomationLedger {
                   WHEN closes_on_settle = 1 AND NOT EXISTS (
                     SELECT 1 FROM automation_action_intents
                     WHERE rule_id=automation_episodes.rule_id AND episode_id=automation_episodes.episode_id
-                      AND state IN ('invoking','queued','running','indeterminate')
+                      AND state IN ('invoking','queued','running','waiting','indeterminate')
                   ) THEN 'closed'
                   WHEN ? = 'indeterminate' THEN 'indeterminate'
                   WHEN state = 'indeterminate' THEN 'indeterminate'
