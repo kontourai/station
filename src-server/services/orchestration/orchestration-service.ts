@@ -9376,12 +9376,16 @@ export class OrchestrationService {
   }
 
   /** Pure fold; this intentionally does not initialize or rehydrate anything. */
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
     return this.conversationLineage.readConversationForkProvenance(
       conversationId,
+      options,
     );
   }
 

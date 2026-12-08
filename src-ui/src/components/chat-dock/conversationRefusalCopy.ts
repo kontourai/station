@@ -28,6 +28,12 @@ const REFUSAL_COPY: Readonly<Record<string, string>> = {
     'This fork request is out of date. Close this and fork again.',
   [CONVERSATION_FORK_REFUSAL_CODES.callerUnresolved]:
     'Station couldn’t confirm who is asking. Reconnect, then try again.',
+  [CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat]:
+    'A side chat can’t have a side chat of its own. Go back to the chat it came from.',
+  [CONVERSATION_FORK_REFUSAL_CODES.sideChatLimit]:
+    'This chat has as many side chats as it can hold. Start a new chat instead.',
+  [CONVERSATION_FORK_REFUSAL_CODES.sideChatOtherProject]:
+    'A side chat stays in its chat’s Project. Fork the chat to take it elsewhere.',
   [CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE]:
     'The current agent is still working. Wait for it to finish, then try again.',
   [CONVERSATION_HANDOFF_REFUSAL_CODES.idempotencyConflict]:

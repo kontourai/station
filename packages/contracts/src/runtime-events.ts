@@ -1731,6 +1731,14 @@ export interface ConversationForkedEvent extends CanonicalRuntimeEventBase {
   continuation?: 'native' | 'replay-seed';
   /** Immutable, actor-bound imported context in this EventStore; not a provider Session. */
   contextDigest?: string;
+  /**
+   * `side-chat`: the fork is a side chat of its source. Absent on an ordinary
+   * fork and on every fork recorded before the marker existed. The fact is
+   * built to check a side chat's saved context against; it is never appended
+   * to the source's stream, so no `conversation.forked` event is published for
+   * a side chat.
+   */
+  relation?: 'side-chat';
 }
 
 export type CanonicalRuntimeEvent =
