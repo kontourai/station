@@ -41,7 +41,7 @@ afterEach(async () => {
   await closed;
 });
 
-async function setup({ stall = false } = {}) {
+async function setup({ stall = false, refuse = false } = {}) {
   const forwarded: { authorization?: string; body: unknown }[] = [];
   let upstreamDisconnected = false;
   const server = createServer(async (req, res) => {
@@ -65,6 +65,13 @@ async function setup({ stall = false } = {}) {
       authorization: req.headers.authorization,
       body: JSON.parse(body),
     });
+    if (refuse) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({ error: { message: 'upstream private detail' } }),
+      );
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     const send = (data: unknown) =>
       res.write(`data: ${JSON.stringify(data)}\n\n`);
@@ -312,5 +319,21 @@ test('stream cancellation closes the upstream without recording a completion', a
   }
   await reader.cancel();
   await expect.poll(upstreamDisconnected).toBe(true);
+  expect(observed).toEqual([]);
+});
+
+test('upstream failure returns a fixed wire error without provider detail', async () => {
+  const { app, previews, observed, forwarded } = await setup({ refuse: true });
+  await previews.setEnabled('local-v1-gateway', true);
+  const response = await completion(app, 'anthropic', defaultInput);
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({
+    type: 'error',
+    error: {
+      type: 'api_error',
+      message: 'The configured provider could not complete the request.',
+    },
+  });
+  expect(forwarded).toHaveLength(1);
   expect(observed).toEqual([]);
 });

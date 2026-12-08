@@ -26,6 +26,20 @@ import {
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const GENERATION_TIMEOUT_MS = 120_000;
+const gatewayFailures = {
+  not_found_error: {
+    status: 404,
+    message: 'The requested Station model route is unavailable.',
+  },
+  rate_limit_error: {
+    status: 429,
+    message: 'Station gateway capacity is full.',
+  },
+  api_error: {
+    status: 502,
+    message: 'The configured provider could not complete the request.',
+  },
+} as const;
 
 export function createLocalV1GatewayRoutes(
   preview: FeaturePreviewSelector,
@@ -171,18 +185,9 @@ export function createLocalV1GatewayRoutes(
           throw new Error('Incomplete generation');
         } catch (error) {
           finish();
-          const refusal =
-            error instanceof GatewayError
-              ? error
-              : new GatewayError(
-                  502,
-                  'api_error',
-                  'The configured provider could not complete the request.',
-                );
-          return c.json(
-            gatewayError(protocol, refusal.code, refusal.message),
-            refusal.status,
-          );
+          const code = error instanceof GatewayError ? error.code : 'api_error';
+          const { status, message } = gatewayFailures[code];
+          return c.json(gatewayError(protocol, code, message), status);
         }
       });
   }

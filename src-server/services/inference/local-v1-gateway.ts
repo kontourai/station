@@ -9,11 +9,9 @@ const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 export class GatewayError extends Error {
   constructor(
-    readonly status: 404 | 429 | 502,
-    readonly code: string,
-    message: string,
+    readonly code: 'not_found_error' | 'rate_limit_error' | 'api_error',
   ) {
-    super(message);
+    super(code);
   }
 }
 
@@ -78,11 +76,7 @@ export class LocalV1Gateway {
     signal: AbortSignal,
   ): AsyncGenerator<GatewayGeneration> {
     if (this.active >= MAX_CONCURRENT) {
-      throw new GatewayError(
-        429,
-        'rate_limit_error',
-        'Station gateway capacity is full.',
-      );
+      throw new GatewayError('rate_limit_error');
     }
     this.active += 1;
     try {
@@ -90,12 +84,7 @@ export class LocalV1Gateway {
       const route = (await this.routes()).find(
         ({ id }) => id === request.model,
       );
-      if (!route)
-        throw new GatewayError(
-          404,
-          'not_found_error',
-          'The requested Station model route is unavailable.',
-        );
+      if (!route) throw new GatewayError('not_found_error');
       const { model, provider } = await this.providers.resolveModelConnection(
         route.providerId,
         route.model,
@@ -103,7 +92,7 @@ export class LocalV1Gateway {
       );
       signal.throwIfAborted();
       if (revision !== this.providers.getLaunchabilityRevision())
-        throw this.providerFailure();
+        throw new GatewayError('api_error');
       let bytes = 0;
       for await (const chunk of provider.createStream({
         model,
@@ -115,7 +104,7 @@ export class LocalV1Gateway {
         signal.throwIfAborted();
         if (chunk.type === 'text-delta' && chunk.content) {
           bytes += Buffer.byteLength(chunk.content);
-          if (bytes > MAX_OUTPUT_BYTES) throw this.providerFailure();
+          if (bytes > MAX_OUTPUT_BYTES) throw new GatewayError('api_error');
           yield { type: 'text', text: chunk.content };
         } else if (chunk.type === 'finish') {
           const { inputTokens, outputTokens, totalTokens } = chunk.usage ?? {};
@@ -134,23 +123,12 @@ export class LocalV1Gateway {
           };
           return;
         } else if (chunk.type === 'error' || chunk.type === 'tool-call') {
-          throw this.providerFailure();
+          throw new GatewayError('api_error');
         }
       }
-      throw this.providerFailure();
-    } catch (error) {
-      if (error instanceof GatewayError) throw error;
-      throw this.providerFailure();
+      throw new GatewayError('api_error');
     } finally {
       this.active -= 1;
     }
-  }
-
-  private providerFailure(): GatewayError {
-    return new GatewayError(
-      502,
-      'api_error',
-      'The configured provider could not complete the request.',
-    );
   }
 }
