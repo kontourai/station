@@ -7,7 +7,13 @@
  * credential whose granted scope the test chooses.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -15,6 +21,9 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { CheckpointIndexStore } from '../../../services/checkpoints/checkpoint-index-store.js';
+import { CheckpointRefStore } from '../../../services/checkpoints/checkpoint-ref-store.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -22,6 +31,7 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 vi.mock('../runtime-route-support.js', () => {
@@ -53,7 +63,7 @@ function deepStub<T extends object>(overrides: T): T {
 
 const OPERATE = 'test-only-worktree-settlement-operate';
 const READ_ONLY = 'test-only-worktree-settlement-read';
-const makeTempDir = trackTempDirs();
+const makeTempDir = trackTempDirs({ lifetime: 'file' });
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -70,6 +80,19 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
+function createRepository() {
+  const repo = join(
+    realpathSync(makeTempDir('runtime-worktree-repo-')),
+    'repo',
+  );
+  mkdirSync(repo);
+  git(repo, 'init', '--quiet', '--initial-branch=main');
+  writeFileSync(join(repo, 'README.md'), 'project\n');
+  git(repo, 'add', 'README.md');
+  git(repo, 'commit', '--quiet', '-m', 'initial');
+  return repo;
+}
+
 describe('worktree settlement through the runtime route composition (#4771)', () => {
   const closers: Array<() => Promise<void>> = [];
   afterEach(async () => {
@@ -78,18 +101,23 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
 
   async function setup() {
     const homeDir = makeTempDir('runtime-worktree-settlement-');
+    const previews = new FeaturePreviewRegistry(
+      homeDir,
+      createLogger({ name: 'worktree-route-test' }),
+    );
     __resetStationServerSelfAttestationForTests();
     const store = new EventStore(join(homeDir, 'orchestration.sqlite'));
     closers.push(async () => {
       await store.close();
     });
+    const eventBus = new EventBus();
     const orchestration = new OrchestrationService({
       adapterRegistry: {
         register() {},
         get: () => undefined,
         list: () => [],
       } as never,
-      eventBus: new EventBus(),
+      eventBus,
       eventStore: store,
       logger: { debug: vi.fn(), warn: vi.fn(), info: vi.fn() } as never,
     });
@@ -133,6 +161,8 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       app,
       port,
       appConfig: {},
+      featurePreviews: previews,
+      eventBus,
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
@@ -170,6 +200,8 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
     closers.unshift(async () => {
+      configured.serverUpdate.stop();
+      await configured.projectRoomRuntime.close();
       await configured.projectTaskRoomRuntime?.close();
     });
     await configured.kitLifecycleReady;
@@ -197,20 +229,12 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       }
       return { status: response.status, json };
     };
-    return { store, orchestration, call };
+    return { store, orchestration, call, homeDir, previews };
   }
 
   test('the operator settles their Session; the read scope reads but cannot settle', async () => {
     const { store, orchestration, call } = await setup();
-    const parent = realpathSync(
-      makeTempDir('runtime-worktree-settlement-repo-'),
-    );
-    const repo = join(parent, 'repo');
-    mkdirSync(repo);
-    git(repo, 'init', '--quiet', '--initial-branch=main');
-    writeFileSync(join(repo, 'README.md'), 'project\n');
-    git(repo, 'add', 'README.md');
-    git(repo, 'commit', '--quiet', '-m', 'initial');
+    const repo = createRepository();
     const sessionId = 'route-session';
     const metadata = await new WorktreeProvisioningService().provision({
       repoPath: repo,
@@ -268,5 +292,188 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       status: 200,
       json: { data: { settlement: { outcome: 'discarded' } } },
     });
+  });
+
+  test('collision reads require the preview and show only readable active worktrees in the same Project', async () => {
+    const { store, orchestration, call, previews } = await setup();
+    const repo = createRepository();
+    const now = new Date().toISOString();
+    const startWriter = (
+      threadId: string,
+      cwd: string,
+      owner: string,
+      projectSlug: string,
+    ) => {
+      store.upsertSession({
+        threadId,
+        cwd,
+        provider: 'station-agent',
+        status: 'ready',
+        createdAt: now,
+        updatedAt: now,
+      });
+      store.appendEvent({
+        eventId: `${threadId}:started`,
+        threadId,
+        sessionId: threadId,
+        provider: 'station-agent',
+        method: 'session.started',
+        createdAt: now,
+        initialState: 'created',
+        metadata: { userId: owner, projectSlug },
+      });
+      expect(
+        orchestration.publishDurableStationEvent({
+          eventId: `${threadId}:turn`,
+          threadId,
+          provider: 'station-agent',
+          method: 'turn.started',
+          createdAt: now,
+          turnId: `${threadId}-turn`,
+          prompt: 'Edit the file',
+        }),
+      ).toBe(true);
+    };
+    for (const [id, owner, project, file] of [
+      ['visible', LOCAL_OPERATOR_PRINCIPAL_ID, 'one', 'visible.txt'],
+      ['private', 'another-owner', 'one', 'private.txt'],
+      ['other-project', LOCAL_OPERATOR_PRINCIPAL_ID, 'two', 'other.txt'],
+    ]) {
+      const cwd = join(repo, '..', id);
+      git(repo, 'worktree', 'add', '--quiet', '-b', id, cwd);
+      writeFileSync(join(repo, file), 'subject edit');
+      writeFileSync(join(cwd, file), 'other edit');
+      startWriter(id, cwd, owner, project);
+    }
+    startWriter('subject', repo, LOCAL_OPERATOR_PRINCIPAL_ID, 'one');
+    expect(orchestration.listActiveTurnThreadIds().sort()).toEqual([
+      'other-project',
+      'private',
+      'subject',
+      'visible',
+    ]);
+    const view = (id: string) =>
+      `/api/orchestration/sessions/${id}?view=workspace-collisions-v1`;
+    expect(await call(OPERATE, 'GET', view('subject'))).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled' },
+    });
+    await previews.setEnabled('parallel-worktree', true);
+    expect(await call(OPERATE, 'GET', view('private'))).toEqual({
+      status: 404,
+      json: { success: false, error: 'Session not found' },
+    });
+    expect(await call(OPERATE, 'GET', view('subject'))).toEqual({
+      status: 200,
+      json: {
+        success: true,
+        data: {
+          workspaceFileCollisions: [
+            { otherSessionId: 'visible', paths: ['visible.txt'] },
+          ],
+        },
+      },
+    });
+  });
+
+  test('checkpoint diffs require mutation authority and Undo rechecks both the preview and caller at confirmation', async () => {
+    const { orchestration, call, homeDir, previews } = await setup();
+    const repo = createRepository();
+    const threadId = 'checkpoint-session';
+    const turnId = 'checkpoint-turn';
+    const file = join(repo, 'README.md');
+    const refs = new CheckpointRefStore();
+    const index = new CheckpointIndexStore(homeDir);
+    orchestration.seedSessionRecord({
+      threadId,
+      provider: 'station-agent',
+      ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
+    });
+    for (const phase of ['baseline', 'settle'] as const) {
+      writeFileSync(file, `${phase}\n`);
+      const captured = await refs.capture({
+        repoDir: repo,
+        threadId,
+        turnId,
+        checkpointId: `cp-${phase}`,
+        kind: phase,
+      });
+      if (captured.status !== 'captured')
+        throw new Error(`Failed to capture ${phase}`);
+      index.recordTurnPhase(threadId, turnId, () => ({
+        [phase]: { status: 'captured', ...captured.checkpoint },
+      }));
+    }
+    git(repo, 'config', 'color.diff', 'always');
+    git(repo, 'config', 'diff.noprefix', 'true');
+    const checkpoints = `/api/orchestration/sessions/${threadId}/checkpoints`;
+    const diff = `${checkpoints}?diff=${turnId}`;
+    expect(await call(OPERATE, 'GET', diff)).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled' },
+    });
+    await previews.setEnabled('parallel-worktree', true);
+    const mutation = vi.spyOn(orchestration, 'canUserMutateSession');
+    mutation.mockReturnValueOnce(false);
+    expect(await call(OPERATE, 'GET', checkpoints)).toMatchObject({
+      status: 200,
+    });
+    expect(await call(OPERATE, 'GET', diff)).toEqual({
+      status: 404,
+      json: { success: false, error: 'Session not found' },
+    });
+    mutation.mockRestore();
+    const patch = await call(OPERATE, 'GET', diff);
+    expect(patch).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          patch: expect.stringContaining('diff --git a/README.md b/README.md'),
+        },
+      },
+    });
+    expect(patch.json.data.patch).not.toContain('\u001b');
+    expect(patch.json.data.patch).toContain('+settle');
+
+    const preview = await call(
+      OPERATE,
+      'POST',
+      `${checkpoints}/${turnId}/restore-preview`,
+      { phase: 'undo' },
+    );
+    expect(preview).toMatchObject({
+      status: 200,
+      json: { data: { undoTurn: true } },
+    });
+    const confirm = () =>
+      call(OPERATE, 'POST', `${checkpoints}/${turnId}/restore`, {
+        confirmed: true,
+        previewId: preview.json.data.previewId,
+        expectedCurrentTreeSha: preview.json.data.currentTreeSha,
+      });
+    await previews.setEnabled('parallel-worktree', false);
+    expect(await confirm()).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled' },
+    });
+    expect(readFileSync(file, 'utf8')).toBe('settle\n');
+    await previews.setEnabled('parallel-worktree', true);
+    const recheck = vi
+      .spyOn(orchestration, 'canUserMutateSession')
+      .mockReturnValueOnce(true)
+      .mockReturnValue(false);
+    expect(await confirm()).toMatchObject({
+      status: 409,
+      json: { reason: 'authorization_changed' },
+    });
+    recheck.mockRestore();
+    expect(readFileSync(file, 'utf8')).toBe('settle\n');
+    expect(
+      await call(
+        OPERATE,
+        'GET',
+        `/api/orchestration/sessions/${threadId}/checkpoint-restores`,
+      ),
+    ).toMatchObject({ status: 200, json: { data: [] } });
   });
 });
