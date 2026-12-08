@@ -1,0 +1,11 @@
+{
+  "revision": "a284a4cd279c16070ac959185ebacc2edeb408e7",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the header and Project search openers into CommandPalette and GlobalFind. Checked empty Go to, Actions and Chats, ranked All results ending in Ask, the > action prefix, Project scope, filter-specific recent Tasks, connected Station search, and Cmd/Ctrl+Enter app placement. The exact-message inspector keeps the selected row and scroll position on Back. The footer and row chords share a desktop keyboard-hint condition.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the diagnostic inventory against EngineProxyConfigurationError and both route handlers. The existing wire code engine_proxy_unavailable maps to the closed provider_error kind and keeps retry ineligible because the selected proxy, address or key needs repair. No kind, envelope shape or route refusal changed.","inputs":["docs/reference/contracts.md","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the provider failure contract delta and both configuration refusal routes. The existing engine_proxy_unavailable spelling and setup response are preserved. The mapping selects an existing non-retryable provider_error kind. SDK search APIs, Project scope and resolve-open contracts are unchanged by the palette presentation.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider-failure.ts"]}
+  ]
+}

@@ -32,38 +32,38 @@ does not open while another dialog is open, and you can rebind it under
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
-When the **Global find** Feature Preview is enabled in Settings → Advanced,
-the header and keyboard shortcut open one search for chats, Tasks, messages,
-places and commands. An empty search shows recent work and suggested actions.
-Type two characters to search Task and message content. Choose **Commands**
-or start with `>` to search commands. Use **Project scope** to narrow your
-search. Search from a Project starts there, and **All Projects** widens it.
-Choose **Read matched message** to inspect the exact text. **Back to search**
-returns to the selected result. Under **Messages**, **Search connected Stations**
-opens the connected message search.
+With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
+and its items, the Station by name, Discover apps and Settings. It uses two
+columns on a wide screen and one on a phone. **Actions** starts with New chat,
+New project, Connect a device and Add a provider. **Chats** follows.
 
-With the preview off and nothing typed, the palette starts with **Suggestions** (such as New chat
-and New Board), then **Recent** (up to five items you ran on this device,
-newest first), then **Places** to go. Every other command follows under its
-usual group. Rows with a shortcut show it.
+Type to search a ranked list of places, actions and chats. **Ask Station about
+…** appears at the end of the unfiltered list and opens a new chat with your
+text as a draft. Start with `>` for actions only. Typing `>` on its own keeps
+the four common actions at the top. Among close matches, items you use often
+rank higher. **Reset command history** clears that preference on this device.
 
-Type to search. Results are grouped into commands, actions (such as opening the
-chat dock, a new Board, the tour, **Troubleshoot an issue** or **Report a problem**), places to go,
-plugins, Settings rows, open chats, Projects, workspace panes, Agents and
-skills. After two characters it also searches chat messages.
-Among close matches, items you use often rank higher; **Reset command history**
-clears that. Choose
-**Search Tasks and messages** at the top to switch to workspace search.
+Enable the **Global find** Feature Preview in Settings → Advanced to include
+chat titles, Tasks and messages in the same ranked list. Type two characters to
+search Task and message content. The **Chats**, **Tasks**, **Messages** and
+**Commands** filters narrow the list. With no query, **Tasks** shows recent
+Tasks. Search from a Project starts there. Use **Project scope** to switch
+Projects or choose **All Projects**.
 
-A command row shows its current shortcut, if it has one, so the palette doubles
-as a way to learn them.
+Choose **Read matched message** to inspect the exact historical text. **Back
+to search** restores the selected result and scroll position. From **Messages**,
+choose **Search connected Stations** to search other Stations. With Global find
+off, choose **Search Tasks and messages** in the palette to open workspace search.
 
-Use the arrow keys to move, Return to run the highlighted item, and Escape or a
-click outside to close; a key legend at the bottom repeats this unless the
-device's main pointer is touch. Running an item usually closes the palette and returns
-focus to where you were, including to the header entry if you opened it there. Some items keep it open, such as
-**Reset command history**, which shows whether the reset worked, and a message
-found on another Station, which explains that it cannot be opened here.
+Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**
+(or **Ctrl+Enter**) opens an app beside the page in a dock region. For other
+rows, it works like Enter. Escape or a click outside closes the palette.
+Phones use a bottom sheet with one column and 44px rows. Row shortcuts and the
+keyboard footer appear on wider layouts with a fine pointer.
+
+Running an item usually closes the palette and returns focus to the opener.
+**Reset command history** keeps the palette open to show the result. A message
+from another Station shows where it was found if it cannot open here.
 
 ## Shortcut list
 

@@ -33,6 +33,7 @@ import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import type { ProviderConnection } from '../provider-settings/types';
 import { ProviderKeyFix } from './ProviderKeyFix';
 import { ProviderUsage } from './ProviderUsage';
+import { ProxyEngines } from './ProxyEngines';
 import {
   type ProviderUse,
   providerAttention,
@@ -40,6 +41,8 @@ import {
 } from './provider-attention';
 import { localModelRows, modelSizeWords } from './provider-kinds';
 import {
+  addedByAddress,
+  checkedWords,
   enginesRoutedThrough,
   keyFacts,
   providerBrand,
@@ -47,21 +50,6 @@ import {
   providerTag,
 } from './provider-rows';
 import './ProviderPage.css';
-
-/** "10:42" today, "Nov 19, 16:05" before: when a check ran, in the reader's format. */
-function checkedWords(checkedAt: string | null | undefined): string {
-  const at = checkedAt ? Date.parse(checkedAt) : Number.NaN;
-  if (!Number.isFinite(at)) return 'Not checked';
-  const date = new Date(at);
-  const today = new Date();
-  const time = date.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  return date.toDateString() === today.toDateString()
-    ? time
-    : `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`;
-}
 
 /** The one line a closed "Technical detail" shows: "HTTP 401 from api.example.com at 10:42". */
 function technicalSummary(
@@ -437,6 +425,9 @@ export function ProviderPage({
                 />
               )}
             </PageCallout>
+          )}
+          {(kind === 'proxy' || addedByAddress(provider)) && (
+            <ProxyEngines provider={provider} engines={engines} />
           )}
           <PageGroup label="What uses it">
             {uses.length === 0 ? (

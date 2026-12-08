@@ -3718,8 +3718,25 @@ An ACP row exposes its current `config.acpProbeStatus` when observed and
 Rows can include `runtimeCatalog` model observations and readiness evidence.
 Claude/Codex engine `config.proxyConnectionId` refers to an enabled saved
 OpenAI-compatible provider; its current address/key are resolved at
-launch. `config.modelRoute` is a secret-free discovery projection, not an
-editable credential. Selecting a missing/disabled proxy refuses launch.
+launch. A write that newly routes Claude Code (which needs the Anthropic Messages
+format) or Codex (which needs OpenAI Responses) to a provider first asks that
+provider the same question as `POST /api/connections/:id/formats`, and is refused with
+400, `persisted: false` and `code: "engine_proxy_format_unanswered"` (the
+provider's address does not answer the format) or
+`"engine_proxy_format_unconfirmed"` (it could not be asked: the key was refused,
+it was limiting requests, or it did not answer), each with one fixed sentence.
+The question is asked where the app configuration is written, so `PUT
+/api/connections/:id`, `PUT /config/app` (the `agentConnections` composite),
+`station config set` and Station Control's `update_config` all meet it. An engine
+saved again on the provider it already uses is not asked. Editing the address or
+key of a provider an engine routes through asks the new configuration before the
+edit is written, and refuses it, with the same two codes and a sentence that
+says to change the engine's provider first, when the provider would no longer
+answer that engine's format. `config.modelRoute` is a secret-free discovery projection, not an
+editable credential. Selecting a missing/disabled proxy refuses launch. A launch
+is built from the provider its check was asked of: a provider edited while that
+check ran is asked again as it is now, once, and the launch is refused if it
+changes again.
 
 A cached catalog, built-in selector, prerequisite check, and successful smoke
 are different facts. Preserve the returned source/freshness/completeness fields;
@@ -3884,6 +3901,40 @@ trailing slash does not count as a change), but the path and query are
 case-sensitive, so a path that differs only in case is another address. The
 same holds on `PUT /api/providers/:id`.
 
+### Check a Saved Provider's Request Formats
+
+```http
+POST /api/connections/:id/formats
+```
+
+Asks a saved OpenAI-compatible provider which request formats its own address
+answers, with the key it was saved with, and keeps the answer with the provider
+for that exact configuration. `data` is `{ formats, checkedAt }`, where `formats`
+has an answer for each of `openai-chat`, `openai-responses` and
+`anthropic-messages`: `answers`, `does-not-answer` or `unknown`. The provider's
+check evidence (`readinessEvidence.check`) then carries `formats` and
+`formatsCheckedAt` after a restart too, and an edit to the provider's address, the
+named format or its key retires them. The stored record is Station's own: it is
+never returned by the provider routes and never taken from a request. The request
+format check is the one described under [Check a Provider Before
+Saving](#check-a-provider-before-saving). Only a provider added by its address (a
+proxy or a custom endpoint) is asked; a service preset answers 400, because its
+key is not sent to routes it does not use. The route holds the draft check's
+authority, with its own explicit pairing-scope row: the Station operator in
+person, and a device that holds `orchestration:operate` without being the operator
+answers 403 `operator_only`. A provider that is not saved is 404 with `code:
+"connection_not_found"`, so a host that has no such route (a plain 404) can be
+told apart from it, one with no address is 400, and a refused destination is 400
+with its fixed sentence. The save that routes an engine asks internally and does not
+come through this route. Before it asks, a write that routes an engine meets the
+prerequisites of the dedicated route, in its words: the provider must exist, be
+enabled and OpenAI-compatible, have a valid HTTP or HTTPS address without
+credentials, query or fragment, and have a key. A write that names one that is not
+is refused with 400, `persisted: false` and `code: "engine_proxy_unavailable"`.
+The stored record holds the answers, the address, the named format and a random
+credential revision that Station mints when the key changes; it holds no key and
+nothing computed from one.
+
 ### Check a Provider Before Saving
 
 ```http
@@ -3914,6 +3965,33 @@ made. Loopback and private LAN addresses are allowed,
 because a local or LAN Ollama and a self-hosted gateway are real providers. A
 redirect is never followed; the check reports it as the provider's address
 moving.
+
+A body whose `config.apiFormat` is `"detect"` (and whose provider passed) also
+answers `formats`: for each of `openai-chat`, `openai-responses` and
+`anthropic-messages`, `answers`, `does-not-answer` or `unknown`. The check sends
+each format's route one empty-bodied request, so no model is ever run. The route
+is the one the engine will use: Claude Code adds `/v1/messages` to the address
+without `/v1`, and Codex adds `/v1` when it is missing and then `/responses`,
+built by the functions engine launch uses. A status alone is not evidence, so each
+format is also asked of a path that cannot exist. `answers` needs the protocol's
+own validation error (OpenAI-style `{ "error": {…} }`, or Anthropic's `{ "type":
+"error", "error": { "type": … } }`, at most a few kilobytes read, through the
+guarded bounded reader) on a refusal of the empty body (400, 415 or 422), paired
+with a nonexistent path that is plainly missing (404, 405 or 501). A nonexistent
+path answered any other way (a validation error, a 401 or 403, limited requests, a
+redirect) is a gateway's policy, not evidence about the route, and settles
+nothing. `does-not-answer` needs a missing route (404, 405 or 501) that the
+nonexistent path shares, from an address that answered another format's route as a
+real server would. Anything else (a generic 400 for every path, a 400 on the route
+and a 403 on the nonexistent path, a 404 behind a policy that hides routes, the
+key refused, requests limited, a failing server, a redirect) is `unknown`. Nothing the server sent is
+passed on, and each request goes through the same destination policy and never
+follows a redirect. A body that names `"openai"` or sets none is not probed. A body
+that names `"anthropic"` is checked as Anthropic's own endpoint (its model list and
+its Messages route), so an endpoint that serves only Messages can be added, and
+fails when the address does not answer Anthropic's format. A check followed by the
+save of the same address, format and key keeps what it saw with the provider. Any
+other value of `apiFormat` on an OpenAI-compatible save or check is refused with 400.
 
 The `reason` is always one of a fixed set of sentences, chosen by the kind of the
 failure and never text taken from it: an HTTP status class (the key refused,
@@ -8153,7 +8231,10 @@ path yet. Station has no other terminal listener; see the
 
 ### Get Voice Port
 
-`GET /api/system/voice-port` returns the analogous configured base plus 2.
+`GET /api/system/voice-port` returns the analogous configured base plus 2. To a
+page on an added allowed address (which holds no voice socket) it answers
+`{ success: true, voice: false }` and no port, and the SDK's `fetchVoicePort`
+rejects with the fixed sentence the voice control shows.
 Provider/device capability and WebSocket admission are separate from this
 number. Both handlers are in the [status owner](../../src-server/routes/system/system-status-routes.ts).
 
@@ -8758,6 +8839,52 @@ exact method/path pairs:
 - `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
+
+### Allowed addresses
+
+The start-up list (`ALLOWED_ORIGINS` and `--allowed-origin`, read-only and
+always in force) names the pages that may call this Station. The stored list
+the operator edits is **bearer-only**. A page on a stored address may connect a
+device with a code, and that device then uses the Station from there with its
+own bearer and nothing else:
+
+- The code request (`POST .../pairing/request`), the bearer exchange
+  (`POST .../pairing/exchange` without cookie delivery) and the address check
+  below carry no credential, so they need none.
+- Every other request is admitted only when it carries an `Authorization`
+  bearer: the compatibility handshake, the authority read and the `/api` routes,
+  same-origin or cross-origin. Its `Cookie` header is removed before anything
+  reads it, deployment-account authentication never runs for it, and a request
+  with no bearer is refused (403 `origin_forbidden`, no CORS headers).
+- A same-origin browser read carries no `Origin`, so the address it was sent to
+  decides: the `Host` the browser used (the one Station's own proxy attested, or
+  the request's own `Host` when nothing sits in front; `X-Forwarded-Host` is
+  never read). When that address is on the stored list and is not one of
+  Station's own, the request is held to the same rule at the same boundary, ahead
+  of cookie admission, account authentication and the voice-port answer. A
+  protected request whose only credential is a cookie is refused (403
+  `origin_forbidden`), a request with a bearer is answered with the cookie
+  removed, and a public route is served as it always was. A request that names no
+  address of its own, and every address that is configured, is unchanged.
+- CORS for a stored address is credential-free: the exact `Origin` echoed, the
+  SDK's headers allowed on a preflight, and never
+  `Access-Control-Allow-Credentials`.
+- Never open to a stored address: the WebSocket listeners (voice included; the
+  voice upgrade is refused for a loopback peer and for an off-host peer alike,
+  before its own bearer is tried), the cookie exchange (a page asking for cookie delivery is refused before the offer
+  is spent, and takes the bearer instead), the access request, and any change to
+  this list. `GET /api/system/voice-port` answers such a page
+  `{ success: true, voice: false }`.
+
+Removing a stored address never removes a start-up one.
+
+- `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`; a stored address that is also one of Station's own is listed once, as `own` or `startup`. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
+- `POST /api/pairing/allowed-addresses` with `{ origin }` adds one. The origin is a bare `http:` or `https:` origin, checked as typed: a path, a query or fragment (even an empty `?` or `#`), user-info, a backslash, a percent-encoded or wildcard host, a trailing-dot host, a bad port or another scheme is 400 `invalid_address`. Case and a default port are normalised the way a browser writes `Origin`; one already allowed (including one of Station's own or set at start-up) is 409 `address_exists`; more than 32 stored is 409 `address_limit_reached`. The operator credential adds it (201). An operator session answers 202 `step_up_required` and adds it only after the passkey check commits. A change made with the operator session cookie must come from one of Station's own pages (403 `origin_forbidden` otherwise).
+- `POST /api/pairing/allowed-addresses/remove` with `{ origin }` removes a stored one (a start-up or own address is 409 `address_fixed`; an unknown one is 404 `address_not_found`). Removing only narrows access, so an operator session needs no passkey, but it too must come from one of Station's own pages.
+
+`GET /.well-known/station/v1/pairing/address-status` lets a page on any address ask whether this Station takes a code from it, so a device can say so before it spends one. It is the one request the origin gates let through from an unlisted address, because a browser hides their 403 from the page. It takes no credentials and no query, runs before deployment-account authentication and reads no account credential, and creates nothing: no code, offer or request is spent by asking. The answer is always `{ accepts: boolean }`: no name, no list and no source. A request with no `Origin` answers `{ accepts: false }`; a query string is 400 `invalid_request`, as on the other public pairing routes; one peer is limited to 60 reads a minute (429 `rate_limited`), counted before any origin is read. It has one CORS owner, which echoes the asking `Origin` and never sends `Access-Control-Allow-Credentials`, for a configured, a stored and an unlisted address alike. The check covers the address half of a code request. An access request also applies the browser's fetch-site rule and refuses a page on a stored address outright, so "accepted" says nothing about asking for access from another address.
+
+A Device with `access:devices` never changes the list: it widens who may connect a device from another address. Each change is logged as `station.allowed_address.changed` with its actor and no address.
 
 A person-bound Device also needs the Admin group ceiling. Only the operator can
 add or remove `access:devices`; delegated administrators may change other device

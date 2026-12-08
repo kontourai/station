@@ -76,7 +76,9 @@ describe('ConnectionManagerModal under a managed pairing refusal', () => {
       fetch.mock.calls.some(([url]) => String(url).includes('/pairing/offers')),
     ).toBe(false);
     // Paired devices stay reachable from it.
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
     const approve = await screen.findByRole('button', {
       name: 'Connect a device',
     });

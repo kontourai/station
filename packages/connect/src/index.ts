@@ -60,6 +60,10 @@ export {
   connectionRouteRemovable,
 } from './core/connectionRoutes';
 export {
+  DEVICE_ACCESS_LEVELS,
+  describeConnectedAccess,
+} from './core/deviceAccessLevels';
+export {
   describeDeviceAccountBinding,
   describeDeviceActivity,
   describeDeviceScope,
@@ -70,6 +74,7 @@ export type {
   PendingPairingExchange,
 } from './core/devicePairing';
 export {
+  accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
@@ -82,6 +87,7 @@ export {
   retirePendingExchangeAfterReview,
   savePendingExchange,
   setNativePairingExchangeTransport,
+  stationAddressForDisplay,
 } from './core/devicePairing';
 export type {
   EndpointCompatibility,
@@ -207,6 +213,7 @@ export {
 } from './react/DevicePairingPanel';
 export { HttpsPreferenceHint } from './react/HttpsPreferenceHint';
 export type {
+  PairedDeviceSummary,
   PairingCompletionDeps,
   PairingCompletionTarget,
 } from './react/pairingCompletion';
@@ -242,4 +249,5 @@ export type {
   UseNetworkDiscoveryResult,
 } from './react/useNetworkDiscovery';
 export { useNetworkDiscovery } from './react/useNetworkDiscovery';
+export { usePairedDeviceCompletion } from './react/usePairedDeviceCompletion';
 export { usePendingPairingApproval } from './react/usePendingPairingApproval';
