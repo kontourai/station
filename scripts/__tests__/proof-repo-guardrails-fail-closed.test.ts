@@ -252,6 +252,12 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       "onClick={() => void fetch('/api/model-connections')}",
     ],
     [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void fetch('/api/connections');",
+    ],
+    [
       'PluginManagementView',
       'src-ui/src/views/PluginManagementView.tsx',
       'onClick={() => void updateCheck.refetch()}',
