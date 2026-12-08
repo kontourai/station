@@ -6,14 +6,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import { fireEvent, render, screen } from '@testing-library/react';
-import {
-  beforeEach,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-  vi,
-} from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 const agentCatalog = vi.hoisted(() => ({
   agents: [] as EnrichedAgentProjection[],
@@ -509,23 +502,24 @@ describe('JobFormModal schedule compatibility', () => {
       document.getElementById(submit.getAttribute('aria-describedby') ?? '')
         ?.textContent;
 
+    // In the form's own order: instructions first, the name last.
     expect(submit).toHaveProperty('disabled', true);
-    expect(reason()).toBe('Add a name');
-
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'Daily briefing' },
-    });
     expect(reason()).toBe('Add instructions');
 
     fireEvent.change(screen.getByLabelText('Instructions'), {
       target: { value: 'Summarize my day' },
     });
+    expect(reason()).toBe('Add a name');
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Daily briefing' },
+    });
     expect(submit).toHaveProperty('disabled', false);
     expect(submit.hasAttribute('aria-describedby')).toBe(false);
-    expect(screen.queryByText('Add instructions')).toBeNull();
+    expect(screen.queryByText('Add a name')).toBeNull();
   });
 
-  test('asks what, then where, then when', () => {
+  test('asks what, then where, then when, and the name last', () => {
     const previous = hostCapability.conversationTarget;
     hostCapability.conversationTarget = true;
     onTestFinished(() => {
@@ -533,11 +527,11 @@ describe('JobFormModal schedule compatibility', () => {
     });
     render(<JobFormModal onClose={vi.fn()} />);
     const order = [
-      screen.getByLabelText('Name'),
-      screen.getByText('Agent', { selector: '.schedule__field-label' }),
       screen.getByLabelText('Instructions'),
+      screen.getByText('Agent', { selector: '.schedule__field-label' }),
       screen.getByRole('combobox', { name: 'Run in' }),
       screen.getByRole('group', { name: 'Repeats' }),
+      screen.getByLabelText('Name'),
     ];
     for (let i = 1; i < order.length; i += 1) {
       expect(
@@ -566,9 +560,12 @@ describe('JobFormModal schedule compatibility', () => {
         onClose={vi.fn()}
       />,
     );
-    // Opening a cron the day editor cannot express shows it as Cron, unchanged.
+    // Opening a cron the day editor cannot express shows it as Custom,
+    // unchanged.
     expect(
-      screen.getByRole('button', { name: 'Cron' }).getAttribute('aria-pressed'),
+      screen
+        .getByRole('button', { name: 'Custom' })
+        .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.queryByRole('group', { name: 'Schedule type' })).toBeNull();
 
@@ -1120,7 +1117,7 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cron' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
 
     // The zone is named once, in the summary; no second line repeats it, and
     // none of the editor reads in UTC.

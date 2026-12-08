@@ -263,7 +263,7 @@ export function JobFormModal({
     ...Object.fromEntries(extraFields.map((f) => [f.key, job?.[f.key] || ''])),
   });
   const [cronInput, setCronInput] = useState(form.cron);
-  // One "Repeats" choice. "On days" and "Cron" are both calendar schedules;
+  // One "Repeats" choice. "On days" and "Custom" are both calendar schedules;
   // which one shows is the form's, decided once from the expression it opened
   // with so an existing cron is never rewritten by being looked at.
   const [repeat, setRepeat] = useState<Repeat>(() =>
@@ -618,19 +618,20 @@ export function JobFormModal({
     !monitorValid ||
     newJobPromptMissing ||
     newJobAgentUnrunnable;
-  // What the person can do about a disabled Create, beside it. Only the
-  // reasons they can act on here; a pending check or save says nothing.
+  // What the person can do about a disabled Create, beside it, in the
+  // form's own order. Only reasons they can act on here; a pending check or
+  // save says nothing.
   const submitBlocker =
     !submitDisabled || interactionDisabled || checkingSetup
       ? null
-      : !nameValid
-        ? 'Add a name'
+      : newJobPromptMissing
+        ? 'Add instructions'
         : newJobAgentUnrunnable
           ? 'Choose an agent that can run'
-          : newJobPromptMissing
-            ? 'Add instructions'
-            : !scheduleValid
-              ? 'Finish the schedule'
+          : !scheduleValid
+            ? 'Finish the schedule'
+            : !nameValid
+              ? 'Add a name'
               : !monitorValid
                 ? 'Finish the monitor'
                 : null;
@@ -689,42 +690,15 @@ export function JobFormModal({
             </select>
           </label>
         )}
-        {/* A container, not a wrapping label: the error and hint below are
-            the field's description, not part of its name. */}
-        <div className="schedule__field">
-          <label htmlFor="schedule-name" className="schedule__field-label">
-            Name
-          </label>
-          <input
-            id="schedule-name"
-            value={form.name}
-            onChange={(event) => {
-              setNameTouched(true);
-              set('name')(event);
-            }}
-            maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
-            placeholder="Daily briefing"
-            readOnly={renameLocked}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={
-              nameError
-                ? 'schedule-name-error'
-                : renameUnsupported
-                  ? 'schedule-name-locked'
-                  : undefined
-            }
+        <label className="schedule__field">
+          <span className="schedule__field-label">Instructions</span>
+          <textarea
+            value={form.prompt}
+            onChange={set('prompt')}
+            rows={3}
+            placeholder="What should the agent do?"
           />
-          {nameError && (
-            <span id="schedule-name-error" className="schedule__field-error">
-              {nameError}
-            </span>
-          )}
-          {renameUnsupported && (
-            <span id="schedule-name-locked" className="schedule__field-hint">
-              Renaming needs a newer version of this Station.
-            </span>
-          )}
-        </div>
+        </label>
         {/* #1536 S1: the catalog READ's state is one fact about one catalog, so
             it is stated once — above whichever Agent field this form is
             showing. It used to live inside the non-monitor branch only, which
@@ -799,15 +773,6 @@ export function JobFormModal({
               )}
           </div>
         )}
-        <label className="schedule__field">
-          <span className="schedule__field-label">Instructions</span>
-          <textarea
-            value={form.prompt}
-            onChange={set('prompt')}
-            rows={3}
-            placeholder="What should the agent do?"
-          />
-        </label>
         {runIn === 'project' && (
           <div className="schedule__field">
             <span className="schedule__field-label">Run in</span>
@@ -985,7 +950,7 @@ export function JobFormModal({
                 ['weekly', 'On days'],
                 ['every', 'Every'],
                 ['at', 'Once'],
-                ['cron', 'Cron'],
+                ['cron', 'Custom'],
               ] as const
             ).map(([kind, label]) => (
               <button
@@ -1079,6 +1044,42 @@ export function JobFormModal({
                 <span>Remove it after it runs</span>
               </label>
             </>
+          )}
+        </div>
+        {/* A container, not a wrapping label: the error and hint below are
+            the field's description, not part of its name. */}
+        <div className="schedule__field">
+          <label htmlFor="schedule-name" className="schedule__field-label">
+            Name
+          </label>
+          <input
+            id="schedule-name"
+            value={form.name}
+            onChange={(event) => {
+              setNameTouched(true);
+              set('name')(event);
+            }}
+            maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
+            placeholder="Daily briefing"
+            readOnly={renameLocked}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={
+              nameError
+                ? 'schedule-name-error'
+                : renameUnsupported
+                  ? 'schedule-name-locked'
+                  : undefined
+            }
+          />
+          {nameError && (
+            <span id="schedule-name-error" className="schedule__field-error">
+              {nameError}
+            </span>
+          )}
+          {renameUnsupported && (
+            <span id="schedule-name-locked" className="schedule__field-hint">
+              Renaming needs a newer version of this Station.
+            </span>
           )}
         </div>
         {!targeted && (
