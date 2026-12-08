@@ -1,0 +1,23 @@
+{
+  "revision": "a09baf51c53f61b9a47bfe1665718e37759b5d9c",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Added the paragraph on a conversation's own worktree: kept at Session exit for every conversation that can be opened again, removed only by a person's discarded settlement (API only today), ephemeral starts unchanged. Checked against keptAtSessionExit, resolveCleanupPolicy and the settlement route.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/execution-target/__tests__/execution-target-execution.test.ts","src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture.md","note":"A conversation that can be continued now provisions its Project worktree with the preserve policy; an ephemeral start keeps the cleanup policy. Checked each citing page: none says a conversation's worktree is removed at Session exit, and the module map's line on preserved worktrees stays true.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A conversation that can be continued now provisions its Project worktree with the preserve policy; an ephemeral start keeps the cleanup policy. Checked each citing page: none says a conversation's worktree is removed at Session exit, and the module map's line on preserved worktrees stays true.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"A conversation that can be continued now provisions its Project worktree with the preserve policy; an ephemeral start keeps the cleanup policy. Checked each citing page: none says a conversation's worktree is removed at Session exit, and the module map's line on preserved worktrees stays true.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"A conversation that can be continued now provisions its Project worktree with the preserve policy; an ephemeral start keeps the cleanup policy. Checked each citing page: none says a conversation's worktree is removed at Session exit, and the module map's line on preserved worktrees stays true.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A conversation that can be continued now provisions its Project worktree with the preserve policy; an ephemeral start keeps the cleanup policy. Checked each citing page: none says a conversation's worktree is removed at Session exit, and the module map's line on preserved worktrees stays true.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added a test for the exit policy a start provisions with (continuable against ephemeral). No page claim depends on it beyond the design note edited in this change.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Added a test for the exit policy a start provisions with (continuable against ephemeral). No page claim depends on it beyond the design note edited in this change.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added a test for the exit policy a start provisions with (continuable against ephemeral). No page claim depends on it beyond the design note edited in this change.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]}
+  ]
+}

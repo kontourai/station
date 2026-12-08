@@ -1,0 +1,11 @@
+{
+  "revision": "d947d1cb5e95c2f6529cbe5a1e586eb64ffe0d28",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Checked that the immutable-media builder fixture now reads a linked subsystem module while still publishing the captured bytes and catching a changed UI source. The documentation review and capture rules are unchanged.","inputs":["scripts/__tests__/learning-media.test.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Checked the graph exporter against the indexed subsystem maps. It observes the same tracked source snapshots as the documentation readers, anchors module records to the owning subsystem, and resolves references relative to that source. Export and validation retain the documented provenance rules.","inputs":["examples/repository-knowledge-graph/graph.mjs"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Checked the graph exporter against the indexed subsystem maps. It observes the same tracked source snapshots as the documentation readers, anchors module records to the owning subsystem, and resolves references relative to that source. Export and validation retain the documented provenance rules.","inputs":["examples/repository-knowledge-graph/graph.mjs"]}
+  ]
+}
