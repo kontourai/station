@@ -4,11 +4,13 @@ import {
   DEVICE_PAIRING_PROTOCOL_VERSION,
   type DeviceAccountBindingCandidate,
   type DevicePairingAccessRequestResponse,
+  type DevicePairingExchangeAccess,
   type DevicePairingExchangeResponse,
   type DevicePairingOffer,
   type DevicePairingRequest,
   type PairedDevice,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   parsePairingScope,
@@ -16,6 +18,7 @@ import {
 import type { StationProfileCredentialRef } from '@kontourai/station-contracts/station-profile';
 import { encodeBase64Url } from '@kontourai/station-shared/base64url';
 import { clientProtocolHeaders } from '@kontourai/station-shared/client-protocol';
+import { STATION_NATIVE_SHELL_ORIGINS } from '@kontourai/station-shared/native-shell-origin';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   heldPendingPairingExchange,
@@ -214,8 +217,89 @@ export function decodeDevicePairingPayload(
   }
 }
 
+/**
+ * The origin of the page this code runs in, or undefined outside a browser
+ * page. Read through `globalThis` because this module also type-checks under
+ * a Node `lib`, where `window` is not a name.
+ */
+function pageOrigin(): string | undefined {
+  const origin = (globalThis as { location?: { origin?: unknown } }).location
+    ?.origin;
+  return typeof origin === 'string' ? origin : undefined;
+}
+
 /** Long enough for a slow tailnet hop, short enough to retry within the offer. */
 const PAIRING_REQUEST_TIMEOUT_MS = 20_000;
+
+/** What asking a Station whether it accepts this page's address came back with. */
+export type PairingAddressCheck =
+  /** The Station answered and takes a code from this page's address. */
+  | { state: 'accepted' }
+  /** The Station answered and does not list this page's address. */
+  | { state: 'blocked' }
+  /**
+   * No answer a page can read: the Station is off, out of reach, or an older
+   * one whose gate refuses an unlisted page with a response its browser hides.
+   */
+  | { state: 'unreachable' }
+  /** A Station that predates the check; nothing is known, so nothing is refused. */
+  | { state: 'unchecked' };
+
+const ADDRESS_CHECK_TIMEOUT_MS = 6_000;
+const ADDRESS_CHECK_MAX_BYTES = 1_024;
+
+/**
+ * Asks a Station whether it takes a code from this page's address, before a
+ * code is spent on it. It is a bare cross-origin `GET` with no credentials
+ * and no body, which starts nothing on the Station: a code, an offer or a
+ * request is never created or used by asking. The answer is one boolean: the
+ * Station names itself to no page it has not accepted, so there is no name to
+ * show. A page on the Station's own address is accepted without asking.
+ * Anything unreadable is `unreachable`, never `accepted`.
+ */
+export async function checkPairingAddress(
+  endpoint: string,
+  signal?: AbortSignal,
+): Promise<PairingAddressCheck> {
+  let url: URL;
+  try {
+    url = new URL(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, endpoint);
+  } catch {
+    return { state: 'unreachable' };
+  }
+  if (url.origin === pageOrigin()) return { state: 'accepted' };
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), ADDRESS_CHECK_TIMEOUT_MS);
+  const abortFromCaller = () => abort.abort();
+  if (signal?.aborted) abort.abort();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      signal: abort.signal,
+    });
+    // A Station that has no such route: nothing to learn from it.
+    if (response.status === 404 || response.status === 405)
+      return { state: 'unchecked' };
+    if (!response.ok) return { state: 'unreachable' };
+    const text = await response.text();
+    if (text.length > ADDRESS_CHECK_MAX_BYTES) return { state: 'unreachable' };
+    const body = JSON.parse(text) as { accepts?: unknown } | null;
+    if (body?.accepts === true) return { state: 'accepted' };
+    return body?.accepts === false
+      ? { state: 'blocked' }
+      : { state: 'unreachable' };
+  } catch {
+    return { state: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abortFromCaller);
+  }
+}
 
 /**
  * True only for a request that never reached the Station. Anything else thrown
@@ -351,7 +435,7 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   insufficient_scope:
     'This Station refused this access request. Ask its operator to review permissions.',
   origin_forbidden:
-    'This Station does not allow access requests from this app address.',
+    'This page’s address isn’t on the Station’s allowed addresses, so nothing was sent. Scan the square code instead, or allow this address on the Station: Station › Devices with access › Allowed addresses.',
   invalid_request:
     'This Station rejected these pairing details. Check the code and the device name, then try again.',
   request_denied:
@@ -361,16 +445,16 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   request_not_confirmed:
     'Nobody has approved this request yet. Approve it on the Station, then try again.',
   approval_requires_operator:
-    'This request has to be approved on the Station itself: in the Station desktop app under Paired devices, or with its CLI’s “environment access approve”.',
+    'This request has to be approved on the Station itself: in the Station desktop app under Station › Devices with access, or with its CLI’s “environment access approve”.',
   identity_credential_quota_reached:
-    'This Station has already granted you as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
+    'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
   unattributed_credential_quota_reached:
-    'This Station has already granted as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
+    'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.',
   // #4519: the Station's managed policy allows no remote clients.
   'managed-policy-remote-clients':
     'This Station’s organization allows only its own computer to connect. Ask its administrator for help.',
   [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]:
-    'This Station no longer supports this version of the app. Install the latest Station app on this device, then pair again.',
+    'This Station no longer supports this version of the app. Install the latest Station app on this device, then connect again.',
 };
 
 /**
@@ -392,13 +476,56 @@ export function describePairingRequestFailure(error: unknown): string {
     : 'This Station refused the pairing request. Create a new code on the Station and try again.';
 }
 
-export function describeAccessRequestFailure(error: unknown): string {
+/**
+ * A Station takes an access request only from a page on its own address, or
+ * from the packaged app. A browser page anywhere else is refused, and the
+ * device says so before it sends anything rather than after.
+ */
+export function accessRequestNeedsOwnAddress(
+  endpoint: string,
+  packagedApp = false,
+): boolean {
+  const page = pageOrigin();
+  if (packagedApp || page === undefined) return false;
+  try {
+    const target = new URL(endpoint).origin;
+    return (
+      target !== page &&
+      !(STATION_NATIVE_SHELL_ORIGINS as readonly string[]).includes(page)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The Station address as a person reads it: without its scheme. */
+export function stationAddressForDisplay(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return endpoint.replace(/^https?:\/\//iu, '');
+  }
+}
+
+/** What a refused access request says: nothing was sent, and where to go instead. */
+function accessRequestOwnAddressMessage(endpoint: string | undefined): string {
+  const where = endpoint
+    ? `Open ${stationAddressForDisplay(endpoint)}`
+    : 'Open the Station’s own address';
+  return `The Station takes access requests only from its own address, so nothing was sent. ${where} and ask there, or use a code from the Station.`;
+}
+
+export function describeAccessRequestFailure(
+  error: unknown,
+  endpoint?: string,
+): string {
   const code = pairingFailureCode(error);
   const known = code ? PAIRING_REQUEST_FAILURE_MESSAGES[code] : undefined;
-  if (code !== 'rate_limited' && typeof known === 'string') return known;
   const status = (error as { status?: number } | null)?.status;
-  if (status === 403)
-    return 'This Station does not allow access requests from this app address.';
+  if (code === 'origin_forbidden')
+    return accessRequestOwnAddressMessage(endpoint);
+  if (code !== 'rate_limited' && typeof known === 'string') return known;
+  if (status === 403) return accessRequestOwnAddressMessage(endpoint);
   if (status === 429)
     return 'Too many access requests. Wait a moment, then try again.';
   return 'Could not send your request. Check the connection and try again.';
@@ -898,6 +1025,8 @@ export function exchangeDevicePairing(input: {
   credentialHandle?: string;
   credentialRef?: StationProfileCredentialRef;
   browserSession: boolean;
+  /** What the Station resolved for the issued credential; absent when it did not say. */
+  access?: DevicePairingExchangeAccess;
 }> {
   const exchangeInput = {
     ...input,
@@ -906,24 +1035,39 @@ export function exchangeDevicePairing(input: {
       pairingClientInstanceIdForOrigin(input.endpoint),
     operationId: input.operationId ?? randomCorrelationId(),
   };
+  const send = (browserSession: boolean | undefined) =>
+    pairingFetch<DevicePairingExchangeResponse>(
+      input.endpoint,
+      PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+      {
+        ...(browserSession
+          ? { delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY }
+          : {}),
+        clientInstanceId: exchangeInput.clientInstanceId,
+        offerId: input.offerId,
+        proof: input.proof,
+        requestId: input.requestId,
+      },
+      browserSession ? 'same-origin' : undefined,
+      undefined,
+      input.signal,
+    );
   const exchange = nativePairingExchangeTransport
     ? nativePairingExchangeTransport(exchangeInput)
-    : pairingFetch<DevicePairingExchangeResponse>(
-        input.endpoint,
-        PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
-        {
-          ...(input.browserSession
-            ? { delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY }
-            : {}),
-          clientInstanceId: exchangeInput.clientInstanceId,
-          offerId: input.offerId,
-          proof: input.proof,
-          requestId: input.requestId,
-        },
-        input.browserSession ? 'same-origin' : undefined,
-        undefined,
-        input.signal,
-      );
+    : send(input.browserSession).catch((error: unknown) => {
+        // A page on an address the Station only added is never given a
+        // cookie: it refuses that delivery before spending the offer, and
+        // this page takes the credential in the response instead, as a page
+        // on another address always does.
+        const refused = error as { code?: unknown; status?: unknown } | null;
+        if (
+          input.browserSession &&
+          refused?.status === 403 &&
+          refused.code === 'origin_forbidden'
+        )
+          return send(false);
+        throw error;
+      });
   return exchange.then((result) => ({
     environmentId: result.environmentId,
     // This is the exact UUID sent to the host and bound into its device grant.
@@ -944,5 +1088,35 @@ export function exchangeDevicePairing(input: {
     browserSession:
       'delivery' in result &&
       result.delivery === DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+    ...readExchangeAccess(result),
   }));
+}
+
+/**
+ * The receipt a Station attached to an exchange, or nothing. It came from a
+ * Station this device has not yet established trust in, so only the two exact
+ * fields, of the exact types, with a bounded scope string, are kept.
+ */
+function readExchangeAccess(
+  result: unknown,
+): { access: DevicePairingExchangeAccess } | Record<string, never> {
+  const access = (result as { access?: unknown } | null)?.access as
+    | Partial<DevicePairingExchangeAccess>
+    | undefined;
+  return access &&
+    typeof access.effectiveScope === 'string' &&
+    access.effectiveScope.length <= 512 &&
+    typeof access.ownerStanding === 'boolean'
+    ? {
+        access: {
+          effectiveScope: access.effectiveScope,
+          ownerStanding: access.ownerStanding,
+          ...(typeof access.stationName === 'string' &&
+          access.stationName.trim().length > 0 &&
+          access.stationName.length <= 80
+            ? { stationName: access.stationName.trim() }
+            : {}),
+        },
+      }
+    : {};
 }

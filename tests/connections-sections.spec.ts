@@ -91,7 +91,8 @@ interface Integration {
 const SECTIONS: ReadonlyArray<{
   path: string;
   title: string;
-  addLabel: string;
+  /** Left out for a page with nothing to add: Knowledge is a status page. */
+  addLabel?: string;
   addPath?: string;
 }> = [
   {
@@ -115,8 +116,6 @@ const SECTIONS: ReadonlyArray<{
   {
     path: '/customize/knowledge',
     title: 'Knowledge',
-    addLabel: 'Add knowledge source',
-    addPath: '/settings?view=knowledge',
   },
   // Not a Customize item and no longer listed anywhere: devices are on the
   // Station page. The address still opens its screen (relay invites name it).
@@ -503,6 +502,11 @@ test.describe('Customize page', () => {
       }
 
       const actionButtons = page.locator('.page__actions').getByRole('button');
+      if (!section.addLabel) {
+        // A page with nothing to add draws no add control at all.
+        await expect(actionButtons).toHaveCount(0);
+        continue;
+      }
       await expect(actionButtons).toHaveCount(1);
       // The action is NAMED, not merely present — see SECTIONS above.
       await expect(
@@ -796,6 +800,18 @@ test.describe('Customize items at 390x844', () => {
         }),
       ).toBeVisible();
 
+      if (!section.addLabel) {
+        // Knowledge has nothing to add: no button, and no sideways scroll.
+        await expect(page.getByRole('button', { name: /^Add\b/ })).toHaveCount(
+          0,
+        );
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        continue;
+      }
       const add = page.getByRole('button', {
         name: section.addLabel,
         exact: true,

@@ -24,3 +24,21 @@
   min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-sm);
 }
+
+/* Providers with no stored format answer: the name, and the operator's Check. */
+.engine-runs-through__unchecked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.engine-runs-through__unchecked li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-3);
+}

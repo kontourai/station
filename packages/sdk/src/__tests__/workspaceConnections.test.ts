@@ -43,8 +43,10 @@ vi.mock('../api', () => ({
 
 import {
   ConnectionCheckUnsupportedError,
+  ProviderFormatsUnsupportedError,
   useAgentConnectionQuery,
   useCheckModelConnectionMutation,
+  useCheckProviderFormatsMutation,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useModelPickerCatalogQuery,
@@ -849,5 +851,131 @@ describe('an engine save keeps the refusal it came back with', () => {
     await expect(save({ ok: false, status: 502 })).rejects.toMatchObject({
       status: 502,
     });
+  });
+});
+
+describe('useCheckProviderFormatsMutation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  const answer = {
+    formats: {
+      'openai-chat': 'answers',
+      'openai-responses': 'does-not-answer',
+      'anthropic-messages': 'unknown',
+    },
+    checkedAt: '2026-12-05T10:00:00.000Z',
+  };
+
+  function reply(status: number, body: unknown) {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
+
+  function formatsMutationFn() {
+    return lastMutationOptions<string>();
+  }
+
+  it('supported success: asks the saved provider by its id, answers the validated shape, and refetches what reads it', async () => {
+    reply(200, { success: true, data: answer });
+    useCheckProviderFormatsMutation();
+    const options = formatsMutationFn();
+
+    await expect(options.mutationFn('cli proxy')).resolves.toEqual(answer);
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://example.test/api/connections/cli%20proxy/formats',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    options.onSuccess(answer, 'cli proxy');
+    expect(reactQueryMocks.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['connections', 'cli proxy'],
+    });
+  });
+
+  it('an older host that has no such route is "this Station can’t check formats", not a failed check', async () => {
+    reply(404, { success: false, error: 'Not found' });
+    useCheckProviderFormatsMutation();
+    const failure = await formatsMutationFn()
+      .mutationFn('p')
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ProviderFormatsUnsupportedError);
+    expect((failure as Error).message).toBe(
+      "This Station can't check formats. Update Station to check them.",
+    );
+  });
+
+  it('a 404 with no JSON body at all is the same older host', async () => {
+    reply(404, '<html>404</html>');
+
+    useCheckProviderFormatsMutation();
+    await expect(formatsMutationFn().mutationFn('p')).rejects.toBeInstanceOf(
+      ProviderFormatsUnsupportedError,
+    );
+  });
+
+  it('a host that knows the route but not the provider says so in its own words', async () => {
+    reply(404, {
+      success: false,
+      code: 'connection_not_found',
+      error: "Connection 'p' not found",
+    });
+    useCheckProviderFormatsMutation();
+    const failure = await formatsMutationFn()
+      .mutationFn('p')
+      .catch((error: unknown) => error);
+
+    expect(failure).not.toBeInstanceOf(ProviderFormatsUnsupportedError);
+    expect((failure as Error).message).toBe("Connection 'p' not found");
+  });
+
+  it('an authorization refusal carries the host’s own words and is not an unsupported host', async () => {
+    reply(403, {
+      success: false,
+      code: 'operator_only',
+      error:
+        'Checking a provider’s formats is done from the Station operator’s device.',
+    });
+    useCheckProviderFormatsMutation();
+    const failure = await formatsMutationFn()
+      .mutationFn('p')
+      .catch((error: unknown) => error);
+
+    expect(failure).not.toBeInstanceOf(ProviderFormatsUnsupportedError);
+    expect((failure as Error).message).toBe(
+      'Checking a provider’s formats is done from the Station operator’s device.',
+    );
+  });
+
+  it('an answer that is not the enumerated shape is a failed check, and nothing of it is passed on', async () => {
+    reply(200, {
+      success: true,
+      data: {
+        formats: { 'openai-chat': '<script>alert(1)</script>' },
+        checkedAt: 'now',
+      },
+    });
+
+    useCheckProviderFormatsMutation();
+    await expect(formatsMutationFn().mutationFn('p')).rejects.toThrow(
+      'Format check failed',
+    );
+  });
+
+  it('a body past the byte ceiling is refused instead of being read whole', async () => {
+    reply(200, {
+      success: true,
+      data: { ...answer, padding: 'x'.repeat(40 * 1024) },
+    });
+
+    useCheckProviderFormatsMutation();
+    await expect(formatsMutationFn().mutationFn('p')).rejects.toThrow();
   });
 });

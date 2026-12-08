@@ -56,6 +56,7 @@ import {
   managedEngineRefusalBody,
   managedEngineRefusalFor,
 } from '../../security/managed-engine-limits.js';
+import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { ForegroundInvocationUnavailableError } from '../../services/orchestration/foreground-invocation-admission.js';
 import { chatTurnSubmissionDigest } from '../../services/orchestration/turn-submission-digest.js';
@@ -272,10 +273,35 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         nativeForeground?.refuse();
         return c.json(managedEngineRefusalBody(managedRefusal), 403);
       }
-      const optionsForPreparation = { ...rawOptions, clientTurnId };
+      let optionsForPreparation = { ...rawOptions, clientTurnId };
       delete optionsForPreparation[WORKSPACE_PANE_HOST_ACTION_METADATA_KEY];
       const configurationLease = captureRuntimeConfigurationLease(ctx);
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
+      let agentModelConnectionId: string | undefined;
+      if (optionsForPreparation.providerManagedFallback) {
+        agentModelConnectionId = await agentBoundModelConnectionId(
+          ctx,
+          slug,
+          nativeForeground?.agentSpec,
+        );
+      } else if (namesModelOnly(optionsForPreparation)) {
+        // A direct turn through the SDK's `model` argument names a model and no
+        // connection, the same shape the relay sends. An Agent on Station's own
+        // engine that is bound to a model connection takes it through the same
+        // saved-binding rule the relay uses; any other Agent keeps the contract
+        // it has today (the model override is refused for want of a provider).
+        const bound = await agentBoundModelConnectionId(ctx, slug, undefined, {
+          stationEngineOnly: true,
+        });
+        if (bound) {
+          agentModelConnectionId = bound;
+          optionsForPreparation = {
+            ...optionsForPreparation,
+            providerManagedFallback: true,
+            providerModel: optionsForPreparation.model,
+          };
+        }
+      }
       nativeWorkspace = nativeOutputRelay?.readExecutionWorkspace?.(
         rawOptions.conversationId,
       );
@@ -312,6 +338,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         projectSlug,
         capturedProject: nativeForeground?.project,
         capturedWorkspaceRoot: nativeWorkspace?.workspaceRoot,
+        agentModelConnectionId,
       });
       // Adopt the brief before any guard below can refuse the turn, so the `finally`
       // gives it back whatever refuses.
@@ -601,6 +628,51 @@ async function chatAgentSpec(
   }
 
   return spec ?? undefined;
+}
+
+/**
+ * The model connection `slug`'s own record binds it to, or undefined when it
+ * names none.
+ *
+ * The model-only relay carrier names a model and no connection, so this is how
+ * the turn learns which connection the Agent means. It reads the spec the
+ * runtime agent was built with (the pinned one for a captured native action),
+ * and for an Agent that failed to register, the saved record: that Agent is
+ * exactly the one whose binding may be the reason it did not register, and
+ * leaving it unread would run the turn on a default connection instead. It
+ * never reads the request, so a caller cannot name a connection the Agent is
+ * not bound to.
+ */
+async function agentBoundModelConnectionId(
+  ctx: ChatRuntimeContext,
+  slug: string,
+  captured: AgentSpec | undefined,
+  scope: { stationEngineOnly?: boolean } = {},
+): Promise<string | undefined> {
+  const spec =
+    captured ??
+    ctx.agentSpecs.get(runtimeAgentKey(slug)) ??
+    (await chatAgentSpec(ctx, slug));
+  // An Agent bound to an engine connection runs on that engine, which keeps its
+  // own model selector: the Station model binding has no role there.
+  if (scope.stationEngineOnly && spec?.execution?.agentConnectionId)
+    return undefined;
+  return spec?.execution?.modelConnectionId?.trim() || undefined;
+}
+
+/**
+ * Whether the request names a model and no provider connection: what the SDK's
+ * `model` argument produces. An explicit conversation provider/model pair
+ * (`providerId`, `providerModel`) keeps its own contract and is not this.
+ */
+function namesModelOnly(options: Record<string, unknown>): boolean {
+  const text = (value: unknown) =>
+    typeof value === 'string' ? value.trim() : '';
+  return (
+    text(options.model) !== '' &&
+    text(options.providerId) === '' &&
+    text(options.providerModel) === ''
+  );
 }
 
 /**

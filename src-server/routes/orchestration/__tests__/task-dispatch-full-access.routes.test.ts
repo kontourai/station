@@ -90,7 +90,7 @@ function refusedFor(phone: { device: { id: string; name: string } }) {
         scope: 'approval:full-access',
         uiSteps: [
           "Open the Station desktop app on the Station's host.",
-          'Select the Station name (top right), then Paired devices.',
+          'Open Station › Devices with access.',
           'Select the device by its name, then Change access.',
           'Turn on Skip approval prompts, then Apply.',
         ],

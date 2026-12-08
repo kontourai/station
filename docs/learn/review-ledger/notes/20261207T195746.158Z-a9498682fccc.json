@@ -1,0 +1,11 @@
+{
+  "revision": "893b761360a5e0795e19112269ecbd0f40cc9875",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the formatted phone welcome sample action. The label, link tone, click behavior and placement before Station pairing are unchanged.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the formatted phone welcome sample action. The label, link tone, click behavior and placement before Station pairing are unchanged.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the formatted phone welcome sample action. The label, link tone, click behavior and placement before Station pairing are unchanged.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]}
+  ]
+}

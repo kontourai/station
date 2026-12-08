@@ -3,8 +3,8 @@
  */
 
 /**
- * #4694: the visible palette entry, the guided empty-query list and the key
- * legend. The pill and the palette are mounted together and connected only
+ * #4694: the visible palette entry; navigation-22: the empty palette (Go to,
+ * Actions, Chats), its phone sheet and the footer's hints. The pill and the palette are mounted together and connected only
  * by the real `open-command-palette` window event, as in the app shell.
  * Touch emulation (a tapped, unfocused button) is covered in
  * `tests/command-palette.spec.ts`; here the explicit trigger is what proves
@@ -46,6 +46,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useAgentsQuery: () => ({ data: sdkData.none }),
   useProjectsQuery: () => ({ data: sdkData.projects }),
   useSkillsQuery: () => ({ data: sdkData.none }),
+  usePersonalLayoutsQuery: () => ({ data: sdkData.none }),
   useMessageSearchQuery: () => ({ data: sdkData.messages }),
   usePluginsQuery: () => ({ data: sdkData.none }),
   useServerCapabilitiesQuery: () => ({ data: undefined }),
@@ -80,6 +81,9 @@ vi.mock('../contexts/NavigationContext', () => ({
   }),
 }));
 vi.mock('../contexts/RegionModelContext', () => ({}));
+vi.mock('../components/project-sidebar/pill-region-open', () => ({
+  useSidebarPillRegions: () => ({ regions: [], openInRegion: vi.fn() }),
+}));
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => vi.fn(),
   useShowSurfacePage: () => vi.fn(),
@@ -111,6 +115,13 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => {
         modifiers: ['cmd'],
         description: 'New chat',
         handler: newChat,
+      },
+      {
+        id: 'app.newLayout',
+        key: 'n',
+        modifiers: ['cmd'],
+        description: 'New project',
+        handler: vi.fn(),
       },
       {
         id: 'app.shortcuts',
@@ -238,51 +249,58 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(
       screen.getByRole('dialog', { name: 'Command palette' }),
     ).toBeTruthy();
-    // No keyboard to learn shortcuts for: the shortcut list is not suggested.
-    const suggestions = groupRows('Suggestions');
-    expect(suggestions).toContain('New chat');
-    expect(suggestions).not.toContain('Show keyboard shortcuts');
+    // No keyboard to learn shortcuts for, and no footer to teach them: the
+    // palette is a one-column bottom sheet (navigation-22).
+    expect(groupRows('Actions')).toContain('New chat');
+    expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
+    // ...and no row shows a chord either: the keys are hidden together.
+    expect(document.querySelector('.command-palette__key')).toBeNull();
+    expect(document.querySelector('.command-palette--sheet')).not.toBeNull();
+    expect(
+      document.querySelector('.command-palette__group-rows--columns'),
+    ).toBeNull();
   });
 });
 
-describe('CommandPalette empty query (#4694)', () => {
-  test('shows Suggestions, Recent and Places, navigable in drawn order', async () => {
-    commandFrecencyStorage.record('project:alpha');
+describe('CommandPalette empty query (navigation-22)', () => {
+  test('shows Go to then Actions, in two columns, navigable in drawn order', async () => {
     await renderShell();
     fireEvent.click(
       screen.getByRole('button', { name: /^Search or jump to…/ }),
     );
 
-    const labels = sectionLabels();
-    expect(labels.slice(0, 3)).toEqual(['Suggestions', 'Recent', 'Places']);
-    // The rest of the index stays browsable after the guided sections, and
-    // a row shown above is not repeated below.
-    expect(labels).toContain('Actions');
+    expect(sectionLabels()).toEqual(['Go to', 'Actions']);
+    // Go to and Actions run in two columns where there is room.
+    expect(
+      document.querySelectorAll('.command-palette__group-rows--columns'),
+    ).toHaveLength(2);
+    expect(groupRows('Go to')).toContain('Alpha');
+    // The rest of the index is found by typing: no Suggestions, Recent or
+    // Places, and no "Commands" group of every registered shortcut.
+    expect(sectionLabels()).not.toContain('Suggestions');
+    expect(sectionLabels()).not.toContain('Recent');
+    expect(sectionLabels()).not.toContain('Places');
+    expect(sectionLabels()).not.toContain('Commands');
     expect(
       screen
         .getAllByRole('option')
         .filter((option) => option.textContent?.startsWith('Alpha')),
     ).toHaveLength(1);
 
-    expect(groupRows('Suggestions')).toEqual([
-      'New chat',
-      'New Board',
-      'Show keyboard shortcuts',
-    ]);
     const listbox = screen.getByRole('listbox');
-    const suggestion = within(listbox).getByRole('option', {
+    const newChatRow = within(listbox).getByRole('option', {
       name: /New chat/,
     });
-    expect(suggestion.querySelector('kbd')?.textContent).toMatch(
+    expect(newChatRow.querySelector('kbd')?.textContent).toMatch(
       /^(⌘T|Ctrl\+T)$/,
     );
 
-    // The first row is the first suggestion; one step down is the Recent
-    // project, and Enter runs exactly the highlighted row.
-    expect(highlighted()).toContain('New chat');
+    // The first row is Home; ArrowDown walks the rows in the order drawn, and
+    // Enter runs exactly the highlighted row.
+    expect(highlighted()).toContain('Home');
     const dialog = screen.getByRole('dialog');
     let guard = 0;
-    while (!highlighted()?.startsWith('Alpha') && guard++ < 10) {
+    while (!highlighted()?.startsWith('Alpha') && guard++ < 40) {
       fireEvent.keyDown(dialog, { key: 'ArrowDown' });
     }
     expect(highlighted()).toMatch(/^Alpha/);
@@ -291,7 +309,7 @@ describe('CommandPalette empty query (#4694)', () => {
     expect(newChat).not.toHaveBeenCalled();
   });
 
-  test('a typed query replaces the guided sections', async () => {
+  test('a typed query replaces the empty groups', async () => {
     await renderShell();
     fireEvent.click(
       screen.getByRole('button', { name: /^Search or jump to…/ }),
@@ -299,19 +317,28 @@ describe('CommandPalette empty query (#4694)', () => {
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'alpha' },
     });
-    expect(sectionLabels()).not.toContain('Suggestions');
-    expect(sectionLabels()).not.toContain('Places');
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
+    expect(options[0]?.textContent).toMatch(/^Alpha/);
+    expect(options.at(-1)?.textContent).toBe('Ask Station about “alpha”');
+    expect(sectionLabels()).toEqual([]);
+    expect(
+      document.querySelector('.command-palette__group-rows--columns'),
+    ).toBeNull();
   });
 
-  test('shows the palette key legend', async () => {
+  test('shows the footer: Move, Open, Open beside and the actions-only hint', async () => {
     await renderShell();
     fireEvent.click(
       screen.getByRole('button', { name: /^Search or jump to…/ }),
     );
     const legend = screen.getByRole('list', { name: 'Palette keys' });
     expect(legend.textContent).toContain('Move');
-    expect(legend.textContent).toContain('Open');
-    expect(legend.textContent).toContain('Esc');
+    expect(legend.textContent).toContain('Open beside');
+    expect(legend.textContent).toContain('for actions only');
+    // Esc is named once, on the search field.
+    expect(document.querySelector('.command-palette__key')?.textContent).toBe(
+      'esc',
+    );
   });
 });
 
@@ -324,62 +351,61 @@ describe('emptyQueryGroups', () => {
     ...extra,
   });
   const commands = [
-    command('command:dock.newChat', 'Commands'),
-    command('command:off', 'Commands', { disabled: true }),
-    command('action:new-board', 'Actions'),
-    command('nav:home', 'Navigation'),
-    command('nav:agents', 'Navigation'),
-    command('project:a', 'Projects'),
-    command('project:b', 'Projects'),
+    command('command:dock.newChat', 'Actions'),
+    command('command:app.newLayout', 'Actions'),
+    command('command:off', 'Actions', { disabled: true }),
+    command('action:add-provider', 'Actions'),
+    command('action:troubleshoot', 'Actions'),
+    command('nav:settings', 'Go to', { goToOrder: 140 }),
+    command('nav:home', 'Go to', { goToOrder: 10 }),
+    command('nav:developer', 'Go to'),
+    command('project:a', 'Go to', { goToOrder: 30 }),
+    command('project:b', 'Go to', { goToOrder: 30 }),
+    command('app:x', 'Go to', { goToOrder: 40 }),
+    command('chat:1', 'Chats'),
     command('message:x', 'Messages'),
   ];
 
-  test('orders sections, skips unavailable suggestions and lists each row once', () => {
-    const groups = emptyQueryGroups(
-      commands,
-      [
-        { commandId: 'project:a', count: 1, lastUsedAt: 1 },
-        { commandId: 'project:b', count: 1, lastUsedAt: 2 },
-        { commandId: 'nav:agents', count: 4, lastUsedAt: 3 },
-        { commandId: 'message:x', count: 1, lastUsedAt: 4 },
-        { commandId: 'gone', count: 1, lastUsedAt: 5 },
-      ],
-      ['command:off', 'command:dock.newChat', 'missing'],
-    );
+  test('orders Go to by place, leads Actions with the common ones, and lists each row once', () => {
     expect(
-      groups.map((group) => [group.label, group.commands.map((row) => row.id)]),
+      emptyQueryGroups(commands).map((group) => [
+        group.label,
+        group.commands.map((row) => row.id),
+      ]),
     ).toEqual([
-      ['Suggestions', ['command:dock.newChat']],
-      ['Recent', ['nav:agents', 'project:b', 'project:a']],
-      ['Places', ['nav:home']],
-      ['Commands', ['command:off']],
-      ['Actions', ['action:new-board']],
-      ['Messages', ['message:x']],
+      [
+        'Go to',
+        ['nav:home', 'project:a', 'project:b', 'app:x', 'nav:settings'],
+      ],
+      [
+        'Actions',
+        [
+          'command:dock.newChat',
+          'command:app.newLayout',
+          'action:add-provider',
+        ],
+      ],
+      ['Chats', ['chat:1']],
     ]);
   });
 
-  test('omits Recent without history and caps it at five', () => {
-    expect(
-      emptyQueryGroups(commands, []).map((group) => group.label),
-    ).not.toContain('Recent');
-    const many = Array.from({ length: 7 }, (_, index) =>
-      command(`project:${index}`, 'Projects'),
+  test('leaves out what is found by typing, and caps Chats at six', () => {
+    const rows = emptyQueryGroups(commands).flatMap((group) =>
+      group.commands.map((row) => row.id),
     );
-    const recent = emptyQueryGroups(
-      many,
-      many.map((row, index) => ({
-        commandId: row.id,
-        count: 1,
-        lastUsedAt: index,
-      })),
-      [],
-    ).find((group) => group.label === 'Recent');
-    expect(recent?.commands.map((row) => row.id)).toEqual([
-      'project:6',
-      'project:5',
-      'project:4',
-      'project:3',
-      'project:2',
-    ]);
+    expect(rows).not.toContain('nav:developer');
+    expect(rows).not.toContain('action:troubleshoot');
+    expect(rows).not.toContain('message:x');
+
+    const many = Array.from({ length: 9 }, (_, index) =>
+      command(`chat:${index}`, 'Chats'),
+    );
+    expect(
+      emptyQueryGroups(many).find((group) => group.label === 'Chats')?.commands,
+    ).toHaveLength(6);
+  });
+
+  test('is empty when there is nothing to list', () => {
+    expect(emptyQueryGroups([])).toEqual([]);
   });
 });

@@ -90,7 +90,7 @@ describe('revocation provenance', () => {
           },
         }),
       ),
-    ).toBe('Revoked by the Station operator · Owner request');
+    ).toBe('Removed by the Station operator · Owner request');
     expect(
       describeDeviceRevocation(
         device({
@@ -102,7 +102,7 @@ describe('revocation provenance', () => {
           },
         }),
       ),
-    ).toBe('Revoked by a device administrator · Owner request');
+    ).toBe('Removed by a device administrator · Owner request');
     expect(
       describeDeviceRevocation(
         device({
@@ -148,12 +148,12 @@ describe('describeDeviceActivity', () => {
       NOW,
     );
     expect(activity.recentlyActive).toBe(false);
-    expect(activity.revokedLabel).toBe('Revoked just now');
+    expect(activity.revokedLabel).toBe('Removed just now');
   });
 
   it('always reports when the device was paired', () => {
     expect(describeDeviceActivity(device(), NOW).pairedLabel).toBe(
-      'Paired 1 day ago',
+      'Connected 1 day ago',
     );
   });
 });
@@ -412,7 +412,7 @@ describe('deviceRevokeError', () => {
 
   it('still reports an unexpected status rather than staying silent', () => {
     expect(deviceRevokeError(500)).toBe(
-      'This Station could not revoke that device (HTTP 500).',
+      'This Station could not remove that device (HTTP 500).',
     );
   });
 });
@@ -436,7 +436,7 @@ describe('describeDelegationStanding (station#3845)', () => {
     const narrowed = describeDelegationStanding(
       device('delegation', 'orchestration:read'),
     );
-    expect(narrowed?.label).toBe('Paired for delegation');
+    expect(narrowed?.label).toBe('Connected for delegation');
     expect(narrowed?.title).toMatch(/no longer allows it/);
     // Provenance survives: "was paired to delegate and cannot now" is the
     // state someone needs in order to restore or revoke it.
@@ -452,7 +452,7 @@ describe('describeDelegationStanding (station#3845)', () => {
   it('reads an unparseable legacy scope as unable, never as able', () => {
     expect(
       describeDelegationStanding(device('delegation', 'legacy-unparseable')),
-    ).toMatchObject({ label: 'Paired for delegation' });
+    ).toMatchObject({ label: 'Connected for delegation' });
   });
 });
 

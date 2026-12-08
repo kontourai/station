@@ -222,21 +222,22 @@ clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
 
 If an exchange loses its response or cannot save approved access, Station holds
-the attempt instead of sending the one-time proof again. Choose **Pair again** to
+the attempt instead of sending the one-time proof again. Choose **Connect again** to
 send a fresh request; approving it replaces any access the held attempt left
-behind, so you don't need to revoke anything on the computer first. For a
+behind, so you don't need to remove anything on the computer first. For a
 pairing code, create a new code on the computer.
 
 A new phone shows the connection welcome until you save a real Station.
 A saved Station that is offline or needs access keeps its connection recovery
-controls instead. The welcome does not run workspace queries against an
-unconfigured endpoint.
+controls instead. In the phone app, choose **look around a sample** to explore
+with sample data before connecting. The sample uses local data.
 
 Station's phone apps are not in public app stores yet. Android builds reach
 testers in a Google Play internal testing group and iOS builds reach invited
 TestFlight testers. Without one of those, open the Station's reachable address
-(see below) in your phone's browser instead; the browser offers the same
-**Pair with a code** step and **Request access**.
+(see below) in your phone's browser. Type or scan the code from your computer,
+or choose **No code? Ask for access** to ask someone at the computer to approve
+this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
@@ -251,7 +252,9 @@ source checkout). This prints a single-use invitation with Standard access.
 Use `--scope=orchestration:read` for read-only access or `--require-approval`
 to review the recipient before granting access.
 
-A browser that arrives without an invitation can choose **Request access**.
+A browser that arrives without an invitation can choose **No code? Ask for
+access** (a web page asks only from the Station's own address; from another
+address it points you there).
 Approve that request in a trusted session or with the displayed command on the
 Station host. Bare host-approval commands discover the running Station in the
 selected local home before consulting saved Station defaults, so a saved remote
@@ -2010,7 +2013,8 @@ directory for manual review.
 
 ## Inspect a learning source
 
-Open **Developer → Memory** and select a record from a personal Default File
+Open the Memory page at `/developer/memory` (it has no entry in Developer's
+list) and select a record from a personal Default File
 Store, then choose **Inspect learning source**. If Developer is hidden, enable
 developer tools in Settings. The inspector requires local access to the Station
 that owns the store; remote pairing or an operator API credential alone is not

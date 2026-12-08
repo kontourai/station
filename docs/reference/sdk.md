@@ -1548,6 +1548,17 @@ Returns a query whose data is the current inbound paired-device registry from
 copy them into session or event records. An authorization or response failure
 is a query error, not an empty device list.
 
+#### `useAllowedAddressesQuery(apiBase?)`
+
+Returns the web addresses a Station accepts requests from, from
+`GET /api/pairing/allowed-addresses`: its own addresses and those set at
+start-up (`own`, `startup`), and the ones its operator added (`added`, with
+`addedAt`). An added address that is also one of the Station's own is listed
+once, as `own` or `startup`. `viewerCanChange` says whether the reader may add
+or remove one.
+A Station without the list, or one that refuses this reader, is a query
+error, not an empty list.
+
 `confirmDevicePairingRequest` throws `StationStepUpRequiredError` when the
 operator must complete a passkey review. Its transaction has an ID, review URL
 and expiry; a 202 response means approval is pending, not completed. The
@@ -1655,7 +1666,7 @@ The writable payload stays on the existing editable fields (`name`, `enabled`, `
 
 `useSaveModelConnectionMutation()`, `useDeleteModelConnectionMutation()`, `useTestModelConnectionMutation()`, and `useSmokeModelConnectionMutation()` own the provider surface. Keeping these operations separate prevents an engine identity from being accidentally routed through a Model edit path.
 
-`useCheckModelConnectionMutation()` checks a provider before it is kept (`POST /api/connections/check`). Call `mutateAsync({ connection, signal })`: nothing is saved or recorded, and only the key in `connection` is used. A saved provider's stored key is never read, so re-check a saved provider with `useTestModelConnectionMutation()`. The answer is a `ConnectionPreSaveCheck` (`status`, a `reason` that is one of Station's fixed sentences for the kind of failure and never the failure's own text, a bounded `models` list with `modelCount`, and `testMessage`). Pass an `AbortSignal` to abandon a check, for example when the person leaves the page; the request is aborted and the host stops the check with it. The route is the Station operator's alone, so another caller's refusal arrives as an `Error` carrying the host's words. A host that does not have the route answers 404 or a page that is not JSON, and the hook rejects with `ConnectionCheckUnsupportedError`, so a client can say the Station needs updating rather than save the provider unchecked. The check and save mutations carry the key in their variables, so both are evicted from the mutation cache as soon as they settle and lose their observer; call `reset()` once the answer is read. `ModelConnectionCheckInput` is the type of that `{ connection, signal }` argument.
+`useCheckModelConnectionMutation()` checks a provider before it is kept (`POST /api/connections/check`). Call `mutateAsync({ connection, signal })`: nothing is saved or recorded, and only the key in `connection` is used. A saved provider's stored key is never read, so re-check a saved provider with `useTestModelConnectionMutation()`. The answer is a `ConnectionPreSaveCheck` (`status`, a `reason` that is one of Station's fixed sentences for the kind of failure and never the failure's own text, a bounded `models` list with `modelCount`, `testMessage`, and, when the connection's `config.apiFormat` is `"detect"` and it passed, `formats`: whether the address answers each of `openai-chat`, `openai-responses` and `anthropic-messages`). Pass an `AbortSignal` to abandon a check, for example when the person leaves the page; the request is aborted and the host stops the check with it. The route is the Station operator's alone, so another caller's refusal arrives as an `Error` carrying the host's words. A host that does not have the route answers 404 or a page that is not JSON, and the hook rejects with `ConnectionCheckUnsupportedError`, so a client can say the Station needs updating rather than save the provider unchecked. The check and save mutations carry the key in their variables, so both are evicted from the mutation cache as soon as they settle and lose their observer; call `reset()` once the answer is read. `ModelConnectionCheckInput` is the type of that `{ connection, signal }` argument. `useCheckProviderFormatsMutation()` asks a saved OpenAI-compatible provider, by its id, which request formats its address answers (`POST /api/connections/:id/formats`), resolves with `{ formats, checkedAt }`, and refetches the lists whose `readinessEvidence.check` then carries `formats`; `ENGINE_PROXY_FORMAT` in the contracts names the format Claude Code and Codex each need. It reads the answer through the bounded envelope reader and validates it, so nothing but three enumerated answers and a time reaches the caller. A host with no such route (a 404 that is not the route's own "provider not found") rejects with `ProviderFormatsUnsupportedError`, so a client can say the Station needs updating instead of showing a failed check; an authorization refusal (`operator_only`, from a device that is not the operator) rejects with the host's own sentence.
 
 A refused save rejects with a `StationHttpError` that keeps the observed `status` and the envelope's `code`, and it is still an `Error` with the same message. Only the error's `persisted` field tells a caller that nothing was written: it is `false` when the route said, in its own answer, that it refused the save before storing anything, and absent otherwise. A status does not say so: a 4xx without the marker, a 5xx (the Station's `connection_save_outcome_unknown` after a write that began), a gateway timeout, a reply that is not JSON and a failed request all leave the outcome unknown, so read the saved list again before saying anything about it. Never decide from the words of the message. A check that would have passed on a catalogue Station hid because it repeated the key answers `catalog-unavailable` with `modelListHidden: true`.
 
@@ -2775,8 +2786,14 @@ Fetches the namespace's `KnowledgeDocumentMeta[]` matching `filters`, such as
 
 Requests the directory scan with optional extensions/include/exclude patterns
 and invalidates document, status and namespace queries. The result counts
-`indexed` (new files), `alreadyIndexed` (paths already in the namespace, left
-as they were) and `skipped` (empty, oversized or failed files). A completed file-store scan is not
+`indexed` (new files), `updated` (paths already in the namespace whose content
+changed, read again), `alreadyIndexed` (paths already there and unchanged, left
+as they were), `skipped` (empty, oversized or failed files), `ignored` (files
+and folders left out by a leading dot, a build folder or a `.gitignore`),
+`unreadableFolders` (folders left out because Station could not use their
+`.gitignore`: unreadable, a link, too large or written in syntax it does not
+interpret), `tooDeepFolders` (folders left unread below the depth cap) and
+`limited` (the walk stopped at a file, entry or depth cap). A completed file-store scan is not
 proof that every root is indexed for semantic search; indexing has separate
 owners described in the [Knowledge guide](../guides/knowledge.md).
 

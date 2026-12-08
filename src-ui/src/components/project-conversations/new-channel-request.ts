@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
  * "New channel" from the sidebar or the phone's channel list (#4794): open the
  * Project's room and its own create form. The room's channel header owns the
  * form, its guards and the create mutation, so the list asks rather than
- * creating a second implementation (the same idiom as `requestNewBoard`).
+ * creating a second implementation.
  *
  * The request is held until a header for that Project takes it, because the
  * room usually mounts after the navigation the request rides on.

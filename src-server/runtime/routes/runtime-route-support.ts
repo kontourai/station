@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
@@ -10,6 +11,10 @@ import {
   servesWebPushNotifications,
 } from '../../capabilities/station-capability-flags.js';
 import { getNotificationProviders } from '../../providers/registries/registry.js';
+import {
+  isHonestlyAvailableConnectedAgent,
+  runtimeConnectionSummary,
+} from '../../routes/agents/enriched-agents.js';
 import { listUnconnectedACPRegistryEntries } from '../../routes/connections/acp.js';
 import { getCachedUser } from '../../routes/system/auth.js';
 import { readBootHistory } from '../../routes/system/boot-history.js';
@@ -507,6 +512,77 @@ export async function readStationSetupRequirement(
   context: ConfigureRuntimeRoutesContext,
 ): Promise<StationSetupRequirement | null> {
   return createStationSetupRequirementProbe(context)();
+}
+
+/**
+ * Whether the Agent Starter Work would run on can start now. A Station-engine
+ * Agent is asked the one availability reader every surface asks, so an Agent
+ * bound to a connection that cannot run reads as unavailable with the same
+ * sentence the relay refuses its turn with.
+ */
+export async function checkStarterAgentReadiness(
+  context: ConfigureRuntimeRoutesContext,
+  requestedAgentId?: string,
+) {
+  const agents = await context.agentService.listAgents();
+  const agentId =
+    requestedAgentId ??
+    agents.map((agent) => agent.slug).find((slug) => slug === 'station') ??
+    agents[0]?.slug;
+  if (!agentId)
+    return {
+      state: 'unavailable' as const,
+      reason:
+        'No ready Agent is available. Choose an Agent before starting Starter Work.',
+    };
+  try {
+    const spec = await context.agentService.getAgent(agentId);
+    const managed = createStationEngineAvailabilityReader(context)(spec);
+    if (managed) return { state: 'unavailable' as const, reason: managed };
+    if (!spec.execution?.agentConnectionId)
+      return { state: 'ready' as const, agentId };
+    const connections = new Map(
+      (await context.connectionService.listRuntimeConnections()).map(
+        (connection) => [
+          connection.id,
+          runtimeConnectionSummary({ ...connection, parseEngineId }),
+        ],
+      ),
+    );
+    return isHonestlyAvailableConnectedAgent(spec, connections)
+      ? { state: 'ready' as const, agentId }
+      : {
+          state: 'deferred' as const,
+          reason: 'The selected Agent engine is still becoming ready.',
+        };
+  } catch {
+    return {
+      state: 'unavailable' as const,
+      reason: 'The selected Agent is unavailable.',
+    };
+  }
+}
+
+/**
+ * The Agent record an execution target is admitted against: a Station-engine
+ * Agent that cannot run is marked unavailable with the reader's reason, which
+ * `resolveExecutionTarget` refuses with. An Agent bound to an engine is judged
+ * by that engine, not by a model connection.
+ */
+export async function readExecutionTargetAgent(
+  context: ConfigureRuntimeRoutesContext,
+  id: string,
+) {
+  const spec = await context.agentService.getAgent(id);
+  const unavailable = spec.execution?.agentConnectionId
+    ? null
+    : createStationEngineAvailabilityReader(context)(spec);
+  return {
+    ...spec,
+    ...(unavailable
+      ? { available: false, unavailableReason: unavailable }
+      : {}),
+  };
 }
 
 async function deriveStationSetupRequirement(
