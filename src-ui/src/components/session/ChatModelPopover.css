@@ -20,6 +20,15 @@
   border-radius: var(--k-radius-sm);
 }
 
+.chat-model-popover__search:focus-within {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+.chat-model-popover__search input:focus {
+  outline: none;
+}
+
 .chat-model-popover__search input {
   flex: 1;
   min-inline-size: 0;
@@ -52,6 +61,11 @@
   min-block-size: var(--touch-target-min);
   justify-content: flex-start;
   text-align: start;
+}
+
+.chat-model-popover .chat-model-popover__model[aria-pressed="true"]:disabled {
+  opacity: 1;
+  color: var(--k-text);
 }
 
 .chat-model-popover__model small {

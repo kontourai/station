@@ -108,6 +108,11 @@ and clearing (#3994) are `fetchTerminalHistory`, `clearTerminalHistory(projectId
 `useTerminalHistoryQuery` and `useClearTerminalHistoryMutation`; an older or
 hosted Station throws `TerminalHistoryUnsupportedError`.
 
+`openOrAdoptProjectShell(apiBase, projectSlug, { cols, rows, bindingKey })`
+adopts or starts a shell for that binding. Omit `bindingKey` to use the Project
+directory. Use `thread:<threadId>` for the chat's Station-resolved workspace.
+Closing the view detaches it from the shell, which the next view can adopt.
+
 A `list` record's `launch` also names a command session's program:
 `{kind: 'script', name}` for a package script or `{kind: 'run', command}` for an
 agent's approved command; such records carry `kind: 'command'` and, once

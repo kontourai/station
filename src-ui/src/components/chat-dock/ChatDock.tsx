@@ -19,8 +19,7 @@ import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { selectChatReadyAgents } from '../agent-selection-policy';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
-import type { CodingInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
-import { ConversationConnectionContext } from '../conversation/ConversationConnectionContext';
+import type { ChatInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
 import {
@@ -462,9 +461,9 @@ const loadAgentsSheet = () =>
  * when either first shows. The chip and the fit measurement are the only
  * eager parts.
  */
-const loadCodingInspectorPanel = () =>
+const loadChatInspectorPanel = () =>
   import('../coding-layout/ChatCodingInspectorPanel').then(
-    ({ CodingInspectorPanel }) => ({ default: CodingInspectorPanel }),
+    ({ ChatInspectorPanel }) => ({ default: ChatInspectorPanel }),
   );
 const loadSessionContextCard = () =>
   import('./SessionContextCard').then((module) => ({
@@ -1421,7 +1420,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     imageAttachmentCaveat,
     imageAttachmentRefusal,
     gitStatus,
-    sessionWorkingDir,
     modelSupportsAttachments,
     modelProviderLabel,
     modelProviders,
@@ -1436,7 +1434,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationAgents,
   } = useChatDockViewModel({
     activeSessionId,
-    readSessionGit: inChatsRoute,
+    readSessionGit: chatWorkspace,
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
@@ -3135,29 +3133,37 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // time this one closes; focus returns to the ⋯ trigger it names.
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
-  const [inspectorSelection, setInspectorSelection] = useState<{
+  const inspectorId = useId();
+  const [inlineInspectorTab, setInlineInspectorTab] =
+    useState<ChatInspectorTab | null>('details');
+  const [overlayInspector, setOverlayInspector] = useState<{
     chatId: string | null;
-    tab: CodingInspectorTab | null;
+    tab: ChatInspectorTab | null;
   }>();
-  const inspectorTab =
-    inspectorSelection?.chatId === activeSessionId
-      ? inspectorSelection.tab
-      : inspectorInline
-        ? 'details'
-        : null;
+  const inspectorTab = inspectorInline
+    ? inlineInspectorTab
+    : overlayInspector?.chatId === activeSessionId
+      ? overlayInspector.tab
+      : null;
   const selectInspectorTab = useCallback(
-    (tab: CodingInspectorTab | null) => {
-      setInspectorSelection({ chatId: activeSessionId, tab });
+    (tab: ChatInspectorTab | null) => {
+      if (inspectorInline) {
+        setInlineInspectorTab(tab);
+        if (tab === null) sessionContextChipRef.current?.focus();
+      } else {
+        setOverlayInspector({ chatId: activeSessionId, tab });
+      }
     },
-    [activeSessionId],
+    [activeSessionId, inspectorInline],
   );
   const openChatDetails = useCallback(
     (trigger: HTMLElement) => {
       setSessionContextReturnFocus(trigger);
-      if (inChatsRoute) selectInspectorTab('details');
+      if (inChatsRoute)
+        selectInspectorTab(inspectorTab === 'details' ? null : 'details');
       else setIsSessionContextSheetOpen(true);
     },
-    [inChatsRoute, selectInspectorTab],
+    [inChatsRoute, inspectorTab, selectInspectorTab],
   );
   useKeyboardShortcut(
     'dock.details',
@@ -4322,7 +4328,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ? inspectorTab === 'changes'
     : activeWorkPanel === 'files';
   const openPreviewChanges = () => {
-    if (inChatsRoute) selectInspectorTab('changes');
+    if (inChatsRoute)
+      selectInspectorTab(inspectorTab === 'changes' ? null : 'changes');
     else handleToggleActiveWorkPanel('files');
   };
   const chatActions = buildChatActions({
@@ -4614,7 +4621,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           startedAt: activeOrchestrationSession?.createdAt,
           approvals: activeSession.lastAppliedApprovalMode
             ? approvalModeLabel(activeSession.lastAppliedApprovalMode)
-            : undefined,
+            : 'Not recorded',
           usage: activeSession.conversationId && <ChatDetailsUsage />,
         }
       : undefined;
@@ -5426,6 +5433,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? inspectorTab === 'details'
                               : isSessionContextSheetOpen,
                             inline: inspectorInline,
+                            controlsId:
+                              inspectorInline && inspectorTab
+                                ? inspectorId
+                                : undefined,
                             trigger: sessionContextChipRef,
                             onOpen: openChatDetails,
                           }
@@ -6563,8 +6574,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         sessionContextCardProps && (
                           <LazyBoundary
                             key={activeSessionId}
-                            load={loadCodingInspectorPanel}
+                            load={loadChatInspectorPanel}
                             componentProps={{
+                              id: inspectorId,
                               tab: inspectorTab,
                               onSelect: selectInspectorTab,
                               inline: inspectorInline,
@@ -6574,12 +6586,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               project:
                                 hostConversation &&
                                 activeSession?.projectSlug &&
-                                sessionWorkingDir
+                                sessionDisplayCwd
                                   ? {
                                       slug: activeSession.projectSlug,
-                                      workingDir: sessionWorkingDir,
-                                      gitDir:
-                                        sessionDisplayCwd ?? sessionWorkingDir,
+                                      workingDir: sessionDisplayCwd,
+                                      threadId:
+                                        activeOrchestrationSession?.threadId ??
+                                        activeSession.currentSessionId,
                                     }
                                   : null,
                               details: {
@@ -6956,19 +6969,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   if (!chatWorkspace) return pane;
   return (
-    <ConversationConnectionContext.Provider
-      value={
-        usageSource
-          ? {
-              apiBase: usageSource.apiBase,
-              station: conversationConnection,
-              requestScope: requestAuthority ?? undefined,
-            }
-          : null
-      }
+    <SharedChatUsage
+      source={usageSource}
+      readTarget={conversationConnection ?? null}
     >
-      <SharedChatUsage source={usageSource}>{pane}</SharedChatUsage>
-    </ConversationConnectionContext.Provider>
+      {pane}
+    </SharedChatUsage>
   );
 }
 

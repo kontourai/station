@@ -170,9 +170,13 @@ export function ChatModelPopover({
               <section aria-label={engineLabel ?? 'Current engine'}>
                 <h3>{engineLabel ?? 'Current engine'}</h3>
                 {selectionReason &&
-                  currentEngineModels.every(
-                    (model) => model.available === false,
-                  ) && <p>{selectionReason}</p>}
+                currentEngineModels.every(
+                  (model) => model.available === false,
+                ) ? (
+                  <p>{selectionReason}</p>
+                ) : selected?.available === false ? (
+                  <p>The current model is unavailable.</p>
+                ) : null}
                 <ul>{currentEngineModels.map((model) => modelRow(model))}</ul>
               </section>
             )}

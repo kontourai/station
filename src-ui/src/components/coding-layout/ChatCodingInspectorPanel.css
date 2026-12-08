@@ -26,6 +26,10 @@
 .chat-inspector__details.session-context-card {
   inline-size: auto;
   max-inline-size: none;
+  min-block-size: 100%;
   block-size: auto;
+  overflow: visible;
   border: 0;
+  background: inherit;
+  animation: none;
 }

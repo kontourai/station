@@ -23,3 +23,31 @@
 .message-row[data-message-mobile="true"] .message-action-bar {
   --message-action-hit: 44px;
 }
+
+.message-action-bar__meta {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--st-meta);
+}
+
+.message-row.message-row--workspace-answer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--k-space-1);
+}
+
+.message-row--workspace-answer > .message.assistant,
+[data-chat-workspace] .streaming-message > .message.assistant {
+  align-self: stretch;
+  max-inline-size: none;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-chat-workspace] .streaming-message .message-attribution {
+  display: none;
+}

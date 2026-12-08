@@ -1,8 +1,9 @@
 import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
-import { ErrorState, SkeletonBlock } from '../state';
+import { ErrorState, SkeletonList } from '../state';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
 
@@ -61,13 +62,16 @@ export function useContextPercentage(
  * then from the conversation's stats, so a reopened conversation (whose live
  * state is empty) still shows the credits its engine reported.
  */
-function useContextMeter({
-  agentSlug = '',
-  conversationId = '',
-  apiBase,
-  messageCount,
-  liveUsage,
-}: Partial<ContextPercentageSource>): {
+function useContextMeter(
+  {
+    agentSlug = '',
+    conversationId = '',
+    apiBase,
+    messageCount,
+    liveUsage,
+  }: Partial<ContextPercentageSource>,
+  readTarget?: StationConnection | null,
+): {
   percentage: number | null;
   reportedCost: ChatLiveUsage['reportedCost'] | undefined;
   stats: ReturnType<typeof useStats>['stats'];
@@ -80,6 +84,8 @@ function useContextMeter({
     conversationId,
     apiBase,
     Boolean(conversationId),
+    undefined,
+    readTarget,
   );
   useEffect(() => {
     if (messageCount !== undefined && messageCount > 0) {
@@ -113,12 +119,14 @@ const ChatUsageContext = createContext<{
 
 export function SharedChatUsage({
   source,
+  readTarget,
   children,
 }: {
   source?: ContextPercentageSource;
+  readTarget: StationConnection | null;
   children: ReactNode;
 }) {
-  const meter = useContextMeter(source ?? {});
+  const meter = useContextMeter(source ?? {}, readTarget);
   return (
     <ChatUsageContext.Provider value={source ? { source, meter } : null}>
       {children}
@@ -130,8 +138,9 @@ export function ChatDetailsUsage() {
   const usage = useContext(ChatUsageContext)?.meter;
   if (!usage) return <>Usage unavailable</>;
   const { percentage, stats, loading, error, refetch } = usage;
-  if (!stats && loading) return <SkeletonBlock label="Loading chat usage" />;
-  if (!stats && error)
+  if (percentage === null && !stats && loading)
+    return <SkeletonList count={1} label="Loading chat usage" />;
+  if (percentage === null && !stats && error)
     return (
       <ErrorState
         variant="compact"
@@ -144,6 +153,7 @@ export function ChatDetailsUsage() {
     <>
       {percentage !== null && (
         <div className="chat-details-usage__context">
+          <span>Context</span>
           <meter
             min={0}
             max={100}

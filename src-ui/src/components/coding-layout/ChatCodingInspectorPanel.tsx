@@ -1,4 +1,8 @@
-import { type RefObject, useEffect, useId, useState } from 'react';
+import { openOrAdoptProjectShell } from '@kontourai/station-sdk';
+import { useQuery } from '@tanstack/react-query';
+import { type RefObject, useState } from 'react';
+import { useApiBase } from '../../contexts/ApiBaseContext';
+import { useProject } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
 import {
   type SessionContextCardProps,
@@ -8,12 +12,12 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { Empty } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
-import { CodingTerminalPane } from './CodingTerminalPane';
-import { DiffPanel } from './DiffPanel';
+import { CodingDiffPaneBody } from './CodingDiffPaneBody';
 import { FileContentViewer } from './FileContentViewer';
 import { FileTreePanel } from './FileTreePanel';
+import { TerminalPanel } from './TerminalPanel';
 import './ChatCodingInspectorPanel.css';
 
 const chatInspectorTabs = [
@@ -23,9 +27,10 @@ const chatInspectorTabs = [
   { key: 'terminal', label: 'Terminal' },
 ] as const;
 
-export type CodingInspectorTab = (typeof chatInspectorTabs)[number]['key'];
+export type ChatInspectorTab = (typeof chatInspectorTabs)[number]['key'];
 
-export function CodingInspectorPanel({
+export function ChatInspectorPanel({
+  id,
   tab,
   onSelect,
   details,
@@ -35,18 +40,17 @@ export function CodingInspectorPanel({
   returnFocusTarget,
   onClose,
 }: {
-  tab: CodingInspectorTab;
-  onSelect: (tab: CodingInspectorTab) => void;
+  id: string;
+  tab: ChatInspectorTab;
+  onSelect: (tab: ChatInspectorTab) => void;
   details: SessionContextCardProps;
-  project: { slug: string; workingDir: string; gitDir: string } | null;
+  project: { slug: string; workingDir: string; threadId?: string } | null;
   inline: boolean;
   anchorRef: RefObject<HTMLElement | null>;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
 }) {
-  const id = useId();
   const [filePath, setFilePath] = useState<string | null>(null);
-  const [terminalMounted, setTerminalMounted] = useState(tab === 'terminal');
   const content = (
     <>
       <ResponsiveDialogHeader
@@ -75,14 +79,7 @@ export function CodingInspectorPanel({
           className="chat-inspector__panel"
           hidden={tab !== key}
         >
-          {key === 'terminal' && project && (terminalMounted || tab === key) ? (
-            <CodingTerminalPane
-              presentation="pane"
-              projectSlug={project.slug}
-              workingDir={project.workingDir}
-              hidden={tab !== key}
-            />
-          ) : tab !== key ? null : key === 'details' ? (
+          {tab !== key ? null : key === 'details' ? (
             <div className="session-context-card chat-inspector__details">
               <SessionContextRows
                 {...details}
@@ -91,8 +88,24 @@ export function CodingInspectorPanel({
             </div>
           ) : !project ? (
             <Empty variant="compact" label="This chat has no project folder" />
+          ) : key === 'terminal' ? (
+            project.threadId ? (
+              <ChatInspectorTerminal
+                projectSlug={project.slug}
+                workingDir={project.workingDir}
+                threadId={project.threadId}
+              />
+            ) : (
+              <Empty
+                variant="compact"
+                label="Start the chat before opening its terminal"
+              />
+            )
           ) : key === 'changes' ? (
-            <DiffPanel projectSlug={project.slug} workingDir={project.gitDir} />
+            <CodingDiffPaneBody
+              projectSlug={project.slug}
+              workingDir={project.workingDir}
+            />
           ) : filePath ? (
             <>
               <Button variant="ghost" onClick={() => setFilePath(null)}>
@@ -116,12 +129,8 @@ export function CodingInspectorPanel({
       ))}
     </>
   );
-  useEffect(() => {
-    if (tab === 'terminal') setTerminalMounted(true);
-  }, [tab]);
-
   return inline ? (
-    <aside className="chat-inspector" aria-label="This chat">
+    <aside id={id} className="chat-inspector" aria-label="This chat">
       {content}
     </aside>
   ) : (
@@ -137,5 +146,55 @@ export function CodingInspectorPanel({
     >
       {content}
     </ResponsiveDialogSurface>
+  );
+}
+
+function ChatInspectorTerminal({
+  projectSlug,
+  workingDir,
+  threadId,
+}: {
+  projectSlug: string;
+  workingDir: string;
+  threadId: string;
+}) {
+  const { apiBase } = useApiBase();
+  const { project } = useProject(projectSlug);
+  const bindingKey = `thread:${threadId}`;
+  const shell = useQuery({
+    queryKey: ['chat-inspector-shell', apiBase, project?.id, bindingKey],
+    queryFn: () =>
+      openOrAdoptProjectShell(apiBase, projectSlug, {
+        cols: 80,
+        rows: 24,
+        bindingKey,
+      }),
+    enabled: !!project?.id,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+  if (!project || shell.isPending || shell.isFetching)
+    return <SkeletonBlock count={1} label="Opening terminal" />;
+  if (shell.isError)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Could not open terminal"
+        action={<Button onClick={() => void shell.refetch()}>Retry</Button>}
+      />
+    );
+
+  return (
+    <TerminalPanel
+      projectSlug={projectSlug}
+      workingDir={workingDir}
+      target={{ projectId: project.id, bindingKey }}
+      terminalId={shell.data?.terminalId}
+      isActive
+    />
   );
 }

@@ -69,7 +69,7 @@ import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
 import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from './hooks/useSurfaceVisibilityFlags';
+import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
 import { foldedDockRegion } from './regions/region-model';
 
@@ -240,8 +240,9 @@ function App({
   } = useNavigation();
   const isMobileViewport = useIsMobile();
   const workspaceRoot = useRef<HTMLDivElement>(null);
+  const visibility = useSurfaceVisibility();
   const chatWorkspace = useChatWorkspaceGeometry(
-    useSurfaceVisibilityFlags().has('chat-workspace'),
+    visibility.flags.has('chat-workspace'),
     workspaceRoot,
   );
   const {
@@ -485,10 +486,14 @@ function App({
   }
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
+  const chatsPreviewPending =
+    currentView.type === 'chats' && visibility.previewsLoading;
   const displayCurrentView: NavigationView =
     window.location.pathname === '/'
       ? { type: 'home' }
-      : currentView.type === 'chats' && !chatWorkspace.enabled
+      : currentView.type === 'chats' &&
+          !chatWorkspace.enabled &&
+          !chatsPreviewPending
         ? { type: 'not-found', path: window.location.pathname }
         : currentView;
   const isPanePopOut =
@@ -685,7 +690,9 @@ function App({
   // removed rather than that it was closed (#2414): the Home branches below
   // swap this view for other states of the same URL, and a dialog taken down
   // by that swap must not travel history on its way out.
-  const routedView = (
+  const routedView = chatsPreviewPending ? (
+    <HomeRoutePendingSkeleton />
+  ) : (
     <DialogHistoryHostBoundary>
       <AppViewContent
         currentView={displayCurrentView}

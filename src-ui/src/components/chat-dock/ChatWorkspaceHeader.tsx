@@ -52,6 +52,7 @@ interface ChatWorkspaceHeaderProps {
     status: { word: string; text: string; tone: string } | null;
     open: boolean;
     inline?: boolean;
+    controlsId?: string;
     trigger: RefObject<HTMLButtonElement | null>;
     onOpen: (trigger: HTMLElement) => void;
   };
@@ -302,12 +303,13 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             ref={details.trigger}
             type="button"
             className="chat-workspace-header__status"
-            data-compact={model.compactStatus || undefined}
+            data-compact={isMobile || model.compactStatus || undefined}
             data-tone={details.status?.tone}
             aria-label={
               details.status ? `Details: ${details.status.text}` : 'Details'
             }
             aria-expanded={details.open}
+            aria-controls={details.controlsId}
             aria-haspopup={details.inline ? undefined : 'dialog'}
             title={
               details.status ? `This chat: ${details.status.text}` : 'This chat'
@@ -318,7 +320,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               className="chat-workspace-header__status-dot"
               aria-hidden="true"
             />
-            {!model.compactStatus && (
+            {!isMobile && !model.compactStatus && (
               <span>{details.status?.word ?? 'Details'}</span>
             )}
           </button>
