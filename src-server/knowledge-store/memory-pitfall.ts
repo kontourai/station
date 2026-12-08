@@ -5,9 +5,7 @@ export interface MemoryToolAction {
   command?: string;
 }
 
-export type MemoryPitfallCheck = (
-  action: MemoryToolAction,
-) => Promise<string | undefined>;
+export type MemoryPitfallCheck = (action: MemoryToolAction) => Promise<boolean>;
 
 const currentCheck = new AsyncLocalStorage<{
   sessionId: string;
@@ -33,15 +31,16 @@ export async function withMemoryPitfallCheck<T>(
 export async function readMemoryPitfall(
   sessionId: string | undefined,
   action: MemoryToolAction,
-): Promise<string | undefined> {
+): Promise<boolean> {
   const scope = currentCheck.getStore();
   if (scope?.check && scope.sessionId === sessionId) {
     try {
       return await scope.check(action);
     } catch {
-      return undefined;
+      return false;
     }
   }
+  return false;
 }
 
 export function matchesMemoryPitfall(

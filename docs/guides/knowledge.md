@@ -272,15 +272,18 @@ source reference with its `projectSlug` qualifier. Station stores a SHA-256
 fingerprint of each local file up to 256 KiB in the Project's configured
 working directory. The brief checks the session's local workspace when Station
 has a verified binding for the same Project. If a file changes, disappears or
-becomes unreadable, the result asks for a workspace check. After checking the files,
-submit a new acceptance or correction with updated anchors.
+becomes unreadable, the result asks for a workspace check. Automatic anchors
+that cannot be fingerprinted still allow confirmation and prompt a workspace
+check. After checking the files, submit a new acceptance or correction with
+updated anchors.
 
 **Pitfalls at tool use.** In a Station-engine Project session, a confirmed
 `pitfall` or `rule` claim with the same `projectSlug` qualifier can pause a
 matching tool call once per session. Write an exact shell command in backticks,
 or write a tool pattern such as `tool:read_file` in backticks. The agent sees a
-short memory note and can reissue the call after checking it. Station evaluates
-its normal policy first and continues to apply it on every retry.
+short warning to check the workspace before reissuing the call. The warning uses
+Station’s own wording and keeps the matched memory text private. Station
+evaluates its normal policy first and continues to apply it on every retry.
 
 Known limits:
 
@@ -335,11 +338,12 @@ rules, its standing outcome, who decided and how long it took.
 The [task-eval driver](../../scripts/memory-task-eval.ts) compares the same
 sequence of tasks in fresh workspaces with memory on, memory off, and
 `AGENTS.md` notes. It reports task passes, corrections avoided relative to
-memory off, rounds and model-reported token usage alongside the original
+memory off, rounds and model-reported token usage alongside the review service’s
 `station.memory-measurement/1` record. Run it with
 `node scripts/memory-task-eval.ts <scenario-module>`. The scenario exports task
-prompts, acceptance checks, workspace setup, the model turn function, the brief
-and the measurement. The scripted fixture runs offline.
+prompts, acceptance checks, workspace setup, the model turn function and an
+owner-authorized memory root. The driver reads the brief and measurement from
+that root. The scripted fixture runs offline.
 
 This is what the [evals lane](https://github.com/kontourai/evals/blob/main/docs/measurement.md)
 needs for *defect escapes per human-review-minute*: review minutes per lineage

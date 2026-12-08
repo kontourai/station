@@ -1,38 +1,17 @@
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { MemoryMeasurement } from '@kontourai/station-contracts/knowledge-memory';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import {
+  claim,
+  seedConfirmedMemory,
+} from '../../src-server/knowledge-store/__tests__/memory-claim-fixtures.js';
 import { runMemoryTaskEvaluation } from '../memory-task-eval.js';
 
 const makeTempDir = trackTempDirs();
 const fixture = join(import.meta.dirname, 'fixtures', 'memory-task-eval');
 
-const measurement: MemoryMeasurement = {
-  schema: 'station.memory-measurement/1',
-  generatedAt: '2026-12-08T00:00:00.000Z',
-  runId: 'fixture',
-  claimsProposed: 2,
-  uncontested: 2,
-  routed: 0,
-  routedShare: 0,
-  routedByRule: {},
-  reviewer: {
-    decisions: 2,
-    confirmed: 2,
-    corrected: 0,
-    rejected: 0,
-    held: 0,
-    pending: 0,
-    annotated: 0,
-    defectsCaught: 0,
-  },
-  reviewSeconds: null,
-  reviewTimedDecisions: 0,
-  reviewMinutes: null,
-  runs: [],
-  lineages: [],
-};
+afterEach(() => vi.unstubAllEnvs());
 
 test('scores two workspace tasks across isolated memory, no-memory and repo-note trials', async () => {
   const tasks = [
@@ -51,6 +30,19 @@ test('scores two workspace tasks across isolated memory, no-memory and repo-note
       expected: 'canary',
     },
   ];
+  const home = makeTempDir('station-memory-eval-root-');
+  vi.stubEnv('STATION_HOME', home);
+  const memory = await seedConfirmedMemory(
+    home,
+    tasks.map((task) =>
+      claim({
+        subject: 'Fixture service',
+        property: task.id,
+        value: task.expected,
+        excerpt: task.correction,
+      }),
+    ),
+  );
   const report = await runMemoryTaskEvaluation({
     tasks: tasks.map((task) => ({
       ...task,
@@ -61,15 +53,15 @@ test('scores two workspace tasks across isolated memory, no-memory and repo-note
         );
       },
     })),
-    memory: {
-      brief: 'Background. Use 4181 for the port and canary for release.',
-      measurement,
-    },
+    memory,
     async prepare(condition) {
       const workspace = makeTempDir(`memory-eval-${condition}-`);
       await cp(join(fixture, 'repo'), workspace, { recursive: true });
       if (condition === 'agents-md')
-        await cp(join(fixture, 'agents-notes.md'), join(workspace, 'AGENTS.md'));
+        await cp(
+          join(fixture, 'agents-notes.md'),
+          join(workspace, 'AGENTS.md'),
+        );
       return { workspace, cleanup: async () => {} };
     },
     async turn({ workspace, prompt, context }) {
@@ -92,7 +84,15 @@ test('scores two workspace tasks across isolated memory, no-memory and repo-note
     },
   });
 
-  expect(report.measurement).toEqual(measurement);
+  expect(report.measurement).toMatchObject({
+    schema: 'station.memory-measurement/1',
+    claimsProposed: 2,
+    uncontested: 2,
+    reviewer: { annotated: 2 },
+  });
+  expect(report.measurement.lineages.map((lineage) => lineage.outcome)).toEqual(
+    ['accept', 'accept'],
+  );
   expect(report.trials.map(({ tasks: _tasks, ...metrics }) => metrics)).toEqual(
     [
       {

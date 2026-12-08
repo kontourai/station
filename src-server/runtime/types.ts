@@ -701,7 +701,7 @@ export interface RuntimeContext {
     request: Request,
     sessionId: string,
     action: import('../knowledge-store/memory-pitfall.js').MemoryToolAction,
-  ) => Promise<string | undefined>;
+  ) => Promise<boolean>;
   /**
    * The briefing from the signed-in person's private memory, for a new
    * session's first turn. Set only when the Private memory preview is on. It

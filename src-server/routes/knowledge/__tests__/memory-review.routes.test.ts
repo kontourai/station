@@ -179,6 +179,42 @@ test('recall and brief flag modified and missing anchored files until the owner 
   expect(await brief()).toContain('widget.conf is missing');
 });
 
+test.each(['missing', 'oversized', 'no-workspace'] as const)(
+  'an automatic %s file anchor does not block confirmation',
+  async (condition) => {
+    const h = await setup();
+    const sourceRef = 'workspace:settings.conf';
+    const memory = claim({
+      subject: 'Widget service',
+      property: 'database',
+      value: 'Postgres',
+      excerpt: 'Use Postgres for Widget.',
+      sourceRef,
+      qualifiers: {
+        projectSlug: condition === 'no-workspace' ? 'unknown' : 'widget',
+      },
+    });
+    await h.seed(memory);
+    if (condition === 'oversized')
+      await writeFile(
+        join(h.home, 'settings.conf'),
+        Buffer.alloc(256 * 1024 + 1),
+      );
+    const decision = await h.post(
+      `/memory/queue/${itemOf(memory.id)}/decision`,
+      { outcome: 'accept' },
+    );
+    expect(decision.status, await decision.clone().text()).toBe(201);
+    const brief = await h.review.brief(owner, h.root, () => {});
+    expect(brief.text).toContain('Postgres');
+    expect(brief.text).toContain(
+      condition === 'missing'
+        ? 'settings.conf is missing'
+        : 'settings.conf could not be checked',
+    );
+  },
+);
+
 test('pitfall matching requires a human confirmation, the same Project and the exact command', async () => {
   const h = await setup();
   const note = claim({
@@ -192,7 +228,7 @@ test('pitfall matching requires a human confirmation, the same Project and the e
   await h.seed(note);
   const action = { toolName: 'bash', command: 'npm test' };
   const hints = (projectSlug: string, command = action.command) =>
-    h.review.matchingPitfalls(owner, h.root, () => {}, projectSlug, {
+    h.review.matchingPitfallIds(owner, h.root, () => {}, projectSlug, {
       ...action,
       command,
     });
@@ -207,9 +243,7 @@ test('pitfall matching requires a human confirmation, the same Project and the e
   ).toBe(201);
   expect(await hints('other')).toEqual([]);
   expect(await hints('widget', 'npm test -- --watch')).toEqual([]);
-  expect(await hints('widget')).toEqual([
-    expect.objectContaining({ text: expect.stringContaining('focused suite') }),
-  ]);
+  expect(await hints('widget')).toEqual([note.id]);
 });
 
 const postgres = () =>

@@ -572,22 +572,25 @@ export class MemoryReviewService {
           const files = [...new Set(paths)];
           const workspace = this.deps.workspaceForProject?.(projectSlug);
           if (
-            !workspace ||
-            !files.length ||
-            files.length > MAX_MEMORY_FILE_ANCHORS ||
-            !files.every(isMemoryAnchorPath)
+            request.fileAnchors &&
+            (!workspace ||
+              !files.length ||
+              files.length > MAX_MEMORY_FILE_ANCHORS ||
+              !files.every(isMemoryAnchorPath))
           )
             throw new MemoryDecisionError(
               'Choose a Project and up to four workspace-relative files.',
             );
           const anchors: MemoryFileAnchor[] = [];
-          for (const path of files) {
+          for (const path of files.filter(isMemoryAnchorPath)) {
             const current = await memoryFileFingerprint(workspace, path);
-            if (current.kind !== 'present')
-              throw new MemoryDecisionError(
-                'A workspace file could not be fingerprinted.',
-              );
-            anchors.push({ projectSlug, path, fingerprint: current.hash });
+            anchors.push({
+              projectSlug,
+              path,
+              ...(current.kind === 'present'
+                ? { fingerprint: current.hash }
+                : {}),
+            });
           }
           next.fileAnchors ??= {};
           next.fileAnchors[itemId] = anchors;
@@ -738,6 +741,10 @@ export class MemoryReviewService {
       else if (current.kind === 'unavailable')
         warnings.push(
           `${label} could not be checked. Verify it before using this memory.`,
+        );
+      else if (anchor.fingerprint === undefined)
+        warnings.push(
+          `${label} was not fingerprinted at confirmation. Verify it before using this memory.`,
         );
       else if (
         current.kind === 'present' &&
@@ -908,7 +915,7 @@ export class MemoryReviewService {
     return eligible;
   }
 
-  async matchingPitfalls(
+  async matchingPitfallIds(
     authority: SessionReadAuthority,
     root: KnowledgeStoreRoot,
     assertCurrent: () => void,
@@ -929,7 +936,7 @@ export class MemoryReviewService {
       return text &&
         typeof value === 'string' &&
         matchesMemoryPitfall(value, action)
-        ? [{ id: claim.id, text }]
+        ? [claim.id]
         : [];
     });
   }

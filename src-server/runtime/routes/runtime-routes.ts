@@ -9277,24 +9277,24 @@ export function configureRuntimeRoutes(
         return authority?.mode === 'personal' ? authority.userId : undefined;
       },
       memoryPitfall: async (request, sessionId, action) => {
-        if (!memoryEnabled()) return undefined;
+        if (!memoryEnabled()) return false;
         const owner =
           context.orchestrationService.sessionRecordedOwnerId(sessionId);
         const project =
-          context.orchestrationEventStore.readSessionByThread(
+          context.orchestrationEventStore?.readConversationProjectSlug(
             sessionId,
-          )?.projectSlug;
+          );
         if (
           !owner ||
           !project ||
           context.orchestrationService.sessionDispatchFacts(sessionId)
             .delegatedChild
         )
-          return undefined;
+          return false;
         const access = privateMemoryAccess(memoryAccessDeps, request, owner);
-        if (!access) return undefined;
+        if (!access) return false;
         const matches = await access.read((scope, root, assertCurrent) =>
-          memoryReview.matchingPitfalls(
+          memoryReview.matchingPitfallIds(
             scope,
             root,
             assertCurrent,
@@ -9307,10 +9307,13 @@ export function configureRuntimeRoutes(
           !access.isCurrent() ||
           context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
             owner ||
-          context.orchestrationEventStore.readSessionByThread(sessionId)
-            ?.projectSlug !== project
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          ) !== project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
         )
-          return undefined;
+          return false;
         let warned = warnedMemoryPitfalls.get(sessionId);
         if (!warned) {
           warned = new Set();
@@ -9320,11 +9323,11 @@ export function configureRuntimeRoutes(
             if (oldest !== undefined) warnedMemoryPitfalls.delete(oldest);
           }
         }
-        if (warned.size >= 64) return undefined;
-        const pitfall = matches[0];
-        if (!pitfall || warned.has(pitfall.id)) return undefined;
-        warned.add(pitfall.id);
-        return pitfall.text;
+        if (warned.size >= 64) return false;
+        const pitfallId = matches[0];
+        if (!pitfallId || warned.has(pitfallId)) return false;
+        warned.add(pitfallId);
+        return true;
       },
       memoryBrief: (request, session) =>
         memoryBriefProvider

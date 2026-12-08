@@ -985,10 +985,11 @@ export function createStagedPreToolPolicyEvaluator(
       return pitfall
         ? {
             behavior: 'deny',
-            denial: {
-              allowed: false,
-              reason: `Private Memory paused this call. ${pitfall} Verify the workspace, then retry if appropriate.`,
-            },
+            denial: stationDenial({
+              toolName,
+              predicate:
+                'matches a confirmed Private Memory pitfall. Verify the workspace, then retry if appropriate.',
+            }),
           }
         : decision;
     } catch (error) {

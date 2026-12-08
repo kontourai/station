@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { MemoryMeasurement } from '@kontourai/station-contracts/knowledge-memory';
+import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import type { MemoryReviewService } from '../src-server/knowledge-store/memory-review.js';
 
 const conditions = ['on', 'off', 'agents-md'] as const;
 type Condition = (typeof conditions)[number];
@@ -38,17 +40,25 @@ interface Trial {
 
 export async function runMemoryTaskEvaluation(input: {
   tasks: readonly Task[];
-  memory: { brief: string | null; measurement: MemoryMeasurement };
+  memory: {
+    review: Pick<MemoryReviewService, 'brief' | 'measurement'>;
+    authority: SessionReadAuthority;
+    root: KnowledgeStoreRoot;
+    assertCurrent(): void;
+  };
   prepare(condition: Condition): Promise<Trial>;
   turn(input: ModelTurn): Promise<TokenUsage>;
 }) {
+  const { authority, root, assertCurrent, review } = input.memory;
+  const brief = await review.brief(authority, root, assertCurrent);
+  const measurement = await review.measurement(authority, root, assertCurrent);
   const results = [];
   for (const condition of conditions) {
     const trial = await input.prepare(condition);
     try {
       const context =
         condition === 'on'
-          ? input.memory.brief
+          ? brief.text
           : condition === 'agents-md'
             ? await readFile(join(trial.workspace, 'AGENTS.md'), 'utf8')
             : null;
@@ -85,7 +95,7 @@ export async function runMemoryTaskEvaluation(input: {
   const withoutMemory = results.find(({ condition }) => condition === 'off');
   if (!withoutMemory) throw new Error('Memory-off trial is missing.');
   return {
-    measurement: input.memory.measurement,
+    measurement,
     trials: results.map((result) => ({
       ...result,
       correctionsAvoided: withoutMemory.corrections - result.corrections,

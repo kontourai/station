@@ -12212,9 +12212,10 @@ export class OrchestrationService {
                               genuineFirstTurn &&
                               !resumedNativeConversation &&
                               internal?.personAuthored &&
-                              (adapter.provider === 'claude' ||
-                                adapter.provider === 'codex' ||
-                                adapter.metadata.engineId === 'acp')
+                              adapter.metadata.builtin &&
+                              adapter.metadata.privateMemoryFirstTurn &&
+                              !this.sessionDispatchFacts(turnInput.threadId)
+                                .delegatedChild
                             ) {
                               const owner = this.sessionRecordedOwnerId(
                                 turnInput.threadId,
@@ -12307,6 +12308,8 @@ export class OrchestrationService {
                             const privateText =
                               !steppedAutomationTurn &&
                               privateBrief?.isCurrent() &&
+                              !this.sessionDispatchFacts(turnInput.threadId)
+                                .delegatedChild &&
                               this.sessionRecordedOwnerId(
                                 turnInput.threadId,
                               ) === context?.userId

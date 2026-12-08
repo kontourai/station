@@ -122,6 +122,7 @@ class RecordingAdapter implements ProviderAdapterShape {
       capabilities: ['agent-runtime'],
       engineId: engineId(provider === 'station-agent' ? 'station' : provider),
       builtin: true,
+      ...(provider === 'station-agent' ? {} : { privateMemoryFirstTurn: true }),
       modelLaunch: {
         defaultAtStart: 'engine-selected',
         omissionAtResume: 'engine-selected',

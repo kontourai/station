@@ -10,7 +10,7 @@ const MAX_FILE_BYTES = 256 * 1024;
 export interface MemoryFileAnchor {
   projectSlug: string;
   path: string;
-  fingerprint: string;
+  fingerprint?: string;
 }
 
 export type MemoryWorkspace = (projectSlug: string) => string | undefined;

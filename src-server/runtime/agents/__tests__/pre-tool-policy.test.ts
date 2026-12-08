@@ -48,7 +48,7 @@ test('pre-tool advice is scoped to the active session and cannot replace a secur
     toolArgs: { command: 'npm test' },
   };
   const options = { interaction: 'managed' } as const;
-  const check = vi.fn(async () => 'Run the focused tests for this project.');
+  const check = vi.fn(async () => true);
   const denied = createEvaluator({
     untrustedContentPermission: async () => 'deny',
   });
@@ -68,7 +68,9 @@ test('pre-tool advice is scoped to the active session and cannot replace a secur
     expect(check).not.toHaveBeenCalled();
     expect(await allowed(shell, invocation, options)).toMatchObject({
       behavior: 'deny',
-      denial: { reason: expect.stringContaining('Run the focused tests') },
+      denial: {
+        reason: expect.stringContaining('confirmed Private Memory pitfall'),
+      },
     });
     expect(check).toHaveBeenCalledWith({
       toolName: 'bash',
