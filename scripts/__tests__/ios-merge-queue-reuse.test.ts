@@ -247,6 +247,7 @@ async function decide(
   try {
     const { stdout } = await exec(process.execPath, [script], {
       cwd: fixture.cwd,
+      windowsHide: true,
       env: {
         ...process.env,
         GH_TOKEN: 'fixture-token',
