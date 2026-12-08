@@ -1,0 +1,17 @@
+{
+  "revision": "d324dca2aa97c03594fc008543ff61b122f5f2e0",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the engine and credential-recovery coverage in each cited guide and reference. The recovery capability label uses the shared Tag component with the same wording, live region, and account switching actions.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the engine and credential-recovery coverage in each cited guide and reference. The recovery capability label uses the shared Tag component with the same wording, live region, and account switching actions.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the engine and credential-recovery coverage in each cited guide and reference. The recovery capability label uses the shared Tag component with the same wording, live region, and account switching actions.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the engine and credential-recovery coverage in each cited guide and reference. The recovery capability label uses the shared Tag component with the same wording, live region, and account switching actions.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the engine and credential-recovery coverage in each cited guide and reference. The recovery capability label uses the shared Tag component with the same wording, live region, and account switching actions.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the engine and credential-recovery coverage in each cited guide and reference. The recovery capability label uses the shared Tag component with the same wording, live region, and account switching actions.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

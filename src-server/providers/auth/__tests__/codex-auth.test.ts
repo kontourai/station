@@ -18,12 +18,12 @@ describe('defaultCodexGlobalConfigDir', () => {
   });
 
   test('falls back to <home>/.codex when CODEX_HOME is absent or blank', () => {
-    expect(defaultCodexGlobalConfigDir({}, '/home/user')).toBe(
-      '/home/user/.codex',
+    const home = join(tmpdir(), 'codex-user');
+    const expected = join(home, '.codex');
+    expect(defaultCodexGlobalConfigDir({}, home)).toBe(expected);
+    expect(defaultCodexGlobalConfigDir({ CODEX_HOME: '   ' }, home)).toBe(
+      expected,
     );
-    expect(
-      defaultCodexGlobalConfigDir({ CODEX_HOME: '   ' }, '/home/user'),
-    ).toBe('/home/user/.codex');
   });
 });
 

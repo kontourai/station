@@ -41,12 +41,8 @@ export interface ConnectionHealth extends ResourceStatus {
   verdict: ConnectionVerdict;
   /**
    * Whether this connection raises its Customize item's dot: only a failure
-   * Station recorded. That is a required prerequisite that is not met, a
-   * failed check, an endpoint Station has stopped retrying, or an engine whose
-   * observed status is failing or limited. Never a resting state: turned off
-   * on purpose, saved but untested, found but not connected, reachable
-   * without a catalog, or unreachable inside the retry grace window, which
-   * the server still treats as transient.
+   * Station recorded or setup the person still needs to complete. Resting
+   * states include Not installed and unmet setup for an engine Station added.
    */
   needsAttention: boolean;
 }
@@ -96,6 +92,7 @@ export function engineHealthInput(
     enabled: connection.enabled,
     status: connection.status,
     prerequisites: connection.prerequisites,
+    addedBy: connection.addedBy,
     ...(acpProbeStatus === 'slow' || acpProbeStatus === 'unavailable'
       ? {
           acpProbeStatus: {
@@ -115,6 +112,11 @@ export function engineHealthInput(
 }
 
 export const modelHealthInput = modelCatalogInput;
+
+export function programMissing(input: ProviderCatalogInput): boolean {
+  const blocker = blockingPrerequisite(input.prerequisites ?? []);
+  return blocker?.status === 'missing' && blocker.id.endsWith('-cli');
+}
 
 /** Engine statuses that are observations, not placement. */
 // `ConnectionStatus` has no `disconnected`; engines report `error`.
@@ -218,8 +220,43 @@ export function deriveConnectionHealth(
   const presentation = resolveProviderPresentation(input);
   if (READINESS_VERDICT[presentation.readiness] === 'off')
     return health(input, 'off', presentation, false);
-  if (blockingPrerequisite(input.prerequisites ?? []))
-    return health(input, 'setup', presentation, true);
+  const missingProgram = programMissing(input);
+  const runtimeRejectedSignIn = input.prerequisites?.some(
+    (item) =>
+      item.id === 'runtime-authentication' && item.status !== 'installed',
+  );
+  if (
+    !missingProgram &&
+    !runtimeRejectedSignIn &&
+    input.addedBy === 'station'
+  ) {
+    const answeredCheck =
+      input.acpProbeStatus ||
+      (input.readinessEvidence?.smoke.status === 'failed' &&
+        input.readinessEvidence.smoke.freshness === 'fresh');
+    if (answeredCheck || OBSERVED_ENGINE_STATUSES.has(input.status)) {
+      const observation = answeredCheck
+        ? resolveProviderPresentation({ ...input, prerequisites: [] })
+        : statusPresentation(input);
+      return health(
+        input,
+        READINESS_VERDICT[observation.readiness],
+        observation,
+        false,
+      );
+    }
+  }
+  if (presentation.readiness === 'Check failed')
+    return health(input, 'failing', presentation, false);
+  const blocker = blockingPrerequisite(input.prerequisites ?? []);
+  if (blocker)
+    return health(
+      input,
+      'setup',
+      presentation,
+      !missingProgram &&
+        (input.addedBy !== 'station' || runtimeRejectedSignIn === true),
+    );
   const observed = observedPresentation(input, presentation);
   const verdict = READINESS_VERDICT[observed.readiness];
   if (

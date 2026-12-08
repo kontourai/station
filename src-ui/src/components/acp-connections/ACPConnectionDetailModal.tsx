@@ -291,9 +291,7 @@ export function ACPConnectionDetailModal({
               >
                 {conn.command}
               </code>
-              {(conn.argsConfigured || Boolean(conn.args?.length)) && (
-                <div>Arguments set</div>
-              )}
+              {conn.argsConfigured && <div>Arguments set</div>}
               {conn.cwd && (
                 <div
                   style={{

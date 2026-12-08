@@ -10,12 +10,9 @@
  * which item needs attention asks this one derivation.
  *
  * What raises a dot is only a failure Station recorded (see
- * `ConnectionHealth.needsAttention`): an engine that cannot start or whose
- * sign-in or install is unmet, a provider whose check failed or whose key is
- * missing, a tool server whose last probe failed. Turned off on purpose,
- * found but not connected, saved but untested and a search model not set up
- * are resting states and raise nothing. Agents and Skills record no
- * readiness, and Knowledge records none either, so they never raise one.
+ * `ConnectionHealth.needsAttention`): a failed engine check, unfinished setup
+ * on a person-added engine, a failed provider check or missing key, or a
+ * failed tool-server probe. A missing engine program is a resting state.
  */
 
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
