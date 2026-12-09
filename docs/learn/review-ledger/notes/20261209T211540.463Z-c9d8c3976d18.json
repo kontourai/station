@@ -1,0 +1,7 @@
+{
+  "revision": "1fe2755d6b5bf2970e5fe68850b55d40b0c0cb25",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the Retry Projects control styling in the Personal Board authoring guide. Its 44px target leaves the documented Project-list retry action and draft behavior intact.","inputs":["src-ui/src/views/personal-board/PersonalBoard.css"]}
+  ]
+}

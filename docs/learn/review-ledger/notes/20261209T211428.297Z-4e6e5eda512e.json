@@ -1,0 +1,11 @@
+{
+  "revision": "1fe2755d6b5bf2970e5fe68850b55d40b0c0cb25",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Personal Board Project picker after increasing the Retry Projects touch target. The picker still retries the Project list and keeps the current draft, as confirmed by the focused workspace test and the browser journey.","inputs":["src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the Personal Board Project picker after increasing the Retry Projects touch target. The picker still retries the Project list and keeps the current draft, as confirmed by the focused workspace test and the browser journey.","inputs":["src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the Personal Board Project picker after increasing the Retry Projects touch target. The picker still retries the Project list and keeps the current draft, as confirmed by the focused workspace test and the browser journey.","inputs":["src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx"]}
+  ]
+}
