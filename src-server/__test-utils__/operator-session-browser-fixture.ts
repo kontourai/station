@@ -81,9 +81,10 @@ async function start() {
     passkeys,
     sessions,
   });
+  // Load the host panel's direct scope imports before the list's contract barrel.
   const bundled = await build({
     stdin: {
-      contents: `import {createRoot} from 'react-dom/client'; import {PairedDevicesPanel} from './packages/connect/src/react/connection-manager-modal/PairedDevicesPanel'; import {HostDevicePairingPanel} from './packages/connect/src/react/DevicePairingPanel'; import '@kontourai/ui/tokens'; import '@kontourai/ui/react/styles.css'; import './src-ui/src/index.css'; import './packages/connect/src/react/ConnectionManagerModal.css'; createRoot(document.getElementById('root')).render(location.pathname === '/pairing-fixture' ? <HostDevicePairingPanel apiBase={location.origin} publicEndpoint={location.origin} getCredential={() => undefined} onCancel={() => {}}/> : <PairedDevicesPanel apiBase={location.origin} getCredential={() => undefined} onPairDevice={() => {}} onBack={() => {}}/>);`,
+      contents: `import {createRoot} from 'react-dom/client'; import {HostDevicePairingPanel} from './packages/connect/src/react/DevicePairingPanel'; import {PairedDevicesPanel} from './packages/connect/src/react/connection-manager-modal/PairedDevicesPanel'; import '@kontourai/ui/tokens'; import '@kontourai/ui/react/styles.css'; import './src-ui/src/index.css'; import './packages/connect/src/react/ConnectionManagerModal.css'; createRoot(document.getElementById('root')).render(location.pathname === '/pairing-fixture' ? <HostDevicePairingPanel apiBase={location.origin} publicEndpoint={location.origin} getCredential={() => undefined} onCancel={() => {}}/> : <PairedDevicesPanel apiBase={location.origin} getCredential={() => undefined} onPairDevice={() => {}} onBack={() => {}}/>);`,
       resolveDir: process.cwd(),
       loader: 'tsx',
     },
