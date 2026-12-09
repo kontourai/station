@@ -335,18 +335,20 @@ test.describe('Notifications hierarchy', () => {
     await answer.fill('Continue with the safe option.');
     const sendAnswer = page.getByRole('button', { name: 'Send answer' });
     await sendAnswer.evaluate((button) =>
-      button.scrollIntoView({ block: 'center' }),
+      button.scrollIntoView({ block: 'center', behavior: 'instant' }),
     );
-    expect(
-      await sendAnswer.evaluate((button) => {
-        const rect = button.getBoundingClientRect();
-        const topElement = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-        return topElement === button || button.contains(topElement);
-      }),
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        sendAnswer.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          const topElement = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return topElement === button || button.contains(topElement);
+        }),
+      )
+      .toBe(true);
     await sendAnswer.click();
     await expect
       .poll(() => continuedTurnBodies)
