@@ -134,6 +134,7 @@ function projectionWithPeerApproval(
       eventId: 'legacy-observation',
       method: 'session.configured',
       threadId,
+      sessionId: threadId,
       provider: 'station-agent',
       createdAt: '2026-11-16T09:00:00.000Z',
       metadata: {

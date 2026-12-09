@@ -400,6 +400,12 @@ export function NotificationsPage() {
                         receiptFor={inbox.receiptFor}
                       />
                     )}
+                {activeTab === 'all' && inbox.notificationsLoading && (
+                  <SkeletonList
+                    label="Loading inbox"
+                    count={pending.length ? 1 : 4}
+                  />
+                )}
                 {activeTab === 'all' && updates.length > 0 && (
                   <PageSection
                     region

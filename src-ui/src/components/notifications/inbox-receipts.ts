@@ -4,7 +4,11 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 
-type Receipt = { label: string; reviewProject?: string };
+type Receipt = {
+  label: string;
+  reviewProject?: string;
+  attentionReadAt?: number;
+};
 const scopes = new WeakMap<
   object,
   { key: string; overlay: ReturnType<typeof createOverlay> }
@@ -28,10 +32,16 @@ function createOverlay() {
         listeners.delete(listener);
       };
     },
-    record(key: string, label: string, item?: AttentionItem) {
+    record(
+      key: string,
+      label: string,
+      item?: AttentionItem,
+      attentionReadAt?: number,
+    ) {
       publish(
         new Map(receipts).set(key, {
           label,
+          attentionReadAt,
           ...(item?.kind === 'gate-review'
             ? { reviewProject: item.source.projectSlug }
             : {}),
@@ -41,13 +51,18 @@ function createOverlay() {
     retireAbsent(
       items: readonly AttentionItem[],
       gaps: readonly AttentionSourceUnavailable[],
+      readAt?: number,
     ) {
       if (!receipts.size) return [];
       const present = new Set(items.map(requestInstanceKey));
       const next = new Map(receipts);
       const retired: string[] = [];
       for (const [key, receipt] of receipts) {
-        if (present.has(key)) continue;
+        if (
+          present.has(key) ||
+          (readAt !== undefined && receipt.attentionReadAt === readAt)
+        )
+          continue;
         if (
           receipt.reviewProject &&
           gaps.some(

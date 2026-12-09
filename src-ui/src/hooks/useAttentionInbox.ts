@@ -49,6 +49,7 @@ export function useAttentionInbox() {
     const retired = overlay.retireAbsent(
       attention.items,
       attention.unavailableSources ?? [],
+      query.dataUpdatedAt,
     );
     if (!retired.length) return;
     const cache = queryClient.getMutationCache();
@@ -91,7 +92,7 @@ export function useAttentionInbox() {
     receiptFor: (item: AttentionItem) =>
       receipts.get(requestInstanceKey(item))?.label,
     error: query.error ?? notificationsQuery.error,
-    attentionLoading: query.isLoading,
+    notificationsLoading: notificationsQuery.isLoading,
     attentionComplete: !!attention && !query.error,
     notificationsComplete: !!stored && !notificationsQuery.error,
     loading: query.isLoading || notificationsQuery.isLoading,

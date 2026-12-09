@@ -54,6 +54,7 @@ let notifications: Notification[];
 let previews: { id: string; enabled: boolean }[];
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
+let noticesLoading: boolean;
 let allowedSignIn: boolean;
 let startupActive: boolean;
 let finishStartup: (() => void) | undefined;
@@ -107,11 +108,19 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
     ...sdk,
-    useAttentionQuery: () => ({ data: attention, isLoading: false }),
+    useAttentionQuery: () => {
+      const client = sdk.useQueryClient();
+      return {
+        data: attention,
+        isLoading: false,
+        dataUpdatedAt: client.getQueryState(['attention', base, principal])
+          ?.dataUpdatedAt,
+      };
+    },
     useNotificationsQuery: () => ({
       data: noticesReadable ? notifications : undefined,
       error: noticeError,
-      isLoading: false,
+      isLoading: noticesLoading,
     }),
     useFeaturePreviewsQuery: () => ({ data: previews }),
     useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
@@ -265,6 +274,7 @@ beforeEach(() => {
   previews = [];
   noticeError = undefined;
   noticesReadable = true;
+  noticesLoading = false;
   allowedSignIn = false;
   startupActive = false;
   finishStartup = undefined;
@@ -1429,6 +1439,54 @@ test('an accepted pairing decision reaches the bell after the page card unmounts
   expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
 });
 
+test('a cached absence cannot retire a decision accepted after that attention read', async () => {
+  let accept!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
+  const writes = matrixServer(hold);
+  const pairing = matrixRequests.find(
+    ({ label }) => label === 'device pairing',
+  );
+  if (!pairing?.item) throw new Error('Missing pairing fixture');
+  const item = { ...pairing.item, snoozedUntil: undefined };
+  attention = { items: [item], pendingCount: 1 };
+  const client = new QueryClient();
+  const tree = (show: boolean) => (
+    <QueryClientProvider client={client}>
+      {show && <NotificationsPage />}
+    </QueryClientProvider>
+  );
+  const view = render(tree(true));
+  const publishRead = (items: AttentionItem[], updatedAt: number) => {
+    attention = { items, pendingCount: items.length };
+    client.setQueryData(['attention', base, principal], attention, {
+      updatedAt,
+    });
+  };
+
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  view.rerender(tree(false));
+  publishRead([], 1);
+  await act(async () => accept());
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+
+  // Opening the Inbox can read the same cached absence before a fresh GET.
+  view.rerender(tree(true));
+  expect(screen.queryByText(item.title)).toBeNull();
+  publishRead([item], 2);
+  view.rerender(tree(true));
+  expect(await screen.findByText('Approved.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+
+  publishRead([], 3);
+  view.rerender(tree(true));
+  publishRead([item], 4);
+  view.rerender(tree(true));
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+});
+
 test('a cold live approval link focuses its visible row when startup releases focus', () => {
   startupActive = true;
   attention.items = [snoozedApproval, approval('live')];
@@ -1889,6 +1947,24 @@ test('a session reader without sign-in authority can open the chat', () => {
   mount();
   expect(screen.queryByRole('link', { name: 'Sign in to Codex' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
+});
+
+test('pending Updates leaves the readable page and bell requests visible', () => {
+  attention.items = [approval('one')];
+  noticesLoading = true;
+  noticesReadable = false;
+  mount(true);
+  const page = within(
+    document.querySelector('.notifications-page') as HTMLElement,
+  );
+  const bell = within(
+    document.querySelector('.notification-history') as HTMLElement,
+  );
+  for (const surface of [page, bell]) {
+    expect(surface.getByText('Build approval one')).toBeTruthy();
+    expect(surface.getByLabelText('Loading inbox')).toBeTruthy();
+    expect(surface.queryByText('Nothing needs you')).toBeNull();
+  }
 });
 
 test('a failed read keeps the settings action and retries the scoped queries', () => {

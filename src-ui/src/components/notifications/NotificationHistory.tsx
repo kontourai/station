@@ -223,6 +223,14 @@ function NotificationHistoryPanel({
                 Showing {selected.length} of {inbox.needsYouCount} · {openLink}
               </p>
             )}
+            {inbox.notificationsLoading && (
+              <div className="notification-history__content--state">
+                <SkeletonList
+                  count={requestRows.length ? 1 : 3}
+                  label="Loading inbox"
+                />
+              </div>
+            )}
             {updates.length > 0 && (
               <>
                 <div className="notification-history__updates-heading">

@@ -15,6 +15,7 @@ import {
   parseHostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import type { ToolAccessRequest } from '@kontourai/station-contracts/tool-library';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -94,6 +95,7 @@ function decorate(unanswerable: string[]) {
 function makeService(opts: {
   snoozing?: ConstructorParameters<typeof AttentionProjectionService>[12];
   notifications?: Notification[];
+  toolLibrary?: ConstructorParameters<typeof AttentionProjectionService>[11];
   sessions?: unknown[];
   flowRuns?: Record<string, unknown>;
   console?: Record<string, { gates: unknown[] }>;
@@ -227,7 +229,7 @@ function makeService(opts: {
         ? gateReviews
         : async () => ({ items: gateReviews, unavailableProjects: [] }),
     pluginProposals,
-    undefined,
+    opts.toolLibrary,
     opts.snoozing,
   );
 }
@@ -3225,6 +3227,32 @@ describe('exact attention request references', () => {
       'requestReference',
     );
   });
+});
+
+test('tool requests project their instance ID for the operator', async () => {
+  const request: ToolAccessRequest = {
+    id: 'tool-request-1',
+    projectId: 'project',
+    projectSlug: 'project',
+    projectName: 'Fixture project',
+    requesterId: 'member',
+    requesterName: 'Fixture member',
+    sourceId: 'tool',
+    sourceName: 'Fixture tool',
+    sourceKind: 'plugin',
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+  };
+  const projection = makeService({
+    toolLibrary: { requests: () => [request] },
+  });
+  expect(
+    (await projection.list(undefined, { isOperator: true })).items,
+  ).toMatchObject([
+    { kind: 'tool-request', requestInstanceId: 'tool-request:tool-request-1' },
+  ]);
+  expect((await projection.list()).items).toEqual([]);
 });
 
 /**

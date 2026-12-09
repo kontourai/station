@@ -12,13 +12,18 @@ export function useCaptureInboxDecision() {
       if (!client || !scope?.isCurrent()) return (_label: string) => {};
       const overlay = import('../components/notifications/inbox-receipts');
       return (label: string) => {
+        const attentionReadAt = client.getQueryState([
+          'attention',
+          scope.apiBase,
+          scope.authorityKey,
+        ])?.dataUpdatedAt;
         void overlay.then(({ scopedInboxReceipts }) => {
           if (scope.isCurrent())
             scopedInboxReceipts(
               client,
               scope.apiBase,
               scope.authorityKey,
-            ).record(key, label, item);
+            ).record(key, label, item, attentionReadAt);
         });
       };
     },
