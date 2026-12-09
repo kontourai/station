@@ -7,9 +7,14 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { useAttentionQuery } from '@kontourai/station-sdk';
+import {
+  telemetry,
+  useAttentionQuery,
+  useEngineConnectionsQuery,
+} from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
@@ -27,6 +32,8 @@ import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import { resolveAgentExecution } from '../../utils/execution';
+import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
@@ -64,6 +71,22 @@ const loadNotificationHistory = () =>
 
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
+
+// Home's composer shares these dependencies with Help.
+const helpLaunch = {
+  useEngineConnections: () => useEngineConnectionsQuery().data,
+  selectTarget: selectHelpPromptTarget,
+  resolveExecution: resolveAgentExecution,
+  track: (
+    outcome: 'no-target' | 'launched' | 'send-failed',
+    projectScoped: boolean,
+  ) =>
+    telemetry.track('ui.chat.entry', {
+      source: 'header-help',
+      outcome,
+      projectScoped: Number(projectScoped),
+    }),
+};
 interface HeaderActionsProps {
   currentView?: NavigationView;
   showHelp: boolean;
@@ -208,6 +231,15 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   return null;
 }
 
+function warmHelpOnIdle(preload: () => void): () => void {
+  if (typeof globalThis.requestIdleCallback === 'function') {
+    const handle = globalThis.requestIdleCallback(preload, { timeout: 2_000 });
+    return () => globalThis.cancelIdleCallback?.(handle);
+  }
+  const timer = setTimeout(preload, 0);
+  return () => clearTimeout(timer);
+}
+
 export function HeaderActions({
   currentView,
   showHelp,
@@ -238,23 +270,24 @@ export function HeaderActions({
     ),
   );
   const [keepHelpMounted, setKeepHelpMounted] = useState(false);
+  const onHome = currentView?.type === 'home';
   useEffect(() => {
     if (keepHelpMounted) return;
     if (showHelp) {
       setKeepHelpMounted(true);
       return;
     }
-    // Let Help warm its engine catalog after startup, before the first open.
     const preload = () => setKeepHelpMounted(true);
-    if (typeof globalThis.requestIdleCallback === 'function') {
-      const handle = globalThis.requestIdleCallback(preload, {
-        timeout: 2_000,
-      });
-      return () => globalThis.cancelIdleCallback?.(handle);
-    }
-    const timer = setTimeout(preload, 0);
-    return () => clearTimeout(timer);
-  }, [keepHelpMounted, showHelp]);
+    if (!onHome) return warmHelpOnIdle(preload);
+    let cancelIdle: (() => void) | undefined;
+    const stopWatching = afterHomeStartPaint(() => {
+      cancelIdle = warmHelpOnIdle(preload);
+    });
+    return () => {
+      stopWatching();
+      cancelIdle?.();
+    };
+  }, [keepHelpMounted, onHome, showHelp]);
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();
   const { activeConnection, connections, setActiveConnection } =
@@ -635,6 +668,7 @@ export function HeaderActions({
             isOpen: showHelp,
             currentView,
             onClose: onCloseHelp,
+            launch: helpLaunch,
           }}
           pending={showHelp ? <HelpMenuPending /> : null}
         />

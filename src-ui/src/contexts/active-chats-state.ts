@@ -67,7 +67,11 @@ import { displayTitleFromPrompt } from '../utils/display-title';
 
 export type { UnsentMessageRecord } from '../types';
 
-import type { FullAccessRefusalNotice } from '../utils/approvalMode';
+import {
+  type FullAccessRefusalNotice,
+  migratedApprovalPick,
+  withoutLegacyApprovalMode,
+} from '../utils/approvalMode';
 import type { EffectiveModelSource } from '../utils/execution';
 import type { PlanArtifact } from '../utils/planArtifacts';
 import {
@@ -1171,44 +1175,6 @@ export function createDefaultChatState(
     createdAt,
     ...metadata,
   };
-}
-
-/**
- * #2436 migration: a pick persisted by `main` (an `approvalMode` inside the
- * model-options bags) or by the unreleased #2449 branch (`pendingApprovalMode`
- * / `approvalModeOverride`) becomes a queued pick, so the server records it on
- * the next send. A persisted full access is dropped in every form (pending,
- * confirmed, or in a bag `main` resent every turn) rather than re-escalated
- * from stale state.
- */
-function migratedApprovalPick(persisted: {
-  pendingApprovalMode?: unknown;
-  approvalModeOverride?: unknown;
-  requestedProviderOptions?: Record<string, unknown>;
-  providerOptions?: Record<string, unknown>;
-}): ApprovalMode | undefined {
-  // Even an unsent pending full access is dropped: re-escalating from state
-  // persisted before a reload is never what a later reader expects, and a
-  // pick of full access now needs an authority the old build never checked.
-  if (isApprovalMode(persisted.pendingApprovalMode))
-    return persisted.pendingApprovalMode === 'ask' ||
-      persisted.pendingApprovalMode === 'auto'
-      ? persisted.pendingApprovalMode
-      : undefined;
-  const confirmed = isApprovalMode(persisted.approvalModeOverride)
-    ? persisted.approvalModeOverride
-    : (persisted.requestedProviderOptions ?? persisted.providerOptions)
-        ?.approvalMode;
-  return confirmed === 'ask' || confirmed === 'auto' ? confirmed : undefined;
-}
-
-/** `bag` without a legacy `approvalMode`; the same reference when it has none. */
-function withoutLegacyApprovalMode(
-  bag: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined {
-  if (!bag || !('approvalMode' in bag)) return bag;
-  const { approvalMode: _dropped, ...rest } = bag;
-  return rest;
 }
 
 export function hydrateActiveChats(

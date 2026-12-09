@@ -6,6 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -226,6 +227,14 @@ export function HomeStartComposer({
   // Home keeps its own.
   const dockHoldsComposer =
     isDockOpen && (Boolean(activeChat) || dockDraftOpen);
+  useEffect(() => {
+    if (projectSlug || dockHoldsComposer) return;
+    // The first callback runs before the browser paints the mounted form.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(markHomeStartPainted);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [projectSlug, dockHoldsComposer]);
   const visualSkillsEnabled = useSurfaceVisibilityFlags().has(
     VISUAL_SKILLS_PREVIEW_ID,
   );
