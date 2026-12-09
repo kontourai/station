@@ -694,6 +694,7 @@ export function configureRuntimeSupportServices(
      * Absent (hosted, or no inbox): such a job fails without invoking.
      */
     conversationRuns?: ScheduledConversationRunner;
+    jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
@@ -978,6 +979,7 @@ export function configureRuntimeSupportServices(
     logger: context.logger,
     builtin: {
       notificationService,
+      jobRefusal: options.jobRefusal,
       turnAdapter: createScheduledTurnAdapter(context.activeAgents),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.
