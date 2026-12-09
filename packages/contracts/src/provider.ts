@@ -766,6 +766,10 @@ export const ENGINE_APPROVAL_DECISIONS = {
   'station-agent': { once: true, session: 'tool', always: false },
 } as const satisfies Record<string, EngineApprovalDecisions>;
 
+const APPROVAL_DECISIONS_BY_ENGINE = new Map<string, EngineApprovalDecisions>(
+  Object.entries(ENGINE_APPROVAL_DECISIONS),
+);
+
 const UNDECLARED_APPROVAL_DECISIONS: EngineApprovalDecisions = {
   once: true,
   session: false,
@@ -776,11 +780,9 @@ const UNDECLARED_APPROVAL_DECISIONS: EngineApprovalDecisions = {
 export function engineApprovalDecisions(
   engine: string,
 ): EngineApprovalDecisions {
-  if (!Object.hasOwn(ENGINE_APPROVAL_DECISIONS, engine))
-    return UNDECLARED_APPROVAL_DECISIONS;
-  return ENGINE_APPROVAL_DECISIONS[
-    engine as keyof typeof ENGINE_APPROVAL_DECISIONS
-  ];
+  return (
+    APPROVAL_DECISIONS_BY_ENGINE.get(engine) ?? UNDECLARED_APPROVAL_DECISIONS
+  );
 }
 
 /** Whether `engine` runs saved ACP connection records ({@link ACP_FAMILY_ENGINE_IDS}). */

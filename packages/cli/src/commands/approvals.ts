@@ -218,7 +218,7 @@ function derivePendingApprovals(
         ? { requestEventId: event.eventId }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...toolApprovalChoiceLimits(payload, event.provider),
+      ...toolApprovalChoiceLimits(payload, event.provider ?? session?.provider),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       ageMs: createdAt ? Date.now() - Date.parse(createdAt) : undefined,

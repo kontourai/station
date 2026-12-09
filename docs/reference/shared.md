@@ -211,7 +211,7 @@ to its source.
 | Cursor `cursor/ask_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields; options named by id; no header, custom answer or secret |
 | Grok `_x.ai/ask_user_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields, at least one option each, distinct question texts; no header, custom answer or secret |
 | MCP `elicitation/create` (form mode) | `form` | `@kontourai/station-shared/mcp-elicitation` | the MCP restricted schema; no header, custom answer or secret |
-| Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | allow once, allow for the session where a grant is offered, deny |
+| Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | deny, plus one-call and session choices where the adapter and request support them |
 
 ACP permission requests are approvals and use the `decision` row. No other
 source is implemented.

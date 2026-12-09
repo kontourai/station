@@ -288,6 +288,7 @@ export interface ChatMessage {
     approvalToolName?: string;
     /** #2915: see `MessagePart.approvalSessionGrant`. */
     approvalSessionGrant?: ToolRequestSessionGrant;
+    approvalOnceUnavailable?: true;
     /** See `MessagePart.approvalServerGrant`. */
     approvalServerGrant?: ToolRequestServerGrant;
     /** See `MessagePart.approvalRuleGrant`. */

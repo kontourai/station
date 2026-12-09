@@ -775,11 +775,9 @@ test('every engine adapter has a declaration and a surface-matrix row', () => {
       .pop()
       ?.replace(/-adapter\.ts$/, ''),
   );
-  const engines = engineCases.map(([provider]) => provider);
-  expect(engines.toSorted()).toEqual([...adapters, 'kiro'].sort());
-  expect(Object.keys(ENGINE_APPROVAL_DECISIONS).sort()).toEqual(
-    engines.toSorted(),
-  );
+  const engines = engineCases.map(([provider]) => provider).sort();
+  expect(engines).toEqual([...adapters, 'kiro'].sort());
+  expect(Object.keys(ENGINE_APPROVAL_DECISIONS).sort()).toEqual(engines);
   for (const [provider, once, session] of engineCases)
     expect(ENGINE_APPROVAL_DECISIONS[provider]).toEqual({
       once,

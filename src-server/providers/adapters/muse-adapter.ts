@@ -79,7 +79,6 @@ import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
 import {
-  type ProviderAdapterMetadata,
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
   type ProviderChildSteerResult,
@@ -1087,7 +1086,7 @@ async function terminateMuseProcess(
  */
 export class MuseAdapter implements BuiltinApprovalAdapter {
   readonly provider = 'muse' as const;
-  readonly metadata: ProviderAdapterMetadata;
+  readonly metadata: BuiltinApprovalAdapter['metadata'];
   private static readonly baseMetadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS.muse,
     displayName: 'Muse Code',

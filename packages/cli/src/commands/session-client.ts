@@ -557,10 +557,15 @@ async function confirmPendingRequest(
       inspected.canRespond &&
       !inspected.requiresAnswers
     ) {
-      const limits = toolApprovalChoiceLimits(
-        candidate.payload,
-        candidate.provider,
-      );
+      const limits = {
+        ...toolApprovalChoiceLimits(
+          candidate.payload,
+          candidate.provider ?? inspected.provider,
+        ),
+        ...(inspected.approvalOnceUnavailable
+          ? { approvalOnceUnavailable: true as const }
+          : {}),
+      };
       return {
         requestId: candidate.requestId,
         requestType: inspected.requestType,

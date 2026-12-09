@@ -1232,10 +1232,11 @@ the engine as `accept`, and Station keeps the grant itself, because OpenCode's
 edit of OpenCode configuration or outside the project (#3924). A
 `cursor/create_plan` plan review is a form, so `acceptForSession` is refused
 for it like any form.
-The ACP response mapper prefers the agent's `allow_once` option. If the
-agent offers only `allow_always`, it falls back to that option; Station's
-one-call decision therefore does not guarantee one-call behavior in the
-agent. Claude's own plan exit uses its separate response mapping (#2916).
+For interactive ACP tool approvals, Station sends the engine's `allow_once`
+option and holds session grants locally. An explicit Kiro request is for the
+current call. If the engine offers only `allow_always`, Station refuses either
+allow decision and leaves the request open. Claude's plan exit uses its own
+one-call mapping (#2916).
 
 `sessionGrantScope: 'server'` widens an `acceptForSession` answer from the one
 tool to every later call to the built-in `station-browser` server in that
