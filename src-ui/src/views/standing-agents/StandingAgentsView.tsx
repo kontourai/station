@@ -81,6 +81,14 @@ function StandingAgentWorkspace({
     });
 
   if (inventory.isPending) return <SkeletonBlock />;
+  if (inventory.data === null)
+    return (
+      <ErrorState
+        title="Standing Agents unavailable"
+        description="Check Feature previews or update this Station."
+      />
+    );
+
   if (!inventory.data)
     return (
       <ErrorState

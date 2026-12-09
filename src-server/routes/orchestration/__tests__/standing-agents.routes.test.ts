@@ -275,7 +275,7 @@ test('creates paused routines and runs them in their existing home chat under th
           result.value.entry.conversationId === conversationId &&
           result.value.entry.clientTurnId === clientTurnId,
       );
-      if (accepted?.value.outcome === 'queued')
+      if (accepted?.type === 'return' && accepted.value.outcome === 'queued')
         return {
           ...accepted.value.entry,
           state: 'sent',

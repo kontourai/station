@@ -1,3 +1,4 @@
+import type { SchedulerManualRunReceipt } from '@kontourai/station-contracts/scheduler';
 import type {
   StandingAgentInventory,
   StandingAgentRecord,
@@ -242,10 +243,13 @@ function StandingAgentRoutines({
   const [name, setName] = useState('');
   const [cron, setCron] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [feedback, setFeedback] = useState(false);
+  const [feedback, setFeedback] =
+    useState<SchedulerManualRunReceipt['outcome']>();
   const available = agent.home.started && agent.host.kind === 'local';
   const query = useStandingAgentRoutines(scope, agent.id, available);
-  const mutation = useStandingAgentMutation(scope);
+  const mutation = useStandingAgentMutation<SchedulerManualRunReceipt | null>(
+    scope,
+  );
   const path = `/${agent.id}/routines`;
   return (
     <section className="content-stack">
@@ -277,7 +281,7 @@ function StandingAgentRoutines({
                     checked={routine.enabled}
                     disabled={mutation.isPending}
                     onChange={(event) => {
-                      setFeedback(false);
+                      setFeedback(undefined);
                       mutation.mutate({
                         method: 'POST',
                         path: `${path}/${routine.id}/${event.target.checked ? 'enable' : 'disable'}`,
@@ -290,10 +294,10 @@ function StandingAgentRoutines({
                   aria-label={`Run ${routine.name} now`}
                   disabled={mutation.isPending}
                   onClick={() => {
-                    setFeedback(false);
+                    setFeedback(undefined);
                     mutation.mutate(
                       { method: 'POST', path: `${path}/${routine.id}/run` },
-                      { onSuccess: () => setFeedback(true) },
+                      { onSuccess: (receipt) => setFeedback(receipt?.outcome) },
                     );
                   }}
                 >
@@ -302,10 +306,20 @@ function StandingAgentRoutines({
               </div>
             </div>
           ))}
-          {feedback ? (
-            <p role="status">
-              Run requested. Check the home chat for its turn.
-            </p>
+          {feedback === 'completed' ? (
+            <p role="status">Routine completed.</p>
+          ) : null}
+          {feedback === 'indeterminate' ? (
+            <p role="status">Check the home chat for the run status.</p>
+          ) : null}
+          {feedback &&
+          feedback !== 'completed' &&
+          feedback !== 'indeterminate' ? (
+            <ErrorState
+              title="Routine did not complete"
+              description="Open Automations for the run details."
+              variant="compact"
+            />
           ) : null}
           {mutation.error ? (
             <ErrorState
@@ -319,7 +333,7 @@ function StandingAgentRoutines({
               className="content-stack"
               onSubmit={(event) => {
                 event.preventDefault();
-                setFeedback(false);
+                setFeedback(undefined);
                 mutation.mutate(
                   { method: 'POST', path, body: { name, cron, prompt } },
                   {

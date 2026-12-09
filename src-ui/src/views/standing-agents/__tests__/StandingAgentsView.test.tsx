@@ -142,3 +142,18 @@ test('reviews an intent-first proposal before creating an agent and shows its in
     },
   ]);
 });
+
+test('explains the update path when a host does not support the Standing Agents API', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 404 })),
+  );
+  mount();
+
+  expect(
+    await screen.findByText('Check Feature previews or update this Station.'),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: '+ New standing agent' }),
+  ).toBeNull();
+});

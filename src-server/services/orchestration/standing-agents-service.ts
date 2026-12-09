@@ -92,7 +92,7 @@ export class StandingAgentsService {
   private readonly store: GrantsFileStore<State>;
 
   constructor(private readonly ports: Ports) {
-    this.store = new GrantsFileStore({
+    this.store = new GrantsFileStore<State>({
       filePath: join(ports.homeDir, 'config', 'standing-agents.json'),
       storeLabel: 'Standing Agents',
       emptyValue: {},
@@ -348,7 +348,13 @@ export class StandingAgentsService {
     const id = ROUTINE_NAME.exec(job.name)?.[1];
     if (!id) return undefined;
     if (!this.ports.enabled()) return 'The Standing Agents preview is off.';
-    const agent = this.store.read()[id];
+    let agent: StoredAgent | undefined;
+    try {
+      agent = this.store.read()[id];
+    } catch (error) {
+      if (!(error instanceof GrantsStoreUnavailableError)) throw error;
+      return 'Standing Agent settings are unavailable.';
+    }
     if (
       !agent?.home.started ||
       agent.host.kind !== 'local' ||
