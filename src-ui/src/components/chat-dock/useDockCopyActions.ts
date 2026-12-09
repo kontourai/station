@@ -1,8 +1,8 @@
+import type { WorktreeOutputSettlement } from '@kontourai/station-contracts/workspace-isolation';
 import { useMemo, useRef } from 'react';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { triggerHaptic } from '../../platform/native/haptics';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
-import { useSessionWorktreeFacts } from './useSessionWorktree';
 
 /**
  * The chat's clipboard commands (#1536 F): rows of the This chat card, and of
@@ -37,15 +37,14 @@ export function useDockCopyActions(input: {
   sessionId?: string | null;
   /** The directory this dock's active session actually resolved to. */
   workingDirectory?: string | null;
-  hostWorktreeConversationId?: string;
+  worktreeSettlement?: WorktreeOutputSettlement | null;
 }): DockMoreAction[] {
   const copyWithToast = useCopyToClipboardToast();
   // Read through a ref: the rows change only when what they copy does.
   const copyRef = useRef(copyWithToast);
   copyRef.current = copyWithToast;
   const { conversationId, sessionId } = input;
-  const settlement = useSessionWorktreeFacts(input.hostWorktreeConversationId)
-    .data?.settlement;
+  const settlement = input.worktreeSettlement;
   const workingDirectory =
     settlement?.state === 'settled' && settlement.outcome === 'discarded'
       ? undefined
