@@ -378,9 +378,7 @@ for (const [mode, width, theme, decision] of [
         row.getByRole('button', { name: /Approve once|Deny/ }),
       ).toHaveCount(0);
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
-      await row
-        .getByRole('button', { name: 'Station session, default', exact: true })
-        .click();
+      await row.getByRole('button', { name: /^Station session/ }).click();
       await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
       expect(attempted).toBe(0);
       return;

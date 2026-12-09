@@ -16,8 +16,8 @@ import { dragDockTo } from './helpers/region-placement';
  * - A30: a crowded dock bar (the narrowest side region) keeps the chat title
  *   readable and no control lies over another; the × in particular used to
  *   slide under the status chip once the title had shrunk to nothing.
- * - A31: the 36px strip of a collapsed side region holds only what fits in
- *   it; the chat title, avatar and × used to run out of it over the page.
+ * - A31: a hidden side region keeps its contents off the page and can be
+ *   reopened from the toolbar.
  * - The Coding bar’s "Chats" crumb is never the one that truncates.
  * - A32: a rail item's tooltip follows the pointer and the keyboard, not
  *   focus that a mouse-driven close hands back to the item.
@@ -137,38 +137,18 @@ async function narrowSideDock(page: Page) {
   await page.mouse.up();
 }
 
-/** Collapses Chat's side region and lists what its strip draws outside itself. */
-async function collapseAndExpectContained(page: Page) {
+async function hideAndReopenSideDock(page: Page, region: 'left' | 'right') {
   const dock = page.locator('#chat-dock');
-  await dock.getByRole('button', { name: 'Hide Chat' }).click();
-  await expect(dock).toHaveClass(/is-collapsed/);
-  await expect
-    .poll(async () => Math.round((await dock.boundingBox())!.width))
-    .toBe(36);
-  const spill = await page.evaluate(() => {
-    const shell = document.querySelector('#chat-dock')!;
-    const bounds = shell.getBoundingClientRect();
-    return (
-      [...shell.querySelectorAll('.chat-dock__header *')]
-        // A tooltip is an overlay by design, drawn beside its control.
-        .filter((element) => !element.closest('[role="tooltip"]'))
-        .filter((element) => {
-          const rect = element.getBoundingClientRect();
-          return (
-            rect.width > 0 &&
-            rect.height > 0 &&
-            (rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5)
-          );
-        })
-        .map(
-          (element) =>
-            `${element.getAttribute('aria-label') ?? element.className} ${Math.round(element.getBoundingClientRect().left)}-${Math.round(element.getBoundingClientRect().right)} of ${Math.round(bounds.left)}-${Math.round(bounds.right)}`,
-        )
-    );
+  const toggle = page.getByRole('button', {
+    name: region === 'left' ? 'Left region' : 'Right region',
+    exact: true,
   });
-  expect(spill).toEqual([]);
-  // What remains is still the way back.
-  await expect(dock.getByRole('button', { name: 'Show Chat' })).toBeVisible();
+  await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
+  await expect(dock).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock).toBeVisible();
 }
 
 test.describe('Dock bar bounds (#4401)', () => {
@@ -236,7 +216,7 @@ test.describe('Dock bar bounds (#4401)', () => {
   });
 
   for (const region of ['right', 'left'] as const) {
-    test(`a collapsed ${region} region's strip holds everything it draws`, async ({
+    test(`a hidden ${region} region keeps Chat off the page and reopens from the toolbar`, async ({
       page,
     }) => {
       const dock = await openDockOnRight(page);
@@ -244,18 +224,21 @@ test.describe('Dock bar bounds (#4401)', () => {
         await dragDockTo(page, 'left');
         await expect(dock).toHaveClass(/chat-dock--left/);
       }
-      await collapseAndExpectContained(page);
+      await hideAndReopenSideDock(page, region);
+      await expect(
+        dock.locator('.chat-dock__active-identity-title'),
+      ).toHaveText(LONG_TITLE);
     });
   }
 
-  test('a collapsed strip with no chat open holds its New chat action too', async ({
+  test('a side region with no conversation keeps New chat reachable after reopening', async ({
     page,
   }) => {
     const dock = await openDockOnRight(page);
     await dock.getByRole('button', { name: /^More dock actions/ }).hover();
     await dock.getByRole('button', { name: 'Close chat' }).click();
-    await expect(dock.locator('.chat-dock__active-identity')).toHaveCount(0);
-    await collapseAndExpectContained(page);
+    await expect(page).not.toHaveURL(/chat=conv-1/);
+    await hideAndReopenSideDock(page, 'right');
     await expect(dock.getByRole('button', { name: /^New chat/ })).toBeVisible();
   });
 });

@@ -601,10 +601,10 @@ test('ChatDock sends scoped file and conversation references while preserving th
     { preserveExisting: true },
   );
   await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-  await page.getByRole('button', { name: /^(Inbox|Back to chat)$/ }).click();
+  await page.getByRole('button', { name: 'Chats', exact: true }).click();
   const taskSwitcher = page.getByRole('region', { name: 'Chats', exact: true });
   await taskSwitcher
-    .getByRole('button', { name: /^Reference dispatch.*default/ })
+    .getByRole('button', { name: /^Reference dispatch.*Default/ })
     .click();
   const answer = page.getByText(quote.excerpt, { exact: true });
   await expect(answer).toBeVisible();
@@ -2195,9 +2195,11 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   // Wait for the real query to exhaust its one retry, rather than observing
   // the brief pending state before the failure reaches the host.
   await expect.poll(() => taskFailures).toBeGreaterThanOrEqual(2);
-  await page.getByRole('button', { name: /^(Inbox|Back to chat)$/ }).click();
+  await page.getByRole('button', { name: 'Chats', exact: true }).click();
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  await expect(menu.getByText('Some chats may be out of date.')).toBeVisible();
+  await expect(menu.getByRole('alert')).toContainText(
+    'Showing last known results',
+  );
   const failedReads = taskFailures;
   await menu.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect.poll(() => taskFailures).toBeGreaterThan(failedReads);
@@ -2618,7 +2620,7 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
     }),
   ).toBeVisible();
   await expect(
-    header.getByRole('button', { name: /^(Inbox|Back to chat)$/ }),
+    header.getByRole('button', { name: 'Chats', exact: true }),
   ).toBeVisible();
   const title = header.locator('.chat-dock__mobile-identity');
   expect((await title.boundingBox())!.width).toBeGreaterThanOrEqual(80);
@@ -3142,7 +3144,7 @@ test('Escape dismisses the mobile task switcher without leaving the chat', async
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
 
-  const switcher = page.getByRole('button', { name: /^(Inbox|Back to chat)$/ });
+  const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
 
@@ -3399,7 +3401,7 @@ test('the 320px header reserves title space and exposes secondary actions in its
     }),
   ).toBeVisible();
   await expect(
-    header.getByRole('button', { name: /^(Inbox|Back to chat)$/ }),
+    header.getByRole('button', { name: 'Chats', exact: true }),
   ).toBeVisible();
   const identity = header.locator('.chat-dock__mobile-identity');
   expect((await identity.boundingBox())!.width).toBeGreaterThanOrEqual(80);
@@ -3425,8 +3427,10 @@ test('the 320px header reserves title space and exposes secondary actions in its
   const dock = page.locator('#chat-dock');
   const title = await identity.textContent();
   const resize = dock.getByRole('separator', { name: /resize/i });
-  await resize.press('ArrowDown');
-  await resize.press('ArrowDown');
+  for (const snap of ['tall', 'half', 'collapsed']) {
+    await resize.press('ArrowDown');
+    await expect(resize).toHaveAttribute('aria-valuetext', snap);
+  }
   await expect(dock).toHaveClass(/is-collapsed/);
   await expect(identity).toHaveText(title!);
   await header
@@ -3439,7 +3443,7 @@ test('the 320px header reserves title space and exposes secondary actions in its
   await expect(dock).toHaveClass(/is-collapsed/);
   await header.getByRole('button', { name: /^Open chat:/ }).click();
   await expect(
-    dock.locator('textarea[placeholder*="Type a message"]'),
+    dock.getByRole('textbox', { name: 'Message', exact: true }),
   ).toBeVisible();
 });
 
@@ -3565,7 +3569,7 @@ for (const width of [361, 375, 390, 431, 481]) {
       }),
     ).toBeVisible();
     await expect(
-      header.getByRole('button', { name: /^(Inbox|Back to chat)$/ }),
+      header.getByRole('button', { name: 'Chats', exact: true }),
     ).toBeVisible();
 
     // Everything still inside the viewport, nothing overlapping — the squeeze
@@ -5179,7 +5183,7 @@ test('a full-height task switcher keeps its dismiss header visible and tappable 
 
   await page.goto('/?dock=open&chat=conv-running');
 
-  const switcher = page.getByRole('button', { name: /^(Inbox|Back to chat)$/ });
+  const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   await expect(switcher).toBeVisible({ timeout: 15_000 });
   await switcher.click();
 

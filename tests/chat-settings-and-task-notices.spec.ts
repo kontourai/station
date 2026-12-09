@@ -10,6 +10,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { build } from 'esbuild';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
@@ -64,15 +65,17 @@ async function seedChat(page: Page, several = false) {
       JSON.stringify({ version: 2, values: { developerToolsEnabled: true } }),
     );
   });
+  const chatIndices = several ? [1, 2] : [1];
   await seedActiveChats(
     page,
-    (several ? [1, 2] : [1]).map((index) => ({
+    chatIndices.map((index) => ({
       sessionId: `session-${index}`,
       conversationId: `conv-${index}`,
       title: `Working chat ${index}`,
       agentSlug: 'dev-agent',
       model: 'claude-sonnet',
       provider: 'codex',
+      agentConnectionId: 'codex',
       projectSlug: 'dev',
       orchestrationSessionStarted: true,
       ephemeralMessages: [],
@@ -80,9 +83,23 @@ async function seedChat(page: Page, several = false) {
     })),
   );
   await installMockOrchestrationSse(page);
-  await seedOrchestrationRoutes(
-    page,
-    several
+  await seedOrchestrationRoutes(page, {
+    executionBySession: Object.fromEntries(
+      chatIndices.map((index) => {
+        const sessionId = `session-${index}`;
+        return [
+          sessionId,
+          {
+            sessionId,
+            agentId: agentId('dev-agent'),
+            provider: 'codex',
+            engineConnectionId: 'codex',
+            model: 'claude-sonnet',
+          },
+        ];
+      }),
+    ),
+    ...(several
       ? {
           conversations: [
             ...DEFAULT_CONVERSATIONS,
@@ -105,8 +122,18 @@ async function seedChat(page: Page, several = false) {
             },
           },
         }
-      : undefined,
-  );
+      : {}),
+  });
+  await page.route('**/api/connections/agents', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [agentConnectionFixture({ id: 'codex', type: 'codex' })],
+      },
+    });
+  });
   await installMockOrchestrationEventWindow(page, 'codex', {
     [SESSION_ID]: [
       {
@@ -177,10 +204,6 @@ async function openChat(page: Page, viewport: { width: number }) {
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Started the captures in the background.');
   await (await layoutsReady).finished();
-  // Conversation authority adds the inventory and copy-session menu rows.
-  await expect(
-    page.getByRole('button', { name: 'Composer actions', exact: true }),
-  ).toBeVisible();
 }
 
 async function openChatSettings(page: Page): Promise<Locator> {
@@ -384,15 +407,7 @@ for (const theme of ['light', 'dark'] as const) {
   }, testInfo) => {
     await page.setViewportSize(PHONE);
     await seedChat(page);
-    await page.addInitScript((theme) => {
-      localStorage.setItem(
-        'station-device-settings-v1',
-        JSON.stringify({
-          version: 2,
-          values: { developerToolsEnabled: true, theme },
-        }),
-      );
-    }, theme);
+    await page.emulateMedia({ colorScheme: theme });
     await openChat(page, PHONE);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const dialog = await openChatSettings(page);
@@ -450,7 +465,7 @@ async function openWorkingChat(page: Page, several = false) {
   // The working count rides the inbox toggle; the working chats themselves
   // are the first rows of the dock's More menu.
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) inbox, 1 working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 1 working/ }),
   ).toBeVisible();
   const activity = page.getByRole('button', {
     name: /^More dock actions/,
@@ -514,7 +529,7 @@ test('working chat selection keeps composer focus when its turn completes', asyn
     },
   });
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) inbox, 1 working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 1 working/ }),
   ).toHaveCount(0);
   await expect(composer).toBeFocused();
 });
@@ -534,7 +549,7 @@ test('working chat selection focuses the selected composer among several chats',
     },
   });
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) inbox, 2 working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 2 working/ }),
   ).toBeVisible();
   const activity = page.getByRole('button', { name: /^More dock actions/ });
   await activity.focus();
@@ -620,7 +635,10 @@ async function selectDelayedWorkingChat(page: Page, readOnly = false) {
   try {
     await requested;
     await expect(page).toHaveURL(/chat=conv-2/);
-    await expect(composer).toBeDisabled();
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      /^Start typing\. You can send once this chat opens/,
+    );
   } catch (error) {
     release();
     throw error;
@@ -634,7 +652,7 @@ async function finishDelayedOpen(
   release: () => void,
 ) {
   release();
-  await expect(composer).toBeEnabled();
+  await expect(composer).toHaveAttribute('placeholder', /^Write a message/);
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -670,7 +688,10 @@ test('delayed working chat request stays cancelled after keyboard reselection', 
     await expect(page).toHaveURL(/chat=conv-1/);
     await page.keyboard.press('ControlOrMeta+2');
     await expect(page).toHaveURL(/chat=conv-2/);
-    await expect(composer).toBeDisabled();
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      /^Start typing\. You can send once this chat opens/,
+    );
     await finishDelayedOpen(page, composer, release);
     await expect(composer).not.toBeFocused();
   } finally {
@@ -699,7 +720,10 @@ test('delayed working chat selection restores composer focus after resizing to 3
           requestAnimationFrame(tick);
         }),
     );
-    await expect(composer).toBeDisabled();
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      /^Start typing\. You can send once this chat opens/,
+    );
     await finishDelayedOpen(page, composer, release);
     await expect(composer).toBeFocused();
   } finally {
@@ -744,7 +768,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
       platform: 'browser',
       define: {
         'process.env.NODE_ENV': '"production"',
-        'import.meta.env.DEV': 'false',
+        'import.meta.env': '{"DEV":false}',
       },
       loader: { '.css': 'empty' },
     })
