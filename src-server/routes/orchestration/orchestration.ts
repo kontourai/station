@@ -1,3 +1,5 @@
+import { UnavailableAgentProviderAmbiguousError } from '../../services/execution-target/execution-target-resolver.js';
+
 export { isCreateRequestHandle as isForegroundDispatchHandle } from '../../services/orchestration/create-request-claims.js';
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -3864,6 +3866,9 @@ export function createOrchestrationRoutes(
           success: false,
           error: errorMessage(error),
           ...(errorCode(error) ? { code: errorCode(error) } : {}),
+          ...(error instanceof UnavailableAgentProviderAmbiguousError
+            ? providerFailure('model_unavailable', 'refused')
+            : {}),
           ...(error instanceof OrchestrationCommandDispatchError &&
           error.kind !== undefined
             ? {
@@ -4835,6 +4840,9 @@ export function createOrchestrationRoutes(
             success: false,
             error: errorMessage(error),
             ...(errorCode(error) ? { code: errorCode(error) } : {}),
+            ...(error instanceof UnavailableAgentProviderAmbiguousError
+              ? providerFailure('model_unavailable', 'refused')
+              : {}),
             ...(error instanceof OrchestrationCommandDispatchError &&
             error.kind !== undefined
               ? {

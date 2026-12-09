@@ -873,3 +873,31 @@ describe('describeProviderDefaultFailure (slice 0.17)', () => {
     expect(describeProviderDefaultFailure('ECONNREFUSED host:8443')).toBeNull();
   });
 });
+
+test('model_provider_ambiguous gives the plain refusal with Open providers and is not retryable', () => {
+  const raw = 'A diagnostic body unrelated to provider configuration';
+  expect(
+    translateChatError({ message: raw, code: 'model_provider_ambiguous' }),
+  ).toMatchObject({
+    body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    retryable: false,
+  });
+  expect(
+    describeProviderDefaultFailure(raw, 'model_provider_ambiguous'),
+  ).toMatchObject({
+    actionLabel: 'Open providers',
+    actionHref: '/customize/providers',
+  });
+});
+
+test('a known history sentence translates only when no other code was recorded', () => {
+  expect(
+    describeProviderDefaultFailure(AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE),
+  ).not.toBeNull();
+  expect(
+    describeProviderDefaultFailure(
+      AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+      'engine_crashed',
+    ),
+  ).toBeNull();
+});

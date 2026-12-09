@@ -1,5 +1,6 @@
 import { buildSessionInventoryViewModel } from '@kontourai/station-basis-pane/session-inventory-view';
 import type { LinkedPullRequestSnapshot } from '@kontourai/station-contracts/conversation-pull-request-links';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { GitReadLocation, GitStatusResult } from '@kontourai/station-sdk';
 import { useGitStatusQuery } from '@kontourai/station-sdk';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
@@ -27,6 +28,7 @@ import {
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
 import { hostLayerOf, OverlayLayerContext } from '../overlay-layer';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -675,6 +677,12 @@ function ChatInboxCardBody({
       {(status.detail || status.reason) && (
         <p className="chat-dock-inbox-hover-card__notice">
           {status.detail ?? status.reason}
+          {item.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE && (
+            <>
+              {' '}
+              <ProviderAmbiguityRecovery environmentId={item.environmentId} />
+            </>
+          )}
         </p>
       )}
       {gitSection}

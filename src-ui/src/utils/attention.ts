@@ -235,8 +235,8 @@ export interface SessionFailureExplanation {
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
-  const provider = item.body ? describeProviderDefaultFailure(item.body) : null;
-  if (!provider || !item.body) {
+  const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
+  if (!provider) {
     if (
       item.body &&
       /^Claude model "[^"]+" failed: Claude Code process exited with code \d+$/.test(

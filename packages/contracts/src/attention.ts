@@ -1,6 +1,7 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
+import type { ProviderFailureCode } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
@@ -351,6 +352,8 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
 export interface SessionFailedAttentionItem extends AttentionItemBase {
   kind: 'session-failed';
   source: { threadId: string };
+  code?: ProviderFailureCode;
+  turnId?: string;
   openHref: string;
   /**
    * station#3203 identity decoration, so three failed sessions are tellable

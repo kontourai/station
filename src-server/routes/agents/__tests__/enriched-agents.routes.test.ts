@@ -698,7 +698,7 @@ describe('registry-backed enriched Agent routes', () => {
         .fn()
         .mockResolvedValue([{ slug: 'station', name: 'Station' }]),
       getRuntimeConnections: vi.fn().mockResolvedValue([]),
-      resolveAvailability: vi.fn(() => reason),
+      resolveAvailability: vi.fn(() => ({ reason })),
     });
 
     const body = await json(await app.request('/'));

@@ -21,6 +21,7 @@ import type {
   ProviderSessionStartInput,
   SessionControlMode,
 } from './provider.js';
+import type { ProviderFailureCode } from './provider-failure.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
 import type { CanonicalRuntimeEvent } from './runtime-events.js';
 import type {
@@ -1317,6 +1318,8 @@ export interface TurnSupervisionFacts {
  * not reconstruct a cause from lifecycle state, transport status, or logs.
  */
 export interface TerminalAttribution {
+  code?: ProviderFailureCode;
+  turnId?: string;
   kind:
     | 'requested_stop'
     | 'stall_stop'

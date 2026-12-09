@@ -1862,6 +1862,37 @@ describe('Failed rows carry their reason (station#3688)', () => {
     expect(item.failureNotice).toBe('The provider rejected this request.');
   });
 
+  test('a failed Home and dock row reads a coded attribution in plain words', () => {
+    const base: OrchestrationSessionSummary = {
+      threadId: 'thread-failed',
+      provider: 'claude',
+      status: 'error',
+      controlMode: 'station-owned',
+      lifecycleState: 'failed',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-02',
+      isLoaded: true,
+      isPersisted: true,
+      answerability: { answerable: true },
+      eventCount: 1,
+      blockedReason: 'Engine exited before the turn completed.',
+      terminalAttribution: {
+        kind: 'runtime_error',
+        detail: 'Recorded diagnostic',
+        code: 'model_provider_ambiguous',
+      },
+    };
+    const [item] = buildHomeWorkItems({
+      chats: {},
+      agents: [],
+      sessions: [base],
+    });
+    expect(item.lifecycleLabel).toBe('Failed');
+    expect(item.failureNotice).toBe(
+      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    );
+  });
+
   test('a requested-stop session remains distinct from completed and carries its compact attribution', () => {
     const [item] = buildHomeWorkItems({
       chats: {},

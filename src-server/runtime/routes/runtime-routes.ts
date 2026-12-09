@@ -1245,6 +1245,7 @@ import {
 } from '../mcp/station-control-caller.js';
 import { createStationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import {
+  createStationEngineAvailabilityDiagnosisReader,
   createStationEngineAvailabilityReader,
   resolveBedrockConnectionAuth,
 } from '../plugins/runtime-provider-resolution.js';
@@ -9085,7 +9086,8 @@ export function configureRuntimeRoutes(
       getAgentConfigurationRevision: context.getAgentConfigurationRevision,
       logger: context.logger,
       // Home's recommendation and the Agents list read this reason.
-      resolveAvailability: createStationEngineAvailabilityReader(context),
+      resolveAvailability:
+        createStationEngineAvailabilityDiagnosisReader(context),
       // §3.3 orphan visibility (station#1004, unification slice 7): known
       // project slugs, used to mark a persisted agent's `project` as an
       // orphan finding when it names a project that no longer exists.

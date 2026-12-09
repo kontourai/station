@@ -5,6 +5,7 @@ import {
 import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { unanswerableRequestNotice } from '@kontourai/station-contracts/orchestration';
 import {
   isFirstSendFailure,
@@ -27,6 +28,7 @@ import {
 } from '../../contexts/active-chats-state';
 import type { AgentSummary } from '../../types';
 import { incomingSenderChipLabel } from '../../utils/agent-sender-labels';
+import { translateChatError } from '../../utils/chatErrorTranslation';
 import { serverWorkLive } from '../../utils/conversation-activity';
 import type { HomeLifecycleLabel } from '../../utils/lifecycle-priority';
 import {
@@ -132,6 +134,7 @@ export interface HomeWorkItem {
    * `blockedReason` remains excluded because it can contain adapter output.
    */
   failureNotice?: string;
+  failureCode?: string;
   chatSessionId?: string;
   orchestrationThreadId?: string;
   /**
@@ -443,7 +446,9 @@ function buildSessionWorkItem(
   // lifecycle/transport state, because either can be raw or misleading.
   const failureNotice =
     lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped'
-      ? session.terminalAttribution?.detail
+      ? session.terminalAttribution?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? translateChatError({ code: session.terminalAttribution.code }).body
+        : session.terminalAttribution?.detail
       : undefined;
   const item: HomeWorkItem = {
     id,
@@ -522,7 +527,10 @@ function buildSessionWorkItem(
   // than recomputed at render so the row and the label come from one read
   // of one decoration.
   if (unanswerableNotice) item.unanswerableNotice = unanswerableNotice;
-  if (failureNotice) item.failureNotice = failureNotice;
+  if (failureNotice) {
+    item.failureNotice = failureNotice;
+    item.failureCode = session.terminalAttribution?.code;
+  }
   if (lifecycleLabel === 'Running')
     item.activeReason = session.conversationActivity?.openTurn
       ? 'turn'
@@ -668,7 +676,9 @@ function mergeHomeWorkItems(
     // whichever side recorded one.
     const mergedFailureNotice =
       mergedLifecycleLabel === 'Failed' || mergedLifecycleLabel === 'Stopped'
-        ? (chat?.failureNotice ?? orchestration?.failureNotice)
+        ? orchestration?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+          ? orchestration.failureNotice
+          : (chat?.failureNotice ?? orchestration?.failureNotice)
         : undefined;
     const lineage = mergedExecutionLineage(existing, item);
     const display = orchestration ?? chat ?? newest;
@@ -725,6 +735,7 @@ function mergeHomeWorkItems(
           ? (orchestration?.activeReason ?? chat?.activeReason)
           : undefined,
       failureNotice: mergedFailureNotice,
+      failureCode: mergedFailureNotice ? orchestration?.failureCode : undefined,
       orchestrationThreadId: orchestration?.orchestrationThreadId,
       ...(lineage.length > 0 ? { orchestrationThreadIds: lineage } : {}),
       // A handoff's newest server execution is the only authoritative answer

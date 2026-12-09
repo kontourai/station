@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
@@ -36,6 +37,29 @@ export interface StationFailure extends ChatErrorTranslation {
   recovery: 'reconnect' | 'check' | 'retry';
 }
 
+/** The foreground path only promises custody on a marked refusal envelope. */
+export function isVerifiedProviderAmbiguityRefusal(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const value = error as {
+    code?: unknown;
+    failurePhase?: unknown;
+    stationEnvelope?: unknown;
+    status?: unknown;
+    kind?: unknown;
+    retryable?: unknown;
+    outcome?: unknown;
+  };
+  return (
+    value.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    value.stationEnvelope === true &&
+    (value.status === 400 || value.status === 409) &&
+    value.failurePhase === 'refused' &&
+    value.kind === 'model_unavailable' &&
+    value.retryable === false &&
+    value.outcome === undefined
+  );
+}
+
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(
   error: unknown,
@@ -72,6 +96,8 @@ export function describeStationFailure(
   const remoteStatus = target?.remoteStatus ?? status;
   const refused = Boolean(
     verified &&
+      (code !== MODEL_PROVIDER_AMBIGUOUS_CODE ||
+        isVerifiedProviderAmbiguityRefusal(error)) &&
       (target ||
         (status !== undefined &&
           status >= 400 &&

@@ -5,6 +5,7 @@ import {
   type ExpectedCredentialSelection,
   type ResolvedExecutionEngine,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -95,7 +96,10 @@ import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeStationFailure,
+  isVerifiedProviderAmbiguityRefusal,
+} from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
 import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
@@ -2059,7 +2063,19 @@ export function useSendMessage(
         }
 
         const foreground = queueModule?.readForeground(err);
+        const providerAmbiguityRefused =
+          isVerifiedProviderAmbiguityRefusal(err);
         const foregroundIndeterminate = !!foreground;
+        if (foregroundIndeterminate && !options?.dispatch && !live) {
+          updateChat(
+            sessionId,
+            withDeliveryCheck(
+              activeChatsStore.getSnapshot()[sessionId],
+              resolvedTurnId,
+              'indeterminate',
+            ),
+          );
+        }
         const observedSessionId = foreground?.sessionId;
         const rollbackComposer = foregroundIndeterminate
           ? {}
@@ -2169,13 +2185,17 @@ export function useSendMessage(
           ...(!foregroundIndeterminate &&
           !terminalSession &&
           stationAnswered(err) &&
-          (translated.title === 'Not sent' ||
+          (providerAmbiguityRefused ||
+            translated.title === 'Not sent' ||
             translated.title === 'Request failed')
             ? {
                 deliveryNotice: {
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
+                  ...(providerAmbiguityRefused
+                    ? { code: MODEL_PROVIDER_AMBIGUOUS_CODE }
+                    : {}),
                   diagnostic: [err.code, err.message]
                     .filter(Boolean)
                     .join(': '),
@@ -2235,7 +2255,8 @@ export function useSendMessage(
                   err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
-                  err.code === MODEL_NOT_ADVERTISED_CODE
+                  err.code === MODEL_NOT_ADVERTISED_CODE ||
+                  providerAmbiguityRefused
                 ? undefined
                 : {
                     label: 'Retry',
@@ -2334,7 +2355,9 @@ export function useSendMessage(
           } satisfies OutboundDispatchTransportResult;
         }
         options?.onAdmission?.(
-          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
+          providerAmbiguityRefused || isProvablyNotSent(err)
+            ? 'not-invoked'
+            : 'indeterminate',
         );
         return false;
       }

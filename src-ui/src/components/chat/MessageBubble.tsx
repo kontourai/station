@@ -1,4 +1,5 @@
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
 import {
   isSupportedTurnProvenanceEnvelope,
@@ -324,16 +325,25 @@ function MessageBubbleComponent({
     textContent,
     deliveryState,
   );
-  const deliveryPort = recordDelivery
-    ? recordDelivery.port
-    : msg.deliveryNotice && msg.action?.label === 'Retry'
-      ? {
-          ...dockDeliveryPort,
-          retry: async () => {
-            await msg.action?.handler();
-          },
-        }
-      : dockDeliveryPort;
+  const providerAmbiguityRefused =
+    msg.deliveryNotice?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
+  const deliveryPort = providerAmbiguityRefused
+    ? {
+        ...(recordDelivery?.port ?? dockDeliveryPort),
+        retry: undefined,
+        canRetry: false,
+        edit: undefined,
+      }
+    : recordDelivery
+      ? recordDelivery.port
+      : msg.deliveryNotice && msg.action?.label === 'Retry'
+        ? {
+            ...dockDeliveryPort,
+            retry: async () => {
+              await msg.action?.handler();
+            },
+          }
+        : dockDeliveryPort;
   // A right-click on the bubble opens its own ⋯ — the user menu on a user
   // bubble, the answer menu on an answer — with the rows that ⋯ shows. Only on
   // the desktop layout and only for the pointer: a held finger in a message is
@@ -1433,7 +1443,10 @@ function MessageBubbleComponent({
         {msg.role === 'user' &&
         msg.deliveryNotice &&
         deliveryState === msg.deliveryNotice.state ? (
-          <ConversationDeliveryNotice notice={msg.deliveryNotice} />
+          <ConversationDeliveryNotice
+            notice={msg.deliveryNotice}
+            environmentId={connection?.station?.environmentId}
+          />
         ) : null}
 
         {!isMobile && metadataAfter}

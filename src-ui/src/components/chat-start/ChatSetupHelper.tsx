@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { lazy, Suspense, useState } from 'react';
@@ -67,7 +68,10 @@ export function ChatSetupHelper({
               (item) => item.status !== 'installed',
             ) ?? [];
           const runnability = agentRunnability(agent);
-          const reason = runnability.runnable ? undefined : runnability.reason;
+          const ambiguous =
+            agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
+          const reason =
+            runnability.runnable || ambiguous ? undefined : runnability.reason;
           const canSignIn =
             connection?.type === 'claude' || connection?.type === 'codex';
           return (
@@ -80,10 +84,12 @@ export function ChatSetupHelper({
                   devicePresentation={devicePresentation}
                   fixDisabled={busy}
                   compact
-                  part={agent.slug === 'station' ? 'status' : 'both'}
+                  part={
+                    agent.slug === 'station' && !ambiguous ? 'status' : 'both'
+                  }
                   onFix={(route) => onRepair(agent, route)}
                 />
-                {agent.slug === 'station' && (
+                {agent.slug === 'station' && !ambiguous && (
                   <Button
                     variant="ghost"
                     tone="link"

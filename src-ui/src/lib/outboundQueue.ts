@@ -1,4 +1,8 @@
-import { describeStationFailure } from '../utils/stationFailure';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  describeStationFailure,
+  isVerifiedProviderAmbiguityRefusal,
+} from '../utils/stationFailure';
 
 /**
  * Durable offline message dispatch.
@@ -821,8 +825,14 @@ export function readForeground(error: unknown):
     detail?: { session?: { threadId?: unknown } };
   };
   if (
-    candidate.code !== FOREGROUND_MESSAGE_INDETERMINATE_CODE ||
-    candidate.outcome !== 'indeterminate'
+    !(
+      candidate.code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
+      candidate.outcome === 'indeterminate'
+    ) &&
+    !(
+      candidate.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+      !isVerifiedProviderAmbiguityRefusal(error)
+    )
   ) {
     return undefined;
   }

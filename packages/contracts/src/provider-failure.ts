@@ -17,6 +17,7 @@ import {
   MANAGED_POLICY_REMOTE_CLIENTS_CODE,
   MANAGED_POLICY_UPDATES_REFUSED_CODE,
 } from './managed-policy-codes.js';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from './model-provider-ambiguous.js';
 import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
   CONVERSATION_CONTEXT_UNAVAILABLE_CODE,
@@ -181,6 +182,7 @@ export interface ProviderFailure {
 
 /** Existing diagnostic codes retain their wire spelling, including warning codes. */
 export const PROVIDER_FAILURE_KINDS = {
+  [MODEL_PROVIDER_AMBIGUOUS_CODE]: 'model_unavailable',
   [MCP_SIGN_IN_REQUIRED_CODE]: 'auth',
   delegation_files_unsupported: 'input_unsupported',
   delegation_files_duplicate_name: 'input_unsupported',

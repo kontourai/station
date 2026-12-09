@@ -84,6 +84,7 @@ import {
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonList } from '../state';
 import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
@@ -1195,22 +1196,7 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
         href={item.openHref}
         onOpen={() => mutation.mutateAsync(item.id)}
       />
-      {action && (
-        <a
-          className="attention-open-link"
-          href={action.href}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return;
-            event.preventDefault();
-            void openThenAcknowledge({
-              acknowledge: () => mutation.mutateAsync(item.id),
-              navigate: () => navigateToAttentionTarget(action.href),
-            });
-          }}
-        >
-          {action.label}
-        </a>
-      )}
+      {action && <ProviderAmbiguityRecovery className="attention-open-link" />}
     </>
   );
 }

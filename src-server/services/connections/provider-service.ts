@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
-import {
-  AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
-  classifyManagedModelBinding,
-} from '@kontourai/station-contracts/managed-model-binding';
+import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
@@ -15,6 +12,7 @@ import { providerOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { boundConnectionUnusableMessage } from './bound-connection-usability.js';
 import { LaunchabilityRevision } from './launchability-revision.js';
+import { ModelProviderAmbiguousError } from './model-provider-ambiguous-error.js';
 import { settleCredentialRevision } from './provider-format-evidence.js';
 
 const logger = createLogger({ name: 'provider-service' });
@@ -394,7 +392,7 @@ export class ProviderService {
       if (enabledProviders.length === 1) {
         fallbackProviderId = enabledProviders[0]!.id;
       } else if (enabledProviders.length > 1) {
-        throw new Error(AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE);
+        throw new ModelProviderAmbiguousError();
       }
     }
     const fallbackConnection = this.storageAdapter
@@ -510,7 +508,7 @@ export class ProviderService {
       return enabledProviders[0]!.id;
     }
     if (enabledProviders.length > 1) {
-      throw new Error(AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE);
+      throw new ModelProviderAmbiguousError();
     }
     return undefined;
   }

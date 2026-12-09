@@ -29,6 +29,7 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { WarningGlyph } from '../icons/Glyph';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
@@ -307,6 +308,17 @@ function ToastCard({
           ) : null}
           {attribution && (
             <div className="toast-card__conversation">{attribution}</div>
+          )}
+          {notification.metadata?.providerAmbiguityEnvironmentId !==
+            undefined && (
+            <ProviderAmbiguityRecovery
+              environmentId={
+                typeof notification.metadata.providerAmbiguityEnvironmentId ===
+                'string'
+                  ? notification.metadata.providerAmbiguityEnvironmentId
+                  : null
+              }
+            />
           )}
           {details ? (
             <details

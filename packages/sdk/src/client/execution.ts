@@ -15,6 +15,7 @@ import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   type ConversationHandoffStatusProjection,
   type ConversationInboxEntry,
@@ -239,15 +240,15 @@ function chatRefusal(
           mutationKey: binding.mutationKey,
         })
       : null;
+  const failure = envelopeError(response, body, fallback);
   const stationEnvelope = relay
     ? !!observation ||
       (hasStationEnvelopeMarker(response) &&
         [401, 403].includes(response.status))
-    : isStationAnswer(response, body);
-  return new ChatHttpError(
-    envelopeError(response, body, fallback),
-    stationEnvelope,
-  );
+    : isStationAnswer(response, body) &&
+      (failure.code !== MODEL_PROVIDER_AMBIGUOUS_CODE ||
+        hasStationEnvelopeMarker(response));
+  return new ChatHttpError(failure, stationEnvelope);
 }
 
 /**

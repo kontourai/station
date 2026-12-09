@@ -5,6 +5,10 @@ import {
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   SESSION_CONFIGURATION_REPLACED_CODE,
@@ -730,6 +734,15 @@ export function translateChatError(
       hint: 'Open Customize › Tools, sign in to the integration, then try again.',
       retryable: false,
     };
+
+  if (code === MODEL_PROVIDER_AMBIGUOUS_CODE) {
+    return {
+      title: 'Provider unavailable',
+      body: MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+      retryable: false,
+      disclosureRaw: true,
+    };
+  }
 
   if (code === ENGINE_SIGN_IN_REQUIRED_CODE) {
     return {

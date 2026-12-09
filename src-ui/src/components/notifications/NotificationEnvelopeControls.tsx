@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   Notification,
   NotificationSource,
@@ -17,6 +18,7 @@ import {
 } from '../../lib/notification-preferences-client';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { notificationSessionTitle } from '../../utils/notifications';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { NoticeAction } from './NoticeAction';
 
 /**
@@ -115,6 +117,11 @@ function MuteActions({
           {mute.data === 'muted' ? 'Muted' : 'Could not mute'}
         </span>
       )}
+      {notification.body &&
+        notification.metadata?.failureCode ===
+          MODEL_PROVIDER_AMBIGUOUS_CODE && (
+          <ProviderAmbiguityRecovery className={actionClassName} />
+        )}
     </>
   );
 }

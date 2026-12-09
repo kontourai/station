@@ -1,4 +1,8 @@
 import {
+  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
   type Notification,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
@@ -42,6 +46,16 @@ export function notificationBody(
   notification: Pick<Notification, 'body' | 'source' | 'metadata'>,
 ): string | undefined {
   const { body, source, metadata } = notification;
+  if (
+    body &&
+    source === TURN_COMPLETION_NOTIFICATION_SOURCE &&
+    metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+  ) {
+    return (
+      MODEL_PROVIDER_AMBIGUOUS_CLAUSE[0]!.toUpperCase() +
+      MODEL_PROVIDER_AMBIGUOUS_CLAUSE.slice(1)
+    );
+  }
   const threadId = metadata?.threadId;
   if (
     source === TURN_COMPLETION_NOTIFICATION_SOURCE &&
@@ -60,6 +74,8 @@ export function notificationSessionTitle(
       notification.category,
     )
   )
+    return;
+  if (notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE)
     return;
   const title = notification.metadata?.chatTitle;
   return typeof title === 'string' && title.trim() ? title : undefined;
