@@ -56,6 +56,11 @@ Short coarse-pointer viewports retain the single-tool mobile presentation. Below
 tools are drill-ins; at or above it, the existing side/lower panels apply.
 This source contract does not renew browser or native geometry qualification.
 
+Checkout file links in Coding's conversation open in the Coding workbench
+while the Chat workspace preview is off. With the preview enabled, those
+links open in a related File preview region. A session file outside the
+checkout still uses the Station-scoped preview in either mode.
+
 ## Mobile tool navigation (2026-10-27)
 
 On a phone, the Coding workbench replaces its trailing icon rail and breadcrumb

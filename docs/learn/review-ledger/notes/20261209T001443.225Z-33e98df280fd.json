@@ -1,0 +1,13 @@
+{
+  "revision": "98f1f2e06502e2822bd5dec7bdc2ba096eb57592",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked that the Settings and working-chat tests exercise the current dock controls, wait for the draft to become sendable, and verify focus through conversation opening. The tests preserve the documented composer and settings behavior.","inputs":["docs/design/chat-composer.md","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the mobile playback entry through Chat settings. The fixture now describes the missing live turn directory before replay. Event paging, imported tape behavior, and playback assertions are unchanged.","inputs":["docs/design/session-tape-replay.md","tests/chat-replay.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the affected fixture coverage for default-agent starts, chat history, and the mobile dock. The mobile cases use the Chats control and current resize stops. The draft PR records remaining failures beyond the repaired assertions.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/default-agent-workflow.spec.ts","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the read-only Inbox action against the visible row title. The current accessible name opens the stored conversation while approval actions remain unavailable. The tests preserve the documented action and drawer behavior.","inputs":["docs/guides/responsive-ui.md","tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}

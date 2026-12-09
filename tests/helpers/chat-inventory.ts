@@ -41,9 +41,11 @@ export async function openDesktopChatInventory(page: Page) {
  * is beside the transcript, else the More dock actions row.
  */
 export async function openDesktopBackgroundTasks(page: Page) {
-  const card = page.locator('#chat-dock aside.session-context-card');
-  if (await card.isVisible()) {
-    await card.getByRole('button', { name: /Background tasks/ }).click();
+  const activity = page
+    .locator('#chat-dock')
+    .getByRole('button', { name: /^Activity.*Open background tasks/i });
+  if (await activity.isVisible()) {
+    await activity.click();
     return;
   }
   await page.getByRole('button', { name: /^More dock actions/ }).click();
