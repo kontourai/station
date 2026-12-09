@@ -1,4 +1,4 @@
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   humanPrincipal,
@@ -18,6 +18,7 @@ import { deploymentAccountPrincipal } from '../../../services/identity/deploymen
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
@@ -157,6 +158,7 @@ async function fixture(
     storageAdapter: storage,
     knowledgeStoreProvider: new KnowledgeStoreProvider(storage),
     projectService: projects,
+    fileTreeService: new FileTreeService(),
     taskGraphService: graph,
     orchestrationEventStore: store,
     environmentSecurityService: security,
@@ -328,6 +330,7 @@ async function fixture(
     runtime,
     membership,
     security,
+    projects,
     project,
     checkout,
     base,
@@ -344,6 +347,93 @@ async function fixture(
     featurePreviews,
   };
 }
+
+test('Project coding reads refuse an account session uniformly and preserve operator access', async () => {
+  const f = await fixture({ codeReviewCheckout: true });
+  const unrelated = await f.projects.createProject({
+    name: 'Private Project',
+    slug: 'private-project',
+    workingDirectory: f.checkout,
+  });
+  const member = f.people[0]!;
+  const authorization = {
+    Authorization: `Bearer ${f.operatorCredential}`,
+    Origin: origin,
+  };
+  const memberHeaders = { ...authorization, Cookie: member.cookie };
+  const admitted = await f.request(member, `/api/projects/${f.project.slug}`);
+  expect(admitted.status).toBe(200);
+  const notAdmitted = await f.request(
+    member,
+    `/api/projects/${unrelated.slug}`,
+  );
+  expect(notAdmitted.status).toBe(404);
+
+  for (const leaf of [
+    'git/status',
+    'git/diff',
+    'git/log',
+    'git/branches',
+    'files/content',
+    'files',
+    'repos',
+  ]) {
+    const path = (slug: string) =>
+      `${origin}/api/coding/${leaf}?projectSlug=${slug}${
+        leaf === 'files/content' ? '&file=work.txt' : ''
+      }`;
+    const operatorRead = await f.app.request(path(f.project.slug), {
+      headers: authorization,
+    });
+    expect(operatorRead.status, leaf).toBe(200);
+    expect(await operatorRead.json(), leaf).toMatchObject({ success: true });
+
+    for (const slug of [f.project.slug, unrelated.slug, 'missing-project']) {
+      const response = await f.app.request(path(slug), {
+        headers: memberHeaders,
+      });
+      expect(response.status, `${leaf} for ${slug}`).toBe(404);
+      expect(await response.text()).toBe(
+        '{"success":false,"error":"Project not found"}',
+      );
+    }
+  }
+});
+
+test('Project coding refuses a member file write without creating an entry', async () => {
+  const f = await fixture();
+  const target = 'new-file.txt';
+  const response = await f.request(f.people[0]!, '/api/coding/files/create', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${f.operatorCredential}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectSlug: f.project.slug,
+      path: f.checkout,
+      target,
+      type: 'file',
+    }),
+  });
+  expect(response.status).toBe(404);
+  expect(await response.text()).toBe(
+    '{"success":false,"error":"Project not found"}',
+  );
+  expect(existsSync(join(f.checkout, target))).toBe(false);
+});
+
+test('the account-bound device allowlist still refuses Project coding', async () => {
+  const f = await fixture();
+  const response = await f.request(
+    f.people[0]!,
+    `/api/coding/git/status?projectSlug=${f.project.slug}`,
+  );
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({
+    error: { code: 'account_bound_device_route_forbidden' },
+  });
+});
 
 test('an account contributor with current shared Task access cannot resume it (#4554)', async () => {
   const f = await fixture();

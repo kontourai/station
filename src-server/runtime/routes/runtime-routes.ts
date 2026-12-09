@@ -13723,6 +13723,7 @@ export function configureRuntimeRoutes(
     '/api/coding',
     createCodingRoutes(context.fileTreeService, {
       resolveProjectFolder: resolveWorkspacePath,
+      memberCaller: memberCallerForRequest,
       visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
     }),
   );
