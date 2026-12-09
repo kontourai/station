@@ -9,6 +9,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   document: undefined as PersonalBoardDocument | undefined,
   readError: false,
+  projectsError: false,
+  refetchProjects: vi.fn(),
   mutate: vi.fn(),
   refetch: vi.fn(),
   chat: vi.fn(() => true),
@@ -49,9 +51,12 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('../../../contexts/ProjectsContext', () => ({
   useScopedProjectsQuery: () => ({
-    data: [{ id: 'p1', slug: 'demo', name: 'Demo' }],
+    data: state.projectsError
+      ? undefined
+      : [{ id: 'p1', slug: 'demo', name: 'Demo' }],
     isLoading: false,
-    isError: false,
+    isError: state.projectsError,
+    refetch: state.refetchProjects,
   }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
@@ -66,6 +71,7 @@ import { PersonalBoardWorkspace } from '../PersonalBoardWorkspace';
 beforeEach(() => {
   vi.clearAllMocks();
   state.readError = false;
+  state.projectsError = false;
   state.document = {
     layout: {
       id: 'b1',
@@ -106,6 +112,26 @@ test('template sections can be edited, reordered and previewed before the exact 
     'note',
     'recent-work',
   ]);
+});
+
+test('Retry Projects reloads the project list and preserves the board draft', () => {
+  const { rerender } = render(<PersonalBoardWorkspace slug="daily" />);
+  fireEvent.click(screen.getByRole('button', { name: /Daily brief/ }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Board name' }), {
+    target: { value: 'My draft' },
+  });
+  state.projectsError = true;
+  rerender(<PersonalBoardWorkspace slug="daily" />);
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry Projects', exact: true }),
+  );
+
+  expect(state.refetchProjects).toHaveBeenCalledOnce();
+  expect(state.refetch).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Board name' }).value,
+  ).toBe('My draft');
 });
 
 test('an arriving chat proposal does not replace the saved Board until the person reviews and applies it', () => {
