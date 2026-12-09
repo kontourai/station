@@ -6458,10 +6458,11 @@ environment only.
 
 List and detail reads return `hiddenArgumentIndexes` when they replace an
 older literal credential or a non-string argument with the fixed marker.
-Other string arguments keep their original positions and values. An unexpected
-classification error hides every argument and causes launch writes to fail
-validation. A portable export without secrets withholds the argument list when
-any entry is hidden. An unexpected classification error withholds arguments
+Other string arguments keep their original positions and values. Saved launch
+arguments must be strings. An unexpected classification error hides every
+argument, refuses writes that change the launch, and stops a local program
+before it starts. A portable export without secrets withholds the argument
+list when any entry is hidden. An unexpected classification error withholds arguments
 in either export mode.
 
 The server can still run a stored definition with an older literal credential.

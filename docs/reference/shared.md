@@ -1472,7 +1472,8 @@ Stdio children inherit the host process environment plus the definition's
 overrides and optional working directory. In launch arguments, Station
 expands only references identified as secure by the caller, using the
 definition's resolved environment values. A missing or empty secure value
-stops launch before a child starts.
+stops launch before a child starts. An unexpected argument classification
+error also stops launch before the child receives any arguments.
 
 Streamable HTTP applies literal headers only at the configured origin, lets
 SDK headers take precedence, and refuses redirects. The SSE constructor receives the OAuth provider but not
