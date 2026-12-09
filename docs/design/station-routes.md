@@ -257,8 +257,9 @@ Saving an origin neither provisions HTTPS nor grants access. See the
 for the operator-owned mapping and exact-origin requirements.
 
 When LAN publication is enabled and there is exactly one discovered app origin,
-the publisher can include it as DNS-SD TXT `appOrigin`, refreshing it as host
-publication changes. Android/iOS discovery retains resolved private-LAN endpoint
+the publisher can include it as DNS-SD TXT `appOrigin`, refreshing it when
+Tailscale answers that host publication changed; a lookup that fails, times out
+or finds Tailscale offline keeps the current hint. Android/iOS discovery retains resolved private-LAN endpoint
 validation before preferring a canonical HTTPS DNS hint; an absent or rejected
 hint keeps the legacy LAN URL. A loopback-only listener is advertised only
 through that one owned app origin, with `transport=https`; such a candidate has

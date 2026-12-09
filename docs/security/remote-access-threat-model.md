@@ -41,8 +41,13 @@ HTTPS DNS `appOrigin` under the default-off dynamic publication preview.
 A loopback-only listener publishes only with that preview and exactly one owned
 HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
 records of this computer. This reveals the node's tailnet MagicDNS name to the
-local network; nothing listens at the advertised LAN address, and clients connect
-only to `appOrigin`.
+local network, on any Wi-Fi the computer joins (the setting's description says
+so); nothing listens at the advertised LAN address, and clients connect only to
+`appOrigin`. Withdrawal follows only an answered Tailscale lookup: one that
+fails, times out or finds Tailscale offline keeps the current advertisement, so
+the hint can outlive a removed mapping or Funnel turning on until Tailscale
+answers again. It stays a hint: Origin admission reads ownership on its own (an
+answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
