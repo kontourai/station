@@ -8670,6 +8670,10 @@ follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
 
+`GET /api/connections/:id/quota` reports the engine's active-account quota
+snapshot. It requires `access:manage` before starting the read and before
+returning the result. A caller refused at admission never starts the engine.
+
 Claude and Codex account rows can include a `providerAllowance` object with an
 opaque account key, provider, notice, notice revision, and enabled state. The
 operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`

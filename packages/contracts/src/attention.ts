@@ -1,4 +1,5 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
+import type { InputRequestUrl, InputRequestUrlBody } from './input-request.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
@@ -827,5 +828,9 @@ export type AttentionInputReplyContext =
       engineId: string;
       modelId?: string;
       capabilities: Array<'image-input' | 'file-input'>;
+      /** URL request details. The link is present only for a caller who may answer. */
+      linkRequest?: Omit<InputRequestUrl, 'body'> & {
+        body: Omit<InputRequestUrlBody, 'url'> & { url?: string };
+      };
     }
   | { state: 'unavailable'; reference: AttentionRequestReference };
