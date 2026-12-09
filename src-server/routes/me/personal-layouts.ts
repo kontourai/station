@@ -22,6 +22,7 @@ import type {
 import { layoutSubject } from '@kontourai/station-contracts/layout';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { AgentOwnershipRef } from '@kontourai/station-contracts/project-reference-integrity';
+import { isWorkspacePaneAppScreen } from '@kontourai/station-contracts/workspace-pane';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
@@ -50,6 +51,7 @@ import {
   ProjectLayoutRefusedError,
   personalLayoutOwner,
 } from '../../services/layouts/personal-layout-service.js';
+import type { InstalledPluginWorkspacePaneContribution } from '../../services/plugins/distribution-profile-service.js';
 import {
   personalBoardDismissSchema,
   personalBoardProposalSchema,
@@ -140,6 +142,65 @@ export interface PersonalLayoutRouteDeps {
     c: PersonalLayoutPrincipalContext,
     pluginId: string,
   ) => boolean;
+  /**
+   * The installed plugins' Workspace Pane declarations, read per request.
+   * `POST /layouts/from-plugin-pane` adds one of them as an app (#6000).
+   * Absent: no plugin pane can be added.
+   */
+  listPluginPanes?: () => readonly InstalledPluginWorkspacePaneContribution[];
+  /**
+   * The `pane-apps` Feature Preview's current choice, read per request.
+   * Absent or false: `POST /layouts/from-plugin-pane` answers the typed
+   * preview refusal and writes nothing.
+   */
+  paneAppsEnabled?: () => boolean;
+}
+
+/** The typed refusal `POST /layouts/from-plugin-pane` answers while its preview is off. */
+const PANE_APPS_PREVIEW_DISABLED = {
+  success: false,
+  error: 'Enable Plugin apps in Settings → Advanced → Feature previews.',
+  code: 'feature_preview_disabled',
+  previewId: 'pane-apps',
+  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+} as const;
+
+const paneAppSchema = z
+  .object({ plugin: z.string().min(1), paneId: z.string().min(1) })
+  .strict();
+
+/** Whether a stored Board is the app a plugin pane was added as. */
+function isPaneApp(
+  layout: LayoutConfig,
+  plugin: string,
+  componentName: string,
+): boolean {
+  const tabs = layout.config.tabs;
+  if (layout.config.plugin !== plugin || !Array.isArray(tabs)) return false;
+  return tabs.some((tab) => {
+    const component = (tab as { component?: unknown } | null)?.component;
+    return (
+      typeof component === 'object' &&
+      component !== null &&
+      (component as { kind?: unknown }).kind === 'plugin-component' &&
+      (component as { name?: unknown }).name === componentName
+    );
+  });
+}
+
+/** A slug for a new pane app: the plugin's name, numbered past any taken. */
+function paneAppSlug(plugin: string, taken: ReadonlySet<string>): string {
+  const base =
+    plugin
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'app';
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n += 1) {
+    const candidate = `${base}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
 }
 
 /**
@@ -402,6 +463,97 @@ export function createPersonalLayoutRoutes(
         }
         throw error;
       }
+    }),
+  );
+
+  /**
+   * Add an installed plugin's pane as the caller's own app (#6000): a Board
+   * with one tab rendering the pane's plugin component, with no Project. A
+   * pane is eligible only when the contract says it needs no host context
+   * ({@link isWorkspacePaneAppScreen}). Adding the same pane again answers
+   * the Board it already has (200) rather than a second one (201).
+   */
+  app.post(
+    '/layouts/from-plugin-pane',
+    validate(paneAppSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const { plugin, paneId } = getBody(c);
+      const notFound = () =>
+        c.json({ success: false, error: 'Plugin pane not found' }, 404);
+      // A plugin this person cannot see answers exactly like one that is not
+      // installed (#2067), before anything about its panes is read.
+      if (deps.canSeePlugin && !deps.canSeePlugin(c, plugin)) return notFound();
+      const pane = deps
+        .listPluginPanes?.()
+        .find(
+          (entry) =>
+            entry.pluginName === plugin &&
+            entry.enabled &&
+            entry.descriptor.id === paneId,
+        );
+      if (!pane) return notFound();
+      const { descriptor } = pane;
+      if (
+        !isWorkspacePaneAppScreen(descriptor) ||
+        descriptor.provenance.pluginId !== plugin ||
+        descriptor.renderer.kind !== 'plugin-component'
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This pane opens inside a project, not on its own.',
+            code: 'pane_needs_context',
+          },
+          400,
+        );
+      const componentName = descriptor.renderer.name;
+      const existing = () =>
+        service
+          .list(owner)
+          .map((item) => service.get(owner, item.slug))
+          .find(
+            (layout): layout is LayoutConfig =>
+              layout !== undefined && isPaneApp(layout, plugin, componentName),
+          );
+      // Two attempts: a concurrent add of the same pane can take the slug
+      // between the scan and the create, and then the scan finds its Board.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const found = existing();
+        if (found) return c.json({ success: true, data: readView(found) });
+        const slug = paneAppSlug(
+          plugin,
+          new Set(service.list(owner).map((item) => item.slug)),
+        );
+        try {
+          const created = await service.create(owner, {
+            slug,
+            name: descriptor.name,
+            ...(descriptor.icon ? { icon: descriptor.icon } : {}),
+            ...(descriptor.description
+              ? { description: descriptor.description }
+              : {}),
+            config: {
+              plugin,
+              tabs: [
+                {
+                  id: 'main',
+                  label: descriptor.name,
+                  component: { kind: 'plugin-component', name: componentName },
+                },
+              ],
+            },
+          });
+          return c.json({ success: true, data: readView(created) }, 201);
+        } catch (error) {
+          if (!(error instanceof PersonalLayoutConflictError)) throw error;
+        }
+      }
+      return c.json(
+        { success: false, error: 'Could not add this app. Try again.' },
+        409,
+      );
     }),
   );
 

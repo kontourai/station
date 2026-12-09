@@ -1,0 +1,9 @@
+{
+  "revision": "3b288ee16b55be037624307ed0743ec2879f5117",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The only api.md change is one #5997 sentence on Agent health omitting a listed built-in station-browser; checked the citing pages, none relies on that claim.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The only api.md change is one #5997 sentence on Agent health omitting a listed built-in station-browser; checked the citing pages, none relies on that claim.","inputs":["docs/reference/api.md"]}
+  ]
+}

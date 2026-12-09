@@ -454,7 +454,12 @@ import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapt
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
-import { createMemoryBriefProvider } from '../../knowledge-store/memory-brief-provider.js';
+import {
+  createMemoryBriefProvider,
+  type MemoryBriefProviderDeps,
+  privateMemoryAccess,
+  withMemoryBriefRequest,
+} from '../../knowledge-store/memory-brief-provider.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import {
   MEMORY_ADAPTER_ID,
@@ -857,6 +862,7 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
+import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -1576,6 +1582,7 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
@@ -7307,6 +7314,18 @@ export function configureRuntimeRoutes(
   // turn-checkpoint-capture.ts). The read-only list route stays available
   // at any flag state; it serves the index truthfully (empty when capture
   // never ran).
+  const parallelWorktreePreview = context.featurePreviews.bind({
+    id: 'parallel-worktree',
+    label: 'Parallel worktree changes',
+    description:
+      'Check active worktrees for overlapping files and review or undo a turn’s workspace changes.',
+  });
+  const requireParallelWorktreePreview = () =>
+    requireFeaturePreview(
+      parallelWorktreePreview,
+      'parallel-worktree',
+      'Parallel worktree changes',
+    );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
   const checkpointRefStore = new CheckpointRefStore();
@@ -8512,19 +8531,52 @@ export function configureRuntimeRoutes(
           checkpointRefStore,
           threadId,
         ),
-      previewThreadCheckpointRestore: (input) =>
-        checkpointRestoreService.preview(input),
+      workspaceCollisionWarnings: async (threadId, authority) => {
+        requireParallelWorktreePreview();
+        const warnings =
+          await context.orchestrationService.readWorkspaceFileCollisionWarnings(
+            threadId,
+            authority,
+          );
+        requireParallelWorktreePreview();
+        return warnings;
+      },
+      readTurnCheckpointDiff: async (input) => {
+        requireParallelWorktreePreview();
+        const patch = await checkpointRestoreService.readTurnDiff(input);
+        requireParallelWorktreePreview();
+        return patch;
+      },
+      previewThreadCheckpointRestore: async (input) => {
+        if (input.phase === 'undo') requireParallelWorktreePreview();
+        const preview = await checkpointRestoreService.preview(input);
+        if (preview.undoTurn) requireParallelWorktreePreview();
+        return preview;
+      },
       restoreThreadCheckpoint: async (input) => {
-        const workspace = checkpointRestoreService.workspaceForPreview(
+        const { repoRoot, undoTurn } = checkpointRestoreService.restoreBinding(
           input.previewId,
           input.ownerKey,
         );
-        const identity = await resolveWorkspaceIdentity(workspace);
+        if (undoTurn) requireParallelWorktreePreview();
+        const identity = await resolveWorkspaceIdentity(repoRoot);
         if (identity.kind !== 'git')
           throw new Error('workspace_checkpoint_unsupported');
         return context.orchestrationService.runWorkspaceRestore(
           identity.key,
-          () => checkpointRestoreService.restore(input),
+          () => {
+            if (undoTurn) requireParallelWorktreePreview();
+            return checkpointRestoreService.restore({
+              ...input,
+              isAuthorized: () =>
+                input.isAuthorized?.() !== false &&
+                (!undoTurn ||
+                  parallelWorktreePreview.select({
+                    enabled: () => true,
+                    disabled: () => false,
+                  })),
+            });
+          },
         );
       },
       listCheckpointRestoreEvents: (threadId) =>
@@ -8613,6 +8665,23 @@ export function configureRuntimeRoutes(
           return projectDelegationAttemptClaim(undefined, input.attemptId);
         }
         return projectDelegationAttemptClaim(record, input.attemptId);
+      },
+      withPrivateMemoryBrief: (c, send) => {
+        const provider = memoryBriefProvider;
+        if (!isPersonalHost || !provider) return send();
+        let authority: SessionReadAuthority;
+        try {
+          authority = conversationReadAuthorityForContext(c);
+        } catch {
+          return send();
+        }
+        if (authority.mode !== 'personal') return send();
+        const request = c.req.raw;
+        knowledgeReadAuthorities.set(request, authority);
+        return withMemoryBriefRequest(
+          (session) => provider(request, session),
+          send,
+        );
       },
       executeForegroundMessage: stationServerEntry((input) =>
         executeExecutionTargetMessage(
@@ -9241,8 +9310,11 @@ export function configureRuntimeRoutes(
     }
     await next();
   });
+  const warnedMemoryPitfalls = new Map<string, Set<string>>();
   // Assigned where the private memory objects exist, later in this function.
-  let memoryBriefProvider: RuntimeContext['memoryBrief'] | undefined;
+  let memoryBriefProvider:
+    | ReturnType<typeof createMemoryBriefProvider>
+    | undefined;
   context.app.route(
     '/api/agents',
     createChatRoutes({
@@ -9250,6 +9322,59 @@ export function configureRuntimeRoutes(
       fileConversationOwnerId: (request) => {
         const authority = knowledgeReadAuthorities.get(request);
         return authority?.mode === 'personal' ? authority.userId : undefined;
+      },
+      memoryPitfall: async (request, sessionId, action) => {
+        if (!memoryEnabled()) return false;
+        const owner =
+          context.orchestrationService.sessionRecordedOwnerId(sessionId);
+        const project =
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          );
+        if (
+          !owner ||
+          !project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        const access = privateMemoryAccess(memoryAccessDeps, request, owner);
+        if (!access) return false;
+        const matches = await access.read((scope, root, assertCurrent) =>
+          memoryReview.matchingPitfallIds(
+            scope,
+            root,
+            assertCurrent,
+            project,
+            action,
+          ),
+        );
+        if (
+          !matches?.length ||
+          !access.isCurrent() ||
+          context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
+            owner ||
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          ) !== project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        let warned = warnedMemoryPitfalls.get(sessionId);
+        if (!warned) {
+          warned = new Set();
+          warnedMemoryPitfalls.set(sessionId, warned);
+          if (warnedMemoryPitfalls.size > 5000) {
+            const oldest = warnedMemoryPitfalls.keys().next().value;
+            if (oldest !== undefined) warnedMemoryPitfalls.delete(oldest);
+          }
+        }
+        if (warned.size >= 64) return false;
+        const pitfallId = matches[0];
+        if (!pitfallId || warned.has(pitfallId)) return false;
+        warned.add(pitfallId);
+        return true;
       },
       memoryBrief: (request, session) =>
         memoryBriefProvider
@@ -11064,6 +11189,13 @@ export function configureRuntimeRoutes(
   );
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
+  // #6000: adding an installed plugin's pane as a person's own app.
+  const paneAppsPreview = context.featurePreviews.bind({
+    id: 'pane-apps',
+    label: 'Plugin apps',
+    description:
+      'Add a plugin screen that needs no project to your apps in the sidebar.',
+  });
   context.app.route(
     '/api/me',
     createPersonalLayoutRoutes(ownedLayoutStore(context.storageAdapter), {
@@ -11130,6 +11262,10 @@ export function configureRuntimeRoutes(
       // plugin this person cannot see answer with the same causeless
       // placeholder instead of "not installed or registered".
       canSeePlugin: canSeePluginForRequest,
+      listPluginPanes: () =>
+        layoutCatalog.listPluginWorkspacePaneContributions(),
+      paneAppsEnabled: () =>
+        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
     }),
   );
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
@@ -13030,11 +13166,17 @@ export function configureRuntimeRoutes(
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
     home: context.configLoader.getProjectHomeDir(),
+    workspaceForProject: (slug) => {
+      try {
+        const cwd = context.storageAdapter.getProject(slug).workingDirectory;
+        return cwd ? resolve(expandTilde(cwd)) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
   });
-  // The chat seam asks for the signed-in person's brief on a new session's first turn.
-  memoryBriefProvider = createMemoryBriefProvider({
+  const memoryAccessDeps: Omit<MemoryBriefProviderDeps, 'review'> = {
     manager: memoryRootManager,
-    review: memoryReview,
     enabled: memoryEnabled,
     authority: (request) => knowledgeReadAuthorities.get(request),
     isRequestCurrent: (request) =>
@@ -13045,6 +13187,10 @@ export function configureRuntimeRoutes(
     mayReadRoot: (request, root) => mayUseKnowledgeRoot(request, root, 'view'),
     guardReadResponse: (request, roots, response) =>
       guardKnowledgeReadResponse(request, roots, response),
+  };
+  memoryBriefProvider = createMemoryBriefProvider({
+    ...memoryAccessDeps,
+    review: memoryReview,
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
@@ -13642,6 +13788,11 @@ export function configureRuntimeRoutes(
               [project]: grant.extraGitWritePaths[project] ?? [],
             },
           }));
+      },
+      {
+        enabled: () => context.providerFailoverEnabled?.() === true,
+        listConnections: () =>
+          context.providerService.listProviderConnections(),
       },
     ),
   );

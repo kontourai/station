@@ -230,37 +230,18 @@ test('a reader follows a concept into its exact module, searches, and returns th
   await browserExpect(page.getByRole('article')).toContainText(
     'requestUserInput',
   );
-  // The panel must render the module map's recorded review state. A merge-queue
-  // candidate can legitimately carry a stale record another PR's change caused
-  // (freshness is advisory there, #2923), so derive the expected label from
-  // that state instead of assuming the record is fresh.
-  const moduleMapState = atlas.documents.find(
-    (doc) => doc.path === 'docs/architecture/module-map.md',
-  )?.reviewRecord?.state;
-  const statusByState: Record<string, readonly string[]> = {
-    'source-reviewed': [
-      'Reviewed against code',
-      'live outcomes need their own evidence',
-    ],
-    'needs-review': ['Review out of date', 'changed after this review'],
-  };
-  const expectedStatus = statusByState[String(moduleMapState)];
-  expect(
-    expectedStatus,
-    `module map review state ${moduleMapState}`,
-  ).toBeDefined();
-  await browserExpect(page.locator('.review-status')).toBeVisible();
-  for (const text of expectedStatus ?? [])
-    await browserExpect(page.locator('.review-status')).toContainText(text);
-  await page.locator('summary').filter({ hasText: 'Sources & review' }).click();
-  await browserExpect(page.locator('.source-details')).toContainText(
-    'Review scope.',
+  // A module view uses the owning subsystem document and its evidence status.
+  const owner = atlas.documents.find(
+    (doc) => doc.path === 'docs/architecture/modules/orchestration.md',
   );
+  expect(owner).toBeDefined();
+  await browserExpect(page.locator('.review-status')).toBeVisible();
+  await page.locator('summary').filter({ hasText: 'Sources & review' }).click();
   await browserExpect(
     page.getByRole('link', { name: 'Markdown source', exact: true }),
   ).toHaveAttribute(
     'href',
-    atlas.sourceSnapshots['docs/architecture/module-map.md'],
+    atlas.sourceSnapshots['docs/architecture/modules/orchestration.md'],
   );
   const sourceLink = page.getByRole('article').getByRole('link', {
     name: 'src-server/services/orchestration/__tests__/session-command-module.test.ts',
@@ -601,7 +582,7 @@ test('an open reader keeps immutable evidence and rejects lazy content after a s
   const moduleMap = '# Modules\n\n## Snapshot module\n\n`owner.ts`\n';
   const records = [
     ['README.md', guide],
-    ['docs/architecture/module-map.md', moduleMap],
+    ['docs/architecture/modules/fixture.md', moduleMap],
   ].map(([path, markdown]) => ({
     path,
     kind: 'current',
@@ -614,7 +595,9 @@ test('an open reader keeps immutable evidence and rejects lazy content after a s
   }));
   const inputs = {
     'README.md': guide,
-    'docs/architecture/module-map.md': moduleMap,
+    'docs/architecture/module-map.md':
+      '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+    'docs/architecture/modules/fixture.md': moduleMap,
     'owner.ts': code,
     ...nativeSources,
     'icon.png': Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]),

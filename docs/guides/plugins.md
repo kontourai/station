@@ -315,6 +315,35 @@ The portable fields sit at the root; everything Station reads sits under
 
 An Agent Plugins manifest refuses the legacy `layout` and `layouts` fields.
 
+### Let a pane be an app of its own
+
+A pane needs no new field to be an app in a person's sidebar. Station reads
+it from the pane you already declare
+(`isWorkspacePaneAppScreen` in `@kontourai/station-contracts/workspace-pane`):
+
+- its renderer is a `plugin-component` that the plugin attributes to itself
+  (`provenance.pluginId`);
+- `placement.supportedRegions` includes `primary` or `standalone`;
+- at least one mode needs no host context. A `contextRequirement` that names
+  `project`, `task`, `session`, `run`, `workspace` or `source` needs one;
+  `requiredProviders` and `requiredAgents` do not.
+
+The scaffold above declares `"contextRequirement": { "project": true }`, so
+that pane opens only inside a project. To also make it an app, add a mode
+without that requirement, for example `{ "id": "app" }`, and make the
+component work with no project: it renders on the person's own Board, where
+the SDK supplies no project.
+
+With the **Plugin apps** Feature Preview on (`pane-apps`), **Apps › Library**
+shows **Add to my apps** beside each eligible pane under **What it adds**.
+Choosing it creates the person's own Board with one tab that renders the pane
+(`POST /api/me/layouts/from-plugin-pane`, gated on the `pluginPaneApps`
+capability). The Board takes the pane's name, icon and description, appears
+under **Apps** in the sidebar and opens at `/boards/<slug>`. Adding the same
+pane again opens the Board it already made. A pane whose every mode needs a
+project is refused, and a plugin the person cannot see answers as not
+installed. The person can rename or delete the Board like any other.
+
 ### Legacy root manifest
 
 Station still loads a manifest without `$schema`, with its fields at the root.
@@ -678,6 +707,13 @@ After installation, its card reads **Added**; open **Apps › Library** to confi
 that runtime activation is ready. A ready installation makes a layout
 contribution available; it does not add that layout to every project. Open the target project, choose **Add**, then
 select the installed layout and open it from the project's layout cards.
+
+A plugin whose screen is a pane rather than a layout reaches you the same two
+ways. If the pane needs no project, choose **Add to my apps** beside it in
+**Apps › Library** (with the **Plugin apps** preview on) to put it in your
+sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
+A pane that accepts a project is added to that project: open the project,
+expand **Open workspace** and choose **Add pane**.
 
 Removing a plugin from Discover or Library asks first, with the same question
 in both places; once confirmed it removes the installed contribution and
@@ -1159,6 +1195,35 @@ This calls `POST /agents/:slug/tools/:toolName` on the server (or dev server). T
 This imperative API requires the clean persisted Agent ID. Unlike
 `useSendToChat`, it does not accept a plugin-qualified reference. Failed
 operations throw; it does not return the outer `success`/`response` envelope.
+
+#### Calling your plugin's own MCP server
+
+A server declared in the plugin's `mcp.json` is registered under a derived
+name, not the key you gave it: `agent-plugin-` followed by the first 24 hex
+characters of the SHA-256 of `<plugin name>\0<server key>`
+([`toolId`](../../src-server/services/plugins/agent-plugin-loader.ts)). Its
+tools are named `<that id>_<tool>`. Use the full names wherever a server or
+tool is named:
+
+- the Agent's `tools.mcpServers` and `tools.autoApprove`;
+- the tool name passed to `callTool`.
+
+Renaming the plugin or the server key changes all of them, so compute the id
+in a test rather than copying it by hand.
+
+Station replaces the text of any tool result marked `isError` with the generic
+"MCP tool call failed" before it reaches a caller: `callTool` rejects with that
+message, and Agents receive the same text
+([`requireToolServerResult`](../../src-server/services/plugins/tool-server-oauth.ts)).
+A server's error text can carry secrets, so it is never passed on. When a
+person or an Agent should read the reason (bad input, a page that refused a
+read), return it as an ordinary result, for example
+`{ "refused": true, "message": "…" }`, and let the pane turn that into an
+error.
+
+[kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
+plugin with an Agent, a bundled MCP server called from both the Agent and its
+pane, scheduler jobs and Station browser use, with tests for each part.
 
 ### Server-Side Fetch Proxy
 

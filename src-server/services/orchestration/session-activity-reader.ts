@@ -34,17 +34,21 @@ export const isRemoteActivitySession = (session: {
  */
 export function recordedActivityWorktree(
   metadata: Record<string, unknown> | undefined,
-): { path: string; branch: string } | undefined {
+): { path: string; branch: string; baseCommit?: string } | undefined {
   for (const key of ['worktree', 'workspaceIsolation']) {
     const value = metadata?.[key];
     if (!value || typeof value !== 'object') continue;
-    const { mode, path, branch } = value as Record<string, unknown>;
+    const { mode, path, branch, baseCommit } = value as Record<string, unknown>;
     if (
       mode === 'worktree' &&
       typeof path === 'string' &&
       typeof branch === 'string'
     )
-      return { path, branch };
+      return {
+        path,
+        branch,
+        ...(typeof baseCommit === 'string' ? { baseCommit } : {}),
+      };
   }
   return undefined;
 }

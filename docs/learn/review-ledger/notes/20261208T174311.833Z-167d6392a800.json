@@ -1,0 +1,15 @@
+{
+  "revision": "ad51dd1562b55b7d90dc345b4332db7a8e8e63ca",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Carried the upstream Devices with access label into the identity map. Checked the label in StationDevices and the credential scope gates in EnvironmentSecurityService and DevicePairingService. The documented CLI and UI principal boundary still applies.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Carried the upstream Go to behavior into DestinationRegistry. The registry and its palette tests separate empty-palette goTo entries from entries available through typed search.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx","src-ui/src/app-shell/__tests__/destination-registry.test.ts","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the upstream module map delta at dd9ab0adc0 with the split. Both first-release edits are in their owning subsystem files and the canonical index still leads to those sections.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped MCP bundle with the upstream device wording and palette behavior. The identity and workspace topics remain anchored to their subsystem maps.","inputs":["docs/reference/station-docs.md"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the first-release runtime route changes against the background-services map. The changed device pairing, public discovery, and readiness routes leave the stated scheduler and stepped-automation admission and operator-proof claims intact.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
