@@ -290,7 +290,10 @@ export function ChatWorkspaceLists({
                       onClear={() => controller.setStatusFilter('All statuses')}
                     />
                   ) : (
-                    <Empty variant="compact" label="No chats in this scope" />
+                    <Empty
+                      variant="compact"
+                      label="Start a chat from a project"
+                    />
                   ))}
                 {loadError && (
                   <ErrorState
