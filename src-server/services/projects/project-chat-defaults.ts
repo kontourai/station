@@ -23,7 +23,7 @@
  */
 import { renameSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
@@ -71,7 +71,7 @@ async function checkWorktreeBase(
   folder: string,
   signal: AbortSignal,
 ): Promise<WorktreeBase> {
-  const root = await realpath(expandTilde(folder));
+  const root = await realpath(folder);
   signal.throwIfAborted();
   const pending = worktreeBaseReads.get(root);
   if (pending) return pending;
@@ -102,7 +102,7 @@ export async function readProjectChatWorktreeBase(
     ) !== 'worktree'
   )
     return undefined;
-  const folder = project.workingDirectory?.trim();
+  const folder = expandTilde(project.workingDirectory?.trim() ?? '');
   if (!folder) return 'unchecked';
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -114,7 +114,7 @@ export async function readProjectChatWorktreeBase(
   });
   try {
     return await Promise.race([
-      checkWorktreeBase(folder, controller.signal),
+      checkWorktreeBase(resolve(folder), controller.signal),
       deadline,
     ]);
   } catch {
