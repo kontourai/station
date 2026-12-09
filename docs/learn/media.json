@@ -197,12 +197,12 @@
     {
       "path": "docs/learn/media/operator-s3-paired-before-sign-in.png",
       "kind": "image",
-      "digest": "89ff71514d79206632a3dff8560371f70939b3a4fce641caedfbded3a3ec7eff",
+      "digest": "b047098949d6bfd1390a5c9649943cad41bee8b5e5097eaa0658ec2d0208902e",
       "alt": "A paired browser offers operator sign-in without disclosing the device inventory.",
       "caption": "A paired browser offers operator sign-in without disclosing the device inventory.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -210,12 +210,12 @@
     {
       "path": "docs/learn/media/operator-s3-consent-sign-in.png",
       "kind": "image",
-      "digest": "f79d73e1f320b2e8d76ed07b52547f7f8bec271f872834daa9b6f9b93d875c67",
+      "digest": "4292e35e4df6eddddf6a46bc989366d625a90050c27e7db1663462511b575981",
       "alt": "The separate consent origin offers a passkey sign-in prompt.",
       "caption": "The separate consent origin offers a passkey sign-in prompt.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -223,12 +223,12 @@
     {
       "path": "docs/learn/media/operator-s3-paired-after-sign-in.png",
       "kind": "image",
-      "digest": "635e460cf7afbc2cd6a058cd135012ba542f1c92cd43e610fe42c094fd977070",
+      "digest": "63afd655aad2b78ecf7904978c2cf5dc0ac5490aa4b973a2d51bbabc7e04b820",
       "alt": "A signed-in paired browser lists both devices with disabled access-change controls.",
       "caption": "A signed-in paired browser lists both devices with disabled access-change controls.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -236,12 +236,12 @@
     {
       "path": "docs/learn/media/operator-s3-other-browser-refused.png",
       "kind": "image",
-      "digest": "89ff71514d79206632a3dff8560371f70939b3a4fce641caedfbded3a3ec7eff",
+      "digest": "b047098949d6bfd1390a5c9649943cad41bee8b5e5097eaa0658ec2d0208902e",
       "alt": "A different paired browser refuses the operator cookie copied from the signed-in browser.",
       "caption": "A different paired browser refuses the operator cookie copied from the signed-in browser.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source 1e508a83804b819edac6fcfe5034a4979e1f851b. Actual PairedDevicesPanel and app CSS in a fixture shell; real pairing, host CLI enrollment confirmation, consent listener, private registry and HTTP admission; Chromium virtual authenticator. Browser B received browser A operator cookie and the binding refusal returned 403 without disclosing inventory. Pre-sign-in and copied-cookie refusals now intentionally show the same operator sign-in guidance. No deployed Station, real DNS, physical/synced/hybrid authenticator, native, hosted or production qualification.",
-      "capturedRevision": "1e508a83804b819edac6fcfe5034a4979e1f851b",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -249,12 +249,12 @@
     {
       "path": "docs/learn/media/operator-s4-before-sign-in.png",
       "kind": "image",
-      "digest": "1ca05464c64570402123e93021303b2c30c8024a9a1b458e0c0b423ffcf53352",
+      "digest": "b047098949d6bfd1390a5c9649943cad41bee8b5e5097eaa0658ec2d0208902e",
       "alt": "A paired browser offers operator sign-in without revealing the device inventory.",
       "caption": "A paired browser offers operator sign-in without revealing the device inventory.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -262,12 +262,12 @@
     {
       "path": "docs/learn/media/operator-s4-after-sign-in.png",
       "kind": "image",
-      "digest": "e5df96ae71e48fac9ab1559140f19e5284fcdb0c257f9c2235b221735f4a5600",
+      "digest": "63afd655aad2b78ecf7904978c2cf5dc0ac5490aa4b973a2d51bbabc7e04b820",
       "alt": "The signed-in browser lists both Devices and offers access-change actions without a credential paste field.",
       "caption": "The signed-in browser lists both Devices and offers access-change actions without a credential paste field.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -275,12 +275,12 @@
     {
       "path": "docs/learn/media/operator-s4-step-up-review.png",
       "kind": "image",
-      "digest": "ebdccc3f869f804c04aa3b6e5b5b49497d5ea02b7f44c62971c04062ef2ddddf",
+      "digest": "5f2a6f63ec6e26b541877e06d573f77d67b12781c059bd3d6d711f910f6d7a34",
       "alt": "The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation.",
       "caption": "The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -288,12 +288,12 @@
     {
       "path": "docs/learn/media/operator-s4-after-step-up.png",
       "kind": "image",
-      "digest": "12432c60ed2dc46028ecc39fe143d0358ea632377ba23050e54c3dbb5c25925b",
+      "digest": "a39e5f5170d8f2fbf8fefff62f195ac25eaccfbc8c774b7e66dd44439b25a506",
       "alt": "The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back.",
       "caption": "The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back.",
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture at source cc7ad6868826570516991cfe157cc6f5d58b8bc1. Actual PairedDevicesPanel and app CSS in a fixture shell, real pairing flow and private Station home, host CLI enrollment confirmation and independent device-access read-back, consent-origin WebAuthn review, virtual authenticator UV success and disabled-UV refusal, copied-cookie isolation and host Device revocation. No real DNS, physical/synced/hybrid authenticator, native, hosted, release or production qualification.",
-      "capturedRevision": "cc7ad6868826570516991cfe157cc6f5d58b8bc1",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
@@ -301,12 +301,12 @@
     {
       "path": "docs/learn/media/operator-s4-step-up-cancelled.png",
       "kind": "image",
-      "digest": "6849486e3354ebdbfda271d542e102d768d8d639ccbcd63936420e1df3f08d73",
+      "digest": "cbe8280c92506d04158ba1419a51a6a41ea0b657f8cfe2eaa1e8440e50b1a3f2",
       "alt": "Cancelled device revocation review with outcome text and no action buttons.",
       "caption": "Cancel ends the review without applying the requested change. The action buttons are hidden.",
       "scenario": "Per-action operator passkey step-up cancellation (#3257 S4)",
-      "evidence": "EXECUTED: inspected this unedited 390px Chromium capture from clean 9f5e350a4d2f9566f0572f55642a724fa9d4f4d6. Real pairing and consent listener in a private Station home, actual PairedDevicesPanel and app CSS in a fixture shell. Server denial and independent host inventory read-back verified; no action buttons or full-access warning appear on this cancelled revoke. A virtual authenticator qualifies the browser fixture only; no physical, synced, hybrid, native, hosted or production claim.",
-      "capturedRevision": "9f5e350a4d2f9566f0572f55642a724fa9d4f4d6",
+      "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
+      "capturedRevision": "dc3f1ceefb95ca59503c2d788086a303d2dd087a",
       "documents": [
         "docs/guides/operator-passkeys.md"
       ]
