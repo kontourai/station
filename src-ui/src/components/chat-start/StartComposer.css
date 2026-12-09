@@ -238,11 +238,14 @@
   justify-content: center;
   gap: var(--k-space-2);
 }
-/* Why Start is not pressable yet, beside Start itself (nothing installed). */
+/* Keep the reason beside the disabled Start. */
 .start-composer__start-reason {
   align-self: center;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+.start-composer__box > .start-composer__start-reason {
+  align-self: flex-end;
 }
 /* A failed read or start under the composer: the warning tone, with its
    retry on the same line when one fits. The attribute outranks the start

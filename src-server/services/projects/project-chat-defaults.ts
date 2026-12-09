@@ -22,7 +22,8 @@
  * records a value nor inherits one.
  */
 import { renameSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
@@ -35,12 +36,21 @@ import {
   resolveProjectChatApprovalDefault,
 } from '@kontourai/station-contracts/project-chat-defaults';
 import {
+  resolveWorkspaceIsolationMode,
+  type WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
   mutateJsonFileWithGuardedRead,
   readJsonFile,
   readTextFileBounded,
 } from '@kontourai/station-shared/json-file-storage';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import { expandTilde } from '../../utils/paths.js';
+import {
+  readProjectRepository,
+  repositoryHasHeadCommit,
+} from './git-read-repository.js';
 
 const logger = createLogger({ name: 'project-chat-defaults' });
 
@@ -51,6 +61,94 @@ const LABEL = 'Project chat last-used record';
 const MAX_ENTRIES = 256;
 /** One per Agent, newest first. */
 const MAX_MODELS_PER_ENTRY = 16;
+const WORKTREE_BASE_TIMEOUT_MS = 1_500;
+const WORKTREE_BASE_GIT_TIMEOUT_MS = 750;
+const WORKTREE_BASE_READ_TIMEOUT_MS = 2_000;
+const WORKTREE_BASE_TTL_MS = 1_000;
+const MAX_WORKTREE_BASE_ANSWERS = 256;
+
+type WorktreeBase = NonNullable<ProjectChatDefaultsView['worktreeBase']>;
+const worktreeBaseReads = new Map<string, Promise<WorktreeBase>>();
+const worktreeBaseAnswers = new Map<
+  string,
+  { value: WorktreeBase; expiresAt: number }
+>();
+
+async function checkWorktreeBase(
+  folder: string,
+  signal: AbortSignal,
+): Promise<WorktreeBase> {
+  const root = await realpath(folder);
+  signal.throwIfAborted();
+  const cached = worktreeBaseAnswers.get(root);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  worktreeBaseAnswers.delete(root);
+  const pending = worktreeBaseReads.get(root);
+  if (pending) return pending;
+
+  // A caller can stop waiting without cancelling the shared read.
+  const readDeadline = AbortSignal.timeout(WORKTREE_BASE_READ_TIMEOUT_MS);
+  const read = readProjectRepository(
+    root,
+    root,
+    {
+      index: false,
+      signal: readDeadline,
+      timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS,
+    },
+    (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
+  )
+    .then<WorktreeBase>((result) => {
+      if (readDeadline.aborted) return 'unchecked';
+      let value: WorktreeBase = 'unchecked';
+      if (result.ok) value = result.value ? 'commit' : 'no-commits';
+      worktreeBaseAnswers.set(root, {
+        value,
+        expiresAt: Date.now() + WORKTREE_BASE_TTL_MS,
+      });
+      if (worktreeBaseAnswers.size > MAX_WORKTREE_BASE_ANSWERS) {
+        const oldest = worktreeBaseAnswers.keys().next().value;
+        if (oldest !== undefined) worktreeBaseAnswers.delete(oldest);
+      }
+      return value;
+    })
+    .finally(() => worktreeBaseReads.delete(root));
+  worktreeBaseReads.set(root, read);
+  return read;
+}
+
+export async function readProjectChatWorktreeBase(
+  project: ProjectConfig,
+  stationDefault: WorkspaceIsolationMode | undefined,
+): Promise<ProjectChatDefaultsView['worktreeBase']> {
+  if (
+    resolveWorkspaceIsolationMode(
+      project.defaultWorkspaceIsolation,
+      stationDefault,
+    ) !== 'worktree'
+  )
+    return undefined;
+  const folder = expandTilde(project.workingDirectory?.trim() ?? '');
+  if (!folder) return 'unchecked';
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<WorktreeBase>((done) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      done('unchecked');
+    }, WORKTREE_BASE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      checkWorktreeBase(resolve(folder), controller.signal),
+      deadline,
+    ]);
+  } catch {
+    return 'unchecked';
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface LastUsedEntry {
   projectId: string;

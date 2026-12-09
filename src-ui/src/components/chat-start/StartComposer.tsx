@@ -295,6 +295,7 @@ export function StartComposer({
   onStart,
   signInFirst = false,
   startBlockedReason,
+  startUnavailableReason,
   hideHeading = false,
   note,
   files,
@@ -352,6 +353,7 @@ export function StartComposer({
    * run on, so the Agent and Model choices are not offered either.
    */
   startBlockedReason?: string;
+  startUnavailableReason?: string;
   /**
    * The page above already says what the person is choosing, so the composer
    * leaves out its own heading and lede (the first-run "Pick what will do the
@@ -620,6 +622,15 @@ export function StartComposer({
             {voice.error}
           </p>
         )}
+        {startUnavailableReason && (
+          <span
+            id={blockedReasonId}
+            role="status"
+            className="start-composer__start-reason"
+          >
+            {startUnavailableReason}
+          </span>
+        )}
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
@@ -765,7 +776,7 @@ export function StartComposer({
                 )}
               </fieldset>
             )}
-            {startBlockedReason && (
+            {startBlockedReason && !startUnavailableReason && (
               <span
                 id={blockedReasonId}
                 className="start-composer__start-reason"
@@ -779,7 +790,9 @@ export function StartComposer({
               className="start-composer__start"
               disabled={!canStart}
               aria-describedby={
-                startBlockedReason ? blockedReasonId : undefined
+                startUnavailableReason || startBlockedReason
+                  ? blockedReasonId
+                  : undefined
               }
               pending={pending}
               pendingLabel="Starting…"

@@ -11,9 +11,18 @@ const path = (apiBase: string, slug: string) =>
 export async function getPersonalBoard(
   apiBase: string,
   slug: string,
-  opts?: ClientRequestOptions,
+  opts?: ClientRequestOptions & {
+    inspectSurface?: true;
+    expectedRevision?: string;
+  },
 ): Promise<PersonalBoardDocument> {
-  return unwrapProjectResponse(await getJson(path(apiBase, slug), opts));
+  const url = path(apiBase, slug);
+  if (!opts?.inspectSurface)
+    return unwrapProjectResponse(await getJson(url, opts));
+  const query = new URLSearchParams({ inspect: 'surface' });
+  if (opts.expectedRevision !== undefined)
+    query.set('revision', opts.expectedRevision);
+  return unwrapProjectResponse(await getJson(`${url}?${query}`, opts));
 }
 export async function proposePersonalBoard(
   apiBase: string,
