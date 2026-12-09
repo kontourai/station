@@ -403,6 +403,8 @@ function observeOwnedOutputEOF(child) {
     stream.once('close', onClose);
     stream.once('error', onError);
   }
+  // Spawn and listener setup are synchronous for Node children. These
+  // snapshots also cover streams a custom spawn function has already closed or drained.
   for (const stream of streams) {
     if (stream.errored) {
       onError(stream.errored);
@@ -494,11 +496,15 @@ export function executeOwnedCommand(
     stateMessagesObserved: 0,
   };
   const abortSettlement = deferred();
+  const { promise: innerCompletion, resolve: settleInner } = deferred();
+  let innerSettled = false;
   let completeSettledJob = false;
-  let resolveInner;
-  const innerCompletion = new Promise((resolveCompletion) => {
-    resolveInner = resolveCompletion;
-  });
+  const resolveInner = (result, settledJob = false) => {
+    if (innerSettled) return;
+    innerSettled = true;
+    completeSettledJob = settledJob;
+    settleInner(result);
+  };
   const callerOnSpawn = spawnOptions.onSpawn;
   const parent = (
     spawnOptions.resolveParentIdentity ?? resolveCoordinatorIdentity
@@ -631,17 +637,19 @@ export function executeOwnedCommand(
             });
             return;
           }
-          completeSettledJob =
+          resolveInner(
+            {
+              status: Number.isInteger(message.status) ? message.status : null,
+              signal:
+                typeof message.signal === 'string' ? message.signal : null,
+              ...(message.error
+                ? { error: new Error(String(message.error)) }
+                : {}),
+            },
             Number.isInteger(message.status) &&
-            !message.signal &&
-            !message.error;
-          resolveInner({
-            status: Number.isInteger(message.status) ? message.status : null,
-            signal: typeof message.signal === 'string' ? message.signal : null,
-            ...(message.error
-              ? { error: new Error(String(message.error)) }
-              : {}),
-          });
+              !message.signal &&
+              !message.error,
+          );
         });
       },
     },
@@ -668,11 +676,12 @@ export function executeOwnedCommand(
       finishWrapperExit();
       return;
     }
-    // COMPLETE can arrive after exit. Bound the drain even if Node never
-    // delivers disconnect or close after the IPC handle is gone.
+    // This timer must stay ref'd. Node can unref the parent's IPC channel
+    // after an async send. When exit arrives first, the timer keeps the loop
+    // alive to read COMPLETE. Unref'ing it can strand the awaited result.
     ipcDrainTimer = setTimeout(
       finishWrapperExit,
-      WINDOWS_LAUNCHER_IPC_DRAIN_TIMEOUT_MS,
+      spawnOptions.ipcDrainTimeoutMs ?? WINDOWS_LAUNCHER_IPC_DRAIN_TIMEOUT_MS,
     );
     void innerCompletion.then(finishWrapperExit);
   };
