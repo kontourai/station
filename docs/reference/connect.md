@@ -1205,6 +1205,9 @@ suggestion. A failing provider is isolated from healthy providers. Provider regi
 reactive: removal or replacement cancels stale scan results. Scans default to an
 18-second outer deadline. Providers distinguish available, empty,
 permission-required, permission-denied, unavailable, timed-out, cancelled and failed.
+A provider error may carry a one-sentence remedy (at most 200 characters) that
+the panel shows with that status; macOS desktop names System Settings ›
+Privacy & Security › Local Network for denied access.
 
 Trusted Windows and macOS Tauri shells register the native DNS-SD provider and separately
 check the selected authorized controller's default-off `desktop-nearby` Feature
