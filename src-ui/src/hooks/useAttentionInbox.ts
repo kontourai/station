@@ -41,6 +41,15 @@ export function useAttentionInbox() {
     authority,
     pendingCount: attention?.pendingCount ?? 0,
     needsYouCount: inboxAttentionCount(attention, settled),
+    hasProjection: (item: AttentionItem) => {
+      const key = attentionRequestIdentity(item)?.key;
+      return (
+        !!key &&
+        projected.some(
+          (candidate) => attentionRequestIdentity(candidate)?.key === key,
+        )
+      );
+    },
     isSettled: (item: AttentionItem) => {
       const identity = attentionRequestIdentity(item);
       return (

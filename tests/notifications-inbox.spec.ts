@@ -1208,6 +1208,9 @@ test('phone: a clipped exact command must be expanded before Allow once', async 
   ).toBeEnabled();
   await approval.getByRole('button', { name: 'Allow once' }).click();
   await expect(approval.getByText('Allowed once.')).toBeVisible();
+  await expect(
+    approval.getByRole('button', { name: /^(Allow once|Deny|Wake now)$/ }),
+  ).toHaveCount(0);
   expect(decisions).toHaveLength(1);
 });
 

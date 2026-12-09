@@ -9,6 +9,7 @@ import { snoozeMenuItems, useInboxSnooze } from '../notifications/snooze';
 import { PageSection } from '../PageSection';
 import { Empty } from '../state';
 import { AttentionCard } from './AttentionCard';
+import type { ExactRequestDecision } from './RequestInspectionDialog';
 
 function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
@@ -42,14 +43,19 @@ export function AttentionSection({
   filtered = false,
   focusedItemId,
   onMarkDone,
-  onRequestSettled,
+  onDecisionConfirmed,
+  confirmations,
 }: {
   items: AttentionItem[];
   pendingTotal: number;
   pendingVisible: number;
   filtered?: boolean;
   focusedItemId?: string;
-  onRequestSettled?: (item: AttentionItem) => void;
+  onDecisionConfirmed?: (
+    item: AttentionItem,
+    decision: ExactRequestDecision,
+  ) => void;
+  confirmations?: ReadonlyMap<string, ExactRequestDecision>;
   /** The page's Mark done, held behind an Undo (see `AttentionCard`). */
   onMarkDone?: (item: AttentionItem) => void;
 }) {
@@ -85,7 +91,7 @@ export function AttentionSection({
               context={contextFor.forAttention(item)}
               onMarkDone={onMarkDone}
               menuItems={
-                snooze.enabled
+                snooze.enabled && !confirmations?.has(item.id)
                   ? snoozeMenuItems(
                       (until) => snooze.attention(item, until),
                       snooze.pending,
@@ -93,8 +99,11 @@ export function AttentionSection({
                   : []
               }
               focused={item.id === focusedItemId}
+              confirmedDecision={confirmations?.get(item.id)}
               onDecisionConfirmed={
-                onRequestSettled ? () => onRequestSettled(item) : undefined
+                onDecisionConfirmed
+                  ? (decision) => onDecisionConfirmed(item, decision)
+                  : undefined
               }
             />
           ))}

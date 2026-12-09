@@ -10,6 +10,7 @@ import {
   AttentionSection,
   UnavailableAttentionSources,
 } from '../components/attention/AttentionSection';
+import type { ExactRequestDecision } from '../components/attention/RequestInspectionDialog';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { SearchGlyph, SettingsGlyph } from '../components/icons/Glyph';
@@ -72,6 +73,15 @@ export function NotificationsPage() {
   const mobile = useIsMobile();
   const inbox = useAttentionInbox();
   const current = inbox.authority?.isCurrent();
+  const [confirmed, setConfirmed] = useState<
+    {
+      item: AttentionItem;
+      decision: ExactRequestDecision;
+      index: number;
+      scope: typeof inbox.authority;
+      linkedFrom?: string;
+    }[]
+  >([]);
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const [params, setParams] = useState(
@@ -194,8 +204,20 @@ export function NotificationsPage() {
     filters,
   );
   const needsYou = filtered.items.filter(isNeedsYouAttentionItem);
-  const pending =
+  const livePending =
     focused && !needsYou.includes(focused) ? [focused, ...needsYou] : needsYou;
+  const retained = confirmed.filter(
+    ({ item, scope, linkedFrom }) =>
+      scope?.isCurrent() &&
+      inbox.hasProjection(item) &&
+      ((linkedFrom !== undefined && linkedFrom === linkKey) ||
+        filterNotificationHistory([item], [], filters).items.length > 0),
+  );
+  const confirmations = new Map(
+    retained.map(({ item, decision }) => [item.id, decision]),
+  );
+  const pending = livePending.filter((item) => !confirmations.has(item.id));
+  for (const { item, index } of retained) pending.splice(index, 0, item);
   const history = filtered.notifications.filter(
     (item) => !snooze.enabled || !isDeferredNotification(item),
   );
@@ -392,10 +414,29 @@ export function NotificationsPage() {
                       <AttentionSection
                         items={pending}
                         pendingTotal={inbox.needsYouCount}
-                        pendingVisible={pending.length}
+                        pendingVisible={livePending.length}
                         filtered={narrowed}
                         focusedItemId={focused?.id}
-                        onRequestSettled={inbox.settle}
+                        confirmations={confirmations}
+                        onDecisionConfirmed={(item, decision) => {
+                          setConfirmed((previous) => [
+                            ...previous.filter(
+                              (row) =>
+                                row.item.id !== item.id &&
+                                row.scope?.isCurrent() &&
+                                inbox.hasProjection(row.item),
+                            ),
+                            {
+                              item,
+                              decision,
+                              index: pending.indexOf(item),
+                              scope: inbox.authority,
+                              linkedFrom:
+                                focused === item ? linkKey : undefined,
+                            },
+                          ]);
+                          inbox.settle(item);
+                        }}
                       />
                     )}
                 {activeTab === 'all' && updates.length > 0 && (
