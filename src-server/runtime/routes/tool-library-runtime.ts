@@ -403,7 +403,7 @@ export function runtimeToolLibraryDependencies(
       )
         throw new ToolLibraryRefusal(
           'conflict',
-          `${engineDisplayLabel(chosenEngine) ?? 'Engine'} can't ask before running a tool. Choose Station or Claude Code.`,
+          `${engineDisplayLabel(chosenEngine) ?? 'This engine'} can't ask before running a tool. Choose Station or Claude Code.`,
         );
       const publicSlug = slug ?? `project-agent-${randomUUID()}`;
       const connectionId =
@@ -439,7 +439,7 @@ export function runtimeToolLibraryDependencies(
           if (currentProject.id !== project.id)
             throw new ToolLibraryRefusal(
               'forbidden',
-              "This agent's project changed. Open the agent again.",
+              'This project changed. Open it again.',
             );
           await assertProjectSources(currentProject, draft.tools.mcpServers);
           const exists = (await context.agentService.listAgents()).some(

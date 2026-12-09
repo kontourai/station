@@ -5376,7 +5376,23 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           'authentic',
           record.stationBrowserDelivered && record.stationBrowserVerified,
         );
+        const singleCallApproval = externalMcpWildcardRequiresConsent(
+          toolName,
+          {
+            autoApprove: input.agent?.autoApprove,
+            toolServers:
+              options.mcpServer?.source === 'dynamic'
+                ? input.agent?.toolServers?.filter(
+                    (server) =>
+                      server.id === options.mcpServer?.name &&
+                      Object.hasOwn(mcpServers ?? {}, server.id),
+                  )
+                : undefined,
+          },
+          'authentic',
+        );
         const request: ToolRequestGrantInput = {
+          singleCallApproval,
           ...(authenticStationBrowser ? { authenticStationBrowser } : {}),
           toolName,
           suggestions: options.suggestions,
@@ -5408,21 +5424,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         const explicitAsk =
           guardianAsk !== undefined ||
           authoredApproval === 'ask' ||
-          externalMcpWildcardRequiresConsent(
-            toolName,
-            {
-              autoApprove: input.agent?.autoApprove,
-              toolServers:
-                options.mcpServer?.source === 'dynamic'
-                  ? input.agent?.toolServers?.filter(
-                      (server) =>
-                        server.id === options.mcpServer?.name &&
-                        Object.hasOwn(mcpServers ?? {}, server.id),
-                    )
-                  : undefined,
-            },
-            'authentic',
-          ) ||
+          singleCallApproval ||
           (sourceApproval.ambiguous && !!input.agent?.askBeforeUse?.length);
         // Fix (external autoApprove parity): match Station's own
         // engine — which honors the session agent's
@@ -5578,6 +5580,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           payload: {
             ...(inputRequest ? { inputRequest } : {}),
             ...(allOffered ? { sessionGrantAll: true } : {}),
+            ...(request.singleCallApproval ? { singleCallApproval: true } : {}),
             toolName,
             // #2316: the SDK's id for this exact tool_use block — the same id
             // `tool.started` carries as `toolCallId` — so the transcript binds

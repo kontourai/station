@@ -128,6 +128,7 @@ vi.mock('../auth/cli-auth.js', () => ({
 
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import {
+  toolRequestAllGrantFromPayload,
   toolRequestRuleGrantFromPayload,
   toolRequestSessionGrantFromPayload,
   toolRequestStrictSessionGrantFromPayload,
@@ -6520,7 +6521,15 @@ describe('ClaudeAdapter', () => {
             {
               signal: new AbortController().signal,
               toolUseID: 'reports-read',
-              suggestions: [],
+              mcpServer: { name: 'reports', source: 'user' },
+              suggestions: [
+                {
+                  type: 'addRules',
+                  rules: [{ toolName: 'mcp__reports__read' }],
+                  behavior: 'allow',
+                  destination: 'localSettings',
+                },
+              ],
             },
           );
           const outcome = await Promise.race([
@@ -6530,13 +6539,26 @@ describe('ClaudeAdapter', () => {
           expect(outcome).toMatchObject({
             request: { method: 'request.opened', requestType: 'approval' },
           });
-          if ('request' in outcome)
-            await adapter.respondToRequest(
-              threadId,
-              outcome.request.requestId,
-              'decline',
-            );
-          await expect(decision).resolves.toMatchObject({ behavior: 'deny' });
+          if (!('request' in outcome)) throw new Error('Expected an approval');
+          expect({
+            tool: toolRequestSessionGrantFromPayload(outcome.request.payload),
+            all: toolRequestAllGrantFromPayload(outcome.request.payload),
+          }).toEqual({ tool: 'none', all: false });
+          await adapter.respondToRequest(
+            threadId,
+            outcome.request.requestId,
+            'acceptForSession',
+          );
+          await expect(decision).resolves.toEqual({
+            behavior: 'allow',
+            updatedInput: {},
+            updatedPermissions: undefined,
+          });
+          expect((await events.next()).value).toMatchObject({
+            method: 'request.resolved',
+            requestId: outcome.request.requestId,
+            status: 'approved',
+          });
         } finally {
           await adapter.stopSession(threadId);
           await events.return?.();

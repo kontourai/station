@@ -281,6 +281,8 @@ export type ToolRequestSessionGrant =
 
 /** The request fields a session grant depends on (Claude's `canUseTool`). */
 export type ToolRequestGrantInput = {
+  /** The adapter requires a decision for this individual call. */
+  singleCallApproval?: unknown;
   toolName?: string;
   suggestions?: unknown;
   blockedPath?: unknown;
@@ -764,8 +766,8 @@ export type BashWarningReading = 'plain' | 'escalate';
  * directories, a safety check, a rule- or hook-forced ask, an untrusted-content
  * ask). Where the narrower grants below apply (`edit-mode`, a folder) they are
  * still offered as the session answer; everywhere else the whole-tool grant
- * is. Only a request addressed to a person (`toolRequestNeedsPerson`: a plan
- * exit, a question, a per-host sandbox network ask) offers none. A pattern,
+ * is. Requests addressed to a person and calls the adapter marks as
+ * single-call approvals offer no session grant. A pattern,
  * the guardian and a delegated child still answer plain calls only
  * (`toolRequestIsPlainCall`), since a person's own session answer is the only
  * grant the owner extended to escalations.
@@ -775,7 +777,8 @@ export function toolRequestSessionGrant(
 ): ToolRequestSessionGrant {
   const grant = sessionGrantFor(request, 'plain');
   if (grant !== 'none') return grant;
-  return toolRequestNeedsPerson(request.toolName?.trim(), request.toolKind)
+  return request.singleCallApproval === true ||
+    toolRequestNeedsPerson(request.toolName?.trim(), request.toolKind)
     ? 'none'
     : 'tool';
 }
@@ -800,6 +803,7 @@ export function toolRequestStrictSessionGrantFromPayload(
   return toolRequestStrictSessionGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -819,6 +823,7 @@ function sessionGrantFor(
 ): ToolRequestSessionGrant {
   const toolName = request.toolName?.trim();
   if (
+    request.singleCallApproval === true ||
     toolRequestNeedsPerson(toolName, request.toolKind) ||
     // The engine says no standing allowance may answer this ask.
     request.suppressAlwaysAllowRule === true
@@ -903,6 +908,7 @@ export function toolRequestServerGrantFromPayload(
   return toolRequestServerGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -944,6 +950,7 @@ export function toolRequestSessionGrantFromPayload(
   return toolRequestSessionGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -1082,6 +1089,7 @@ export function toolRequestRuleGrantFromPayload(
   return toolRequestRuleGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,

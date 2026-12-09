@@ -290,11 +290,14 @@ export class ToolLibraryRefusal extends ProjectMembershipRefusal {
 
 export class ToolLibrarySourceRefusal extends ToolLibraryRefusal {
   constructor(
-    projectName: string,
+    projectName: string | undefined,
     readonly sourceId: string,
     sourceName = sourceId,
   ) {
-    super('forbidden', `${projectName} doesn't allow ${sourceName}.`);
+    super(
+      'forbidden',
+      `${projectName?.trim() || 'This project'} doesn't allow ${sourceName}.`,
+    );
   }
 }
 
@@ -383,7 +386,7 @@ export class ToolLibraryService {
   assertSources(
     projectId: string,
     sources: readonly string[],
-    projectName = projectId,
+    projectName?: string,
   ): void {
     const state = this.view(projectId);
     for (const source of sources)
@@ -576,6 +579,7 @@ export class ToolLibraryService {
     spec: AgentSpec,
     projectId: string | undefined,
     additions: readonly string[] = [],
+    projectName?: string,
   ): void {
     const binding = this.agentBinding(slug);
     if (
@@ -594,6 +598,7 @@ export class ToolLibraryService {
       [...(spec.tools?.mcpServers ?? []), ...additions].filter(
         (id) => binding || id !== 'station-control',
       ),
+      projectName,
     );
   }
   agentBinding(slug: string) {

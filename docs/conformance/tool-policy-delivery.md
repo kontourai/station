@@ -625,12 +625,13 @@ request seen twice is kept once. At most 256 unread records are kept; the
 oldest is dropped beyond that. A stdout line longer than 8 MiB is forwarded
 without being read.
 
-A person's own session answer is offered on every tool approval, an
-escalation included (owner decision, 2026-11-16): where a narrower grant
-below does not apply (an acceptEdits mode change, a folder), the whole-tool
-grant is offered. Only a request addressed to a person (a plan exit, a
-question, a per-host sandbox network ask, a built-in tool that changes
-authority) offers none. A grant covers what it was given on: one given on a
+A person's own session answer can cover an escalation (owner decision,
+2026-11-16). Unless a narrower grant applies (an acceptEdits mode change or
+a folder), the session answer covers the whole tool. A plan exit, a question,
+a per-host sandbox network ask, and a built-in tool that changes authority each
+take one decision. So does a Claude call whose legacy Station wildcard requires
+fresh source consent. The adapter and approval surfaces use the same request
+scope. A grant covers what it was given on: one given on a
 plain call answers later plain calls of the tool, and only one given on an
 escalation also answers the tool's later escalations. A grant widened onto
 an escalation is Station's own and forwards none of the engine's

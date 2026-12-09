@@ -1795,20 +1795,24 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
+        const projectSlug = input.metadata?.projectSlug;
+        const project =
+          typeof projectSlug === 'string'
+            ? this.projectService.getProject(projectSlug)
+            : spec.project
+              ? this.projectService.getProject(spec.project)
+              : undefined;
         policy.assertAgent(
           input.agent!.slug,
           spec,
-          typeof input.metadata?.projectSlug === 'string'
-            ? this.projectService.getProject(input.metadata.projectSlug).id
-            : spec.project
-              ? this.projectService.getProject(spec.project).id
-              : undefined,
+          project?.id,
           input.agent?.toolServers
             ?.filter(
               (server) =>
                 server.id !== 'station-control' || !server.coordinatorDerived,
             )
             .map((server) => server.id) ?? [],
+          project?.name,
         );
       },
       agentPolicyService: getAgentPolicyService(this.logger),
@@ -4923,15 +4927,14 @@ export class StationRuntime {
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
-            policy.assertAgent(
-              slug,
-              spec,
-              typeof input.metadata?.projectSlug === 'string'
-                ? this.projectService.getProject(input.metadata.projectSlug).id
+            const projectSlug = input.metadata?.projectSlug;
+            const project =
+              typeof projectSlug === 'string'
+                ? this.projectService.getProject(projectSlug)
                 : spec.project
-                  ? this.projectService.getProject(spec.project).id
-                  : undefined,
-            );
+                  ? this.projectService.getProject(spec.project)
+                  : undefined;
+            policy.assertAgent(slug, spec, project?.id, [], project?.name);
           },
           // #2377 slice D: Station's own engine derives its station-control
           // caller from the same records as in-process Claude.
@@ -6131,7 +6134,7 @@ export class StationRuntime {
         validateProjectTools: (slug, spec, project, servers) =>
           new ToolLibraryService(
             this.configLoader.getProjectHomeDir(),
-          ).assertAgent(slug, spec, project.id, servers),
+          ).assertAgent(slug, spec, project.id, servers, project.name),
         agentSpecs: this.agentSpecs,
         getProject: (slug) => this.projectService.getProject(slug),
         listRoots: () => this.knowledgeStoreProvider.listRoots(),
@@ -6311,7 +6314,7 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
-        policy.assertAgent(slug, spec, project?.id, additions);
+        policy.assertAgent(slug, spec, project?.id, additions, project?.name);
       },
       appConfig,
       configLoader: composition

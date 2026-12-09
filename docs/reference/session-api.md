@@ -1198,8 +1198,13 @@ characters). `decline` and `cancel` cannot carry content. Inspection sets
 [MCP host design](../design/mcp-ui-host.md#mcp-client-feature-support) records
 the supported form subset.
 
-`acceptForSession` also grants later calls to the same tool in that Session.
-The grant never covers an escalation beyond the call. In a Claude Session, a
+For a Claude request marked `payload.singleCallApproval: true`, offer a
+decision for this call only. A per-tool `acceptForSession` answer from an older
+client approves this call once.
+
+`acceptForSession` also grants later calls to the same tool in that Session
+when the request offers a tool grant. The grant never covers an escalation
+beyond the call. In a Claude Session, a
 request that suggests a directory, reports a blocked path or matches a user
 ask rule still prompts. Answering one for the session mints no tool grant and
 forwards only the engine's directory suggestions, and the same holds for
