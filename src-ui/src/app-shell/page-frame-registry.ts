@@ -32,7 +32,11 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // question. Documented exception, not an omission.
   home: null,
 
-  agents: { width: 'full', body: 'flow' },
+  agents: {
+    width: 'full',
+    body: 'flow',
+    className: 'page-frame--mobile-inline-actions',
+  },
   'agent-new': { width: 'full', body: 'flow' },
   'agent-edit': { width: 'full', body: 'flow' },
 

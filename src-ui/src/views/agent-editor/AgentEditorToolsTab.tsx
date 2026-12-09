@@ -339,7 +339,7 @@ function ToolsTab({
         )}
         <PageRow
           title="Station's instructions"
-          description="Adds Station's guidance to this agent's instructions."
+          description="Helps this agent use Station's tools."
           control={
             <Toggle
               label="Station's instructions"
