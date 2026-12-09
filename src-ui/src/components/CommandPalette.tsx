@@ -12,7 +12,10 @@ import {
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
+  type CSSProperties,
+  type KeyboardEventHandler,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useMemo,
@@ -73,10 +76,6 @@ import {
   workspacePaneRequiresLayoutIdentity,
 } from '../workspace-panes/workspacePaneDirectRoute';
 import { Button } from './Button';
-import {
-  CommandPaletteOverlay,
-  CommandPalettePanel,
-} from './CommandPaletteSurface';
 import { commandFrecencyStorage } from './command-frecency-storage';
 import {
   ACTIONS_GROUP,
@@ -102,6 +101,76 @@ import {
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
 import { Empty, ErrorState, SkeletonBlock } from './state';
+import './CommandPalette.css';
+
+export function CommandPaletteOverlay({
+  onClose,
+  sheet = false,
+  children,
+}: {
+  onClose: () => void;
+  sheet?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismiss; keyboard path is Escape.
+    <div
+      className={
+        sheet
+          ? 'command-palette-overlay command-palette-overlay--sheet'
+          : 'command-palette-overlay'
+      }
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function CommandPalettePanel({
+  id,
+  label,
+  onKeyDown,
+  panelRef,
+  bounds,
+  coarsePointer = false,
+  sheet = false,
+  children,
+}: {
+  id?: string;
+  label: string;
+  onKeyDown: KeyboardEventHandler<HTMLDivElement>;
+  panelRef?: Ref<HTMLDivElement>;
+  bounds?: Pick<CSSProperties, 'top' | 'left' | 'width' | 'height'>;
+  coarsePointer?: boolean;
+  sheet?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      ref={panelRef}
+      id={id}
+      className={[
+        'command-palette',
+        bounds && 'chat-palette',
+        bounds && coarsePointer && 'chat-palette--coarse',
+        sheet && 'command-palette--sheet',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={bounds}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+    >
+      {children}
+    </div>
+  );
+}
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;

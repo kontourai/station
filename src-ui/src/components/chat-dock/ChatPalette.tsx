@@ -7,15 +7,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
-import {
-  CommandPaletteOverlay,
-  CommandPalettePanel,
-} from '../CommandPaletteSurface';
+import { CommandPaletteOverlay, CommandPalettePanel } from '../CommandPalette';
 import { NewChatGlyph, SearchGlyph } from '../icons/Glyph';
-import { ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
   ChatWorkspaceScope,
   type ChatWorkspaceScopeProps,
@@ -69,6 +67,7 @@ export function ChatPalette({
   openError?: string;
 }) {
   const bounds = useAnchoredPopover({ anchor, width: 620, height: 450 });
+  const coarsePointer = useCoarsePointer();
   const listId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string>();
@@ -150,6 +149,7 @@ export function ChatPalette({
         label="Open chat"
         onKeyDown={onKeyDown}
         bounds={bounds}
+        coarsePointer={coarsePointer}
         panelRef={panel}
       >
         <div className="command-palette__input-row">
@@ -199,10 +199,15 @@ export function ChatPalette({
             />
           )}
           {!pending && !loadError && rows.length === 0 && (
-            <div className="chat-palette__empty" role="status">
-              {query.trim()
-                ? 'No chats match your search.'
-                : 'No chats in this scope.'}
+            <div role="status">
+              <Empty
+                variant="compact"
+                label={
+                  query.trim()
+                    ? 'Nothing matches this search'
+                    : 'Nothing in this scope'
+                }
+              />
             </div>
           )}
           <div id={listId} role="listbox" aria-label="Chats and actions">
@@ -237,9 +242,9 @@ export function ChatPalette({
               {actions.map(({ id, label, glyph: Glyph, run }, i) => {
                 const actionIndex = rows.length + i;
                 return (
-                  <button
+                  <Button
                     key={id}
-                    type="button"
+                    variant="ghost"
                     role="option"
                     tabIndex={-1}
                     id={optionId(actionIndex)}
@@ -251,7 +256,7 @@ export function ChatPalette({
                   >
                     <Glyph />
                     {label}
-                  </button>
+                  </Button>
                 );
               })}
             </fieldset>

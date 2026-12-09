@@ -242,7 +242,7 @@ export function ChatWorkspaceLists({
                   controller.statusFilter !== 'All statuses' && (
                     <FilteredEmpty
                       query=""
-                      title="No chats match this status."
+                      title="Nothing matches this status"
                       description=""
                       onClear={() => controller.setStatusFilter('All statuses')}
                     />
