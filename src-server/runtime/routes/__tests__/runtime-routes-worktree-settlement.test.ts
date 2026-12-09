@@ -248,6 +248,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     folder: string,
     mode: ProjectConfig['defaultWorkspaceIsolation'],
   ) {
+    const createdAt = new Date(0).toISOString();
     const { call } = await setup(
       [
         {
@@ -256,6 +257,8 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
           name: 'Example',
           workingDirectory: folder,
           defaultWorkspaceIsolation: mode,
+          createdAt,
+          updatedAt: createdAt,
         },
       ],
       'worktree',
