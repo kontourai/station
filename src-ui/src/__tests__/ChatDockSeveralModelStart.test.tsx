@@ -43,7 +43,7 @@ const fixture = vi.hoisted(() => ({
   scope: {
     apiBase: 'http://station.test',
     authorityKey: 'test-start-authority',
-    isCurrent: () => true,
+    isCurrent: (): boolean => true,
     requiresEnrolledCredential: false,
   },
 }));
