@@ -28,6 +28,7 @@ import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import { MemoryRootManager } from '../../knowledge-store/memory-root.js';
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createMemoryRoutes } from '../../routes/knowledge/memory-routes.js';
+import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js';
 import { createPushRoutes } from '../../routes/operations/push-routes.js';
 import { createRecipientCandidateRoutes } from '../../routes/operations/recipient-candidates.js';
 import { createSchedulerRoutes } from '../../routes/operations/scheduler.js';
@@ -53,11 +54,13 @@ import {
 } from '../../runtime/routes/runtime-route-support.js';
 import { configureRuntimePublicRoutes } from '../../runtime/routes/runtime-routes.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
+import { ownedLayoutStore } from '../../services/layouts/personal-layout-service.js';
 import {
   conversationAcknowledgementKey,
   FileConversationAcknowledgementStore,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import { createProjectRoomRuntime } from '../../services/projects/project-room-store.js';
 import { ReadMarkerService } from '../../services/read-markers/read-marker-service.js';
@@ -1142,6 +1145,50 @@ const CONSUMED_FLAGS: Record<
       (await loader.loadAgent('drops')).execution?.agentConnectionId === 'codex'
     );
   },
+  // POST /api/me/layouts/from-plugin-pane adds an installed plugin's pane
+  // that needs no project as the caller's own app, with its preview on.
+  pluginPaneApps: async () => {
+    const home = makeTempDir('pane-apps-flag-');
+    const pluginDir = join(home, 'plugins', 'drops');
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'drops',
+        displayName: 'Drops',
+        version: '0.1.0',
+        workspacePanes: [
+          {
+            version: '1.0',
+            id: 'drops-workspace',
+            name: 'Drops',
+            rendererId: 'renderer:drops',
+            renderer: { kind: 'plugin-component', name: 'drops-workspace' },
+            placement: { supportedRegions: ['primary'] },
+            modes: [{ id: 'default' }],
+            provenance: { origin: 'plugin', pluginId: 'drops' },
+            lifecycle: { stage: 'stable' },
+          },
+        ],
+      }),
+    );
+    const catalog = new DistributionProfileService(home, undefined, undefined);
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        listPluginPanes: () => catalog.listPluginWorkspacePaneContributions(),
+        paneAppsEnabled: () => true,
+      },
+    );
+    const response = await routes.request('/layouts/from-plugin-pane', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plugin: 'drops', paneId: 'drops-workspace' }),
+    });
+    return response.status === 201;
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1276,6 +1323,8 @@ describe('consumed capability flags match what their routes serve', () => {
     taskResume: { personal: true, hosted: false },
     newChatDefault: { personal: true, hosted: true },
     pluginAgentEngines: { personal: true, hosted: true },
+  },
+    pluginPaneApps: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

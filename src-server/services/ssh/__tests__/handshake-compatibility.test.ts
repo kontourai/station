@@ -139,6 +139,7 @@ describe('public handshake capability flags (station#1095)', () => {
       newChatDefault: true,
       cliSessionGroups: true,
       pluginAgentEngines: true,
+      pluginPaneApps: true,
     });
   });
 
@@ -214,6 +215,7 @@ describe('public handshake capability flags (station#1095)', () => {
       newChatDefault: true,
       cliSessionGroups: true,
       pluginAgentEngines: true,
+      pluginPaneApps: true,
     });
     for (const buildIdentityField of [
       'build',

@@ -1,0 +1,15 @@
+{
+  "revision": "2a62d0e0f0a40b78165884e1548d0516209c0867",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the expanded description of selected evidence against Flow's standing, freshness and authorization facts and the Overview caution marker. The page describes the existing Task review and Flow delivery switches.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified that the additional evidence examples describe only the Task review drawer. Preview selection and documented bounded-agent tool behavior remain the same.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified that the additional evidence examples describe only the Task review drawer. Preview selection and documented bounded-agent tool behavior remain the same.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the new assertion that the original pass shown with stale evidence does not receive the passing tone. No change to the Task request, authority or navigation fixtures cited by these guides.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the new assertion that the original pass shown with stale evidence does not receive the passing tone. No change to the Task request, authority or navigation fixtures cited by these guides.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}
