@@ -1,0 +1,31 @@
+{
+  "revision": "cac1567dba4717c58616b181cae7739653ac1762",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted Chat workspace fixture delta and the workspace surface routing. The new case exercises the real dock's existing motion owner. The module entry points and authority boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced linked fragment recognition, native history writes, Forward truncation and query reads in the navigation store. URL and history remain the authority for route state. The indexed continuation stays within the existing store and layer owners.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced a linked transcript through the anchor, reader intent and dock. A fragment keeps the linked session and its transition direction. Back from the linked entry still restores the source reader. Placement explains the extra fragment step and the stacked-dialog limit.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared the dock entry-index read with child navigation, the conversation ancestor stack and the parent return path. The dock uses the source index for the transcript-link slide. Child navigation, read-only queries and parent retention are unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed reader marker carry-through, reload attachment, original index on close, Forward truncation, listener order and the top-dialog limit against the store and layer. The provider and Chromium cases exercise the history paths. The mounted dock and isolated 390 by 844 run check that dismissing after a fragment does not replay the opening slide.","inputs":["docs/design/placement.md","src-ui/src/__tests__/dialog-history.browser.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the changed mounted dock fixture against the paired Station ownership claims. The new case changes browser fragment navigation and observes the dock's local motion. The fixture's authority, SDK request and Station routing inputs are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the phone reader and a dialog stacked over it through native fragment navigation. The top dialog still stays open and retains its regular fragment stamp. The responsive host and close controls continue to use their documented layer and focus owners.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the chat dock's orchestration consumer link and compared the changed presentation-only index read with the unchanged query, orchestration and send entry points. The revision changes browser history and motion only.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the chat dock's change with its attachment retry and settings call sites. It changes the entry index used for motion and adds no settings, request fields or persisted attachment behavior.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the dock's reader motion change with the distinction between chats, Sessions and turns. Navigating a transcript fragment changes presentation and browser history within an existing chat. It does not start another Session or a turn.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the mobile chat, parent return and setup return journeys against the reader and route changes. Fragment continuation retains the chat. Existing parent and setup navigation still run through their existing guards and actions.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared the reader's fragment-index change with the Board library, Board editor and dialog Back contracts. The adoption path is limited to a phone transcript link and adds no Board route, ownership, mutation or permission behavior.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the canonical navigation and one-guard instruction against the changed store and layer. Fragment adoption retains the existing route writers and guard ownership. Forward pruning uses the same store routine as other pushes.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

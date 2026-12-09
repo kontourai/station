@@ -27,7 +27,11 @@ import {
   SharedChatUsage,
 } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
-import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
+import {
+  DIALOG_HISTORY_KEY,
+  MOBILE_READER_HISTORY_PREFIX,
+  registerDialogHistory,
+} from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { ChildChatNavigation } from './ChildChatNavigation';
@@ -108,7 +112,7 @@ import {
 } from '../../contexts/NavigationContext';
 import {
   isTranscriptChatLinkEntry,
-  navigationEntryIndex,
+  readerNavigationEntryIndex,
 } from '../../contexts/navigation-store';
 import {
   type ChatFocusTarget,
@@ -1264,7 +1268,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     [activeChat, allSessions],
   );
   const transcriptChatLink = isTranscriptChatLinkEntry();
-  const readerEntry = navigationEntryIndex(window.history.state);
+  const readerEntry = readerNavigationEntryIndex(window.history.state);
   const workingParentPending =
     requestedChatKey !== undefined && activeSessionId === null;
   const {
@@ -1663,9 +1667,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [mobileReaderHistoryId] = useState(() => {
     const marker = window.history.state?.[DIALOG_HISTORY_KEY];
     return typeof marker === 'string' &&
-      marker.startsWith('station-mobile-reader:')
+      marker.startsWith(MOBILE_READER_HISTORY_PREFIX)
       ? marker
-      : `station-mobile-reader:${randomCorrelationId()}`;
+      : `${MOBILE_READER_HISTORY_PREFIX}${randomCorrelationId()}`;
   });
   const readerHistoryHost = useDialogHistoryHost();
   const readerHistoryVisible = useRef(false);
