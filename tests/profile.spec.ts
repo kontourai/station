@@ -1,6 +1,7 @@
 import type { UsageStats } from '@kontourai/station-contracts/usage-stats';
 import { expect, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const today = new Date().toISOString().slice(0, 10);
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -95,6 +96,10 @@ const sourceStates = new WeakMap<Page, { usage: UsageStats }>();
 async function setupRoutes(page: Page) {
   const state = { usage };
   sourceStates.set(page, state);
+  await page.route('**/api/environments/ssh/sessions', async (route) => {
+    if (!(await fulfillStationShellRead(route)))
+      return rejectUnexpectedFixtureRequest(route);
+  });
   await page.route(
     (url) => url.pathname === '/api/analytics/usage',
     async (route) => {

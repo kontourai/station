@@ -137,7 +137,7 @@ export function suppressMirroredNotifications<T extends { id: string }>(
   return notifications.filter((notification) => !mirrored.has(notification.id));
 }
 
-export function mirroredNotificationIds(items: readonly AttentionItem[]) {
+function mirroredNotificationIds(items: readonly AttentionItem[]) {
   const mirrored = new Set<string>();
   for (const item of items) {
     if (item.kind === 'approval') {

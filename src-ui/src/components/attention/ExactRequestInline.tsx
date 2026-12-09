@@ -238,7 +238,7 @@ function ExactRequestDecisionRow({
   );
 }
 
-export function ExactRequestConfirmation({
+function ExactRequestConfirmation({
   decision,
   openLink,
 }: {
