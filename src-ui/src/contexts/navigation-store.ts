@@ -503,14 +503,13 @@ class NavigationStore {
       }
       return;
     }
-    if (
-      this.transcriptChatLinkState &&
-      event.state == null &&
-      this.state.pathname === window.location.pathname &&
-      new URL(this.navigationHref).search === window.location.search
-    ) {
-      adoptDialogFragmentEntry(event, this.transcriptChatLinkState, (state) =>
-        this.adoptNextEntry({ ...state, [TRANSCRIPT_CHAT_LINK_KEY]: true }),
+    if (this.transcriptChatLinkState && event.state == null) {
+      adoptDialogFragmentEntry(
+        event,
+        this.transcriptChatLinkState,
+        new URL(this.navigationHref),
+        (state) =>
+          this.adoptNextEntry({ ...state, [TRANSCRIPT_CHAT_LINK_KEY]: true }),
       );
     }
     const newState = this.parseUrl();

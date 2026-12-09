@@ -472,7 +472,7 @@ test('Back and Forward skip a closed dialog between the page and its fragment', 
   }
 });
 
-const linkedReaderFixture = `
+const linkedReaderFixture = (sourcePath: string) => `
 import {registerDialogHistory} from './src-ui/src/components/dialog-history';
 import {
   isTranscriptChatLinkEntry,
@@ -486,6 +486,7 @@ document.getElementById('root').innerHTML = \`
   <output>Inbox</output>
 \`;
 const output = document.querySelector('output');
+navigationStore.navigate(${JSON.stringify(sourcePath)}, undefined, { replace: true });
 navigationStore.subscribe(() => {
   output.textContent = isTranscriptChatLinkEntry()
     ? 'Chat B'
@@ -503,11 +504,15 @@ document.querySelector('a').onclick = event => {
 };
 `;
 
-test.each(['same-page link', 'address navigation'])(
-  'a linked phone reader survives a fragment from %s and then three Back presses',
-  async (method) => {
+test.each([
+  { method: 'same-page link', sourcePath: '/' },
+  { method: 'address navigation', sourcePath: '/' },
+  { method: 'address navigation', sourcePath: '/agents' },
+])(
+  'a linked phone reader opened on $sourcePath survives $method and three Back presses',
+  async ({ method, sourcePath }) => {
     const { browser, page, errors } = await scrollBrowserFixture(
-      linkedReaderFixture,
+      linkedReaderFixture(sourcePath),
       [],
       { isMobile: true, hasTouch: true },
     );

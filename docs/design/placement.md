@@ -276,7 +276,8 @@ every other route. These rules make it a region rather than a special case
 
     When a fragment change follows a transcript chat link in that same phone
     reader, the navigation store asks the layer to recognize the new entry
-    before notifying subscribers. One history write adds the fragment stamp,
+    against the linked chat's page before notifying subscribers. One history
+    write adds the fragment stamp,
     the transcript-link flag, and the next navigation index. The store
     advances its index after that write succeeds. Back removes the fragment
     and keeps the linked chat. Further Back presses return to the originating

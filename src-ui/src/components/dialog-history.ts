@@ -398,7 +398,10 @@ function skipClosedEntry(
  * A Back from the fragment entry then returns to the layer's own entry, which
  * undoes the fragment change and keeps the layer; the next Back closes it.
  */
-function landedOnFragmentEntry(layer: DialogHistoryEntry) {
+function landedOnFragmentEntry(
+  layer: DialogHistoryEntry,
+  pageUrl = layer.pushedUrl,
+) {
   // The entry this layer sits over carries its beneath stamp. It is the entry
   // a Back off the layer lands on, whatever else it carries: a fragment stamp
   // an earlier registration of the same layer left on it does not make it a
@@ -411,10 +414,10 @@ function landedOnFragmentEntry(layer: DialogHistoryEntry) {
     return true;
   if (window.history.state != null) return false;
   if (!layer.stamped && window.location.href === layer.pushedUrl) return false;
-  const pushed = new URL(layer.pushedUrl, window.location.href);
+  const page = new URL(pageUrl, window.location.href);
   return (
-    window.location.origin === pushed.origin &&
-    window.location.pathname === pushed.pathname
+    window.location.origin === page.origin &&
+    window.location.pathname === page.pathname
   );
 }
 
@@ -452,6 +455,7 @@ function stampFragmentEntry(layer: DialogHistoryEntry, adopt?: EntryAdopter) {
 export function adoptDialogFragmentEntry(
   event: PopStateEvent,
   source: unknown,
+  sourceUrl: URL,
   adopt: EntryAdopter,
 ) {
   const top = entries.at(-1);
@@ -460,6 +464,7 @@ export function adoptDialogFragmentEntry(
     suppressNextPop ||
     !top?.published ||
     window.history.state != null ||
+    window.location.search !== sourceUrl.search ||
     (markerFromState(source) !== top.id &&
       stampOf(source, DIALOG_FRAGMENT_KEY) !== top.token)
   )
@@ -472,7 +477,7 @@ export function adoptDialogFragmentEntry(
       landed !== undefined &&
       landed !== departed + 1) ||
     layersLeftBehind(landed).length > 0 ||
-    !landedOnFragmentEntry(top)
+    !landedOnFragmentEntry(top, sourceUrl.href)
   )
     return;
 
