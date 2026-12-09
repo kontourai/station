@@ -313,14 +313,20 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const repo = createRepository();
     const read = await chatDefaultsFixture(repo, 'worktree');
     const execGit = gitRunner.execGit;
-    const release = Promise.withResolvers<void>();
-    const enteringGit = Promise.withResolvers<void>();
+    let releaseGit = () => {};
+    const heldGit = new Promise<void>((resolve) => {
+      releaseGit = resolve;
+    });
+    let enterGit = () => {};
+    const enteredGit = new Promise<void>((resolve) => {
+      enterGit = resolve;
+    });
     const check = vi
       .spyOn(gitRunner, 'execGit')
       .mockImplementation(async (args, options) => {
         if (args.at(-1) === 'HEAD^{commit}') {
-          enteringGit.resolve();
-          await release.promise;
+          enterGit();
+          await heldGit;
         }
         return execGit(args, options);
       });
@@ -329,7 +335,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     let guard: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        enteringGit.promise,
+        enteredGit,
         reading.then(() => {
           throw new Error('The route returned before checking HEAD');
         }),
@@ -350,7 +356,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       ).toHaveLength(1);
     } finally {
       clearTimeout(guard);
-      release.resolve();
+      releaseGit();
       await Promise.allSettled(callers);
       check.mockRestore();
     }
