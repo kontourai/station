@@ -1,0 +1,7 @@
+{
+  "revision": "0e9d27aa6384b38b5cc3d66df562a8c7c5088379",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the connect and reconnect fixture variants against the same capability-aware request path. The changed handshake responses declare matching-number support so recovery still reaches the network request being tested.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}
