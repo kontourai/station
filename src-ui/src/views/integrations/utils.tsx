@@ -42,9 +42,6 @@ export function formToMcpJson(form: IntegrationViewModel): string {
     if (form.endpoint) server.url = form.endpoint;
     server.transport = form.transport;
   }
-  if (form.env && Object.keys(form.env).length > 0) {
-    server.env = form.env;
-  }
 
   const name = form.id || 'my-server';
   return JSON.stringify({ mcpServers: { [name]: server } }, null, 2);

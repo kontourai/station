@@ -39,10 +39,17 @@ import {
   type ToolDef,
   type ToolMetadata,
   toolServerConfigIssue,
+  toolServerLaunchReadFields,
   toolServerSecureEnvironmentNames,
   withStationIntegrationTrustDefaults,
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
+import {
+  HIDDEN_ARGUMENT,
+  hideRefusedArguments,
+  type MoveToolServerArgument,
+  secureReferenceNames,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import {
   applyIntegrationTrustOverlay,
   deleteIntegrationTrustOverlay,
@@ -217,25 +224,41 @@ function withStoredEnvironment(
   return { ...def, env };
 }
 
+type IntegrationSaveOptions = {
+  changedBy?: string;
+  personChange?: boolean;
+  explicitFields?: readonly (
+    | 'contentTrust'
+    | 'permissions'
+    | 'trustReadOnlyHints'
+  )[];
+  createOnly?: boolean;
+  expectedReview?: string;
+  externalDefaults?: boolean;
+  stationCuratedTrust?: 'trusted' | 'untrusted';
+  moveArguments?: readonly MoveToolServerArgument[];
+};
+
+export function saveIntegrationConfig(
+  projectHomeDir: string,
+  id: string,
+  def: ToolDef,
+  options: IntegrationSaveOptions & {
+    moveArguments: readonly MoveToolServerArgument[];
+  },
+): Promise<ToolDef>;
+export function saveIntegrationConfig(
+  projectHomeDir: string,
+  id: string,
+  def: ToolDef,
+  options?: IntegrationSaveOptions,
+): Promise<void>;
 export async function saveIntegrationConfig(
   projectHomeDir: string,
   id: string,
   def: ToolDef,
-  /** #3483: who an untrusted-content permission change is attributed to. */
-  options: {
-    changedBy?: string;
-    personChange?: boolean;
-    explicitFields?: readonly (
-      | 'contentTrust'
-      | 'permissions'
-      | 'trustReadOnlyHints'
-    )[];
-    createOnly?: boolean;
-    expectedReview?: string;
-    externalDefaults?: boolean;
-    stationCuratedTrust?: 'trusted' | 'untrusted';
-  } = {},
-): Promise<void> {
+  options: IntegrationSaveOptions = {},
+): Promise<ToolDef | void> {
   assertSafeIntegrationId(id);
   await mkdir(join(projectHomeDir, 'integrations'), { recursive: true });
   const integrationPath = integrationConfigPath(projectHomeDir, id);
@@ -260,6 +283,17 @@ export async function saveIntegrationConfig(
       throw new Error(
         'The tool server changed. Review its saved settings again.',
       );
+    if (options.moveArguments) {
+      if (
+        !current ||
+        !options.expectedReview ||
+        !current.command ||
+        (current.transport && current.transport !== 'stdio') ||
+        Object.keys(current.secretEnvRefs ?? {}).length > 0
+      )
+        throw new Error('Review the saved local tool server again.');
+      def = moveHiddenArguments(current, options.moveArguments);
+    }
     const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);
     const effectiveCurrent =
       current || overlay
@@ -280,10 +314,48 @@ export async function saveIntegrationConfig(
       options.changedBy,
       options.personChange,
       options.explicitFields,
+      options.createOnly === true &&
+        def.enabled === false &&
+        def.executionReviewRequired === true,
     );
+    if (options.moveArguments) {
+      const saved = JSON.parse(
+        readFileSync(integrationPath, 'utf8'),
+      ) as ToolDef;
+      return withStoredEnvironment(projectHomeDir, id, saved);
+    }
   } finally {
     await release();
   }
+}
+
+function moveHiddenArguments(
+  current: ToolDef,
+  moves: readonly MoveToolServerArgument[],
+): ToolDef {
+  const secure = toolServerSecureEnvironmentNames(current);
+  const names = new Set(secure);
+  for (const name of Object.keys(current.env ?? {})) names.add(name);
+  for (const name of secureReferenceNames(current.args ?? [])) names.add(name);
+  const args = [...(current.args ?? [])];
+  const hidden = new Set(hideRefusedArguments(args, secure).hiddenIndexes);
+  const secrets: Record<string, string> = Object.create(null);
+  for (const { index, name } of moves) {
+    if (!hidden.delete(index) || names.has(name))
+      throw new Error('Choose a new secure field for each hidden argument.');
+    names.add(name);
+    secrets[name] = args[index];
+    args[index] = '${' + name + '}';
+  }
+  if (hidden.size > 0) throw new Error('Select every hidden argument.');
+  return {
+    ...current,
+    args,
+    enabled: false,
+    probe: undefined,
+    executionReviewRequired: true,
+    secretEnv: secrets,
+  };
 }
 
 /**
@@ -705,19 +777,25 @@ async function writeIntegrationConfigLocked(
     | 'permissions'
     | 'trustReadOnlyHints'
   )[],
+  declareArgumentSecrets = false,
 ): Promise<ToolDef> {
   rejectRetiredIntegrationCredentialFormat(current, id);
+  if (incoming.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)))
+    throw new Error('Replace or move the hidden tool server arguments.');
   if (
     (current?.command !== incoming.command ||
       JSON.stringify(current?.args) !== JSON.stringify(incoming.args)) &&
     toolServerConfigIssue({
       command: incoming.command,
       args: incoming.args,
-      secureEnvNames: toolServerSecureEnvironmentNames({
-        ...incoming,
-        storedEnvNames: current?.storedEnvNames,
-        secretEnvRefs: current?.secretEnvRefs,
-      }),
+      secureEnvNames: [
+        ...toolServerSecureEnvironmentNames({
+          ...incoming,
+          storedEnvNames: current?.storedEnvNames,
+          secretEnvRefs: current?.secretEnvRefs,
+        }),
+        ...(declareArgumentSecrets ? (incoming.requiredEnvNames ?? []) : []),
+      ],
     }) === 'arguments'
   )
     throw new Error('Enter a valid credential-free tool server configuration.');
@@ -794,6 +872,13 @@ async function writeIntegrationConfigLocked(
     persisted.env = { ...persisted.env };
     for (const name of Object.keys(inboundSecrets)) delete persisted.env[name];
     if (Object.keys(persisted.env).length === 0) delete persisted.env;
+  }
+  if (persisted.requiredEnvNames?.length) {
+    const supplied = new Set(toolServerSecureEnvironmentNames(persisted));
+    persisted.requiredEnvNames = persisted.requiredEnvNames.filter(
+      (name) => !supplied.has(name),
+    );
+    if (!persisted.requiredEnvNames.length) delete persisted.requiredEnvNames;
   }
   const synthesized = (
     def as ToolDef & { [integrationEnabledSynthesized]?: boolean }
@@ -1116,6 +1201,7 @@ export async function listIntegrationMetadata(
           : {}),
         transport: def.transport,
         source: integrationLaunchLabel(def),
+        ...toolServerLaunchReadFields(def),
         ...(def.executionReviewRequired
           ? {
               executionReview: toolServerExecutionReview(
@@ -1151,6 +1237,7 @@ export async function listIntegrationMetadata(
             description: raw.description,
             transport: raw.transport,
             source: integrationLaunchLabel(raw),
+            ...toolServerLaunchReadFields(raw),
             enabled: false,
             trustReview: { fields: error.fields },
           });

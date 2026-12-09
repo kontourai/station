@@ -9,6 +9,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import {
+  acceptedArguments,
+  argumentRuleRepresentatives,
+} from '../../../packages/contracts/src/__tests__/tool-server-arguments.fixture';
 import curation from '../../../packages/shared/src/curated/station-mcp-subregistry.json';
 import type { RegistryItem } from '../components/registry/registryCatalogModel';
 import { NavigationProvider } from '../contexts/NavigationContext';
@@ -205,31 +209,16 @@ test('refuses a credential-bearing environment assignment in launch arguments', 
       },
     }),
   );
-  expect(
-    screen.getByText(/secret in arguments|has a secret in its arguments/),
-  ).toBeTruthy();
+  expect(screen.getByText(/Argument 2 looks like a credential/)).toBeTruthy();
   expect(
     screen.getByRole<HTMLInputElement>('textbox', { name: 'Config' }).value,
   ).toBe('');
   expect(calls).toEqual([]);
 });
 
-test.each(
-  [
-    ['--header', 'Authorization: Bearer fixture-opaque-value'],
-    ['--header=Authorization: Bearer fixture-opaque-value'],
-    ['-H', 'X-API-Key: fixture-opaque-value'],
-    ['--headers', 'Cookie: fixture-opaque-value'],
-    ['--oauth2Bearer', 'opaque-fixture-value'],
-    ['--oauth2Bearer=opaque-fixture-value'],
-    ['--auth=Bearer opaque-fixture-value'],
-    ['--auth-token', 'opaque-fixture-value'],
-    ['--github-token=opaque-fixture-value'],
-    ['--config', '{"headers":{"Authorization":"Bearer opaque-fixture-value"}}'],
-  ].map((args) => ({ args })),
-)(
-  'refuses pasted credential arguments inline and keeps them out of requests $args',
-  ({ args }) => {
+test.each(argumentRuleRepresentatives)(
+  '$rule refuses a pasted credential inline with its argument number',
+  ({ args, sentinel }) => {
     const { calls } = mount();
     pasteConfig(JSON.stringify({ command: 'fixture-bridge', args }));
     const config = screen.getByRole<HTMLTextAreaElement>('textbox', {
@@ -237,19 +226,45 @@ test.each(
     });
     expect(config.value).toBe('');
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      'Station can’t keep a secret in arguments.',
-    );
+    expect(alert.textContent).toMatch(/Argument [12] looks like a credential/);
+    expect(alert.textContent).not.toContain(sentinel);
     expect(config.getAttribute('aria-describedby')).toBe(alert.id);
     expect(screen.queryByLabelText('Local program caution')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add and check' })).toBeTruthy();
     expect(calls).toEqual([]);
+  },
+);
+
+test.each(acceptedArguments)(
+  'Add saves accepted pasted arguments verbatim $args',
+  async ({ args, secureEnvNames }) => {
+    const { calls } = mount();
+    pasteConfig(
+      JSON.stringify({
+        mcpServers: {
+          reports: {
+            command: 'fixture-bridge',
+            args,
+            env: Object.fromEntries(
+              (secureEnvNames ?? []).map((name) => [name, accountSentinel]),
+            ),
+          },
+        },
+      }),
+    );
+    const add = screen.getByRole('button', { name: 'Add and run a check' });
+    expect((add as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(add);
+    await waitFor(() =>
+      expect(calls.some(({ path }) => path.endsWith('/reconnect'))).toBe(true),
+    );
+    expect(calls[0].body).toMatchObject({ args });
+    expect(JSON.stringify(calls[0])).not.toContain(accountSentinel);
   },
 );
 
 test('saves a header placeholder with its secure field before checking the local program', async () => {
   const { calls } = mount();
-  const args = ['--header', 'Authorization: ${REPORT_TOKEN}'];
+  const args = ['--header', 'Authorization: Bearer ${REPORT_TOKEN}'];
   pasteConfig(
     JSON.stringify({
       mcpServers: {
@@ -272,13 +287,63 @@ test('saves a header placeholder with its secure field before checking the local
       '/integrations/reports/reconnect',
     ]),
   );
-  expect(calls[0].body).not.toHaveProperty('args');
+  expect(calls[0].body).toMatchObject({
+    args,
+    secureArgumentNames: ['REPORT_TOKEN'],
+  });
   expect(calls[1].body).toMatchObject({
     executionReview: server.executionReview,
-    launch: { command: 'fixture-bridge', args },
     values: { REPORT_TOKEN: accountSentinel },
   });
   expect(JSON.stringify([calls[0], calls[2]])).not.toContain(accountSentinel);
+});
+
+test('an advisory argument can be kept or moved before the requests', async () => {
+  const { calls } = mount();
+  const opaque = 'aF12345678ABCDEFGHIJKLMNOPQRSTUVWXYZxy';
+  pasteConfig(
+    JSON.stringify({
+      mcpServers: {
+        reports: { command: 'fixture-bridge', args: ['--message', opaque] },
+      },
+    }),
+  );
+  expect(
+    screen.getByText('This might be a secret. Move it to a secure field?'),
+  ).toBeTruthy();
+  expect(
+    (
+      screen.getByRole('button', {
+        name: 'Add and run a check',
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(false);
+  expect(screen.getByRole('button', { name: 'Keep as setting' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Move$/ }));
+  const rewritten = ['--message', '${ARG_2}'];
+  expect(
+    screen.getByLabelText<HTMLTextAreaElement>('Config').value,
+  ).not.toContain(opaque);
+  expect(calls).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Add and run a check' }));
+  await waitFor(() =>
+    expect(calls.some(({ path }) => path.endsWith('/reconnect'))).toBe(true),
+  );
+  expect(calls[0].body).toMatchObject({
+    args: rewritten,
+    secureArgumentNames: ['ARG_2'],
+  });
+  expect(calls[1].body).toMatchObject({ values: { ARG_2: opaque } });
+  expect(JSON.stringify([calls[0], calls[2]])).not.toContain(opaque);
+  expect(
+    JSON.stringify(
+      clients
+        .at(-1)
+        ?.getMutationCache()
+        .getAll()
+        .map((item) => item.state.variables),
+    ),
+  ).not.toContain(opaque);
 });
 
 test('preserves the local form and clears only secret values when creation fails', async () => {

@@ -4,13 +4,13 @@
 
 import { principalIdMatchesKind } from '@kontourai/station-contracts/principal';
 import {
-  isSafeToolServerCredentialKey,
-  isSafeToolServerId,
   type ToolDef,
   type ToolServerEventStreamFrame,
   toolServerConfigIssue,
+  toolServerLaunchReadFields,
   toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool';
+import { secureReferenceNames } from '@kontourai/station-contracts/tool-server-arguments';
 import { LegacyTrustReviewRequiredError } from '@kontourai/station-shared/integration-trust-overlay';
 import {
   canonicalDisabledMcpTools,
@@ -77,38 +77,11 @@ import {
   submitsAnyEntry,
 } from '../working-directory-authority.js';
 
-const reviewKey = z.string().regex(/^[0-9a-f]{64}$/);
-const reviewedDefinition = z
-  .object({
-    id: z.string().max(128).refine(isSafeToolServerId),
-    displayName: z.string().trim().min(1).max(120),
-    transport: z.enum(['stdio', 'sse', 'streamable-http']),
-    command: z.string().max(1024).optional(),
-    args: z.array(z.string().max(2048)).max(128).optional(),
-    endpoint: z.string().max(2048).optional(),
-    enabled: z.boolean().optional(),
-  })
-  .strict();
-const reviewedEnvironment = z
-  .object({
-    executionReview: reviewKey,
-    launch: z
-      .object({
-        command: reviewedDefinition.shape.command.unwrap(),
-        args: reviewedDefinition.shape.args.unwrap(),
-      })
-      .strict()
-      .optional(),
-    values: z.record(
-      z.string().regex(/^[a-z_][a-z0-9_]{0,127}$/i),
-      z.string().min(1).max(16384),
-    ),
-    removeKeys: z
-      .array(z.string().refine(isSafeToolServerCredentialKey))
-      .max(128)
-      .optional(),
-  })
-  .strict();
+import {
+  reviewedDefinition,
+  reviewedEnvironment,
+  reviewKey,
+} from '../schemas/tool-server-intake.js';
 
 async function readIntakeJson(c: Context): Promise<unknown> {
   const body = await readBoundedRequestBody(c.req.raw, 64 * 1024);
@@ -219,8 +192,8 @@ function integrationReadProjection(
     secretEnvRefs,
     headers: _headers,
     executionReviewRequired: _executionReviewRequired,
-    command,
-    args,
+    command: _command,
+    args: _args,
     endpoint,
     oauthClient,
     ...safe
@@ -247,18 +220,11 @@ function integrationReadProjection(
           : {}),
       }
     : undefined;
-  const commandSafe =
-    toolServerConfigIssue({
-      transport: 'stdio',
-      command,
-      args,
-      secureEnvNames: toolServerSecureEnvironmentNames(def),
-    }) === undefined;
   const endpointSafe =
     endpoint && toolServerConfigIssue({ endpoint }) === undefined;
   return {
     ...safe,
-    ...(commandSafe ? { command, args } : {}),
+    ...toolServerLaunchReadFields(def),
     ...(endpointSafe ? { endpoint } : {}),
     ...(Object.keys(publicOAuthClient).length > 0
       ? { oauthClient: publicOAuthClient }
@@ -283,6 +249,7 @@ function integrationReadProjection(
     // `'mcp'` for both built-ins). A client uses it to stop offering a delete
     // the runtime undoes on its next start.
     builtin: isRuntimeManagedIntegrationId(safe.id),
+    secureArgumentNames: toolServerSecureEnvironmentNames(def),
     secretEnvKeys: [
       ...new Set([
         ...(storedEnvNames ?? Object.keys(env ?? {})),
@@ -554,17 +521,33 @@ export function createToolRoutes(
   app.post('/reviewed', async (c) => {
     try {
       const parsed = reviewedDefinition.safeParse(await readIntakeJson(c));
-      if (!parsed.success || toolServerConfigIssue(parsed.data))
+      if (!parsed.success)
         return c.json(
           { success: false, error: 'Enter a valid tool server configuration.' },
           400,
         );
-      if (launchesCommand(parsed.data)) {
+      const { secureArgumentNames, ...definition } = parsed.data;
+      const references = secureReferenceNames(definition.args ?? []);
+      if (
+        secureArgumentNames?.some((name) => !references.includes(name)) ||
+        toolServerConfigIssue({
+          ...definition,
+          secureEnvNames: secureArgumentNames,
+        })
+      )
+        return c.json(
+          { success: false, error: 'Enter a valid tool server configuration.' },
+          400,
+        );
+      if (launchesCommand(definition)) {
         const refused = refuseUngrantedCommandChoice(c);
         if (refused) return refused;
       }
       const def: ToolDef = {
-        ...parsed.data,
+        ...definition,
+        ...(secureArgumentNames?.length
+          ? { requiredEnvNames: [...new Set(secureArgumentNames)] }
+          : {}),
         kind: 'mcp',
         enabled: false,
         executionReviewRequired: true,
@@ -604,9 +587,30 @@ export function createToolRoutes(
       const cmdRefused = refuseUngrantedCommandChoice(c);
       if (cmdRefused) return cmdRefused;
       const id = param(c, 'id');
-      const { executionReview, launch, values, removeKeys } = parsed.data;
+      const { executionReview, launch, values, removeKeys, moveArguments } =
+        parsed.data;
       const instanceId = mcpService.installedInstanceId(id);
       const current = await mcpService.getIntegration(id);
+      if (moveArguments) {
+        if (!instanceId || !launchesCommand(current))
+          return c.json(
+            { success: false, error: 'Select a saved local tool server.' },
+            400,
+          );
+        const moved = await mcpService.moveIntegrationArguments(
+          current,
+          executionReview,
+          moveArguments,
+        );
+        return c.json({
+          success: true,
+          data: {
+            ...integrationReadProjection(moved.def),
+            instanceId,
+            executionReview: moved.executionReview,
+          },
+        });
+      }
       const reviewedLaunch = { ...current, ...launch };
       if (
         !instanceId ||

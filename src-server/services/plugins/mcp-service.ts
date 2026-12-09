@@ -22,6 +22,7 @@ import type {
   ToolServerEventStreamFrame,
   ToolServerEventStreamInput,
 } from '@kontourai/station-contracts/tool';
+import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   buildEventArgumentHeaders,
   describeEventArgumentHeaders,
@@ -30,6 +31,7 @@ import {
   type MCPLocalCleanup,
   MCPLocalConnectionCustody,
   MCPLocalCustodyError,
+  withMCPChildEnvironment,
 } from '@kontourai/station-shared/mcp';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
 import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
@@ -45,6 +47,7 @@ import type { ConfigLoader } from '../../domain/config-loader.js';
 import {
   markIntegrationEnabledExplicit,
   readIntegrationInstanceId,
+  saveIntegrationConfig,
 } from '../../domain/config-loader-storage.js';
 import {
   isBuiltinStationControl,
@@ -307,15 +310,8 @@ export class MCPService {
         resolver: this.integrationSecretResolver,
         isBuiltinStationControl: isBuiltinStationControl(def.id, def),
       },
-      async (secrets) => {
-        // The shared transport normalizer is also the portability projector
-        // and deliberately strips binding-backed env. This short-lived child
-        // definition never escapes the establishment callback.
-        if (!secrets) return establish(def);
-        const child = { ...def, env: { ...def.env, ...secrets } };
-        delete child.secretEnvRefs;
-        return establish(child);
-      },
+      (secrets) =>
+        establish(withMCPChildEnvironment(def, { ...def.env, ...secrets })),
     );
   }
 
@@ -609,6 +605,30 @@ export class MCPService {
         'Package-supplied integration definitions are read-only; uninstall or update the owning package instead',
       );
     }
+  }
+
+  async moveIntegrationArguments(
+    def: ToolDef,
+    executionReview: string,
+    moveArguments: readonly MoveToolServerArgument[],
+  ): Promise<{ def: ToolDef; executionReview: string }> {
+    this.assertMutableIntegration(def.id);
+    const instanceId = this.installedInstanceId(def.id);
+    const saved = await this.mcpCustody.mutate(def.id, () =>
+      saveIntegrationConfig(
+        this.configLoader.getProjectHomeDir(),
+        def.id,
+        def,
+        {
+          expectedReview: executionReview,
+          moveArguments,
+        },
+      ),
+    );
+    return {
+      def: saved,
+      executionReview: toolServerExecutionReview(saved, instanceId),
+    };
   }
 
   async saveIntegration(

@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
 import { _setApiBase, type IntegrationViewModel } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -329,15 +330,126 @@ test('Advanced Save switches an existing local command to an HTTP address', asyn
   ]);
 });
 
-test('Advanced Form and Raw JSON omit literal header values from an older Station read', async () => {
+test('Advanced locks the hidden argument and sends Move by index without its value', async () => {
   const sentinel = 'old-station-header-fixture-value';
+  const saved: IntegrationViewModel = {
+    ...fixture[0],
+    transport: 'stdio',
+    command: 'fixture-bridge',
+    args: ['before', 'Authorization: Bearer ' + sentinel, 'after'],
+    executionReview: 'e'.repeat(64),
+  };
+  const servers = [saved];
+  const write = vi.fn(() => {
+    servers[0] = {
+      ...saved,
+      args: ['before', '${ARG_2}', 'after'],
+      enabled: false,
+      secretEnvKeys: ['ARG_2'],
+    };
+    return Response.json({ success: true, data: servers[0] });
+  });
+  mount(servers, undefined, saved.id, write);
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  const args = screen.getByLabelText<HTMLTextAreaElement>('Arguments');
+  expect(args.readOnly).toBe(true);
+  expect(args.value.split('\n')).toEqual(['before', HIDDEN_ARGUMENT, 'after']);
+  expect(screen.getByLabelText<HTMLInputElement>('Command').value).toBe(
+    'fixture-bridge',
+  );
+  expect(
+    screen.getByText('Hidden: this argument holds a credential.'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Raw JSON' }));
+  const raw = screen.getByLabelText<HTMLTextAreaElement>(
+    'Raw MCP configuration',
+  );
+  expect(raw.value).not.toContain(sentinel);
+  expect(
+    screen.getByText('Hidden: this argument holds a credential.'),
+  ).toBeTruthy();
+  fireEvent.change(raw, { target: { value: raw.value + '\n' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Move to secure fields' }),
+  );
+  await waitFor(() =>
+    expect(write).toHaveBeenCalledWith('/integrations/reports/environment', {
+      executionReview: saved.executionReview,
+      moveArguments: [{ index: 1, name: 'ARG_2' }],
+    }),
+  );
+  expect(JSON.stringify(write.mock.calls)).not.toContain(sentinel);
+});
+
+test('Advanced keeps a credential JSON line intact and refuses by its line number', async () => {
+  const write = vi.fn();
   mount(
     [
       {
         ...fixture[0],
         transport: 'stdio',
         command: 'fixture-bridge',
-        args: ['--header', 'Authorization: Bearer ' + sentinel],
+        args: ['before'],
+      },
+    ],
+    undefined,
+    'reports',
+    write,
+  );
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  const args = screen.getByLabelText<HTMLTextAreaElement>('Arguments');
+  expect(args.placeholder).toBe('One argument per line.');
+  fireEvent.change(args, {
+    target: {
+      value:
+        'before\n--config {"headers":{"Authorization":"Bearer fx-0paque-Value-123"}}',
+    },
+  });
+  expect(screen.getByText(/Argument 2 looks like a credential/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(write).not.toHaveBeenCalled();
+});
+
+test('Advanced preserves a spaced header reference and spaced JSON after a save', async () => {
+  const saved: IntegrationViewModel = {
+    ...fixture[0],
+    transport: 'stdio',
+    command: 'fixture-bridge',
+    args: ['Authorization: Bearer ${T}'],
+    secretEnvKeys: ['T'],
+  };
+  const write = vi.fn(() => Response.json({ success: true }));
+  mount([saved], undefined, saved.id, write);
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  const args = screen.getByLabelText<HTMLTextAreaElement>('Arguments');
+  const config = '{"headers": {"Accept": "application/json"}}';
+  fireEvent.change(args, {
+    target: { value: saved.args?.join('\n') + '\n--config\n' + config + '\n' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(write).toHaveBeenCalledWith(
+      '/integrations/reports',
+      expect.objectContaining({
+        args: [...saved.args!, '--config', config],
+      }),
+    ),
+  );
+});
+
+test('Advanced directs multiline arguments to Raw JSON', async () => {
+  mount(
+    [
+      {
+        ...fixture[0],
+        transport: 'stdio',
+        command: 'fixture-bridge',
+        args: ['line one\nline two'],
       },
     ],
     undefined,
@@ -345,15 +457,10 @@ test('Advanced Form and Raw JSON omit literal header values from an older Statio
   );
   await screen.findByRole('region', { name: 'Details' });
   fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-  expect(
-    screen.getByLabelText<HTMLTextAreaElement>('Arguments').value,
-  ).not.toContain(sentinel);
-  fireEvent.click(screen.getByRole('button', { name: 'Raw JSON' }));
-  expect(
-    screen.getByRole<HTMLTextAreaElement>('textbox', {
-      name: 'Raw MCP configuration',
-    }).value,
-  ).not.toContain(sentinel);
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Arguments').readOnly).toBe(
+    true,
+  );
+  expect(screen.getByText(/Use Raw JSON to edit an argument/)).toBeTruthy();
 });
 
 test('Advanced Save confirms when a stored variable removal turns the server off', async () => {

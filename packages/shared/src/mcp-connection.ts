@@ -6,10 +6,15 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type {
-  ToolServerEventStreamFrame,
-  ToolServerEventStreamInput,
+import {
+  type ToolServerEventStreamFrame,
+  type ToolServerEventStreamInput,
+  toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool';
+import {
+  expandSecureArgumentReferences,
+  secureReferenceNames,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type AuthProvider,
   Client,
@@ -785,17 +790,64 @@ function originBoundLiteralHeaderFetch(
   };
 }
 
+const CHILD_SECURE_NAMES = Symbol('child secure environment names');
+type MCPChildDefinition = ToolDef & { [CHILD_SECURE_NAMES]?: string[] };
+
+export function withMCPChildEnvironment(
+  definition: ToolDef,
+  env: ToolDef['env'],
+): ToolDef {
+  const child: MCPChildDefinition = {
+    ...definition,
+    env,
+    [CHILD_SECURE_NAMES]: toolServerSecureEnvironmentNames(definition),
+  };
+  delete child.secretEnvRefs;
+  return child;
+}
+
+function suppressSpawnDetails(error: Error): void {
+  error.message = 'Could not start the tool server program.';
+  error.stack = undefined;
+  delete (error as Error & { spawnargs?: string[] }).spawnargs;
+}
+
 // The pinned SDK negotiates in place for custom stdio transports.
 class SingleProcessStdioTransport extends StdioClientTransport {}
 
 function createStdioTransport(
   parameters: ConstructorParameters<typeof StdioClientTransport>[0],
   singleProcess: boolean,
+  secureNames: readonly string[] = [],
 ): StdioClientTransport {
-  // The pinned SDK patch retains this spawn boundary on negotiation siblings.
+  const expands = secureReferenceNames(parameters.args ?? []).some((name) =>
+    secureNames.includes(name),
+  );
+  // The pinned SDK retains the callback for negotiation siblings.
+  const spawnProcess: NonNullable<typeof parameters.spawnProcess> = (
+    command,
+    args,
+    options,
+    defaultSpawn,
+  ) => {
+    try {
+      const child = spawnChildWorkload(
+        command,
+        expandSecureArgumentReferences(args, parameters.env, secureNames) ?? [],
+        options,
+        defaultSpawn,
+      );
+      if (expands) child.prependListener('error', suppressSpawnDetails);
+      return child;
+    } catch (error) {
+      if (expands) throw new Error('Could not start the tool server program.');
+      throw error;
+    }
+  };
   const ownedParameters = {
     ...parameters,
-    spawnProcess: spawnChildWorkload,
+    spawnProcess,
+    ...(expands && { stderr: 'ignore' as const }),
   };
   return singleProcess
     ? new SingleProcessStdioTransport({ ...ownedParameters, stderr: 'ignore' })
@@ -930,7 +982,7 @@ function withEventsTransport(
 }
 
 export function createMCPTransport(
-  def: ToolDef,
+  def: MCPChildDefinition,
   authProvider?: OAuthClientProvider | AuthProvider,
   authorizationFetch?: (fetch: FetchLike) => FetchLike,
   getEventStreamScope?: () => EventStreamScope | undefined,
@@ -960,6 +1012,17 @@ export function createMCPTransport(
     case 'stdio':
       if (!def.command)
         throw new Error(`Tool '${def.id}': stdio transport requires 'command'`);
+      if (
+        secureReferenceNames(def.args ?? []).some(
+          (name) =>
+            def.requiredEnvNames?.includes(name) &&
+            (!def[CHILD_SECURE_NAMES]?.includes(name) ||
+              !Object.hasOwn(def.env ?? {}, name)),
+        )
+      )
+        throw new Error(
+          'Save the secure environment fields before checking the tool server.',
+        );
       return createStdioTransport(
         {
           command: def.command,
@@ -968,6 +1031,7 @@ export function createMCPTransport(
           cwd: def.cwd,
         },
         singleStdioProcess,
+        def[CHILD_SECURE_NAMES],
       );
 
     case 'sse':
@@ -1003,27 +1067,13 @@ export function createMCPTransport(
     }
 
     default:
-      if (def.command) {
-        return createStdioTransport(
-          {
-            command: def.command,
-            args: def.args,
-            env: { ...process.env, ...(def.env || {}) } as Record<
-              string,
-              string
-            >,
-            cwd: def.cwd,
-          },
-          singleStdioProcess,
-        );
-      }
       throw new Error(
         `Tool '${def.id}': cannot determine transport (set 'transport' or 'command')`,
       );
   }
 }
 
-function normalizeTransportConfig(def: ToolDef): ToolDef {
+function normalizeTransportConfig(def: MCPChildDefinition): MCPChildDefinition {
   const result = normalizeMcpToolDef(def);
   if (!result.normalized) {
     throw new Error(
@@ -1042,6 +1092,8 @@ function normalizeTransportConfig(def: ToolDef): ToolDef {
     command: normalized.command,
     args: normalized.args,
     cwd: def.cwd,
+    requiredEnvNames: def.requiredEnvNames,
+    [CHILD_SECURE_NAMES]: def[CHILD_SECURE_NAMES],
     endpoint: normalized.endpoint,
     headers: def.headers,
     env: normalized.env as ClaudeDesktopConfig['mcpServers'][string]['env'],

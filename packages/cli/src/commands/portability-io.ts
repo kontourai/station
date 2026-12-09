@@ -17,10 +17,15 @@ import {
   isSafeToolServerCredentialKey,
   isSafeToolServerId,
   type ToolDef,
+  toolServerSecureEnvironmentNames,
   withoutToolBindingReferences,
   withStationIntegrationTrustDefaults,
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
+import {
+  classifyToolServerLaunch,
+  hideRefusedArguments,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import {
   applyIntegrationTrustOverlay,
   migrateIntegrationTrustOverlay,
@@ -147,6 +152,22 @@ export function listIntegrations(
       // Directory identity is authoritative. A manifest field cannot select
       // another server's credential namespace during export.
       def.id = entry.name;
+      if (!includeSecrets) {
+        const { hiddenIndexes } = hideRefusedArguments(def.args ?? [], [
+          ...toolServerSecureEnvironmentNames(def),
+          ...(def.requiredEnvNames ?? []),
+        ]);
+        if (hiddenIndexes.length > 0) {
+          delete def.args;
+          console.error(
+            `Withheld tool-server arguments for ${entry.name}: ${hiddenIndexes.map((index) => `argument ${index + 1}`).join(', ')}`,
+          );
+        }
+        if (classifyToolServerLaunch({ command: def.command }).refusal) {
+          delete def.command;
+          console.error(`Withheld tool-server command for ${entry.name}`);
+        }
+      }
       const storedEnvNames = def.storedEnvNames ?? [];
       const bindingNames = new Set(Object.keys(def.secretEnvRefs ?? {}));
       const legacyNames = new Set([

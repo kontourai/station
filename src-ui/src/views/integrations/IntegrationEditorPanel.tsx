@@ -1,8 +1,13 @@
+import {
+  classifyToolServerLaunch,
+  type MoveToolServerArgument,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { ArgumentsField, HiddenArgumentRows } from './ArgumentsField';
 import { IntegrationAccountSection } from './IntegrationAccountSection';
 import { IntegrationEnvironment } from './IntegrationEnvironment';
 import { IntegrationEventsSection } from './IntegrationEventsSection';
@@ -63,6 +68,9 @@ export function IntegrationEditorPanel({
   onRawJsonChange,
   onRawPaste,
   onUpdate,
+  argumentSecureNames = [],
+  onMoveHidden,
+  onReplaceArguments,
   onUnlock,
   trustControlsEnabled = false,
 }: {
@@ -99,6 +107,9 @@ export function IntegrationEditorPanel({
   onUpdate: (
     updater: (form: IntegrationViewModel) => IntegrationViewModel,
   ) => void;
+  argumentSecureNames?: string[];
+  onMoveHidden?: (moves: MoveToolServerArgument[]) => void;
+  onReplaceArguments?: () => void;
   onUnlock: () => void;
   trustControlsEnabled?: boolean;
 }) {
@@ -187,6 +198,13 @@ export function IntegrationEditorPanel({
               }
               spellCheck={false}
               disabled={locked}
+            />
+            <HiddenArgumentRows
+              indexes={editForm.hiddenArgumentIndexes ?? []}
+              secureNames={argumentSecureNames}
+              disabled={locked || savePending}
+              onMove={onMoveHidden}
+              onReplace={onReplaceArguments}
             />
             {rawError && (
               <div className="integration__raw-error">{rawError}</div>
@@ -383,24 +401,30 @@ export function IntegrationEditorPanel({
                       disabled={locked}
                     />
                   </div>
-                  <div className="editor-field">
-                    <label className="editor-label" htmlFor="int-args">
-                      Arguments
-                    </label>
-                    <input
-                      id="int-args"
-                      className="editor-input"
-                      value={(editForm.args || []).join(' ')}
-                      onChange={(event) =>
-                        onUpdate((form) => ({
-                          ...form,
-                          args: event.target.value.split(/\s+/).filter(Boolean),
-                        }))
-                      }
-                      placeholder="Space-separated arguments"
-                      disabled={locked}
-                    />
-                  </div>
+                  <ArgumentsField
+                    args={editForm.args}
+                    secureNames={argumentSecureNames}
+                    hiddenIndexes={editForm.hiddenArgumentIndexes}
+                    refusal={
+                      editForm.hiddenArgumentIndexes?.length
+                        ? undefined
+                        : classifyToolServerLaunch({
+                            args: editForm.args,
+                            secureEnvNames: argumentSecureNames,
+                          }).refusal
+                    }
+                    disabled={locked || savePending}
+                    onChange={(args) => onUpdate((form) => ({ ...form, args }))}
+                    onMove={(args, name, value) =>
+                      onUpdate((form) => ({
+                        ...form,
+                        args,
+                        secretEnv: { ...form.secretEnv, [name]: value },
+                      }))
+                    }
+                    onMoveHidden={onMoveHidden}
+                    onReplace={onReplaceArguments}
+                  />
                 </>
               )}
 

@@ -711,7 +711,7 @@ test.each([1440, 390])(
                 command: 'fixture-report-reader',
                 args: ['-e', 'API_KEY=fixture-value'],
               },
-              /secret in arguments/,
+              /looks like a credential/,
             ],
             [
               'add-refused-url',
@@ -744,9 +744,7 @@ test.each([1440, 390])(
             .getByLabel('Command', { exact: true })
             .fill('fixture-report-reader');
           await addDialog
-            .getByText(
-              'Arguments are saved with the tool server’s settings. Keep secrets in Environment.',
-            )
+            .getByText(/Arguments are saved as settings/)
             .waitFor();
           await capture('add-form-local');
           await button('Add and run a check').click();

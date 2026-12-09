@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { argumentRuleRepresentatives } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -127,7 +130,7 @@ describe('Registry routes over the curated MCP subregistry', () => {
 });
 
 test('reviewed catalogue Add refuses a changed or blocked source and publishes once, turned off', async () => {
-  const { app, configLoader } = setup();
+  const { app, configLoader, home } = setup();
   const id = 'fixture-catalogue-tool';
   const source = 'fixture-marketplace';
   const installer = vi.fn();
@@ -198,6 +201,15 @@ test('reviewed catalogue Add refuses a changed or blocked source and publishes o
       enabled: false,
       executionReviewRequired: true,
     });
+    const file = join(home, 'integrations', id, 'integration.json');
+    const original = await readFile(file);
+    for (const row of argumentRuleRepresentatives) {
+      args = row.args;
+      const response = await add(freshRevision);
+      expect(response.status, row.rule).toBe(400);
+      expect(await response.text()).not.toContain(row.sentinel);
+      expect(await readFile(file)).toEqual(original);
+    }
     expect(installer).not.toHaveBeenCalled();
   } finally {
     clearAll();

@@ -2409,17 +2409,25 @@ account**. The [curation design](../design/mcp-subregistry-curation.md) describe
 the original qualification evidence.
 
 For a server that runs on this computer, **Add and run a check** runs the
-program with Station's access to the computer. Enter local credentials in the
-secure environment fields. Station refuses credential assignments such as
-`API_KEY=…` in the command or arguments and literal credentials in flags,
-embedded Basic or Bearer values, and JSON header values. A credential flag or
-header value requires a whole `${NAME}` placeholder backed by a secure
-environment field and a program that supports it. The same rule applies to
-credential-labelled flags whose value is a file path. Keep the entire header
-value in Environment. Saving a changed
-local launch or adding, replacing, or removing a saved environment variable
-turns the tool server off.
-Review the saved settings and choose **Check now** before turning it on.
+program with Station's access. Enter one argument per line and put secrets in
+the secure Environment fields. Reference them as `${NAME}`, either on their
+own or inside an argument such as `Authorization: Bearer ${TOKEN}`. Station
+substitutes the stored value just before it starts the program. Saved settings,
+ordinary exports and the launch review show the reference. Other programs on
+this computer can see the command line while the server runs. Prefer supplying
+the secret through the environment when the program supports it.
+
+Station refuses known token prefixes and common credential syntax in headers,
+flags, environment assignments, JSON arguments and URLs. Ordinary flags,
+paths, headers and JSON stay visible. A **Move** suggestion lets you put a
+possible secret in a secure field or **Keep as setting**. If an older launch
+has a hidden argument, open **Advanced** and choose **Move to secure fields**
+or **Replace arguments**. Moving keeps the same argument for the next launch.
+Use **Raw JSON** to edit an argument with a line break.
+
+Changing a local launch or adding, replacing, or removing a saved environment
+variable turns the server off. Review the saved settings and choose **Check
+now** before turning it on.
 
 An operator can add one more subregistry with `STATION_MCP_SUBREGISTRY_URL`.
 Its entries are unqualified. When it cannot be reached, its last saved copy

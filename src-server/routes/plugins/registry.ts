@@ -867,9 +867,11 @@ export function createRegistryRoutes(
       id,
       registryId,
     );
+    if (!match) return null;
+    const configIssue = toolServerConfigIssue(match.definition);
+    if (configIssue === 'arguments') return { unsafeArguments: true } as const;
     if (
-      !match ||
-      toolServerConfigIssue(match.definition) ||
+      configIssue ||
       match.definition.env ||
       match.definition.secretEnv ||
       match.definition.secretEnvRefs ||
@@ -908,7 +910,7 @@ export function createRegistryRoutes(
           c.req.query('id') ?? '',
           c.req.query('source') ?? '',
         );
-        if (!review)
+        if (!review || 'unsafeArguments' in review)
           return c.json(
             { success: false, error: 'This tool server is unavailable.' },
             409,
@@ -947,6 +949,14 @@ export function createRegistryRoutes(
             400,
           );
         const review = await reviewedIntegration(body.id, body.source);
+        if (review && 'unsafeArguments' in review)
+          return c.json(
+            {
+              success: false,
+              error: 'Enter a valid tool server configuration.',
+            },
+            400,
+          );
         if (!review || review.revision !== body.revision)
           return c.json(
             {

@@ -6439,21 +6439,29 @@ program choice needs command authority. Literal headers, credential-like
 arguments, and credential-bearing addresses are refused. The response includes
 the local installation identity and an opaque execution receipt.
 
-`POST /api/integrations/:id/environment` accepts `executionReview` and
-`values` for a local server. When Advanced Save also changes the program,
-include `launch: {command, args}` in the same request. An optional
-`removeKeys` array names stored variables to remove in that write. The
-execution receipt must match the saved program before the definition and
-credentials change. Credential flags, header arguments, and credential
-headers in JSON arguments accept a whole-value `${NAME}` placeholder only
-when a secure environment field of that name is already stored or included
-in this write. Station rejects literal credential values and embedded Basic
-or Bearer credentials. It passes the placeholder unchanged and supplies the
-value through the child's environment. The server stays off and returns a
-receipt for the new execution settings. An ordinary `PUT` with
-`removeSecretEnvKeys` also turns
-the server off and requires another review before execution. A launch-changing
-`PUT` confirms the change with `data: {enabled: false}`.
+`POST /api/integrations/reviewed` may declare `secureArgumentNames` for
+references already in `args`. The server stays off. Send their values through
+`POST /api/integrations/:id/environment` before checking the saved launch.
+That route accepts `executionReview` and `values`. When Advanced Save also
+changes the program, include `launch: {command, args}` in the same request.
+An optional `removeKeys` array names stored variables to remove. The
+execution receipt must match the saved program before the change.
+
+Station expands secure `${NAME}` references once in the child's arguments at
+spawn. References can appear inside a value. Unbacked references pass through
+as typed where the argument contains no refused credential syntax. Stored
+arguments, receipts, reads and ordinary export hold the original reference.
+Expanded values appear on the program's command line while it runs.
+
+List and detail reads return `hiddenArgumentIndexes` for older literal
+credential arguments, each replaced by a fixed marker. The server can still
+run from its stored definition. With command-choice authorization, send
+`moveArguments: [{index, name}]` and the current receipt to the environment
+route. Indexes are zero-based. Each named secure field receives the original
+argument under the definition lock and the argument is replaced with its
+reference. The definition turns off and returns a new execution receipt.
+Ordinary `PUT` with `removeSecretEnvKeys` also turns the server off.
+A launch-changing `PUT` confirms the change with `data: {enabled: false}`.
 
 Use the current receipt for `POST /api/integrations/:id/reconnect` or an
 explicit enable request. The receipt identifies the exact execution settings

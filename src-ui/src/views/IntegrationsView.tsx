@@ -1,3 +1,8 @@
+import {
+  classifyToolServerLaunch,
+  hideRefusedArguments,
+  type MoveToolServerArgument,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
   type IntegrationLifecycleResult,
@@ -31,7 +36,7 @@ import { AddToolServerDialog } from './integrations/AddToolServerDialog';
 import { DeleteIntegrationModal } from './integrations/DeleteIntegrationModal';
 import { IntegrationEditorPanel } from './integrations/IntegrationEditorPanel';
 import {
-  CONFIG_MESSAGES,
+  configProblemMessage,
   extractPastedSecrets,
 } from './integrations/pastedSecrets';
 import { toolServerStatus } from './integrations/toolServerStatus';
@@ -43,7 +48,8 @@ import './editor-layout.css';
 
 function secureFieldNames(form: IntegrationViewModel | undefined): string[] {
   return [
-    ...(form?.secretEnvKeys ?? []),
+    ...(form?.secureArgumentNames ?? form?.secretEnvKeys ?? []),
+    ...(form?.requiredEnvNames ?? []),
     ...Object.entries(form?.secretEnv ?? {})
       .filter(([, value]) => value !== '')
       .map(([name]) => name),
@@ -295,15 +301,21 @@ function ToolServerEditor({
     text: string;
   } | null>(null);
   const saved = detail.data;
-  const savedLaunch =
-    saved &&
-    toolServerConfigIssue({
-      command: saved.command,
-      args: saved.args,
-      secureEnvNames: saved.secretEnvKeys,
-    }) === 'arguments'
-      ? { ...saved, command: undefined, args: undefined }
-      : saved;
+  const legacy =
+    saved?.args && !saved.hiddenArgumentIndexes
+      ? hideRefusedArguments(saved.args, secureFieldNames(saved))
+      : undefined;
+  const savedLaunch = saved && {
+    ...saved,
+    env: undefined,
+    secretEnv: undefined,
+    ...(classifyToolServerLaunch({ command: saved.command }).refusal
+      ? { command: undefined }
+      : {}),
+    ...(legacy?.hiddenIndexes.length
+      ? { args: legacy.args, hiddenArgumentIndexes: legacy.hiddenIndexes }
+      : {}),
+  };
   const form = draft ?? savedLaunch;
   const server = {
     ...(form ?? { kind: 'mcp' as const, id }),
@@ -387,7 +399,13 @@ function ToolServerEditor({
         secureEnvNames: secureFieldNames(next),
       });
     if (problem) {
-      setMessage({ type: 'error', text: CONFIG_MESSAGES[problem] });
+      setMessage({
+        type: 'error',
+        text: configProblemMessage(problem, {
+          ...next,
+          secureEnvNames: secureFieldNames(next),
+        }),
+      });
       return;
     }
     setMessage(null);
@@ -448,6 +466,34 @@ function ToolServerEditor({
     }
   }
 
+  async function moveHiddenArguments(moveArguments: MoveToolServerArgument[]) {
+    if (!form?.executionReview || saving || dirty) return;
+    try {
+      const result = await secure.mutateAsync({
+        id,
+        executionReview: form.executionReview,
+        moveArguments,
+      });
+      setDraft(undefined);
+      setRawJson(undefined);
+      setRawError(null);
+      setMessage({
+        type: 'success',
+        text:
+          result.enabled === false
+            ? 'Saved. It’s off until you turn it on again.'
+            : 'Saved',
+      });
+    } catch {
+      setMessage({
+        type: 'error',
+        text: 'Could not move the hidden arguments. Review the saved settings and try again.',
+      });
+    } finally {
+      secure.reset();
+    }
+  }
+
   if (!form) {
     return detail.error ? (
       <ErrorState
@@ -494,6 +540,17 @@ function ToolServerEditor({
         onReconnect={actions.check}
         actionOutcome={actions.outcome}
         onDelete={() => setRemoveOpen(true)}
+        argumentSecureNames={secureFieldNames(form)}
+        onMoveHidden={
+          !dirty && form.executionReview
+            ? (moves) => void moveHiddenArguments(moves)
+            : undefined
+        }
+        onReplaceArguments={() => {
+          setDraft({ ...form, args: [], hiddenArgumentIndexes: undefined });
+          setRawJson(undefined);
+          setRawError(null);
+        }}
         onSave={() => void saveDraft()}
         onSwitchToForm={() => {
           const next = fromRaw();

@@ -2,6 +2,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
+import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
+import {
+  acceptedArguments,
+  argumentRefusals,
+  argumentRuleRepresentatives,
+  fixtureArgumentSecret,
+} from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -793,6 +800,7 @@ describe('Tool Routes', () => {
       // CI-R7: server-derived built-in marker; false for a user-added server.
       builtin: false,
       secretEnvKeys: ['API_TOKEN'],
+      secureArgumentNames: ['API_TOKEN'],
       requiresEnvSecrets: true,
     });
     expect(body.data).not.toHaveProperty('env');
@@ -1075,70 +1083,30 @@ describe('Tool Routes', () => {
     expect(raw).not.toHaveProperty('args');
   });
 
-  test.each([
-    {
-      shape: 'credential assignments',
-      args: ['-e', 'API_KEY=opaque-fixture-value'],
-    },
-    {
-      shape: 'split Authorization headers',
-      args: ['--header', 'Authorization: Bearer opaque-fixture-value'],
-    },
-    {
-      shape: 'inline Authorization headers',
-      args: ['--header=Authorization: Bearer opaque-fixture-value'],
-    },
-    {
-      shape: 'short API-key header flags',
-      args: ['-H', 'X-API-Key: opaque-fixture-value'],
-    },
-    {
-      shape: 'split OAuth bearer flag',
-      args: ['--oauth2Bearer', 'opaque-fixture-value'],
-    },
-    {
-      shape: 'inline OAuth bearer flag',
-      args: ['--oauth2Bearer=opaque-fixture-value'],
-    },
-    {
-      shape: 'inline auth with a scheme',
-      args: ['--auth=Bearer opaque-fixture-value'],
-    },
-    {
-      shape: 'split auth token flag',
-      args: ['--auth-token', 'opaque-fixture-value'],
-    },
-    {
-      shape: 'inline provider token flag',
-      args: ['--github-token=opaque-fixture-value'],
-    },
-    {
-      shape: 'JSON config with authorization',
-      args: [
-        '--config',
-        '{"headers":{"Authorization":"Bearer opaque-fixture-value"}}',
-      ],
-    },
-  ])(
-    'ordinary tool server creation refuses $shape before publishing a definition',
-    async ({ args }) => {
-      const home = makeTempDir('tool-launch-credentials-');
-      const service = createMockMCPService();
-      service.getIntegration.mockRejectedValue(new Error('Not found'));
-      service.saveIntegration.mockImplementation((def) =>
-        saveIntegrationConfig(home, def.id, def),
-      );
-      const app = createToolRoutes(service as any, vi.fn());
-      const request = new Request('http://station.test/', {
-        method: 'POST',
+  function argumentRouteFixture() {
+    const home = makeTempDir('tool-launch-credentials-');
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const logger = {
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    };
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+    const app = createToolRoutes(service, vi.fn());
+    function send(path: string, body: object, method = 'POST') {
+      const request = new Request('http://station.test' + path, {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: 'fixture-tool',
-          kind: 'mcp',
-          transport: 'stdio',
-          command: 'fixture-program',
-          args,
-        }),
+        body: JSON.stringify(body),
       });
       setRuntimeAuthenticatedRequestPrincipal(request, {
         kind: 'credential',
@@ -1146,19 +1114,113 @@ describe('Tool Routes', () => {
         credential: 'fixture-operator',
         source: 'bearer',
       });
+      return app.fetch(request);
+    }
+    const definition = {
+      id: 'fixture-tool',
+      displayName: 'Fixture',
+      transport: 'stdio',
+      command: 'fixture-program',
+    };
+    const file = join(home, 'integrations', definition.id, 'integration.json');
+    return { app, send, definition, file, logger };
+  }
 
-      const refused = await app.fetch(request);
-      expect(refused.status).toBe(400);
-      expect(await refused.text()).not.toContain('opaque-fixture-value');
-      await expect(
-        readFile(
-          join(home, 'integrations', 'fixture-tool', 'integration.json'),
+  test.each(argumentRefusals)(
+    'ordinary create refuses $rule $shape before publishing a definition',
+    async ({
+      args,
+      command,
+      secureEnvNames,
+      sentinel = fixtureArgumentSecret,
+    }) => {
+      const { send, definition, file, logger } = argumentRouteFixture();
+      const refused = await send('/', {
+        ...definition,
+        kind: 'mcp',
+        command: command ?? definition.command,
+        args,
+        env: Object.fromEntries(
+          (secureEnvNames ?? []).map((name) => [name, 'secure-fixture']),
         ),
-      ).rejects.toMatchObject({ code: 'ENOENT' });
+      });
+      expect(refused.status).toBe(400);
+      expect(await refused.text()).not.toContain(sentinel);
+      await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(
+        JSON.stringify(
+          Object.values(logger).flatMap((entry) => entry.mock.calls),
+        ),
+      ).not.toContain(sentinel);
     },
   );
 
-  test('omits legacy credential-bearing launch arguments from list and detail', async () => {
+  test.each(acceptedArguments)(
+    'ordinary create preserves arguments in list and detail $args',
+    async ({ args, secureEnvNames }) => {
+      const { app, send, definition, file } = argumentRouteFixture();
+      const created = await send('/', {
+        ...definition,
+        kind: 'mcp',
+        args,
+        env: Object.fromEntries(
+          (secureEnvNames ?? []).map((name) => [name, fixtureArgumentSecret]),
+        ),
+      });
+      expect(created.status, await created.clone().text()).toBe(200);
+      const contents = await readFile(file, 'utf8');
+      expect(JSON.parse(contents).args).toEqual(args);
+      expect(contents).not.toContain(fixtureArgumentSecret);
+      for (const path of ['/', '/' + definition.id]) {
+        const response = await app.request(path);
+        const body = await response.text();
+        expect(body).not.toContain(fixtureArgumentSecret);
+        const { data } = JSON.parse(body);
+        expect(
+          Array.isArray(data)
+            ? data.find((item) => item.id === definition.id)
+            : data,
+        ).toMatchObject({ command: definition.command, args });
+      }
+    },
+  );
+
+  test.each(argumentRuleRepresentatives)(
+    '$rule refuses at reviewed create, PUT, and environment save',
+    async ({ args, sentinel }) => {
+      const { app, send, definition, file, logger } = argumentRouteFixture();
+      const created = await send('/reviewed', {
+        ...definition,
+        args: ['original'],
+      });
+      expect(created.status).toBe(201);
+      const { data } = await json(created);
+      const stored = await readFile(file);
+      const refusals = [
+        await send('/reviewed', { ...definition, id: 'other-id', args }),
+        await send('/' + definition.id, { args, enabled: false }, 'PUT'),
+        await send('/' + definition.id + '/environment', {
+          executionReview: data.executionReview,
+          launch: { command: definition.command, args },
+          values: {},
+        }),
+      ];
+      for (const refused of refusals) {
+        expect(refused.status, await refused.clone().text()).toBe(400);
+        expect(await refused.text()).not.toContain(sentinel);
+      }
+      expect(await readFile(file)).toEqual(stored);
+      const readBack = await app.request('/' + definition.id);
+      expect(await readBack.text()).not.toContain(sentinel);
+      expect(
+        JSON.stringify(
+          Object.values(logger).flatMap((entry) => entry.mock.calls),
+        ),
+      ).not.toContain(sentinel);
+    },
+  );
+
+  test('list and detail hide only the legacy credential-bearing argument', async () => {
     const home = makeTempDir('legacy-tool-arguments-');
     const id = 'old-reports';
     const folder = join(home, 'integrations', id);
@@ -1171,7 +1233,7 @@ describe('Tool Routes', () => {
         kind: 'mcp',
         transport: 'stdio',
         command: 'fixture-bridge',
-        args: ['-H', 'X-API-Key: ' + secret],
+        args: ['--before', 'X-API-Key: ' + secret, '--after'],
         enabled: false,
       }),
     );
@@ -1191,14 +1253,22 @@ describe('Tool Routes', () => {
     const listBody = await json(listed);
     const row = listBody.data.find((entry: { id: string }) => entry.id === id);
     expect(row).toBeDefined();
-    expect(row).not.toHaveProperty('source');
+    expect(row).toMatchObject({
+      command: 'fixture-bridge',
+      args: ['--before', HIDDEN_ARGUMENT, '--after'],
+      hiddenArgumentIndexes: [1],
+    });
     expect(JSON.stringify(listBody)).not.toContain(secret);
 
     const detail = await app.request('/' + id);
     expect(detail.status).toBe(200);
     const detailBody = await json(detail);
     expect(detailBody.data).toMatchObject({ id, enabled: false });
-    expect(detailBody.data).not.toHaveProperty('args');
+    expect(detailBody.data).toMatchObject({
+      command: 'fixture-bridge',
+      args: ['--before', HIDDEN_ARGUMENT, '--after'],
+      hiddenArgumentIndexes: [1],
+    });
     expect(JSON.stringify(detailBody)).not.toContain(secret);
   });
 

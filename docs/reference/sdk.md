@@ -6173,6 +6173,15 @@ const noopSubscribe: (fn: () => void) => () => void
 
 Core types re-exported from `@kontourai/station-contracts/*` plus SDK-specific types.
 
+### Tool-server launch settings
+
+Integration views carry saved arguments and, for older definitions with literal
+credentials, `hiddenArgumentIndexes`. `useSaveToolServerEnvironmentMutation`
+accepts `moveArguments` entries containing a zero-based index and the name of a
+new secure field. Supply the current execution receipt. The mutation accepts
+secure values in `values` when updating the server's environment and clears
+settled variables from the mutation cache.
+
 ### Core contract types
 
 Representative SDK re-exports include `AgentSpec`, `AgentMetadata`,

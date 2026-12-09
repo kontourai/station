@@ -1,3 +1,4 @@
+import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import type {
   InstallResult,
   RegistryItem,
@@ -94,6 +95,8 @@ export interface IntegrationViewModel extends ToolDef {
   origin?: import('@kontourai/station-contracts/tool').ToolOrigin;
   /** Names of configured secret env vars; values and backing refs never cross the API. */
   secretEnvKeys?: string[];
+  hiddenArgumentIndexes?: number[];
+  secureArgumentNames?: string[];
   /** Same-origin, output-only URL for Station-validated local raster art. */
   iconUrl?: string;
   source?: string;
@@ -333,7 +336,13 @@ type ToolServerLaunch = Pick<
 
 export function useAddReviewedToolServerMutation() {
   return useApiMutation(
-    (draft: ToolServerLaunch & { id: string; displayName: string }) =>
+    (
+      draft: ToolServerLaunch & {
+        id: string;
+        displayName: string;
+        secureArgumentNames?: string[];
+      },
+    ) =>
       requestIntegration<IntegrationViewModel>('/reviewed', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -351,19 +360,27 @@ export function useSaveToolServerEnvironmentMutation() {
       launch,
       values,
       removeKeys,
+      moveArguments,
     }: {
       id: string;
       executionReview: string;
       launch?: { command: string; args: string[] };
-      values: Record<string, string>;
+      values?: Record<string, string>;
       removeKeys?: string[];
+      moveArguments?: MoveToolServerArgument[];
     }) =>
       requestIntegration<IntegrationViewModel>(
         `/${encodeURIComponent(id)}/environment`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ executionReview, launch, values, removeKeys }),
+          body: JSON.stringify({
+            executionReview,
+            launch,
+            values,
+            removeKeys,
+            moveArguments,
+          }),
         },
       ),
     { invalidateKeys: [['integrations']], evictSettledVariables: true },

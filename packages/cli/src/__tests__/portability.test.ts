@@ -841,3 +841,50 @@ ${JSON.stringify(
     );
   });
 });
+
+test('default tool-server export withholds legacy arguments and preserves secure references', async () => {
+  const { ToolServerCredentialStore } = await import(
+    '@kontourai/station-shared/tool-server-credential-store'
+  );
+  const { listIntegrations } = await import('../commands/portability-io.js');
+  const root = mkdtempSync(join(tmpdir(), 'station-portable-tool-args-'));
+  const sentinel = 'fx-0paque-export-Value-123';
+  const ref = 'Authorization: Bearer ${T}';
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    for (const [id, args] of [
+      ['legacy', ['before', 'Authorization: Bearer ' + sentinel, 'after']],
+      ['referenced', [ref]],
+    ] as const) {
+      const folder = join(root, 'integrations', id);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, 'integration.json'),
+        JSON.stringify({
+          id,
+          kind: 'mcp',
+          command: 'fixture',
+          args,
+          ...(id === 'referenced' ? { storedEnvNames: ['T'] } : {}),
+        }),
+      );
+    }
+    await new ToolServerCredentialStore(root).upsert(
+      'referenced',
+      'T',
+      sentinel,
+    );
+    const exported = listIntegrations(root);
+    expect(exported[0]).not.toHaveProperty('args');
+    expect(exported[1]).toMatchObject({ args: [ref], requiredEnvNames: ['T'] });
+    expect(JSON.stringify(exported)).not.toContain(sentinel);
+    expect(log).toHaveBeenCalledWith(
+      'Withheld tool-server arguments for legacy: argument 2',
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain(sentinel);
+    expect(listIntegrations(root, true)[0].args?.[1]).toContain(sentinel);
+  } finally {
+    log.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

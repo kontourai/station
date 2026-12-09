@@ -12,6 +12,7 @@ import {
   type MCPLocalConnectionCustody,
   MCPLocalCustodyError,
   type MCPToolInfo,
+  withMCPChildEnvironment,
 } from '@kontourai/station-shared/mcp';
 import {
   mcpToolDisabled,
@@ -100,17 +101,15 @@ function withResolvedMCPEnvironment(
     resolvedEnv ?? toolDef.env,
   );
 
-  const child = {
-    ...toolDef,
-    args: (toolDef.args || []).map((arg) =>
-      arg === './' ? process.cwd() : arg,
-    ),
+  return withMCPChildEnvironment(
+    {
+      ...toolDef,
+      args: (toolDef.args || []).map((arg) =>
+        arg === './' ? process.cwd() : arg,
+      ),
+    },
     env,
-  };
-  // This clone is child-only. Do not let the shared portability normalizer
-  // mistake an already-resolved env for exportable binding metadata.
-  delete child.secretEnvRefs;
-  return child;
+  );
 }
 
 /**

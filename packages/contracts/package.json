@@ -230,6 +230,7 @@
     "./troubleshoot": "./src/troubleshoot.ts",
     "./time": "./src/time.ts",
     "./tool": "./src/tool.ts",
+    "./tool-server-arguments": "./src/tool-server-arguments.ts",
     "./user-profile": "./src/user-profile.ts",
     "./usage-rollup": "./src/usage-rollup.ts",
     "./usage-export": "./src/usage-export.ts",

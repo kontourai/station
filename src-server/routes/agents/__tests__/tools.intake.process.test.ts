@@ -1,6 +1,12 @@
+import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
+import { inspect } from 'node:util';
+import {
+  connectMCP,
+  MCPLocalConnectionCustody,
+  withMCPChildEnvironment,
+} from '@kontourai/station-shared/mcp';
 import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
 import { expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
@@ -107,7 +113,8 @@ const { appendFileSync } = require('node:fs');
 const { createInterface } = require('node:readline');
 appendFileSync(process.argv[2], String(process.pid) + '\\n');
 const ok = process.env.STATION_FIXTURE_INHERITED === 'fixture-inherited-value' &&
-  process.env.STATION_FIXTURE_SECURE === 'fixture-secure-value';
+  process.env.STATION_FIXTURE_SECURE === 'fixture-secure-value' &&
+  process.argv[3] === 'Authorization: Bearer fixture-secure-value';
 createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line);
   if (message.id === undefined) return;
@@ -187,13 +194,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const placeholderCreated = await request('/reviewed', {
     ...definition,
     id: placeholderId,
+    args: placeholderArgs,
+    secureArgumentNames: ['REPORT_TOKEN'],
   });
   expect(placeholderCreated.status).toBe(201);
   const placeholderReceipt = (await readJson(placeholderCreated)).data
     .executionReview;
   const backed = await request('/placeholder-tool/environment', {
     executionReview: placeholderReceipt,
-    launch: { command: definition.command, args: placeholderArgs },
     values: { REPORT_TOKEN: 'fixture-secure-header-value' },
   });
   expect(backed.status).toBe(200);
@@ -271,8 +279,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   });
   const afterRace = (await readJson(await app.request('/fixture-tool'))).data;
 
+  const referenceArgs = [
+    ...definition.args,
+    'Authorization: Bearer ${STATION_FIXTURE_SECURE}',
+  ];
   const credentials = await request('/fixture-tool/environment', {
-    launch: { command: definition.command, args: definition.args },
+    launch: { command: definition.command, args: referenceArgs },
     executionReview: afterRace.executionReview,
     values: { STATION_FIXTURE_SECURE: 'fixture-secure-value' },
   });
@@ -280,7 +292,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const secure = (await readJson(credentials)).data;
   expect(JSON.stringify(secure)).not.toContain('fixture-secure-value');
   expect((await loader.loadIntegration(definition.id)).args).toEqual(
-    definition.args,
+    referenceArgs,
   );
   expect(
     new ToolServerCredentialStore(home).get(
@@ -297,7 +309,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   for (const path of ['/', '/fixture-tool']) {
     const projected = await app.request(path);
     expect(projected.status).toBe(200);
-    expect(await projected.text()).not.toContain('fixture-secure-value');
+    const body = await projected.text();
+    expect(body).not.toContain('fixture-secure-value');
+    expect(body).toContain('${STATION_FIXTURE_SECURE}');
   }
   expect((await request('/fixture-tool/reconnect', {})).ok).toBe(false);
   expect((await request('/fixture-tool/enabled', { enabled: true })).ok).toBe(
@@ -381,7 +395,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     const beforeRemoval = await readFile(marker, 'utf8');
     const removedVariable = await request(
       '/fixture-tool',
-      { removeSecretEnvKeys: ['STATION_FIXTURE_SECURE'] },
+      {
+        args: definition.args,
+        removeSecretEnvKeys: ['STATION_FIXTURE_SECURE'],
+      },
       'PUT',
     );
     expect(removedVariable.status).toBe(200);
@@ -456,4 +473,162 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     await custody.reset();
     vi.unstubAllEnvs();
   }
+});
+
+test('an older launch still checks before and after a receipt-bound Move without disclosing its argument', async () => {
+  const home = makeTempDir('tool-move-argument-');
+  const loader = new ConfigLoader({ projectHomeDir: home });
+  const logger = {
+    debug: vi.fn(),
+    info: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+  };
+  const service = new MCPService(
+    loader,
+    new Map(),
+    new Map(),
+    new Map(),
+    new Map(),
+    new Map(),
+    logger,
+  );
+  const app = createToolRoutes(service, vi.fn());
+  function send(path: string, body: object, method = 'POST') {
+    const request = new Request('http://station.test' + path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      authority: 'operator-credential',
+      credential: 'fixture-operator',
+      source: 'bearer',
+    });
+    return app.fetch(request);
+  }
+  const id = 'older-tool';
+  const sentinel = 'fx-0paque-legacy-Value-123';
+  const literal = 'Authorization: Bearer ' + sentinel;
+  const fixture = join(home, 'legacy.cjs');
+  await writeFile(
+    fixture,
+    String.raw`
+const { createInterface } = require('node:readline');
+const expected = process.argv[2] === 'Authorization: Bearer ' + 'fx-0paque-legacy-Value-123' && process.argv[3] === 'tail';
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line);
+  if (message.id === undefined) return;
+  const result = message.method === 'initialize'
+    ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
+    : message.method === 'tools/list'
+      ? { tools: [{ name: expected ? 'argv_confirmed' : 'argv_wrong', inputSchema: { type: 'object' } }] }
+      : {};
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }) + '\n');
+});
+`,
+  );
+  const safeDefinition = {
+    id,
+    displayName: 'Older fixture',
+    transport: 'stdio',
+    command: process.execPath,
+    args: [fixture, 'tail'],
+  };
+  expect((await send('/reviewed', safeDefinition)).status).toBe(201);
+  const path = join(home, 'integrations', id, 'integration.json');
+  const args = [fixture, literal, 'tail'];
+  await writeFile(
+    path,
+    JSON.stringify({ ...safeDefinition, args, kind: 'mcp', enabled: true }),
+  );
+  const detail = await readJson(await app.request('/' + id));
+  expect(detail.data).toMatchObject({
+    command: process.execPath,
+    args: [fixture, HIDDEN_ARGUMENT, 'tail'],
+    hiddenArgumentIndexes: [1],
+  });
+  expect(JSON.stringify(detail)).not.toContain(sentinel);
+  const check = async (executionReview: string) => {
+    const response = await send('/' + id + '/reconnect', { executionReview });
+    const body = await response.text();
+    expect(body).not.toContain(sentinel);
+    expect(response.status).toBe(200);
+    expect(JSON.parse(body).data.probe.tools[0].name).toBe('argv_confirmed');
+  };
+  await check(detail.data.executionReview);
+  const denied = await send(
+    '/' + id,
+    { args: [fixture, HIDDEN_ARGUMENT, 'tail'] },
+    'PUT',
+  );
+  expect(denied.status).toBe(400);
+  const moveArguments = [{ index: 1, name: 'ARG_2' }];
+  const stale = await send('/' + id + '/environment', {
+    executionReview: '0'.repeat(64),
+    moveArguments,
+  });
+  expect(stale.status).toBe(409);
+  expect(await stale.text()).not.toContain(sentinel);
+  expect(JSON.parse(await readFile(path, 'utf8')).args).toEqual(args);
+  const moved = await send('/' + id + '/environment', {
+    executionReview: detail.data.executionReview,
+    moveArguments,
+  });
+  expect(moved.status, await moved.clone().text()).toBe(200);
+  const { data } = await readJson(moved);
+  expect(data).toMatchObject({
+    enabled: false,
+    args: [fixture, '${ARG_2}', 'tail'],
+  });
+  expect(data).not.toHaveProperty('hiddenArgumentIndexes');
+  expect(JSON.stringify(data)).not.toContain(sentinel);
+  const persisted = await readFile(path, 'utf8');
+  expect(JSON.parse(persisted).args).toEqual(data.args);
+  expect(persisted).not.toContain(sentinel);
+  expect(new ToolServerCredentialStore(home).get(id, 'ARG_2')).toBe(literal);
+  expect(
+    (
+      await send('/' + id + '/environment', {
+        executionReview: detail.data.executionReview,
+        moveArguments,
+      })
+    ).status,
+  ).toBe(409);
+  await check(data.executionReview);
+  expect(
+    JSON.stringify(Object.values(logger).flatMap((entry) => entry.mock.calls)),
+  ).not.toContain(sentinel);
+});
+
+test('a real failed stdio spawn keeps the expanded value out of spawnargs and diagnostics', async () => {
+  const home = makeTempDir('tool-argv-absent-program-');
+  const sentinel = 'fx-0paque-spawn-Value-123';
+  const references = ['Authorization: Bearer ${TOKEN}'];
+  const def = withMCPChildEnvironment(
+    {
+      id: 'missing-fixture',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: join(home, 'no-program'),
+      args: references,
+      storedEnvNames: ['TOKEN'],
+    },
+    { TOKEN: sentinel },
+  );
+  const statuses: unknown[] = [];
+  await expect(
+    connectMCP(def, {
+      onStatus: (...args) => statuses.push(args),
+    }).catch((error: unknown) => {
+      expect(inspect(error, { showHidden: true, depth: 6 })).not.toContain(
+        sentinel,
+      );
+      expect(error).not.toHaveProperty('spawnargs');
+      throw error;
+    }),
+  ).rejects.toThrow('Could not start the tool server program.');
+  expect(inspect(statuses, { depth: 6 })).not.toContain(sentinel);
+  expect(def.args).toEqual(references);
 });

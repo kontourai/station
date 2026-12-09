@@ -1,8 +1,13 @@
 import {
+  isSafeToolServerCredentialKey,
   isSafeToolServerId,
   type ToolServerConfigIssue,
   toolServerConfigIssue,
 } from '@kontourai/station-contracts/tool';
+import {
+  classifyToolServerLaunch,
+  toolServerArgumentSuggestions,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
 
 export const CONFIG_MESSAGES: Record<ToolServerConfigIssue, string> = {
@@ -15,6 +20,27 @@ export const CONFIG_MESSAGES: Record<ToolServerConfigIssue, string> = {
   definition: 'Enter a valid MCP configuration.',
 };
 
+export function argumentRefusalMessage(index: number): string {
+  return index < 0
+    ? 'The command looks like it contains a credential. Put the secret in a secure field.'
+    : 'Argument ' +
+        (index + 1) +
+        ' looks like a credential. Move it to a secure field and write ${NAME} in its place.';
+}
+
+export function configProblemMessage(
+  problem: ToolServerConfigIssue,
+  input: Parameters<typeof classifyToolServerLaunch>[0],
+): string {
+  const refusal =
+    problem === 'arguments'
+      ? classifyToolServerLaunch(input).refusal
+      : undefined;
+  return refusal
+    ? argumentRefusalMessage(refusal.index)
+    : CONFIG_MESSAGES[problem];
+}
+
 type Draft = Pick<
   IntegrationViewModel,
   'id' | 'transport' | 'command' | 'args' | 'endpoint'
@@ -23,6 +49,7 @@ type Draft = Pick<
 export interface PastedServer {
   draft: Draft;
   secureValues: Record<string, string>;
+  suggestions: ReturnType<typeof toolServerArgumentSuggestions>;
 }
 
 function record(input: unknown): input is Record<string, unknown> {
@@ -98,19 +125,27 @@ export function extractPastedSecrets(
     for (const [name, value] of Object.entries(env ?? {})) {
       if (
         draft.transport !== 'stdio' ||
-        !/^[a-z_][a-z0-9_]{0,127}$/i.test(name) ||
+        !isSafeToolServerCredentialKey(name) ||
         typeof value !== 'string'
       )
         return { error: CONFIG_MESSAGES.definition };
       if (value && value !== '${' + name + '}') secrets.push([name, value]);
     }
-    const problem = toolServerConfigIssue({
-      ...draft,
-      headers,
-      secureEnvNames: [...savedSecretNames, ...secrets.map(([name]) => name)],
+    const secureEnvNames = [
+      ...savedSecretNames,
+      ...secrets.map(([name]) => name),
+    ];
+    const launch = { ...draft, headers, secureEnvNames };
+    const problem = toolServerConfigIssue(launch);
+    if (problem) return { error: configProblemMessage(problem, launch) };
+    candidates.push({
+      draft,
+      secureValues: Object.fromEntries(secrets),
+      suggestions: toolServerArgumentSuggestions(
+        draft.args ?? [],
+        secureEnvNames,
+      ),
     });
-    if (problem) return { error: CONFIG_MESSAGES[problem] };
-    candidates.push({ draft, secureValues: Object.fromEntries(secrets) });
     cleaned[id || 'tool-server'] = {
       ...(draft.transport === 'stdio'
         ? { command: draft.command, args: draft.args }

@@ -1,6 +1,11 @@
 import type { RegistryItem } from '@kontourai/station-contracts/catalog';
 import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
+  classifyToolServerLaunch,
+  secureReferenceNames,
+  toolServerArgumentSuggestions,
+} from '@kontourai/station-contracts/tool-server-arguments';
+import {
   type IntegrationViewModel,
   useAddReviewedRegistryToolServerMutation,
   useAddReviewedToolServerMutation,
@@ -27,11 +32,12 @@ import {
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
+import { ArgumentsField } from './ArgumentsField';
 import { GiveToAgentsPicker } from './GiveToAgentsPicker';
 import { IntegrationEnvironment } from './IntegrationEnvironment';
 import { OAuthClientSecretBinding } from './OAuthClientSection';
 import {
-  CONFIG_MESSAGES,
+  configProblemMessage,
   extractPastedSecrets,
   type PastedServer,
 } from './pastedSecrets';
@@ -95,10 +101,16 @@ export function AddToolServerDialog({
   const secureValues = Object.fromEntries(
     Object.entries(manual.secretEnv ?? {}).filter(([, value]) => value !== ''),
   );
-  const manualIssue = toolServerConfigIssue({
-    ...manual,
-    secureEnvNames: Object.keys(secureValues),
-  });
+  const secureEnvNames = Object.keys(secureValues);
+  const manualInput = { ...manual, secureEnvNames };
+  const manualIssue = toolServerConfigIssue(manualInput);
+  const refusal =
+    manualIssue === 'arguments'
+      ? classifyToolServerLaunch(manualInput).refusal
+      : undefined;
+  const activeSuggestions = candidates.find(
+    ({ draft }) => draft.id === chosen,
+  )?.suggestions;
   const own = tab === 'own';
   const local = own
     ? manual.transport === 'stdio' &&
@@ -163,6 +175,38 @@ export function AddToolServerDialog({
     if (paste.current) paste.current.value = '';
   }
 
+  function moveArgument(args: string[], name: string, value: string) {
+    setManual({
+      ...manual,
+      args,
+      secretEnv: { ...manual.secretEnv, [name]: value },
+    });
+    if (mode !== 'paste') return;
+    const key = chosen || 'tool-server';
+    const preview = JSON.parse(cleaned);
+    preview.mcpServers[key].args = args;
+    preview.mcpServers[key].env = {
+      ...preview.mcpServers[key].env,
+      [name]: '${' + name + '}',
+    };
+    setCleaned(JSON.stringify(preview, null, 2));
+    setMovedNames([...movedNames, name]);
+    setCandidates((items) =>
+      items.map((item) =>
+        item.draft.id === chosen
+          ? {
+              draft: { ...item.draft, args },
+              secureValues: { ...item.secureValues, [name]: value },
+              suggestions: toolServerArgumentSuggestions(args, [
+                ...secureEnvNames,
+                name,
+              ]),
+            }
+          : item,
+      ),
+    );
+  }
+
   async function addAndCheck() {
     if (!ready || working) return;
     const catalogue =
@@ -176,8 +220,9 @@ export function AddToolServerDialog({
           }
         : undefined;
     const { id, displayName, transport, command, args, endpoint } = manual;
-    const requiresSecureLaunch =
-      own && toolServerConfigIssue(manual) === 'arguments';
+    const secureArgumentNames = secureReferenceNames(args ?? []).filter(
+      (name) => secureEnvNames.includes(name),
+    );
     setWorking(true);
     setError(undefined);
     setManual((current) => ({
@@ -187,8 +232,9 @@ export function AddToolServerDialog({
       ),
     }));
     setCandidates((current) =>
-      current.map(({ draft, secureValues }) => ({
+      current.map(({ draft, secureValues, suggestions }) => ({
         draft,
+        suggestions,
         secureValues: Object.fromEntries(
           Object.keys(secureValues).map((name) => [name, '']),
         ),
@@ -203,7 +249,8 @@ export function AddToolServerDialog({
             displayName: displayName ?? id,
             transport,
             command,
-            args: requiresSecureLaunch ? undefined : args,
+            args,
+            ...(secureArgumentNames.length ? { secureArgumentNames } : {}),
             endpoint,
           });
       const hasSecureValues = Object.keys(secureValues).length > 0;
@@ -215,10 +262,6 @@ export function AddToolServerDialog({
         saved = await environment.mutateAsync({
           id: saved.id,
           executionReview: saved.executionReview,
-          launch:
-            requiresSecureLaunch && command
-              ? { command, args: args ?? [] }
-              : undefined,
           values: secureValues,
         });
         setAdded(saved);
@@ -463,7 +506,7 @@ export function AddToolServerDialog({
                         }}
                         readOnly={Boolean(cleaned)}
                         key={cleaned ? 'reviewed' : 'source'}
-                        defaultValue={cleaned}
+                        value={cleaned || undefined}
                       />
                     </label>
                     {pasteIssue && (
@@ -511,6 +554,14 @@ export function AddToolServerDialog({
                           ))}
                         </Select>
                       </label>
+                    )}
+                    {Boolean(activeSuggestions?.length) && (
+                      <ArgumentsField
+                        args={manual.args}
+                        secureNames={secureEnvNames}
+                        disabled={pending}
+                        onMove={moveArgument}
+                      />
                     )}
                     {movedNames.length > 0 && (
                       <p className="page__subtitle">
@@ -578,19 +629,14 @@ export function AddToolServerDialog({
                             }
                           />
                         </label>
-                        <label className="editor-field">
-                          <span className="editor-label">Arguments</span>
-                          <textarea
-                            className="editor-input"
-                            value={manual.args?.join('\n') ?? ''}
-                            onChange={(event) =>
-                              setManual({
-                                ...manual,
-                                args: event.target.value.split('\n'),
-                              })
-                            }
-                          />
-                        </label>
+                        <ArgumentsField
+                          args={manual.args}
+                          secureNames={secureEnvNames}
+                          refusal={refusal}
+                          disabled={pending}
+                          onChange={(args) => setManual({ ...manual, args })}
+                          onMove={moveArgument}
+                        />
                       </>
                     ) : (
                       <label className="editor-field">
@@ -608,11 +654,12 @@ export function AddToolServerDialog({
                         />
                       </label>
                     )}
-                    <p className="page__subtitle">
-                      {local
-                        ? 'Arguments are saved with the tool server’s settings. Keep secrets in Environment.'
-                        : 'The address is saved with the tool server’s settings. Keep secrets out of it and use sign-in.'}
-                    </p>
+                    {!local && (
+                      <p className="page__subtitle">
+                        The address is saved with the tool server’s settings.
+                        Keep secrets out of it and use sign-in.
+                      </p>
+                    )}
                   </>
                 )}
                 {local && (mode === 'form' || chosen) && (
@@ -622,11 +669,13 @@ export function AddToolServerDialog({
                     onUpdate={setManual}
                   />
                 )}
-                {(manual.command || manual.endpoint) && manualIssue && (
-                  <p className="editor-error" role="status">
-                    {CONFIG_MESSAGES[manualIssue]}
-                  </p>
-                )}
+                {(manual.command || manual.endpoint) &&
+                  manualIssue &&
+                  !(refusal && refusal.index >= 0) && (
+                    <p className="editor-error" role="status">
+                      {configProblemMessage(manualIssue, manualInput)}
+                    </p>
+                  )}
               </>
             ) : entry ? (
               <>
