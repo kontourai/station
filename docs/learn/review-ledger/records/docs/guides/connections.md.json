@@ -468,7 +468,9 @@
 
     "src-ui/src/views/providers/ProvidersPage.tsx",
 
-    "src-server/services/connections/lan-listener.ts"
+    "src-server/services/connections/lan-listener.ts",
+
+    "src-server/services/connections/lan-network.ts"
   ],
 
   "checks": [
