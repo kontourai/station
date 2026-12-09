@@ -28,11 +28,6 @@ test.describe('Notifications hierarchy', () => {
   test('projects concurrent attention without duplicate approval lifecycle cards', async ({
     page,
   }, testInfo) => {
-    const inputReference = {
-      threadId: 'thread-input',
-      requestId: 'input-request',
-      requestEventId: 'input-opened',
-    };
     let attention = [
       {
         id: 'approval:notif-1',
@@ -59,8 +54,6 @@ test.describe('Notifications hierarchy', () => {
         updatedAt: now,
         openHref: '/?surface=activity&session=thread-input',
         source: { threadId: 'thread-input' },
-        requestType: 'input',
-        inputReference,
       },
       {
         id: 'approval:notif-2',
@@ -172,39 +165,24 @@ test.describe('Notifications hierarchy', () => {
       });
     });
     await page.route(
-      '**/api/orchestration/sessions/thread-input/input-requests/input-request?eventId=input-opened',
-      (route) =>
-        route.fulfill({
-          json: {
-            success: true,
-            data: {
-              state: 'open',
-              reference: inputReference,
-              agentId: 'station',
+      '**/api/orchestration/chat/thread-input/continue',
+      async (route) => {
+        continuedTurnBodies.push(route.request().postDataJSON());
+        attention = attention.filter(
+          (item) => item.id !== 'needs_input:thread-input',
+        );
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            foregroundMessageReceiptEnvelope({
               conversationId: 'thread-input',
-              provider: 'station',
-              engineId: 'station',
-              capabilities: [],
-            },
-          },
-        }),
+              agent: 'station',
+            }),
+          ),
+        });
+      },
     );
-    await page.route('**/api/orchestration/chat', async (route) => {
-      continuedTurnBodies.push(route.request().postDataJSON());
-      attention = attention.filter(
-        (item) => item.id !== 'needs_input:thread-input',
-      );
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          foregroundMessageReceiptEnvelope({
-            conversationId: 'thread-input',
-            agent: 'station',
-          }),
-        ),
-      });
-    });
 
     // A decision opens its bound conversation (#3516), so the two approvals'
     // conversations exist, in the lookup route's own envelope. An unmodeled
@@ -291,9 +269,7 @@ test.describe('Notifications hierarchy', () => {
       page.getByRole('button', { name: 'Allow once' }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Deny' })).toBeVisible();
-    await expect(
-      page.getByPlaceholder('Answer this request', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByLabel('Answer this request')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(
       4,
     );
@@ -328,36 +304,29 @@ test.describe('Notifications hierarchy', () => {
       page.getByText('Second approval needed', { exact: true }),
     ).toHaveCount(1);
 
-    const answer = page.getByPlaceholder('Answer this request', {
-      exact: true,
-    });
-    await expect(answer).toBeEnabled();
-    await answer.fill('Continue with the safe option.');
+    await page
+      .getByLabel('Answer this request')
+      .fill('Continue with the safe option.');
     const sendAnswer = page.getByRole('button', { name: 'Send answer' });
     await sendAnswer.evaluate((button) =>
-      button.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      button.scrollIntoView({ block: 'center' }),
     );
-    await expect
-      .poll(() =>
-        sendAnswer.evaluate((button) => {
-          const rect = button.getBoundingClientRect();
-          const topElement = document.elementFromPoint(
-            rect.left + rect.width / 2,
-            rect.top + rect.height / 2,
-          );
-          return topElement === button || button.contains(topElement);
-        }),
-      )
-      .toBe(true);
+    expect(
+      await sendAnswer.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        const topElement = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        return topElement === button || button.contains(topElement);
+      }),
+    ).toBe(true);
     await sendAnswer.click();
     await expect
       .poll(() => continuedTurnBodies)
-      .toContainEqual(
-        expect.objectContaining({
-          message: 'Continue with the safe option.',
-          expectedInputRequest: inputReference,
-        }),
-      );
+      .toContainEqual({
+        message: 'Continue with the safe option.',
+      });
     // Each decision opens the conversation it answered; Back returns to the
     // inbox, where only the undecided approval is still asking.
     await page.getByRole('button', { name: 'Deny' }).click();
