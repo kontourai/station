@@ -195,9 +195,9 @@ export function NewAgentDialog({
         <fieldset className="agent-create__start editor-field">
           <legend className="editor-label">Start from</legend>
           <div className="segmented">
-            <Button
+            <button
+              type="button"
               className="segmented__option"
-              variant="ghost"
               aria-pressed={!copying}
               onClick={() => {
                 setCopying(false);
@@ -205,15 +205,15 @@ export function NewAgentDialog({
               }}
             >
               Blank
-            </Button>
-            <Button
+            </button>
+            <button
+              type="button"
               className="segmented__option"
-              variant="ghost"
               aria-pressed={copying}
               onClick={() => setCopying(true)}
             >
               Copy an agent
-            </Button>
+            </button>
           </div>
           {copying && (
             <Select

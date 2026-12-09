@@ -23,7 +23,6 @@ import { agentReadinessState } from '../../components/AgentReadinessCell';
 import { isEngineProvenanceAgent } from '../../components/agent-provenance';
 import { Button } from '../../components/Button';
 import { DetailFooterActions } from '../../components/DetailHeader';
-import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { EditGlyph } from '../../components/icons/Glyph';
 import { PageGroupList } from '../../components/PageGroup';
@@ -33,10 +32,12 @@ import { StatusChip } from '../../components/StatusChip';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
+import { agentApprovalModeLabel } from './AgentEditorApprovalDefault';
 import { agentToolProblem } from './agentListModel';
 import type { AgentFormData } from './types';
 import './AgentPage.css';
@@ -74,6 +75,7 @@ export function AgentPage({
 }) {
   const mobile = useIsMobile();
   const { navigate } = useNavigation();
+  const config = useConfig();
   const { data: engines = [] } = useEngineConnectionsQuery();
   const { data: providers = [] } = useModelConnectionsQuery();
   const { data: integrations = [] } = useIntegrationsQuery();
@@ -164,13 +166,22 @@ export function AgentPage({
   const parentLabel = mobile && tab ? agent.name : 'Agents';
   const eyebrow = useMemo(
     () => (
-      <InlineLink to={parent} className="page__label-link">
+      <a
+        href={parent}
+        className="page__label-link"
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+            return;
+          event.preventDefault();
+          navigate(parent);
+        }}
+      >
         ‹ {parentLabel}
-      </InlineLink>
+      </a>
     ),
-    [parent, parentLabel],
+    [navigate, parent, parentLabel],
   );
-  usePageHeader({ title, eyebrow });
+  usePageHeader({ title, eyebrow, subtitle: agent.description });
 
   const chat = onChat && (
     <Button variant="secondary" onClick={onChat}>
@@ -192,7 +203,10 @@ export function AgentPage({
         ]
       : []),
   ];
-  const route = agentRunsOn(agent, engines, providers);
+  const route = agentRunsOn(agent, engines, providers, {
+    providerId: config?.defaultLLMProvider,
+    model: config?.defaultModel,
+  });
   const toolCount = form.tools.mcpServers.length;
   const skillCount = form.skills.length;
   const summaries: Partial<Record<AgentPageTab, string>> = {
@@ -206,8 +220,10 @@ export function AgentPage({
       .filter(Boolean)
       .join(' · '),
     'runs-on': route.engine,
-    permissions:
-      form.execution.approvalMode === 'ask' ? 'Ask me first' : undefined,
+    permissions: agentApprovalModeLabel(
+      form.execution.approvalMode,
+      config?.defaultApprovalMode,
+    ),
   };
 
   return (
@@ -239,9 +255,7 @@ export function AgentPage({
         </PageGroupList>
       ) : (
         <>
-          {mobile ? (
-            <h2>{tabs.find(({ key }) => key === activeTab)?.label}</h2>
-          ) : (
+          {!mobile && (
             <Tabs
               id={TAB_GROUP}
               aria-label="Agent sections"

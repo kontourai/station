@@ -7,23 +7,18 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
+import { useId, useState } from 'react';
 import type { AgentPageTab } from '../app-shell/agent-routes';
+import { DisclosureToggle } from '../components/DisclosureToggle';
 import { PageRow } from '../components/PageRow';
-import { PageSection } from '../components/PageSection';
+import { PageSectionGroup } from '../components/PageSection';
 import type { AgentData } from '../contexts/AgentsContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { runtimeCatalogVisibleModels } from '../utils/execution';
 import { AgentDelegationDenialCatalog } from './agent-editor/AgentDelegationDenialCatalog';
 import { AgentEditorApprovalDefault } from './agent-editor/AgentEditorApprovalDefault';
-import { AgentEditorBasicTab } from './agent-editor/AgentEditorBasicTab';
-import { AgentEditorCredentialProfile } from './agent-editor/AgentEditorCredentialProfile';
 import { AgentEditorDelegationApprovals } from './agent-editor/AgentEditorDelegationApprovals';
-import { AgentEditorEngineSelection } from './agent-editor/AgentEditorEngineSelection';
 import { AgentEditorIdentityFields } from './agent-editor/AgentEditorIdentityFields';
-import {
-  AgentEditorModelOptionsSection,
-  deliversModelOptions,
-} from './agent-editor/AgentEditorModelOptionsSection';
 import { AgentEditorModelSection } from './agent-editor/AgentEditorModelSection';
 import { AgentEditorProjectOwnership } from './agent-editor/AgentEditorProjectOwnership';
 import { AgentEditorPromptTab } from './agent-editor/AgentEditorPromptTab';
@@ -39,17 +34,9 @@ import './editor-layout.css';
 
 export type { AgentFormData } from './agent-editor/types';
 
-/**
- * DESIGN.md §3 — ONE scrolling page. The tabs are gone (§8): they hid the
- * engine question behind a tab strip while the answer decided what every
- * other tab could even contain.
- *
- * Section order is the dependency order (P1): Basics, Engine, one matrix-led
- * Model surface, then the agent-owned sections.
- */
 export function AgentEditorForm(
   props: AgentEditorFormProps & {
-    tab?: Exclude<AgentPageTab, 'overview'>;
+    tab: Exclude<AgentPageTab, 'overview'>;
     agent?: AgentData;
     pinnedSkillAdd?: boolean;
     addingTools?: boolean;
@@ -62,8 +49,6 @@ export function AgentEditorForm(
     onOpenAddModal,
     authoredCommands,
     engineKind,
-    onEngineKindChange,
-    stationConnectionId,
   } = props;
 
   const { data: engineConnections = [] } = useEngineConnectionsQuery() as {
@@ -110,21 +95,6 @@ export function AgentEditorForm(
   // absent binding resolves to Station everywhere else by contract.
   const stationEngine = engineKind === 'model' && matrix.engineId === 'station';
   const cliModels = runtimeCatalogVisibleModels(boundConnection);
-  const modelSelectable = matrix.modelSelection.state !== 'unsupported';
-  const modelCarriesContent =
-    !!form.modelId.trim() ||
-    Object.keys(form.execution.runtimeOptions).length > 0 ||
-    Object.keys(form.execution.modelOptions ?? {}).length > 0;
-  const showExternalModelControls =
-    !stationEngine &&
-    deliversModelOptions({
-      modelSelectable,
-      models: cliModels,
-      selectedModelId: form.modelId,
-    });
-  const showModelSection =
-    stationEngine || showExternalModelControls || modelCarriesContent;
-
   const skillsTab = (
     <AgentEditorSkillsTab
       form={form}
@@ -151,20 +121,18 @@ export function AgentEditorForm(
     />
   );
 
-  if (props.tab) {
+  function renderTab() {
     switch (props.tab) {
       case 'instructions':
         return (
-          <PageSection title="Instructions">
-            <AgentEditorPromptTab
-              {...props}
-              finding={findingFor('prompt')}
-              firstTurnDelivery={
-                matrix.systemPrompt.state === 'unsupported' &&
-                matrix.instructionsInFirstTurn.state !== 'unsupported'
-              }
-            />
-          </PageSection>
+          <AgentEditorPromptTab
+            {...props}
+            finding={findingFor('prompt')}
+            firstTurnDelivery={
+              matrix.systemPrompt.state === 'unsupported' &&
+              matrix.instructionsInFirstTurn.state !== 'unsupported'
+            }
+          />
         );
       case 'skills':
         return skillsTab;
@@ -223,117 +191,7 @@ export function AgentEditorForm(
     }
   }
 
-  return (
-    <>
-      <section className="agent-editor__section" aria-labelledby="agent-basics">
-        <h3 id="agent-basics" className="agent-editor__section-title">
-          Basics
-        </h3>
-        <AgentEditorBasicTab {...props} />
-      </section>
-
-      <section className="agent-editor__section" aria-labelledby="agent-engine">
-        <AgentEditorEngineSelection
-          form={form}
-          setForm={props.setForm}
-          locked={props.locked}
-          agentConnections={engineConnections}
-          engineKind={engineKind}
-          onEngineKindChange={onEngineKindChange}
-          stationConnectionId={stationConnectionId}
-        />
-        {/* archive#3551: which ACCOUNT of the bound engine. Renders nothing
-            for engines with no app-home channel — see its docblock. */}
-        <AgentEditorCredentialProfile
-          form={form}
-          setForm={props.setForm}
-          locked={props.locked}
-        />
-        <AgentEditorApprovalDefault
-          form={form}
-          setForm={props.setForm}
-          locked={props.locked}
-        />
-      </section>
-
-      {showModelSection && (
-        <section
-          className="agent-editor__section"
-          aria-labelledby="agent-model"
-        >
-          <h3 id="agent-model" className="agent-editor__section-title">
-            Model
-          </h3>
-          <p className="agent-editor__section-desc">
-            What {engineDisplayName} runs this agent on.
-          </p>
-          {stationEngine ? (
-            <AgentEditorModelSection
-              form={form}
-              setForm={props.setForm}
-              appConfig={props.appConfig}
-              locked={props.locked}
-              isPlugin={props.isPlugin}
-              isLocked={props.isLocked}
-              modelChoices={runtimeCatalogVisibleModels(boundConnection)}
-              maxStepsError={props.validationErrors.maxSteps}
-            />
-          ) : modelSelectable ? (
-            <AgentEditorModelOptionsSection
-              form={form}
-              setForm={props.setForm}
-              locked={props.locked}
-              modelSelectable={modelSelectable}
-              models={cliModels}
-            />
-          ) : (
-            <div className="agent-editor__capability-banner" role="status">
-              <strong>
-                {engineDisplayName} can’t receive model selection from Station.
-              </strong>{' '}
-              The authored model settings are preserved read-only and will not
-              be delivered by this engine.
-              {form.modelId && <div>Model: {form.modelId}</div>}
-              {Object.keys(form.execution.runtimeOptions).length > 0 && (
-                <pre>
-                  {JSON.stringify(form.execution.runtimeOptions, null, 2)}
-                </pre>
-              )}
-              {Object.keys(form.execution.modelOptions ?? {}).length > 0 && (
-                <pre>
-                  {JSON.stringify(form.execution.modelOptions, null, 2)}
-                </pre>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      <section
-        className="agent-editor__section"
-        aria-labelledby="agent-instructions"
-      >
-        <h3 id="agent-instructions" className="agent-editor__section-title">
-          Instructions
-        </h3>
-        <AgentEditorPromptTab
-          {...props}
-          finding={findingFor('prompt')}
-          firstTurnDelivery={
-            matrix.systemPrompt.state === 'unsupported' &&
-            matrix.instructionsInFirstTurn.state !== 'unsupported'
-          }
-        />
-      </section>
-
-      <AgentEditorDelegationApprovals
-        form={form}
-        setForm={props.setForm}
-        locked={props.locked}
-      />
-      <AgentDelegationDenialCatalog delegation={form.delegation} />
-    </>
-  );
+  return <div className="page-measure">{renderTab()}</div>;
 }
 
 function AgentPermissions({
@@ -346,6 +204,8 @@ function AgentPermissions({
   agent: AgentData;
 }) {
   const { data: projects = [] } = useScopedProjectsQuery();
+  const [more, setMore] = useState(false);
+  const moreId = useId();
   const memberAudience = agent.audience && agent.audience.kind !== 'operator';
   return (
     <div className="content-stack">
@@ -359,9 +219,9 @@ function AgentPermissions({
         label="Unattended approvals"
         description={form.tools.unattendedAutoApprove.join(', ') || 'None'}
       />
-      <PageSection title="Available in">
+      <PageSectionGroup title="Available in">
         <AgentProjectAvailability agent={agent} />
-      </PageSection>
+      </PageSectionGroup>
       <PageRow
         label="Who can use it"
         description={audienceWords(agent.audience)}
@@ -372,15 +232,25 @@ function AgentPermissions({
         locked={locked || !!memberAudience}
         projects={projects}
       />
-      <details className="editor-disclosure">
-        <summary>More</summary>
-        <AgentEditorDelegationApprovals
-          form={form}
-          setForm={setForm}
-          locked={locked}
-        />
-        <AgentDelegationDenialCatalog delegation={form.delegation} />
-      </details>
+      <div className="page-disclosure">
+        <DisclosureToggle
+          expanded={more}
+          onToggle={() => setMore(!more)}
+          controls={moreId}
+        >
+          More
+        </DisclosureToggle>
+        {more && (
+          <div id={moreId} className="content-stack">
+            <AgentEditorDelegationApprovals
+              form={form}
+              setForm={setForm}
+              locked={locked}
+            />
+            <AgentDelegationDenialCatalog delegation={form.delegation} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -201,14 +201,17 @@ reviewer.
 Project policy is a source ceiling, separate from per-action approval.
 [Tool library state](../../src-server/services/plugins/tool-library-service.ts)
 checks exact Project bindings for Project-authored agents and source selections
-for all agents used in a Project. Session resolution validates inherited defaults;
+for all agents used in a Project. Source-wide grants bind to an instance after
+explicit consent. Launch checks the current instance, and legacy grants without
+a recorded instance stay inactive until reviewed. Session resolution validates inherited defaults;
 managed native loading validates added Project tools. Dormant-session recovery
 uses the same authored-definition gate as new sessions. Permission refusals and
 unreadable Project defaults or policy stop startup; they cannot fall back to an
 engine without the Agent definition. The staged pre-tool policy
-rechecks current permission on each intercepted call. Legacy operator-authored
-agents retain their Station Control capability; Project-authored agents cannot
-select it. Personal account credentials remain separately owned. The managed Station
+rechecks current permission on each intercepted call. Station supplies Station
+Control to its reserved Assistant, provisioned native Voice, and designated
+coordinator sessions. Ordinary Agent attachments and Project defaults cannot
+grant it. Personal account credentials remain separately owned. The managed Station
 engine resolves the current principal and Project per call. Claude Code and Codex
 select that session owner's OAuth account before engine launch and deliver a
 session-scoped loopback proxy. Station refreshes remote credentials at request

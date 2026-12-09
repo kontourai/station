@@ -1,4 +1,5 @@
 import { useCredentialRecoveryQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import type { AgentEditorFormProps } from './types';
 
@@ -115,9 +116,8 @@ export function AgentEditorCredentialProfile({
           </InfoTip>
         )}
       </div>
-      <select
+      <Select
         id="ae-credential-profile"
-        className="editor-input"
         value={pinned}
         disabled={locked}
         aria-describedby={
@@ -149,7 +149,7 @@ export function AgentEditorCredentialProfile({
         {!pinnedIsKnown && (
           <option value={pinned}>{pinned} (not on this engine)</option>
         )}
-      </select>
+      </Select>
       {noAccounts && (
         <span className="editor-hint" id="ae-credential-profile-empty">
           No separate accounts yet. Add them on the engine&apos;s page in

@@ -48,7 +48,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: [
       {
         id: 'fixture-engine',
-        name: screens.engine === 'claude' ? 'Claude Code' : 'Muse Code',
+        name: screens.engine === 'claude' ? 'Claude Code' : screens.engine,
         type: screens.engine,
         config: { engineId: screens.engine },
       },
@@ -120,7 +120,12 @@ beforeEach(() => {
               status: 'ok',
               windows: [
                 { label: 'Session', usedPercent: 99 },
-                { label: 'Weekly limit', usedPercent: 31 },
+                { id: 'seven-day', label: '7-day limit', usedPercent: 31 },
+                {
+                  id: 'seven-day-opus',
+                  label: 'Opus · weekly',
+                  usedPercent: 97,
+                },
               ],
             },
           }
@@ -149,9 +154,7 @@ test('draws what the agent is made of once, each part linking to its tab', () =>
 
 test('Runs on shows engine, provider, account and model, and an allowance only for Claude and Codex subscriptions', () => {
   const view = mount();
-  expect(
-    screen.getByText('Claude subscription · Fixture account'),
-  ).toBeTruthy();
+  expect(screen.getByText('Claude subscription')).toBeTruthy();
   expect(screen.getByText('Fixture model')).toBeTruthy();
   expect(
     screen.getByText('69% left this week on Fixture account'),
@@ -194,4 +197,55 @@ test("Where it's used lists the automations that name this agent, where it's ava
   ).toBeTruthy();
   fireEvent.click(within(own).getByRole('link', { name: 'Project settings' }));
   expect(navigationStore.getSnapshot().pathname).toBe('/projects/none/edit');
+});
+
+test('ordinary Codex weekly allowance excludes the tighter Code Review window', () => {
+  screens.engine = 'codex';
+  screens.useUsage.mockReturnValue({
+    data: {
+      status: 'ok',
+      windows: [
+        {
+          id: 'secondary',
+          label: 'Weekly limit',
+          durationSeconds: 604800,
+          usedPercent: 29,
+        },
+        {
+          id: 'code-review-secondary',
+          label: 'Code review · weekly',
+          durationSeconds: 604800,
+          usedPercent: 96,
+        },
+      ],
+    },
+  });
+  const view = mount();
+  expect(
+    screen.getByText('71% left this week on Fixture account'),
+  ).toBeTruthy();
+  view.unmount();
+  screens.useUsage.mockReturnValue({
+    data: {
+      status: 'ok',
+      windows: [
+        {
+          id: 'code-review-secondary',
+          label: 'Code review · weekly',
+          durationSeconds: 604800,
+          usedPercent: 96,
+        },
+      ],
+    },
+  });
+  mount();
+  expect(screen.queryByText(/left this week/)).toBeNull();
+});
+
+test('an explicitly bound Station engine uses Station default instructions when the draft is empty', () => {
+  screens.engine = 'station';
+  mount({ ...writer, prompt: '' });
+  expect(
+    screen.getByText("None yet. Uses Station's default instructions."),
+  ).toBeTruthy();
 });

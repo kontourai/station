@@ -2666,6 +2666,11 @@ reads this catalog through [useAgentToolsQuery](../../packages/sdk/src/query-dom
 POST /agents/:slug/tools
 ```
 
+The attachment is checked against the Agent's engine and owning Project.
+Station Control is reserved and returns 403. Source-wide approval requires
+confirmation of the installed instance through the Agent editor save route.
+Detaching removes the source's saved approval rules and instance binding.
+
 **Request Body**:
 ```json
 {

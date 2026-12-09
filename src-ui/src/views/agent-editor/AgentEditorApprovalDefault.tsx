@@ -1,4 +1,5 @@
 import type { ApprovalMode } from '@kontourai/station-contracts/provider';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import { ManagedApprovalCeilingNote } from '../../components/managed/ManagedApprovalCeilingNote';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
@@ -11,6 +12,18 @@ import {
   nonAcpApprovalEngine,
 } from '../../utils/approvalMode';
 import type { AgentEditorFormProps } from './types';
+
+export function agentApprovalModeLabel(
+  value: ApprovalMode | undefined,
+  settingsMode?: ApprovalMode,
+): string | undefined {
+  const option = APPROVAL_MODE_OPTIONS.find(
+    (item) => item.value === (value ?? settingsMode ?? 'ask'),
+  );
+  return value
+    ? option?.label
+    : `Same as Settings (${option?.label ?? 'Ask first'})`;
+}
 
 /**
  * #2436 (owner request): the approval posture this Agent's sessions start
@@ -61,9 +74,8 @@ export function AgentEditorApprovalDefault({
           Default in a chat returns to. A chat can still pick its own.
         </InfoTip>
       </div>
-      <select
+      <Select
         id="ae-approval-default"
-        className="editor-input"
         value={value}
         disabled={locked}
         aria-describedby={
@@ -87,13 +99,7 @@ export function AgentEditorApprovalDefault({
         }
       >
         <option value="">
-          Same as Settings (
-          {
-            APPROVAL_MODE_OPTIONS.find(
-              (option) => option.value === (settingsMode ?? 'ask'),
-            )?.label
-          }
-          )
+          {agentApprovalModeLabel(undefined, settingsMode)}
         </option>
         {APPROVAL_MODE_OPTIONS.filter(
           (option) => option.value !== 'connection-default',
@@ -107,7 +113,7 @@ export function AgentEditorApprovalDefault({
             </option>
           );
         })}
-      </select>
+      </Select>
       <ManagedApprovalCeilingNote
         className="editor-hint"
         id="ae-approval-default-managed"

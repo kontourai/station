@@ -14,11 +14,11 @@ import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { InlineLink } from '../../components/InlineLink';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { PageSection } from '../../components/PageSection';
-import { StatusSummary } from '../../components/StatusSummary';
+import { PageSection, PageSectionGroup } from '../../components/PageSection';
+import { StatusChip } from '../../components/StatusChip';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { scheduleForJob } from '../../components/scheduler/scheduleValue';
-import { Empty, SkeletonList } from '../../components/state';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import type { AgentData } from '../../contexts/AgentsContext';
 import {
   useApiBase,
@@ -50,7 +50,7 @@ export function AgentProjectAvailability({ agent }: { agent: AgentData }) {
   if (projects.isPending)
     return <SkeletonList count={2} label="Loading projects" />;
   if (projects.isError && !projects.data)
-    return <p>Projects are unavailable.</p>;
+    return <ErrorState variant="compact" title="Projects are unavailable" />;
   const visible = (projects.data ?? []).filter(
     (project): project is ProjectMetadata => !('kind' in project),
   );
@@ -103,7 +103,8 @@ function AgentAutomations({ slug }: { slug: string }) {
   });
   if (jobs.isPending)
     return <SkeletonList count={2} label="Loading automations" />;
-  if (jobs.isError && !jobs.data) return <p>Automations are unavailable.</p>;
+  if (jobs.isError && !jobs.data)
+    return <ErrorState variant="compact" title="Automations are unavailable" />;
   const named =
     jobs.data?.filter((job) =>
       job.target?.kind === 'dedicated'
@@ -112,7 +113,7 @@ function AgentAutomations({ slug }: { slug: string }) {
     ) ?? [];
 
   return (
-    <PageSection title="Automations that name this agent">
+    <>
       {named.length > 0 ? (
         <PageGroupList>
           {named.map((job) => (
@@ -128,9 +129,9 @@ function AgentAutomations({ slug }: { slug: string }) {
           ))}
         </PageGroupList>
       ) : (
-        <p>No automations use it.</p>
+        <Empty variant="compact" label="No automations use it" />
       )}
-    </PageSection>
+    </>
   );
 }
 
@@ -182,9 +183,11 @@ export function AgentOverview({
     usageData?.status === 'ok'
       ? {
           ...usageData,
-          windows: usageData.windows.filter(
-            (window) =>
-              window.durationSeconds === 604800 || /week/i.test(window.label),
+          windows: usageData.windows.filter((window) =>
+            engine?.type === 'claude'
+              ? window.id === 'seven-day'
+              : (window.id === 'primary' || window.id === 'secondary') &&
+                window.durationSeconds === 604800,
           ),
         }
       : undefined,
@@ -232,9 +235,9 @@ export function AgentOverview({
       label: 'Instructions',
       body:
         form.prompt.trim().split('\n')[0] ||
-        (form.execution.agentConnectionId
-          ? `None. ${route.engine} uses its own.`
-          : "None yet. Uses Station's default instructions."),
+        (route.engineId === 'station'
+          ? "None yet. Uses Station's default instructions."
+          : `None. ${route.engine} uses its own.`),
     },
     {
       tab: 'skills',
@@ -269,9 +272,9 @@ export function AgentOverview({
 
   return (
     <div className="agent-overview page-columns">
-      <div className="content-stack">
+      <div className="page-columns__main">
         <PageSection title={`What ${agent.name} is made of`}>
-          <p>{AGENT_DEFINITION}</p>
+          <p className="editor-hint">{AGENT_DEFINITION}</p>
           <div className="agent-overview__parts">
             {parts.map(({ tab, label, body, detail }) => (
               <PageRow
@@ -279,52 +282,64 @@ export function AgentOverview({
                 className="agent-overview__part"
                 title={label}
                 description={
-                  <span className="agent-overview__part-summary">{body}</span>
+                  <>
+                    <span className="agent-overview__part-summary">{body}</span>
+                    {detail &&
+                      (tab === 'tools' ? (
+                        <StatusChip tone="caution">{detail}</StatusChip>
+                      ) : (
+                        <span>{detail}</span>
+                      ))}
+                  </>
                 }
                 to={
                   tabs.includes(tab)
                     ? agentPagePath(agent.slug, tab)
                     : undefined
                 }
-              >
-                {detail && (
-                  <span
-                    className={
-                      tab === 'tools' ? 'agents-list__problem' : undefined
-                    }
-                  >
-                    {detail}
-                  </span>
-                )}
-              </PageRow>
+              />
             ))}
           </div>
         </PageSection>
         <PageSection title="Where it's used">
-          <PageSection title="Available in">
+          <PageSectionGroup title="Available in">
             <AgentProjectAvailability agent={agent} />
-          </PageSection>
-          <AgentAutomations slug={agent.slug} />
-          <PageRow
-            label="Who can use it"
-            description={audienceWords(agent.audience)}
-          />
+          </PageSectionGroup>
+          <PageSectionGroup title="Automations that name this agent">
+            <AgentAutomations slug={agent.slug} />
+          </PageSectionGroup>
+          <PageSectionGroup title="Who can use it">
+            <p className="editor-hint">{audienceWords(agent.audience)}</p>
+          </PageSectionGroup>
         </PageSection>
       </div>
-      <aside>
+      <aside className="page-columns__aside">
         <PageSection
           title="Runs on"
           actions={
-            <InlineLink to={agentPagePath(agent.slug, 'runs-on')}>
+            <InlineLink
+              className="agent-overview__action"
+              to={agentPagePath(agent.slug, 'runs-on')}
+            >
               Change
             </InlineLink>
           }
         >
-          <StatusSummary title={route.engine} />
-          {(route.provider || route.account) && (
-            <p>{[route.provider, route.account].filter(Boolean).join(' · ')}</p>
-          )}
-          {route.model && <p>{route.model}</p>}
+          <dl className="page-facts">
+            {[
+              ['Engine', route.engine],
+              ['Provider', route.provider],
+              ['Account', route.account],
+              ['Model', route.model],
+            ].flatMap(([label, value]) =>
+              value
+                ? [
+                    <dt key={`${label}-term`}>{label}</dt>,
+                    <dd key={`${label}-value`}>{value}</dd>,
+                  ]
+                : [],
+            )}
+          </dl>
           {allowanceLabel && allowance && (
             <div className="content-stack">
               <AllowanceMeter left={allowance.left} label={allowanceLabel} />

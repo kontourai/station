@@ -27,7 +27,20 @@ const state = vi.hoisted(() => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => state.query,
   useEngineConnectionsQuery: () => ({}),
-  useModelConnectionsQuery: () => ({}),
+  useModelConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'provider',
+        name: 'Fixture provider',
+        type: 'openai-compat',
+        kind: 'model',
+        config: {},
+        enabled: true,
+        status: 'ready',
+        capabilities: ['llm'],
+      },
+    ],
+  }),
   useIntegrationsQuery: () => ({}),
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
@@ -107,7 +120,9 @@ test('lists your agents first, each with what it runs on', () => {
       .getAllByRole('link')
       .map((link) => link.textContent),
   ).toEqual(['A reviewer', 'Writer']);
-  expect(within(yourAgents).getByText('Station · Fixture model')).toBeTruthy();
+  expect(
+    within(yourAgents).getByText('Station · Fixture provider · Fixture model'),
+  ).toBeTruthy();
   expect(
     within(readyMade)
       .getByRole('link', { name: 'Station Assistant' })
@@ -127,7 +142,7 @@ test('a failed refresh keeps stale rows with one retry', () => {
   state.query.isSuccess = false;
   renderList([writer]);
   expect(screen.getByRole('link', { name: 'Writer' })).toBeTruthy();
-  expect(screen.getByText('Couldn’t refresh agents')).toBeTruthy();
+  expect(screen.getByText("Couldn't refresh agents")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(state.query.refetch).toHaveBeenCalledOnce();
 });

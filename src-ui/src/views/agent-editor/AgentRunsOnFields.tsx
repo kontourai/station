@@ -69,7 +69,12 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
               models={models}
             />
           ) : (
-            <p className="editor-hint">{displayName} chooses its model.</p>
+            <div className="content-stack">
+              <p className="editor-hint">{displayName} chooses its model.</p>
+              {!modelSelectable && form.modelId && (
+                <p className="editor-hint">Saved model: {form.modelId}</p>
+              )}
+            </div>
           )}
         </>
       )}

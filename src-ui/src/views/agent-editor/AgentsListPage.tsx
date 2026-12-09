@@ -19,6 +19,7 @@ import {
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
+import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
@@ -32,6 +33,7 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { agentRunsOn } from '../../lib/agentRunsOn';
+import { connectionEngineId } from '../../utils/execution';
 import { engineRoute } from '../engines/engine-rows';
 import {
   AGENT_DEFINITION,
@@ -85,7 +87,7 @@ function AgentListRow({
   to,
   status,
   tool,
-  mobile,
+  engineIcon,
   runsOn,
   controls,
 }: {
@@ -94,40 +96,24 @@ function AgentListRow({
   to: string;
   status?: ListStatus;
   tool?: string;
-  mobile: boolean;
+  engineIcon?: ReactNode;
   runsOn: ReactNode;
   controls?: ReactNode;
 }) {
-  const chip = status && (
-    <div className="agents-list__status">
-      <StatusChip tone={status.tone}>{status.label}</StatusChip>
-      {status.reason && <span>{status.reason}</span>}
-    </div>
-  );
-
   return (
     <PageRow
       title={name}
-      className={mobile ? 'agents-list__row--phone' : 'agents-list__row'}
       to={to}
-      icon={agent && <AgentIcon agent={agent} size="small" />}
+      icon={agent ? <AgentIcon agent={agent} size="small" /> : engineIcon}
       description={
-        (tool || mobile) && (
-          <>
-            {tool && <span className="agents-list__problem">{tool}</span>}
-            {mobile && runsOn}
-          </>
-        )
+        <>
+          {runsOn}
+          {status?.reason && <span>{status.reason}</span>}
+          {tool && <span className="agents-list__problem">{tool}</span>}
+        </>
       }
       status={
-        mobile ? (
-          chip
-        ) : (
-          <div className="agents-list__facts">
-            {runsOn}
-            {chip}
-          </div>
-        )
+        status && <StatusChip tone={status.tone}>{status.label}</StatusChip>
       }
       control={controls}
     />
@@ -199,7 +185,6 @@ export function AgentsListPage({
         <Button
           variant="primary"
           size="sm"
-          className={mobile ? 'agents-list__new--phone' : undefined}
           aria-label="New agent"
           onClick={onNew}
         >
@@ -209,7 +194,7 @@ export function AgentsListPage({
       {query.isError && (
         <ErrorState
           variant={hasRows ? 'compact' : 'default'}
-          title={hasRows ? 'Couldn’t refresh agents' : "Couldn't load agents"}
+          title={hasRows ? "Couldn't refresh agents" : "Couldn't load agents"}
           description={hasRows ? 'This list may be out of date.' : undefined}
           action={
             <Button size="sm" onClick={() => void query.refetch()}>
@@ -219,13 +204,6 @@ export function AgentsListPage({
         />
       )}
       {query.isLoading && !hasRows && <SkeletonList count={3} />}
-      {!mobile && hasRows && (
-        <div className="agents-list__columns">
-          <span>Agent</span>
-          <span>Runs on</span>
-          <span>Status</span>
-        </div>
-      )}
       {(authored.length > 0 || query.isSuccess) && (
         <PageGroup label={AUTHORED_BAND_LABEL}>
           {authored.length === 0 ? (
@@ -243,7 +221,6 @@ export function AgentsListPage({
                   to={`/agents/${encodeURIComponent(agent.slug)}`}
                   status={status}
                   tool={agentToolProblem(agent, integrations)}
-                  mobile={mobile}
                   runsOn={
                     <RunsOnLabel
                       agent={agent}
@@ -279,7 +256,6 @@ export function AgentsListPage({
                 to="/agents/station"
                 status={station.status}
                 tool={agentToolProblem(station.agent, integrations)}
-                mobile={mobile}
                 runsOn={
                   <RunsOnLabel
                     agent={station.agent}
@@ -310,9 +286,26 @@ export function AgentsListPage({
                     ? `/agents/${encodeURIComponent(agent.slug)}`
                     : engineRoute(engine.id)
                 }
+                engineIcon={
+                  <BrandIcon
+                    name={engine.name}
+                    id={engine.id}
+                    engineId={
+                      engine.connection
+                        ? connectionEngineId(engine.connection)
+                        : undefined
+                    }
+                    icon={
+                      typeof engine.connection?.config.icon === 'string'
+                        ? engine.connection.config.icon
+                        : undefined
+                    }
+                    identiconSeed={`engine:${engine.id}`}
+                    size={24}
+                  />
+                }
                 status={{ ...engine.status, reason: engine.reason }}
                 tool={agent && agentToolProblem(agent, integrations)}
-                mobile={mobile}
                 runsOn={
                   <RunsOnLabel
                     agent={agent}

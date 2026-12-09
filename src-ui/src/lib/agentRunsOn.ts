@@ -1,6 +1,10 @@
 import type { EngineAccounts } from '@kontourai/station-contracts/engine-accounts';
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
+import {
+  classifyManagedModelBinding,
+  managedModelPreference,
+} from '@kontourai/station-contracts/managed-model-binding';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { AgentData } from '../contexts/AgentsContext';
 import { connectionEngineId } from '../utils/execution';
@@ -60,13 +64,27 @@ export function agentRunsOn(
   const accountRef =
     agent.execution?.credentialProfileRef ?? accounts?.activeProfileRef;
   const account =
-    accounts && accounts.accounts.length > 1
+    accounts &&
+    (accounts.accounts.length > 1 || agent.execution?.credentialProfileRef)
       ? accounts.accounts.find((item) => item.ref === accountRef)?.label
       : undefined;
+  const modelSelection = resolveEngineCapabilityMatrix(
+    connectionId ?? engineId,
+    connection,
+  ).modelSelection;
   const modelId =
-    agent.execution?.modelId ??
-    agent.model ??
-    (engineId === 'station' ? defaults?.model : undefined);
+    engineId === 'station'
+      ? managedBinding?.kind === 'resolved'
+        ? managedModelPreference(
+            agent.execution?.modelId,
+            agent.model,
+            providerConnection?.config.defaultModel,
+            defaults?.model,
+          )
+        : undefined
+      : engineId && modelSelection.state !== 'unsupported'
+        ? agent.execution?.modelId || agent.model || undefined
+        : undefined;
   const model =
     agent.modelOptions?.find((item) => item.id === modelId)?.name ??
     modelId ??
@@ -74,6 +92,7 @@ export function agentRunsOn(
 
   return {
     engine,
+    engineId,
     provider,
     account,
     model,

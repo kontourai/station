@@ -173,6 +173,23 @@ function ToolsTab({
     execution: form.execution,
   };
 
+  const postureFor = (id: string) => {
+    const posture = toolPosture(withPosture, id, stationDefault);
+    if (posture !== 'always') return posture;
+    if (
+      form.toolSourceConsent?.[id] ||
+      form.toolsOriginal?.mcpServerInstances?.[id]
+    )
+      return posture;
+    const legacy = `${id}_*`;
+    const wildcard = form.tools.autoApprove.some((rule) =>
+      [mcpToolApprovalKey(id), legacy, normalizeToolName(legacy), '*'].includes(
+        rule,
+      ),
+    );
+    return wildcard ? 'ask' : posture;
+  };
+
   return (
     <div className="content-stack">
       {finding && <p role="status">{finding.message}</p>}
@@ -198,7 +215,7 @@ function ToolsTab({
             form.toolSourceReview?.[id] ??
             form.toolsOriginal?.mcpServerInstances?.[id];
           const replaced = bound !== undefined && bound !== source?.instanceId;
-          const posture = toolPosture(withPosture, id, stationDefault);
+          const posture = postureFor(id);
           const exceptions = [
             ...(form.tools.autoApprove ?? []),
             ...(form.tools.askBeforeUse ?? []),
@@ -267,6 +284,7 @@ function ToolsTab({
             >
               <Button
                 variant="ghost"
+                className="agent-page__tool-action"
                 disabled={disabled || !source || replaced}
                 onClick={() => setChoosing(id)}
               >
@@ -274,6 +292,7 @@ function ToolsTab({
               </Button>
               <Button
                 variant="ghost"
+                className="agent-page__tool-action"
                 disabled={disabled}
                 aria-label={`Remove ${name}`}
                 onClick={() =>
@@ -298,10 +317,10 @@ function ToolsTab({
                     ['replace', 'Use only these'],
                   ] as const
                 ).map(([mode, label]) => (
-                  <Button
+                  <button
+                    type="button"
                     key={mode}
                     className="segmented__option"
-                    variant="ghost"
                     disabled={disabled}
                     aria-pressed={keepsNative === (mode === 'add')}
                     onClick={() =>
@@ -312,7 +331,7 @@ function ToolsTab({
                     }
                   >
                     {label}
-                  </Button>
+                  </button>
                 ))}
               </fieldset>
             }
@@ -320,6 +339,7 @@ function ToolsTab({
         )}
         <PageRow
           title="Station's instructions"
+          description="Adds Station's guidance to this agent's instructions."
           control={
             <Toggle
               label="Station's instructions"
@@ -337,7 +357,7 @@ function ToolsTab({
         {engineId === 'claude' && (
           <PageRow
             title="Browser tools"
-            description="Lets this agent use the project’s browser."
+            description="Lets this agent use the project's browser."
             control={
               <Toggle
                 label="Browser tools"
@@ -382,13 +402,12 @@ function ToolsTab({
           </PageGroupList>
         </PageSection>
       )}
-      <p>
+      <p className="editor-hint">
         New chats use saved tools. Revoking access can also affect running
         chats.
+        {authoredIds.some((id) => postureFor(id) === 'ask') &&
+          ' Autopilot can still run a tool without asking.'}
       </p>
-      {canAsk && authoredIds.length > 0 && (
-        <p>A bounded Autopilot grant can allow a tool to run without asking.</p>
-      )}
       <InlineLink to="/customize/tools">
         Add and sign in to servers in Customize › Tools
       </InlineLink>
@@ -414,7 +433,7 @@ function ToolsTab({
       <ConfirmModal
         isOpen={!!confirming}
         title="Run without asking?"
-        message={`${form.name} can use ${confirmed?.name ?? 'this server'}’s current and future tools without asking, subject to Station policy. Individual tool choices still apply.`}
+        message={`${form.name} can use the current tools from ${confirmed?.name ?? 'this server'}, and any it adds later, without asking. You can still choose tools one by one.`}
         confirmLabel="Run without asking"
         confirmDisabled={!confirmValid}
         onCancel={() => setConfirming(undefined)}
