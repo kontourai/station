@@ -1820,7 +1820,11 @@
 
     "src-ui/src/app-shell/ShellBootBoundary.tsx",
 
-    "src-server/routes/plugins/plugin-safe-mode-routes.ts"
+    "src-server/routes/plugins/plugin-safe-mode-routes.ts",
+
+    "docs/architecture/modules/work-and-projects.md",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts"
   ],
 
   "checks": [

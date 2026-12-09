@@ -191,6 +191,8 @@ function Harness({
     input: stored?.input ?? input,
     attachments: [],
     attachmentError: null,
+    refusedAttachments: [],
+    dismissRefusedAttachment: () => {},
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,

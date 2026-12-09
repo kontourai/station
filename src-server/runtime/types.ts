@@ -698,6 +698,11 @@ export interface RuntimeContext {
   acpProviderSecretResolver?: ACPProviderSecretResolver;
   providerService: ProviderService;
   knowledgeService: KnowledgeService;
+  memoryPitfall?: (
+    request: Request,
+    sessionId: string,
+    action: import('../knowledge-store/memory-pitfall.js').MemoryToolAction,
+  ) => Promise<boolean>;
   /**
    * The briefing from the signed-in person's private memory, for a new
    * session's first turn. Set only when the Private memory preview is on. It
@@ -706,15 +711,7 @@ export interface RuntimeContext {
    */
   memoryBrief?: (
     request: Request,
-    session?: {
-      /**
-       * `undefined`: a direct caller. A string: Station's own relay, which
-       * recorded this person as the session's owner. `null`: Station's own relay
-       * with no owner recorded.
-       */
-      relayOwner?: string | null;
-      conversationId?: string;
-    },
+    session?: import('../knowledge-store/memory-brief-provider.js').MemoryBriefSession,
   ) => Promise<{
     text: string | null;
     entries: number;

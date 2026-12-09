@@ -445,6 +445,7 @@ const SURFACE_COMMANDS = [
   'notifications',
   'monitoring',
   'schedule',
+  'setup-bundle',
   'automation',
   'runs',
   'review',
