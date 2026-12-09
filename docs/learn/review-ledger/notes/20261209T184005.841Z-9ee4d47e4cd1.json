@@ -1,0 +1,7 @@
+{
+  "revision": "a7e172dde997aee39c0900e9d18906fa6c2ef458",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the notification history approval path through AttentionHistoryItem and the shared request controls. The timing change attaches the desktop outside-press listener before paint. The existing inbox labels and grant choices still follow the cited request controls.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]}
+  ]
+}
