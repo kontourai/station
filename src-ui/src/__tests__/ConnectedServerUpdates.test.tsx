@@ -250,6 +250,7 @@ async function renderHarness({
   queueIdentity = false,
   profileOverrides = {},
   coreUpdate = () => ({ updateAvailable: false }),
+  developerTools = false,
 }: {
   store?: StationProfileStore;
   bundledStatus?: BundledServerStatus | null;
@@ -265,7 +266,17 @@ async function renderHarness({
   queueIdentity?: boolean;
   profileOverrides?: Partial<typeof DESKTOP_PROFILE>;
   coreUpdate?: () => unknown;
+  /** Developer tools on this device: the source disclosure's gate. */
+  developerTools?: boolean;
 } = {}) {
+  // Written before the fresh module graph below reads device settings.
+  localStorage.setItem(
+    'station-device-settings-v1',
+    JSON.stringify({
+      version: 3,
+      values: { developerToolsEnabled: developerTools },
+    }),
+  );
   identityBody = identity;
   identityMode = queueIdentity ? 'queue' : 'auto';
   identityFailure = failureStatus;
@@ -536,6 +547,7 @@ describe('ConnectedServerUpdates', () => {
 
     async function renderArchive(coreUpdate: () => unknown) {
       const rendered = await renderHarness({
+        developerTools: true,
         store: PAIRED_STORE,
         profileOverrides: { supervisesBundledServer: false },
         identity: REMOTE_IDENTITY,
@@ -967,6 +979,7 @@ describe('ConnectedServerUpdates', () => {
 
   it('a status naming its install kind replaces the unresolved "method unknown" line (#2675 D3)', async () => {
     await renderHarness({
+      developerTools: true,
       store: PAIRED_STORE,
       bundledStatus: null,
       profileOverrides: { supervisesBundledServer: true },
@@ -1565,6 +1578,7 @@ describe('ConnectedServerUpdates', () => {
 
     it('opening the advanced disclosure requests source details only then, and shows the invalid-stamp copy with its technical detail', async () => {
       await renderHarness({
+        developerTools: true,
         bundledStatus: sidecarStatus(),
         coreUpdate: INVALID_STAMP_BODY,
       });
@@ -1603,6 +1617,86 @@ describe('ConnectedServerUpdates', () => {
       ).toBeTruthy();
     });
 
+    it.each([false, true])(
+      'offers source installation details only with developer tools on (developerTools=%s)',
+      async (developerTools) => {
+        await renderHarness({
+          developerTools,
+          store: PAIRED_STORE,
+          profileOverrides: { supervisesBundledServer: false },
+          identity: () =>
+            identityResponseFor({
+              instanceId: 'remote-instance',
+              bootId: 'remote-boot',
+              devicePresentation: {
+                deviceClass: 'paired',
+                hostName: 'Office host',
+              },
+            }),
+          coreUpdate: MISSING_STAMP_BODY,
+        });
+        await waitConnected();
+        await waitIdentitySettled();
+        // The card answered (its own refusal line) before the gate is read.
+        expect(
+          await screen.findByText(
+            'This server has no install record, so Station can’t check for updates. Update it with the method that installed it.',
+          ),
+        ).toBeTruthy();
+        expect(!!screen.queryByText('Source installation details')).toBe(
+          developerTools,
+        );
+      },
+    );
+
+    it.each([false, true])(
+      'the built-in server offers source installation details only with developer tools on (developerTools=%s)',
+      async (developerTools) => {
+        await renderHarness({
+          developerTools,
+          bundledStatus: sidecarStatus(),
+          coreUpdate: MISSING_STAMP_BODY,
+        });
+        await waitConnected();
+        expect(
+          await screen.findByText(
+            'Built-in server — updated with this desktop app.',
+          ),
+        ).toBeTruthy();
+        expect(!!screen.queryByText('Source installation details')).toBe(
+          developerTools,
+        );
+      },
+    );
+
+    it('a built-in server with no source record shows no install-record warning in its disclosure', async () => {
+      await renderHarness({
+        developerTools: true,
+        bundledStatus: sidecarStatus(),
+        coreUpdate: MISSING_STAMP_BODY,
+      });
+      await waitConnected();
+      expect(
+        await screen.findByText(
+          'Built-in server — updated with this desktop app.',
+        ),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByText('Source installation details'));
+      // Shown only once the source answer arrived (the facts render from it).
+      expect(
+        await screen.findByText(
+          'No source checkout is recorded. This server updates with the app.',
+        ),
+      ).toBeTruthy();
+      expect(
+        transportCalls.some((url) => url.includes('/api/system/core-update')),
+      ).toBe(true);
+      expect(screen.queryByText(/no install record/)).toBeNull();
+      expect(
+        document.querySelector('.settings__update-msg--warning'),
+      ).toBeNull();
+    });
+
     /** A nightly bundle whose verified checkout makes the rebuild eligible. */
     const REBUILD_ELIGIBLE_BODY = () => ({
       installKind: 'desktop-bundle',
@@ -1622,6 +1716,7 @@ describe('ConnectedServerUpdates', () => {
     });
     it('the disclosure offers the bundle-source rebuild only to an eligible, identity-matching install', async () => {
       await renderHarness({
+        developerTools: true,
         bundledStatus: sidecarStatus(),
         coreUpdate: REBUILD_ELIGIBLE_BODY,
       });
@@ -1651,6 +1746,7 @@ describe('ConnectedServerUpdates', () => {
 
     it('an ineligible install shows the verified refusal reason instead of the rebuild action', async () => {
       await renderHarness({
+        developerTools: true,
         bundledStatus: sidecarStatus(),
         coreUpdate: () => ({
           installKind: 'desktop-bundle',
@@ -1688,6 +1784,7 @@ describe('ConnectedServerUpdates', () => {
 
     it('a failed refetch disables the rebuild offer and marks the disclosure facts historical', async () => {
       const { queryClient } = await renderHarness({
+        developerTools: true,
         bundledStatus: sidecarStatus(),
         coreUpdate: REBUILD_ELIGIBLE_BODY,
       });

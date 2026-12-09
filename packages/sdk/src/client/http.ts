@@ -671,6 +671,23 @@ export async function readJsonBody(response: Response): Promise<unknown> {
   }
 }
 
+/**
+ * The `data` of a `{success, data}` answer. A refusal whose body is not JSON
+ * keeps its status, and an unreadable or empty 2xx is refused the same way,
+ * with `fallback` as its message.
+ */
+export async function readEnvelopeData<T>(
+  response: Response,
+  fallback: string,
+): Promise<T> {
+  const body = (await readJsonBody(response)) as
+    | { success?: boolean; data?: T }
+    | undefined;
+  if (!response.ok || !body?.success || body.data === undefined)
+    throw envelopeError(response, body, fallback);
+  return body.data;
+}
+
 export interface ClientRequestSelector {
   url: string;
   requestScope?: ApiRequestScope;

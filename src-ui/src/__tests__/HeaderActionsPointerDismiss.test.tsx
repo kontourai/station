@@ -115,7 +115,6 @@ function Header() {
   const [showNotifications, setShowNotifications] = useState(false);
   return (
     <HeaderActions
-      helpPrompts={[]}
       showHelp={false}
       showNotifications={showNotifications}
       showOverflow={false}
@@ -123,7 +122,6 @@ function Header() {
       onCloseHelp={vi.fn()}
       onCloseNotifications={() => setShowNotifications(false)}
       onCloseOverflow={vi.fn()}
-      onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
       onOpenStation={() => {}}
       onOpenProfile={vi.fn()}

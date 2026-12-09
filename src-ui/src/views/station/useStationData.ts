@@ -2,12 +2,13 @@ import { useConnections } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
+  useAttentionQuery,
   usePairedDevicesQuery,
   usePeerCredentialsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
+import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useAttentionInbox } from '../../hooks/useAttentionInbox';
 
 /** Devices that still have access, newest use first; revoked records are not access. */
 function devicesWithAccess(devices: readonly PairedDevice[]): PairedDevice[] {
@@ -18,8 +19,9 @@ function devicesWithAccess(devices: readonly PairedDevice[]): PairedDevice[] {
 
 /** Pending requests from devices asking for access, from the attention projection. */
 export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
-  const { items } = useAttentionInbox();
-  return items.filter(
+  const { apiBase } = useApiBase();
+  const { data } = useAttentionQuery(apiBase);
+  return (data?.items ?? []).filter(
     (item): item is DevicePairingAttentionItem =>
       item.kind === 'device-pairing',
   );

@@ -1,0 +1,27 @@
+{
+  "revision": "8b097dafb386b54345c09b6b398d22cca3503794",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added removal-failed to the refusal codes and said it is the one refusal after which part of the folder may be gone, with the pending discard finished by a later one that accepts the loss. Checked against the route and the provisioning service.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"The conversation worktree paragraph now says why a failed removal leaves a folder Git no longer lists, when the second discard removes it, and that a discard is never recorded while the folder is there. Checked against removeUnregisteredWorktreeFolder and its three tests.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Added the refusal code removal-failed: Git could not remove the worktree, part of the folder may be gone, and the discard stays pending. The contracts reference row names the refusal codes as a group and the design note describes this one in this change.","inputs":["packages/contracts/src/workspace-isolation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added the refusal code removal-failed: Git could not remove the worktree, part of the folder may be gone, and the discard stays pending. The contracts reference row names the refusal codes as a group and the design note describes this one in this change.","inputs":["packages/contracts/src/workspace-isolation.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"A discard now removes a folder Git no longer lists (what an interrupted removal leaves), only when the request accepts the loss and the folder's .git file still names a worktree of this repository; otherwise it refuses and touches nothing. The design note describes this in this change; the contracts reference is unaffected.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A discard now removes a folder Git no longer lists (what an interrupted removal leaves), only when the request accepts the loss and the folder's .git file still names a worktree of this repository; otherwise it refuses and touches nothing. The design note describes this in this change; the contracts reference is unaffected.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"A retry of a pending discard carries its own acceptance of uncommitted loss, so a discard first asked without it can still be finished. Described in the design note and API reference in this change.","inputs":["src-server/services/projects/worktree-output-settlement-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"A removal Git could not finish is answered as the refusal removal-failed (409) with a fixed sentence, where it was an unhandled failure. The API reference lists the code and what it means in this change.","inputs":["src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A removal Git could not finish is answered as the refusal removal-failed (409) with a fixed sentence, where it was an unhandled failure. The API reference lists the code and what it means in this change.","inputs":["src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the Worktree output settlement section changed (the removal-failed code and what a later discard does). The terminal design note and the integration guide cite other sections.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the Worktree output settlement section changed (the removal-failed code and what a later discard does). The terminal design note and the integration guide cite other sections.","inputs":["docs/reference/api.md"]}
+  ]
+}

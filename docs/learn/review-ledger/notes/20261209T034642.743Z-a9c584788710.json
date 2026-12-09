@@ -1,0 +1,95 @@
+{
+  "revision": "f53b4f1a43566ab882eebd643d78670561a358de",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked the restored Claude CLI distinction against the Claude invocation in triage.ts and the Station boot option in cli.ts.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the browser URL, desktop Settings action and CLI startup flag against their callers. The initial recovery read offers Retry before plugin admission. Safe mode remains a standalone view and the disablement route retains operator checks. The desktop scope is based on the shared shell and Settings source.","inputs":["docs/guides/plugins.md","src-server/routes/plugins/plugin-safe-mode-routes.ts","src-server/services/plugins/plugin-browser-recovery.ts","src-ui/src/app-shell/ShellBootBoundary.tsx","src-ui/src/components/registry/PluginRegistryGate.tsx","src-ui/src/core/PluginRegistry.ts","src-ui/src/views/SafeModeView.tsx","tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The Safe mode definition adds the separate Claude CLI flag used by station triage. The Station kernel term and guide link retain their meaning.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"The Safe mode definition adds the separate Claude CLI flag used by station triage. The Station kernel term and guide link retain their meaning.","inputs":["docs/glossary.md"]},
+
+    {"path":"README.md","note":"The new text describes where to open Safe mode and how to retry the initial check. Plugin installation, integration setup and the entry-point links in these documents retain their scope.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new text describes where to open Safe mode and how to retry the initial check. Plugin installation, integration setup and the entry-point links in these documents retain their scope.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The new text describes where to open Safe mode and how to retry the initial check. Plugin installation, integration setup and the entry-point links in these documents retain their scope.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"The Safe mode comment describes the existing plugin family scope and the operator requirement at the handler. Both route entries and all scope tiers are identical to the prior revision.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked initialize, reload and healthy-probe retry. Closed shell admission now reports paused and skips bundle loading. The transport, trust, plugin registration and plugin asset claims in the citing pages still match the same owners.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The boot boundary keeps admission for the same Station across credential rechecks, offers Retry on the initial read failure and opens a fresh recovery document after admission. Home and Chat module checks still gate the first admission.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The boot boundary keeps admission for the same Station across credential rechecks, offers Retry on the initial read failure and opens a fresh recovery document after admission. Home and Chat module checks still gate the first admission.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The route delegates identity and required-slot validation to PluginBrowserRecovery. Input refusal is HTTP 400 with the existing message and filesystem errors still propagate through server error handling. GET and operator enforcement keep their existing paths.","inputs":["src-server/routes/plugins/plugin-safe-mode-routes.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The route delegates identity and required-slot validation to PluginBrowserRecovery. Input refusal is HTTP 400 with the existing message and filesystem errors still propagate through server error handling. GET and operator enforcement keep their existing paths.","inputs":["src-server/routes/plugins/plugin-safe-mode-routes.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The existing isolated start fixture now checks STATION_SHELL_SAFE_MODE in the server child environment. The lifecycle and service launcher evidence cited for outside-agent behavior is unaffected.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The existing isolated start fixture now checks STATION_SHELL_SAFE_MODE in the server child environment. The lifecycle and service launcher evidence cited for outside-agent behavior is unaffected.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]}
+  ]
+}
