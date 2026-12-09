@@ -207,6 +207,15 @@ handoff. A private LAN peer does not become a local operator: internal lifecycle
 credentials still require a loopback socket. If either bind fails, startup
 fails rather than falling back to a wildcard listener.
 
+On a loopback-only listener, the opt-in
+[Wi-Fi listener](connections.md#accept-connections-from-this-wi-fi)
+(`lanListenerEnabled`, behind the `lan-listener` preview) adds listeners on
+this computer's private IPv4 addresses on the same port. They serve the same
+middleware and terminal capacity with the same loopback guarantee, follow the
+network every five seconds, and a failed bind is retried rather than fatal.
+The supervisor does not hold them: a drain closes them, and the next generation
+binds its own.
+
 When a launcher supplies a readiness file, the UI also requires a private
 snapshot declaring the expected SHA ready before authenticating the backend's
 boot identity. POSIX files must belong to the current user with no group or

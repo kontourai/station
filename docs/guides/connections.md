@@ -3079,6 +3079,53 @@ check that cannot answer (the CLI fails or times out, or Tailscale is offline,
 as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
 local network; devices that are not on the tailnet see it but cannot connect.
 
+<a id="accept-connections-from-this-wi-fi"></a>
+### Accept connections from this Wi-Fi
+
+A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
+behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
+in **Settings → Advanced → Feature previews**. With the preview on, Devices
+with access on such a host shows **Accept connections from this Wi-Fi** above
+**Let nearby devices find this Station**. It is a separate saved Station
+setting (`lanListenerEnabled`, default off); only the Station's local operator
+may change it, and a [managed policy](managed-policy.md#network-exposure)
+without `remote` clients refuses it. Turning it on is refused with the typed
+preview refusal while the preview is off; turning it off never is.
+
+With both on, Station keeps its `127.0.0.1` API listener and adds a listener on
+each of this computer's private IPv4 addresses (`10/8`, `172.16/12`,
+`192.168/16`), on the same port. It never binds a wildcard address, and the
+desktop app still starts its server with `STATION_HOST=127.0.0.1`: the server
+reads the saved setting itself. Each Wi-Fi listener serves the same app, so the
+same authentication middleware and terminal capacity apply. Addresses are
+rechecked every five seconds, as are the setting's preview and policy: a new
+network's address gains a listener, and a lost one, turning the setting off or
+turning the preview off closes it and ends its connections. A port taken on
+that address is reported ("Port … is in use. Station will try again.") and
+retried at the next check. The status line under the switch names the
+addresses ("Devices on this network can connect over unencrypted HTTP at
+192.168.1.20:…"); `GET /config/app` reports it as `lanListenerStatus`, only
+while the preview is on.
+
+Traffic on these listeners is **unencrypted HTTP**: anyone on the same network
+can observe it. A device on a Wi-Fi listener is a network peer, never this
+computer: the desktop's local grant is refused there
+(`local_grant_forbidden`), Station's own proxy attestation is honored only from
+a loopback socket, and a browser sign-in made there never gets this computer's
+home-possession standing. Connecting still needs a pairing code, an approved
+access request, or a saved device credential. Selecting such a Station from Nearby on a
+phone still asks for **Allow unencrypted** consent for that exact `http://`
+origin. A supervised restart (`station start` handoff) does not carry these
+listeners to the next generation: the old one closes them while draining and
+the new one binds them at its first check, so Wi-Fi connections can be refused
+for a few seconds.
+
+With nearby discovery also on, `_station._tcp` is published on the addresses
+that have a Wi-Fi listener, with that listener's port and TXT `v=1`,
+`transport=http` (plus an `appOrigin` hint when the host also owns one HTTPS app
+address), and the status reads `published`. When the Wi-Fi listeners close, the
+advertisement falls back to the loopback-only behavior above.
+
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
 The default-off `dynamic-route-publications` preview can also publish an
@@ -3106,7 +3153,9 @@ QR flow remains available for remote access; LAN discovery does not enumerate
 another app's tailnet inventory or change Tailscale settings.
 
 The producer is owned by the [API listener lifecycle](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
-and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts).
+and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts);
+the [Wi-Fi listener controller](../../src-server/services/connections/lan-listener.ts)
+owns the listeners [above](#accept-connections-from-this-wi-fi).
 Its saved intent and observed status are read through the authorized config API.
 
 

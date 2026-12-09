@@ -126,6 +126,12 @@ export interface AppConfig {
   providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
+  /**
+   * Opt-in plain-HTTP listeners on this computer's private IPv4 addresses,
+   * beside a loopback-only API listener (the `lan-listener` Feature Preview).
+   * Absent is disabled.
+   */
+  lanListenerEnabled?: boolean;
   /** What this Station is called on every device; absent reads as the computer's name. */
   stationName?: string;
   trustedConsentOrigin?: string;
@@ -652,6 +658,25 @@ export interface LanDiscoveryStatus {
    * whatever the discovery choice. Absent when no listener is running.
    */
   localOnly?: boolean;
+}
+
+/**
+ * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
+ * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ *
+ * - `disabled`: the setting is off, or the managed policy refuses it.
+ * - `listening`: plain-HTTP listeners on `addresses`, all on `port`.
+ * - `unavailable`: on, but no private address could be listened on yet.
+ * - `not-needed`: the API listener already accepts network connections, so
+ *   the setting changes nothing.
+ */
+export interface LanListenerStatus {
+  state: 'disabled' | 'listening' | 'unavailable' | 'not-needed';
+  message: string;
+  port?: number;
+  addresses?: string[];
+  /** Set when the managed policy refuses the setting. */
+  managedPolicy?: true;
 }
 
 // ---------------------------------------------------------------------------

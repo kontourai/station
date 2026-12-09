@@ -10,6 +10,7 @@ import { replaceRuntimeTemplateVariables } from '../../../runtime/agents/runtime
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
 import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { lanListenersFor } from '../../../services/connections/lan-listener.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
@@ -316,6 +317,85 @@ describe('Config Routes', () => {
       body: JSON.stringify({ lanDiscoveryEnabled: 'true' }),
     });
     expect(invalid.status).toBe(400);
+  });
+
+  test('#6048: the Wi-Fi listener is the local operator’s, needs its preview to turn on, is refused by the managed policy, and reports status only with the preview', async () => {
+    const loader = createMockConfigLoader();
+    const listeners = lanListenersFor(loader);
+    let previewOn = false;
+    listeners.setPreview(() => previewOn);
+    const routes = (operator: boolean) =>
+      createConfigRoutes(
+        loader as any,
+        mockLogger,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => operator,
+      );
+    const put = (app: ReturnType<typeof routes>, enabled: unknown) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lanListenerEnabled: enabled }),
+      });
+    const operator = routes(true);
+
+    // Preview off: no status, and turning it on is the typed preview refusal.
+    expect(
+      (await json(await operator.request('/app'))).data,
+    ).not.toHaveProperty('lanListenerStatus');
+    const offPreview = await put(operator, true);
+    expect(offPreview.status).toBe(404);
+    expect(await json(offPreview)).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'lan-listener',
+    });
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+
+    previewOn = true;
+    // A paired device, even one that may change other settings, is refused.
+    const visitor = await put(routes(false), true);
+    expect(visitor.status).toBe(403);
+    expect((await json(visitor)).error).toBe(
+      'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+    );
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    const invalid = await put(operator, 'true');
+    expect(invalid.status).toBe(400);
+
+    const saved = await put(operator, true);
+    expect(saved.status).toBe(200);
+    expect((await json(saved)).data.lanListenerEnabled).toBe(true);
+    // No API listener runs in this route test.
+    expect(
+      (await json(await operator.request('/app'))).data.lanListenerStatus,
+    ).toEqual({
+      state: 'unavailable',
+      message: 'The Station listener is not running.',
+    });
+    // Turning it off needs no preview.
+    previewOn = false;
+    expect((await put(operator, false)).status).toBe(200);
+    previewOn = true;
+    expect(
+      (await json(await operator.request('/app'))).data.lanListenerStatus.state,
+    ).toBe('disabled');
+
+    listeners.refuseByManagedPolicy("Acme's policy manages remote access.");
+    const managed = await put(operator, true);
+    expect(managed.status).toBe(403);
+    expect(await json(managed)).toMatchObject({
+      success: false,
+      code: 'managed-policy-remote-clients',
+      error: "Acme's policy manages remote access.",
+    });
+    expect(
+      (await json(await operator.request('/app'))).data.lanListenerStatus,
+    ).toMatchObject({ state: 'disabled', managedPolicy: true });
   });
 
   test('log-level edit requires revision and idempotency, deduplicates replay, and conflicts on stale revision', async () => {

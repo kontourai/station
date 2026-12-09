@@ -3,6 +3,7 @@ import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import { isTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
 /**
  * Config Routes - app configuration management
  */
@@ -549,6 +550,8 @@ export function createConfigRoutes(
             : 'SHELL';
       }
       const delegationGrants = readDelegationGrants?.(c.req.raw);
+      // Absent while the `lan-listener` preview is off.
+      const lanListenerStatus = lanListenersFor(configLoader).snapshot();
       return c.json({
         success: true,
         data: {
@@ -557,6 +560,7 @@ export function createConfigRoutes(
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
+          ...(lanListenerStatus ? { lanListenerStatus } : {}),
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
           ...(terminalShellDefault
@@ -1367,6 +1371,17 @@ export function createConfigRoutes(
             authorizeContributionMutation?.(c.req.raw) !== true
           )
             throw new Error('LAN_DISCOVERY_OPERATOR_REQUIRED');
+          // #6048: who may open this Station to the Wi-Fi is the bound
+          // operator's choice, as for advertising it.
+          const lanListenerChange =
+            accepted.lanListenerEnabled !== undefined &&
+            accepted.lanListenerEnabled !==
+              (current.lanListenerEnabled ?? false);
+          if (
+            lanListenerChange &&
+            authorizeContributionMutation?.(c.req.raw) !== true
+          )
+            throw new Error('LAN_LISTENER_OPERATOR_REQUIRED');
           // The name every device shows for this Station is the bound
           // operator's to change; a paired device, even one allowed to
           // manage access, cannot rename the Station it only visits.
@@ -1405,6 +1420,22 @@ export function createConfigRoutes(
             lanDiscoveryFor(configLoader).managedPolicyRefusal() !== undefined
           )
             throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
+          if (
+            accepted.lanListenerEnabled === true &&
+            current.lanListenerEnabled !== true &&
+            lanListenersFor(configLoader).managedPolicyRefusal() !== undefined
+          )
+            throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
+          // Turning it on needs the preview; turning it off never does.
+          if (
+            lanListenerChange &&
+            accepted.lanListenerEnabled === true &&
+            !lanListenersFor(configLoader).previewEnabled()
+          )
+            throw new FeaturePreviewDisabledError(
+              'lan-listener',
+              'Wi-Fi connections',
+            );
           // A semantic contribution change needs the BOUND-OPERATOR verdict,
           // whatever scope the presenting credential claims — an absent
           // presented scope is NOT an operator, it is an unscoped caller, so
@@ -1507,8 +1538,11 @@ export function createConfigRoutes(
         }
         // Telemetry withdrawal must not wait for unrelated Agent activation.
         await onAppConfigPersisted?.(updated, confirmation);
-        if (!telemetryChoiceOnly && !allowanceChoiceOnly)
+        if (!telemetryChoiceOnly && !allowanceChoiceOnly) {
+          // The listeners first, so discovery advertises what now listens.
+          await lanListenersFor(configLoader).configure(updated);
           await lanDiscoveryFor(configLoader).configure(updated);
+        }
         return updated;
       };
       // The receipts go in first, under a journal that keeps every send
@@ -1696,7 +1730,8 @@ export function createConfigRoutes(
         );
       }
       const managedRefusal =
-        lanDiscoveryFor(configLoader).managedPolicyRefusal();
+        lanDiscoveryFor(configLoader).managedPolicyRefusal() ??
+        lanListenersFor(configLoader).managedPolicyRefusal();
       if (
         error instanceof Error &&
         error.message === MANAGED_POLICY_REMOTE_CLIENTS_CODE &&
@@ -1707,6 +1742,19 @@ export function createConfigRoutes(
             success: false,
             error: managedRefusal,
             code: MANAGED_POLICY_REMOTE_CLIENTS_CODE,
+          },
+          403,
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'LAN_LISTENER_OPERATOR_REQUIRED'
+      ) {
+        return c.json(
+          {
+            success: false,
+            error:
+              'Only this Station’s local operator can let devices on this Wi-Fi connect.',
           },
           403,
         );

@@ -1,4 +1,7 @@
-import type { LanDiscoveryStatus } from '@kontourai/station-contracts/config';
+import type {
+  LanDiscoveryStatus,
+  LanListenerStatus,
+} from '@kontourai/station-contracts/config';
 import {
   useConfigProvenanceQuery,
   useConfigQuery,
@@ -27,6 +30,12 @@ import {
  * its one HTTPS app address, and otherwise Connect a device is the way in.
  * Because that address is its tailnet name, its consent wording says the
  * setting may share it with the local network on any Wi-Fi the computer joins.
+ *
+ * With the Wi-Fi connections preview (#6048), such a Station first offers
+ * "Accept connections from this Wi-Fi": its own saved setting, which opens
+ * unencrypted listeners on this computer's private addresses. The server
+ * reports `lanListenerStatus` only while the preview is on and the listener is
+ * local-only, so without it this page is exactly what it was.
  */
 export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const query = useConfigQuery({ refetchInterval: 2000 });
@@ -34,7 +43,13 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const status: LanDiscoveryStatus | undefined = query.data?.lanDiscoveryStatus;
   const enabled = query.data?.lanDiscoveryEnabled === true;
   // #4517: the managed policy may lock this setting.
-  const managed = useConfigProvenanceQuery().data?.lanDiscoveryEnabled;
+  const provenance = useConfigProvenanceQuery().data;
+  const managed = provenance?.lanDiscoveryEnabled;
+  const listener: LanListenerStatus | undefined = query.data?.lanListenerStatus;
+  const offersListener =
+    listener !== undefined && listener.state !== 'not-needed';
+  const listenerEnabled = query.data?.lanListenerEnabled === true;
+  const listenerManaged = provenance?.lanListenerEnabled;
   // Settings and the phone call it "Let nearby devices find this Station".
   const label = `Let nearby devices find ${stationName}`;
   const pointedTo =
@@ -47,8 +62,33 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
     status?.localOnly === true
       ? 'It may share this computer’s tailnet address with the local network, on any Wi-Fi it joins.'
       : 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations.';
+  const listenerLabel = 'Accept connections from this Wi-Fi';
   return (
     <div className="station-nearby">
+      {offersListener ? (
+        <PageRow
+          id="lan-listener"
+          className="page-row--control-inline"
+          title={listenerLabel}
+          description="Devices on the same network can reach this Station over unencrypted HTTP. Connecting still needs a code or your approval."
+          status={<ManagedSettingBadge provenance={listenerManaged} />}
+          control={
+            <Toggle
+              checked={listenerEnabled}
+              showStateLabel
+              label={listenerLabel}
+              disabled={
+                query.isPending ||
+                query.isError ||
+                update.isPending ||
+                listener.managedPolicy === true ||
+                isManagedLock(listenerManaged)
+              }
+              onChange={(next) => update.mutate({ lanListenerEnabled: next })}
+            />
+          }
+        />
+      ) : null}
       <PageRow
         id="lan-discovery"
         className="page-row--control-inline"
@@ -71,6 +111,14 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
           />
         }
       />
+      {offersListener &&
+      !query.isPending &&
+      !query.isError &&
+      (listenerEnabled || listener.managedPolicy === true) ? (
+        <p className="station-devices__note" role="status">
+          {listener.message}
+        </p>
+      ) : null}
       {query.isPending ? (
         <SkeletonBlock count={1} label="Reading discovery status" />
       ) : query.isError ? (

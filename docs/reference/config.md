@@ -186,6 +186,28 @@ clients, discovery stays off whatever this value says, its status gives the
 policy's sentence, and turning it on is refused with
 `managed-policy-remote-clients`.
 
+### Wi-Fi listener
+
+`lanListenerEnabled` is a Station boolean, default `false`, saved in
+`config/app.json`. It takes effect only with the default-off `lan-listener`
+Feature Preview (Wi-Fi connections) and only while the API listener is
+loopback-only: Station then also listens on each private IPv4 address of this
+computer, on the API port, over plain HTTP. Changing it requires the bound
+Station owner, as for `lanDiscoveryEnabled`; a paired device is refused with
+`403`. Turning it on while the preview is off is refused with the typed `404`
+`feature_preview_disabled` refusal (`previewId: "lan-listener"`), and under a
+managed policy without `remote` clients with `403`
+`managed-policy-remote-clients`. Turning it off is always accepted. **Accept
+connections from this Wi-Fi**, under Devices with access, changes it.
+
+While the preview is on, the authorized config read also reports
+`lanListenerStatus`: `state` (`disabled`, `listening`, `unavailable` or
+`not-needed`), `message`, and, while listening, `addresses` and `port`;
+`managedPolicy: true` when the policy refuses it. `not-needed` means the API
+listener already accepts network connections. The status is an observation,
+not configuration. See
+[Accept connections from this Wi-Fi](../guides/connections.md#accept-connections-from-this-wi-fi).
+
 ### telemetry destinations
 
 Publisher keys include legacy `publisher:<id>` and signed plugin

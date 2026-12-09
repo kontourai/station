@@ -412,6 +412,24 @@ describe('managed limit without remote clients at real server startup', () => {
       code: REMOTE_CODE,
       error: expect.stringContaining("Acme's policy manages remote access"),
     });
+
+    // #6048: the Wi-Fi listener too, whatever its preview says; the policy
+    // answers before the preview does.
+    const wifi = await fetch(`${apiBase}/config/app`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${credential}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ lanListenerEnabled: true }),
+    });
+    const wifiBody = await wifi.text();
+    expect(wifi.status, wifiBody).toBe(403);
+    expect(JSON.parse(wifiBody)).toMatchObject({
+      success: false,
+      code: REMOTE_CODE,
+      error: expect.stringContaining("Acme's policy manages remote access"),
+    });
   }, 300_000);
 
   test('binds 127.0.0.1 for STATION_HOST=localhost even when the resolver maps localhost to another address', async () => {

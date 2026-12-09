@@ -22,6 +22,7 @@ import {
   type HonoServerConfig,
 } from '@voltagent/server-hono';
 import type { LanDiscovery } from '../../services/connections/lan-discovery.js';
+import type { LanListeners } from '../../services/connections/lan-listener.js';
 import {
   type TerminalGateway,
   terminalGatewayFor,
@@ -29,6 +30,7 @@ import {
 import {
   closeStableListener,
   type ListenerLink,
+  listenDirect,
   listenerLink,
 } from '../bootstrap/supervisor-link.js';
 
@@ -41,11 +43,17 @@ export type { HonoServerConfig } from '@voltagent/server-hono';
  * holds. VoltAgent's provider cannot: it probe-binds the port first and
  * refuses one that is in use. Station disables the framework WebSocket, and
  * the provider's startup banner and announcements are console output only.
+ *
+ * `lanListeners`, when given, may add Wi-Fi listeners beside a loopback-only
+ * API listener (the `lan-listener` Feature Preview): each serves this same
+ * app, so the same authorization middleware and terminal capacity, and is
+ * tracked for a supervisor drain but not held across generations.
  */
 export function stationHonoServer(
   config: HonoServerConfig & { port: number },
   link: () => ListenerLink = listenerLink,
   discovery?: LanDiscovery,
+  lanListeners?: LanListeners,
 ): ServerProviderFactory {
   return (deps): IServerProvider => {
     let servers: HttpServer[] = [];
@@ -108,7 +116,21 @@ export function stationHonoServer(
         }
         servers = starting;
         running = true;
-        await discovery?.bound(next);
+        if (lanListeners) {
+          const gateway = terminalGateway;
+          await lanListeners.attach({
+            primary: next,
+            createServer: () => {
+              const lan = createServer();
+              gateway?.mount(lan, link());
+              return lan;
+            },
+            listen: (server, address) =>
+              link().listenUnheld?.(server, address) ??
+              listenDirect(server, address),
+          });
+        }
+        await discovery?.bound(next, lanListeners);
         return { port };
       },
       async stop() {
@@ -116,6 +138,7 @@ export function stationHonoServer(
         running = false;
         terminalGateway?.stop();
         terminalGateway = undefined;
+        await lanListeners?.detach();
         await discovery?.stop();
         const stopping = servers;
         servers = [];

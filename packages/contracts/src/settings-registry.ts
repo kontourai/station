@@ -263,6 +263,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'lanListenerEnabled',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Accept connections from this Wi-Fi',
+    help: 'Let devices on the same network reach this Station over unencrypted HTTP.',
+    description:
+      'With the Wi-Fi connections Feature Preview, a Station that accepts only local connections also listens on this computer’s private network addresses. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the Station operator can change it.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'stationName',
     scope: 'station',
     descriptor: {

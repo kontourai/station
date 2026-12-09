@@ -49,6 +49,25 @@ the hint can outlive a removed mapping or Funnel turning on until Tailscale
 answers again. It stays a hint: Origin admission reads ownership on its own (an
 answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
+
+The separate **Accept connections from this Wi-Fi** setting
+(`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
+does widen it, deliberately and only on a loopback-only host: it adds
+plain-HTTP listeners on this computer's private IPv4 addresses, never a
+wildcard, beside the unchanged `127.0.0.1` listener. Only the Station's local
+operator may turn it on, the managed policy without `remote` clients refuses
+it, and turning it, the preview or an address off closes those listeners and
+ends their connections. Traffic on them is unencrypted, so any peer on that
+network can read requests and responses, including bearer credentials a paired
+device presents there; this is the exposure the switch's description names. A
+peer on them is classified by its socket address, which is never loopback:
+the desktop local grant and Station's own proxy attestation keep requiring a
+loopback socket, and a browser bootstrap from there mints no home-possession
+standing, so a Wi-Fi peer cannot become the local operator; pairing still needs a code or host approval, and the
+phone still asks for exact-origin unencrypted consent. The listeners are not
+held across a supervisor handoff, so a restart refuses Wi-Fi connections
+briefly rather than handing them to another generation.
+
 DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
 Selection enters host approval and identity verification before access or a

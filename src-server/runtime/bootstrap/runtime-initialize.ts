@@ -82,6 +82,7 @@ import { ApprovalGuardianService } from '../../services/approvals/approval-guard
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { createGuardianConversationReader } from '../../services/approvals/guardian-conversation.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { ConsoleBridgeService } from '../../services/evidence/console-bridge-service.js';
 import { configurePlatformMutationGate } from '../../services/evidence/platform-mutation-gate.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
@@ -1352,8 +1353,15 @@ export async function initializeRuntime(
   void serverStartup.catch(() => {});
   let serverStartInvoked = false;
   const discovery = lanDiscoveryFor(configLoader);
+  const lanListeners = lanListenersFor(configLoader);
+  await lanListeners.configure(appConfig);
   await discovery.configure(appConfig);
-  const createServer = stationHonoServer(serverConfig, undefined, discovery);
+  const createServer = stationHonoServer(
+    serverConfig,
+    undefined,
+    discovery,
+    lanListeners,
+  );
   const trackedServerFactory: ServerProviderFactory = (serverDeps) => {
     const provider = createServer(serverDeps);
     return {
