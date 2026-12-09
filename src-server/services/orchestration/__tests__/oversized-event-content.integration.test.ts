@@ -5,12 +5,16 @@
  * production code.
  */
 
+import { createDecipheriv } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import { NATIVE_PUSH_NOTIFICATION_AAD_PREFIX } from '@kontourai/station-contracts/native-push';
+import type { Notification } from '@kontourai/station-contracts/notification';
 import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -49,9 +53,14 @@ import {
   wireApprovalInboxNotifications,
 } from '../../approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { agentActivityRowsWithEntries } from '../../notifications/agent-activity-publisher.js';
 import { composeApnsAlertPlaintext } from '../../notifications/delivery/apns-alert-channel.js';
+import { deliveryEnvelopeFor } from '../../notifications/delivery/channel.js';
+import { FcmAlertChannel } from '../../notifications/delivery/fcm-alert-channel.js';
+import { createNativePushSendFloor } from '../../notifications/native-push-send-floor.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import { composeWebPushPayload } from '../../notifications/push-payload-composer.js';
+import { PushSigningKeyStore } from '../../notifications/push-signing-key-store.js';
 import { DELTA_SPLIT_MAX_BYTES } from '../delta-splitting.js';
 import { EventBus } from '../event-bus.js';
 import {
@@ -128,6 +137,73 @@ function registry(adapter: ProviderAdapterShape): IProviderAdapterRegistry {
 }
 
 const at = () => new Date().toISOString();
+
+async function deliveredFcmChoices(home: string, notification: Notification) {
+  mkdirSync(join(home, 'security'), { mode: 0o700 });
+  const signingKey = new PushSigningKeyStore(home, () => 'fixture-station');
+  const key = await signingKey.loadOrCreate();
+  const payloadKey = Buffer.alloc(32, 7);
+  const registration = {
+    platform: 'android',
+    packageName: 'io.kontourai.station',
+    stationKey: key.thumbprint,
+    registrationId: 'fixture-registration',
+    token: 'fixture-notification-token',
+    payloadKey: payloadKey.toString('base64url'),
+    updatedAt: Date.now(),
+  } as const;
+  const receive = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}'));
+  const channel = new FcmAlertChannel({
+    signingKey,
+    devicePairing: {
+      environmentId: () => 'fixture-station',
+      clearNativePush: vi.fn(),
+      listNativePushRegistrationsByPlatform: () => ({
+        registrations: [{ deviceId: 'fixture-device', registration }],
+        unreadable: [],
+      }),
+    },
+    gateway: {
+      sendUrl: 'https://push.fixture.test/send',
+      audience: 'https://push.fixture.test',
+    },
+    sendFloor: createNativePushSendFloor(),
+    logger: { warn: vi.fn() },
+    fetchImpl: receive,
+  });
+  const targets = channel.registrations().map(({ ref, surface }) => ({
+    ref,
+    surface,
+    hideContent: true,
+  }));
+  expect(
+    await channel.deliver(
+      notification,
+      deliveryEnvelopeFor(notification).envelope,
+      targets,
+    ),
+  ).toEqual([{ ref: 'fixture-device', result: 'sent' }]);
+  const request = JSON.parse(String(receive.mock.calls[0][1]?.body));
+  const sealed = Buffer.from(request.data.sealed, 'base64url');
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    payloadKey,
+    sealed.subarray(0, 12),
+  );
+  decipher.setAAD(
+    Buffer.from(
+      NATIVE_PUSH_NOTIFICATION_AAD_PREFIX + registration.registrationId,
+    ),
+  );
+  decipher.setAuthTag(sealed.subarray(-16));
+  const plaintext = JSON.parse(
+    Buffer.concat([
+      decipher.update(sealed.subarray(12, -16)),
+      decipher.final(),
+    ]).toString('utf8'),
+  );
+  return plaintext.allowedDecisions?.split(',');
+}
 
 describe('oversized event content through the live adapter loop', () => {
   let tmp: string;
@@ -228,6 +304,14 @@ describe('oversized event content through the live adapter loop', () => {
     {
       producer: 'APNs alert',
       expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'FCM alert',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'native activity entry',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
     },
   ])(
     'approval producer $producer publishes only executable choices',
@@ -543,9 +627,26 @@ describe('oversized event content through the live adapter loop', () => {
             }
             break;
           }
+          case 'native activity entry': {
+            await openLive();
+            const [row] = agentActivityRowsWithEntries(
+              [
+                {
+                  sessionId: threadId,
+                  isLoaded: true,
+                  lifecycleState: 'review_pending',
+                  pendingReview: true,
+                },
+              ],
+              () => new Map([[threadId, store.listEventPayloads(threadId)]]),
+            );
+            published = observedIds(row?.entry?.allowedDecisions);
+            break;
+          }
           case 'relayed approval notification':
           case 'Web Push':
-          case 'APNs alert': {
+          case 'APNs alert':
+          case 'FCM alert': {
             const waiting = approvals.registerForAnswer(request.requestId, {
               metadata: {
                 agentName: 'Fixture agent',
@@ -572,6 +673,8 @@ describe('oversized event content through the live adapter loop', () => {
               } else if (producer === 'Web Push') {
                 published =
                   composeWebPushPayload(notification)?.payload.allowedDecisions;
+              } else if (producer === 'FCM alert') {
+                published = await deliveredFcmChoices(tmp, notification);
               } else {
                 const payload = JSON.parse(
                   composeApnsAlertPlaintext({

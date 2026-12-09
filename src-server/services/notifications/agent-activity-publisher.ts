@@ -45,7 +45,10 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import {
+  type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
+} from '@kontourai/station-contracts/input-request';
 import type { NativePushSealedData } from '@kontourai/station-contracts/native-push';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -401,13 +404,15 @@ function phaseEntryFromEvents(
     if (event) key = `event:${event.eventId}`;
   }
   const at = event ? Date.parse(event.createdAt) : Number.NaN;
+  const allowedDecisions =
+    event?.method === 'request.opened'
+      ? approvalChoicesOutsideOwnerChat(event.allowedDecisions)
+      : undefined;
   return key && Number.isFinite(at)
     ? {
         key,
         at,
-        ...(event?.method === 'request.opened' && event.allowedDecisions
-          ? { allowedDecisions: event.allowedDecisions }
-          : {}),
+        ...(allowedDecisions ? { allowedDecisions } : {}),
       }
     : undefined;
 }
