@@ -116,13 +116,14 @@
   height: var(--touch-target-min, 28px);
 }
 
-.sidebar__project-row:not(
+.sidebar__project-row:has(.chat-sidebar-group__new):not(
     :has(
       .chat-sidebar-group,
+      .sidebar__layout-chip,
       .conversation-list--sidebar .conversation-list__rows
     )
   )
-  .sidebar__project-disclosure[data-chat-project-empty][aria-expanded="true"] {
+  .sidebar__project-disclosure[aria-expanded="true"] {
   display: none;
 }
 

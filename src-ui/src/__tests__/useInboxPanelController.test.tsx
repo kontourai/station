@@ -10,10 +10,10 @@ import {
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { useChatWorkspaceStatus } from '../app-shell/chat-workspace-preview';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { ChatWorkspaceLists } from '../components/chat-dock/ChatWorkspaceLists';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
+import { useChatWorkspaceStatus } from '../components/chat-dock/useChatWorkspaceStatus';
 import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
 import type { WorkspaceSideChatInventory } from '../components/chat-dock/WorkspaceChatRows';
 import {

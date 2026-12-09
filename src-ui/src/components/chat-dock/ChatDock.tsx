@@ -72,7 +72,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useChatWorkspaceStatus } from '../../app-shell/chat-workspace-preview';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -318,6 +317,7 @@ import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
 import { useChatDockOverlays, type WorkingParent } from './useChatDockOverlays';
 import { useChatDockViewModel } from './useChatDockViewModel';
+import { useChatWorkspaceStatus } from './useChatWorkspaceStatus';
 import {
   type ForkFollowUp,
   useConversationBoundaryDialogs,

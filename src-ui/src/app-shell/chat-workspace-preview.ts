@@ -1,9 +1,4 @@
-import type { InboxStatusFilter } from '@kontourai/station-contracts/device-settings';
 import { createContext, useContext } from 'react';
-import {
-  useDeviceSettings,
-  useDeviceSettingsActions,
-} from '../contexts/DeviceSettingsContext';
 
 export const MIN_SIDE_DOCK_WIDTH = 280;
 export const MAX_SIDE_DOCK_WIDTH_FRACTION = 0.6;
@@ -33,14 +28,4 @@ export const ChatWorkspacePreviewContext = createContext(
 );
 export function useChatWorkspacePreview() {
   return useContext(ChatWorkspacePreviewContext);
-}
-
-export function useChatWorkspaceStatus() {
-  const { inboxStatus } = useDeviceSettings();
-  const { setDeviceSetting } = useDeviceSettingsActions();
-  return {
-    statusFilter: inboxStatus,
-    setStatusFilter: (status: InboxStatusFilter) =>
-      setDeviceSetting('inboxStatus', status),
-  };
 }

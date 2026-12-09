@@ -350,9 +350,6 @@ export function ProjectSidebarRow({
           <button
             type="button"
             className="sidebar__project-disclosure"
-            data-chat-project-empty={
-              (showProjectChats && chips.length === 0) || undefined
-            }
             aria-label={`${folded ? 'Expand' : 'Collapse'} ${project.name} ${showProjectChats ? 'contents' : 'views'}`}
             aria-expanded={!folded}
             onClick={() => setFolded((value) => !value)}
