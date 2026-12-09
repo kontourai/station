@@ -668,11 +668,12 @@ export function createSessionAgentResolver(
             async (id) => {
               const reviewed = spec.tools?.mcpServerInstances?.[id];
               const toolDef = await resolveToolServer(id);
-              if (
-                !toolDef ||
-                (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
-              )
-                return { ok: false, reason: 'not-found' };
+              if (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
+                throw new ToolLibraryRefusal(
+                  'conflict',
+                  'The tool server changed. Review it again before starting a chat.',
+                );
+              if (!toolDef) return { ok: false, reason: 'not-found' };
               if (
                 toolDef.credentialOwnership &&
                 input.provider !== 'station-agent' &&

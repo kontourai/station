@@ -12,8 +12,11 @@ import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { createStagedPreToolPolicyEvaluator } from '../../../runtime/agents/pre-tool-policy.js';
+import { isAutoApprovedExternalTool } from '../../../runtime/tools/tool-approval.js';
 import { effectiveAgentAudience } from '../../../services/agents/agent-audience.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
+import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import {
   reviewAgentToolSources,
   ToolLibraryRefusal,
@@ -326,6 +329,53 @@ test('attachment admission clears unreviewed grants and refuses a source outside
   expect(tools?.askBeforeUse).toEqual(['mcp/reports/*']);
 });
 
+async function openFixtureApprovalPolicy(
+  configLoader: ConfigLoader,
+  slug: string,
+  currentInstance: string,
+  provider: 'claude' | 'codex' = 'claude',
+) {
+  const spec = await configLoader.loadAgent(slug);
+  const resolve = createSessionAgentResolver({
+    loadAgentSpec: async () => spec,
+    resolveToolServer: async (id) => ({
+      id,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'http://fixture.test/mcp',
+    }),
+    toolServerInstanceId: () => currentInstance,
+    resolveSkillDir: async () => null,
+  });
+  const { agent } = await resolve({
+    provider,
+    threadId: slug,
+    metadata: { agentSlug: slug },
+  });
+  expect(agent).toBeDefined();
+  const evaluate = createStagedPreToolPolicyEvaluator({
+    spec,
+    toolNameMapping: new Map(),
+    isGranted: (tool) =>
+      isAutoApprovedExternalTool(
+        tool.toolName,
+        agent?.autoApprove,
+        agent?.toolServers,
+        'authentic',
+      ),
+    logger: { info: vi.fn(), warn: vi.fn() },
+  });
+  return {
+    offered: agent?.toolServers?.map(({ id }) => id),
+    evaluate: (toolName: string) =>
+      evaluate(
+        { toolName, toolCallId: toolName, toolArgs: {} },
+        { agentSlug: slug, conversationId: slug },
+        { interaction: 'external' },
+      ),
+  };
+}
+
 test('only a consent naming the current source instance grants the foreground wildcard', async () => {
   let instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
   const { create, update, configLoader } = fixture(async () => instance);
@@ -359,6 +409,97 @@ test('only a consent naming the current source instance grants the foreground wi
   expect(saved?.mcpServerInstances).toEqual({ reports: instance });
   expect(saved?.autoApprove).toEqual(['mcp/reports/*']);
   expect(saved?.askBeforeUse).toEqual(['mcp/reports/remove']);
+  const admitted = await openFixtureApprovalPolicy(
+    configLoader,
+    slug,
+    instance,
+  );
+  expect(admitted.offered).toEqual(['reports']);
+  await expect(admitted.evaluate('mcp__reports__future')).resolves.toEqual({
+    behavior: 'allow',
+    toolGrant: true,
+  });
+  await expect(admitted.evaluate('mcp__reports__remove')).resolves.toEqual({
+    behavior: 'ask',
+    required: true,
+  });
+  await expect(
+    admitted.evaluate('mcp__reports_extra__future'),
+  ).resolves.toEqual({
+    behavior: 'defer',
+  });
+  await expect(
+    openFixtureApprovalPolicy(configLoader, slug, stale),
+  ).rejects.toThrow('The tool server changed.');
+  await expect(
+    openFixtureApprovalPolicy(configLoader, slug, instance, 'codex'),
+  ).rejects.toThrow('cannot enforce');
+});
+
+test('a saved member Agent copy reaches foreground approval without its source grants', async () => {
+  const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+  const { home, configLoader, create } = fixture(async () => instance);
+  const sourceSlug = 'member-source';
+  const directory = join(home, 'agents', sourceSlug);
+  mkdirSync(directory, { recursive: true });
+  const sourceConfig = {
+    name: 'Member source',
+    prompt: 'Review reports.',
+    project: 'clients',
+    audience: {
+      version: AGENT_AUDIENCE_VERSION,
+      kind: 'project-roles',
+      roles: ['viewer'],
+    },
+    tools: {
+      mcpServers: ['reports'],
+      available: ['*'],
+      autoApprove: ['mcp/reports/*', 'mcp/reports/read'],
+      unattendedAutoApprove: ['mcp/reports/list'],
+      askBeforeUse: ['mcp/reports/remove'],
+    },
+    execution: { approvalMode: 'never' },
+  };
+  const sourcePath = join(directory, 'agent.json');
+  writeFileSync(sourcePath, JSON.stringify(sourceConfig));
+  const source = await configLoader.loadAgent(sourceSlug);
+  expect(source.execution?.approvalMode).toBe('never');
+  const clone = await create({
+    slug: 'member-source-copy',
+    name: 'Member source copy',
+    prompt: source.prompt,
+    tools: {
+      mcpServers: source.tools?.mcpServers,
+      available: source.tools?.available,
+      askBeforeUse: ['mcp/reports/remove', 'mcp/reports/*'],
+    },
+    execution: { agentConnectionId: 'claude', approvalMode: 'ask' },
+  });
+  expect(clone.status).toBe(201);
+  const saved = await configLoader.loadAgent('member-source-copy');
+  expect(saved.audience).toBeUndefined();
+  expect(saved.project).toBeUndefined();
+  expect(saved.execution).toMatchObject({
+    agentConnectionId: 'claude',
+    approvalMode: 'ask',
+  });
+  expect(saved.tools?.autoApprove ?? []).toEqual([]);
+  expect(saved.tools?.unattendedAutoApprove ?? []).toEqual([]);
+  expect(saved.tools?.askBeforeUse).toContain('mcp/reports/*');
+  expect(saved.tools?.askBeforeUse).toContain('mcp/reports/remove');
+  const original = await configLoader.loadAgent(sourceSlug);
+  expect(original.tools).toMatchObject(sourceConfig.tools);
+  expect(original.execution?.approvalMode).toBe('never');
+  const copyPolicy = await openFixtureApprovalPolicy(
+    configLoader,
+    'member-source-copy',
+    instance,
+  );
+  expect(copyPolicy.offered).toEqual(['reports']);
+  await expect(copyPolicy.evaluate('mcp__reports__read')).resolves.toEqual({
+    behavior: 'ask',
+    required: true,
+  });
 });
 
 test('creates an agent with empty instructions', async () => {

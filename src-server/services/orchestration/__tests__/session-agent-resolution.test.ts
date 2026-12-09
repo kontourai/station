@@ -423,8 +423,9 @@ describe('createSessionAgentResolver', () => {
       'reports',
     ]);
     replace = true;
-    const retired = await resolve(baseInput({ provider: 'claude' }));
-    expect(retired.agent?.toolServers).toEqual([]);
+    await expect(resolve(baseInput({ provider: 'claude' }))).rejects.toThrow(
+      'The tool server changed.',
+    );
   });
 
   test('an ordinary alias cannot receive Station Control through a legacy authored attachment', async () => {

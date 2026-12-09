@@ -163,13 +163,10 @@ export async function reviewAgentToolSources(
       ...(explicitGrant ? [key] : []),
     ];
     next.askBeforeUse = [
-      ...(next.askBeforeUse ?? []).filter(outside),
-      ...(explicitGrant
-        ? (next.askBeforeUse ?? []).filter(
-            (rule) =>
-              rule !== key && rule.startsWith(mcpToolApprovalKey(id, '')),
-          )
-        : [key]),
+      ...(next.askBeforeUse ?? []).filter(
+        (rule) => outside(rule) || !rule.includes('*'),
+      ),
+      ...(explicitGrant ? [] : [key]),
     ];
     next.unattendedAutoApprove = next.unattendedAutoApprove?.filter(outside);
   }
