@@ -27,6 +27,7 @@ import {
   computeViewedContentDigest,
   loadApprovalContent,
 } from '@kontourai/station-sdk/runtime-event-content';
+import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -655,6 +656,28 @@ describe('oversized event content through the live adapter loop', () => {
             };
             await expect(viewerChoices('standard')).resolves.toBeUndefined();
             await expect(viewerChoices('owner')).resolves.toEqual(expected);
+            const messageChoices = async (viewer: 'owner' | 'standard') => {
+              const response = await app.request(
+                `/sessions/${threadId}/messages`,
+                { headers: { 'x-fixture-viewer': viewer } },
+              );
+              expect(response.status).toBe(200);
+              const body = (await response.json()) as {
+                data: ConversationMessage[];
+              };
+              const approval = body.data
+                .flatMap(({ parts }) => parts)
+                .find(
+                  (part) =>
+                    part.type === 'tool-invocation' &&
+                    part.approvalId === log.requestId,
+                );
+              if (approval?.type !== 'tool-invocation')
+                throw new Error('Session messages omitted the log request');
+              return observedIds(approval.allowedDecisions);
+            };
+            await expect(messageChoices('owner')).resolves.toEqual(expected);
+            await expect(messageChoices('standard')).resolves.toBeUndefined();
             const replay = await app.request(`/events?threadId=${threadId}`, {
               headers: {
                 'x-fixture-viewer': 'standard',

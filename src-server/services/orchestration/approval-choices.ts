@@ -6,6 +6,7 @@ import type {
   CanonicalRuntimeEvent,
   RequestOpenedEvent,
 } from '@kontourai/station-contracts/runtime-events';
+import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import {
   approvalDecisions,
   isCardAnsweredRequestEvent,
@@ -89,6 +90,22 @@ export function approvalChoicesForViewer<
     return source;
   const visible = approvalChoicesOutsideOwnerChat(source.allowedDecisions);
   return { ...source, allowedDecisions: visible?.length ? visible : undefined };
+}
+
+export function approvalMessagesForViewer(
+  messages: ConversationMessage[],
+  ownerChat: boolean,
+): ConversationMessage[] {
+  return ownerChat
+    ? messages
+    : messages.map((message) => ({
+        ...message,
+        parts: message.parts.map((part) =>
+          part.type === 'tool-invocation'
+            ? approvalChoicesForViewer(part, false)
+            : part,
+        ),
+      }));
 }
 
 export function approvalEventForViewer(

@@ -2234,6 +2234,9 @@ interface ConversationMessage {
 }
 ```
 
+Approval choices in tool parts reflect the current viewer. Owner-only
+server-log choices appear only when the viewer can answer them in chat.
+
 A message can have several text parts interleaved with tools or other structured
 parts. For a text-only diagnostic, collect every text part in order:
 

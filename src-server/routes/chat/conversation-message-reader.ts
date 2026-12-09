@@ -16,7 +16,7 @@ import { resolveConversationTranscriptSource } from '../../runtime/conversation/
 import { sanitizeConversationMessagesUIBlockProvenance } from '../../runtime/conversation/ui-block-provenance.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
-import { approvalChoicesForViewer } from '../../services/orchestration/approval-choices.js';
+import { approvalMessagesForViewer } from '../../services/orchestration/approval-choices.js';
 import type { ForkConversationTranscriptRead } from '../../services/orchestration/conversation-fork-context.js';
 import type { Logger } from '../../utils/logger.js';
 
@@ -322,17 +322,9 @@ export function createConversationMessageReader({
     // The serve-boundary sanitizer (see `sanitizeServedMessages`): required
     // for stored messages, an idempotent belt for projected ones.
     return {
-      messages: sanitizeServedMessages(messages).map((message) =>
-        ownerChat
-          ? message
-          : {
-              ...message,
-              parts: message.parts.map((part) =>
-                part.type === 'tool-invocation'
-                  ? approvalChoicesForViewer(part, false)
-                  : part,
-              ),
-            },
+      messages: approvalMessagesForViewer(
+        sanitizeServedMessages(messages),
+        ownerChat,
       ),
       source: sources.has('store') ? 'store' : 'orchestration',
     };

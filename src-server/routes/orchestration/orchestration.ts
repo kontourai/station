@@ -164,7 +164,10 @@ import {
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import { approvalEventForViewer } from '../../services/orchestration/approval-choices.js';
+import {
+  approvalEventForViewer,
+  approvalMessagesForViewer,
+} from '../../services/orchestration/approval-choices.js';
 import {
   type CliSessionGroupDispatchAdmission,
   type CliSessionGroupHost,
@@ -7946,7 +7949,10 @@ export function createOrchestrationRoutes(
         503,
       );
     }
-    const data = outcome.status === 'found' ? outcome.messages : [];
+    const data =
+      outcome.status === 'found'
+        ? approvalMessagesForViewer(outcome.messages, canAnswerLogInChat(c))
+        : [];
     return c.json({ success: true, data });
   });
 
