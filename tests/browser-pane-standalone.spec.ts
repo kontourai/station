@@ -342,19 +342,22 @@ for (const width of [390, 1440]) {
         updatedAt: '2026-11-29T10:00:00.000Z',
       }),
     );
-    await page.route('**/notifications', (route) => {
-      if (route.request().isNavigationRequest()) return route.fallback();
-      if (route.request().method() !== 'GET')
-        return rejectUnexpectedFixtureRequest(route);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: notifications }),
-      });
-    });
-    await page.goto('/notifications');
+    await page.route(
+      (url) => url.pathname === '/notifications',
+      (route) => {
+        if (route.request().isNavigationRequest()) return route.fallback();
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: notifications }),
+        });
+      },
+    );
+    await page.goto('/inbox');
     await expect(
-      page.getByText('Showing 40 of 40 activity items', { exact: true }),
+      page.getByRole('heading', { name: 'Updates · 40', exact: true }),
     ).toBeVisible();
     await settleEntrance(page);
     const scrollport = page.locator('.content-view');
@@ -369,9 +372,7 @@ for (const width of [390, 1440]) {
       .poll(() => scrollport.evaluate((node) => node.scrollTop))
       .toBeGreaterThan(500);
     await expect(
-      page
-        .getByRole('article')
-        .filter({ hasText: 'Layout control notification 40' }),
+      page.getByText('Layout control notification 40', { exact: true }),
     ).toBeInViewport({ ratio: 1 });
     expect(shell.pageErrors).toEqual([]);
   });
