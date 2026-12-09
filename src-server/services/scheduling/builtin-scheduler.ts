@@ -89,6 +89,13 @@ export class SchedulerJobConflictError extends Error {
 }
 
 /** A request key was sent again for a different request. */
+export interface SchedulerProposalCreate {
+  readonly id: string;
+  readonly key: string;
+  readonly personId: string;
+  readonly replayOnly: boolean;
+}
+
 export class SchedulerRequestKeyReusedError extends Error {
   constructor() {
     super('That request key was already used for a different request.');
@@ -454,6 +461,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly capabilities: SchedulerCapability[] = [
     'request-key-replay',
     'create-paused',
+    'proposal-approval-replay',
   ];
   /** A manual run's key is answered with its run for this long. */
   readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
@@ -2017,12 +2025,16 @@ export class BuiltinScheduler implements ISchedulerProvider {
    * set when the request key had already created a job, which is answered
    * as it was and never stored again.
    */
-  async createJob(opts: AddJobOpts): Promise<{
+  async createJob(
+    opts: AddJobOpts,
+    approval?: SchedulerProposalCreate,
+  ): Promise<{
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   }> {
-    return this.storeNewJob(opts);
+    return this.storeNewJob(opts, approval);
   }
 
   /**
@@ -2031,9 +2043,13 @@ export class BuiltinScheduler implements ISchedulerProvider {
    * scheduler's retry-capacity test does, because it starts each run right
    * after `addJob` and expects the earlier runs to still be invoking.
    */
-  private storeNewJob(opts: AddJobOpts): {
+  private storeNewJob(
+    opts: AddJobOpts,
+    approval?: SchedulerProposalCreate,
+  ): {
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   } {
     const displayName = opts.displayName?.trim() || undefined;
@@ -2109,29 +2125,42 @@ export class BuiltinScheduler implements ISchedulerProvider {
         : undefined,
       trustAllTools: opts.trustAllTools === true,
     };
+    if (approval && opts.createdBy?.userId !== approval.personId)
+      throw new SchedulerRequestKeyReusedError();
+    const key = approval?.key ?? opts.requestKey;
     const request =
-      typeof opts.requestKey === 'string' && opts.requestKey
+      typeof key === 'string' && key
         ? {
-            key: opts.requestKey,
+            key,
             scope: opts.createdBy?.userId ?? '',
             fingerprint: createRequestFingerprint({
               ...fingerprintFields,
               enabled: opts.enabled !== false,
+              ...(approval
+                ? { action: 'approve-proposal', proposalId: approval.id }
+                : {}),
             }),
-            ...(opts.enabled === false
-              ? {}
-              : {
-                  compatibleFingerprints: [
-                    createRequestFingerprint(fingerprintFields),
-                    ...[false, true].map((notifyStart) =>
-                      createRequestFingerprint({
-                        ...fingerprintFields,
-                        notifyStart,
-                      }),
-                    ),
-                  ],
-                  allowLegacyFingerprint: true,
-                }),
+            ...(approval
+              ? {
+                  proposal: {
+                    id: approval.id,
+                    replayOnly: approval.replayOnly,
+                  },
+                }
+              : opts.enabled === false
+                ? {}
+                : {
+                    compatibleFingerprints: [
+                      createRequestFingerprint(fingerprintFields),
+                      ...[false, true].map((notifyStart) =>
+                        createRequestFingerprint({
+                          ...fingerprintFields,
+                          notifyStart,
+                        }),
+                      ),
+                    ],
+                    allowLegacyFingerprint: true,
+                  }),
           }
         : undefined;
     for (const name of candidates) {
@@ -2143,10 +2172,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
         return {
           output: `Job '${result.name}' created`,
           name: result.name,
+          ...(approval ? { jobId: result.jobId } : {}),
           replayed: true,
         };
       if (result.kind !== 'exists')
-        return { output: `Job '${name}' created`, name };
+        return {
+          output: `Job '${name}' created`,
+          name,
+          ...(approval ? { jobId: result.jobId } : {}),
+        };
     }
     throw opts.name?.trim()
       ? new SchedulerJobConflictError(opts.name)

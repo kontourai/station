@@ -115,10 +115,10 @@ On a phone: The same page in one column.
 
 On a phone: The same card in one column.
 
-1. **The same frame as the other proposal cards: title, a "Proposed" tag, and facts.** _(layout; slice 5.16)_
-2. **"When" reads as a sentence plus the first run.** Today it reads "Next at …" or a raw cron expression. _(copy; slice 5.16)_
-3. **"Runs in: This chat · Station Assistant".** It is honest. An approved proposal runs in the chat that proposed it, on that chat's engine. With a project it runs as Tasks. _(copy; slice 5.16)_
-4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. _(new screen state; slice 5.16)_
+1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. [#6035](https://github.com/kontourai/station/issues/6035) tracks sharing the frame across cards. _(layout; slice 5.16)_
+2. **"When" reads as a sentence plus the first run.** Cron previews the first run in the schedule’s zone. An exact interval starts counting at creation. _(copy; slice 5.16)_
+3. **"Runs in: This chat · Station Assistant".** A conversation target uses that chat’s current agent. Project proposals run as Tasks, and old proposals without a target still write a file. _(copy; slice 5.16)_
+4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. Submitting unchanged approves the exact proposal. **Create edited copy** makes a separate automation under ordinary creation rules and keeps the proposal open. **Not now** declines it. After approval, **Open automation** follows the stored job identity. _(new screen state; slice 5.16)_
 5. **"Nothing runs until you create it."** _(copy; slice 5.16)_
 
 ### `automations-inbox-07` Delete an automation

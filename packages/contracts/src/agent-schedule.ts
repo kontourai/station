@@ -153,6 +153,7 @@ export interface ConversationScheduledJob {
   readonly proposalId: string;
   /** The scheduler job's name; the job itself is read from the scheduler. */
   readonly name: string;
+  readonly jobId?: string;
 }
 
 /** A usage-limit stop in this conversation waiting for its reset. */

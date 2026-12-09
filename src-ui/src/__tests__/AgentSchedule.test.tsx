@@ -31,6 +31,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AgentScheduleNotes } from '../components/chat-dock/AgentScheduleNotes';
 import { SessionScheduledSection } from '../components/chat-dock/SessionScheduledSection';
+import { SchedulerJobDialogHost } from '../components/scheduler/SchedulerJobDialogHost';
 import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store';
 import { mountedDecisionSurfaces } from '../lib/custom-appearance/decision-surfaces';
 
@@ -47,9 +48,17 @@ const authority = vi.hoisted(() => ({
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authority.current,
 }));
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [{ slug: 'writer', name: 'Writer' }],
+  useAgentCatalogRead: () => ({ loaded: true, settled: true }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [{ id: 'demo', name: 'Demo project' }] }),
+}));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationOptional: () => ({ navigate }),
 }));
 const scheduler = vi.hoisted(() => ({
   jobs: [] as unknown[],
@@ -62,6 +71,10 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => previewFlags.on,
 }));
 vi.mock('../hooks/useScheduler', () => ({
+  useSchedulerProviders: () => ({ data: [] }),
+  usePreviewSchedule: () => ({ data: [] }),
+  useAddJob: () => ({ mutate: vi.fn() }),
+  useEditJob: () => ({ mutate: vi.fn() }),
   useSchedulerJobs: () => ({
     data: scheduler.jobs,
     isSuccess: true,
@@ -71,6 +84,25 @@ vi.mock('../hooks/useScheduler', () => ({
   useToggleJob: () => ({ mutate: scheduler.toggle, isPending: false }),
   useScheduledConversationTargetCapability: () => ({
     data: scheduler.conversationTargets,
+  }),
+}));
+
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useAgentsQuery: () => ({
+    isSuccess: true,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useScheduledConversationTargetCapability: () => ({ data: true }),
+  useSchedulerJobDisplayNameCapability: () => ({ data: true }),
+}));
+vi.mock('../components/modals/useNewChatSetupReturn', () => ({
+  useNewChatSetupReturn: ({ onCancel }: { onCancel: () => void }) => ({
+    close: onCancel,
+    suspended: false,
+    pending: false,
+    begin: vi.fn(),
   }),
 }));
 
@@ -97,6 +129,7 @@ const proposal: AgentJobProposal = {
   conversationId: CONVERSATION,
   job: {
     name: 'hourly-digest',
+    displayName: 'Hourly digest',
     schedule: { kind: 'every', everyMs: 3_600_000 },
     prompt: 'Summarize the last hour.',
     agent: 'writer',
@@ -298,9 +331,22 @@ beforeEach(() => {
           schedule = {
             ...schedule,
             jobProposals: [],
-            jobs: [{ proposalId: 'p1', name: 'hourly-digest' }],
+            jobs: [
+              {
+                proposalId: 'p1',
+                name: 'hourly-digest',
+                jobId: 'stored-job-id',
+              },
+            ],
           };
-          return Response.json({ success: true, data: { output: 'created' } });
+          return Response.json({
+            success: true,
+            data: {
+              output: 'created',
+              name: 'hourly-digest',
+              jobId: 'stored-job-id',
+            },
+          });
         }
       }
       return Response.json(
@@ -633,38 +679,57 @@ describe('in-chat notes', () => {
     );
   });
 
-  test('the approval card shows the name, the schedule, the agent and the prompt', async () => {
+  test('a proposed automation uses the proposal frame with its name, tag, facts and activation note', async () => {
     mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />);
     const card = await screen.findByRole('region', {
-      name: 'Proposed job hourly-digest',
+      name: 'Hourly digest',
     });
-    expect(card.textContent).toContain('hourly-digest');
-    expect(card.textContent).toContain('Every 60 min');
-    expect(card.textContent).toContain('writer');
+    expect(
+      within(card).getByRole('heading', { name: 'Hourly digest' }),
+    ).toBeTruthy();
+    expect(within(card).getByText('Proposed')).toBeTruthy();
+    expect(card.textContent).toContain(
+      'Every 1 hour. First run about 1 hour after you create it.',
+    );
+    expect(card.textContent).toContain('An output file · Writer');
+    expect(card.textContent).toContain('Nothing runs until you create it.');
     expect(card.textContent).toContain('Summarize the last hour.');
     expect(card.textContent).toContain('You asked for hourly summaries.');
   });
 
   test('Approve is the person’s own scheduler create, naming the proposal, with exactly the proposed job', async () => {
     mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />);
-    await screen.findByRole('button', { name: 'Approve' });
+    await screen.findByRole('button', { name: 'Create automation' });
     // Custom CSS is held off while this decision is on screen.
     expect(mountedDecisionSurfaces()).toContain('job-proposal');
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create automation' }),
+    );
     await waitFor(() =>
       expect(posts()).toEqual([
         {
           method: 'POST',
           url: `${API}/scheduler/jobs`,
-          body: { ...proposal.job, proposalId: 'p1' },
+          body: {
+            ...proposal.job,
+            proposalId: 'p1',
+            requestKey: expect.any(String),
+          },
         },
       ]),
     );
+    const open = await screen.findByRole('button', { name: 'Open automation' });
+    fireEvent.click(open);
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        '/automations/hourly-digest?jobId=stored-job-id',
+      ),
+    );
   });
 
-  test('Decline records it on the server and creates nothing', async () => {
+  test('Not now records it on the server and creates nothing', async () => {
     mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
     await waitFor(() =>
       expect(posts()).toEqual([
         {
@@ -676,6 +741,105 @@ describe('in-chat notes', () => {
     expect(posts().some((call) => call.url.endsWith('/scheduler/jobs'))).toBe(
       false,
     );
+    expect(await screen.findByText('Not created')).toBeTruthy();
+  });
+
+  test('Edit first binds the prefilled job to the proposing Station and opens with the chat’s actual agent', async () => {
+    schedule = {
+      wakeUps: [],
+      jobs: [],
+      jobProposals: [
+        {
+          ...proposal,
+          job: {
+            ...proposal.job,
+            target: { kind: 'conversation', conversationId: CONVERSATION },
+          },
+        },
+      ],
+    };
+    mount(
+      <AgentScheduleNotes
+        conversationId={CONVERSATION}
+        refreshKey="1"
+        chatAgent={{ name: 'Chat assistant', engine: 'Example engine' }}
+      />,
+    );
+    expect(await screen.findByText('This chat · Chat assistant')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit first' }));
+    const request = schedulerJobDialogStore.getSnapshot()!;
+    expect(request.authority).toBe(authority.current);
+    expect(request.prefill).toMatchObject({
+      name: 'Hourly digest',
+      schedule: proposal.job.schedule,
+      conversationId: CONVERSATION,
+      chatAgent: { name: 'Chat assistant', engine: 'Example engine' },
+    });
+    expect(posts()).toHaveLength(0);
+    schedulerJobDialogStore.close(request);
+  });
+
+  test('the mounted proposal form loses its actions when its project preview or Station is withdrawn', async () => {
+    const sourceScope = authority.current;
+    let current = true;
+    authority.current = { ...sourceScope, isCurrent: () => current };
+    previewFlags.on.add('project-schedules');
+    schedule = {
+      wakeUps: [],
+      jobs: [],
+      jobProposals: [
+        { ...proposal, job: { ...proposal.job, projectId: 'demo' } },
+      ],
+    };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const view = () => (
+      <QueryClientProvider client={client}>
+        <AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />
+        <SchedulerJobDialogHost />
+      </QueryClientProvider>
+    );
+    const mounted = render(view());
+    try {
+      const card = await screen.findByRole('region', { name: 'Hourly digest' });
+      expect(
+        within(card).getByText('A new task in Demo project · Writer'),
+      ).toBeTruthy();
+      fireEvent.click(within(card).getByRole('button', { name: 'Edit first' }));
+      const form = await screen.findByRole('dialog', {
+        name: 'New automation',
+      });
+      expect(
+        within(form).getByRole('button', { name: 'Create automation' }),
+      ).toHaveProperty('disabled', false);
+      previewFlags.on.delete('project-schedules');
+      mounted.rerender(view());
+      expect(
+        within(form).getByRole('button', { name: 'Create automation' }),
+      ).toHaveProperty('disabled', true);
+      expect(posts()).toHaveLength(0);
+
+      current = false;
+      authority.current = {
+        ...sourceScope,
+        apiBase: 'http://second-station.test',
+        authorityKey: 'device-b',
+      };
+      mounted.rerender(view());
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'New automation' }),
+        ).toBeNull(),
+      );
+      expect(schedulerJobDialogStore.getSnapshot()).toBeNull();
+      expect(posts()).toHaveLength(0);
+    } finally {
+      previewFlags.on.delete('project-schedules');
+      authority.current = sourceScope;
+      const open = schedulerJobDialogStore.getSnapshot();
+      if (open) schedulerJobDialogStore.close(open);
+    }
   });
 
   test('a canceled check-back collapses in place, inert, and unmounts when its fade ends', async () => {
@@ -699,9 +863,7 @@ describe('in-chat notes', () => {
     await act(async () => finishTransition(row, 'opacity'));
     expect(screen.queryByText(/Checking back at/)).toBeNull();
     // The proposal card it sat beside stays put.
-    expect(
-      screen.getByRole('region', { name: 'Proposed job hourly-digest' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Hourly digest' })).toBeTruthy();
   });
 
   test('a check-back waiting for the person is a card with its time and its whole note; Approve and Decline go to its own routes', async () => {
@@ -776,11 +938,14 @@ describe('in-chat notes', () => {
     };
     mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />);
     const card = await screen.findByRole('region', {
-      name: 'Proposed job hourly-digest',
+      name: 'Hourly digest',
     });
-    const prompt = card.querySelector('.agent-schedule-card__prompt')!;
-    expect(prompt.textContent).toBe(long);
-    expect(prompt.getAttribute('tabindex')).toBe('0');
+    const show = within(card).getByRole('button', { name: 'Show all' });
+    expect(show.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(show);
+    const prompt = document.getElementById(show.getAttribute('aria-controls')!);
+    expect(prompt?.textContent).toBe(long);
+    expect(show.getAttribute('aria-expanded')).toBe('true');
   });
 
   test('rows already there when the chat opens are shown at rest; only a later arrival grows in', async () => {
@@ -855,7 +1020,7 @@ describe('the "This chat" card’s Automations section', () => {
     expect(section.textContent).toContain('Resume after usage limit');
     expect(section.textContent).toContain('At 3:00 PM');
     expect(section.textContent).toContain('Needs your approval');
-    expect(section.textContent).toContain('Every 60 min · Paused');
+    expect(section.textContent).toContain('Every 1 hour · Paused');
     expect(section.textContent).not.toContain('· paused');
 
     fireEvent.click(screen.getByRole('button', { name: 'Run nightly now' }));
@@ -918,7 +1083,7 @@ describe('the "This chat" card’s Automations section', () => {
     expect(section.textContent).toContain('check the deploy');
     expect(section.textContent).toContain('repo-digest');
     expect(section.textContent).toContain(
-      "Every 60 min · Last 2 runs didn't work",
+      "Every 1 hour · Last 2 runs didn't work",
     );
     expect(section.textContent).not.toContain('2 failed');
     expect(
@@ -1064,7 +1229,10 @@ describe('the "This chat" card’s Automations section', () => {
 });
 
 describe('when the chat re-reads its schedule', () => {
-  const gets = () => calls.filter((call) => call.method === 'GET').length;
+  const gets = () =>
+    calls.filter(
+      (call) => call.method === 'GET' && call.url.includes('/agent-schedule/'),
+    ).length;
 
   test('once on mount, again only when the refresh key changes', async () => {
     const client = new QueryClient({

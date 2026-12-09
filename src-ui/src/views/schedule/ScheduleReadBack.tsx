@@ -1,4 +1,9 @@
 import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
+import {
+  type ClientRequestOptions,
+  previewSchedule,
+} from '@kontourai/station-sdk/client';
+import { useQuery } from '@tanstack/react-query';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 
@@ -13,23 +18,72 @@ export function scheduleMoment(time: number, timezone?: string): string {
   });
 }
 
-export function ScheduleReadBack({
-  schedule,
-  paused = false,
-  finished = false,
-  nextRun,
-}: {
+interface ReadBackProps {
   schedule: SchedulerSchedule;
   paused?: boolean;
   finished?: boolean;
   nextRun?: string;
+  scope?: NonNullable<ClientRequestOptions['requestScope']> & {
+    isCurrent(): boolean;
+  };
+  previewEnabled?: boolean;
+}
+
+export function ScheduleReadBack(props: ReadBackProps) {
+  return props.scope ? (
+    <ScopedScheduleReadBack {...props} scope={props.scope} />
+  ) : (
+    <HostScheduleReadBack {...props} />
+  );
+}
+
+function HostScheduleReadBack(props: ReadBackProps) {
+  const cron = props.schedule.kind === 'cron' ? props.schedule : undefined;
+  const result = usePreviewSchedule(
+    props.previewEnabled === false ? null : (cron?.expr ?? null),
+    cron?.timezone,
+  );
+  return <ReadBack {...props} result={result} />;
+}
+
+function ScopedScheduleReadBack(
+  props: ReadBackProps & {
+    scope: NonNullable<ReadBackProps['scope']>;
+  },
+) {
+  const { scope, schedule, previewEnabled } = props;
+  const cron = schedule.kind === 'cron' ? schedule : undefined;
+  const result = useQuery({
+    queryKey: [
+      'automation-form-preview',
+      scope.apiBase,
+      scope.authorityKey,
+      cron?.expr,
+      cron?.timezone,
+    ],
+    enabled: Boolean(scope.isCurrent() && cron && previewEnabled !== false),
+    queryFn: ({ signal }) =>
+      previewSchedule(scope.apiBase, cron!.expr, 3, {
+        timezone: cron!.timezone,
+        requestScope: scope,
+        signal,
+      }),
+    staleTime: 60_000,
+  });
+  return <ReadBack {...props} result={result} />;
+}
+
+function ReadBack({
+  schedule,
+  paused = false,
+  finished = false,
+  nextRun,
+  result: { data, isLoading, isError },
+}: ReadBackProps & {
+  result: { data?: string[]; isLoading?: boolean; isError?: boolean };
 }) {
   const timezone =
     schedule.kind === 'cron' ? (schedule.timezone ?? 'UTC') : undefined;
-  const { data, isLoading, isError } = usePreviewSchedule(
-    schedule.kind === 'cron' ? schedule.expr : null,
-    schedule.kind === 'cron' ? schedule.timezone : undefined,
-  );
   const dates = (data ?? [])
     .map((value) => Date.parse(value))
     .filter(Number.isFinite)

@@ -563,6 +563,7 @@ export function composeAgentSchedule(
     dispatchActor: deps.dispatchActor,
     person,
     jobAgentTarget,
+    mayReadProjectJob: mayViewProjectJob,
     ...(deps.projectSchedulesEnabled
       ? { projectSchedulesEnabled: deps.projectSchedulesEnabled }
       : {}),
@@ -711,7 +712,6 @@ export function composeAgentSchedule(
     jobProposals: createJobProposalApproval({
       store: deps.hosted ? undefined : deps.store,
       person,
-      logger: deps.logger,
       ...(deps.now ? { now: deps.now } : {}),
     }),
     wakeUpConversation: (wakeUpId) =>

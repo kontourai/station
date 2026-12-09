@@ -207,6 +207,7 @@ export interface AgentScheduleRoutesDeps {
   ): Promise<StationControlResolvedDispatchTarget | undefined>;
   /** The `project-schedules` preview; absent or off refuses `projectId`. */
   projectSchedulesEnabled?(): boolean;
+  mayReadProjectJob?(c: Context, projectId: string): boolean;
   /**
    * A hosted Station: proposals are refused, since the scheduler that
    * would approve them is not offered there.
@@ -559,17 +560,39 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
       // field out so the chat does not claim there are none.
       automations = undefined;
     }
+    const reader = requestMayBeAnAgent(c.req.raw) ? undefined : deps.person(c);
+    const mayReadResult =
+      reader?.mayRead(conversationId) && reader.mayMutate(conversationId);
     const data: ConversationAgentSchedule = {
       wakeUps:
         deps.store?.pendingWakeUps(conversationId).map(publicWakeUp) ?? [],
       jobProposals:
         deps.store?.openJobProposals(conversationId).map(publicJobProposal) ??
         [],
-      jobs:
+      jobs: (
         deps.store?.approvedJobs(
           conversationId,
           CONVERSATION_SCHEDULED_JOBS_LIMIT,
-        ) ?? [],
+        ) ?? []
+      ).filter((job) => {
+        const proposed = deps.store?.jobProposal(job.proposalId);
+        if (!proposed || !reader || !mayReadResult) return false;
+        const approval = deps.store?.jobProposalApproval(job.proposalId);
+        if (approval && approval.personId !== reader.userId) return false;
+        const destination = proposed.job.target?.conversationId;
+        if (
+          destination &&
+          (!reader.mayRead(destination) || !reader.mayMutate(destination))
+        )
+          return false;
+        if (
+          proposed.job.projectId &&
+          (deps.projectSchedulesEnabled?.() !== true ||
+            !deps.mayReadProjectJob?.(c, proposed.job.projectId))
+        )
+          return false;
+        return true;
+      }),
       ...(usageLimitResume ? { usageLimitResume } : {}),
       ...(automations ? { automations } : {}),
       ...(automationProposals ? { automationProposals } : {}),
@@ -695,11 +718,10 @@ const APPROVABLE_FIELDS: ReadonlySet<string> = new Set([
 export function createJobProposalApproval(deps: {
   store: AgentScheduleStore | undefined;
   person(c: Context): AgentSchedulePerson | undefined;
-  logger?: { warn(message: string, meta?: Record<string, unknown>): void };
   now?: () => number;
 }): JobProposalApproval {
   return {
-    admit(c, proposalId, body) {
+    admit(c, proposalId, body, requestKey) {
       if (requestMayBeAnAgent(c.req.raw))
         return {
           ok: false,
@@ -716,13 +738,20 @@ export function createJobProposalApproval(deps: {
       const proposal = deps.store?.jobProposal(proposalId);
       if (!proposal) return notFound;
       const person = deps.person(c);
-      if (!person?.mayMutate(proposal.conversationId)) return notFound;
-      if (proposal.state !== 'open')
+      const destination = proposal.job.target?.conversationId;
+      if (
+        !person?.mayRead(proposal.conversationId) ||
+        !person.mayMutate(proposal.conversationId) ||
+        (destination &&
+          (!person.mayRead(destination) || !person.mayMutate(destination)))
+      )
+        return notFound;
+      if (proposal.state === 'declined')
         return {
           ok: false,
           status: 409,
           code: 'job_proposal_settled',
-          error: `This proposal was already ${proposal.state}.`,
+          error: 'This proposal was already declined.',
         };
       const extra = Object.keys(body).some(
         (key) => body[key] !== undefined && !APPROVABLE_FIELDS.has(key),
@@ -736,16 +765,19 @@ export function createJobProposalApproval(deps: {
         };
       const store = deps.store!;
       const at = () => deps.now?.() ?? Date.now();
+      const key = requestKey ?? `proposal:${proposal.id}`;
+      const claimed =
+        proposal.state === 'open' &&
+        store.claimJobProposal(proposal.id, person.userId, key, at());
+      const state = store.jobProposalState(proposal.id);
+      const existing = store.jobProposalApproval(proposal.id);
       if (
-        !store.transitionJobProposal(
-          proposal.id,
-          'open',
-          'approving',
-          person.userId,
-          at(),
-        )
+        !claimed &&
+        (!requestKey ||
+          existing?.personId !== person.userId ||
+          existing.key !== key ||
+          (state !== 'approving' && state !== 'approved'))
       ) {
-        const state = store.jobProposalState(proposal.id);
         return {
           ok: false,
           status: 409,
@@ -758,39 +790,32 @@ export function createJobProposalApproval(deps: {
       }
       return {
         ok: true,
-        commit: (result) => {
-          store.recordJobProposalResult(proposal.id, result);
-          // The job exists now. A claim reopened underneath it (startup
-          // reopens claims older than the process) is still this approval.
-          const committed =
-            store.transitionJobProposal(
-              proposal.id,
-              'approving',
-              'approved',
-              person.userId,
-              at(),
-            ) ||
-            store.transitionJobProposal(
-              proposal.id,
-              'open',
-              'approved',
-              person.userId,
-              at(),
-            );
-          if (!committed)
-            deps.logger?.warn('approved job proposal could not be recorded', {
-              proposalId: proposal.id,
-              state: store.jobProposalState(proposal.id) ?? 'removed',
-            });
+        binding: {
+          id: proposal.id,
+          personId: person.userId,
+          key,
+          replayOnly: state === 'approved',
         },
-        revert: () => {
-          store.transitionJobProposal(
+        commit: (result) => {
+          const committed = store.settleJobProposal(
             proposal.id,
-            'approving',
-            'open',
-            null,
+            person.userId,
+            key,
+            result,
             at(),
           );
+          if (!committed && store.jobProposalState(proposal.id) !== 'approved')
+            throw new Error('Could not confirm the automation proposal.');
+        },
+        revert: () => {
+          if (claimed)
+            store.settleJobProposal(
+              proposal.id,
+              person.userId,
+              key,
+              undefined,
+              at(),
+            );
         },
       };
     },

@@ -1217,10 +1217,198 @@ describe('readable job proposals', () => {
       expect(chat.body.data.jobs).toContainEqual({
         proposalId: id,
         name: 'release-digest-2',
+        jobId: result.body.data.jobId,
       });
     } finally {
       await world.close();
       await scheduler.stop();
+    }
+  });
+});
+
+describe('exact approval receipts through the live scheduler route', () => {
+  const makeTempDir = trackTempDirs();
+
+  async function approvalWorld() {
+    const directory = makeTempDir('approval-ledger-');
+    let personId = LOCAL_OPERATOR_PRINCIPAL_ID;
+    const scheduler = new SchedulerService({
+      logger: quietLogger(),
+      builtin: {
+        ledger: createSchedulerLedger({ directory }),
+        turnAdapter: { invoke: vi.fn() },
+      },
+    });
+    const world = await boot({
+      hosted: false,
+      scheduler,
+      requestUserId: () => personId,
+      retargetsGrantedJob: () => false,
+    });
+    const request = (method: string, path: string, body?: unknown) =>
+      personRequest(method, path, body, world.baseUrl);
+    const create = (body: unknown) => request('POST', '/scheduler/jobs', body);
+    const source = `conv-${nextSession()}`;
+    function propose(name: string, conversationId = source) {
+      const result = world.store.insertJobProposal({
+        conversationId,
+        sessionId: sessionOf(conversationId),
+        job: {
+          name,
+          prompt: 'Check',
+          schedule: { kind: 'every', everyMs: 3_600_000 },
+          target: { kind: 'conversation', conversationId },
+        },
+        now: clock.now,
+      });
+      if (result.outcome !== 'proposed') throw new Error(result.outcome);
+      return result.proposal;
+    }
+    return {
+      world,
+      scheduler,
+      create,
+      request,
+      propose,
+      directory,
+      source,
+      switchPerson(id: string) {
+        personId = id;
+      },
+      close: async () => {
+        await world.close();
+        await scheduler.stop();
+      },
+    };
+  }
+
+  test('keyed exact approval recovers one job after creation and before settlement, and protects the receipt', async () => {
+    const fixture = await approvalWorld();
+    const { world, scheduler, create, propose, request, source } = fixture;
+    try {
+      const proposal = propose('bound-check');
+      const body = {
+        ...proposal.job,
+        proposalId: proposal.id,
+        requestKey: 'approval-key-test',
+      };
+      vi.spyOn(world.store, 'settleJobProposal').mockImplementationOnce(() => {
+        throw new Error('reply lost after durable creation');
+      });
+      expect((await create(body)).status).toBe(500);
+      expect(await scheduler.listJobs()).toHaveLength(1);
+      expect(world.store.jobProposalState(proposal.id)).toBe('approving');
+      expect(
+        world.store.reopenInterruptedApprovals(clock.now + 1, clock.now + 1),
+      ).toBe(0);
+      const second = await create(body);
+      expect(second.status).toBe(200);
+      expect(second.body.data).toMatchObject({
+        name: 'bound-check',
+        replayed: true,
+        jobId: expect.any(String),
+      });
+      expect((await create(body)).body.data).toEqual(second.body.data);
+      expect((await scheduler.listJobs())[0]?.createdBy).toEqual({
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      });
+      expect(world.store.jobProposalState(proposal.id)).toBe('approved');
+      expect((await create({ ...body, prompt: 'Changed' })).body.code).toBe(
+        'job_proposal_mismatch',
+      );
+      expect((await create({ ...body, enabled: false })).body.code).toBe(
+        'job_proposal_mismatch',
+      );
+      expect((await create({ ...body, provider: 'built-in' })).body.code).toBe(
+        'job_proposal_mismatch',
+      );
+      const other = propose('bound-check');
+      expect((await create({ ...body, proposalId: other.id })).body.code).toBe(
+        'request_key_reused',
+      );
+      expect(world.store.jobProposalState(other.id)).toBe('open');
+      fixture.switchPerson('another-person');
+      expect((await create(body)).status).toBe(409);
+      expect(
+        (await request('GET', schedulePath(source))).body.data.jobs,
+      ).toEqual([]);
+      fixture.switchPerson(LOCAL_OPERATOR_PRINCIPAL_ID);
+      facts.mayNotSend.add(source);
+      expect((await create(body)).status).toBe(404);
+      expect(
+        (await request('GET', schedulePath(source))).body.data.jobs,
+      ).toEqual([]);
+      facts.mayNotSend.delete(source);
+      await scheduler.removeJob('bound-check');
+      await scheduler.addJob({ name: 'bound-check', prompt: 'Replacement' });
+      expect((await create(body)).body.data.jobId).toBe(second.body.data.jobId);
+      expect(await scheduler.listJobs()).toHaveLength(1);
+      expect(
+        (await scheduler.listJobs())[0]?.unattendedPrincipal?.jobId,
+      ).not.toBe(second.body.data.jobId);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  test('changed plain copies need destination permission and leave the proposal open', async () => {
+    const fixture = await approvalWorld();
+    const { world, scheduler, create, propose, source } = fixture;
+    try {
+      const proposal = propose('edit-check');
+      const destination = 'conv-restricted-destination';
+      const changed = {
+        ...proposal.job,
+        target: { kind: 'conversation', conversationId: destination },
+      };
+      facts.mayNotSend.add(destination);
+      expect((await create(changed)).status).toBe(404);
+      expect(
+        (await create({ ...changed, proposalId: proposal.id })).body.code,
+      ).toBe('job_proposal_mismatch');
+      expect(await scheduler.listJobs()).toHaveLength(0);
+      expect(world.store.jobProposalState(proposal.id)).toBe('open');
+      facts.mayNotSend.add(source);
+      expect(
+        (await create({ ...proposal.job, proposalId: proposal.id })).status,
+      ).toBe(404);
+      expect(await scheduler.listJobs()).toHaveLength(0);
+      facts.mayNotSend.delete(source);
+      facts.mayNotSend.delete(destination);
+      const copy = await create({
+        ...changed,
+        requestKey: 'ordinary-key-test',
+      });
+      expect(copy.status).toBe(200);
+      expect(world.store.jobProposalState(proposal.id)).toBe('open');
+      const plainKey = await create({
+        ...proposal.job,
+        name: 'another-exact-check',
+        requestKey: 'ordinary-key-test-2',
+      });
+      expect(plainKey.status).toBe(200);
+      const another = propose('another-exact-check');
+      const approval = {
+        ...another.job,
+        proposalId: another.id,
+        requestKey: 'ordinary-key-test-2',
+      };
+      expect((await create(approval)).body.code).toBe('request_key_reused');
+      const raw = new DatabaseSync(join(fixture.directory, 'scheduler.sqlite'));
+      try {
+        raw
+          .prepare(
+            "UPDATE scheduler_request_keys SET fingerprint = 'legacy' WHERE request_key = ?",
+          )
+          .run(approval.requestKey);
+      } finally {
+        raw.close();
+      }
+      expect((await create(approval)).body.code).toBe('request_key_reused');
+      expect(world.store.jobProposalState(another.id)).toBe('open');
+      expect(await scheduler.listJobs()).toHaveLength(2);
+    } finally {
+      await fixture.close();
     }
   });
 });
@@ -1907,7 +2095,7 @@ describe('Approve claims the proposal before the job is created', () => {
     expect(addJob).toHaveBeenCalledTimes(1);
   });
 
-  test('a failed create gives the proposal back', async () => {
+  test('an unknown create cannot be retried as a new approval', async () => {
     const { id } = await proposeOne();
     addJob.mockImplementationOnce(async () => {
       throw new Error('scheduler unavailable');
@@ -1918,14 +2106,14 @@ describe('Approve claims the proposal before the job is created', () => {
     });
     expect(response.status).toBe(500);
     // Raw state: an Approve in flight also reads `open` to the chat.
-    expect(store.jobProposalState(id)).toBe('open');
-    // So the person can try again.
+    expect(store.jobProposalState(id)).toBe('approving');
+    // With no client request key there is no receipt to resume.
     const again = await personRequest('POST', '/scheduler/jobs', {
       ...store.jobProposal(id)!.job,
       proposalId: id,
     });
-    expect(again.status).toBe(200);
-    expect(store.jobProposalState(id)).toBe('approved');
+    expect(again.status).toBe(409);
+    expect(store.jobProposalState(id)).toBe('approving');
   });
 });
 
@@ -2011,7 +2199,7 @@ describe('startup reopens only Approves an earlier process claimed', () => {
     expect(store.jobProposalState(id)).toBe('approving');
   });
 
-  test('an Approve whose claim was reopened underneath it is still recorded approved', async () => {
+  test('an exact in-flight approval remains claimed across startup', async () => {
     const id = await proposeOne();
     let release!: () => void;
     addJob.mockImplementationOnce(
@@ -2025,9 +2213,9 @@ describe('startup reopens only Approves an earlier process claimed', () => {
       proposalId: id,
     });
     await vi.waitFor(() => expect(addJob).toHaveBeenCalledTimes(1));
-    // Another process starting later reopens this in-flight claim.
+    // A new process must leave a recoverable claim intact.
     restartAt(clock.now + 1);
-    expect(store.jobProposalState(id)).toBe('open');
+    expect(store.jobProposalState(id)).toBe('approving');
     release();
     expect((await approving).status).toBe(200);
     expect(store.jobProposalState(id)).toBe('approved');

@@ -117,10 +117,6 @@
   overflow-wrap: anywhere;
 }
 
-.agent-schedule-card__name {
-  font-family: var(--k-font-mono);
-}
-
 /* A terminal command and its directory, exactly as they run (#3994). */
 .agent-schedule-card__command {
   font-family: var(--k-font-mono);
@@ -214,4 +210,42 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
+}
+
+.job-proposal-card p {
+  margin-block: 0;
+}
+
+.job-proposal-card__prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.job-proposal-card__prompt[data-expanded="false"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.job-proposal-card__actions,
+.job-proposal-card__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--k-space-2);
+}
+
+.job-proposal-card[data-compact] .agent-schedule-card__facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.job-proposal-card[data-compact] .job-proposal-card__action-row {
+  flex: 1 1 100%;
+}
+
+.job-proposal-card[data-compact]
+  .job-proposal-card__action-row
+  > .button--primary {
+  flex-basis: 100%;
 }

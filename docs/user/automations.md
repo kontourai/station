@@ -187,7 +187,7 @@ later:
   (`propose_automation_source`, `propose_automation_rule`), waiting for you
   to confirm.
 
-An approved proposal runs in the chat that proposed it.
+An approved chat-targeted proposal runs in its named chat. A Project proposal runs as a Task.
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, what it opens, which agent it wakes, and with what limits.
@@ -200,7 +200,7 @@ Confirming checks again that the agent's chat could still start that work,
 and refuses if an Agent it names has moved, changed or been removed. **Confirm** creates it, and only the Station operator can confirm.
 A confirmed source starts disabled and a confirmed rule starts observing: it
 records what it would do but starts nothing. Tick **Turn it on now** to
-enable the source, or set the rule live, in the same step. **Decline**
+enable the source, or set the rule live, in the same step. **Not now**
 creates nothing. Proposals are meant to come only from a message you typed
 into Station's chat. Work that an automation, another agent's result, the
 CLI or another Station started is refused. Station works out which message
@@ -209,6 +209,13 @@ the agent is answering from the chat's state, and a known timing race
 continuation create a card. Nothing is created unless you confirm it, so
 read each card before confirming. The fix is tracked in
 [#4882](https://github.com/kontourai/station/issues/4882).
+
+
+When a chat proposes an automation, review the timing, destination and
+instructions before you create it. **Edit first** opens the form with the
+proposal filled in. You can approve it unchanged or choose **Create edited
+copy** to save your changes and leave the original proposal open. **Not now**
+closes the proposal without creating an automation.
 
 ## Run history
 

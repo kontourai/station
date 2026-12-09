@@ -280,7 +280,11 @@ presets and exact intervals with a schedule read-back. A job with a `target` run
 conversation, on that conversation's engine and approval mode, and its result
 is in the chat; a job without one invokes a Station-engine Agent with
 unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. See [Automations](../user/automations.md).
+the scheduler records its outcome. `add_job` can create a paused built-in
+automation with `enabled: false`. `propose_job` accepts a readable
+`displayName` on its own and Station derives the stored slug on approval.
+Approval creates the exact proposed job. Editing makes a separate automation
+and leaves the proposal open. See [Automations](../user/automations.md).
 See the [scheduler API](api.md#scheduler) for exact inputs and outcomes.
 
 Previously written server logs may still contain automation names and errors.

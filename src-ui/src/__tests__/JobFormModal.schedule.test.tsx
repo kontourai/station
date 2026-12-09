@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import { StationHttpError } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -376,6 +377,105 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.change(name, { target: { value: '' } });
     expect(name).toHaveProperty('value', 'Look for stale reviews');
   });
+
+  test.each([false, true])(
+    'proposal submission preserves the exact payload or makes a plain copy (edited=%s)',
+    async (edited) => {
+      const record = {
+        id: 'proposal-1',
+        conversationId: 'fixture-chat',
+        state: 'open' as const,
+        createdAt: '2030-01-01T00:00:00.000Z',
+        updatedAt: '2030-01-01T00:00:00.000Z',
+        job: {
+          displayName: 'Morning report',
+          prompt: 'Report status',
+          agent: 'mentioned-agent',
+          target: {
+            kind: 'conversation' as const,
+            conversationId: 'fixture-chat',
+          },
+          schedule: { kind: 'every' as const, everyMs: 60000 },
+        },
+      };
+      hostCapability.conversationTarget = true;
+      const create = vi
+        .fn()
+        .mockResolvedValue({
+          output: 'created',
+          name: 'morning-report',
+          jobId: 'receipt-id',
+        });
+      const onCreated = vi.fn();
+      const client = new QueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <JobFormModal
+            prefill={{
+              name: record.job.displayName,
+              conversationId: record.conversationId,
+              schedule: record.job.schedule,
+              agent: record.job.agent,
+              prompt: record.job.prompt,
+              chatAgent: {
+                name: 'Fixture assistant',
+                engine: 'Example engine',
+              },
+              proposal: {
+                record,
+                scope: {
+                  apiBase: 'http://station.test',
+                  authorityKey: 'fixture',
+                  isCurrent: () => true,
+                },
+                isCurrent: () => true,
+                create,
+                readReceipt: vi.fn(),
+                onCreated,
+              },
+            }}
+            onClose={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+      expect(
+        screen.getByText(
+          'Uses this chat’s agent: Fixture assistant · Example engine',
+        ),
+      ).toBeTruthy();
+      if (edited)
+        fireEvent.change(screen.getByLabelText('What should it do?'), {
+          target: { value: 'Report failures' },
+        });
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: edited ? 'Create edited copy' : 'Create automation',
+        }),
+      );
+      const submitted = create.mock.calls[0]?.[0];
+      if (edited) {
+        expect(submitted).toMatchObject({
+          prompt: 'Report failures',
+          target: record.job.target,
+          requestKey: expect.any(String),
+        });
+        expect(submitted).not.toHaveProperty('proposalId');
+        expect(submitted).not.toHaveProperty('agent');
+      } else {
+        expect(submitted).toEqual({
+          ...record.job,
+          proposalId: record.id,
+          requestKey: expect.any(String),
+        });
+      }
+      await waitFor(() =>
+        expect(onCreated).toHaveBeenCalledWith(
+          expect.objectContaining({ jobId: 'receipt-id' }),
+          edited,
+        ),
+      );
+    },
+  );
 
   test('a project automation shows its project read only', () => {
     render(

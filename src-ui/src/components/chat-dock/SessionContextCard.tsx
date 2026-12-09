@@ -51,6 +51,7 @@ export interface SessionContextCardProps {
   /** The composer queue's own count ("N pending messages"). */
   pendingMessages: number;
   conversationId: string | null;
+  chatAgent?: { name: string; engine?: string };
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
   /**
@@ -212,6 +213,7 @@ export function SessionContextRows({
   onOpenBackgroundTasks,
   pendingMessages,
   conversationId,
+  chatAgent,
   onOpenChatDetails,
   inventory,
   origin,
@@ -393,7 +395,11 @@ export function SessionContextRows({
         )}
       </ul>
       {conversationId ? (
-        <SessionScheduledSection conversationId={conversationId} wrap={wrap} />
+        <SessionScheduledSection
+          conversationId={conversationId}
+          chatAgent={chatAgent}
+          wrap={wrap}
+        />
       ) : null}
       {inventory || copyActions?.length ? (
         <div className="session-context-card__footer">

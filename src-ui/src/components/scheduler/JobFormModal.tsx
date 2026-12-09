@@ -1,8 +1,13 @@
+import type {
+  AgentJobProposal,
+  ConversationScheduledJob,
+} from '@kontourai/station-contracts/agent-schedule';
 import {
   isSchedulerJobDisplayName,
   SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS,
   SCHEDULER_JOB_NAME_TAKEN,
   type SchedulerAutomationTarget,
+  type SchedulerCreateResponse,
   type SchedulerJob,
   type SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
@@ -69,6 +74,19 @@ export type JobFormPrefill = Partial<{
   /** Opened from a chat: offer "This chat" and choose it. */
   conversationId: string;
   chatAgent: { name: string; engine?: string };
+  proposal: {
+    record: AgentJobProposal;
+    scope: NonNullable<Parameters<typeof ScheduleReadBack>[0]['scope']>;
+    isCurrent: () => boolean;
+    create: (
+      body: Parameters<ReturnType<typeof useAddJob>['mutate']>[0],
+    ) => Promise<SchedulerCreateResponse>;
+    readReceipt: () => Promise<ConversationScheduledJob | undefined>;
+    onCreated: (
+      result: SchedulerCreateResponse | ConversationScheduledJob,
+      edited: boolean,
+    ) => void;
+  };
 }>;
 
 /**
@@ -129,6 +147,9 @@ export function JobFormModal({
 }) {
   const isEdit = !!job;
   const addJob = useAddJob();
+  const proposal = prefill?.proposal;
+  const original = proposal?.record.job;
+  const readReceipt = useRef<ConversationScheduledJob | undefined>(undefined);
   const editJob = useEditJob();
   // A host that stores display names picks the hidden slug itself, against
   // every job. An older host needs the form to name one, and drops the
@@ -151,19 +172,40 @@ export function JobFormModal({
       .find((provider) => provider.id === selectedProvider)
       ?.capabilities?.includes('request-key-replay'),
   );
-  const create = useConfirmedWrite<Record<string, unknown>>({
-    write: (body) =>
-      new Promise<unknown>((resolve, reject) =>
-        addJob.mutate(body as Parameters<typeof addJob.mutate>[0], {
-          onSuccess: resolve,
-          onError: reject,
-        }),
-      ),
+  const approvalReplays =
+    providers
+      .find((provider) => provider.id === 'built-in')
+      ?.capabilities?.includes('proposal-approval-replay') === true;
+  const create = useConfirmedWrite<
+    Record<string, unknown>,
+    SchedulerCreateResponse
+  >({
+    write: (body) => {
+      const input = body as Parameters<typeof addJob.mutate>[0];
+      if (proposal) {
+        if (!proposal.isCurrent())
+          return Promise.reject(new Error('The Station connection changed.'));
+        return proposal.create(input);
+      }
+      return new Promise<SchedulerCreateResponse>((resolve, reject) =>
+        addJob.mutate(input, { onSuccess: resolve, onError: reject }),
+      );
+    },
     // A Station that replays answers the same request again with the first
     // result, so Check may send it. Any other Station is only read again; the
     // list below it refreshes, and nothing is sent that could make a second.
-    replayable: replays,
-    readBack: async () => {
+    replayable: (body) =>
+      proposal
+        ? !interactionDisabled &&
+          proposal.isCurrent() &&
+          (body.proposalId ? approvalReplays : replays)
+        : replays,
+    readBack: async (body) => {
+      if (proposal) {
+        if (!proposal.isCurrent() || !body.proposalId) return 'unknown';
+        readReceipt.current = await proposal.readReceipt();
+        return readReceipt.current?.jobId ? 'applied' : 'absent';
+      }
       await existingJobs.refetch();
       return 'unknown';
     },
@@ -201,7 +243,14 @@ export function JobFormModal({
         return { said: userFacingErrorMessage(error), retryable: false };
       return undefined;
     },
-    onSaved: () => onClose(),
+    onSaved: (result, body) => {
+      if (proposal) {
+        if (!proposal.isCurrent()) return;
+        const receipt = result ?? readReceipt.current;
+        if (receipt) proposal.onCreated(receipt, !body.proposalId);
+      }
+      onClose();
+    },
   });
   const [nameTouched, setNameTouched] = useState(Boolean(prefill?.name));
   const [nameVisited, setNameVisited] = useState(false);
@@ -227,7 +276,13 @@ export function JobFormModal({
   const [runInChoice, setRunInChoice] = useState<RunIn | undefined>(
     () =>
       runInForJob(job) ??
-      (project ? 'project' : init.conversationId ? 'chat' : undefined),
+      (project
+        ? 'project'
+        : init.conversationId
+          ? 'chat'
+          : original
+            ? 'file'
+            : undefined),
   );
   const runIn: RunIn = runInChoice ?? (targetsSupported ? 'dedicated' : 'file');
   // A Project run is a Task started on its Agent's own engine.
@@ -368,8 +423,24 @@ export function JobFormModal({
     return undefined;
   };
 
+  const editedProposal = Boolean(
+    original &&
+      (displayName !==
+        (original.displayName ?? original.name ?? 'New automation') ||
+        !scheduleEquals(schedule, initialSchedule) ||
+        form.prompt !== original.prompt ||
+        runIn !==
+          (original.projectId
+            ? 'project'
+            : original.target
+              ? 'chat'
+              : 'file') ||
+        (runIn !== 'chat' &&
+          form.agent !==
+            (init.agent ?? agentOptions.defaultSlug ?? 'station'))),
+  );
   const handleSubmit = () => {
-    if (interactionDisabled) return;
+    if (interactionDisabled || (proposal && !proposal.isCurrent())) return;
     const target = targetFromForm();
     if (isEdit) {
       const opts: Record<string, unknown> = {};
@@ -396,7 +467,7 @@ export function JobFormModal({
                 (existingJobs.data ?? []).map((existing) => existing.name),
               ),
             );
-      const body = {
+      const ordinaryBody = {
         ...(name === undefined ? {} : { name }),
         ...(displayName === name ? {} : { displayName }),
         provider: selectedProvider,
@@ -413,6 +484,10 @@ export function JobFormModal({
             ? { target }
             : { agent: form.agent || undefined }),
       };
+      const body =
+        original && proposal && !editedProposal
+          ? { ...original, proposalId: proposal.record.id }
+          : ordinaryBody;
       const fingerprint = JSON.stringify(body);
       if (requestKey.current?.fingerprint !== fingerprint)
         requestKey.current = { fingerprint, key: randomCorrelationId() };
@@ -529,12 +604,21 @@ export function JobFormModal({
                   (agentRunnabilityKnown && !namedAgentRunnability.runnable)))
             }
           >
-            {isEdit ? 'Save changes' : 'Create automation'}
+            {isEdit
+              ? 'Save changes'
+              : editedProposal
+                ? 'Create edited copy'
+                : 'Create automation'}
           </Button>
         </>
       }
     >
       <div className="schedule__modal-body">
+        {editedProposal && (
+          <p className="schedule__field-hint">
+            The original proposal stays open.
+          </p>
+        )}
         {(mutationError || refusedWords) && (
           <div role="alert" className="schedule__field-error">
             {refusedWords ?? userFacingErrorMessage(mutationError)}
@@ -560,6 +644,8 @@ export function JobFormModal({
           {scheduleValid && (
             <ScheduleReadBack
               schedule={schedule.kind === 'cron' ? previewSchedule : schedule}
+              scope={proposal?.scope}
+              previewEnabled={!interactionDisabled}
             />
           )}
         </section>
@@ -640,7 +726,7 @@ export function JobFormModal({
               <a
                 href="/agents"
                 onClick={
-                  navigation &&
+                  (navigation ?? undefined) &&
                   ((event) => {
                     if (
                       event.metaKey ||
@@ -650,7 +736,8 @@ export function JobFormModal({
                     )
                       return;
                     event.preventDefault();
-                    navigation.navigate('/agents');
+                    if (onSetupAgent) onSetupAgent('/agents');
+                    else navigation?.navigate('/agents');
                   })
                 }
               >
@@ -675,11 +762,7 @@ export function JobFormModal({
               A new task in {project?.name ?? 'its project'}
             </span>
           ) : runIn === 'file' ? (
-            !isEdit && (
-              <span className="schedule__field-hint">
-                This Station saves each run to an output file.
-              </span>
-            )
+            <span className="schedule__field-hint">An output file</span>
           ) : (
             <>
               {chatConversationId ? (

@@ -2996,7 +2996,7 @@ describe('Scheduler Routes', () => {
       });
       const response = await app.request(`/jobs/preview-schedule?${query}`);
       expect(response.status).toBe(200);
-      expect((await response.json()).data).toEqual([
+      expect((await json(response)).data).toEqual([
         '2026-03-08T07:15:00.000Z',
         '2026-03-08T13:15:00.000Z',
         '2026-03-08T19:15:00.000Z',

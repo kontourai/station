@@ -18,6 +18,7 @@ import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
+  type SchedulerProposalCreate,
   SchedulerRequestKeyExpiredError,
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
@@ -90,12 +91,14 @@ export interface JobProposalApproval {
     c: Context,
     proposalId: string,
     body: Record<string, unknown>,
+    requestKey?: string,
   ): /**
    * Admitted and claimed: `commit` after the job is created, `revert` if
    * creating it failed.
    */
     | {
         readonly ok: true;
+        readonly binding: SchedulerProposalCreate;
         commit(result: { name: string; jobId?: string }): void;
         revert(): void;
       }
@@ -632,14 +635,14 @@ export function createSchedulerRoutes(
     validate(addJobSchema, { writeRefusal: true }),
     async (c) => {
       try {
-        const { proposalId, ...body } = getBody(c) as {
+        const { proposalId, requestKey, ...body } = getBody(c) as {
           proposalId?: string;
         } & Parameters<SchedulerService['addJob']>[0];
         const approval =
           proposalId === undefined
             ? undefined
             : options.jobProposals
-              ? options.jobProposals.admit(c, proposalId, body)
+              ? options.jobProposals.admit(c, proposalId, body, requestKey)
               : ({
                   ok: false,
                   status: 404,
@@ -648,7 +651,12 @@ export function createSchedulerRoutes(
                 } as const);
         if (approval && !approval.ok)
           return c.json(
-            { success: false, code: approval.code, error: approval.error },
+            {
+              success: false,
+              code: approval.code,
+              error: approval.error,
+              persisted: false,
+            },
             approval.status,
           );
         if (body.projectId !== undefined && !options.maySetProjectJob) {
@@ -657,6 +665,7 @@ export function createSchedulerRoutes(
             {
               success: false,
               code: 'project_schedule_unavailable',
+              persisted: false,
               error: "This Station can't run a schedule as a Project Task.",
             },
             503,
@@ -676,6 +685,7 @@ export function createSchedulerRoutes(
               error:
                 'Enable Project schedules in Settings → Advanced → Feature previews.',
               code: 'feature_preview_disabled',
+              persisted: false,
               previewId: 'project-schedules',
               settingsPath:
                 '/settings?view=feature-previews&highlight=feature-previews',
@@ -705,14 +715,23 @@ export function createSchedulerRoutes(
             return projectJobNotFound(c);
           }
           observeSchedulerManagement('create_job');
-          created = await schedulerService.createJob({
+          const input = {
             ...body,
+            ...(!approval && requestKey ? { requestKey } : {}),
             ...(projectId === undefined ? {} : { projectId }),
             ...admitted,
             ...(owner ? { createdBy: owner } : {}),
-          });
+          };
+          created = approval
+            ? await schedulerService.createJob(input, approval.binding)
+            : await schedulerService.createJob(input);
         } catch (error) {
-          approval?.revert();
+          if (
+            error instanceof SchedulerJobConflictError ||
+            error instanceof SchedulerRequestKeyReusedError ||
+            error instanceof SchedulerScheduleInvalidError
+          )
+            approval?.revert();
           throw error;
         }
         approval?.commit(created);
@@ -723,6 +742,7 @@ export function createSchedulerRoutes(
           data: {
             output: created.output,
             name: created.name,
+            ...(created.jobId ? { jobId: created.jobId } : {}),
             ...(created.replayed ? { replayed: true } : {}),
           },
         });

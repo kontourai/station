@@ -22,8 +22,8 @@ import { clockTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { CalendarGlyph, EditGlyph, PlayGlyph, TimeGlyph } from '../icons/Glyph';
 import { jobLabel } from '../scheduler/jobName';
+import { formatSchedule } from '../scheduler/scheduleValue';
 import { Toggle } from '../Toggle';
-import { everyText } from './agentScheduleText';
 import './SessionScheduledSection.css';
 import {
   automationFlag,
@@ -50,9 +50,11 @@ const rowKey = (row: ScheduledRow) => row.key;
  */
 export function SessionScheduledSection({
   conversationId,
+  chatAgent,
   wrap,
 }: {
   conversationId: string;
+  chatAgent?: { name: string; engine?: string };
   /** The sheet closes itself before a navigation. */
   wrap: (action: () => void) => void;
 }) {
@@ -115,7 +117,7 @@ export function SessionScheduledSection({
                 wrap(() =>
                   schedulerJobDialogStore.open({
                     authority,
-                    prefill: { conversationId },
+                    prefill: { conversationId, chatAgent },
                   }),
                 )
               }
@@ -255,7 +257,7 @@ function jobWhen(job: SchedulerJob, now: number): string {
   const next = job.nextRun ? Date.parse(job.nextRun) : Number.NaN;
   const cadence =
     job.schedule?.kind === 'every'
-      ? everyText(job.schedule.everyMs)
+      ? formatSchedule(job.schedule)
       : job.schedule?.kind === 'at'
         ? `Once at ${clockTime(job.schedule.timeMs, now)}`
         : Number.isFinite(next)

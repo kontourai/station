@@ -5,6 +5,7 @@ export type SchedulerCapability =
   | 'working-dir'
   | 'command'
   | 'create-paused'
+  | 'proposal-approval-replay'
   /**
    * A create or a manual run sent again under the same `requestKey` is
    * answered with the first one, so a client may safely resend it after a
@@ -577,6 +578,8 @@ export type SchedulerMutationResponse = Readonly<{ output: string }>;
 export type SchedulerCreateResponse = Readonly<{
   output: string;
   name?: string;
+  /** Stable identity of a job created by exact proposal approval. */
+  jobId?: string;
   /** The create repeated a request key and was answered with its first job. */
   replayed?: true;
 }>;

@@ -4110,6 +4110,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
       pendingMessages: sessionContextPendingMessages,
       conversationId: sessionContextConversationId,
+      chatAgent: activeChatAgent
+        ? {
+            name: activeChatAgent.name,
+            engine: activeExecutionAgent?.engineDisplayName,
+          }
+        : undefined,
       onOpenChatDetails: sessionContextDetailsId
         ? () => {
             actions().collapseDockForNavigation();
@@ -4154,6 +4160,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     backgroundTasksLimited,
     sessionContextPendingMessages,
     sessionContextConversationId,
+    activeChatAgent,
+    activeExecutionAgent,
     sessionContextDetailsId,
     sessionInventoryPressable,
     sessionInventoryHostId,

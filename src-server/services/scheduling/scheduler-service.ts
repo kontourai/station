@@ -34,6 +34,7 @@ import {
   type BuiltinSchedulerOptions,
   type PreparedStarterScheduledRun,
   SchedulerJobNotFoundError,
+  type SchedulerProposalCreate,
 } from './builtin-scheduler.js';
 
 export class SchedulerPausedCreateUnsupportedError extends Error {
@@ -290,13 +291,18 @@ export class SchedulerService {
    * scheduler may pick one from the display name. Another provider stores
    * the slug it was given.
    */
-  async createJob(opts: AddJobOpts): Promise<{
+  async createJob(
+    opts: AddJobOpts,
+    approval?: SchedulerProposalCreate,
+  ): Promise<{
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   }> {
     const providerId = opts.provider || this.builtin.id;
-    if (providerId === this.builtin.id) return this.builtin.createJob(opts);
+    if (providerId === this.builtin.id)
+      return this.builtin.createJob(opts, approval);
     if (opts.enabled === false)
       throw new SchedulerPausedCreateUnsupportedError();
     if (!opts.name) throw new Error('Job name is required');

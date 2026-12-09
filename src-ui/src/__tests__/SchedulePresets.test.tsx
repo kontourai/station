@@ -8,7 +8,7 @@ const timezone = 'America/New_York';
 const initial = { kind: 'cron' as const, expr: '0 8 * * 1-5', timezone };
 
 function choose(name: string) {
-  fireEvent.click(screen.getByRole('button', { name, exact: true }));
+  fireEvent.click(screen.getByRole('button', { name }));
 }
 
 test('each preset writes the schedule kind it names, with the time zone', () => {
@@ -82,9 +82,7 @@ test.each([
       <SchedulePresets initial={{ ...initial, expr }} onChange={onChange} />,
     );
     expect(
-      screen
-        .getByRole('button', { name: preset, exact: true })
-        .getAttribute('aria-pressed'),
+      screen.getByRole('button', { name: preset }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(onChange).not.toHaveBeenCalled();
   },

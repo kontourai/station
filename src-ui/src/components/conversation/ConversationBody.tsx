@@ -136,7 +136,6 @@ import { StationSessionTitlesProvider } from '../chat/station-session-titles';
 import { preloadToolCallBatch } from '../chat/ToolCallBatchBoundary';
 import { hasActiveToolCall } from '../chat/tool-call-labels';
 import { markTranscriptPhase } from '../chat/transcriptLayoutTrace';
-import { AgentScheduleNotes } from '../chat-dock/AgentScheduleNotes';
 import type { ComposerActionsMenuProps } from '../chat-dock/ComposerActionsMenu';
 import { CoordinatorToolsNotice } from '../chat-dock/CoordinatorToolsNotice';
 import {
@@ -228,6 +227,11 @@ function mayHaveScheduled(part: SchedulePart): boolean {
  * scheduled something. Not every streamed event: the summary's event count
  * moves on every delta, and each move re-read the schedule.
  */
+const loadAgentScheduleNotes = () =>
+  import('../chat-dock/AgentScheduleNotes').then(({ AgentScheduleNotes }) => ({
+    default: AgentScheduleNotes,
+  }));
+
 export function agentScheduleRefreshKey(
   openTurnId: string | undefined,
   parts: readonly SchedulePart[] | undefined,
@@ -3228,16 +3232,22 @@ function LiveConversationBody({
               !activeSession.replay &&
               (!station || station.routeKind === 'host') ? (
                 <>
-                  <AgentScheduleNotes
+                  <LazyBoundary
                     key={activeSession.conversationId}
-                    conversationId={activeSession.conversationId}
-                    refreshKey={agentScheduleRefreshKey(
-                      activeSession.conversationActivity?.openTurn?.turnId,
-                      activeSession.streamingMessage?.contentParts,
-                    )}
-                  >
-                    {statusInPill ? statusPill : null}
-                  </AgentScheduleNotes>
+                    load={loadAgentScheduleNotes}
+                    componentProps={{
+                      conversationId: activeSession.conversationId,
+                      chatAgent: agent
+                        ? { name: agent.name, engine: executionEngineLabel }
+                        : undefined,
+                      refreshKey: agentScheduleRefreshKey(
+                        activeSession.conversationActivity?.openTurn?.turnId,
+                        activeSession.streamingMessage?.contentParts,
+                      ),
+                      children: statusInPill ? statusPill : null,
+                    }}
+                    pending={statusInPill ? statusPill : null}
+                  />
                   {!statusInPill && statusPill}
                 </>
               ) : (
