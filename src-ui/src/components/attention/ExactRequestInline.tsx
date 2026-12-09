@@ -23,7 +23,10 @@ import {
 } from '../state';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxOpenChat } from './InboxOpenChat';
-import { useExactRequestDecision } from './RequestInspectionDialog';
+import {
+  type ExactRequestDecision,
+  useExactRequestDecision,
+} from './RequestInspectionDialog';
 import './ExactRequestInline.css';
 
 type CapturedAuthority = NonNullable<
@@ -48,11 +51,13 @@ export function ExactRequestInline({
   reference,
   openHref,
   onOpen,
+  onConfirmed,
 }: {
   conversationRow?: boolean;
   reference: AttentionRequestReference;
   openHref?: string;
   onOpen?: () => void;
+  onConfirmed?: (decision: ExactRequestDecision) => void;
 }) {
   const authority = useHostRequestAuthorityScope();
   if (!authority?.isCurrent())
@@ -74,6 +79,7 @@ export function ExactRequestInline({
       reference={reference}
       openHref={openHref}
       onOpen={onOpen}
+      onConfirmed={onConfirmed}
     />
   );
 }
@@ -84,12 +90,14 @@ function ExactRequestDecisionRow({
   reference,
   openHref,
   onOpen,
+  onConfirmed,
 }: {
   conversationRow: boolean;
   authority: CapturedAuthority;
   reference: AttentionRequestReference;
   openHref?: string;
   onOpen?: () => void;
+  onConfirmed?: (decision: ExactRequestDecision) => void;
 }) {
   useDecisionSurface('exact-request-decision');
   const rowRef = useRef<HTMLDivElement>(null);
@@ -99,6 +107,7 @@ function ExactRequestDecisionRow({
     authority,
     answer,
     !conversationRow,
+    onConfirmed,
   );
   const { query, response, result } = decision;
   const reconcile = useBackgroundStatusReconciliation({
@@ -195,10 +204,10 @@ function ExactRequestDecisionRow({
       ref={rowRef}
     >
       {response.isSuccess && authority.isCurrent() ? (
-        <p className="exact-request__note" role="status">
-          {response.variables === 'accept' ? 'Allowed once.' : 'Denied.'}{' '}
-          {openLink}
-        </p>
+        <ExactRequestConfirmation
+          decision={response.variables}
+          openLink={openLink}
+        />
       ) : openRequest ? (
         <ExactDecisionControls
           key={command}
@@ -220,6 +229,20 @@ function ExactRequestDecisionRow({
         </>
       )}
     </div>
+  );
+}
+
+export function ExactRequestConfirmation({
+  decision,
+  openLink,
+}: {
+  decision: ExactRequestDecision;
+  openLink: ReactNode;
+}) {
+  return (
+    <p className="exact-request__note" role="status">
+      {decision === 'accept' ? 'Allowed once.' : 'Denied.'} {openLink}
+    </p>
   );
 }
 
@@ -289,30 +312,30 @@ function ExactDecisionControls({
           </p>
         </div>
       )}
-      <div className="exact-request__disclosures">
-        <button
-          className="exact-request__toggle"
-          type="button"
-          aria-expanded={details}
-          aria-controls={detailsId}
-          onClick={() => setDetails(!details)}
-        >
-          {details ? 'Hide details' : 'Details'}
-        </button>
-        {(clamped || expanded) && (
+      <div className="exact-request__bar">
+        <div className="exact-request__links">
           <button
             className="exact-request__toggle"
             type="button"
-            aria-controls={commandId}
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
+            aria-expanded={details}
+            aria-controls={detailsId}
+            onClick={() => setDetails(!details)}
           >
-            {expanded ? 'Show less' : 'Show all'}
+            {details ? 'Hide details' : 'Details'}
           </button>
-        )}
-      </div>
-      <div className="exact-request__bar">
-        {openLink}
+          {(clamped || expanded) && (
+            <button
+              className="exact-request__toggle"
+              type="button"
+              aria-controls={commandId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? 'Show less' : 'Show all'}
+            </button>
+          )}
+          {openLink}
+        </div>
         {canShowDecision && !state && (
           <div className="exact-request__actions">
             <DecisionActionRow
@@ -323,7 +346,6 @@ function ExactDecisionControls({
                 decision.response.variables === 'decline' ? 'deny' : 'once'
               }
               allowOnceDisabled={clamped && !expanded}
-              inbox
               onChoose={(choice) => {
                 if (choice === 'deny') onDecision('decline');
                 const shown = commandRef.current;

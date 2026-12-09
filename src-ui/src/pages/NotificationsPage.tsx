@@ -13,6 +13,7 @@ import { SearchGlyph, SettingsGlyph } from '../components/icons/Glyph';
 import { failedTurnPairs } from '../components/notifications/failed-turn-pairs';
 import { InboxUpdateRows } from '../components/notifications/InboxUpdateRows';
 import {
+  INBOX_EMPTY_DESCRIPTION,
   inboxUpdates,
   useInboxUpdateCompletion,
 } from '../components/notifications/inbox-updates';
@@ -57,8 +58,6 @@ import '../views/page-layout.css';
 import './NotificationsPage.css';
 
 const INBOX_TABS_ID = 'station-inbox';
-const INBOX_EMPTY_DESCRIPTION =
-  'Approvals, questions, and finished or failed work land here.';
 
 export function NotificationsPage() {
   const { navigate } = useNavigation();
@@ -193,7 +192,7 @@ export function NotificationsPage() {
         <Tabs
           id={INBOX_TABS_ID}
           aria-label="Inbox views"
-          fill
+          fill={mobile}
           activation="automatic"
           activeKey={activeTab}
           onSelect={(key) => {

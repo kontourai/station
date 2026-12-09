@@ -83,11 +83,9 @@ export function AttentionSection({
       {items.length === 0 ? (
         <Empty
           variant="compact"
-          label={filtered ? 'No matching attention' : 'Nothing needs you'}
+          label={filtered ? 'Nothing matches this filter' : 'Nothing needs you'}
           description={
-            filtered
-              ? 'Try changing or clearing the history filters.'
-              : 'Approvals and questions land here.'
+            filtered ? undefined : 'Approvals and questions land here.'
           }
         />
       ) : (

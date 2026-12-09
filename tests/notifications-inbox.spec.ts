@@ -1,6 +1,10 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import {
+  type AttentionItem,
+  isNeedsYouAttentionItem,
+} from '@kontourai/station-contracts/attention';
+import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import {
   expect,
@@ -8,8 +12,14 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
+import { buildAuthorityNamespace } from '../src-ui/src/lib/authorityNamespace';
+import type { OutboundDispatchTurn } from '../src-ui/src/lib/outboundQueue';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+  shellAuthorityObservation,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const stamp = '2026-12-08T12:00:00.000Z';
@@ -37,7 +47,14 @@ const longCommand = Array.from(
 
 async function fixture(
   page: Page,
-  options: { empty?: boolean; command?: string; longFailure?: boolean } = {},
+  options: {
+    empty?: boolean;
+    command?: string;
+    longFailure?: boolean;
+    settleApproval?: boolean;
+    additionalItems?: AttentionItem[];
+    additionalNotifications?: Notification[];
+  } = {},
 ) {
   const items: AttentionItem[] = options.empty
     ? []
@@ -98,23 +115,11 @@ async function fixture(
           createdAt: stamp,
           updatedAt: stamp,
         },
-        {
-          id: 'done',
-          source: 'turn-completion',
-          category: 'turn-completed',
-          title: 'Prepared the report outline',
-          status: 'delivered',
-          priority: 'normal',
-          createdAt: stamp,
-          updatedAt: stamp,
-          metadata: {
-            threadId: 'report-outline',
-            chatTitle: 'Report outline',
-            turnId: 'outline-turn',
-          },
-          completionRevision: 1,
-        },
+        doneUpdate,
       ];
+  items.push(...(options.additionalItems ?? []));
+  notifications.push(...(options.additionalNotifications ?? []));
+  let resolved = false;
   const decisions: unknown[] = [];
   const replies: unknown[] = [];
 
@@ -147,7 +152,7 @@ async function fixture(
         data: {
           items,
           pendingCount: items.length,
-          needsYouCount: options.empty ? 0 : 2,
+          needsYouCount: items.filter(isNeedsYouAttentionItem).length,
         },
       },
     }),
@@ -171,17 +176,23 @@ async function fixture(
       route.fulfill({
         json: {
           success: true,
-          data: {
-            state: 'open',
-            reference: exact,
-            requestType: 'approval',
-            provider: 'codex',
-            title: 'Check the report changes',
-            openedAt: stamp,
-            decisionBody: options.command ?? command,
-            canRespond: true,
-            answerability: { answerable: true },
-          },
+          data: resolved
+            ? {
+                state: 'resolved',
+                reference: exact,
+                message: 'This request has already been resolved.',
+              }
+            : {
+                state: 'open',
+                reference: exact,
+                requestType: 'approval',
+                provider: 'codex',
+                title: 'Check the report changes',
+                openedAt: stamp,
+                decisionBody: options.command ?? command,
+                canRespond: true,
+                answerability: { answerable: true },
+              },
         },
       }),
   );
@@ -191,6 +202,17 @@ async function fixture(
     if (body.type !== 'respondToRequest')
       return rejectUnexpectedFixtureRequest(route);
     decisions.push(body);
+    if (options.settleApproval) {
+      resolved = true;
+      items.splice(
+        items.findIndex((item) => item.id === 'approval:mirrored'),
+        1,
+      );
+      notifications.splice(
+        notifications.findIndex((item) => item.id === 'mirrored'),
+        1,
+      );
+    }
     return route.fulfill({
       json: {
         success: true,
@@ -235,7 +257,112 @@ async function fixture(
       }),
     });
   });
-  return { decisions, replies };
+  return { decisions, replies, items };
+}
+
+const signInFailure: AttentionItem = {
+  id: 'session-failed:summary',
+  kind: 'session-failed',
+  title: 'Weekly summary',
+  body: 'Engine sign-in required.',
+  failureCode: 'engine-sign-in-required',
+  engine: 'codex',
+  createdAt: stamp,
+  updatedAt: stamp,
+  openHref: '/?chat=summary&dock=open',
+  source: { threadId: 'summary' },
+};
+
+const doneUpdate: Notification = {
+  id: 'done',
+  source: 'turn-completion',
+  category: 'turn-completed',
+  title: 'Prepared the report outline',
+  status: 'delivered',
+  priority: 'normal',
+  createdAt: stamp,
+  updatedAt: stamp,
+  metadata: {
+    threadId: 'report-outline',
+    chatTitle: 'Report outline',
+    turnId: 'outline-turn',
+  },
+  completionRevision: 1,
+};
+
+function registryRequest(title: string, index: number): AttentionItem {
+  return {
+    id: `approval:digest-${index}`,
+    kind: 'approval',
+    title,
+    createdAt: stamp,
+    updatedAt: stamp,
+    openHref: `/?chat=digest-${index}`,
+    source: {
+      notificationId: `digest-${index}`,
+      notificationSource: 'approval-inbox',
+    },
+    actions: [],
+  };
+}
+
+async function seedUnconfirmedDelivery(page: Page) {
+  const observation = shellAuthorityObservation(SHELL_FIXTURE_ENVIRONMENT_ID);
+  await page.route('**/api/auth/authority', (route) =>
+    route.fulfill({ json: observation }),
+  );
+  await page.route('**/inbox-fixture-bootstrap', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Inbox fixture storage</title>',
+    }),
+  );
+  await page.goto('/inbox-fixture-bootstrap');
+  const turn: OutboundDispatchTurn = {
+    clientTurnId: 'outline-send',
+    providerTurnId: 'outline-turn',
+    sessionId: 'report-outline',
+    agentSlug: 'reviewer',
+    content: 'Prepare the report outline.',
+    attempts: 1,
+    createdAt: Date.parse(stamp),
+    status: 'may-have-started',
+    station: {
+      apiBase: new URL(page.url()).origin,
+      environmentId: observation.environmentId,
+      authorityNamespace: buildAuthorityNamespace(observation),
+    },
+  };
+  await page.evaluate(async (entry) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('station-outbound-queue');
+      request.onupgradeneeded = () => request.result.createObjectStore('queue');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('queue', 'readwrite');
+        transaction
+          .objectStore('queue')
+          .put([entry], 'station-outbound-queue-v1');
+        transaction.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        transaction.onabort = () => {
+          db.close();
+          reject(transaction.error);
+        };
+      };
+    });
+  }, turn);
+}
+
+function holdFixtureResponse() {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
 }
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
@@ -272,7 +399,9 @@ for (const width of [1440, 390]) {
       test('opens the legacy address, shows decision controls and one update action, and captures both screens', async ({
         page,
       }, testInfo) => {
-        const { decisions, replies } = await fixture(page);
+        const { decisions, replies } = await fixture(page, {
+          settleApproval: true,
+        });
         await page.goto('/notifications?category=approval-request');
         await expect(page).toHaveURL(/\/inbox$/);
         const inbox = page.locator('.notifications-page');
@@ -356,13 +485,23 @@ for (const width of [1440, 390]) {
             expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
             expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
           }
-          expect(Math.abs(targets[0]!.y - targets[2]!.y)).toBeLessThanOrEqual(
+          expect(Math.abs(targets[1]!.y - targets[2]!.y)).toBeLessThanOrEqual(
             2,
           );
         }
         await capture(page, testInfo, `bell-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Allow once' }).click();
+        await expect(
+          bell.getByRole('heading', { name: 'Needs you · 1' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Inbox, 1 needs you' }),
+        ).toBeAttached();
         await expect(bell.getByText('Allowed once.')).toBeVisible();
+        await expect(
+          bell.getByRole('button', { name: 'Allow once' }),
+        ).toHaveCount(0);
+        await capture(page, testInfo, `bell-confirmed-${width}-${theme}`);
         expect(decisions).toEqual([
           expect.objectContaining({
             decision: 'accept',
@@ -400,6 +539,264 @@ for (const width of [1440, 390]) {
         await expect(page.getByText('Nothing needs you')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await capture(page, testInfo, `inbox-empty-${width}-${theme}`);
+        await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+        const bell = page.locator('.notification-history');
+        await expect(
+          bell.getByRole('heading', { name: 'Inbox' }),
+        ).toBeVisible();
+        await expect(bell.getByText('Nothing needs you')).toBeVisible();
+        await expect(
+          bell.getByText(
+            'Approvals, questions, and finished or failed work land here.',
+          ),
+        ).toBeVisible();
+        await capture(page, testInfo, `bell-empty-${width}-${theme}`);
+      });
+
+      test('captures sign-in recovery, an unconfirmed Done message, and Undo on both Inbox surfaces', async ({
+        page,
+      }, testInfo) => {
+        await fixture(page, {
+          empty: true,
+          additionalItems: [signInFailure],
+          additionalNotifications: [doneUpdate],
+        });
+        await seedUnconfirmedDelivery(page);
+        await page.route(
+          '**/api/connections/agent/codex/accounts?fields=sign-in',
+          (route) =>
+            route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  engine: 'codex',
+                  activeProfileRef: null,
+                  accounts: [
+                    {
+                      ref: null,
+                      label: 'Personal',
+                      authState: 'unauthenticated',
+                      login: 'device-code',
+                      signInAllowed: true,
+                    },
+                  ],
+                },
+              },
+            }),
+        );
+        await page.goto('/inbox');
+        const updates = page.getByRole('region', { name: 'Updates · 2' });
+        await expect(
+          updates.getByRole('link', { name: 'Sign in to Codex' }),
+        ).toBeVisible();
+        await expect(
+          updates.getByText('Last message may not have arrived'),
+        ).toBeVisible();
+        const check = updates.getByRole('button', {
+          name: 'Check',
+          exact: true,
+        });
+        await check.scrollIntoViewIfNeeded();
+        await expect(check).toBeInViewport();
+        await capture(page, testInfo, `inbox-updates-${width}-${theme}`);
+
+        await updates.getByRole('button', { name: 'Mark all done' }).click();
+        await expect(page.getByText('2 updates marked done')).toBeVisible();
+        const undo = page.getByRole('button', { name: 'Undo', exact: true });
+        await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
+        await undo.click();
+        await expect(
+          updates.getByRole('link', { name: 'Sign in to Codex' }),
+        ).toBeVisible();
+
+        await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+        const bell = page.locator('.notification-history');
+        await bell.getByRole('button', { name: 'Mark updates done' }).click();
+        await expect(
+          bell.getByText('Marked done', { exact: true }),
+        ).toHaveCount(2);
+        await capture(page, testInfo, `bell-undo-${width}-${theme}`);
+        await bell
+          .getByRole('button', { name: 'Undo', exact: true })
+          .first()
+          .click();
+        await expect(
+          bell.getByRole('link', { name: 'Sign in to Codex' }),
+        ).toBeVisible();
+      });
+
+      test('captures the clamped command on the page and in the bell', async ({
+        page,
+      }, testInfo) => {
+        await fixture(page, { command: longCommand });
+        await page.goto('/inbox');
+        const inbox = page.locator('.notifications-page');
+        await expect(
+          inbox.getByRole('button', { name: 'Show all', exact: true }),
+        ).toBeInViewport();
+        await expect(
+          inbox.getByRole('button', { name: 'Allow once' }),
+        ).toBeDisabled();
+        await capture(page, testInfo, `inbox-clamped-${width}-${theme}`);
+        await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+        const bell = page.locator('.notification-history');
+        await expect(
+          bell.getByRole('button', { name: 'Show all', exact: true }),
+        ).toBeInViewport();
+        await expect(
+          bell.getByRole('button', { name: 'Allow once' }),
+        ).toBeDisabled();
+        await capture(page, testInfo, `bell-clamped-${width}-${theme}`);
+      });
+
+      test('captures loading and retryable failures on the page and in the bell', async ({
+        page,
+      }, testInfo) => {
+        await fixture(page, { empty: true });
+        const load = holdFixtureResponse();
+        let failed = true;
+        await page.route(
+          (url) => url.pathname === '/notifications',
+          async (route) => {
+            if (route.request().resourceType() === 'document')
+              return route.fallback();
+            if (route.request().method() !== 'GET')
+              return rejectUnexpectedFixtureRequest(route);
+            await load.promise;
+            return failed
+              ? route.fulfill({
+                  status: 500,
+                  json: { success: false, error: 'Could not read updates.' },
+                })
+              : route.fulfill({ json: { success: true, data: [] } });
+          },
+        );
+        await page.goto('/inbox');
+        const inbox = page.locator('.notifications-page');
+        const bell = page.locator('.notification-history');
+        try {
+          await expect(inbox.getByLabel('Loading inbox')).toBeVisible();
+          await capture(page, testInfo, `inbox-loading-${width}-${theme}`);
+          await page
+            .getByRole('button', { name: 'Inbox', exact: true })
+            .click();
+          await expect(bell.getByLabel('Loading inbox')).toBeVisible();
+          await capture(page, testInfo, `bell-loading-${width}-${theme}`);
+        } finally {
+          load.release();
+        }
+        const bellRetry = bell.getByRole('button', { name: 'Retry' });
+        await expect(bell.getByText("Couldn't load the inbox")).toBeVisible({
+          timeout: 12000,
+        });
+        await expect(bellRetry).toBeVisible();
+        await capture(page, testInfo, `bell-failure-${width}-${theme}`);
+        await bell.getByRole('button', { name: 'Close inbox' }).click();
+        await expect(inbox.getByText("Couldn't load the inbox")).toBeVisible();
+        await expect(
+          inbox.getByRole('button', { name: 'Retry' }),
+        ).toBeVisible();
+        await capture(page, testInfo, `inbox-failure-${width}-${theme}`);
+        failed = false;
+        await inbox.getByRole('button', { name: 'Retry' }).click();
+        await expect(inbox.getByText('Nothing needs you')).toBeVisible();
+      });
+
+      test('captures filtered empty, Snoozed, and the bell overflow count', async ({
+        page,
+      }, testInfo) => {
+        const { items } = await fixture(page, {
+          empty: true,
+          additionalItems: [
+            ...Array.from({ length: 5 }, (_, i) =>
+              registryRequest(`Review report ${i + 1}`, i),
+            ),
+            {
+              ...registryRequest('Review weekly digest', 5),
+              snoozedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+            {
+              ...registryRequest('Review monthly digest', 6),
+              snoozedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+          ],
+        });
+        await page.goto('/inbox');
+        await page.getByRole('button', { name: 'Inbox, 5 need you' }).click();
+        const bell = page.locator('.notification-history');
+        await expect(bell.getByText('Showing 3 of 5')).toBeInViewport();
+        await capture(page, testInfo, `bell-overflow-${width}-${theme}`);
+        await bell.getByRole('button', { name: 'Close inbox' }).click();
+        await page.getByRole('searchbox').fill('Unmatched report title');
+        await expect(
+          page.getByText('Nothing matches this filter'),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Show all', exact: true }),
+        ).toBeVisible();
+        await capture(page, testInfo, `inbox-filtered-empty-${width}-${theme}`);
+        await page
+          .getByRole('button', { name: 'Show all', exact: true })
+          .click();
+
+        const snoozed = page.getByRole('region', { name: 'Snoozed · 2' });
+        await page.getByRole('tab', { name: /Snoozed/ }).click();
+        await expect(
+          snoozed.getByRole('button', { name: 'Wake now' }),
+        ).toHaveCount(2);
+        await capture(page, testInfo, `inbox-snoozed-${width}-${theme}`);
+
+        // Exercise both the HTTP rejection and its recovery through the Inbox.
+        const wake = holdFixtureResponse();
+        let attempts = 0;
+        const weekly = snoozed
+          .getByRole('listitem')
+          .filter({ hasText: 'Review weekly digest' });
+        const monthly = snoozed
+          .getByRole('listitem')
+          .filter({ hasText: 'Review monthly digest' });
+        await page.route(
+          '**/api/attention/approval%3Adigest-5/snooze',
+          async (route) => {
+            if (route.request().method() !== 'DELETE')
+              return rejectUnexpectedFixtureRequest(route);
+            attempts += 1;
+            if (attempts === 1) {
+              await wake.promise;
+              return route.fulfill({
+                status: 409,
+                json: { success: false, error: 'This request changed.' },
+              });
+            }
+            items.splice(
+              items.findIndex((item) => item.id === 'approval:digest-5'),
+              1,
+              registryRequest('Review weekly digest', 5),
+            );
+            return route.fulfill({ json: { success: true } });
+          },
+        );
+        try {
+          await weekly.getByRole('button', { name: 'Wake now' }).click();
+          await expect(
+            weekly.getByRole('button', { name: 'Waking…' }),
+          ).toBeDisabled();
+          await expect(
+            monthly.getByRole('button', { name: 'Wake now' }),
+          ).toBeDisabled();
+        } finally {
+          wake.release();
+        }
+        await expect(page.getByText(/Couldn't wake it/)).toBeVisible();
+        await weekly.getByRole('button', { name: 'Wake now' }).click();
+        const remaining = page.getByRole('region', { name: 'Snoozed · 1' });
+        await expect(
+          remaining.getByText('Review monthly digest'),
+        ).toBeVisible();
+        await expect(remaining.getByText('Review weekly digest')).toHaveCount(
+          0,
+        );
+        expect(attempts).toBe(2);
       });
     });
   }
@@ -470,4 +867,232 @@ test('phone: a long failure title and cause stay inside the Inbox and bell', asy
     const box = (await row.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(391);
   }
+});
+
+for (const width of [1440, 390]) {
+  test(`at ${width}px both Inbox surfaces align approval and question actions and place update metadata first`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await fixture(page);
+    await page.goto('/inbox');
+    const inbox = page.locator('.notifications-page');
+    await inbox.getByRole('button', { name: 'Allow once' }).waitFor();
+    const pageAction = (await inbox
+      .getByRole('button', { name: 'Allow once' })
+      .boundingBox())!;
+    const search = (await inbox.getByRole('searchbox').boundingBox())!;
+    const tabs = (await inbox.getByRole('tablist').boundingBox())!;
+    if (width === 1440) {
+      expect
+        .soft(search.width, 'desktop search keeps its 280px width')
+        .toBeGreaterThanOrEqual(279);
+      expect
+        .soft(
+          Math.abs(tabs.y + tabs.height / 2 - search.y - search.height / 2),
+          'desktop toolbar stays on one line',
+        )
+        .toBeLessThan(5);
+    } else {
+      expect
+        .soft(tabs.width, 'phone tabs fill the toolbar')
+        .toBeGreaterThanOrEqual((await inbox.boundingBox())!.width - 2);
+    }
+    const list = inbox
+      .getByRole('region', { name: 'Needs you · 2' })
+      .locator('.notifications-page__list');
+    expect
+      .soft(
+        await list.evaluate((node) => getComputedStyle(node).borderTopWidth),
+        'the list shares the section’s card',
+      )
+      .toBe('0px');
+    const bell = page.locator('.notification-history');
+    for (const view of [inbox, bell]) {
+      if (view === bell) {
+        await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+        await expect(
+          bell.getByRole('textbox', { name: 'Message' }),
+        ).toBeEnabled();
+      }
+      const approval = view
+        .locator('article')
+        .filter({ hasText: 'Check the report changes' });
+      const question = view
+        .locator('article')
+        .filter({ hasText: 'Which report should I compare?' });
+      const deny = approval.getByRole('button', { name: 'Deny' });
+      const approve = approval.getByRole('button', { name: 'Allow once' });
+      const open = approval.getByRole('link', { name: 'Open chat' });
+      const details = approval.getByRole('button', {
+        name: 'Details',
+        exact: true,
+      });
+      await expect
+        .soft(deny, 'Deny keeps its danger tone')
+        .toHaveClass(/button--danger/);
+      const action = (await approve.boundingBox())!;
+      expect
+        .soft(
+          action.height,
+          'default decision button is the same size on both surfaces',
+        )
+        .toBe(pageAction.height);
+      const detailsBox = (await details.boundingBox())!;
+      const openBox = (await open.boundingBox())!;
+      expect
+        .soft(
+          Math.abs(detailsBox.y - openBox.y),
+          'Details and Open chat share a row',
+        )
+        .toBeLessThan(6);
+      expect
+        .soft(openBox.x, 'decision buttons sit to the right of the links')
+        .toBeLessThan((await deny.boundingBox())!.x);
+      const questionLink = (await question
+        .getByRole('link', { name: 'Open chat' })
+        .boundingBox())!;
+      expect
+        .soft(
+          Math.abs(questionLink.x - detailsBox.x),
+          'both rows start their links at the same inset',
+        )
+        .toBeLessThan(4);
+      const update = view
+        .locator('.notification-history__item')
+        .filter({ hasText: 'Weekly summary' });
+      const label = (await update
+        .getByText('Failed', { exact: true })
+        .boundingBox())!;
+      const title = (await update.getByText('Weekly summary').boundingBox())!;
+      const menu = (await update
+        .getByRole('button', { name: 'More actions' })
+        .boundingBox())!;
+      expect
+        .soft(label.y, 'status appears above the update title')
+        .toBeLessThan(title.y);
+      expect
+        .soft(menu.y, 'menu appears above the update title')
+        .toBeLessThan(title.y);
+    }
+    const openInbox = bell.getByRole('link', { name: 'Open inbox' });
+    expect
+      .soft(
+        await openInbox.evaluate(
+          (node) => getComputedStyle(node).textDecorationLine,
+        ),
+        'Open inbox has the same resting link treatment as Open chat',
+      )
+      .toBe('none');
+    if (width === 1440) {
+      await openInbox.hover();
+      expect
+        .soft(
+          await openInbox.evaluate((node) => ({
+            decoration: getComputedStyle(node).textDecorationLine,
+            background: getComputedStyle(node).backgroundColor,
+          })),
+          'hover underlines the link without adding a background',
+        )
+        .toEqual({ decoration: 'underline', background: 'rgba(0, 0, 0, 0)' });
+    }
+  });
+}
+
+test('Inbox and bell offer one scoped Send again for a paused pull request writer and a chat link for a reader', async ({
+  page,
+}) => {
+  await fixture(page, { empty: true });
+  const identity: PullRequestLinkIdentity = {
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'example', name: 'reports' },
+    ref: '42',
+  };
+  const sent: unknown[] = [];
+  await page.route('**/api/attention', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: [true, false].map((viewerMayChange) => ({
+            id: `pull-request-feedback:${viewerMayChange}`,
+            kind: 'pull-request-feedback',
+            title: viewerMayChange
+              ? 'Report checks paused'
+              : 'Shared checks paused',
+            createdAt: stamp,
+            updatedAt: stamp,
+            sessionId: viewerMayChange ? 'writer-chat' : 'reader-chat',
+            source: {
+              conversationId: viewerMayChange ? 'writer-chat' : 'reader-chat',
+              identity,
+            },
+            reason: 'round-limit',
+            pullRequestUrl: 'https://github.com/example/reports/pull/42',
+            openHref: viewerMayChange
+              ? '/?chat=writer-chat'
+              : '/?chat=reader-chat',
+            viewerMayChange,
+          })),
+          pendingCount: 2,
+          needsYouCount: 0,
+        },
+      },
+    }),
+  );
+  await page.route('**/api/pull-request-feedback/conversations/**', (route) => {
+    const request = route.request();
+    if (
+      request.method() !== 'POST' ||
+      !new URL(request.url()).pathname.endsWith('/writer-chat/send-again')
+    )
+      return rejectUnexpectedFixtureRequest(route);
+    sent.push(request.postDataJSON());
+    return route.fulfill({
+      json: { success: true, data: { conversationId: 'writer-chat' } },
+    });
+  });
+  await page.goto('/inbox');
+  for (const surface of ['.notifications-page', '.notification-history']) {
+    if (surface === '.notification-history')
+      await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+    const view = page.locator(surface);
+    const writer = view
+      .locator('.notification-history__item')
+      .filter({ hasText: 'Report checks paused' });
+    const reader = view
+      .locator('.notification-history__item')
+      .filter({ hasText: 'Shared checks paused' });
+    const sendAgain = writer.getByRole('button', { name: 'Send again' });
+    await expect(sendAgain).toBeVisible();
+    await expect(writer.getByRole('link', { name: 'Open chat' })).toHaveCount(
+      0,
+    );
+    await writer.getByRole('button', { name: 'More actions' }).click();
+    await expect(
+      writer.getByRole('menuitem', { name: 'Turn off agent feedback' }),
+    ).toBeVisible();
+    await expect(
+      writer.getByRole('menuitem', { name: 'Open pull request' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(
+      reader.getByRole('link', { name: 'Open chat' }),
+    ).toHaveAttribute('href', '/?chat=reader-chat');
+    await expect(
+      reader.getByRole('button', { name: 'Send again' }),
+    ).toHaveCount(0);
+    await reader.getByRole('button', { name: 'More actions' }).click();
+    await expect(
+      reader.getByRole('menuitem', { name: 'Turn off agent feedback' }),
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await sendAgain.click();
+    await expect
+      .poll(() => sent.length)
+      .toBe(surface === '.notifications-page' ? 1 : 2);
+  }
+  expect(sent).toEqual([{ identity }, { identity }]);
 });

@@ -77,10 +77,14 @@ export function NotificationHistoryRow({
       })
       .then(reset, reset);
   };
-  const menuItems = items.map((item) => ({
-    ...item,
-    onSelect: (trigger: HTMLButtonElement) => select(item, trigger),
-  }));
+  const menuItems = items.map((item) =>
+    item.id === 'dismiss' || item.id.startsWith('snooze-')
+      ? {
+          ...item,
+          onSelect: (trigger: HTMLButtonElement) => select(item, trigger),
+        }
+      : item,
+  );
   return (
     <div
       ref={swipe.ref}
@@ -134,21 +138,19 @@ export function NotificationHistoryRow({
         <div className="notification-history__item">
           <InboxMarkTile mark={mark} />
           <div className="notification-history__item-content">
-            <div className="notification-history__heading">
-              <div className="notification-history__item-title">{title}</div>
-              <span ref={menuHost}>
-                <RowMenu items={menuItems} />
-              </span>
-              <div className="notification-history__meta">
-                <span className="notification-history__eyebrow">{label}</span>
+            <div className="notification-history__meta">
+              <span className="notification-history__eyebrow">{label}</span>
+              <span className="notification-history__corner" ref={menuHost}>
                 <time
                   className="notification-history__time"
                   dateTime={updatedAt}
                 >
                   {formatNotificationTime(updatedAt)}
                 </time>
-              </div>
+                <RowMenu items={menuItems} />
+              </span>
             </div>
+            <div className="notification-history__item-title">{title}</div>
             {children}
             {(primaryAction || openAction) && (
               <div className="notification-history__footer-row">

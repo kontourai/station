@@ -133,7 +133,7 @@ On a phone: Station's shared confirmation dialog at full width, with Pause inste
 
 On a phone: A bottom sheet.
 
-1. **The badge counts Needs you only (2).** The server publishes the current viewer’s `needsYouCount` using the same decision-kind classification as the project sidebar. Approvals, tool requests, questions, device requests, proposed changes, plugin proposals, gate reviews and exceptions, and pending reviews count while pending. _(new screen state; slice 4.15)_
+1. **The badge counts Needs you only (2).** The server publishes the current viewer’s `needsYouCount` and `needsYouCountByProject` for the Project sidebar using the same decision-kind classification. Approvals, tool requests, questions, device requests, proposed changes, plugin proposals, gate reviews and exceptions, and pending reviews count while pending. _(new screen state; slice 4.15)_
 2. **"Needs you 2 · Open inbox" replaces the "Needs attention / Activity" tabs.** Today the bell popover, the Notifications page, the chat dock Inbox and Home's lists disagree. _(layout, copy; slice 4.15)_
 3. **Approve in place after reading the command.** The row offers Deny and Allow once for an exact, open request with complete command evidence. Expand a clipped command before allowing it. Open chat leads to the full review and any session grants. A confirmed decision keeps the bell open and collapses its row to the result. _(layout; slice 4.15)_
 4. **Answer a question in place.** The inline reply component exists. _(layout; slice 4.15)_
@@ -172,7 +172,7 @@ On a phone: The same sheet.
 2. **"Mark done" replaces Settle, Dismiss from inbox, Hide from inbox and notification Dismiss. Reopen undoes it.** Today there are seven verbs for "I'm done with this". The word does not change what is recorded: Mark done settles where the person's settlement reaches the row (synced across their devices), hides a third-party Session on the host, and otherwise dismisses on this device, which is what happens while the Open and Settled preview is off and for work still running or waiting on the person, since settlement refuses those. _(copy; slice 4.13)_
 3. **One snooze list for every surface: In 1 hour, This evening, Tomorrow morning, Next week, each showing its real time.** Today there are two different snooze preset lists. _(copy; slice 4.13)_
 4. **Discard draft stays a danger item. "Discard unsent draft" and "Discard draft" become one label.** _(copy; slice 4.13)_
-5. **On the inbox page, Mark done leads the row menu (the page has no Open chat), then the snooze list, as in the dock.** Amended while building: Mark done there waits behind its Undo notice, and the "Needs attention" heading stops counting a row while it waits. The bell badge keeps the server's count until the write lands; the badge is slice 4.15's. _(layout, copy; slice 4.13)_
+5. **On the inbox page, Mark done leads the row menu (the page has no Open chat), then the snooze list, as in the dock.** Amended while building: Mark done there waits behind its Undo notice, and the "Needs you" heading stops counting a row while it waits. The bell badge keeps the server's count until the write lands; the badge is slice 4.15's. _(layout, copy; slice 4.13)_
 
 ## Feature calls
 

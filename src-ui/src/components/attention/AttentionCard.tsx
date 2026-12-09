@@ -38,10 +38,6 @@ import {
   useQueryClient,
   useSystemStatusForApiBaseQuery,
 } from '@kontourai/station-sdk';
-import {
-  sendPullRequestFeedbackAgain,
-  turnOffPullRequestFeedback,
-} from '@kontourai/station-sdk/pull-request-feedback';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -89,6 +85,11 @@ import { SkeletonList } from '../state';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxApprovalDecision } from './InboxApprovalDecision';
 import { InboxOpenChat } from './InboxOpenChat';
+import type { ExactRequestDecision } from './RequestInspectionDialog';
+import {
+  PULL_REQUEST_FEEDBACK_READER_REMEDY,
+  usePullRequestFeedbackChange,
+} from './usePullRequestFeedbackChange';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
@@ -118,6 +119,8 @@ export function AttentionCard({
   menuItems,
   onMarkDone,
   onOpen,
+  confirmedDecision,
+  onDecisionConfirmed,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -137,6 +140,11 @@ export function AttentionCard({
    */
   onMarkDone?: (item: AttentionItem) => void;
   onOpen?: () => void;
+  confirmedDecision?: ExactRequestDecision;
+  onDecisionConfirmed?: (
+    decision: ExactRequestDecision,
+    hadFocus: boolean,
+  ) => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const menuMode = menuItems !== undefined;
@@ -206,7 +214,21 @@ export function AttentionCard({
         </div>
       </header>
       <div className="attention-item__footer">
-        <AttentionAction item={item} dismissInMenu={menuMode} onOpen={onOpen} />
+        <AttentionAction
+          item={item}
+          dismissInMenu={menuMode}
+          onOpen={onOpen}
+          confirmedDecision={confirmedDecision}
+          onDecisionConfirmed={
+            onDecisionConfirmed
+              ? (decision) =>
+                  onDecisionConfirmed(
+                    decision,
+                    cardRef.current?.contains(document.activeElement) ?? false,
+                  )
+              : undefined
+          }
+        />
         {/* #1536 D8: a standing notice is not dismissible — acknowledging the
           only row that says why chat cannot start would leave the inbox
           claiming nothing needs you while it still does. One predicate, shared
@@ -276,11 +298,15 @@ function AttentionAction({
   item,
   onOpen,
   dismissInMenu,
+  confirmedDecision,
+  onDecisionConfirmed,
 }: {
   item: AttentionItem;
   onOpen?: () => void;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
+  confirmedDecision?: ExactRequestDecision;
+  onDecisionConfirmed?: (decision: ExactRequestDecision) => void;
 }) {
   // A task running on a paired Station: its thread id here names only the
   // local lifecycle record, so a reply or request inspection would address
@@ -299,7 +325,12 @@ function AttentionAction({
       );
     case 'approval':
       return dismissInMenu ? (
-        <InboxApprovalDecision item={item} onOpen={onOpen} />
+        <InboxApprovalDecision
+          item={item}
+          onOpen={onOpen}
+          confirmedDecision={confirmedDecision}
+          onDecisionConfirmed={onDecisionConfirmed}
+        />
       ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}
@@ -312,7 +343,12 @@ function AttentionAction({
       return <NeedsInputAction item={item} onOpen={onOpen} />;
     case 'review_pending':
       return dismissInMenu ? (
-        <InboxApprovalDecision item={item} onOpen={onOpen} />
+        <InboxApprovalDecision
+          item={item}
+          onOpen={onOpen}
+          confirmedDecision={confirmedDecision}
+          onDecisionConfirmed={onDecisionConfirmed}
+        />
       ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}
@@ -367,36 +403,7 @@ function PullRequestFeedbackActions({
   item: PullRequestFeedbackAttentionItem;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const queryClient = useQueryClient();
-  const change = useMutation({
-    mutationFn: async (action: 'send-again' | 'turn-off') => {
-      if (!scope?.isCurrent())
-        throw new Error('This Station is no longer the one in view.');
-      const { conversationId, identity } = item.source;
-      const options = { requestScope: scope };
-      if (action === 'send-again')
-        await sendPullRequestFeedbackAgain(
-          scope.apiBase,
-          conversationId,
-          identity,
-          options,
-        );
-      else
-        await turnOffPullRequestFeedback(
-          scope.apiBase,
-          conversationId,
-          identity,
-          options,
-        );
-    },
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['attention'] }),
-        queryClient.invalidateQueries({ queryKey: ['pull-request-feedback'] }),
-      ]);
-    },
-  });
-  const sendAgain = item.viewerMayChange && item.reason !== 'agent-stopped';
+  const { change, sendAgain } = usePullRequestFeedbackChange(item, scope);
   return (
     <>
       {/* The one primary action first, so on a narrow card it leads the
@@ -444,7 +451,7 @@ function PullRequestFeedbackActions({
           className="attention-item__detail"
           data-testid="attention-pr-feedback-remedy"
         >
-          Change this from the chat on this Station's owner device.
+          {PULL_REQUEST_FEEDBACK_READER_REMEDY}
         </div>
       )}
       <MutationError error={change.error} />
@@ -1146,7 +1153,11 @@ function ScopedInputReply({
           key={`${scope.apiBase}:${scope.authorityKey}:${item.source.threadId}`}
           load={loadNeedsInputReply}
           componentProps={{ item, scope }}
-          pending={<SkeletonList count={1} label="Loading answer controls" />}
+          pending={
+            <div className="attention-answer">
+              <SkeletonList count={1} label="Loading answer controls" />
+            </div>
+          }
         />
       ) : (
         <p role="status">Connect to this Station to answer.</p>

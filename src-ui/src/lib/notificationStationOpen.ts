@@ -490,6 +490,14 @@ export function holdColdNotificationLink(
     request.pathname === INBOX_PATH
       ? [...NOTIFICATION_LINK_HELD_PARAMS, 'approval', 'pairing', 'toolRequest']
       : NOTIFICATION_LINK_HELD_PARAMS;
+  const malformedStation =
+    request.pathname === INBOX_PATH &&
+    !request.stationId &&
+    new URLSearchParams(location.search).has(NOTIFICATION_STATION_QUERY_PARAM);
   clearParams(Object.fromEntries(heldParams.map((key) => [key, null])));
+  if (malformedStation) {
+    setNotificationOpenNotice({ kind: 'not-saved' });
+    return;
+  }
   requestNotificationOpen(request);
 }

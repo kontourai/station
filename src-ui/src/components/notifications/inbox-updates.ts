@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { completeInboxUpdate } from '@kontourai/station-sdk';
+import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
   offerUndoableAction,
@@ -13,6 +14,9 @@ import {
   usePendingUndoPhases,
 } from '../undo/undoable-actions';
 import { failedTurnPairs } from './failed-turn-pairs';
+
+export const INBOX_EMPTY_DESCRIPTION =
+  'Approvals, questions, and finished or failed work land here.';
 
 export type InboxUpdate =
   | { kind: 'attention'; id: string; item: AttentionItem }
@@ -143,12 +147,15 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
           (result) =>
             result.status === 'fulfilled' && result.value.mirrorFailed,
         );
-        if (saved !== n || mirrorFailed) {
-          const mirrorDetail = mirrorFailed
-            ? " A related notification couldn't be marked done."
-            : '';
-          throw new Error(`${saved} of ${n} updates saved.${mirrorDetail}`);
-        }
+        const summary = `${saved} of ${n} updates saved.`;
+        if (mirrorFailed)
+          toastStore.upsert({
+            message: "Couldn't mark a related notification done.",
+            detail: summary,
+            tone: 'error',
+            duration: 0,
+          });
+        if (saved !== n) throw new Error(summary);
       },
     });
   };

@@ -19,6 +19,8 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 
+export type ExactRequestDecision = 'accept' | 'decline';
+
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
@@ -35,6 +37,7 @@ export function useExactRequestDecision(
   authority: CapturedAuthority,
   answer: ReturnType<typeof useApprovalAnswering>,
   requireConfirmedReceipt = false,
+  onConfirmed?: (decision: ExactRequestDecision) => void,
 ) {
   const current = authority.isCurrent();
   const inspection = useApiQuery(
@@ -148,7 +151,7 @@ export function useExactRequestDecision(
   const response = useMutation({
     mutationKey,
     meta: { isAuthorityCurrent: authority.isCurrent },
-    mutationFn: async (decision: 'accept' | 'decline') => {
+    mutationFn: async (decision: ExactRequestDecision) => {
       if (!authority.isCurrent())
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
@@ -181,7 +184,17 @@ export function useExactRequestDecision(
         });
       }
     },
-    onSuccess: () => {
+    onSuccess: (_result, decision) => {
+      if (requireConfirmedReceipt && authority.isCurrent()) {
+        onConfirmed?.(decision);
+        void queryClient.invalidateQueries({
+          queryKey: [
+            'notifications',
+            authority.apiBase,
+            authority.authorityKey,
+          ],
+        });
+      }
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });

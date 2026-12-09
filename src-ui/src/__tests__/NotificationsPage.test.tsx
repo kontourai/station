@@ -21,6 +21,7 @@ import { resetUndoableActionsForTest } from '../components/undo/undoable-actions
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import {
+  getNotificationOpenNotice,
   holdColdNotificationLink,
   installNotificationOpener,
   openNotificationTarget,
@@ -197,6 +198,19 @@ afterEach(() => {
   toastStore.clearHistory();
 });
 
+test('a filter matching only Updates uses the Inbox empty label in Needs you', () => {
+  attention.items = [approval('unmatched')];
+  notifications = [stored()];
+  window.history.replaceState({}, '', '/inbox?q=report');
+  mount();
+  const needsYou = screen.getByRole('region', { name: /Needs you/ });
+  expect(
+    within(needsYou).getByText('Nothing matches this filter'),
+  ).toBeTruthy();
+  expect(needsYou.textContent).not.toContain('history filters');
+  expect(screen.getByText('Finished the report')).toBeTruthy();
+});
+
 test('an empty inbox says Nothing needs you', () => {
   mount();
   expect(screen.getByText('Nothing needs you')).toBeTruthy();
@@ -366,7 +380,7 @@ test('only a visible authorized request can receive focus', () => {
   view.unmount();
 });
 
-test.each(['saved', 'unknown'] as const)(
+test.each(['saved', 'unknown', 'malformed'] as const)(
   'a cold alert from a %s Station cannot focus the local request with the same ID',
   async (origin) => {
     const local = {
@@ -382,13 +396,16 @@ test.each(['saved', 'unknown'] as const)(
       environmentId: 'env-remote',
     };
     let active = local;
-    const selection = Promise.withResolvers<void>();
+    let finishSelection!: () => void;
+    const selection = new Promise<void>((resolve) => {
+      finishSelection = resolve;
+    });
     const setActiveConnection = vi.fn(async () => {
-      await selection.promise;
+      await selection;
       active = remote;
     });
-    const link =
-      '/notifications?q=missing&approval=one&openedNotification=one&station=env-remote';
+    const station = origin === 'malformed' ? '%2Funknown' : 'env-remote';
+    const link = `/notifications?q=missing&approval=one&openedNotification=one&station=${station}`;
     window.history.replaceState({}, '', getLegacyPathRedirect(link)!);
     holdColdNotificationLink(window.location, (params) =>
       navigationStore.updateParams(params),
@@ -408,8 +425,13 @@ test.each(['saved', 'unknown'] as const)(
       const view = mount();
       expect(screen.queryByText('Build approval one')).toBeNull();
       expect(window.location.search).toBe('?q=missing');
-      if (origin === 'unknown') {
-        expect(await outcome).toBe('not-saved');
+      if (origin !== 'saved') {
+        if (origin === 'malformed') {
+          expect(outcome).toBeUndefined();
+          expect(getNotificationOpenNotice()).toEqual({ kind: 'not-saved' });
+        } else {
+          expect(await outcome).toBe('not-saved');
+        }
         expect(setActiveConnection).not.toHaveBeenCalled();
         return;
       }
@@ -419,7 +441,7 @@ test.each(['saved', 'unknown'] as const)(
           { ...approval('one'), title: 'Remote build approval' },
         ];
         principal = 'remote-viewer';
-        selection.resolve();
+        finishSelection();
         expect(await outcome).toBe('switched');
         view.refresh();
       });
@@ -536,11 +558,19 @@ test('a changed hidden notification does not reduce the number of displayed upda
     expect.objectContaining({ authorityKey: 'operator' }),
   );
   await waitFor(() =>
-    expect(
-      toastStore.getSnapshot().map((toast) => toast.metadata?.detail),
-    ).toContain(
-      "1 of 1 updates saved. A related notification couldn't be marked done.",
+    expect(toastStore.getSnapshot()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: "Couldn't mark a related notification done.",
+          metadata: expect.objectContaining({
+            detail: '1 of 1 updates saved.',
+          }),
+        }),
+      ]),
     ),
+  );
+  expect(toastStore.getSnapshot().map((toast) => toast.message)).not.toContain(
+    "Couldn't mark all updates done.",
   );
 });
 

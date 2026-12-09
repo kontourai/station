@@ -294,7 +294,7 @@ test.each([
         return Response.json({ success: true, data: inspected });
       }),
     );
-    mount();
+    const view = mount();
     expect(await screen.findByText(command)).toBeTruthy();
     const approve = screen.getByRole('button', { name: 'Allow once' });
     fireEvent.click(approve);
@@ -311,6 +311,16 @@ test.each([
     expect(genericAction).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Close inbox' })).toBeTruthy();
+
+    attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+    view.setOpen(true);
+    expect(screen.getByRole('heading', { name: 'Inbox' })).toBeTruthy();
+    expect(screen.getByText('Allowed once.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+
+    view.setOpen(false);
+    view.setOpen(true);
+    expect(screen.queryByText('Allowed once.')).toBeNull();
   },
 );
 
@@ -600,7 +610,13 @@ test('loading and a failed list read retain the bell header without an empty cla
 test('phone uses a closeable Inbox dialog', () => {
   mobile = true;
   mount();
-  expect(screen.getByRole('dialog', { name: 'Inbox' })).toBeTruthy();
+  const sheet = screen.getByRole('dialog', { name: 'Inbox' });
+  expect(within(sheet).getByText('Nothing needs you')).toBeTruthy();
+  expect(
+    within(sheet).getByText(
+      'Approvals, questions, and finished or failed work land here.',
+    ),
+  ).toBeTruthy();
   act(() =>
     fireEvent.click(screen.getByRole('button', { name: 'Close inbox' })),
   );

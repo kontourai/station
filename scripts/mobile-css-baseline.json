@@ -33,10 +33,6 @@
       "count": 2,
       "reason": "Two blocks. The shared toggle's 44px pseudo-element hit box on touch \u2014 deliberately larger than the switch it wraps. And #2441's `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as the `(hover: hover)` block recorded for ChatInputArea): forced colors drop the track's box-shadow ring and repaint its fill as Canvas, so off and on rendered identically until this block repainted them in system colours. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
     },
-    "src-ui/src/components/attention/AttentionCard.css": {
-      "count": 1,
-      "reason": "Left-aligns the card's action row on small screens."
-    },
     "src-ui/src/components/chat-dock/BackgroundTasksSheet.css": {
       "count": 1,
       "reason": "FORK: hand-rolled bottom sheet, including the entrance direction that has to follow the docking edge (station#3309). Retire with the sheet primitive."

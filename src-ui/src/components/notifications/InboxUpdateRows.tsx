@@ -1,5 +1,5 @@
+import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import type { Notification } from '@kontourai/station-contracts/notification';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
@@ -12,12 +12,23 @@ import {
   isFlowGateKind,
 } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { GateReEvaluateAction } from '../attention/AttentionCard';
+import {
+  PULL_REQUEST_FEEDBACK_READER_REMEDY,
+  usePullRequestFeedbackChange,
+} from '../attention/usePullRequestFeedbackChange';
 import { Button } from '../Button';
 import { undoPendingAction } from '../undo/undoable-actions';
+import { InboxDeliveryFlag } from './InboxDeliveryFlag';
 import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
-import { InboxContextLine, useInboxContext } from './inboxContext';
+import {
+  InboxContextLine,
+  type InboxContextPart,
+  useInboxContext,
+} from './inboxContext';
 import { attentionKindMark, withEngineMark } from './inboxPresentation';
+import { NoticeAction } from './NoticeAction';
 import { NotificationHistoryItem, UpdateLink } from './NotificationHistoryItem';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
 import type { RowMenuItem } from './RowMenu';
@@ -38,7 +49,6 @@ export function InboxUpdateRows({
   focusedNotificationId,
   onOpen,
   onManagementStart,
-  deliveryFlag,
 }: {
   rows: readonly InboxUpdate[];
   inbox: AttentionInboxController;
@@ -47,7 +57,6 @@ export function InboxUpdateRows({
   focusedNotificationId?: string;
   onOpen?: () => void;
   onManagementStart?: () => void;
-  deliveryFlag?: (notification: Notification) => ReactNode;
 }) {
   const context = useInboxContext();
   const answerabilityFor = useNotificationAnswerability();
@@ -126,11 +135,29 @@ export function InboxUpdateRows({
               : undefined
           }
           context={context.forNotification(notification)}
-          deliveryFlag={deliveryFlag?.(notification)}
+          deliveryFlag={
+            <InboxDeliveryFlag
+              notification={notification}
+              authority={authority}
+            />
+          }
         />
       );
     }
     const item = row.item;
+    if (item.kind === 'pull-request-feedback') {
+      return (
+        <PullRequestFeedbackUpdate
+          key={key}
+          item={item}
+          authority={authority}
+          context={context.forAttention(item)}
+          menuItems={menuItems}
+          onOpen={onOpen}
+          onManagementStart={onManagementStart}
+        />
+      );
+    }
     const canReevaluate =
       item.kind === 'gate-route-back' || item.kind === 'gate-blocked';
     if (canReevaluate && flow) {
@@ -220,6 +247,97 @@ export function InboxUpdateRows({
       </NotificationHistoryRow>
     );
   });
+}
+
+function PullRequestFeedbackUpdate({
+  item,
+  authority,
+  context,
+  menuItems,
+  onOpen,
+  onManagementStart,
+}: {
+  item: PullRequestFeedbackAttentionItem;
+  authority: Scope;
+  context: readonly InboxContextPart[];
+  menuItems: readonly RowMenuItem[];
+  onOpen?: () => void;
+  onManagementStart?: () => void;
+}) {
+  const { change, sendAgain } = usePullRequestFeedbackChange(item, authority);
+  const items = [...menuItems];
+  if (sendAgain) {
+    items.push({
+      id: 'open-chat',
+      label: 'Open chat',
+      onSelect: () => {
+        if (!authority.isCurrent()) return;
+        navigateToAttentionTarget(item.openHref);
+        onOpen?.();
+      },
+    });
+  }
+  const pullRequestUrl = item.pullRequestUrl;
+  if (pullRequestUrl && /^https?:\/\//i.test(pullRequestUrl)) {
+    items.push({
+      id: 'open-pull-request',
+      label: 'Open pull request',
+      onSelect: () => {
+        if (authority.isCurrent())
+          window.open(pullRequestUrl, '_blank', 'noopener,noreferrer');
+      },
+    });
+  }
+  if (item.viewerMayChange) {
+    items.push({
+      id: 'turn-off-feedback',
+      label: 'Turn off agent feedback',
+      disabled: change.isPending,
+      onSelect: () => change.mutate('turn-off'),
+    });
+  }
+  return (
+    <NotificationHistoryRow
+      items={items}
+      title={item.title}
+      label={attentionKindLabel(item.kind)}
+      mark={attentionKindMark(item.kind)}
+      updatedAt={item.updatedAt}
+      onManagementStart={onManagementStart}
+      openAction={
+        sendAgain ? (
+          <NoticeAction
+            className="notification-history__action"
+            pending={change.isPending && change.variables === 'send-again'}
+            disabled={change.isPending}
+            onClick={() => change.mutate('send-again')}
+          >
+            Send again
+          </NoticeAction>
+        ) : (
+          <UpdateLink
+            href={item.openHref}
+            label="Open chat"
+            authority={authority}
+            onOpen={onOpen}
+          />
+        )
+      }
+    >
+      {item.body && (
+        <div className="notification-history__detail">{item.body}</div>
+      )}
+      {!item.viewerMayChange && (
+        <p className="notification-history__detail">
+          {PULL_REQUEST_FEEDBACK_READER_REMEDY}
+        </p>
+      )}
+      {change.error && (
+        <p role="alert">{describeStationFailure(change.error).body}</p>
+      )}
+      <InboxContextLine parts={context} />
+    </NotificationHistoryRow>
+  );
 }
 
 function EngineSignInStep({

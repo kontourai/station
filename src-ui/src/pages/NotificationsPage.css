@@ -32,7 +32,8 @@
 
 .notifications-page__filter-row > .page__tabs {
   width: auto;
-  flex: 1 0 auto;
+  flex: 0 1 auto;
+  margin: 0;
 }
 
 .notifications-page__filter-controls {
@@ -52,7 +53,7 @@
 .notifications-page__search {
   position: relative;
   display: flex;
-  width: min(280px, 100%);
+  width: 280px;
   min-width: 0;
   flex: 1 1 auto;
   align-items: center;
@@ -85,10 +86,6 @@
 .notifications-page__list {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
 }
 
 /* Doubled class: the cards' own borders come from another chunk whose load

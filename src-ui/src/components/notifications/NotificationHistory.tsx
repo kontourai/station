@@ -1,13 +1,20 @@
-import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import {
+  type AttentionItem,
+  isNeedsYouAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useAttentionInbox } from '../../hooks/useAttentionInbox';
+import {
+  type AttentionInboxController,
+  useAttentionInbox,
+} from '../../hooks/useAttentionInbox';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
+import type { ExactRequestDecision } from '../attention/RequestInspectionDialog';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -20,9 +27,12 @@ import {
   SkeletonList,
 } from '../state';
 import { failedTurnPairs } from './failed-turn-pairs';
-import { InboxDeliveryFlag } from './InboxDeliveryFlag';
 import { InboxUpdateRows } from './InboxUpdateRows';
-import { inboxUpdates, useInboxUpdateCompletion } from './inbox-updates';
+import {
+  INBOX_EMPTY_DESCRIPTION,
+  inboxUpdates,
+  useInboxUpdateCompletion,
+} from './inbox-updates';
 import { useInboxContext } from './inboxContext';
 import {
   isDeferredNotification,
@@ -45,21 +55,68 @@ export function NotificationHistory({
   onClose,
   onViewAll,
 }: NotificationHistoryProps) {
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const inbox = useAttentionInbox();
+  if (!isOpen) return null;
+  return (
+    <NotificationHistoryPanel
+      key={JSON.stringify([
+        inbox.authority?.apiBase,
+        inbox.authority?.authorityKey,
+      ])}
+      inbox={inbox}
+      onClose={onClose}
+      onViewAll={onViewAll}
+    />
+  );
+}
+
+function requestRowKey(item: AttentionItem) {
+  const reference =
+    (item.kind === 'approval' || item.kind === 'review_pending') &&
+    item.requestReference;
+  return reference
+    ? JSON.stringify([
+        item.id,
+        reference.threadId,
+        reference.requestId,
+        reference.requestEventId,
+      ])
+    : item.id;
+}
+
+function NotificationHistoryPanel({
+  inbox,
+  onClose,
+  onViewAll,
+}: Omit<NotificationHistoryProps, 'isOpen'> & {
+  inbox: AttentionInboxController;
+}) {
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [confirmed, setConfirmed] = useState(
+    () =>
+      new Map<
+        string,
+        { item: AttentionItem; decision: ExactRequestDecision }
+      >(),
+  );
   const contextFor = useInboxContext();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const sheet = useIsMobile();
 
-  useClickOutside(isOpen && !sheet, dropdownRef, onClose);
-  useMenuFocus(isOpen && !sheet, onClose, dropdownRef);
-  if (!isOpen) return null;
+  useClickOutside(!sheet, dropdownRef, onClose);
+  useMenuFocus(!sheet, onClose, dropdownRef);
 
   const holdFocus = () => dropdownRef.current?.focus({ preventScroll: true });
   const needsYou = inbox.items
     .filter(isNeedsYouAttentionItem)
     .slice(0, NEEDS_YOU_LIMIT);
+  const requestRows = new Map(
+    needsYou.map((item) => [requestRowKey(item), item]),
+  );
+  if (inbox.authority?.isCurrent()) {
+    for (const [key, { item }] of confirmed) requestRows.set(key, item);
+  }
   const paired = new Set(
     [...failedTurnPairs(inbox.items, inbox.notifications).values()].flat(),
   );
@@ -73,7 +130,7 @@ export function NotificationHistory({
   const openLink = (
     <a
       href={INBOX_PATH}
-      className="notification-history__link"
+      className="exact-request__link"
       onClick={(event) => {
         if (!isPlainLeftClick(event)) return;
         event.preventDefault();
@@ -132,14 +189,21 @@ export function NotificationHistory({
               </div>
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
-            {needsYou.map((item) => (
+            {[...requestRows].map(([key, item]) => (
               <AttentionCard
-                key={JSON.stringify([inbox.authority?.authorityKey, item.id])}
+                key={key}
                 item={item}
                 context={contextFor.forAttention(item)}
                 onOpen={onClose}
+                confirmedDecision={confirmed.get(key)?.decision}
+                onDecisionConfirmed={(decision, hadFocus) => {
+                  if (hadFocus) holdFocus();
+                  setConfirmed((previous) =>
+                    new Map(previous).set(key, { item, decision }),
+                  );
+                }}
                 menuItems={
-                  snooze.enabled
+                  snooze.enabled && !confirmed.has(key)
                     ? snoozeMenuItems(
                         (until) => snooze.attention(item, until),
                         snooze.pending,
@@ -159,7 +223,7 @@ export function NotificationHistory({
                   <h3>Updates</h3>
                   {updates.some(completion.eligible) && (
                     <button
-                      className="notification-history__link"
+                      className="exact-request__link"
                       type="button"
                       onClick={() => {
                         holdFocus();
@@ -177,29 +241,19 @@ export function NotificationHistory({
                   inlineUndo
                   onOpen={onClose}
                   onManagementStart={holdFocus}
-                  deliveryFlag={
-                    authority
-                      ? (item) => (
-                          <InboxDeliveryFlag
-                            notification={item}
-                            authority={authority}
-                          />
-                        )
-                      : undefined
-                  }
                 />
               </>
             )}
             {current &&
               !error &&
               !inbox.unavailableSources.length &&
-              !needsYou.length &&
+              !requestRows.size &&
               !updates.length && (
                 <div className="notification-history__content--state">
                   <Empty
                     variant="compact"
                     label="Nothing needs you"
-                    description="Approvals, questions, and finished or failed work land here."
+                    description={INBOX_EMPTY_DESCRIPTION}
                   />
                 </div>
               )}

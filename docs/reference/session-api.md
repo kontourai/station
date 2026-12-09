@@ -2674,11 +2674,13 @@ completing; the diagnostic deliberately does not answer it for you.
 
 ## Review work in the attention inbox
 
-`GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount}}`.
+`GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
 Acknowledged and actively snoozed items remain in `items`. The general
 `pendingCount` counts every pending item. `needsYouCount` counts the viewer's
-pending decision kinds and drives the Inbox badge. Older Stations omit the
-field. The client can apply `isNeedsYouAttentionItem` to their scoped items.
+pending decision kinds and drives the Inbox badge. `needsYouCountByProject`
+uses the same viewer-scoped items and includes only Projects with pending
+decisions. Clients connected to older Stations can apply
+`isNeedsYouAttentionItem` to their scoped items to get missing counts.
 
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
