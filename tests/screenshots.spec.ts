@@ -7261,43 +7261,77 @@ function pairingReviewScreens(): Screen[] {
   );
 }
 
-// The gallery reuses its browser profile across screens.
-async function clearGalleryPairingRequest(
+async function galleryPairingFixture(
   page: Page,
-  options: { endpoint?: string; profileId?: string } = {},
+  caseId: string,
+  options: {
+    endpoint?: string;
+    profileId?: string;
+    clearActiveChats?: boolean;
+  } = {},
 ) {
-  await page.evaluate(async ({ endpoint, profileId }) => {
-    const target = endpoint ?? location.origin;
-    localStorage.removeItem(
-      `station-pairing-pending-exchange:v1:${target}:direct`,
-    );
-    window.dispatchEvent(new Event('station-connect:pending-exchange-change'));
-    await new Promise<void>((resolve, reject) => {
-      const remove = indexedDB.deleteDatabase(
-        'station-pairing-exchange-journal',
-      );
-      remove.onsuccess = () => resolve();
-      remove.onerror = () => reject(remove.error);
-    });
-    localStorage.removeItem(
-      `station-pairing-exchange-journal:v1:${target}:direct`,
-    );
-    if (profileId) {
-      const key = 'station-connect-connections';
-      const profiles: { id: string }[] = JSON.parse(
-        localStorage.getItem(key) ?? '[]',
-      );
-      localStorage.setItem(
-        key,
-        JSON.stringify(profiles.filter(({ id }) => id !== profileId)),
-      );
+  const base = process.env.PW_BASE_URL ?? test.info().project.use.baseURL;
+  const resetUrl = new URL(`/__gallery__/reset-pairing/${caseId}`, base);
+  const routes: (() => Promise<void>)[] = [];
+  const register = async (
+    url: string,
+    handler: (route: Route) => Promise<void> | void,
+  ) => {
+    routes.push(await withRoute(page, url, handler));
+  };
+  await register(resetUrl.href, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+  );
+  const reset = async () => {
+    // A live reconciler can write a journal hold while its storage is cleared.
+    await page.goto(resetUrl.href);
+    await page.evaluate(async ({ endpoint, profileId, clearActiveChats }) => {
+      for (const target of [location.origin, ...(endpoint ? [endpoint] : [])]) {
+        localStorage.removeItem(
+          `station-pairing-pending-exchange:v1:${target}:direct`,
+        );
+        localStorage.removeItem(
+          `station-pairing-exchange-journal:v1:${target}:direct`,
+        );
+      }
+      await new Promise<void>((resolve, reject) => {
+        const remove = indexedDB.deleteDatabase(
+          'station-pairing-exchange-journal',
+        );
+        remove.onsuccess = () => resolve();
+        remove.onerror = () => reject(remove.error);
+      });
+      if (profileId) {
+        const key = 'station-connect-connections';
+        const profiles: { id: string }[] = JSON.parse(
+          localStorage.getItem(key) ?? '[]',
+        );
+        localStorage.setItem(
+          key,
+          JSON.stringify(profiles.filter(({ id }) => id !== profileId)),
+        );
+      }
+      if (clearActiveChats) sessionStorage.removeItem('activeChats');
+    }, options);
+  };
+  const cleanup = async () => {
+    try {
+      try {
+        if (!page.isClosed()) await reset();
+      } finally {
+        for (const unroute of routes.reverse()) {
+          if (page.isClosed()) break;
+          await unroute();
+        }
+      }
+    } catch (error) {
+      if (!page.isClosed()) throw error;
     }
-  }, options);
+  };
+  return { origin: resetUrl.origin, register, reset, cleanup };
 }
 
 function pairingRequesterScreens(): Screen[] {
-  const accessPath = `**${PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH}`;
-  const exchangePath = `**${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       (
@@ -7323,6 +7357,11 @@ function pairingRequesterScreens(): Screen[] {
           state === 'update-required' || state === 'station-update-required';
         let cleanup: (() => Promise<void>) | undefined;
         const requestId = `gallery-request-${state}-${theme}-${device}`;
+        const request = {
+          requestId,
+          offerId: 'gallery-offer',
+          proof: 'gallery-request-proof',
+        };
         return {
           name: `connect-request-${state}-${theme}-${device}`,
           title: `Request access, ${state} (${theme}, ${device})`,
@@ -7334,10 +7373,23 @@ function pairingRequesterScreens(): Screen[] {
               ? undefined
               : `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
           beforeGoto: async (page) => {
-            const exchangeMatch = chromeMismatch
-              ? `${pendingStation.endpoint}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`
-              : exchangePath;
-            const handshakePath = `**${PUBLIC_STATION_HANDSHAKE_PATH}`;
+            const {
+              origin,
+              register,
+              reset,
+              cleanup: release,
+            } = await galleryPairingFixture(page, requestId, {
+              endpoint: pendingStation.endpoint,
+              profileId: pendingStation.id,
+            });
+            cleanup = release;
+            await reset();
+            const exchangeMatch = new URL(
+              PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+              chromeMismatch ? pendingStation.endpoint : origin,
+            ).href;
+            const handshakePath = new URL(PUBLIC_STATION_HANDSHAKE_PATH, origin)
+              .href;
             const oldStation = (route: Route) =>
               fulfillGalleryStationHandshake(route, false, {
                 accessRequestMatchNumberV1: false,
@@ -7353,10 +7405,8 @@ function pairingRequesterScreens(): Screen[] {
                   : route.fulfill({
                       status: 202,
                       json: {
+                        ...request,
                         environmentId: GALLERY_ENVIRONMENT_ID,
-                        offerId: 'gallery-offer',
-                        requestId,
-                        proof: 'gallery-request-proof',
                         matchNumber: '482913',
                         expiresAt: Date.now() + 300_000,
                         deviceName: 'Phone · Safari',
@@ -7365,7 +7415,7 @@ function pairingRequesterScreens(): Screen[] {
             const exchange = (route: Route) => {
               const headers = chromeMismatch
                 ? {
-                    'Access-Control-Allow-Origin': new URL(page.url()).origin,
+                    'Access-Control-Allow-Origin': origin,
                     'Access-Control-Allow-Credentials': 'true',
                     'Access-Control-Allow-Headers':
                       'content-type, x-station-client-protocol',
@@ -7375,6 +7425,7 @@ function pairingRequesterScreens(): Screen[] {
               if (chromeMismatch && route.request().method() === 'OPTIONS')
                 return route.fulfill({ status: 204, headers });
               expect(route.request().method()).toBe('POST');
+              expect(route.request().postDataJSON()).toMatchObject(request);
               return mismatch
                 ? route.fulfill({
                     status: 403,
@@ -7387,25 +7438,27 @@ function pairingRequesterScreens(): Screen[] {
                   });
             };
             if (state === 'station-update-required')
-              await page.route(handshakePath, oldStation);
-            await page.route(accessPath, requested);
-            await page.route(exchangeMatch, exchange);
-            cleanup = async () => {
-              await clearGalleryPairingRequest(page, {
-                endpoint: chromeMismatch ? pendingStation.endpoint : undefined,
-                profileId: chromeMismatch ? pendingStation.id : undefined,
-              });
-              if (state === 'station-update-required')
-                await page.unroute(handshakePath, oldStation);
-              await page.unroute(accessPath, requested);
-              await page.unroute(exchangeMatch, exchange);
-            };
+              await register(handshakePath, oldStation);
+            await register(
+              new URL(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, origin).href,
+              requested,
+            );
+            await register(exchangeMatch, exchange);
           },
           afterGoto: async (page) => {
             if (state === 'legacy-pending' || chromeMismatch) {
-              await page.evaluate(
+              const denied = chromeMismatch
+                ? page.waitForResponse(
+                    (response) =>
+                      response.url() ===
+                        `${pendingStation.endpoint}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}` &&
+                      response.request().method() === 'POST' &&
+                      response.status() === 403,
+                  )
+                : null;
+              const seed = page.evaluate(
                 ({
-                  requestId,
+                  request,
                   environmentId,
                   targetConnectionId,
                   targetConnectionLabel,
@@ -7438,10 +7491,8 @@ function pairingRequesterScreens(): Screen[] {
                   localStorage.setItem(
                     `station-pairing-pending-exchange:v1:${endpoint}:direct`,
                     JSON.stringify({
+                      ...request,
                       endpoint,
-                      requestId,
-                      offerId: 'gallery-offer',
-                      proof: 'gallery-request-proof',
                       expiresAt: requestedAt + 300_000,
                       requestedAt,
                       requestKind: 'direct',
@@ -7458,7 +7509,7 @@ function pairingRequesterScreens(): Screen[] {
                   );
                 },
                 {
-                  requestId,
+                  request,
                   environmentId: chromeMismatch
                     ? pendingStation.environmentId
                     : GALLERY_ENVIRONMENT_ID,
@@ -7472,9 +7523,13 @@ function pairingRequesterScreens(): Screen[] {
                   legacy: state === 'legacy-pending',
                 },
               );
+              await Promise.all([denied, seed]);
               if (chromeMismatch) {
+                const status = page.getByRole('status').filter({
+                  has: page.getByRole('button', { name: 'Review Station' }),
+                });
                 await expect(
-                  page.getByText(
+                  status.getByText(
                     `${pendingStation.label} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
                     { exact: true },
                   ),
@@ -7491,14 +7546,19 @@ function pairingRequesterScreens(): Screen[] {
                 ),
               OPEN_CONNECTIONS_MODAL_EVENT,
             );
-            const dialog = page.getByRole('dialog');
+            const dialog = page.getByRole('dialog', {
+              name: 'Request Access',
+              exact: true,
+            });
             if (state === 'legacy-pending') {
               await expect(
                 dialog.getByText(/sent before this device could show a number/),
               ).toBeVisible();
               return;
             }
-            await dialog.getByLabel('Name this device').fill('Phone · Safari');
+            await dialog
+              .getByRole('textbox', { name: 'Name this device', exact: true })
+              .fill('Phone · Safari');
             await dialog
               .getByRole('button', { name: 'Request access', exact: true })
               .click();
@@ -7535,12 +7595,19 @@ function pairingRequesterScreens(): Screen[] {
               ? undefined
               : async (page) => {
                   await page
-                    .getByRole('dialog')
+                    .getByRole('dialog', {
+                      name: 'Request Access',
+                      exact: true,
+                    })
                     .getByRole('button', { name: 'Stop waiting' })
                     .click();
                   await assertGalleryConnectionChrome(page);
                 },
-          cleanup: async () => cleanup?.(),
+          cleanup: async () => {
+            const release = cleanup;
+            cleanup = undefined;
+            await release?.();
+          },
         };
       }),
     ),
@@ -7929,46 +7996,15 @@ function shareAnswerPairingScreens(): Screen[] {
         captureTheme: theme,
         connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
         beforeGoto: async (page) => {
-          const base =
-            process.env.PW_BASE_URL ?? test.info().project.use.baseURL;
-          const resetUrl = new URL(
-            `/__gallery__/reset-pairing/${caseId}`,
-            base,
-          );
-          const routes: (() => Promise<void>)[] = [];
-          const register = async (
-            url: string,
-            handler: (route: Route) => Promise<void>,
-          ) => {
-            routes.push(await withRoute(page, url, handler));
-          };
-          // Stop the old document's pairing reconciler before deleting its
-          // pending state. A live exchange can write a journal hold during reset.
-          const reset = async () => {
-            await page.goto(resetUrl.href);
-            await clearGalleryPairingRequest(page);
-            await page.evaluate(() => sessionStorage.removeItem('activeChats'));
-          };
-          await register(resetUrl.href, (route) =>
-            route.fulfill({
-              contentType: 'text/html',
-              body: '<!doctype html>',
-            }),
-          );
-          cleanup = async () => {
-            try {
-              try {
-                if (!page.isClosed()) await reset();
-              } finally {
-                for (const unroute of routes.reverse()) {
-                  if (page.isClosed()) break;
-                  await unroute();
-                }
-              }
-            } catch (error) {
-              if (!page.isClosed()) throw error;
-            }
-          };
+          const {
+            origin,
+            register,
+            reset,
+            cleanup: release,
+          } = await galleryPairingFixture(page, sessionId, {
+            clearActiveChats: true,
+          });
+          cleanup = release;
           exchanges = 0;
           await reset();
           await page.addInitScript((id) => {
@@ -8018,7 +8054,7 @@ function shareAnswerPairingScreens(): Screen[] {
               }),
           });
           await register(
-            new URL(PUBLIC_STATION_HANDSHAKE_PATH, resetUrl).href,
+            new URL(PUBLIC_STATION_HANDSHAKE_PATH, origin).href,
             (route) => fulfillGalleryStationHandshake(route, true),
           );
           await register(
@@ -8039,7 +8075,7 @@ function shareAnswerPairingScreens(): Screen[] {
             });
           });
           await register(
-            new URL(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, resetUrl).href,
+            new URL(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, origin).href,
             (route) => {
               if (route.request().method() !== 'POST')
                 return rejectUnexpectedFixtureRequest(route);
@@ -8060,7 +8096,7 @@ function shareAnswerPairingScreens(): Screen[] {
             },
           );
           await register(
-            new URL(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, resetUrl).href,
+            new URL(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, origin).href,
             (route) => {
               if (route.request().method() !== 'POST')
                 return rejectUnexpectedFixtureRequest(route);
