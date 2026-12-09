@@ -82,7 +82,11 @@ export async function execAsSlotHolder({
         throw new Error(`${label} process tree did not settle`);
     }
     if (result.error) throw result.error;
-    process.exitCode = interrupted || result.signal ? 1 : (result.status ?? 1);
+    if (interrupted || result.signal || result.status === null)
+      throw new Error(
+        `${label} did not complete: ${result.signal ?? (interrupted ? 'interrupted' : 'missing exit status')}`,
+      );
+    process.exitCode = result.status;
   } finally {
     process.removeListener('SIGINT', onSignal);
     process.removeListener('SIGTERM', onSignal);
