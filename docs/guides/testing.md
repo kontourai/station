@@ -1249,6 +1249,22 @@ by owner boundary over widening a slow file. Weighted capacity planning and
 the resource manifest stay the scheduling authority — this disclosure is
 review evidence, not a separate budget system.
 
+### Source size ratchet
+
+Run `node scripts/source-size-ratchet.mjs` from the repository root. The
+pre-push static gate runs it for changes to either source tree or to the
+gate itself. Use `npm run gate:for -- <paths>` to see that routing.
+
+The ratchet counts physical lines in tracked JavaScript, TypeScript and
+stylesheets under `src-ui/src` and `src-server`, excluding tests, fixtures and
+generated sources. It uses the TypeScript syntax tree to measure function
+declarations, methods and callbacks, including nested functions. New files
+may have up to 1,000 lines and new functions up to 700. Existing entries in
+[`source-size-baseline.json`](../../scripts/source-size-baseline.json) can
+shrink from their recorded ceilings. After splitting a file or function,
+run `node scripts/source-size-ratchet.mjs --update` to lower the ceilings and
+drop entries that now fit. The update fails when a ceiling is exceeded.
+
 ### Pre-push orchestration transfer gate
 
 `.githooks/pre-push` runs `scripts/check-prepush-orchestration-transfer.mjs`
