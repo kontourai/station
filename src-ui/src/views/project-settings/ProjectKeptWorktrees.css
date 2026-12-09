@@ -11,6 +11,10 @@
   flex-wrap: wrap;
 }
 
+.project-kept-worktrees__notice {
+  color: var(--k-text-muted);
+}
+
 .project-kept-worktrees__row-actions .page-row__link {
   min-block-size: 44px;
 }

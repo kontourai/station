@@ -11,6 +11,8 @@ import { parseWorktreeList } from './worktree-list-porcelain.js';
 /** Enough for any real set of session worktrees; bounds a hostile one. */
 const WORKTREE_LIST_LIMIT = 256;
 
+export class WorktreeListingChangedError extends Error {}
+
 /**
  * The checkouts git reports as worktrees of the repository containing
  * `projectRoot` (the main checkout included), each realpath-resolved, bounded
@@ -43,7 +45,7 @@ export async function listVerifiedWorktrees(
       { timeoutMs },
     );
     return repository.ok
-      ? (await readVerifiedWorktrees(repository, timeoutMs)).map(
+      ? (await readVerifiedWorktrees(repository, timeoutMs)).entries.map(
           ({ path }) => path,
         )
       : [];
@@ -56,7 +58,10 @@ export async function listVerifiedWorktrees(
 export async function readVerifiedWorktrees(
   repository: Extract<ProjectRepositoryForRead, { ok: true }>,
   timeoutMs: number,
-): Promise<Array<{ path: string; branch: string | null; main: boolean }>> {
+): Promise<{
+  entries: Array<{ path: string; branch: string | null; main: boolean }>;
+  truncated: boolean;
+}> {
   const { stdout } = await execGit(
     [...repository.repoArgs, 'worktree', 'list', '--porcelain', '-z'],
     {
@@ -67,17 +72,21 @@ export async function readVerifiedWorktrees(
     },
   );
   if (!(await repository.unchanged()))
-    throw new Error('Project repository changed while listing worktrees');
+    throw new WorktreeListingChangedError(
+      'Project repository changed while listing worktrees',
+    );
 
   const verified = [];
-  for (const [index, entry] of parseWorktreeList(stdout).entries()) {
-    if (verified.length >= WORKTREE_LIST_LIMIT) break;
+  const entries = parseWorktreeList(stdout);
+  for (const [index, entry] of entries
+    .slice(0, WORKTREE_LIST_LIMIT)
+    .entries()) {
     if (entry.prunable) continue;
     const path = await leadsBackTo(entry.path, repository.commonDir);
     if (path)
       verified.push({ path, branch: entry.branch ?? null, main: index === 0 });
   }
-  return verified;
+  return { entries: verified, truncated: entries.length > WORKTREE_LIST_LIMIT };
 }
 
 /**

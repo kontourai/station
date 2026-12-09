@@ -126,16 +126,28 @@ The transcript is never edited. See
 ### Kept Project worktrees
 
 `GET /api/projects/:slug/worktrees` uses Project and Session read authority.
-A paired device needs `orchestration:read`. The response is
-`{success: true, data: {kept, unrecorded}}`.
+A paired device needs `orchestration:read`. A signed-in Project member can
+read their chat worktrees on an account-bound device. Agents and Station
+Control callers receive a 404. The response is
+`{success: true, data: {kept, unrecorded, repositories, inventoryLimited}}`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
-  `lastActivityAt`, `turnRunning`, `folderPresent`, and `discardPending`.
+  `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
+  `canDiscard`. The latter reflects the caller's Session mutation authority
+  and operate scope. Account-bound devices have read access to this view.
+  The folder state is `present`, `missing`, `unread`, or
+  `not-checked` when Git listed more entries than Station checked.
   It is newest first. Stopped Sessions still appear while their worktrees are
-  kept. Task-owned worktrees and settled worktrees are excluded.
-- `unrecorded` contains `path` and a nullable `branch` for linked checkouts
-  that have no Station chat record. Only the owner of a personal Station
-  receives these rows. The repository's main checkout is excluded.
+  kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+- `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
+  `removeCommand`. Only the owner of a personal Station receives these rows.
+  The main checkout, registered Project checkouts, and Station's review and
+  provisioned worktrees are excluded. A path with control characters has no
+  copyable command.
+- `repositories` gives each checked repository's `path`, `truncated` flag,
+  and `unread` flag. Station checks up to 256 Git entries per repository. One
+  failed repository read leaves its affected rows unreadable and the rest visible.
+- `inventoryLimited` marks an incomplete Station worktree inventory.
 
 Use the Session settlement route to inspect or discard a recorded worktree.
 

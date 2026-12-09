@@ -2067,6 +2067,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       method,
       prefix: '/api/projects/:slug/worktrees',
       exact: true,
+      accountBoundPerson: true,
       scope: PAIRING_SCOPE_ORCHESTRATION_READ,
       origin: 'explicit',
     }),

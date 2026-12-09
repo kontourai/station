@@ -246,9 +246,12 @@ continue (`continuation_workspace_worktree_gone`).
 
 Project settings lists kept worktrees under **Chat workspace**. The list
 reads activity from the chat's current Session and worktree ownership from
-its first Session. It uses one Git worktree listing per repository. The
-Station owner can also see linked checkouts with no Station chat record.
-Their rows offer a copyable Git command and have no discard action.
+its first Session. It shares a Git worktree listing for each repository
+between concurrent reads of the same Project. If the repository changes during
+the read, Station tries again once. A personal Station's owner can also see
+other linked checkouts. Station leaves out the main checkout, registered
+Project folders, and worktrees it provisioned for chats, Tasks, or reviews.
+Each eligible checkout has a copyable Git command for the Station host.
 
 An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup

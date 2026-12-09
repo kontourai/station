@@ -234,10 +234,13 @@ describe('Project worktrees through the chat route', () => {
         authority: () =>
           sessionReadAuthorityFromRequest(owner, undefined, undefined),
         canReadUnrecorded: () => true,
+        canReachDiscard: () => true,
         readWorktrees: createProjectKeptWorktreeReader({
           orchestrationService: service,
           eventStore: store!,
           settlements: runtime['worktreeOutputSettlements']!,
+          otherProjectDirectories: () => [],
+          reviewWorkspaceDirectory: join(project.repo, '..', 'reviews'),
         }),
       }),
     );
@@ -429,18 +432,22 @@ describe('Project worktrees through the chat route', () => {
       title: expect.any(String),
       lastActivityAt: expect.any(String),
       turnRunning: false,
-      folderPresent: true,
+      folderState: 'present',
       discardPending: false,
     });
     const secondRow = expect.objectContaining({
       conversationId: 'second-chat',
       path: secondPath,
       branch: secondBranch,
-      folderPresent: true,
+      folderState: 'present',
     });
     expect(await list()).toEqual({
       kept: [secondRow, firstRow],
-      unrecorded: [{ path: manualPath, branch: 'manual' }],
+      unrecorded: [
+        expect.objectContaining({ path: manualPath, branch: 'manual' }),
+      ],
+      repositories: [{ path: project.repo, truncated: false, unread: false }],
+      inventoryLimited: false,
     });
 
     const stopped = await station.command({
@@ -480,7 +487,7 @@ describe('Project worktrees through the chat route', () => {
     expect((await list()).kept).toEqual([
       expect.objectContaining({
         conversationId: 'second-chat',
-        folderPresent: false,
+        folderState: 'missing',
       }),
     ]);
   });

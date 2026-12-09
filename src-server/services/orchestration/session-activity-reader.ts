@@ -1,6 +1,7 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { sessionLadderWord } from '@kontourai/station-contracts/session-attention';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import { PARALLEL_WRITER_DECISION_METADATA_KEY } from '@kontourai/station-contracts/workspace-isolation';
 import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
 import type { EventStore } from './event-store.js';
 import type { OrchestrationService } from './orchestration-service.js';
@@ -299,6 +300,15 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
             ? projectId === input.project.id
             : session.projectSlug === input.project.slug;
         if (!matchesProject) return [];
+        const parallelWriter =
+          metadata?.[PARALLEL_WRITER_DECISION_METADATA_KEY];
+        if (
+          parallelWriter &&
+          typeof parallelWriter === 'object' &&
+          'policy' in parallelWriter &&
+          parallelWriter.policy === 'isolate'
+        )
+          return [];
         const worktree = recordedWorktree(metadata);
         if (!worktree || worktree.owner !== undefined) return [];
         return [

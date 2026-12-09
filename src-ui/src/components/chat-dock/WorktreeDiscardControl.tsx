@@ -119,10 +119,12 @@ export function WorktreeDiscardControl({
   conversationId,
   path,
   unfinished,
+  triggerLabel = 'Discard worktree',
 }: {
   conversationId: string;
   path: string;
   unfinished: boolean;
+  triggerLabel?: string;
 }) {
   const [deciding, setDeciding] = useState(false);
   const { inspection, discard, forget } = useSessionWorktree(
@@ -141,7 +143,7 @@ export function WorktreeDiscardControl({
       <Button
         variant="ghost"
         className="worktree-discard__actions-trigger"
-        aria-label="Discard worktree"
+        aria-label={triggerLabel}
         onClick={() => setDeciding(true)}
       >
         Discard

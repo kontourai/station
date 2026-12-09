@@ -6,6 +6,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 
 function useWorktreeRequest(conversationId: string) {
   const scope = useHostRequestAuthorityScope();
@@ -92,7 +93,10 @@ export function useSessionWorktree(
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: key }),
         queryClient.invalidateQueries({
-          queryKey: ['project-worktrees', scope?.apiBase, scope?.authorityKey],
+          queryKey: projectWorktreesQueryKey(
+            scope?.apiBase,
+            scope?.authorityKey,
+          ),
         }),
       ]);
     },

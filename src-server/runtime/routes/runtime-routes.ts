@@ -1204,6 +1204,7 @@ import {
 import {
   accountBoundProjectRouteMayPass,
   installAccountBoundDeviceGate,
+  isAdmittedAccountBoundRequest,
   isTaskRelationshipHttpLeaf,
   isTaskRoomHttpLeaf,
 } from '../bootstrap/account-bound-device-gate.js';
@@ -12421,6 +12422,10 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );
+  const reviewWorkspaceDirectory = join(
+    context.configLoader.getProjectHomeDir(),
+    '.review-evidence-workspaces',
+  );
   const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
   if (context.orchestrationEventStore && projectWorktreeSettlements) {
     context.app.route(
@@ -12443,7 +12448,9 @@ export function configureRuntimeRoutes(
         },
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
+        canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
         canReadUnrecorded: (request) =>
+          isPersonalHost &&
           conversationReadAuthorityForRequest(request).mode === 'personal' &&
           principalHasOwnerAuthority(
             getRuntimeAuthenticatedRequestPrincipal(request),
@@ -12452,6 +12459,15 @@ export function configureRuntimeRoutes(
           orchestrationService: context.orchestrationService,
           eventStore: context.orchestrationEventStore,
           settlements: projectWorktreeSettlements,
+          otherProjectDirectories: (projectId) =>
+            context.storageAdapter
+              .listProjects()
+              .flatMap(({ id, workingDirectory }) =>
+                id !== projectId && workingDirectory
+                  ? [resolve(expandTilde(workingDirectory))]
+                  : [],
+              ),
+          reviewWorkspaceDirectory,
         }),
       }),
     );
@@ -12602,10 +12618,7 @@ export function configureRuntimeRoutes(
   const reviewEvidence = new ReviewEvidenceModule({
     source: new GitReviewWorkspaceSource(
       { workspace: resolveWorkspacePath },
-      join(
-        context.configLoader.getProjectHomeDir(),
-        '.review-evidence-workspaces',
-      ),
+      reviewWorkspaceDirectory,
     ),
     executor: new OrchestrationReviewExecutor({
       orchestration: context.orchestrationService,

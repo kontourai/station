@@ -618,12 +618,21 @@ function sanitizeRefSegment(value: string): string {
  * delete the other session's live worktree. Segment stays ≤113 chars, within
  * git ref and filesystem component limits.
  */
+const WORKTREE_NAME_DIGEST_LENGTH = 32;
+const WORKTREE_NAME_SUFFIX = new RegExp(
+  `-[0-9a-f]{${WORKTREE_NAME_DIGEST_LENGTH}}$`,
+);
+
+export function isProvisionedWorktreeName(name: string): boolean {
+  return WORKTREE_NAME_SUFFIX.test(name);
+}
+
 function worktreeSessionSegment(threadId: string): string {
   const suffix = sanitizeRefSegment(threadId);
   const digest = createHash('sha256')
     .update(threadId)
     .digest('hex')
-    .slice(0, 32);
+    .slice(0, WORKTREE_NAME_DIGEST_LENGTH);
   return `${suffix}-${digest}`;
 }
 

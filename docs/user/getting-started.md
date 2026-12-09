@@ -1744,8 +1744,8 @@ delete that folder yourself, then discard again. Station does not delete a
 folder it can no longer check with Git.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-open a chat or discard its worktree. Checkouts with no Station chat record
-have a Git command you can copy.
+open a chat or discard its worktree. A personal Station's owner can copy a
+Git command for other linked checkouts shown there.
 
 A conversation keeps its Project after its worktree is removed. If its Project
 is deleted while other Projects remain, it moves to **No project**. A conversation inside a git submodule

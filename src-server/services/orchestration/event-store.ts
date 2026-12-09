@@ -155,6 +155,8 @@ import {
   ensureOrchestrationTurnDedupColumns,
   ensureVoiceTurnRunColumns,
   ORCHESTRATION_EVENT_STORE_MIGRATION,
+  WORKTREE_START_PREDICATE,
+  WORKTREE_START_SCOPE,
 } from '../../domain/migrations/003-orchestration-events.js';
 import { OPERATIONAL_EVENT_OUTBOX_MIGRATION } from '../../domain/migrations/004-operational-events.js';
 import { PROJECT_TASK_ROOM_RUNTIME_MIGRATION } from '../../domain/migrations/006-project-task-room-runtime.js';
@@ -8711,23 +8713,42 @@ export class EventStore {
     return rows.map((row) => row.thread_id);
   }
 
-  /** Exclude recorded checkouts even if their chat is outside the reader's scope. */
-  listRecordedWorktreePaths(): string[] {
+  /** Indexed candidates. The activity reader checks Project and Session authority. */
+  // fallow-ignore-next-line unused-class-member
+  listWorktreeStartRecords(projectId?: string) {
+    const limit = 1024;
+    const projectScope =
+      projectId !== undefined
+        ? `AND ${WORKTREE_START_SCOPE} IN (?, 'legacy')`
+        : '';
     const rows = this.db
       .prepare(
-        `SELECT DISTINCT
+        `SELECT thread_id,
           json_extract(payload, '$.metadata.worktree.path') AS worktree,
           json_extract(payload, '$.metadata.workspaceIsolation.path') AS isolation
-        FROM orchestration_events
-        WHERE method IN ('session.started', 'session.configured')
-          AND json_valid(payload)
-          AND (json_extract(payload, '$.metadata.worktree.mode') = 'worktree'
-            OR json_extract(payload, '$.metadata.workspaceIsolation.mode') = 'worktree')`,
+        FROM orchestration_events INDEXED BY idx_events_worktree_start_scope
+        WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
+        LIMIT ?`,
       )
-      .all() as Array<{ worktree: unknown; isolation: unknown }>;
-    return rows.flatMap(({ worktree, isolation }) =>
-      [worktree, isolation].filter((path) => typeof path === 'string'),
-    );
+      .all(
+        ...(projectId === undefined ? [] : [`id:${projectId}`]),
+        limit + 1,
+      ) as Array<{
+      thread_id: string;
+      worktree: unknown;
+      isolation: unknown;
+    }>;
+    return {
+      records: rows
+        .slice(0, limit)
+        .map(({ thread_id, worktree, isolation }) => ({
+          threadId: thread_id,
+          paths: [worktree, isolation].filter(
+            (path) => typeof path === 'string',
+          ),
+        })),
+      truncated: rows.length > limit,
+    };
   }
 
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */

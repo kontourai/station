@@ -12,6 +12,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -29,6 +30,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import * as verifiedWorktrees from '../../../services/projects/verified-worktrees.js';
 import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -63,6 +65,8 @@ function deepStub<T extends object>(overrides: T): T {
 
 const OPERATE = 'test-only-worktree-settlement-operate';
 const READ_ONLY = 'test-only-worktree-settlement-read';
+const DELEGATION = 'test-only-worktree-settlement-delegation';
+const HOSTED_PROXY = 'test-only-hosted-proxy-worktree-token';
 const makeTempDir = trackTempDirs({ lifetime: 'file' });
 
 function git(cwd: string, ...args: string[]): string {
@@ -97,10 +101,24 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   const closers: Array<() => Promise<void>> = [];
   afterEach(async () => {
     for (const close of closers.splice(0)) await close();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
-  async function setup() {
+  async function setup(hosted = false) {
     const homeDir = makeTempDir('runtime-worktree-settlement-');
+    if (hosted) {
+      const registry = join(homeDir, 'tenants.json');
+      writeFileSync(
+        registry,
+        JSON.stringify({
+          schemaVersion: 1,
+          tenants: [{ id: 'test-tenant', authority: 'tenant.example.test' }],
+        }),
+      );
+      vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', registry);
+      vi.stubEnv('STATION_INTERNAL_API_TOKEN', HOSTED_PROXY);
+    }
     const previews = new FeaturePreviewRegistry(
       homeDir,
       createLogger({ name: 'worktree-route-test' }),
@@ -143,16 +161,31 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       () => new Promise<void>((resolve) => server.close(() => resolve())),
     );
     const port = await listening;
+    const projects = new Map<
+      string,
+      { id: string; slug: string; workingDirectory: string }
+    >();
     const projectService = {
-      listProjects: () => [],
-      getProject: () => {
-        throw new Error('no project');
+      listProjects: () => [...projects.values()],
+      getProject: (slug: string) => {
+        const project = projects.get(slug);
+        if (!project) throw new Error('no project');
+        return project;
       },
     };
     const scopes: Record<string, string> = {
       [OPERATE]: 'orchestration:read orchestration:operate',
       [READ_ONLY]: 'orchestration:read',
+      [DELEGATION]: 'orchestration:read orchestration:operate',
     };
+    const identifyDevice = (credential: string) =>
+      credential === DELEGATION
+        ? {
+            id: 'review-agent-device',
+            kind: 'delegation',
+            name: 'Review agent',
+          }
+        : undefined;
     const context = deepStub({
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -185,14 +218,21 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       taskGraphService: new TaskGraphService(homeDir, {
         projectService: projectService as never,
       }),
-      storageAdapter: deepStub({}),
+      storageAdapter: deepStub(projectService),
       worktreeOutputSettlements: () => settlements,
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) => credential in scopes,
         authorizeCredential: (credential: string) => credential in scopes,
-        verifyOperatorCredential: (credential: string) => credential in scopes,
+        verifyOperatorCredential: (credential: string) =>
+          credential === OPERATE || credential === READ_ONLY,
         resolveGrantedScope: (credential: string) => scopes[credential],
-        identifyDevice: () => undefined,
+        credentialLocality: (credential: string) =>
+          credential === OPERATE ? 'home-possession' : undefined,
+        identifyDevice,
+        devicePairing: deepStub({
+          identifyDevice,
+          credentialAliasId: () => undefined,
+        }),
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
@@ -217,6 +257,12 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${credential}`,
+          ...(hosted
+            ? {
+                'x-station-internal-token': HOSTED_PROXY,
+                'x-station-internal-tenant': 'test-tenant',
+              }
+            : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
@@ -229,8 +275,232 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       }
       return { status: response.status, json };
     };
-    return { store, orchestration, call, homeDir, previews };
+    return { store, orchestration, call, homeDir, previews, projects };
   }
+
+  test('keeps Project and review checkouts out of the removal suggestions', async () => {
+    const { call, homeDir, projects } = await setup();
+    const repo = createRepository();
+    const own = join(repo, '..', 'linked project');
+    const other = join(repo, '..', 'second project');
+    const otherLink = join(repo, '..', 'second project alias');
+    const review = join(
+      homeDir,
+      '.review-evidence-workspaces',
+      'review-active',
+    );
+    const manual = join(repo, '..', "user's $worktree");
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'own', own);
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'other', other);
+    symlinkSync(other, otherLink, 'junction');
+    mkdirSync(join(review, '..'), { recursive: true });
+    git(repo, 'worktree', 'add', '--quiet', '--detach', review);
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'manual', manual);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: own,
+    });
+    projects.set('two', {
+      id: 'project-two',
+      slug: 'two',
+      workingDirectory: otherLink,
+    });
+
+    const result = await call(OPERATE, 'GET', '/api/projects/one/worktrees');
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    const paths = result.json.data.unrecorded.map(
+      (row: { path: string }) => row.path,
+    );
+    expect(paths).not.toContain(realpathSync(own));
+    expect(paths).not.toContain(realpathSync(other));
+    expect(paths).not.toContain(realpathSync(review));
+    expect(paths).toEqual([realpathSync(manual)]);
+    const quote = process.platform === 'win32' ? "''" : "'\\''";
+    expect(result.json.data.unrecorded[0]).toMatchObject({
+      folderName: "user's $worktree",
+      removeCommand: `git -C '${realpathSync(own)}' worktree remove -- '${realpathSync(manual).replaceAll("'", quote)}'`,
+    });
+    if (process.platform !== 'win32') {
+      execFileSync('sh', ['-c', result.json.data.unrecorded[0].removeCommand], {
+        cwd: homeDir,
+      });
+      expect(existsSync(manual)).toBe(false);
+      const control = join(repo, '..', 'worktree\twith a tab');
+      git(repo, 'worktree', 'add', '--quiet', '--detach', control);
+      expect(
+        await call(OPERATE, 'GET', '/api/projects/one/worktrees'),
+      ).toMatchObject({
+        status: 200,
+        json: {
+          data: {
+            unrecorded: expect.arrayContaining([
+              {
+                path: realpathSync(control),
+                branch: null,
+                folderName: 'worktree\twith a tab',
+                removeCommand: null,
+              },
+            ]),
+          },
+        },
+      });
+    }
+    expect(
+      await call(DELEGATION, 'GET', '/api/projects/one/worktrees'),
+    ).toMatchObject({ status: 404 });
+  });
+
+  test('a hosted Station does not list unrecorded checkouts even for a home credential', async () => {
+    const { call, projects } = await setup(true);
+    const repo = createRepository();
+    const manual = join(repo, '..', 'hosted-manual');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'manual', manual);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    const result = await call(OPERATE, 'GET', '/api/projects/one/worktrees');
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(result.json.data.unrecorded).toEqual([]);
+  });
+
+  test('reads only visible chat worktrees in the Project and degrades one repository at a time', async () => {
+    const { call, projects, store } = await setup();
+    const repo = createRepository();
+    const originalRepo = createRepository();
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    const start = (input: {
+      id: string;
+      directory?: string;
+      private?: boolean;
+      project?: string;
+      task?: boolean;
+      alias?: boolean;
+      writer?: boolean;
+    }) => {
+      const { id, directory = repo, project = 'one' } = input;
+      const path = join(directory, '..', id);
+      git(directory, 'worktree', 'add', '--quiet', '-b', id, path);
+      const recordedPath = input.alias ? `${path} alias` : path;
+      if (input.alias) symlinkSync(path, recordedPath, 'junction');
+      const owner = input.private
+        ? 'another-owner'
+        : LOCAL_OPERATOR_PRINCIPAL_ID;
+      const createdAt = new Date().toISOString();
+      store.upsertSession({
+        threadId: id,
+        provider: 'station-agent',
+        status: 'ready',
+        cwd: path,
+        createdAt,
+        updatedAt: createdAt,
+      });
+      store.appendEvent({
+        eventId: `${id}:started`,
+        threadId: id,
+        sessionId: id,
+        provider: 'station-agent',
+        method: 'session.started',
+        createdAt,
+        initialState: 'created',
+        metadata: {
+          userId: owner,
+          projectSlug: project,
+          localProjectId: `project-${project}`,
+          worktree: {
+            mode: 'worktree',
+            path: recordedPath,
+            branch: id,
+            repoPath: directory,
+            ...(input.task
+              ? { owner: { kind: 'task', taskId: 'task-1' } }
+              : {}),
+          },
+          ...(input.writer
+            ? { parallelWriterDecision: { policy: 'isolate' } }
+            : {}),
+        },
+      });
+    };
+    start({ id: 'visible', alias: true });
+    start({ id: 'private', private: true });
+    start({ id: 'task', task: true });
+    start({ id: 'writer', writer: true });
+    start({ id: 'other-project', project: 'two' });
+    start({ id: 'historical', directory: originalRepo });
+    const readVerified = verifiedWorktrees.readVerifiedWorktrees;
+    let reads = 0;
+    let cap = false;
+    vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees').mockImplementation(
+      async (repository, timeout) => {
+        if (repository.top === originalRepo)
+          throw new Error('simulated timed-out Git read');
+        if (++reads === 1)
+          throw new verifiedWorktrees.WorktreeListingChangedError(
+            'repository changed',
+          );
+        const listing = await readVerified(repository, timeout);
+        return cap
+          ? {
+              entries: listing.entries.filter((entry) => entry.main),
+              truncated: true,
+            }
+          : listing;
+      },
+    );
+    const route = '/api/projects/one/worktrees';
+    const [result, concurrent] = await Promise.all([
+      call(OPERATE, 'GET', route),
+      call(OPERATE, 'GET', route),
+    ]);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(concurrent).toEqual(result);
+    expect(reads).toBe(2);
+    expect(result.json.data.kept).toHaveLength(2);
+    expect(result.json.data.kept).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          conversationId: 'visible',
+          folderState: 'present',
+          canDiscard: true,
+        }),
+        expect.objectContaining({
+          conversationId: 'historical',
+          folderState: 'unread',
+          canDiscard: true,
+        }),
+      ]),
+    );
+    expect(result.json.data.unrecorded).toEqual([]);
+    expect(result.json.data.repositories).toContainEqual({
+      path: originalRepo,
+      truncated: false,
+      unread: true,
+    });
+
+    cap = true;
+    const limited = await call(READ_ONLY, 'GET', route);
+    expect(limited.status).toBe(200);
+    expect(limited.json.data.kept).toContainEqual(
+      expect.objectContaining({
+        conversationId: 'visible',
+        folderState: 'not-checked',
+        canDiscard: false,
+      }),
+    );
+    expect(limited.json.data.unrecorded).toEqual([]);
+    expect(limited.json.data.repositories).toContainEqual({
+      path: repo,
+      truncated: true,
+      unread: false,
+    });
+  });
 
   test('the operator settles their Session; the read scope reads but cannot settle', async () => {
     const { store, orchestration, call } = await setup();

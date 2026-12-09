@@ -226,7 +226,7 @@ export interface SessionWorktreeFacts {
   createdAt: string;
 }
 
-/** Open chat worktrees, followed by linked checkouts with no Station chat record. */
+/** Open chat worktrees and other linked checkouts found for this Project. */
 export interface ProjectWorktreesRead {
   kept: Array<{
     conversationId: string;
@@ -235,10 +235,18 @@ export interface ProjectWorktreesRead {
     branch: string;
     lastActivityAt: string;
     turnRunning: boolean;
-    folderPresent: boolean;
+    folderState: 'present' | 'missing' | 'unread' | 'not-checked';
     discardPending: boolean;
+    canDiscard: boolean;
   }>;
-  unrecorded: Array<{ path: string; branch: string | null }>;
+  unrecorded: Array<{
+    path: string;
+    branch: string | null;
+    folderName: string;
+    removeCommand: string | null;
+  }>;
+  repositories: Array<{ path: string; truncated: boolean; unread: boolean }>;
+  inventoryLimited: boolean;
 }
 
 /**

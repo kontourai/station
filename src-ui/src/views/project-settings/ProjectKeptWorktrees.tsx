@@ -11,19 +11,27 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
+import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import './ProjectKeptWorktrees.css';
 
-function worktreeRemoveCommand(path: string) {
-  return "git worktree remove -- '" + path.replaceAll("'", "'\\''") + "'";
-}
+const FOLDER_STATE_LABEL = {
+  present: null,
+  missing: 'Folder missing',
+  unread: 'Could not check folder',
+  'not-checked': 'Folder unchecked',
+} as const;
 
 export function ProjectKeptWorktrees({ slug }: { slug: string }) {
   const scope = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
   const copy = useCopyToClipboardToast(true);
   const result = useQuery({
-    queryKey: ['project-worktrees', scope?.apiBase, scope?.authorityKey, slug],
+    queryKey: projectWorktreesQueryKey(
+      scope?.apiBase,
+      scope?.authorityKey,
+      slug,
+    ),
     queryFn: ({ signal }) =>
       getProjectWorktrees(scope!.apiBase, slug, {
         signal,
@@ -31,12 +39,18 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       }),
     enabled: !!scope?.isCurrent(),
     retry: false,
-    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
   const { data } = result;
   const now = useCoarseNow(undefined, { enabled: !!data?.kept.length });
   const unsupported =
-    result.error instanceof StationHttpError && result.error.status === 404;
+    !data &&
+    result.error instanceof StationHttpError &&
+    result.error.status === 404;
+  const truncated = data?.repositories.some(
+    (repository) => repository.truncated,
+  );
+  const unread = data?.repositories.some((repository) => repository.unread);
 
   return (
     <section
@@ -51,9 +65,11 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         <ErrorState
           variant="compact"
           title={
-            unsupported
-              ? 'Worktree list unavailable on this Station'
-              : 'Could not list worktrees'
+            data
+              ? 'Worktree list may be out of date'
+              : unsupported
+                ? 'Worktree list unavailable on this Station'
+                : 'Could not list worktrees'
           }
           description={
             unsupported
@@ -67,69 +83,83 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
           }
         />
       )}
-      {data?.kept.length === 0 && (
+      {(truncated || unread || data?.inventoryLimited) && (
+        <p className="project-kept-worktrees__notice">
+          {truncated
+            ? 'Station checks up to 256 worktrees per repository.'
+            : 'Station could not check every worktree.'}
+        </p>
+      )}
+      {data?.kept.length === 0 && !data.inventoryLimited && (
         <Empty variant="compact" label="This Project has no kept worktrees." />
       )}
-      {data?.kept.map((row) => (
-        <PageRow
-          key={row.conversationId}
-          className="project-kept-worktrees__row-actions"
-          title={row.title}
-          onSelect={() =>
-            navigate(`/projects/${encodeURIComponent(slug)}/edit`, {
-              chat: row.conversationId,
-              dock: 'open',
-            })
-          }
-          description={
-            <>
-              <bdi>{row.branch}</bdi>
-              {' · '}
-              <time dateTime={row.lastActivityAt}>
-                {relativeTimeAgoFromIso(row.lastActivityAt, now)}
-              </time>
-            </>
-          }
-          statusPlacement="label"
-          status={
-            <>
-              {row.turnRunning && <StatusChip running>Running</StatusChip>}
-              {row.discardPending ? (
-                <StatusChip tone="caution">Discard did not finish</StatusChip>
-              ) : !row.folderPresent ? (
-                <StatusChip tone="caution">Folder missing</StatusChip>
-              ) : null}
-            </>
-          }
-          control={
-            <WorktreeDiscardControl
-              conversationId={row.conversationId}
-              path={row.path}
-              unfinished={row.discardPending}
-            />
-          }
-        />
-      ))}
+      {data?.kept.map((row) => {
+        const status = row.discardPending
+          ? 'Discard did not finish'
+          : FOLDER_STATE_LABEL[row.folderState];
+        return (
+          <PageRow
+            key={row.conversationId}
+            className="project-kept-worktrees__row-actions"
+            title={row.title}
+            onSelect={() =>
+              navigate(`/projects/${encodeURIComponent(slug)}/edit`, {
+                chat: row.conversationId,
+                dock: 'open',
+              })
+            }
+            description={
+              <>
+                <bdi>{row.branch}</bdi>
+                {' · '}
+                <time dateTime={row.lastActivityAt}>
+                  {relativeTimeAgoFromIso(row.lastActivityAt, now)}
+                </time>
+              </>
+            }
+            statusPlacement="label"
+            status={
+              <>
+                {row.turnRunning && <StatusChip running>Running</StatusChip>}
+                {status && <StatusChip tone="caution">{status}</StatusChip>}
+              </>
+            }
+            control={
+              row.canDiscard && (
+                <WorktreeDiscardControl
+                  conversationId={row.conversationId}
+                  path={row.path}
+                  unfinished={row.discardPending}
+                  triggerLabel={`Discard worktree of ${row.title}`}
+                />
+              )
+            }
+          />
+        );
+      })}
       {!!data?.unrecorded.length && (
         <section aria-labelledby="project-unrecorded-worktrees">
-          <h4 id="project-unrecorded-worktrees">
-            Not from this Station's chats
-          </h4>
-          {data.unrecorded.map((row) => {
-            const command = worktreeRemoveCommand(row.path);
-            return (
+          <h4 id="project-unrecorded-worktrees">Other linked checkouts</h4>
+          {data.unrecorded.map(
+            ({ path, branch, folderName, removeCommand }) => (
               <PageRow
-                key={row.path}
-                title={row.branch ?? 'Detached worktree'}
-                description={<code>{command}</code>}
+                key={path}
+                title={branch ?? 'Detached worktree'}
+                description={<code dir="ltr">{removeCommand ?? path}</code>}
                 control={
-                  <Button variant="ghost" onClick={() => void copy(command)}>
-                    Copy command
-                  </Button>
+                  removeCommand && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`Copy command for ${folderName}`}
+                      onClick={() => void copy(removeCommand)}
+                    >
+                      Copy command
+                    </Button>
+                  )
                 }
               />
-            );
-          })}
+            ),
+          )}
         </section>
       )}
     </section>

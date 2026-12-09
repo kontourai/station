@@ -20,6 +20,15 @@ const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: typeof NodeDatabaseSync;
 };
 
+export const WORKTREE_START_PREDICATE = `method IN ('session.started', 'session.configured')
+  AND json_valid(payload)
+  AND (json_extract(payload, '$.metadata.worktree.mode') = 'worktree'
+    OR json_extract(payload, '$.metadata.workspaceIsolation.mode') = 'worktree')`;
+export const WORKTREE_START_SCOPE = `CASE
+  WHEN json_type(payload, '$.metadata.localProjectId') = 'text'
+    THEN 'id:' || json_extract(payload, '$.metadata.localProjectId')
+  ELSE 'legacy' END`;
+
 export const ORCHESTRATION_EVENT_STORE_MIGRATION = `
 CREATE TABLE IF NOT EXISTS orchestration_events (
   id TEXT PRIMARY KEY,
@@ -122,6 +131,9 @@ CREATE INDEX IF NOT EXISTS idx_events_accepted_model
   WHERE method IN ('session.started', 'session.configured', 'turn.started')
     AND json_valid(payload)
     AND json_type(payload, '$.metadata.modelSelectionReceipt.appliedModel') = 'text';
+CREATE INDEX IF NOT EXISTS idx_events_worktree_start_scope
+  ON orchestration_events(${WORKTREE_START_SCOPE}, thread_id)
+  WHERE ${WORKTREE_START_PREDICATE};
 
 CREATE INDEX IF NOT EXISTS idx_events_turn_window
   ON orchestration_events(thread_id, method, created_at DESC, turn_id DESC);

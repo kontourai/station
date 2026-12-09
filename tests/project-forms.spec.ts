@@ -930,7 +930,8 @@ test('kept worktree actions fit the phone viewport and reach the touch target fl
               branch: 'chat/' + 'long-branch-'.repeat(10),
               lastActivityAt: '2026-07-20T00:00:00.000Z',
               turnRunning: true,
-              folderPresent: true,
+              folderState: 'present',
+              canDiscard: true,
               discardPending: false,
             },
           ],
@@ -938,8 +939,12 @@ test('kept worktree actions fit the phone viewport and reach the touch target fl
             {
               path: LONG_WORKING_DIRECTORIES['one unbroken segment'],
               branch: 'manual',
+              folderName: 'manual checkout',
+              removeCommand: `git -C '/repo' worktree remove -- '${LONG_WORKING_DIRECTORIES['one unbroken segment']}'`,
             },
           ],
+          repositories: [],
+          inventoryLimited: false,
         },
       }),
     );
@@ -950,8 +955,8 @@ test('kept worktree actions fit the phone viewport and reach the touch target fl
   await expect(list).toBeVisible();
   for (const name of [
     'Review the release',
-    'Discard worktree',
-    'Copy command',
+    'Discard worktree of Review the release',
+    'Copy command for manual checkout',
   ]) {
     const action = list.getByRole('button', { name, exact: true });
     await expect(action).toBeVisible();
