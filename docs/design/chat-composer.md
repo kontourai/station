@@ -614,8 +614,10 @@ draft. Clearing or editing a manually enlarged compact field resumes content
 sizing; the full-size editor keeps its manual size.
 
 The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
-when Help first opens, then retains its launcher while a prompt is sending,
-even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+during idle time after startup or when Help first opens. If the idle load fails
+while Help is closed, opening Help tries once more and shows the loading
+skeleton during that attempt. The header retains its launcher while a prompt
+is sending, even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
