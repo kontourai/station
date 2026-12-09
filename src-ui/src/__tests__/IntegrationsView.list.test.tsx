@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -47,12 +48,15 @@ function mount(
   servers = fixture,
   onEnable?: () => Promise<void>,
   selectedId: string | null = null,
+  write?: (path: string, body: unknown) => Response,
 ) {
   _setApiBase('http://station.test');
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const path = new URL(input, 'http://station.test').pathname;
+      if (init?.body && write)
+        return write(path, JSON.parse(String(init.body)));
       if (
         path.endsWith('/integrations') &&
         (!init?.method || init.method === 'GET')
@@ -158,4 +162,69 @@ test.each([
     expect(
       details.getByRole('link', { name: label }).getAttribute('href'),
     ).toBe('/apps/library/fixture-app');
+});
+
+test('Advanced Raw rejects private paste and only sends local environment values through the secure writer', async () => {
+  const saved: IntegrationViewModel = {
+    ...fixture[0],
+    transport: 'stdio',
+    command: 'fixture-report',
+    instanceId: '18837c71-f868-46c5-93fb-fae1d207957d',
+    executionReview: 'e'.repeat(64),
+  };
+  const write = vi.fn((_path: string, _body: unknown) =>
+    Response.json({ success: true, data: saved }),
+  );
+  mount([saved], undefined, 'reports', write);
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Raw JSON' }));
+  const raw = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Raw MCP configuration',
+  });
+  const paste = (value: string) =>
+    fireEvent.paste(raw, {
+      clipboardData: { getData: () => value },
+    });
+
+  const rejected = 'fixture-private-header-sentinel';
+  paste(
+    JSON.stringify({
+      mcpServers: {
+        reports: {
+          url: 'https://reports.example.test/mcp',
+          headers: { 'Custom-Trace': rejected },
+        },
+        extra: { command: 'fixture-extra' },
+      },
+    }),
+  );
+  expect(raw.value).not.toContain(rejected);
+  expect(document.body.textContent).not.toContain(rejected);
+  expect(write).not.toHaveBeenCalled();
+
+  const allowed = 'fixture-secure-local-sentinel';
+  paste(
+    JSON.stringify({
+      mcpServers: {
+        reports: { command: saved.command, env: { REPORT_TOKEN: allowed } },
+      },
+    }),
+  );
+  expect(raw.value).toContain('${REPORT_TOKEN}');
+  expect(raw.value).not.toContain(allowed);
+  expect(write).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(write).toHaveBeenCalledWith('/integrations/reports/environment', {
+      executionReview: saved.executionReview,
+      values: { REPORT_TOKEN: allowed },
+    }),
+  );
+  for (const [path, body] of write.mock.calls) {
+    expect(JSON.stringify(body)).not.toContain(rejected);
+    if (path !== '/integrations/reports/environment')
+      expect(JSON.stringify(body)).not.toContain(allowed);
+  }
 });

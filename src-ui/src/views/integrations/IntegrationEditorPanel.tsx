@@ -171,6 +171,7 @@ export function IntegrationEditorPanel({
           <div className="integration__raw-section">
             <textarea
               className="integration__raw-editor"
+              aria-label="Raw MCP configuration"
               autoComplete="off"
               onPaste={
                 onRawPaste &&
