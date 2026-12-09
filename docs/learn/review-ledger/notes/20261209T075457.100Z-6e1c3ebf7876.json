@@ -1,0 +1,31 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Passes the chat-station-tools selector to OrchestrationService as chatStationToolsEnabled; no cited page describes that option list.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]}
+  ]
+}
