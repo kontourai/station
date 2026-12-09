@@ -21,7 +21,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '../Segmented.css';
 import '../../views/ScheduleView.css';
 import { useAgentCatalogRead, useAgents } from '../../contexts/AgentsContext';
-import { useNavigationOptional } from '../../contexts/NavigationContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import type { SchedulerProviderInfo } from '../../hooks/useScheduler';
 import {
@@ -35,6 +34,7 @@ import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { InlineLink } from '../InlineLink';
 import { SkeletonList } from '../state';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
@@ -118,6 +118,7 @@ function targetOf(job: SchedulerJob): SchedulerAutomationTarget | null {
 
 export function JobFormModal({
   job,
+  editIdentity,
   prefill,
   onClose,
   onSetupAgent,
@@ -130,6 +131,10 @@ export function JobFormModal({
   project,
 }: {
   job?: SchedulerJob;
+  editIdentity?: {
+    jobId: string;
+    scope: NonNullable<Parameters<typeof ScheduleReadBack>[0]['scope']>;
+  };
   prefill?: JobFormPrefill;
   /**
    * Opened from a Project: the new job belongs to it, and each run starts a
@@ -256,7 +261,6 @@ export function JobFormModal({
   const [nameTouched, setNameTouched] = useState(Boolean(prefill?.name));
   const [nameVisited, setNameVisited] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
-  const navigation = useNavigationOptional();
   const init = prefill || {};
   const agents = useAgents();
   const {
@@ -332,9 +336,10 @@ export function JobFormModal({
   const currentAgent = agents.find((agent) => agent.slug === form.agent);
   const runsOn = currentAgent ? agentRunsOn(currentAgent).text : '';
   const alsoSet = [
-    isEdit && runIn === 'file' && 'Saves output to a file',
     job?.retryCount &&
-      `Retries ${job.retryCount} times, ${job.retryDelaySecs ?? 60} s apart`,
+      `Retries ${job.retryCount === 1 ? 'once' : `${job.retryCount} times`}${
+        job.retryDelaySecs ? `, ${job.retryDelaySecs} s apart` : ''
+      }`,
     job?.monitor && 'Watches a pull request',
     job?.provider &&
       job.provider !== 'built-in' &&
@@ -456,7 +461,17 @@ export function JobFormModal({
         opts.agent = form.agent;
       if (JSON.stringify(target ?? null) !== JSON.stringify(targetOf(job)))
         opts.target = target ?? null;
-      editJob.mutate({ target: job.name, ...opts }, { onSuccess: onClose });
+      if (editIdentity && !editIdentity.scope.isCurrent()) return;
+      editJob.mutate(
+        {
+          target: job.name,
+          ...opts,
+          ...(editIdentity
+            ? { jobId: editIdentity.jobId, requestScope: editIdentity.scope }
+            : {}),
+        },
+        { onSuccess: onClose },
+      );
     } else {
       if (!nameValid) return;
       const name =
@@ -556,6 +571,9 @@ export function JobFormModal({
     <Dialog
       open={!hidden}
       title={isEdit ? `Edit ${jobLabel(job)}` : 'New automation'}
+      subtitle={
+        editedProposal ? 'The original proposal stays open.' : undefined
+      }
       closeLabel="Close automation editor"
       onClose={onClose}
       size="lg"
@@ -619,11 +637,6 @@ export function JobFormModal({
       }
     >
       <div className="schedule__modal-body">
-        {editedProposal && (
-          <p className="schedule__field-hint">
-            The original proposal stays open.
-          </p>
-        )}
         {(mutationError || refusedWords) && (
           <div role="alert" className="schedule__field-error">
             {refusedWords ?? userFacingErrorMessage(mutationError)}
@@ -648,9 +661,12 @@ export function JobFormModal({
           <SchedulePresets initial={initialSchedule} onChange={setSchedule} />
           {scheduleValid && (
             <ScheduleReadBack
-              schedule={schedule.kind === 'cron' ? previewSchedule : schedule}
+              schedule={schedule}
               scope={proposal?.scope}
-              previewEnabled={!interactionDisabled}
+              previewEnabled={
+                !interactionDisabled &&
+                scheduleEquals(schedule, previewSchedule)
+              }
             />
           )}
         </section>
@@ -728,32 +744,24 @@ export function JobFormModal({
           {!isChat && runsOn && !job?.monitor && (
             <span className="schedule__field-hint">
               Runs on {runsOn}.{' '}
-              <a
-                href="/agents"
-                onClick={
-                  (navigation ?? undefined) &&
-                  ((event) => {
-                    if (
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    if (onSetupAgent) onSetupAgent('/agents');
-                    else navigation?.navigate('/agents');
+              <InlineLink
+                to="/agents"
+                onNavigate={
+                  onSetupAgent &&
+                  (() => {
+                    onSetupAgent('/agents');
+                    return false;
                   })
                 }
               >
                 Change in Customize › Agents
-              </a>
+              </InlineLink>
             </span>
           )}
           {isChat && (
             <span className="schedule__field-hint">
               {init.chatAgent
-                ? `Uses this chat’s agent: ${[init.chatAgent.name, init.chatAgent.engine].filter(Boolean).join(' · ')}`
+                ? `Uses this chat’s agent: ${[init.chatAgent.name, init.chatAgent.engine === init.chatAgent.name ? undefined : init.chatAgent.engine].filter(Boolean).join(' · ')}`
                 : 'Uses this chat’s agent.'}
             </span>
           )}
@@ -763,11 +771,11 @@ export function JobFormModal({
             Where results go
           </h3>
           {runIn === 'project' ? (
-            <span className="schedule__field-hint">
+            <span className="schedule__readonly-value">
               A new task in {project?.name ?? 'its project'}
             </span>
           ) : runIn === 'file' ? (
-            <span className="schedule__field-hint">An output file</span>
+            <span className="schedule__readonly-value">An output file</span>
           ) : (
             <>
               {chatConversationId ? (
@@ -790,7 +798,7 @@ export function JobFormModal({
                   </button>
                 </fieldset>
               ) : (
-                <span>Its own chat</span>
+                <span className="schedule__readonly-value">Its own chat</span>
               )}
               <span className="schedule__field-hint">
                 {isChat
@@ -808,7 +816,9 @@ export function JobFormModal({
             <h3 id="schedule-also-set" className="schedule__field-label">
               Also set
             </h3>
-            <span>{alsoSet.join(' · ')}</span>
+            <span className="schedule__readonly-value">
+              {alsoSet.join(' · ')}
+            </span>
             <span className="schedule__field-hint">Kept as it is.</span>
           </section>
         )}

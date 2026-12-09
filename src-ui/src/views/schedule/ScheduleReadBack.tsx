@@ -4,8 +4,10 @@ import {
   previewSchedule,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
+import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { scheduleSentence } from '../../lib/scheduleSentence';
+import '../ScheduleView.css';
 
 export function scheduleMoment(time: number, timezone?: string): string {
   return new Date(time).toLocaleString(undefined, {
@@ -78,13 +80,14 @@ function ReadBack({
   paused = false,
   finished = false,
   nextRun,
+  previewEnabled,
   result: { data, isLoading, isError },
 }: ReadBackProps & {
   result: { data?: string[]; isLoading?: boolean; isError?: boolean };
 }) {
   const timezone =
     schedule.kind === 'cron' ? (schedule.timezone ?? 'UTC') : undefined;
-  const dates = (data ?? [])
+  const dates = (previewEnabled === false ? [] : (data ?? []))
     .map((value) => Date.parse(value))
     .filter(Number.isFinite)
     .slice(0, 3);
@@ -92,9 +95,10 @@ function ReadBack({
     nextRun === undefined
       ? Date.now() + (schedule.kind === 'every' ? schedule.everyMs : 0)
       : Date.parse(nextRun);
-  const sentence = scheduleSentence(schedule, timezone);
+  const sentence = scheduleSentence(schedule, browserTimeZone());
+  const resumeTime = schedule.kind === 'cron' ? dates[0] : undefined;
   const detail = paused
-    ? 'No runs while paused.'
+    ? `No runs while paused.${resumeTime === undefined ? '' : ` Resumes with the next ${scheduleMoment(resumeTime, timezone)}.`}`
     : finished
       ? undefined
       : schedule.kind === 'at'
@@ -105,18 +109,15 @@ function ReadBack({
             : undefined
           : dates.length
             ? `Next: ${dates.map((time) => scheduleMoment(time, timezone)).join(' · ')}`
-            : isLoading
+            : previewEnabled !== false && isLoading
               ? 'Checking next runs…'
-              : isError
+              : previewEnabled !== false && isError
                 ? 'Couldn’t read the next runs.'
                 : undefined;
   return (
     <div className="schedule-read-back" aria-live="polite">
-      <p className="automation-page__when">
-        {sentence}
-        {timezone && !sentence.includes(timezone) ? ` (${timezone})` : ''}
-      </p>
-      {detail && <p className="automation-page__muted">{detail}</p>}
+      <p className="schedule-read-back__rule">{sentence}</p>
+      {detail && <p className="schedule-read-back__next">{detail}</p>}
     </div>
   );
 }

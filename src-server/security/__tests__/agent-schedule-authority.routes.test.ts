@@ -1414,6 +1414,77 @@ describe('exact approval receipts through the live scheduler route', () => {
     }
   });
 
+  test('stale chat actions cannot change a replacement job under the same name', async () => {
+    const fixture = await approvalWorld();
+    try {
+      const { create, propose, request, source, world } = fixture;
+      const proposal = propose('reused-name');
+      const original = await create({
+        ...proposal.job,
+        proposalId: proposal.id,
+        requestKey: 'reused-name-original',
+      });
+      expect(original.status).toBe(200);
+      const jobId = original.body.data.jobId;
+      const firstRead = await request('GET', schedulePath(source));
+      expect(firstRead.body.data.automations).toContainEqual(
+        expect.objectContaining({ name: 'reused-name', jobId }),
+      );
+      expect(
+        (await request('DELETE', '/scheduler/jobs/reused-name')).status,
+      ).toBe(200);
+      const replacement = await create({
+        ...proposal.job,
+        prompt: 'replacement instructions',
+        target: {
+          kind: 'conversation',
+          conversationId: `conv-${nextSession()}`,
+        },
+      });
+      expect(replacement.status).toBe(200);
+      expect(replacement.body.data.jobId).not.toBe(jobId);
+
+      const path = '/scheduler/jobs/reused-name';
+      expect(
+        (
+          await request('POST', `${path}/run`, {
+            jobId,
+            requestKey: 'reused-name-run',
+          })
+        ).status,
+      ).toBe(409);
+      expect(
+        (await request('PUT', `${path}/disable?jobId=${jobId}`)).status,
+      ).toBe(404);
+      expect(
+        (await request('PUT', `${path}/enable?jobId=${jobId}`)).status,
+      ).toBe(404);
+      expect(
+        (
+          await request('PUT', `${path}?jobId=${jobId}`, {
+            prompt: 'old instructions',
+          })
+        ).status,
+      ).toBe(404);
+
+      expect((await request('GET', '/scheduler/jobs')).body.data).toEqual([
+        expect.objectContaining({
+          name: 'reused-name',
+          enabled: true,
+          prompt: 'replacement instructions',
+        }),
+      ]);
+      const after = await request('GET', schedulePath(source));
+      expect(after.body.data.automations ?? []).toEqual([]);
+      expect(after.body.data.jobs).toEqual([
+        { proposalId: proposal.id, name: 'reused-name', jobId },
+      ]);
+      expect(world.store.jobProposalState(proposal.id)).toBe('approved');
+    } finally {
+      await fixture.close();
+    }
+  });
+
   test('public scheduler reads omit notifyStart from existing jobs after an edit', async () => {
     const fixture = await approvalWorld();
     try {

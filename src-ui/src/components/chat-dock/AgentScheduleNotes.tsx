@@ -24,7 +24,11 @@ import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { CalendarGlyph, TimeGlyph } from '../icons/Glyph';
-import { JobProposalCard, type JobProposalOutcome } from './JobProposalCard';
+import {
+  JobProposalCard,
+  type JobProposalOutcome,
+  OpenApprovedAutomation,
+} from './JobProposalCard';
 import { ScheduleCardActions } from './ScheduleCardActions';
 import './AgentScheduleNotes.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -203,6 +207,11 @@ function ScopedScheduleNotes({
   const confirmationFailure = automationConfirmationError
     ? describeStationFailure(automationConfirmationError).body
     : undefined;
+  const approved = scope?.isCurrent()
+    ? schedule.jobs.find(
+        ({ proposalId, jobId }) => jobId && !(proposalId in answers),
+      )
+    : undefined;
   const now = Date.now();
   const wakeUpBusy = approveWakeUp.isPending || declineWakeUp.isPending;
   const automationBusy =
@@ -256,6 +265,7 @@ function ScopedScheduleNotes({
     <>
       {(confirmation ||
         wakeUpApprovalOutcome ||
+        approved ||
         visibleWakeUps.length > 0 ||
         proposals.list.length > 0 ||
         automationProposals.list.length > 0) && (
@@ -329,6 +339,23 @@ function ScopedScheduleNotes({
                 />
               </PresenceRow>
             ))}
+          {approved?.jobId && scope && (
+            <li>
+              <section
+                className="agent-schedule-card"
+                aria-label="Created automation"
+              >
+                <p className="agent-schedule-card__title">
+                  Automation created.
+                </p>
+                <OpenApprovedAutomation
+                  jobId={approved.jobId}
+                  scope={scope}
+                  readReceipt={() => readProposalReceipt(approved.proposalId)}
+                />
+              </section>
+            </li>
+          )}
           {proposals.list.map(({ item, key, phase }) => (
             <PresenceRow
               key={key}

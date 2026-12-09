@@ -749,6 +749,60 @@ describe('in-chat notes', () => {
     );
   });
 
+  test('a fresh chat mount shows the recovered job and opens its receipt without approving again', async () => {
+    schedule = {
+      wakeUps: [],
+      jobProposals: [],
+      jobs: [
+        { proposalId: 'p1', name: 'hourly-digest', jobId: 'stored-job-id' },
+      ],
+    };
+    mount(<AgentScheduleNotes conversationId={CONVERSATION} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open automation' }),
+    );
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        '/automations/hourly-digest?jobId=stored-job-id',
+      ),
+    );
+    expect(posts()).toHaveLength(0);
+  });
+
+  test('a pending approval after reload can be checked without creating or closing it again', async () => {
+    schedule = {
+      wakeUps: [],
+      jobs: [],
+      jobProposals: [{ ...proposal, approvalPending: true }],
+    };
+    mount(<AgentScheduleNotes conversationId={CONVERSATION} />);
+    const card = await screen.findByRole('region', { name: 'Hourly digest' });
+    expect(
+      within(card).queryByRole('button', { name: 'Create automation' }),
+    ).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Not now' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Check' }));
+    expect(
+      await within(card).findByText(
+        'Station hasn’t confirmed this proposal yet.',
+      ),
+    ).toBeTruthy();
+    schedule = {
+      wakeUps: [],
+      jobProposals: [],
+      jobs: [
+        {
+          proposalId: proposal.id,
+          name: 'hourly-digest',
+          jobId: 'committed-job-id',
+        },
+      ],
+    };
+    fireEvent.click(within(card).getByRole('button', { name: 'Check' }));
+    expect(await within(card).findByText('Created')).toBeTruthy();
+    expect(posts()).toHaveLength(0);
+  });
+
   test('Not now records it on the server and creates nothing', async () => {
     mount(<AgentScheduleNotes conversationId={CONVERSATION} openTurnId="1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
@@ -789,7 +843,9 @@ describe('in-chat notes', () => {
     const when = await within(card).findByText(
       /^Weekdays at 8:00 AM.*First run Wed, Oct 21, 8:00 AM/,
     );
-    expect(when.textContent).toContain('America/Denver');
+    expect(when.textContent).toMatch(
+      /^Weekdays at 8:00 AM, Denver time\. First run/,
+    );
     expect(within(card).queryByText('0 8 * * 1-5')).toBeNull();
     const preview = calls.find(({ url }) => url.includes('/preview-schedule'))!;
     expect(new URL(preview.url).searchParams.get('timezone')).toBe(
@@ -1001,12 +1057,14 @@ describe('in-chat notes', () => {
     const card = await screen.findByRole('region', {
       name: 'Hourly digest',
     });
-    const show = within(card).getByRole('button', { name: 'Show all' });
-    expect(show.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(show);
-    const prompt = document.getElementById(show.getAttribute('aria-controls')!);
-    expect(prompt?.textContent).toBe(long);
-    expect(show.getAttribute('aria-expanded')).toBe('true');
+    expect(within(card).queryByRole('button', { name: 'Show all' })).toBeNull();
+    const prompt = within(card).getByRole('region', { name: 'What it does' });
+    expect(prompt.textContent).toBe(long);
+    expect(prompt.className).toBe('agent-schedule-card__prompt');
+    prompt.focus();
+    expect(document.activeElement).toBe(prompt);
+    expect(card.querySelector('.action-row__status')).toBeNull();
+    expect(card.querySelector('.job-proposal-card__actions')).toBeNull();
   });
 
   test('rows already there when the chat opens are shown at rest; only a later arrival grows in', async () => {
@@ -1052,11 +1110,41 @@ describe('in-chat notes', () => {
 describe('the "This chat" card’s Automations section', () => {
   const wrap = (action: () => void) => action();
 
+  test('a deleted approval never offers an action for a replacement sharing its slug', async () => {
+    schedule = {
+      wakeUps: [],
+      jobProposals: [],
+      jobs: [{ proposalId: 'old', name: 'nightly', jobId: 'original-id' }],
+    };
+    scheduler.jobs = [
+      {
+        name: 'nightly',
+        displayName: 'Replacement job',
+        provider: 'built-in',
+        prompt: 'Different work',
+        enabled: true,
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'replacement-id' },
+      },
+    ];
+    mount(
+      <SessionScheduledSection conversationId={CONVERSATION} wrap={wrap} />,
+    );
+    const section = await screen.findByRole('region', { name: 'Automations' });
+    expect(within(section).getByText('Deleted')).toBeTruthy();
+    expect(
+      within(section).queryByRole('button', { name: /Replacement job/ }),
+    ).toBeNull();
+    expect(within(section).queryByRole('switch')).toBeNull();
+    expect(scheduler.run).not.toHaveBeenCalled();
+    expect(scheduler.toggle).not.toHaveBeenCalled();
+  });
+
   test('lists the check-back, the proposal and an approved job, each with its own actions', async () => {
     schedule = {
       wakeUps: [wakeUp],
       jobProposals: [proposal],
-      jobs: [{ proposalId: 'p0', name: 'nightly' }],
+      jobs: [{ proposalId: 'p0', name: 'nightly', jobId: 'nightly-id' }],
+      automations: [{ name: 'nightly', jobId: 'nightly-id', enabled: false }],
       usageLimitResume: {
         threadId: 'session-1',
         dueAt: '2026-10-20T15:00:00.000Z',
@@ -1066,7 +1154,9 @@ describe('the "This chat" card’s Automations section', () => {
     scheduler.jobs = [
       {
         name: 'nightly',
-        provider: 'builtin',
+        provider: 'built-in',
+        target: { kind: 'conversation', conversationId: CONVERSATION },
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'nightly-id' },
         prompt: 'p',
         enabled: false,
         schedule: { kind: 'every', everyMs: 3_600_000 },
@@ -1085,14 +1175,29 @@ describe('the "This chat" card’s Automations section', () => {
     expect(section.textContent).not.toContain('· paused');
 
     fireEvent.click(screen.getByRole('button', { name: 'Run nightly now' }));
-    expect(scheduler.run).toHaveBeenCalledWith('nightly');
+    expect(scheduler.run).toHaveBeenCalledWith({
+      target: 'nightly',
+      jobId: 'nightly-id',
+      requestKey: expect.any(String),
+      requestScope: authority.current,
+    });
     fireEvent.click(screen.getByRole('switch', { name: 'nightly on' }));
     expect(scheduler.toggle).toHaveBeenCalledWith({
       target: 'nightly',
       enabled: true,
+      jobId: 'nightly-id',
+      requestScope: authority.current,
     });
+    const open = vi.spyOn(schedulerJobDialogStore, 'open');
     fireEvent.click(screen.getByRole('button', { name: 'Edit nightly' }));
-    expect(navigate).toHaveBeenCalledWith('/automations', { job: 'nightly' });
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        job: scheduler.jobs[0],
+        jobId: 'nightly-id',
+        authority: authority.current,
+      }),
+    );
+    open.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'All automations' }));
     expect(navigate).toHaveBeenCalledWith('/automations');
   });
@@ -1123,12 +1228,18 @@ describe('the "This chat" card’s Automations section', () => {
       jobProposals: [],
       jobs: [],
       automations: [
-        { name: 'repo-digest', enabled: true, consecutiveFailures: 2 },
+        {
+          name: 'repo-digest',
+          jobId: 'repo-digest-id',
+          enabled: true,
+          consecutiveFailures: 2,
+        },
       ],
     };
     scheduler.jobs = [
       {
         name: 'repo-digest',
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'repo-digest-id' },
         provider: 'builtin',
         prompt: 'p',
         enabled: true,
@@ -1157,11 +1268,14 @@ describe('the "This chat" card’s Automations section', () => {
       wakeUps: [],
       jobProposals: [],
       jobs: [],
-      automations: [{ name: 'repo-digest', enabled: true }],
+      automations: [
+        { name: 'repo-digest', jobId: 'repo-digest-id', enabled: true },
+      ],
     };
     scheduler.jobs = [
       {
         name: 'repo-digest',
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'repo-digest-id' },
         displayName: 'Repo digest',
         provider: 'builtin',
         prompt: 'p',
@@ -1183,12 +1297,43 @@ describe('the "This chat" card’s Automations section', () => {
     expect(scheduler.toggle).toHaveBeenCalledWith({
       target: 'repo-digest',
       enabled: false,
+      jobId: 'repo-digest-id',
+      requestScope: authority.current,
     });
     // Only the label: Run now is never pressed in a test that can reach an
     // engine, and here it stays a mocked mutation.
     expect(
       screen.getByRole('button', { name: 'Run Repo digest now' }),
     ).toBeTruthy();
+  });
+
+  test('an existing approval for another destination is a historical row without write actions', async () => {
+    schedule = {
+      wakeUps: [],
+      jobProposals: [],
+      jobs: [{ proposalId: 'old', name: 'nightly', jobId: 'nightly-id' }],
+      automations: [],
+    };
+    scheduler.jobs = [
+      {
+        name: 'nightly',
+        displayName: 'Nightly report',
+        provider: 'built-in',
+        enabled: true,
+        target: { kind: 'conversation', conversationId: 'different-chat' },
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'nightly-id' },
+      },
+    ];
+    mount(
+      <SessionScheduledSection conversationId={CONVERSATION} wrap={wrap} />,
+    );
+    expect(await screen.findByText('Nightly report')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: /Run Nightly report|Edit Nightly report/,
+      }),
+    ).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   test('the usage-limit resume’s Cancel is the per-stop Don’t resume', async () => {

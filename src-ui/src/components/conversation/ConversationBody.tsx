@@ -3173,6 +3173,10 @@ function LiveConversationBody({
                   <LazyBoundary
                     key={activeSession.conversationId}
                     load={loadAgentScheduleNotes}
+                    surface={{
+                      id: 'chat-schedule',
+                      label: 'this chat’s schedule',
+                    }}
                     componentProps={{
                       conversationId: activeSession.conversationId,
                       chatAgent: agent

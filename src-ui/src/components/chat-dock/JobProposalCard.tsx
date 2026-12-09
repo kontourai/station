@@ -26,11 +26,57 @@ import { scheduleSentence } from '../../lib/scheduleSentence';
 import { scheduleMoment } from '../../views/schedule/ScheduleReadBack';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { DisclosureToggle } from '../DisclosureToggle';
+import { browserTimeZone } from '../scheduler/scheduleValue';
 import { StatusSummary } from '../StatusSummary';
 import { WriteOutcome } from '../WriteOutcome';
 
 type Receipt = SchedulerCreateResponse | ConversationScheduledJob;
+type ApprovalScope = NonNullable<
+  ReturnType<typeof useHostRequestAuthorityScope>
+>;
+type ReadReceipt = () => Promise<ConversationScheduledJob | undefined>;
+
+export function OpenApprovedAutomation({
+  jobId,
+  scope,
+  readReceipt,
+}: {
+  jobId: string;
+  scope: ApprovalScope;
+  readReceipt: ReadReceipt;
+}) {
+  const { navigate } = useNavigation();
+  const [unavailable, setUnavailable] = useState(false);
+  const open = async () => {
+    if (!scope.isCurrent()) return;
+    setUnavailable(false);
+    try {
+      const receipt = await readReceipt();
+      if (scope.isCurrent() && receipt?.jobId === jobId) {
+        navigate(
+          `/automations/${encodeURIComponent(receipt.name)}?jobId=${encodeURIComponent(jobId)}`,
+        );
+        return;
+      }
+    } catch {
+      // The receipt is unavailable until this Station can confirm it again.
+    }
+    setUnavailable(true);
+  };
+  return (
+    <>
+      <ActionRow
+        overflowLabel="More automation actions"
+        primary={
+          <Button variant="secondary" onClick={() => void open()}>
+            Open automation
+          </Button>
+        }
+      />
+      {unavailable && <p role="alert">This automation is unavailable.</p>}
+    </>
+  );
+}
 export type JobProposalOutcome =
   | { kind: 'created'; receipt: Receipt }
   | { kind: 'declined' }
@@ -59,24 +105,22 @@ export function JobProposalCard({
   onDecline,
 }: {
   proposal: AgentJobProposal;
-  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  scope: ApprovalScope;
   chatAgent?: { name: string; engine?: string };
   outcome?: JobProposalOutcome;
   create: (body: AddJobOpts) => Promise<SchedulerCreateResponse>;
-  readReceipt: () => Promise<ConversationScheduledJob | undefined>;
+  readReceipt: ReadReceipt;
   onOutcome: (result: JobProposalOutcome) => void;
   onDecline: () => Promise<boolean>;
 }) {
   useDecisionSurface('job-proposal');
   const heading = useId();
-  const promptId = useId();
-  const [expanded, setExpanded] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [declineFailed, setDeclineFailed] = useState(false);
-  const [linkUnavailable, setLinkUnavailable] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
   const key = useRef<string | undefined>(undefined);
   const observed = useRef<ConversationScheduledJob | undefined>(undefined);
-  const { navigate } = useNavigation();
   const compact = useIsMobile();
   const agents = useAgents();
   const previews = useSurfaceVisibilityFlags();
@@ -140,7 +184,7 @@ export function JobProposalCard({
     : undefined;
   const toThisChat = job.target?.conversationId === proposal.conversationId;
   const timezone = cron ? (cron.timezone ?? 'UTC') : undefined;
-  const cadence = scheduleSentence(schedule, timezone);
+  const cadence = scheduleSentence(schedule, browserTimeZone());
   const first =
     schedule.kind === 'every'
       ? `about ${cadence.replace(/^Every /, '')} after you create it`
@@ -149,10 +193,24 @@ export function JobProposalCard({
         : preview.data?.[0]
           ? scheduleMoment(Date.parse(preview.data[0]), timezone)
           : undefined;
-  const timing =
-    (timezone && !cadence.includes(timezone)
-      ? `${cadence} (${timezone})`
-      : cadence) + (first ? `. First run ${first}.` : '');
+  const timing = cadence + (first ? `. First run ${first}.` : '');
+  const checkingPreviousApproval =
+    proposal.approvalPending && write.state.kind === 'idle';
+
+  const check = async () => {
+    if (!canCreate) return;
+    setChecking(true);
+    setCheckFailed(false);
+    try {
+      const receipt = await readReceipt();
+      if (receipt && scope.isCurrent()) onOutcome({ kind: 'created', receipt });
+      else setCheckFailed(true);
+    } catch {
+      setCheckFailed(true);
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const edit = () => {
     if (!canCreate || !scope.isCurrent()) return;
@@ -229,20 +287,14 @@ export function JobProposalCard({
         </dd>
         <dt>What it does</dt>
         <dd>
-          <p
-            id={promptId}
-            className="job-proposal-card__prompt"
-            data-expanded={expanded}
+          <section
+            className="agent-schedule-card__prompt"
+            aria-label="What it does"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable for keyboard scrolling.
+            tabIndex={0}
           >
             {job.prompt}
-          </p>
-          <DisclosureToggle
-            expanded={expanded}
-            controls={promptId}
-            onToggle={() => setExpanded((value) => !value)}
-          >
-            {expanded ? 'Show less' : 'Show all'}
-          </DisclosureToggle>
+          </section>
         </dd>
         {proposal.rationale && (
           <>
@@ -251,46 +303,43 @@ export function JobProposalCard({
           </>
         )}
       </dl>
-      {outcome?.kind === 'created' &&
-        outcome.receipt.name &&
-        outcome.receipt.jobId && (
-          <ActionRow
-            overflowLabel="More automation actions"
-            primary={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  if (!scope.isCurrent()) return;
-                  setLinkUnavailable(false);
-                  void readReceipt()
-                    .then((receipt) => {
-                      if (
-                        scope.isCurrent() &&
-                        receipt?.jobId &&
-                        receipt.jobId === outcome.receipt.jobId
-                      )
-                        navigate(
-                          `/automations/${encodeURIComponent(receipt.name)}?jobId=${encodeURIComponent(receipt.jobId)}`,
-                        );
-                      else setLinkUnavailable(true);
-                    })
-                    .catch(() => setLinkUnavailable(true));
-                }}
-              >
-                Open automation
-              </Button>
-            }
-          />
-        )}
-      {linkUnavailable && <p role="alert">This automation is unavailable.</p>}
-      {!decided && (
+      {outcome?.kind === 'created' && outcome.receipt.jobId && (
+        <OpenApprovedAutomation
+          jobId={outcome.receipt.jobId}
+          scope={scope}
+          readReceipt={readReceipt}
+        />
+      )}
+      {!decided && checkingPreviousApproval && (
+        <ActionRow
+          overflowLabel="More automation actions"
+          status={
+            <p role="status">
+              {checkFailed
+                ? 'Station hasn’t confirmed this proposal yet.'
+                : 'An approval is waiting for confirmation.'}
+            </p>
+          }
+          primary={
+            <Button
+              variant="secondary"
+              pending={checking}
+              pendingLabel="Checking…"
+              onClick={() => void check()}
+            >
+              Check
+            </Button>
+          }
+        />
+      )}
+      {!decided && !checkingPreviousApproval && (
         <>
-          <div className="job-proposal-card__actions">
-            <ActionRow
-              className="job-proposal-card__action-row"
-              overflowLabel="More automation actions"
-              primaryFirst
-              status={
+          <ActionRow
+            className="job-proposal-card__action-row"
+            overflowLabel="More automation actions"
+            primaryFirst
+            status={
+              write.state.kind === 'idle' ? undefined : (
                 <WriteOutcome
                   state={write.state}
                   onCheck={() => void write.check()}
@@ -302,35 +351,35 @@ export function JobProposalCard({
                     notFound: 'Station hasn’t confirmed this proposal yet.',
                   }}
                 />
-              }
-              primary={
-                <Button
-                  variant="primary"
-                  disabled={!canCreate || unavailable}
-                  onClick={() => {
-                    if (!scope.isCurrent()) return;
-                    key.current ??= randomCorrelationId();
-                    void write.run({
-                      ...job,
-                      proposalId: proposal.id,
-                      requestKey: key.current,
-                    });
-                  }}
-                >
-                  Create automation
-                </Button>
-              }
-              secondary={
-                <Button
-                  variant="secondary"
-                  disabled={!canCreate || unavailable}
-                  onClick={edit}
-                >
-                  Edit first
-                </Button>
-              }
-            />
-          </div>
+              )
+            }
+            primary={
+              <Button
+                variant="primary"
+                disabled={!canCreate || unavailable}
+                onClick={() => {
+                  if (!scope.isCurrent()) return;
+                  key.current ??= randomCorrelationId();
+                  void write.run({
+                    ...job,
+                    proposalId: proposal.id,
+                    requestKey: key.current,
+                  });
+                }}
+              >
+                Create automation
+              </Button>
+            }
+            secondary={
+              <Button
+                variant="secondary"
+                disabled={!canCreate || unavailable}
+                onClick={edit}
+              >
+                Edit first
+              </Button>
+            }
+          />
           {declineFailed && (
             <p role="alert">Couldn’t confirm that the proposal was closed.</p>
           )}

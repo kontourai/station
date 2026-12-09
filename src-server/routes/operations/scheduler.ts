@@ -321,7 +321,13 @@ export function createSchedulerRoutes(
     } = {},
   ): Promise<SchedulerJob | Response> => {
     const job = await findJobByName(name);
-    if (!job) return jobNotFound(c);
+    const expectedJobId = c.req.query('jobId');
+    if (
+      !job ||
+      (expectedJobId !== undefined &&
+        expectedJobId !== job.unattendedPrincipal?.jobId)
+    )
+      return jobNotFound(c);
     if (!job.target && !job.createdBy && !job.projectId) return job;
     if (!options.admitAutomationJob)
       return c.json(
@@ -825,10 +831,8 @@ export function createSchedulerRoutes(
       // first was deleted and its name used again): the key would otherwise
       // start a run of a job its person never meant.
       if (
-        requestKey &&
         typeof sent?.jobId === 'string' &&
-        job.unattendedPrincipal?.jobId !== undefined &&
-        sent.jobId !== job.unattendedPrincipal.jobId
+        sent.jobId !== job.unattendedPrincipal?.jobId
       )
         return c.json(
           {

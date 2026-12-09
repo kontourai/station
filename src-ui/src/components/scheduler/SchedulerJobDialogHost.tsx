@@ -67,6 +67,11 @@ function SchedulerJobDialog({
   return (
     <JobFormModal
       job={request.job}
+      editIdentity={
+        request.jobId
+          ? { jobId: request.jobId, scope: request.authority }
+          : undefined
+      }
       prefill={request.prefill}
       project={project}
       providers={providers}

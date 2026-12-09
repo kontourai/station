@@ -79,6 +79,9 @@
   font-weight: 500;
   color: var(--text-secondary);
 }
+.schedule__readonly-value {
+  color: var(--k-text);
+}
 .schedule__field-hint {
   font-weight: 400;
   text-transform: none;
@@ -168,6 +171,15 @@ fieldset.schedule-mode-editor__presets {
   margin: 0;
 }
 
+.schedule-read-back__rule {
+  font-weight: 600;
+}
+
+.schedule-read-back__next {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 .schedule-mode-editor__tab:focus-visible,
 .schedule-mode-editor__day:focus-visible {
   outline: 2px solid var(--accent-primary);
@@ -183,7 +195,8 @@ fieldset.schedule-mode-editor__presets {
 }
 
 .schedule-mode-editor__sentence,
-.schedule-mode-editor__time-row > span:first-child {
+.schedule-mode-editor__time-row > span:first-child,
+.schedule-mode-editor__time-row > label {
   color: var(--text-secondary);
   font-size: var(--st-prose);
 }
@@ -199,9 +212,9 @@ fieldset.schedule-mode-editor__presets {
 }
 
 .schedule-mode-editor__days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.375rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -209,8 +222,9 @@ fieldset.schedule-mode-editor__presets {
 }
 
 .schedule-mode-editor__day {
-  min-width: 0;
-  min-height: 42px;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
   border: 1px solid var(--border-primary);
   border-radius: 50%;
   background: var(--bg-secondary);
@@ -429,15 +443,6 @@ fieldset.schedule-mode-editor__presets {
 
   fieldset.schedule-mode-editor__presets {
     grid-template-columns: repeat(3, 1fr);
-  }
-
-  .schedule-mode-editor__days {
-    gap: var(--k-space-1);
-  }
-
-  .schedule-mode-editor__day {
-    min-width: 44px;
-    min-height: 44px;
   }
 
   /* "Exact interval" stays on one line in a third of a phone's width. */

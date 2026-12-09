@@ -2,7 +2,11 @@ import type {
   AgentJobProposal,
   AgentWakeUp,
 } from '@kontourai/station-contracts/agent-schedule';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import {
+  automationTargetConversationId,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import type { ReactNode } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -34,7 +38,13 @@ type ScheduledRow =
   | { kind: 'wake-up'; key: string; wakeUp: AgentWakeUp }
   | { kind: 'resume'; key: string; threadId: string; dueAt: string }
   | { kind: 'proposal'; key: string; proposal: AgentJobProposal }
-  | { kind: 'job'; key: string; name: string };
+  | {
+      kind: 'job';
+      key: string;
+      name: string;
+      jobId?: string;
+      current: boolean;
+    };
 
 const rowKey = (row: ScheduledRow) => row.key;
 
@@ -85,14 +95,26 @@ export function SessionScheduledSection({
       key: `proposal:${proposal.id}`,
       proposal,
     })),
-    // An automation targeting this chat and a job approved here before
-    // targets existed are the same kind of row; a name is listed once.
-    ...[
-      ...new Set([
-        ...(schedule.automations ?? []).map((automation) => automation.name),
-        ...schedule.jobs.map((job) => job.name),
-      ]),
-    ].map((name) => ({ kind: 'job' as const, key: `job:${name}`, name })),
+    ...(schedule.automations ?? []).map(({ name, jobId }) => ({
+      kind: 'job' as const,
+      key: `job:${jobId ?? name}`,
+      name,
+      jobId,
+      current: true,
+    })),
+    ...schedule.jobs
+      .filter(
+        (job) =>
+          !job.jobId ||
+          !schedule.automations?.some(({ jobId }) => jobId === job.jobId),
+      )
+      .map(({ proposalId, name, jobId }) => ({
+        kind: 'job' as const,
+        key: `approval:${proposalId}`,
+        name,
+        jobId,
+        current: false,
+      })),
   ];
   const shown = usePresenceList(rows, rowKey, PRESENCE_FALLBACK_MS, loaded, {
     transitionExit: true,
@@ -207,10 +229,20 @@ export function SessionScheduledSection({
                 ) : (
                   <JobRow
                     name={item.name}
+                    jobId={item.jobId}
+                    conversationId={item.current ? conversationId : undefined}
+                    authority={authority}
                     now={now}
-                    onEdit={() =>
-                      wrap(() => navigate('/automations', { job: item.name }))
-                    }
+                    onEdit={(job, jobId) => {
+                      if (authority?.isCurrent())
+                        wrap(() =>
+                          schedulerJobDialogStore.open({
+                            authority,
+                            job,
+                            jobId,
+                          }),
+                        );
+                    }}
                   />
                 )}
               </div>
@@ -279,70 +311,108 @@ function jobWhen(job: SchedulerJob, now: number): string {
 /** An automation for this chat, read from the scheduler's own list. */
 function JobRow({
   name,
+  jobId,
+  conversationId,
+  authority,
   now,
   onEdit,
 }: {
   name: string;
+  jobId?: string;
+  conversationId?: string;
+  authority: ReturnType<typeof useHostRequestAuthorityScope>;
   now: number;
-  onEdit: () => void;
+  onEdit: (job: SchedulerJob, jobId: string) => void;
 }) {
   const jobs = useSchedulerJobs();
   const runJob = useRunJob();
   const toggleJob = useToggleJob();
-  const job = (jobs.data as SchedulerJob[] | undefined)?.find(
-    (candidate) => candidate.name === name,
-  );
+  const job = jobId
+    ? jobs.data?.find(
+        (candidate) =>
+          candidate.name === name &&
+          candidate.unattendedPrincipal?.jobId === jobId,
+      )
+    : undefined;
   // Deleted since, or the list is not readable here: nothing to act on.
   if (!job)
     return (
       <Row
         glyph={<CalendarGlyph className="session-scheduled__glyph" />}
         name={name}
-        when={jobs.isError ? 'Unavailable' : jobs.isSuccess ? 'Deleted' : ' '}
+        when={
+          !jobId || jobs.isError
+            ? 'Unavailable'
+            : jobs.isSuccess
+              ? 'Deleted'
+              : ' '
+        }
       />
     );
+  const actionable =
+    jobId &&
+    authority &&
+    conversationId &&
+    authority.isCurrent() &&
+    automationTargetConversationId(job.target) === conversationId;
   return (
     <Row
       glyph={<CalendarGlyph className="session-scheduled__glyph" />}
       name={jobLabel(job)}
       when={jobWhen(job, now)}
-      live={job.enabled}
+      live={Boolean(actionable && job.enabled)}
       actions={
-        <>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Run ${jobLabel(job)} now`}
-            title="Run now"
-            disabled={runJob.isPending}
-            onClick={() => runJob.mutate(job.name)}
-          >
-            <PlayGlyph className="session-scheduled__glyph" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Edit ${jobLabel(job)}`}
-            title="Edit"
-            onClick={onEdit}
-          >
-            <EditGlyph className="session-scheduled__glyph" />
-          </Button>
-          {/* Wrapped, so the phone touch floor for a row's direct
+        actionable ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Run ${jobLabel(job)} now`}
+              title="Run now"
+              disabled={runJob.isPending}
+              onClick={() => {
+                if (authority.isCurrent())
+                  runJob.mutate({
+                    target: job.name,
+                    jobId,
+                    requestKey: randomCorrelationId(),
+                    requestScope: authority,
+                  });
+              }}
+            >
+              <PlayGlyph className="session-scheduled__glyph" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Edit ${jobLabel(job)}`}
+              title="Edit"
+              onClick={() => onEdit(job, jobId)}
+            >
+              <EditGlyph className="session-scheduled__glyph" />
+            </Button>
+            {/* Wrapped, so the phone touch floor for a row's direct
               controls leaves the switch's own track alone; the wrapper
               carries the 44px target instead. */}
-          <span className="session-scheduled__switch">
-            <Toggle
-              size="sm"
-              checked={job.enabled}
-              disabled={toggleJob.isPending}
-              label={`${jobLabel(job)} on`}
-              onChange={(enabled) =>
-                toggleJob.mutate({ target: job.name, enabled })
-              }
-            />
-          </span>
-        </>
+            <span className="session-scheduled__switch">
+              <Toggle
+                size="sm"
+                checked={job.enabled}
+                disabled={toggleJob.isPending}
+                label={`${jobLabel(job)} on`}
+                onChange={(enabled) => {
+                  if (authority.isCurrent())
+                    toggleJob.mutate({
+                      target: job.name,
+                      enabled,
+                      jobId,
+                      requestScope: authority,
+                    });
+                }}
+              />
+            </span>
+          </>
+        ) : undefined
       }
     />
   );

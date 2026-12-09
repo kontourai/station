@@ -144,6 +144,7 @@ export interface AgentJobProposal {
   /** Why the agent wants it, in its own words. */
   readonly rationale?: string;
   readonly state: AgentJobProposalState;
+  /** Station holds a claim for this approval and has not settled it yet. */
   readonly approvalPending?: true;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -172,6 +173,8 @@ export interface ConversationUsageLimitResume {
  */
 export interface ConversationAutomation {
   readonly name: string;
+  /** Present when the scheduler can also fence mutations to this job. */
+  readonly jobId?: string;
   readonly enabled: boolean;
   /** ISO time of the next run; absent when disabled or none is due. */
   readonly nextRun?: string;

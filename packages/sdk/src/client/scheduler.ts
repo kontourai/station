@@ -398,10 +398,12 @@ export async function updateJob(
   target: string,
   body: UpdateJobOpts,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<SchedulerMutationResponse> {
+  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<SchedulerMutationResponse>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}`,
+      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}${query}`,
       'PUT',
       opts,
       body,
@@ -414,10 +416,12 @@ async function mutateJobAction(
   target: string,
   action: 'enable' | 'disable',
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
+  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<unknown>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/${action}`,
+      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/${action}${query}`,
       'PUT',
       opts,
     ),
@@ -428,16 +432,18 @@ export function enableJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
-  return mutateJobAction(apiBase, target, 'enable', opts);
+  return mutateJobAction(apiBase, target, 'enable', opts, jobId);
 }
 
 export function disableJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
-  return mutateJobAction(apiBase, target, 'disable', opts);
+  return mutateJobAction(apiBase, target, 'disable', opts, jobId);
 }
 
 /** Explicitly clears a terminal monitor state; generic save/enable never does. */

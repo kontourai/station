@@ -25,6 +25,12 @@ const agentCatalog = vi.hoisted(() => ({
   useRealPicker: false,
 }));
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('../contexts/NavigationContext', async (original) => ({
+  ...(await original<typeof import('../contexts/NavigationContext')>()),
+  useNavigation: () => ({ navigate }),
+}));
+
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => agentCatalog.agents,
   useAgentsLoaded: () => agentCatalog.read.loaded,
@@ -331,7 +337,7 @@ describe('JobFormModal schedule compatibility', () => {
     expect(
       screen.getByRole('region', { name: 'Also set' }).textContent,
     ).toContain(
-      'Saves output to a file · Retries 3 times, 60 s apart · Watches a pull request · Runs on fixture-provider',
+      'Retries 3 times, 60 s apart · Watches a pull request · Runs on fixture-provider',
     );
     fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Check again' },
@@ -339,6 +345,126 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate).toHaveBeenCalledWith(
       { target: 'old-check', prompt: 'Check again' },
+      expect.any(Object),
+    );
+  });
+
+  test('updates the cadence immediately and submits the same schedule', () => {
+    render(<JobFormModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
+      target: { value: 'Review the service' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Every day' }));
+    expect(screen.getByText(/^Every day at 8:00 AM/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+    expect(addMutate.mock.calls[0]?.[0].schedule.expr).toBe('0 8 * * *');
+  });
+
+  test('legacy zero-delay retries and the file destination each have one accurate read-back', () => {
+    const job = {
+      name: 'legacy-check',
+      provider: 'built-in',
+      prompt: 'Observe',
+      enabled: true,
+      retryCount: 1,
+    };
+    render(<JobFormModal job={job} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole('region', { name: 'Also set' }).textContent,
+    ).toContain('Retries once');
+    expect(screen.queryByText(/60 s apart|Saves output to a file/)).toBeNull();
+    expect(screen.getByText('Retries once').className).toBe(
+      'schedule__readonly-value',
+    );
+    expect(screen.getByText('An output file').className).toBe(
+      'schedule__readonly-value',
+    );
+  });
+
+  test('the Customize Agents link records the setup return only on in-place navigation', () => {
+    const onSetupAgent = vi.fn();
+    navigate.mockClear();
+    render(<JobFormModal onClose={vi.fn()} onSetupAgent={onSetupAgent} />);
+    const link = screen.getByRole('link', {
+      name: 'Change in Customize › Agents',
+    });
+    expect(link.getAttribute('href')).toBe('/agents');
+    expect(link.classList.contains('inline-link')).toBe(true);
+    fireEvent.click(link, { metaKey: true });
+    expect(onSetupAgent).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(onSetupAgent).toHaveBeenCalledOnce();
+    expect(onSetupAgent).toHaveBeenCalledWith('/agents');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('keeps fixed chat and Project destinations in the same read-only value style', () => {
+    hostCapability.conversationTarget = true;
+    const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+    expect(screen.getByText('Its own chat').className).toBe(
+      'schedule__readonly-value',
+    );
+    rerender(
+      <JobFormModal
+        key="project"
+        onClose={vi.fn()}
+        project={{ id: 'p', name: 'Fixture Project' }}
+      />,
+    );
+    expect(screen.getByText('A new task in Fixture Project').className).toBe(
+      'schedule__readonly-value',
+    );
+  });
+
+  test('shows the selected chat agent once when it shares the engine name', () => {
+    hostCapability.conversationTarget = true;
+    render(
+      <JobFormModal
+        onClose={vi.fn()}
+        prefill={{
+          conversationId: 'fixture-chat',
+          chatAgent: { name: 'Station', engine: 'Station' },
+        }}
+      />,
+    );
+    expect(screen.getByText('Uses this chat’s agent: Station')).toBeTruthy();
+    expect(screen.queryByText(/Station · Station/)).toBeNull();
+  });
+
+  test('sends the chat edit’s captured Station and job identity with the update', () => {
+    const job = {
+      name: 'daily-check',
+      provider: 'built-in',
+      prompt: 'Check status',
+      agent: 'station',
+      enabled: true,
+    };
+    const scope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'fixture',
+      isCurrent: vi.fn(() => false),
+    };
+    render(
+      <JobFormModal
+        job={job}
+        onClose={vi.fn()}
+        editIdentity={{ jobId: 'captured-id', scope }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
+      target: { value: 'New instructions' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate).not.toHaveBeenCalled();
+    scope.isCurrent.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate).toHaveBeenCalledWith(
+      {
+        target: 'daily-check',
+        prompt: 'New instructions',
+        jobId: 'captured-id',
+        requestScope: scope,
+      },
       expect.any(Object),
     );
   });
@@ -441,10 +567,14 @@ describe('JobFormModal schedule compatibility', () => {
           'Uses this chat’s agent: Fixture assistant · Example engine',
         ),
       ).toBeTruthy();
-      if (edited)
+      if (edited) {
         fireEvent.change(screen.getByLabelText('What should it do?'), {
           target: { value: 'Report failures' },
         });
+        expect(
+          screen.getByText('The original proposal stays open.').className,
+        ).toBe('station-dialog__subtitle');
+      }
       fireEvent.click(
         screen.getByRole('button', {
           name: edited ? 'Create edited copy' : 'Create automation',
@@ -1491,9 +1621,9 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
     // The zone is named once, in the schedule's header; no second line repeats
     // it, and none of the editor reads in UTC.
     expect(screen.queryByText(/Times are in/)).toBeNull();
-    expect(screen.getAllByText(/Australia\/Brisbane/).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText('Weekdays at 8:00 AM, Brisbane time'),
+    ).toHaveLength(1);
     expect(screen.queryByText(/UTC/)).toBeNull();
   });
 
