@@ -26,6 +26,9 @@ const fixture = vi.hoisted(() => ({
     available: true,
   },
   update: vi.fn(),
+  authority: undefined as
+    | undefined
+    | { apiBase: string; authorityKey: string; isCurrent: () => boolean },
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentQuery: () => ({
@@ -59,7 +62,7 @@ vi.mock('../hooks/useAIEnrich', () => ({
 }));
 vi.mock('../contexts/ApiBaseContext', async (original) => ({
   ...(await original<object>()),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => fixture.authority,
 }));
 vi.mock('../views/agent-editor/AgentOverview', () => ({
   AgentOverview: () => <p>Agent overview</p>,
@@ -93,6 +96,7 @@ function renderEditor() {
 }
 
 beforeEach(() => {
+  fixture.authority = undefined;
   fixture.update.mockReset().mockResolvedValue({});
   navigationStore.navigate('/agents/writer');
 });
@@ -136,4 +140,24 @@ test('edits on two tabs are saved together in one update, and switching tabs doe
     }),
   );
   expect(window.location.pathname).toBe('/agents/writer/advanced');
+});
+
+test('a dirty agent refuses to save after its Station authority expires', async () => {
+  let current = true;
+  fixture.authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator-fixture',
+    isCurrent: () => current,
+  };
+  renderEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Instructions' }));
+  fireEvent.change(screen.getByDisplayValue('Initial instructions'), {
+    target: { value: 'Edited' },
+  });
+  current = false;
+  fireEvent.click(screen.getByRole('button', { name: /Save changes$/ }));
+  expect(
+    screen.getByText('Your access changed. Reopen this agent.'),
+  ).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
 });

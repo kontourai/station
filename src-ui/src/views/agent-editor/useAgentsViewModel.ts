@@ -630,11 +630,11 @@ export function useAgentsViewModel({
   async function handleSave() {
     // Existing writes require the detail read for this exact route. A list
     // row alone cannot authorize a blank or mismatched form to overwrite it.
-    if (
-      !isCreating &&
-      (!authoritativeLoadedAgent || (authority && !authority.isCurrent()))
-    )
+    if (!isCreating && !authoritativeLoadedAgent) return;
+    if (authority && !authority.isCurrent()) {
+      setActionError('Your access changed. Reopen this agent.');
       return;
+    }
     // Keyboard/form submission reaches this handler without consulting the
     // disabled button. Do not create an Agent on an explicitly unready
     // connection just because another connection happens to be ready.

@@ -138,7 +138,9 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
     ).toBe(201);
     const refusal = await update('concierge', { project: 'receiving' });
     expect(refusal.status).toBe(409);
-    expect((await refusal.json()).error).toContain('owning project');
+    expect(await refusal.json()).toMatchObject({
+      error: expect.stringContaining('owning project'),
+    });
     expect((await configLoader.loadAgent('concierge')).project).toBe('clients');
   });
 
