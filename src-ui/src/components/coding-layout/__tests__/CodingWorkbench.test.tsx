@@ -163,7 +163,7 @@ vi.mock('../../../workspace-panes/BrowserPreviewPaneLauncher', () => ({
   ),
 }));
 
-const ROUTE = '/projects/demo/layouts/coding';
+const ROUTE = '/projects/demo/layouts/workbench';
 const scope = {
   kind: 'project' as const,
   projectId: 'project-uuid',
@@ -1617,7 +1617,7 @@ describe('CodingWorkbench — the folded inbox’s edge, and the fold judged aga
 describe('CodingWorkbench — review round: file links, the fold’s owner, geometry out of Chat, the Terminal across the fold', () => {
   const linkIntent = () =>
     act(() =>
-      navigationStore.setLayout('demo', 'coding', {
+      navigationStore.setLayout('demo', 'workbench', {
         openFilePreviewIntent: { projectSlug: 'demo', path: 'src/app.ts' },
       }),
     );
@@ -1644,7 +1644,7 @@ describe('CodingWorkbench — review round: file links, the fold’s owner, geom
     expect(open).toHaveBeenCalledTimes(3);
     // The Files pane's own row write is the pane's to open.
     act(() =>
-      navigationStore.setLayout('demo', 'coding', {
+      navigationStore.setLayout('demo', 'workbench', {
         openFilePreviewIntent: { projectSlug: 'demo', path: 'src/own.ts' },
         from: 'pane',
       }),

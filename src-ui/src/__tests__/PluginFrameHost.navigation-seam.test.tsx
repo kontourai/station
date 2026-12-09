@@ -82,9 +82,9 @@ describe('plugin navigation against the real navigation seam', () => {
   test('a project layout moves the shell without repointing what "/" restores', () => {
     renderGrantedHost();
 
-    postNavigate('/projects/apollo/layouts/coding');
+    postNavigate('/projects/apollo/layouts/workbench');
 
-    expect(window.location.pathname).toBe('/projects/apollo/layouts/coding');
+    expect(window.location.pathname).toBe('/projects/apollo/layouts/workbench');
     // `setLayout` would have written these. A plugin frame is not the user, so
     // its choice must not survive as the user's last-viewed layout — that key
     // outlives the plugin's own removal.
@@ -101,13 +101,13 @@ describe('plugin navigation against the real navigation seam', () => {
     window.history.replaceState(
       {},
       '',
-      '/projects/alpha/layouts/coding?previewPath=src%2Fsecret.ts&previewLineStart=3&previewLineEnd=9',
+      '/projects/alpha/layouts/workbench?previewPath=src%2Fsecret.ts&previewLineStart=3&previewLineEnd=9',
     );
     renderGrantedHost();
 
-    postNavigate('/projects/beta/layouts/coding');
+    postNavigate('/projects/beta/layouts/workbench');
 
-    expect(window.location.pathname).toBe('/projects/beta/layouts/coding');
+    expect(window.location.pathname).toBe('/projects/beta/layouts/workbench');
     const search = new URLSearchParams(window.location.search);
     expect(search.get('previewPath')).toBeNull();
     expect(search.get('previewLineStart')).toBeNull();

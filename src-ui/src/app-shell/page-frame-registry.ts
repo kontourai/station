@@ -130,7 +130,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   },
 
   'project-session-board': { width: 'full', body: 'fill' },
-  'project-flow-console': { width: 'full', body: 'fill' },
+  'project-flow-console': null,
 
   // archive#4079: the board face is a workspace-like surface (its
   // own grid IS the content), not a management page — same shape as
@@ -143,7 +143,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // names its subject. It stays on `DetailHeader` deliberately; see
   // docs/design/shell-skeletons.md §2.2.
   'project-edit': null,
-  'project-files': { title: 'Files', width: 'full' },
+  'project-files': null,
 
   // Tasks use the shared compact workspace header above their room.
   task: { ...SPLIT_PANE, className: 'page-frame--workspace' },
@@ -173,21 +173,20 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
 };
 
 /**
- * Fallback titles for the two framed routes the sidebar has no surface for.
+ * Fallback titles for framed routes the sidebar has no surface for.
  *
  * Every other framed route resolves its fallback from `destination-registry.ts`
  * the SAME `label` the sidebar row and the command palette render, so the
  * word in the header while a chunk loads is by construction the word the user
- * just clicked. These two are reached from inside a project, not from the
+ * just clicked. These are reached from their parent pages, outside the
  * sidebar, so there is no surface to derive from and the name is recorded
- * here. Both match what the view itself publishes once it mounts.
+ * here. They match what the views publish once mounted.
  */
 const UNSURFACED_FALLBACK_TITLES: Partial<
   Record<NavigationView['type'], string>
 > = {
   task: 'Task',
   'project-session-board': 'Board',
-  'project-flow-console': 'Flow console',
 };
 
 /**

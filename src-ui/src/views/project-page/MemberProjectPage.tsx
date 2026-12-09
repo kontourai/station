@@ -69,12 +69,15 @@ export function MemberProjectPage({
   const canManageMembers = project.actions.includes('manage-members');
   const settings = canManageMembers && pathname.endsWith('/settings');
   const overview = destination === 'overview' && !settings;
+  const tasks = destination === 'tasks' && !settings;
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
   const [toolsProjectId, setToolsProjectId] = useState<string>();
   const sharedWork = useScopedMemberProjectSharedTasksQuery(
     { id: project.id, slug: project.slug },
     requestScope,
   );
+  const refreshSharedWork = () => void sharedWork.refetch();
+  const refreshDisabled = !requestScope.isCurrent() || sharedWork.isFetching;
   const selectedWork = sharedWork.data?.find(
     (item) => item.shareId === selectedShareId,
   );
@@ -105,16 +108,14 @@ export function MemberProjectPage({
             `ProjectIcon` applies the same rule; it is stated again here
             because this is the broker boundary, so a header that stopped
             using `ProjectIcon` could not start loading remote images. */}
-          {!roomScreen && (
+          {!roomScreen && !tasks && (
             <MemberProjectHeader
               project={{
                 ...project,
                 icon: displayableProjectIcon(project.icon),
               }}
-              onRefresh={() => void sharedWork.refetch()}
-              refreshDisabled={
-                !requestScope.isCurrent() || sharedWork.isFetching
-              }
+              onRefresh={refreshSharedWork}
+              refreshDisabled={refreshDisabled}
             />
           )}
           <div className="project-page__layout">
@@ -202,11 +203,21 @@ export function MemberProjectPage({
                   </Button>
                 ))}
               <section
-                hidden={destination !== 'tasks' || settings}
+                hidden={!tasks}
                 className="member-project-shared-work"
                 aria-labelledby="member-project-shared-work-title"
               >
-                <h2 id="member-project-shared-work-title">Shared work</h2>
+                {tasks && (
+                  <div className="member-project-shared-work__header">
+                    <h2 id="member-project-shared-work-title">Shared work</h2>
+                    <Button
+                      onClick={refreshSharedWork}
+                      disabled={refreshDisabled}
+                    >
+                      Refresh shared work
+                    </Button>
+                  </div>
+                )}
                 {sharedWork.isPending ? (
                   <SkeletonBlock count={2} label="Loading shared work" />
                 ) : sharedWork.isError ? (
@@ -221,10 +232,8 @@ export function MemberProjectPage({
                     }
                     action={
                       <Button
-                        onClick={() => void sharedWork.refetch()}
-                        disabled={
-                          !requestScope.isCurrent() || sharedWork.isFetching
-                        }
+                        onClick={refreshSharedWork}
+                        disabled={refreshDisabled}
                       >
                         Retry
                       </Button>

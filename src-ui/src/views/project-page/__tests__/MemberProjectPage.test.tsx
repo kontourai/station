@@ -300,8 +300,9 @@ test('renders the member-safe Project view and shared summaries without raw icon
   renderPage();
 
   expect(
-    await screen.findByRole('heading', { name: project.name }),
+    await screen.findByRole('tablist', { name: `${project.name} views` }),
   ).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: project.name })).toBeNull();
   expect(document.querySelector('img')).toBeNull();
   expect(await screen.findByText('Review the shared design')).toBeTruthy();
   expect(screen.getByText('In progress')).toBeTruthy();

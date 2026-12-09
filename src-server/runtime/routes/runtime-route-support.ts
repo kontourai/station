@@ -681,7 +681,6 @@ export function configureRuntimeSupportServices(
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
-    projectNotificationSettingsEnabled?: boolean;
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -1191,8 +1190,6 @@ export function configureRuntimeSupportServices(
       : {}),
     ...(options.focus ? { focus: options.focus } : {}),
     ...(options.inAppLiveness ? { inAppLiveness: options.inAppLiveness } : {}),
-    projectNotificationSettings: () =>
-      options.projectNotificationSettingsEnabled === true,
   });
 
   const agentActivityPublisher = wireAgentActivityPublisher({

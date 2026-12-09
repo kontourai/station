@@ -558,125 +558,18 @@ describe('plan() — per-Project notification settings (#5072)', () => {
     });
     expect(approval.urgency).toBe('attention');
   });
-  const blocked = prefs({ perProject: { 'project-a': 'attention-only' } });
-  /** The `project-overview` Feature Preview on. */
-  const on = (overrides: Partial<PlanInput>) =>
-    input({ projectSettings: true, ...overrides });
-  const sends = (steps: PlanStep[]) =>
-    steps.filter((step) => step.channel !== 'in-app' && step.action === 'send')
-      .length;
-
-  test('"Only when blocked": a finished Task interrupts nothing, a request for input interrupts once per surface', () => {
-    const finished = plan(on({ env: turn('done'), prefs: blocked }));
-    expect(decision(finished, PHONE)).toBe('skip:muted');
-    expect(decision(finished, LAPTOP)).toBe('skip:muted');
-    expect(sends(finished)).toBe(0);
-    // The inbox still gets it.
-    expect(finished.filter((step) => step.channel === 'in-app').length).toBe(2);
-
-    const asking = plan(
-      on({
-        env: approval,
-        prefs: blocked,
-        surfaces: [{ id: PHONE, principalId: ALICE, channels: ['web-push'] }],
-      }),
-    );
-    expect(decision(asking, PHONE)).toBe('send:nothing-focused');
-    expect(sends(asking)).toBe(1);
+  test.each([
+    ['finished chats', turn('done')],
+    ['approval requests', approval],
+  ])('%s follow Station delivery with a stored project mute', (_label, env) => {
+    const preferences = prefs({ perProject: { 'project-a': 'off' } });
+    const muted = plan(input({ env, prefs: preferences }));
+    const defaultPlan = plan(input({ env, prefs: prefs() }));
+    expect(decision(defaultPlan, PHONE)).toBe('send:nothing-focused');
+    expect(muted).toEqual(defaultPlan);
   });
 
-  test('"Only when blocked" still sends a failure; "Off" sends nothing; "Everything" sends a finish', () => {
-    expect(
-      decision(plan(on({ env: turn('failed'), prefs: blocked })), PHONE),
-    ).toBe('send:nothing-focused');
-    const off = prefs({ perProject: { 'project-a': 'off' } });
-    expect(decision(plan(on({ env: approval, prefs: off })), PHONE)).toBe(
-      'skip:muted',
-    );
-    const all = prefs({ perProject: { 'project-a': 'all' } });
-    expect(decision(plan(on({ env: turn('done'), prefs: all })), PHONE)).toBe(
-      'send:nothing-focused',
-    );
-  });
-
-  test('another Project, a record with no Project, and the global level leave system records alone', () => {
-    expect(
-      decision(
-        plan(on({ env: turn('done', 'project-b'), prefs: blocked })),
-        PHONE,
-      ),
-    ).toBe('send:nothing-focused');
-    expect(
-      decision(plan(on({ env: turn('done', null), prefs: blocked })), PHONE),
-    ).toBe('send:nothing-focused');
-    expect(
-      decision(
-        plan(
-          on({
-            env: turn('done'),
-            prefs: prefs({ agentNotifications: 'off' }),
-          }),
-        ),
-        PHONE,
-      ),
-    ).toBe('send:nothing-focused');
-  });
-
-  test('with Project overrides retired, stored Off follows the Station notification default', () => {
-    const steps = plan(
-      input({
-        env: turn('done'),
-        prefs: prefs({
-          agentNotifications: 'all',
-          perProject: { 'project-a': 'off' },
-        }),
-        projectSettings: false,
-      }),
-    );
-    expect(decision(steps, PHONE)).toBe('send:nothing-focused');
-  });
-
-  test('a subsystem that is not a Project’s own work is never muted by its level', () => {
-    const pairing: NotificationEnvelopeV1 = {
-      ...approval,
-      source: {
-        kind: 'system',
-        subsystem: 'device-pairing',
-        projectId: 'project-a',
-      },
-    };
-    const off = prefs({ perProject: { 'project-a': 'off' } });
-    expect(decision(plan(on({ env: pairing, prefs: off })), PHONE)).toBe(
-      'send:nothing-focused',
-    );
-  });
-
-  test('a device showing the Project quiets that Project’s finished turns', () => {
-    const viewingProject = (projectId: string): FocusEntry => ({
-      ...focused(),
-      viewingSessionIds: [],
-      viewingProjectIds: [projectId],
-    });
-    const quiet = plan(
-      on({
-        env: turn('done'),
-        focus: new Map([[LAPTOP, viewingProject('project-a')]]),
-      }),
-    );
-    expect(decision(quiet, LAPTOP)).toBe('skip:focused-surface');
-    const other = plan(
-      on({
-        env: turn('done'),
-        focus: new Map([[LAPTOP, viewingProject('project-b')]]),
-      }),
-    );
-    expect(decision(other, LAPTOP)).toBe('send:nothing-focused');
-  });
-
-  test('with the preview off, a Project’s level and its foreground leave system records alone', () => {
-    expect(
-      decision(plan(input({ env: turn('done'), prefs: blocked })), PHONE),
-    ).toBe('send:nothing-focused');
+  test('viewing a Project does not suppress a finished chat from another session', () => {
     const steps = plan(
       input({
         env: turn('done'),

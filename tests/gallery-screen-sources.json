@@ -1467,6 +1467,40 @@
     "project-sidebar-drawer-light-mobile": [
       "src-ui/src/views/ProjectPage.tsx",
       "src-ui/src/components/project-sidebar/QuietSidebar.tsx"
+    ],
+    "project-legacy-review-pending-dark-desktop": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-review-pending-dark-mobile": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-review-pending-light-desktop": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-review-pending-light-mobile": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-coding-dock-dark-desktop": ["src-ui/src/App.tsx"],
+    "project-legacy-coding-dock-dark-mobile": ["src-ui/src/App.tsx"],
+    "project-legacy-coding-dock-light-desktop": ["src-ui/src/App.tsx"],
+    "project-legacy-coding-dock-light-mobile": ["src-ui/src/App.tsx"],
+    "project-long-name-dark-desktop": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-long-name-hover-dark-desktop": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-long-name-dark-mobile": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-long-name-light-desktop": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-long-name-hover-light-desktop": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-long-name-light-mobile": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
     ]
   }
 }

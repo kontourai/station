@@ -715,7 +715,8 @@ export const BUILTIN_SESSION_BOARD_LAYOUT: AvailableProjectLayout =
  * `/review-queue` redirect derives `/projects/<slug>/layouts/review` from that
  * equality, so the two must not drift apart. The project-local layout slug
  * `review` is reserved for these legacy addresses, including for projects
- * whose plugin catalogue also declares a view named Review.
+ * whose plugin catalogue also declares a view named Review. The `coding`
+ * slug is likewise reserved for legacy Coding addresses.
  */
 export const BUILTIN_REVIEW_LAYOUT: AvailableProjectLayout = Object.freeze({
   source: 'builtin',

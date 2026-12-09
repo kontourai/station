@@ -127,9 +127,16 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       { perAgent: { builder: 'off' } },
       'http://station.test',
     );
-    expect(
-      screen.getByRole('button', { name: 'Mute this project' }),
-    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Mute agent notifications from this project',
+      }),
+    );
+    await screen.findByText('Agent notifications from this project muted');
+    expect(patchPreferences).toHaveBeenLastCalledWith(
+      { perProject: { 'proj-1': 'off' } },
+      'http://station.test',
+    );
   });
 
   test('without the preferences route there is no Mute to press', async () => {

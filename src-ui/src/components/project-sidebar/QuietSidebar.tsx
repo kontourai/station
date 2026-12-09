@@ -11,6 +11,7 @@ import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
 import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
 import { ProjectWaitingOnYouSource } from '../../views/project-page/ProjectWaitingOnYouSource';
 import { NewChatGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
 import { ProjectSidebarBoards } from './ProjectSidebarBoards';
@@ -112,6 +113,8 @@ function QuietFooter({
   );
 }
 
+const loadWaitingCount = async () => ({ default: ProjectWaitingOnYouSource });
+
 /**
  * After the phone drawer closes for New chat, focus is nowhere: the drawer
  * leaves it to the chat. Once the chat dock has drawn, its composer takes it,
@@ -193,7 +196,13 @@ export default function QuietSidebarPart({
   if (part === 'apps') {
     return (
       <>
-        <ProjectWaitingOnYouSource />
+        <LazyBoundary
+          load={loadWaitingCount}
+          componentProps={{}}
+          pending={null}
+          unavailable={() => null}
+          shareAcrossMounts
+        />
         <ProjectSidebarBoards {...props} />
       </>
     );

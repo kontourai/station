@@ -4,7 +4,7 @@ Status: agreed design; delivery in progress under [#5386](https://github.com/kon
 
 Part of the [first-release design](first-release.md). The numbered changes on each screen are the acceptance criteria for the slices that deliver them. Slice numbers refer to [the execution plan](../plans/first-release-ui.md).
 
-A project becomes one page with Overview, Chats, Tasks and Files tabs, creating one no longer starts with picking a layout, and apps can be added as project views.
+A project becomes one page with Overview, Tasks and Files tabs, and its chats are listed under it in the sidebar and in Chats. Creating one no longer starts with picking a layout, and apps can be added as project views.
 
 ## What is wrong today
 

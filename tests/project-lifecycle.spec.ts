@@ -374,7 +374,12 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   );
   await expect(page.getByRole('button', { name: 'Add a view' })).toHaveCount(0);
 
+  const overviewTabsY = (await tabs.boundingBox())?.y;
+  expect(overviewTabsY).toBeDefined();
   await files.click();
+  await expect
+    .poll(async () => (await tabs.boundingBox())?.y)
+    .toBe(overviewTabsY);
   await expect(page).toHaveURL(/\/projects\/demo\/files$/);
   const addPane = page.getByRole('button', { name: 'Add a pane' });
   await expect(addPane).toBeVisible();
@@ -390,6 +395,14 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   await expect(
     page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
   ).toBeVisible();
+
+  await test.step('The retired Coding address opens the Project dock with the preview off', async () => {
+    await page.goto('/projects/demo/layouts/coding/files');
+    await expect(page).toHaveURL(/\/projects\/demo\?dock=open$/);
+    await expect(page.locator('#chat-dock')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+  });
 
   await test.step('Back leaves the retired Coding address', async () => {
     await enableChatWorkspacePreview(page);

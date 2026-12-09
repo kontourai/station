@@ -1,6 +1,7 @@
 import { BUILTIN_REVIEW_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import { lazy } from 'react';
+import { InlineLink } from '../components/InlineLink';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { useScopedProjectPageViewQuery } from '../contexts/ProjectsContext';
 import type { NavigationView } from '../types';
@@ -8,6 +9,7 @@ import { MemberProjectPage } from '../views/project-page/MemberProjectPage';
 import { ProjectFrame } from '../views/project-page/ProjectFrame';
 import { ProjectLoadState } from '../views/project-page/ProjectLoadState';
 import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneHostActions';
+import '../views/ProjectPage.css';
 
 const ChatsRoute = lazy(() => import('./ChatsRoute'));
 const ProjectPage = lazy(() =>
@@ -93,7 +95,7 @@ function ProjectSubpage({
 }) {
   const slug = 'slug' in route ? route.slug : route.projectSlug;
   const query = useScopedProjectPageViewQuery(slug);
-  const { setProject, setLayout } = useNavigationActions();
+  const { setProject } = useNavigationActions();
   if (
     !query.requestScope?.isCurrent() ||
     query.isError ||
@@ -129,31 +131,25 @@ function ProjectSubpage({
       break;
     case 'project-flow-console':
       content = (
-        <>
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => setProject(slug)}
-          >
+        <div className="project-page__layout project-detail">
+          <InlineLink to={`/projects/${encodeURIComponent(slug)}`}>
             ‹ Overview
-          </button>
+          </InlineLink>
           <ProjectFlowConsoleView projectSlug={slug} runId={route.runId} />
-        </>
+        </div>
       );
       break;
     case 'layout':
       if (route.layoutSlug === BUILTIN_REVIEW_LAYOUT.slug) {
         content = (
-          <>
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => setLayout(slug, 'tasks')}
+          <div className="project-page__layout project-detail">
+            <InlineLink
+              to={`/projects/${encodeURIComponent(slug)}/layouts/tasks`}
             >
               ‹ Tasks
-            </button>
+            </InlineLink>
             <ReviewLayout projectSlug={slug} layoutSlug="review" config={{}} />
-          </>
+          </div>
         );
       } else {
         selected = route.layoutSlug;

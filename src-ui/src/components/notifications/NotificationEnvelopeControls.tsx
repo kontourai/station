@@ -93,7 +93,7 @@ function MuteActions({
   }
   if (source.projectId) {
     targets.push({
-      label: 'Mute this project',
+      label: 'Mute agent notifications from this project',
       target: { kind: 'project', projectId: source.projectId },
     });
   }
@@ -112,7 +112,11 @@ function MuteActions({
       ))}
       {mute.data && (
         <span role="status">
-          {mute.data === 'muted' ? 'Muted' : 'Could not mute'}
+          {mute.data === 'muted'
+            ? mute.variables?.kind === 'project'
+              ? 'Agent notifications from this project muted'
+              : 'Muted'
+            : 'Could not mute'}
         </span>
       )}
     </>

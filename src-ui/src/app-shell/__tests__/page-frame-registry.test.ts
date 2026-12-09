@@ -39,6 +39,7 @@ const ROUTES: NavigationView[] = [
   { type: 'project', slug: 's' },
   { type: 'project-session-board', slug: 's' },
   { type: 'project-flow-console', slug: 's' },
+  { type: 'project-files', slug: 's' },
   {
     type: 'workspace-pane',
     projectSlug: 's',
@@ -60,6 +61,8 @@ const ROUTES: NavigationView[] = [
 const UNFRAMED = new Set([
   'home', // hero prompt, not a page name
   'project', // project identity header is the content
+  'project-files', // the Project bar is the header
+  'project-flow-console', // the Project bar is the header
   'layout', // a layout renders edge to edge
   'personal-board', // a Board is a layout, rendered by the same renderer
   'workspace-pane', // a pane renderer is handed the whole area
@@ -128,15 +131,19 @@ describe('page-frame registry', () => {
     }
   });
 
-  it('names the two framed routes the sidebar has no surface for', () => {
+  it('names the framed Board route from inside a project', () => {
     // Reached from inside a project, not from a sidebar row, so there is no
     // surface label to derive from — and no view has run yet to publish one.
     expect(
       resolvePageFrame({ type: 'project-session-board', slug: 's' })?.title,
     ).toBe('Board');
+  });
+
+  it('lets the project bar lead Files and the Flow console', () => {
+    expect(resolvePageFrame({ type: 'project-files', slug: 's' })).toBeNull();
     expect(
-      resolvePageFrame({ type: 'project-flow-console', slug: 's' })?.title,
-    ).toBe('Flow console');
+      resolvePageFrame({ type: 'project-flow-console', slug: 's' }),
+    ).toBeNull();
   });
 
   it('gives every split-pane route the same frame shape', () => {

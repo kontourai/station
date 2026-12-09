@@ -1523,9 +1523,9 @@ the slice settled:
   rule, in `layoutPresentationDeclaration`, for j to delete.
 - **Shell.** `project-layout-kind.ts` chooses the stack host from
   `presentation` and the Chat centre (dock suspension, ⌘D) from `primary`.
-  `LayoutStackHost` in `ProjectLayoutRenderer.tsx` is the generic host;
-  built-in Coding's own composition (`builtinCodingStack.tsx`) is added only
-  for the non-contributed record. `useChatDockViewModel` and
+  `LayoutStackHost` in `ProjectLayoutRenderer.tsx` hosts declared stacks.
+  Retired Coding addresses open the project's Chats or its chat dock.
+  `useChatDockViewModel` and
   `useHomeViewModel` use `findPrimaryChatLayout`.
 - **Not replaced here:** `ProjectPage.tsx`'s lookup routes Coding's own
   Files/Diff/Terminal panes and stays until those panes move (#3009);

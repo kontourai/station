@@ -490,12 +490,25 @@ function App({
 
   const chatsPreviewPending =
     currentView.type === 'chats' && visibility.previewsLoading;
+  const chatsUnavailable =
+    currentView.type === 'chats' &&
+    !chatWorkspace.enabled &&
+    !chatsPreviewPending;
+  const dockProject = chatsUnavailable
+    ? new URLSearchParams(window.location.search).get(PROJECT_SELECT_QUERY_KEY)
+    : null;
+  const dockPath =
+    dockProject && dockProject !== '.' && dockProject !== '..'
+      ? `/projects/${encodeURIComponent(dockProject)}`
+      : null;
+  useEffect(() => {
+    if (dockPath)
+      navigate(dockPath, { dock: 'open', maximize: null }, { replace: true });
+  }, [dockPath, navigate]);
   const displayCurrentView: NavigationView =
     window.location.pathname === '/'
       ? { type: 'home' }
-      : currentView.type === 'chats' &&
-          !chatWorkspace.enabled &&
-          !chatsPreviewPending
+      : chatsUnavailable
         ? { type: 'not-found', path: window.location.pathname }
         : currentView;
   const isPanePopOut =
@@ -692,30 +705,31 @@ function App({
   // removed rather than that it was closed (#2414): the Home branches below
   // swap this view for other states of the same URL, and a dialog taken down
   // by that swap must not travel history on its way out.
-  const routedView = chatsPreviewPending ? (
-    <HomeRoutePendingSkeleton />
-  ) : (
-    <DialogHistoryHostBoundary>
-      <AppViewContent
-        currentView={displayCurrentView}
-        stationUnavailable={
-          connectionStatus === 'error' || connectionStatus === 'idle'
-        }
-        agents={agents}
-        apiBase={API_BASE}
-        availableModels={availableModels}
-        defaultModel={appConfig?.defaultModel}
-        onNavigate={navigateToView}
-        onShowHome={showHome}
-        onReturnToOutlet={returnToOutlet}
-        onSettingsSaved={handleSettingsSaved}
-        projectsLoading={projectsLoading}
-        homeContinuation={
-          homeSurface.status === 'resolved' ? homeSurface.target : null
-        }
-      />
-    </DialogHistoryHostBoundary>
-  );
+  const routedView =
+    chatsPreviewPending || dockPath ? (
+      <HomeRoutePendingSkeleton />
+    ) : (
+      <DialogHistoryHostBoundary>
+        <AppViewContent
+          currentView={displayCurrentView}
+          stationUnavailable={
+            connectionStatus === 'error' || connectionStatus === 'idle'
+          }
+          agents={agents}
+          apiBase={API_BASE}
+          availableModels={availableModels}
+          defaultModel={appConfig?.defaultModel}
+          onNavigate={navigateToView}
+          onShowHome={showHome}
+          onReturnToOutlet={returnToOutlet}
+          onSettingsSaved={handleSettingsSaved}
+          projectsLoading={projectsLoading}
+          homeContinuation={
+            homeSurface.status === 'resolved' ? homeSurface.target : null
+          }
+        />
+      </DialogHistoryHostBoundary>
+    );
   // The Home branches of the route outlet, byte-for-byte what `/` rendered
   // before `main` became choosable (#928 C2a): rendered by the Home region
   // shell through `MainRegionSurface`, which is where a null or `home`

@@ -259,18 +259,16 @@ export function ReviewLayout({
   }
 
   return (
-    <div className="pane-host">
+    <div className="pane-host review-layout">
       {deepLinkMissing && (
-        <p role="status">
-          That review item is no longer pending in {projectSlug}.
-        </p>
+        <p role="status">That review item is no longer pending.</p>
       )}
       <SplitPaneLayout
         label="review"
         title="Review"
         items={items}
         loading={loading}
-        selectedId={selectedId}
+        selectedId={deepLinkMissing ? null : selectedId}
         onSelect={setSelectedId}
         onDeselect={() => setSelectedId(null)}
         onSearch={setSearch}

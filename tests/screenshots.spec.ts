@@ -3896,8 +3896,12 @@ function projectOverviewScreens(): Screen[] {
           'legacy-settings',
           'legacy-tasks',
           'legacy-review',
+          'legacy-review-pending',
           'legacy-flow',
           'legacy-coding',
+          'legacy-coding-dock',
+          'long-name',
+          ...(viewport === DESKTOP ? (['long-name-hover'] as const) : []),
           'sidebar-drawer',
         ] as const
       ).map((surface): Screen => {
@@ -3905,7 +3909,9 @@ function projectOverviewScreens(): Screen[] {
         const size = phone ? 'mobile' : 'desktop';
         const project = {
           slug: 'billing-platform',
-          name: 'Billing platform',
+          name: surface.startsWith('long-name')
+            ? 'Billing platform migration to the new ledger'
+            : 'Billing platform',
           workingDirectory: '/work/billing',
         };
         const projectId = `p-${project.slug}`;
@@ -3926,19 +3932,38 @@ function projectOverviewScreens(): Screen[] {
           'legacy-files': `${path}?section=sources`,
           'legacy-settings': `${path}/edit?section=workspace`,
           'legacy-tasks': `${path}?section=tasks&tasksView=list`,
+          'legacy-review-pending': `${path}/layouts/review?change=fixture-change`,
           'legacy-review': `${path}/layouts/review?receipt=fixture-review`,
           'legacy-flow': `${path}/flow-console?run=fixture-run`,
           'legacy-coding': `${path}/layouts/coding/files`,
+          'legacy-coding-dock': `${path}/layouts/coding/files`,
         };
+        const address = addresses[surface] ?? path;
+        const name = `project-${surface}-${theme}-${size}`;
         let created = false;
         const cleanup: (() => Promise<void>)[] = [];
         return {
-          name: `project-${surface}-${theme}-${size}`,
+          name,
           title: `Project ${surface} · ${theme} · ${viewport.width}px`,
-          path: addresses[surface] ?? path,
+          path: `${address}${address.includes('?') ? '&' : '?'}galleryProject=${name}`,
           viewport,
           async beforeGoto(page) {
             created = false;
+            await page.addInitScript(
+              ({ name, theme }) => {
+                const url = new URL(location.href);
+                if (url.searchParams.get('galleryProject') !== name) return;
+                const key = 'station-device-settings-v1';
+                const envelope = JSON.parse(
+                  localStorage.getItem(key) ?? '{"version":2,"values":{}}',
+                );
+                envelope.values = { ...envelope.values, theme };
+                localStorage.setItem(key, JSON.stringify(envelope));
+                url.searchParams.delete('galleryProject');
+                history.replaceState(history.state, '', url);
+              },
+              { name, theme },
+            );
             const respond = (data: unknown) => (route: Route) =>
               route.request().method() === 'GET'
                 ? route.fulfill({ json: { success: true, data } })
@@ -4039,7 +4064,11 @@ function projectOverviewScreens(): Screen[] {
               [
                 `${api}/deletion-preview`,
                 respond({
-                  removes: { layouts: 2, knowledgeDocuments: 3, schedules: 1 },
+                  removes: {
+                    layouts: 2,
+                    knowledgeDocuments: 3,
+                    schedules: 1,
+                  },
                   stops: { runningSessions: 1 },
                   keeps: { tasks: 4, sessions: 5 },
                 }),
@@ -4114,19 +4143,62 @@ function projectOverviewScreens(): Screen[] {
                     }),
               ],
             );
-            if (surface === 'legacy-coding') {
+            if (
+              surface === 'legacy-coding' ||
+              surface === 'legacy-coding-dock'
+            ) {
               fixtures.push([
                 '**/api/feature-previews',
                 respond([
                   {
                     id: 'chat-workspace',
                     label: 'Chat workspace',
-                    enabled: true,
+                    enabled: surface === 'legacy-coding',
                   },
                 ]),
               ]);
             }
             const now = new Date().toISOString();
+            if (
+              surface === 'legacy-review' ||
+              surface === 'legacy-review-pending'
+            ) {
+              const changes =
+                surface === 'legacy-review-pending'
+                  ? [
+                      {
+                        id: 'fixture-change',
+                        projectId: project.slug,
+                        sessionId: 'billing-session',
+                        path: 'src/invoices.ts',
+                        changeType: 'modify',
+                        contentKind: 'text',
+                        baseSnapshot: {
+                          content: 'export const currency = "USD";',
+                        },
+                        proposedSnapshot: {
+                          content: 'export const currency = "EUR";',
+                        },
+                        createdAt: now,
+                        updatedAt: now,
+                        sourceRuntime: 'Fixture runtime',
+                        status: 'pending',
+                        decisions: [],
+                      },
+                    ]
+                  : [];
+              fixtures.push(
+                ['**/api/proposed-changes?*', respond(changes)],
+                [
+                  '**/api/review-evidence',
+                  respond({ receipts: [], unavailableProjects: [] }),
+                ],
+                [
+                  '**/api/survey-flow-reviews',
+                  respond({ items: [], unavailableProjects: [] }),
+                ],
+              );
+            }
             const busy = !['setup', 'created', 'member'].includes(surface);
             const task = (id: string, title: string) => ({
               id,
@@ -4237,9 +4309,8 @@ function projectOverviewScreens(): Screen[] {
               cleanup.push(await withRoute(page, pattern, handler));
           },
           async afterGoto(page) {
-            await page.evaluate(
-              (selected) =>
-                document.documentElement.setAttribute('data-theme', selected),
+            await expect(page.locator('html')).toHaveAttribute(
+              'data-theme',
               theme,
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
@@ -4260,6 +4331,13 @@ function projectOverviewScreens(): Screen[] {
               );
               return;
             }
+            if (surface === 'legacy-coding-dock') {
+              await expect(page).toHaveURL(
+                /\/projects\/billing-platform\?dock=open$/,
+              );
+              await expect(page.locator('#chat-dock')).toBeVisible();
+              return;
+            }
             if (surface === 'legacy-files') {
               await expect(page).toHaveURL(/\/files$/);
               await expect(
@@ -4277,12 +4355,38 @@ function projectOverviewScreens(): Screen[] {
             if (surface === 'legacy-tasks') {
               await expect(page).toHaveURL(/\/layouts\/tasks\?view=list$/);
             }
-            if (surface === 'legacy-review' || surface === 'legacy-flow') {
-              await expect(
-                page.getByRole('button', {
-                  name: surface === 'legacy-review' ? '‹ Tasks' : '‹ Overview',
-                }),
-              ).toBeVisible();
+            if (
+              surface === 'legacy-review' ||
+              surface === 'legacy-review-pending' ||
+              surface === 'legacy-flow'
+            ) {
+              const back = page.getByRole('link', {
+                name: surface === 'legacy-flow' ? '‹ Overview' : '‹ Tasks',
+              });
+              const tabs = page.getByRole('tablist', {
+                name: `${project.name} views`,
+              });
+              await expect(tabs).toBeVisible();
+              await expect(back).toBeVisible();
+              const backBox = await back.boundingBox();
+              expect(backBox?.x).toBeGreaterThanOrEqual(16);
+              expect(backBox?.y).toBeGreaterThan(
+                (await tabs.boundingBox())?.y ?? 0,
+              );
+              if (surface === 'legacy-review') {
+                await expect(
+                  page.getByText('That review item is no longer pending.'),
+                ).toBeVisible();
+                const list = page.locator('.review-layout .split-pane__left');
+                const split = page.locator('.review-layout .split-pane');
+                expect((await list.boundingBox())?.width).toBe(
+                  (await split.boundingBox())?.width,
+                );
+              } else if (surface === 'legacy-review-pending') {
+                await expect(
+                  page.getByRole('button', { name: 'Approve', exact: true }),
+                ).toBeVisible();
+              }
               return;
             }
             const openDrawer = () =>
@@ -4298,7 +4402,9 @@ function projectOverviewScreens(): Screen[] {
                 .getByRole('button', { name: 'Create project', exact: true })
                 .click();
               await expect(page).toHaveURL(/\/projects\/billing-platform$/);
-              const notice = page.getByText('Project created', { exact: true });
+              const notice = page.getByText('Project created', {
+                exact: true,
+              });
               if (phone) await expect(notice).toHaveCount(0);
               else await expect(notice).toBeVisible();
               await expect(
@@ -4307,10 +4413,14 @@ function projectOverviewScreens(): Screen[] {
                 }),
               ).toBeVisible();
               expect(created).toBe(true);
+              await expect(page.locator('html')).toHaveAttribute(
+                'data-theme',
+                theme,
+              );
               return;
             }
             const tabs = page.getByRole('tablist', {
-              name: 'Billing platform views',
+              name: `${project.name} views`,
             });
             await expect(
               tabs.getByRole('tab', { name: 'Tasks' }),
@@ -4324,12 +4434,24 @@ function projectOverviewScreens(): Screen[] {
               ).toBeVisible();
               if (phone) await openDrawer();
               await expect(
+                page.getByLabel('Loading project conversations'),
+              ).toHaveCount(0);
+              await expect(
+                page
+                  .getByRole('toolbar', {
+                    name: `${project.name} views in sidebar`,
+                  })
+                  .getByRole('button', { name: 'Tasks' }),
+              ).toBeVisible();
+              await expect(
                 page
                   .locator('.sidebar__project-btn')
                   .filter({ hasText: project.name }),
               ).toBeVisible();
               await expect(
-                page.getByRole('button', { name: 'Billing platform actions' }),
+                page.getByRole('button', {
+                  name: 'Billing platform actions',
+                }),
               ).toHaveCount(0);
             } else if (
               surface === 'general-channel' ||
@@ -4356,10 +4478,30 @@ function projectOverviewScreens(): Screen[] {
               ).toBeLessThanOrEqual(
                 await label.evaluate((el) => el.clientWidth),
               );
+            } else if (
+              surface === 'long-name' ||
+              surface === 'long-name-hover'
+            ) {
+              if (phone) await openDrawer();
+              const row = page.getByTitle(`Open ${project.name}`, {
+                exact: true,
+              });
+              await expect(row).toBeVisible();
+              const actions = page.getByRole('button', {
+                name: `${project.name} actions`,
+              });
+              if (surface === 'long-name-hover') await row.hover();
+              await expect(actions).toHaveCSS(
+                'opacity',
+                phone || surface === 'long-name-hover' ? '1' : '0',
+              );
             } else if (surface === 'no-changes') {
-              await expect(
-                page.getByRole('heading', { name: 'Folder', exact: true }),
-              ).toBeAttached();
+              const folder = page.getByRole('heading', {
+                name: 'Folder',
+                exact: true,
+              });
+              if (phone) await folder.scrollIntoViewIfNeeded();
+              await expect(folder).toBeInViewport();
               await expect(
                 page.getByText('Changes', { exact: true }),
               ).toHaveCount(0);
@@ -9991,7 +10133,10 @@ test('build gallery — capture key screens', async ({ page }) => {
                     };
                   });
                 }
-                if (screen.name !== 'settings-info-tip') {
+                if (
+                  screen.name !== 'settings-info-tip' &&
+                  !screen.name.startsWith('project-long-name-hover-')
+                ) {
                   await page.mouse.move(0, 0);
                 }
                 if (screen.captureTheme) {
@@ -10323,6 +10468,45 @@ test('build gallery — capture key screens', async ({ page }) => {
     ok,
     `every selected gallery screen should render; failed: ${failedReasons.join('; ') || 'none recorded'}`,
   ).toBe(selectedScreens.length);
+  const projectHashes = new Map(
+    shots
+      .filter((shot) => shot.ok && shot.screen.name.startsWith('project-'))
+      .map((shot) => [shot.screen.name, shot.sha256]),
+  );
+  const assertDistinctFrames = (first: string, second: string) => {
+    const firstHash = projectHashes.get(first);
+    const secondHash = projectHashes.get(second);
+    if (firstHash && secondHash) {
+      expect(
+        firstHash,
+        `${first} and ${second} show different states`,
+      ).not.toBe(secondHash);
+    }
+  };
+  for (const name of projectHashes.keys()) {
+    if (/-light-(desktop|mobile)$/.test(name)) {
+      assertDistinctFrames(
+        name,
+        name.replace(/-light-(desktop|mobile)$/, '-dark-$1'),
+      );
+    }
+  }
+  for (const theme of ['light', 'dark']) {
+    assertDistinctFrames(
+      `project-no-changes-${theme}-mobile`,
+      `project-overview-groups-${theme}-mobile`,
+    );
+    for (const size of ['desktop', 'mobile']) {
+      assertDistinctFrames(
+        `project-legacy-coding-${theme}-${size}`,
+        `project-legacy-coding-dock-${theme}-${size}`,
+      );
+      assertDistinctFrames(
+        `project-legacy-review-${theme}-${size}`,
+        `project-legacy-review-pending-${theme}-${size}`,
+      );
+    }
+  }
   if (
     selectedScreens.some(
       (screen) => screen.name === 'overlay-dock-project-mismatch',

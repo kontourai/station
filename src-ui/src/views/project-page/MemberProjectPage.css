@@ -1,3 +1,11 @@
+.member-project-shared-work__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
 .member-project-shared-work > ul {
   list-style: none;
   margin: var(--k-space-3) 0;

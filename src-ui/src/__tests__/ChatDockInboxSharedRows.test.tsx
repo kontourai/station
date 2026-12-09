@@ -510,7 +510,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       />
     );
     try {
-      act(() => navigationStore.navigate('/projects/alpha/layouts/coding'));
+      act(() => navigationStore.navigate('/projects/alpha/layouts/workbench'));
       const mounted = render(panel());
       const scope = () =>
         screen.getByRole('combobox', {

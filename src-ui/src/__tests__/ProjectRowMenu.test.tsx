@@ -199,7 +199,7 @@ test('Delete… shows Removes and Keeps before confirming', async () => {
   expect(confirmation.getByText('Stops')).toBeTruthy();
   expect(confirmation.getByText('Keeps')).toBeTruthy();
   expect(
-    confirmation.getByText(/2 Layouts, 3 knowledge documents/),
+    confirmation.getByText(/saved views, 3 knowledge documents/),
   ).toBeTruthy();
   expect(confirmation.getByText(/4 Tasks, 5 chats/)).toBeTruthy();
   expect(request).toHaveBeenCalledTimes(2);

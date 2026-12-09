@@ -22,7 +22,7 @@ export function deletionPreviewLines(preview: ProjectDeletionPreview): {
   return {
     removes: [
       'Project settings',
-      plural(preview.removes.layouts, 'Layout'),
+      ...(preview.removes.layouts > 0 ? ['saved views'] : []),
       plural(preview.removes.knowledgeDocuments, 'knowledge document'),
       plural(preview.removes.schedules, 'schedule'),
     ],
@@ -105,8 +105,8 @@ export function ProjectDeleteConfirm({
           </p>
         ) : previewMissing ? (
           <p className="station-dialog__message">
-            Removes Project settings and Layouts. Tasks, chats, the checkout,
-            pushed branches and pull requests stay.
+            Removes Project settings and saved views. Tasks, chats, the
+            checkout, pushed branches and pull requests stay.
           </p>
         ) : (
           <p className="project-lifecycle__status" role="status">

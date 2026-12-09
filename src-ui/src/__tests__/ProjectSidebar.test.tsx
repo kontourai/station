@@ -953,7 +953,7 @@ describe('a project wears the same colour everywhere', () => {
 
     const sidebar = renderSidebar(<ProjectSidebar />);
     const sidebarColour = sidebar.container.querySelector<HTMLElement>(
-      '[title="Open Beta workspace"] .sidebar__project-icon-slot',
+      '[title="Open Beta"] .sidebar__project-icon-slot',
     )?.style.color;
     sidebar.unmount();
     // Sorted alpha, beta, gamma: beta takes the palette's SECOND colour,
@@ -1023,16 +1023,12 @@ test('an open project popup is retired when the rail becomes a closed mobile dra
     deviceSettingsStore.set('projectSidebarCollapsed', true);
     renderSidebar(<ProjectSidebar />);
     fireEvent.click(screen.getByRole('button', { name: /^Station views/ }));
-    expect(
-      screen.getByRole('dialog', { name: 'Station views in sidebar' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Station views' })).toBeTruthy();
     act(() => {
       presentation.isMobile = true;
       deviceSettingsStore.set('theme', 'light');
     });
-    expect(
-      screen.queryByRole('dialog', { name: 'Station views in sidebar' }),
-    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Station views' })).toBeNull();
     act(() => {
       presentation.isMobile = false;
       deviceSettingsStore.set('theme', 'dark');

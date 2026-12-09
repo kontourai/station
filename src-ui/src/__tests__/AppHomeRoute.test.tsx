@@ -1195,6 +1195,32 @@ describe('App home route resolution', () => {
     );
   });
 
+  test.each([false, true])(
+    'old Coding opens the supported chat workspace with the preview set to %s',
+    async (enabled) => {
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/demo/layouts/coding/files',
+      );
+      hooks.chatWorkspace = enabled;
+      render(<App />);
+      if (enabled) {
+        expect(
+          await screen.findByTestId('fullscreen-chat-controller'),
+        ).toBeTruthy();
+        expect(window.location.search).toBe('?project=demo');
+        expect(navigate).not.toHaveBeenCalled();
+      } else {
+        expect(navigate).toHaveBeenCalledWith(
+          '/projects/demo',
+          { dock: 'open', maximize: null },
+          { replace: true },
+        );
+      }
+    },
+  );
+
   test('mounts one chat event owner for a full-screen chat layout', async () => {
     window.history.replaceState({}, '', '/projects/demo/layouts/chat');
     hooks.layout = { data: { type: 'chat' }, isLoading: false };

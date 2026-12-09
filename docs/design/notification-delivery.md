@@ -269,21 +269,14 @@ another chat, or none, leaves the phone's alert in place and gets its own.
 Attention and failed keep surface-wide focus, and so does a surface whose
 client does not report what it shows.
 
-### Per-project settings (#5072)
+### Project notification scope (#5072)
 
-Turn-completion records and approval-inbox requests name the session's local
-Project: `source.projectId` on the turn envelope, and `metadata.projectId` on
-the approval record, which `deliveryEnvelopeFor` lifts onto its legacy system
-source. The id is the one the session recorded at its start, resolved by the
-same session-record resolver station-control callers use. During the Project Overview
-preview, the policy applied the `perProject` level to those two subsystems only: `attention-only` lets needs-input
-or approval (`attention`) and `failed` through and keeps finished turns in the
-inbox, and `off` interrupts no surface. The global agent level and every other
-system subsystem are unaffected, and the in-app record is always written. A focus
-report may also carry `viewingProjectId`. A focused surface showing that Project
-then counts as watching that Project's `done` and `info` records, as if it showed
-the session. The graduated Overview uses Station notification settings and the default idle Task period. Settings stored during the preview are retained for compatibility.
-
+Finished-chat and approval alerts use the Station delivery settings. Their
+records still carry the session's local Project for attribution and routing.
+Project levels saved during the Overview preview remain in preferences and
+apply to agent notifications. The inbox action **Mute agent notifications
+from this project** sets the Project's agent notification level to Off.
+Finished-chat and approval alerts continue to follow the Station settings.
 
 ## Approval actions in the running client
 

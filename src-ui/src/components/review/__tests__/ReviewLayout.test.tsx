@@ -370,8 +370,8 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'no longer pending in project-a',
+    expect(screen.getByRole('status').textContent).toBe(
+      'That review item is no longer pending.',
     );
     expect(screen.queryByTestId('review-queue-detail')).toBeNull();
   });

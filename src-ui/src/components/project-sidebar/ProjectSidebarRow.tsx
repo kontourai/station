@@ -144,6 +144,7 @@ export function ProjectSidebarRow({
           {
             key: 'tasks',
             name: 'Tasks',
+            type: 'tasks',
             current: isActive && activeLayout === 'tasks',
             activate: activate(() => setLayout(project.slug, 'tasks')),
           },
@@ -198,7 +199,8 @@ export function ProjectSidebarRow({
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
 
-  const nestedDestinationCurrent = activeLayout !== null || onSessionBoard;
+  const nestedDestinationCurrent =
+    !collapsed && showChips && chips.some(({ current }) => current);
   const btnClass = `sidebar__project-btn${
     isActive ? ' sidebar__project-btn--active' : ''
   }`;

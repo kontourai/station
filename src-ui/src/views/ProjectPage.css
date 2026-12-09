@@ -1520,3 +1520,15 @@
   font-size: var(--k-text-sm);
   font-weight: 600;
 }
+
+.project-detail {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  gap: var(--k-space-3);
+}
+
+.project-detail > .inline-link {
+  align-self: start;
+}

@@ -233,3 +233,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+.review-layout .split-pane:not([data-has-detail]) > .split-pane__left {
+  flex: 1;
+  max-width: none;
+  border-inline-end: 0;
+}
+
+.review-layout
+  .split-pane:not([data-has-detail], .split-pane--collapsed)
+  > :is(.split-pane__divider, .split-pane__detail-inline-host) {
+  display: none;
+}
