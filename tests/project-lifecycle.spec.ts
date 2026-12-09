@@ -537,7 +537,11 @@ test.describe('Project lifecycle', () => {
 
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Name rejected by policy')).toBeVisible();
+    const refusal = page
+      .getByRole('alert')
+      .filter({ hasText: 'Could not save project settings' });
+    await expect(refusal.getByText('Try again in a moment.')).toBeVisible();
+    await expect(nameInput).toHaveValue('Reject Save');
     await expect(page).toHaveURL(
       /\/projects\/demo\/settings\?section=basic-info$/,
     );

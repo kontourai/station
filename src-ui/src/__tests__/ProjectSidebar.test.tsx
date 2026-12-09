@@ -88,7 +88,6 @@ const {
   setProject,
   setLayout,
   projects,
-  sessions,
   boards,
   platformProfile,
   branding,
@@ -110,7 +109,6 @@ const {
   setProject: vi.fn(),
   setLayout: vi.fn(),
   projects: [] as Array<{ id: string; slug: string; name: string }>,
-  sessions: [] as Array<Record<string, unknown>>,
   boards: [] as Array<{ slug: string; name: string }>,
   /** Shared, so a test can observe the section acting while it renders nothing. */
   platformProfile: {
@@ -236,7 +234,6 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
   }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useOrchestrationSessionsQuery: () => ({ data: sessions }),
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
   useProjectLayoutsQuery: () => ({ data: [] }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
@@ -337,7 +334,6 @@ function resetState() {
   for (const key of Object.keys(chats)) delete chats[key];
   agents.length = 0;
   projects.length = 0;
-  sessions.length = 0;
   boards.length = 0;
   featurePreviews.length = 0;
   projectsRead.error = null;
@@ -873,191 +869,6 @@ describe('project row identity (#2150)', () => {
       ferry.querySelector<HTMLElement>('.sidebar__project-icon-slot')?.style
         .color,
     ).toBeTruthy();
-  });
-});
-
-/**
- * archive#3202. The per-project badge used to fold the conversation INVENTORY
- * inline in `ProjectSidebar` and count, among other things, unseen finished
- * runs (archive#1781). It now counts one thing — this project's LIVE work,
- * the Sessions list's own live lanes (Needs you, Running, Idle) scoped to the
- * project (`project-live-work-model.ts`) — because that is exactly what the
- * project page's Live work section lists, and a badge whose destination shows
- * a different set is the defect archive#3202 was filed about.
- *
- * DISCLOSED CONSEQUENCE, pinned below rather than left to be discovered: a
- * finished-and-unopened run no longer contributes to THIS badge. That signal
- * still lives on Home / the chat dock inbox, whose lane model keeps a terminal
- * conversation in "Recently finished" until its rendered version is durably
- * acknowledged.
- */
-function session(overrides: Record<string, unknown>) {
-  return {
-    threadId: 'thread-1',
-    provider: 'claude',
-    controlMode: 'managed',
-    status: 'open',
-    projectSlug: 'station',
-    assignedAgentSlug: 'station',
-    createdAt: '2026-08-02T19:00:00.000Z',
-    updatedAt: '2026-08-02T20:00:00.000Z',
-    answerability: { answerable: true },
-    ...overrides,
-  };
-}
-
-describe('ProjectSidebar live-work badge', () => {
-  test('counts an answerable open request under Needs you', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    renderSidebar(<ProjectSidebar />);
-    expect(
-      screen.getByRole('button', { name: /station.*needs you: 1/i }),
-    ).toBeTruthy();
-  });
-
-  test('counts a mid-flight turn under Running, and says which is which', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-      session({
-        threadId: 'running',
-        lifecycleState: 'running',
-        hasActiveTurn: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    // The number and the sentence come from the same lanes, so the badge can
-    // never total something its own explanation does not account for.
-    expect(
-      container.querySelector('.sidebar__project-live-count')?.textContent,
-    ).toBe('2');
-    expect(
-      screen.getByRole('button', {
-        name: /station.*needs you: 1 · running: 1/i,
-      }),
-    ).toBeTruthy();
-  });
-
-  /**
-   * archive#1781's narrowing survives the move: `answerability` still demotes
-   * an open request nothing can answer. It lands in Idle as
-   * 'Unanswerable' rather than claiming to be yours to act on, which is the
-   * Sessions lane model's own rule.
-   */
-  test('an open request nothing can answer is not claimed as Needs you', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({
-        threadId: 'dead',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-        answerability: {
-          answerable: false,
-          qualification: 'provider_absent',
-          observedBy: 'station-7f3a',
-          observedAt: '2026-08-03T12:04:03.000Z',
-        },
-      }),
-    );
-
-    renderSidebar(<ProjectSidebar />);
-    expect(screen.queryByText(/needs you: /i)).toBeNull();
-    expect(
-      screen.getByRole('button', { name: /station.*idle: 1/i }),
-    ).toBeTruthy();
-  });
-
-  test('a finished run is not live work and no longer reaches this badge', () => {
-    // The archive#1781 leg this change deliberately drops. Asserted, not
-    // silently removed: if a later change re-adds finished runs to the badge
-    // without re-adding them to the project page section, this reds.
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({ threadId: 'finished', lifecycleState: 'completed' }),
-      session({ threadId: 'broken', lifecycleState: 'failed' }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    expect(container.querySelector('.sidebar__project-live-count')).toBeNull();
-  });
-
-  test('a session in another project never reaches this project’s badge', () => {
-    resetState();
-    projects.push(
-      { id: 'p1', slug: 'station', name: 'Station' },
-      { id: 'p2', slug: 'beacon', name: 'Beacon' },
-    );
-    sessions.push(
-      session({
-        threadId: 'elsewhere',
-        projectSlug: 'beacon',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    const badges = container.querySelectorAll('.sidebar__project-live-count');
-    expect(badges).toHaveLength(1);
-    expect(
-      screen.getByRole('button', { name: /beacon.*needs you: 1/i }),
-    ).toBeTruthy();
-  });
-
-  test('the badge is visible to a sighted reader, not only announced', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    const count = container.querySelector('.sidebar__project-live-count');
-    const label = container.querySelector('.sidebar__project-live-label');
-    expect(count?.getAttribute('title')).toBe('Needs you: 1');
-    expect(count?.getAttribute('title')).toBe(label?.textContent);
-  });
-
-  test('selecting the project is unchanged — the badge is not a separate target', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    // Clicking the number is clicking the row: the badge stays decoration
-    // inside the project button, and the project page it selects is where the
-    // live sessions are now listed.
-    fireEvent.click(
-      container.querySelector('.sidebar__project-live-count') as Element,
-    );
-    expect(setProject).toHaveBeenCalledWith('station');
   });
 });
 

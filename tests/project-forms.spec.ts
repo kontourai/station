@@ -438,7 +438,9 @@ test.describe('Project forms', () => {
     }
     project.workingDirectory = '/srv/demo';
     await page.goto('/projects/long-path/edit');
-    const short = section.locator('.project-settings__identity-path');
+    const short = section.locator(
+      '.project-settings__identity-path .station-path__value',
+    );
     await expect(short).toHaveText('/srv/demo');
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
