@@ -492,9 +492,7 @@ describe('Apps › Discover', () => {
     }) as HTMLSelectElement;
     expect(engine.value).toBe('claude');
     fireEvent.change(engine, { target: { value: 'codex' } });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Install', exact: true }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',
@@ -514,9 +512,7 @@ describe('Apps › Discover', () => {
       screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
     );
     expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Install', exact: true }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
     expect(state.pluginCalls).toHaveLength(1);
     expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
