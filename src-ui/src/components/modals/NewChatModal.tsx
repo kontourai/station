@@ -44,6 +44,10 @@ import {
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  useKeyboardShortcut,
+  useShortcutDisplay,
+} from '../../hooks/useKeyboardShortcut';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -74,6 +78,7 @@ import {
   modelResetSourceLabel,
 } from '../../utils/execution';
 import {
+  effortLabel,
   modelOptionLabel,
   type NewChatModelChoice,
   resolveModelChoice,
@@ -116,7 +121,10 @@ import {
   MAX_START_MODELS,
   readStartChatSelection,
   type SeveralModelStart,
+  type StartAnother,
   type StartChatArguments,
+  startEffort,
+  startModelEfforts,
 } from '../chat-start/startChatSelection';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
@@ -191,19 +199,35 @@ const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
 
 function startModelKey(
   model: Pick<SelectableModel, 'id' | 'providerId' | 'executionAgentId'>,
+  effort?: string,
 ): string {
-  return JSON.stringify([model.executionAgentId, model.providerId, model.id]);
+  return JSON.stringify([
+    model.executionAgentId,
+    model.providerId,
+    model.id,
+    effort,
+  ]);
 }
 
 function startModelLabel(
   model: Pick<SelectableModel, 'executionAgentId' | 'engineName'> &
     ({ label: string } | Pick<SelectableModel, 'name' | 'catalogRoute'>),
+  effort?: string,
 ): string {
   const label = 'label' in model ? model.label : modelOptionLabel(model);
-  return model.executionAgentId && model.engineName
-    ? `${label} · ${model.engineName}`
-    : label;
+  return [
+    label,
+    model.executionAgentId ? model.engineName : undefined,
+    effort ? effortLabel(effort) : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
+
+type AddedStartModel = SelectableModel & { effort?: string };
+
+const addedModelKey = (model: AddedStartModel) =>
+  startModelKey(model, model.effort);
 
 function startTailFor(
   choice: NewChatModelChoice | undefined,
@@ -265,6 +289,11 @@ interface NewChatModalProps {
   onSelectSeveral?: (
     starts: SeveralModelStart[],
     draftText: string,
+  ) => void | Promise<void>;
+  onStartAnother?: (
+    starts: SeveralModelStart[],
+    draftText: string,
+    another: StartAnother,
   ) => void | Promise<void>;
   onClose: () => void;
   /** The person navigated away mid-setup: the draft is left, not dismissed. */
@@ -361,6 +390,7 @@ export function NewChatModal({
   activeProjectSlug,
   onSelect,
   onSelectSeveral,
+  onStartAnother,
   onClose,
   onLeave,
   onTaskStarted,
@@ -449,6 +479,7 @@ export function NewChatModal({
     reportDraft(prompt, draftHasFiles);
   }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
+  const [unconfirmedPrompt, setUnconfirmedPrompt] = useState<string>();
   const submitInFlight = useRef(false);
   // A Start handed the chat to the dock; its composer takes focus, not the
   // control that opened the draft.
@@ -609,7 +640,7 @@ export function NewChatModal({
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
-  const [extraModels, setExtraModels] = useState<SelectableModel[]>([]);
+  const [extraModels, setExtraModels] = useState<AddedStartModel[]>([]);
   const [extraModelAgent, setExtraModelAgent] = useState(draftAgent?.slug);
   if (extraModelAgent !== draftAgent?.slug) {
     setExtraModelAgent(draftAgent?.slug);
@@ -903,6 +934,7 @@ export function NewChatModal({
     options: {
       /** Started from the composer: its prompt and context are the message. */
       composer?: boolean;
+      another?: boolean;
       /** Home's Model choice, used as given (a start from Home). */
       choice?: NewChatModelChoice;
       /** Called once with whether the dock accepted the start (its handler resolved). */
@@ -922,6 +954,7 @@ export function NewChatModal({
     // the new chat's composer to review, as an Agent-row start always did.
     const sendInitialMessage =
       composer && Boolean(prompt.trim()) && !experience;
+    if (options.another && (!startAnotherOffered || !canStart)) return;
     if (composer && addedModels.length && !sendInitialMessage) return;
     if (
       !requestActive.current ||
@@ -1068,16 +1101,19 @@ export function NewChatModal({
         executionAgentId: choice?.executionAgentId,
       });
     const requested = composer && sendInitialMessage ? addedModels : [];
-    const selected: SelectableModel[] = [];
+    const selected: AddedStartModel[] = [];
     for (const model of requested) {
       const current = startModels.find(
         (candidate) =>
           startModelKey(candidate) === startModelKey(model) &&
           candidate.available !== false,
       );
-      if (!current) {
+      if (
+        !current ||
+        (model.effort && !startModelEfforts(current).includes(model.effort))
+      ) {
         setSelectFeedback(
-          `${startModelLabel(model)} is unavailable. Remove it to start.`,
+          `${startModelLabel(model, model.effort)} is unavailable. Remove it to start.`,
         );
         return;
       }
@@ -1085,7 +1121,7 @@ export function NewChatModal({
         setSelectFeedback('Remove models that cannot use these permissions.');
         return;
       }
-      selected.push(current);
+      selected.push({ ...current, effort: model.effort });
     }
     if (
       choice?.modelId &&
@@ -1168,7 +1204,7 @@ export function NewChatModal({
           submitInFlight.current = true;
           setSubmitting(true);
         }
-        startedRef.current = true;
+        startedRef.current = !options.another;
         const argsFor = (
           model: string | undefined,
           source: EffectiveModelSource,
@@ -1207,56 +1243,95 @@ export function NewChatModal({
             approval: approvalPick,
           }),
         );
+        const startSequence =
+          options.another || (onSelectSeveral && selected.length);
+        const starts = startSequence
+          ? [
+              {
+                selection: readStartChatSelection(args),
+                label: draftModel
+                  ? startModelLabel(
+                      draftModel,
+                      startEffort(choice?.providerOptions),
+                    )
+                  : defaultEffectiveModel.label,
+              },
+              ...selected.map((model) => {
+                const modelChoice = {
+                  modelId: model.id,
+                  providerId: model.providerId,
+                  providerType: model.providerType,
+                  providerOptions: sanitizeRuntimeOptionsForModel(
+                    model,
+                    model.effort ? { effort: model.effort } : {},
+                  ),
+                  executionAgentId: model.executionAgentId,
+                  expectedDefinitionFingerprint:
+                    model.expectedDefinitionFingerprint,
+                  environmentId: choice?.environmentId,
+                };
+                const engine = agents.find(
+                  ({ slug }) => slug === model.executionAgentId,
+                );
+                return {
+                  selection: readStartChatSelection(
+                    argsFor(
+                      model.id,
+                      'session override',
+                      modelChoice,
+                      startTailFor(modelChoice, {
+                        send: true,
+                        ambientContext,
+                        approval: approvalPick,
+                      }),
+                      engine
+                        ? defaultEffectiveModelForAgent(engine)
+                        : defaultEffectiveModel,
+                    ),
+                  ),
+                  label: startModelLabel(model, model.effort),
+                };
+              }),
+            ]
+          : undefined;
+        let admitted = !options.another;
         void Promise.resolve(
-          onSelectSeveral && selected.length
-            ? onSelectSeveral(
-                [
-                  {
-                    selection: readStartChatSelection(args),
-                    label: draftModelLabel ?? defaultEffectiveModel.label,
-                  },
-                  ...selected.map((model) => {
-                    const modelChoice = {
-                      modelId: model.id,
-                      providerId: model.providerId,
-                      providerType: model.providerType,
-                      providerOptions: sanitizeRuntimeOptionsForModel(
-                        model,
-                        {},
-                      ),
-                      executionAgentId: model.executionAgentId,
-                      expectedDefinitionFingerprint:
-                        model.expectedDefinitionFingerprint,
-                      environmentId: choice?.environmentId,
-                    };
-                    const engine = agents.find(
-                      ({ slug }) => slug === model.executionAgentId,
+          options.another && onStartAnother && starts
+            ? onStartAnother(starts, prompt, {
+                isCurrent: () => requestActive.current,
+                onResult: (outcome) => {
+                  admitted = outcome === 'accepted';
+                  submitInFlight.current = false;
+                  setSubmitting(false);
+                  if (admitted) {
+                    setPrompt((current) => (current === prompt ? '' : current));
+                    setStartFiles((current) =>
+                      current.filter((file) => !startFiles.includes(file)),
                     );
-                    return {
-                      selection: readStartChatSelection(
-                        argsFor(
-                          model.id,
-                          'session override',
-                          modelChoice,
-                          startTailFor(modelChoice, {
-                            send: true,
-                            ambientContext,
-                            approval: approvalPick,
-                          }),
-                          engine
-                            ? defaultEffectiveModelForAgent(engine)
-                            : defaultEffectiveModel,
-                        ),
-                      ),
-                      label: startModelLabel(model),
-                    };
-                  }),
-                ],
-                prompt,
-              )
-            : onSelect(...args),
+                    setSelectedDraftContextIds([]);
+                    setSelectFeedback(null);
+                    requestAnimationFrame(() => {
+                      if (requestActive.current && canFocusDraft?.() !== false)
+                        promptRef.current?.focus();
+                    });
+                    return;
+                  }
+                  if (outcome === 'unconfirmed') setUnconfirmedPrompt(prompt);
+                  setSelectFeedback(
+                    outcome === 'refused'
+                      ? 'Station refused this start. Your draft is kept.'
+                      : outcome === 'unconfirmed'
+                        ? 'This start was not confirmed. Check the chat before sending again.'
+                        : 'The message was not sent. Your draft is kept.',
+                  );
+                },
+              })
+            : onSelectSeveral && starts
+              ? onSelectSeveral(starts, prompt)
+              : onSelect(...args),
         )
           .then(() => {
+            if (!admitted) return;
             options.onOutcome?.(true);
             // A chat was started on this engine: if a held start for it did not
             // go earlier, the ordinary default rule applies to it again.
@@ -1735,10 +1810,11 @@ export function NewChatModal({
       draftChoice?.providerId ??
       (draftAgent && defaultEffectiveModelForAgent(draftAgent).providerId),
   };
-  const mainModelKey = startModelKey(mainModel);
+  const mainEffort = startEffort(draftChoice?.providerOptions);
+  const mainModelKey = startModelKey(mainModel, mainEffort);
   const addedModels =
     severalModelsOffered && draftAgent && extraModelAgent === draftAgent.slug
-      ? extraModels.filter((model) => startModelKey(model) !== mainModelKey)
+      ? extraModels.filter((model) => addedModelKey(model) !== mainModelKey)
       : [];
   const modelCount = 1 + addedModels.length;
   const startSeveral = modelCount > 1;
@@ -1804,6 +1880,7 @@ export function NewChatModal({
   );
   const canStart =
     !worktreeBaseNote &&
+    unconfirmedPrompt !== prompt &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
     (!startSeveral || Boolean(prompt.trim())) &&
     !addedModelBlocked &&
@@ -1827,6 +1904,39 @@ export function NewChatModal({
     !modelsFetching &&
     projectCatalogResolved &&
     (!targetStart.active || targetStart.ready);
+  const startAnotherOffered = Boolean(
+    onStartAnother &&
+      showStart &&
+      draftAgent &&
+      agentChip.status === 'ready' &&
+      stationIdForEnvironment(startEnvironmentId) === 'current' &&
+      !experience &&
+      !startBinding &&
+      !startBindingInvalid &&
+      !shaping &&
+      !targetStart.active,
+  );
+  const canStartAnother = canStart && Boolean(prompt.trim()) && !submitting;
+  const sendAndStartAnother = () => {
+    if (startAnotherOffered && canStartAnother && draftAgent)
+      handleSelect(draftAgent, { composer: true, another: true });
+  };
+  useKeyboardShortcut(
+    'chat.startAnother',
+    'Enter',
+    ['cmd', 'shift'],
+    'Send and start another',
+    () => {
+      if (
+        !canStartAnother ||
+        promptRef.current?.ownerDocument.activeElement !== promptRef.current
+      )
+        return false;
+      sendAndStartAnother();
+    },
+    startAnotherOffered && historyActive,
+  );
+  const startAnotherShortcut = useShortcutDisplay('chat.startAnother');
   const chooseContext = (value: string) => {
     contextSelectionTouchedRef.current = true;
     setContextChosen(true);
@@ -1841,6 +1951,105 @@ export function NewChatModal({
   const closeChatRequest = () => {
     if (setupReturn.close()) requestActive.current = false;
   };
+
+  const pickerInRunSetup =
+    !isMobile &&
+    severalModelsOffered &&
+    (chipMenu?.kind === 'add-model' ||
+      (chipMenu?.kind === 'model' &&
+        chipMenu.trigger?.closest('.composer-run-panel')));
+  const startPicker = showStart &&
+    chipMenu &&
+    (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
+      <React.Suspense fallback={null}>
+        <StartPickerMenus
+          menu={chipMenu}
+          setMenu={setChipMenu}
+          layer="popover"
+          selection={selectionModel}
+          start={start}
+          context={selectedContext}
+          search={agentSearch}
+          onSearch={setAgentSearch}
+          onFeedbackClear={() => setSelectFeedback(null)}
+          onSetup={() => beginSetup('/customize')}
+          onRepair={repairAgent}
+          enablePending={enableInFlight}
+          interactionDisabled={checkingSetup || setupReturn.pending}
+          onChooseProject={chooseContext}
+          addModel={
+            chipMenu.kind === 'add-model'
+              ? {
+                  unavailableReason: (model, effort) => {
+                    if (
+                      startModelKey(model, effort) === mainModelKey ||
+                      addedModels.some(
+                        (entry) =>
+                          addedModelKey(entry) === startModelKey(model, effort),
+                      )
+                    )
+                      return 'Already chosen';
+                    return (
+                      draftAgent && addedModelBlockReason(model, draftAgent)
+                    );
+                  },
+                  onChoose: (model, effort) => {
+                    if (!draftAgent || addedModelBlockReason(model, draftAgent))
+                      return;
+                    setExtraModels((models) => {
+                      const current = models.filter(
+                        (entry) => addedModelKey(entry) !== mainModelKey,
+                      );
+                      if (
+                        current.length + 1 >= MAX_START_MODELS ||
+                        current.some(
+                          (entry) =>
+                            addedModelKey(entry) ===
+                            startModelKey(model, effort),
+                        )
+                      )
+                        return models;
+                      return [...current, { ...model, effort }];
+                    });
+                  },
+                }
+              : undefined
+          }
+          projectOverride={
+            targetStart.active
+              ? {
+                  options: targetStart.options,
+                  context: targetStart.context ?? '',
+                  workspaceHint: targetStart.project?.workingDirectory
+                    ? {
+                        kind: 'unverified',
+                        path: targetStart.project.workingDirectory,
+                      }
+                    : {
+                        kind: 'unchecked',
+                        reason:
+                          'The selected Station chooses the folder when the chat starts.',
+                      },
+                  folderlessHint: {
+                    kind: 'unchecked',
+                    reason:
+                      'The selected Station chooses the folder when the chat starts.',
+                  },
+                  icons: new Map(
+                    (targetStart.projects.data ?? []).flatMap((project) =>
+                      project.icon ? [[project.slug, project.icon]] : [],
+                    ),
+                  ),
+                  accents: NO_PROJECT_ACCENTS,
+                  onChoose: targetStart.choose,
+                }
+              : undefined
+          }
+          icons={projectIconBySlug}
+          accents={accents}
+        />
+      </React.Suspense>
+    );
 
   if (setupReturn.suspended) return null;
 
@@ -2398,20 +2607,24 @@ export function NewChatModal({
                 agentSlug: draftAgent?.slug,
               })
             }
+            closeRunSetupForModel={severalModelsOffered && isMobile}
             modelRow={
               severalModelsOffered
-                ? (control) => (
-                    <SeveralModelRow
-                      control={control}
-                      count={modelCount}
-                      onAdd={(trigger) =>
-                        setChipMenu({
-                          kind: 'add-model',
-                          trigger,
-                          agentSlug: draftAgent?.slug,
-                        })
-                      }
-                    />
+                ? (control, pickerAnchor) => (
+                    <>
+                      <SeveralModelRow
+                        control={control}
+                        count={modelCount}
+                        onAdd={(trigger) =>
+                          setChipMenu({
+                            kind: 'add-model',
+                            trigger: pickerAnchor(trigger),
+                            agentSlug: draftAgent?.slug,
+                          })
+                        }
+                      />
+                      {pickerInRunSetup && startPicker}
+                    </>
                   )
                 : undefined
             }
@@ -2419,13 +2632,13 @@ export function NewChatModal({
               addedModels.length > 0
                 ? addedModels.map((model) => (
                     <ExtraModelChip
-                      key={startModelKey(model)}
-                      label={startModelLabel(model)}
+                      key={addedModelKey(model)}
+                      label={startModelLabel(model, model.effort)}
                       onRemove={() =>
                         setExtraModels((models) =>
                           models.filter(
                             (entry) =>
-                              startModelKey(entry) !== startModelKey(model),
+                              addedModelKey(entry) !== addedModelKey(model),
                           ),
                         )
                       }
@@ -2475,6 +2688,17 @@ export function NewChatModal({
               setChipMenu({ kind: 'project', trigger })
             }
             overflowActions={[
+              ...(startAnotherOffered && isMobile
+                ? [
+                    {
+                      key: 'start-another',
+                      label: 'Send and start another',
+                      shortcut: startAnotherShortcut,
+                      disabled: !canStartAnother,
+                      onSelect: sendAndStartAnother,
+                    },
+                  ]
+                : []),
               ...(visualSkillsEnabled
                 ? [
                     {
@@ -2511,6 +2735,19 @@ export function NewChatModal({
             canStart={canStart}
             startUnavailableReason={worktreeBaseNote}
             pending={submitting}
+            startAction={
+              startAnotherOffered && !isMobile ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!canStartAnother}
+                  title={startAnotherShortcut || undefined}
+                  onClick={sendAndStartAnother}
+                >
+                  Send and start another
+                </Button>
+              ) : undefined
+            }
             onStart={() => {
               if (draftAgent) handleSelect(draftAgent, { composer: true });
             }}
@@ -2531,17 +2768,29 @@ export function NewChatModal({
                 'Write a message to start these chats.'
               ) : startSeveral && draftAgent ? (
                 <>
+                  <div>
+                    {[
+                      draftModel && startModelLabel(draftModel, mainEffort),
+                      ...addedModels.map((model) =>
+                        startModelLabel(model, model.effort),
+                      ),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </div>
                   Station checks each worktree before the next start. Each chat
                   bills separately.
                   <SeveralModelApprovalSummary
                     models={[
                       {
-                        label: draftModelLabel ?? mainModel.id,
+                        label: draftModel
+                          ? startModelLabel(draftModel, mainEffort)
+                          : mainModel.id,
                         agentSlug:
                           mainModel.executionAgentId ?? draftAgent.slug,
                       },
                       ...addedModels.map((model) => ({
-                        label: startModelLabel(model),
+                        label: startModelLabel(model, model.effort),
                         agentSlug: model.executionAgentId ?? draftAgent.slug,
                       })),
                     ]}
@@ -2722,100 +2971,7 @@ export function NewChatModal({
           )}
         </div>
       )}
-      {showStart &&
-        chipMenu &&
-        (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
-          <React.Suspense fallback={null}>
-            <StartPickerMenus
-              menu={chipMenu}
-              setMenu={setChipMenu}
-              layer="popover"
-              selection={selectionModel}
-              start={start}
-              context={selectedContext}
-              search={agentSearch}
-              onSearch={setAgentSearch}
-              onFeedbackClear={() => setSelectFeedback(null)}
-              onSetup={() => beginSetup('/customize')}
-              onRepair={repairAgent}
-              enablePending={enableInFlight}
-              interactionDisabled={checkingSetup || setupReturn.pending}
-              onChooseProject={chooseContext}
-              addModel={
-                chipMenu.kind === 'add-model'
-                  ? {
-                      unavailableReason: (model) => {
-                        if (
-                          startModelKey(model) === mainModelKey ||
-                          addedModels.some(
-                            (entry) =>
-                              startModelKey(entry) === startModelKey(model),
-                          )
-                        )
-                          return 'Already chosen';
-                        return (
-                          draftAgent && addedModelBlockReason(model, draftAgent)
-                        );
-                      },
-                      onChoose: (model) => {
-                        if (
-                          !draftAgent ||
-                          addedModelBlockReason(model, draftAgent)
-                        )
-                          return;
-                        setExtraModels((models) => {
-                          const current = models.filter(
-                            (entry) => startModelKey(entry) !== mainModelKey,
-                          );
-                          if (
-                            current.length + 1 >= MAX_START_MODELS ||
-                            current.some(
-                              (entry) =>
-                                startModelKey(entry) === startModelKey(model),
-                            )
-                          )
-                            return models;
-                          return [...current, model];
-                        });
-                      },
-                    }
-                  : undefined
-              }
-              projectOverride={
-                targetStart.active
-                  ? {
-                      options: targetStart.options,
-                      context: targetStart.context ?? '',
-                      workspaceHint: targetStart.project?.workingDirectory
-                        ? {
-                            kind: 'unverified',
-                            path: targetStart.project.workingDirectory,
-                          }
-                        : {
-                            kind: 'unchecked',
-                            reason:
-                              'The selected Station chooses the folder when the chat starts.',
-                          },
-                      folderlessHint: {
-                        kind: 'unchecked',
-                        reason:
-                          'The selected Station chooses the folder when the chat starts.',
-                      },
-                      icons: new Map(
-                        (targetStart.projects.data ?? []).flatMap((project) =>
-                          project.icon ? [[project.slug, project.icon]] : [],
-                        ),
-                      ),
-                      accents: NO_PROJECT_ACCENTS,
-                      onChoose: targetStart.choose,
-                    }
-                  : undefined
-              }
-              icons={projectIconBySlug}
-              accents={accents}
-            />
-          </React.Suspense>
-        )}
+      {!pickerInRunSetup && startPicker}
       {remoteLaunch && taskScope && (
         <React.Suspense
           fallback={<SkeletonList count={1} label="Loading task placement" />}

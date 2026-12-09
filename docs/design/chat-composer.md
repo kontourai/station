@@ -219,7 +219,18 @@ Station links to a chat when its request has no confirmed result. The notice
 reports a late receipt if it arrives before the request settles. The linked chat
 shows later delivery updates. A definite refusal after the first worktree leaves its draft open
 and lets the remaining starts continue. Added models must support any explicit
-permissions pick. First-run Home uses
+permissions pick. The same model can be chosen twice with different effort
+options. The list and header name each compared chat's model while its tab is
+open. Comparison membership stays in browser memory.
+
+The **Send and start another** preview adds a second action to the dock's
+start composer. It uses the same first send. Once Station accepts that send,
+the draft clears and regains focus with the Project, Agent and model choices
+kept. Additional starts still depend on the worktree receipts and continue
+in the background. A refusal or unconfirmed send keeps the written text.
+The shortcut is Command+Shift+Enter on macOS and Ctrl+Shift+Enter elsewhere.
+
+First-run Home uses
 **Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and

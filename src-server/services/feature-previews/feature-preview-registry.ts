@@ -101,6 +101,12 @@ export class FeaturePreviewRegistry {
         'Start one request on up to four models in a worktree Project. Each chat bills separately.',
     });
     this.rememberConsumer({
+      id: 'send-and-start-another',
+      label: 'Send and start another',
+      description:
+        'Send from the chat dock and keep a fresh draft open with the same setup.',
+    });
+    this.rememberConsumer({
       id: 'task-capabilities',
       label: 'Task capabilities',
       description:

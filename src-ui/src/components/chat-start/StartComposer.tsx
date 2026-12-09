@@ -310,6 +310,7 @@ export function StartComposer({
   onOpenAgents,
   onOpenModel,
   modelRow,
+  closeRunSetupForModel,
   modelChips,
   project,
   onOpenProject,
@@ -323,6 +324,7 @@ export function StartComposer({
   canStart,
   pending,
   onStart,
+  startAction,
   signInFirst = false,
   startLabel = 'Start',
   startBlockedReason,
@@ -359,7 +361,11 @@ export function StartComposer({
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
-  modelRow?: (control: ReactNode) => ReactNode;
+  modelRow?: (
+    control: ReactNode,
+    pickerAnchor: (trigger: HTMLElement) => HTMLElement,
+  ) => ReactNode;
+  closeRunSetupForModel?: boolean;
   modelChips?: ReactNode;
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
@@ -375,6 +381,7 @@ export function StartComposer({
   canStart: boolean;
   pending: boolean;
   onStart: () => void;
+  startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
    * and start", and `onStart` opens the sign-in that finishes the start.
@@ -409,6 +416,15 @@ export function StartComposer({
   const { chatReturnBehavior } = useDeviceSettings();
   const returnSends = composerReturnSends(chatReturnBehavior, coarsePointer);
   const rootRef = useRef<HTMLFormElement>(null);
+  const closeRunSetup = useRef<(() => void) | null>(null);
+  const pickerAnchor = (trigger: HTMLElement) => {
+    if (!closeRunSetupForModel) return trigger;
+    const setup = rootRef.current?.querySelector<HTMLElement>(
+      '.composer-run-control',
+    );
+    closeRunSetup.current?.();
+    return setup ?? trigger;
+  };
   const [fileError, setFileError] = useState<string | null>(null);
   const drop = useChatPaneFileDrop({
     rootRef,
@@ -513,7 +529,7 @@ export function StartComposer({
       aria-label={`Model: ${agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED ? `${agent.modelLabel}${agent.effortLabel ? ` · ${agent.effortLabel}` : ''}` : 'Model'}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
       title={agent.modelNote}
       disabled={!agent.agent}
-      onClick={(event) => onOpenModel(event.currentTarget)}
+      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
       caption="Model"
       valueClassName="chat-input__model-name"
       value={
@@ -711,6 +727,9 @@ export function StartComposer({
                 aria-label="Chat setup"
               >
                 <ComposerRunControl
+                  closeHandle={
+                    closeRunSetupForModel ? closeRunSetup : undefined
+                  }
                   loadingLabel={
                     agent.status === 'loading'
                       ? 'Checking which Agent will start'
@@ -775,7 +794,7 @@ export function StartComposer({
                     />
                   )}
                   {modelControl && modelRow
-                    ? modelRow(modelControl)
+                    ? modelRow(modelControl, pickerAnchor)
                     : modelControl}
                   {agent.status === 'ready' &&
                     (!agent.environmentId ||
@@ -812,6 +831,7 @@ export function StartComposer({
                 {startBlockedReason}
               </span>
             )}
+            {startAction}
             <Button
               type="submit"
               variant="primary"

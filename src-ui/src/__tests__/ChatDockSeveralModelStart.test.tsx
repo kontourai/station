@@ -64,6 +64,8 @@ import {
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  sendAnother: false,
+  effort: false,
   autopilot: false,
   paired: false,
   visualSkills: false,
@@ -129,6 +131,16 @@ const agents = [
     })),
   },
 ];
+const effortAgents = agents.map((agent) => ({
+  ...agent,
+  modelOptions: agent.modelOptions.map((model) => ({
+    ...model,
+    capabilities: {
+      supportsEffort: true,
+      supportedEffortLevels: ['low', 'high'],
+    },
+  })),
+}));
 const agentConnections = [
   {
     id: 'muse',
@@ -215,7 +227,10 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   telemetry: { track: () => {} },
-  useAgentsQuery: () => ({ data: agents, isSuccess: true }),
+  useAgentsQuery: () => ({
+    data: fixture.effort ? effortAgents : agents,
+    isSuccess: true,
+  }),
   useModelPickerCatalogQuery: () => ({
     data: { agentConnections, modelConnections: [] },
   }),
@@ -233,6 +248,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({
     data: [
       { id: 'several-model-start', enabled: fixture.preview },
+      { id: 'send-and-start-another', enabled: fixture.sendAnother },
       { id: 'autopilot-mode', enabled: fixture.autopilot },
       { id: 'paired-station-chats', enabled: fixture.paired },
       { id: 'visual-skills', enabled: fixture.visualSkills },
@@ -361,6 +377,8 @@ beforeEach(() => {
     removeListener: () => {},
   }));
   fixture.preview = true;
+  fixture.sendAnother = false;
+  fixture.effort = false;
   fixture.autopilot = false;
   fixture.paired = false;
   fixture.visualSkills = false;
@@ -440,10 +458,12 @@ async function openDraft({
   context = 'sample',
   initialFiles,
   intent,
+  runSetup = true,
 }: {
   context?: string;
   initialFiles?: File[];
   intent?: Partial<NewChatIntent>;
+  runSetup?: boolean;
 } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -497,7 +517,7 @@ async function openDraft({
     </QueryClientProvider>
   );
   const mounted = render(tree());
-  await showDraft(context, initialFiles, intent);
+  await showDraft(context, initialFiles, intent, runSetup);
   return () => mounted.rerender(tree());
 }
 
@@ -505,6 +525,7 @@ async function showDraft(
   context = 'sample',
   initialFiles?: File[],
   intent?: Partial<NewChatIntent>,
+  runSetup = true,
 ) {
   act(() => {
     expect(
@@ -522,7 +543,7 @@ async function showDraft(
   });
   if (intent?.startWithDefault) return;
   await screen.findByRole('form', { name: 'Start work' });
-  openRunSettings();
+  if (runSetup) openRunSettings();
 }
 
 function openRunSettings() {
@@ -569,6 +590,145 @@ async function startSeveral(models = ['B']) {
   await waitFor(() => expect(starts).toHaveLength(1));
   return refresh;
 }
+
+function draftField() {
+  return screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'What would you like done?',
+  });
+}
+
+async function sendAndStartAnother() {
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  await waitFor(() => expect(starts).toHaveLength(1));
+}
+
+test('focuses a fresh draft only after the sent chat is accepted', async () => {
+  fixture.sendAnother = true;
+  fixture.preview = false;
+  await openDraft();
+  await sendAndStartAnother();
+  expect(draftField().value).toBe(message);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => {
+    expect(draftField().value).toBe('');
+    expect(document.activeElement).toBe(draftField());
+  });
+  expect(navigationStore.getSnapshot().activeChat).toBeNull();
+  const sent = activeChatsStore.getSnapshot()[starts[0].conversationId!];
+  expect(sent.conversationId).toBe(`accepted-${starts[0].conversationId}`);
+  expect(sent.messages).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ role: 'user', content: message }),
+    ]),
+  );
+  expect(screen.getByRole('button', { name: 'Project: Sample' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /1 working/ })).toBeTruthy();
+});
+
+test.each(['refused', 'unconfirmed'] as const)(
+  'send and start another keeps the draft when the send is %s',
+  async (outcome) => {
+    fixture.sendAnother = true;
+    await openDraft();
+    await sendAndStartAnother();
+    await act(async () =>
+      outcome === 'refused'
+        ? answer(0, 'refused')
+        : disconnects[0](new TypeError('Failed to fetch')),
+    );
+    await screen.findByText(
+      outcome === 'refused'
+        ? /refused this start/i
+        : /start was not confirmed/i,
+    );
+    expect(draftField().value).toBe(message);
+    expect(navigationStore.getSnapshot().activeChat).toBeNull();
+    expect(starts).toHaveLength(1);
+  },
+);
+
+test('opens a fresh several-model draft after the first receipt while the second sends', async () => {
+  fixture.sendAnother = true;
+  await selectSeveral();
+  await sendAndStartAnother();
+  expect(draftField().value).toBe(message);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => {
+    expect(draftField().value).toBe('');
+    expect(document.activeElement).toBe(draftField());
+    expect(starts).toHaveLength(2);
+  });
+  expect(
+    screen.getByRole('button', { name: /^Remove model Model B/ }),
+  ).toBeTruthy();
+  expect(starts[1].message).toBe(message);
+  await act(async () => answer(1, 'worktree'));
+});
+
+test('the start-another shortcut sends and focuses the next draft', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  const field = draftField();
+  const mac = navigator.platform.toUpperCase().includes('MAC');
+  expect(
+    screen
+      .getByRole('button', { name: 'Send and start another' })
+      .getAttribute('title'),
+  ).toBe(mac ? '⌘⇧Enter' : 'Ctrl+Shift+Enter');
+  field.focus();
+  fireEvent.keyDown(field, {
+    key: 'Enter',
+    ctrlKey: !mac,
+    metaKey: mac,
+    shiftKey: true,
+  });
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(field.value).toBe(message);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(draftField().value).toBe(''));
+});
+
+test('starts the same model twice with distinct thinking effort', async () => {
+  fixture.effort = true;
+  await openDraft({
+    intent: {
+      selection: {
+        context: 'sample',
+        agentSlug: 'sample-agent',
+        model: { modelId: 'model-a', providerOptions: { effort: 'low' } },
+      },
+    },
+  });
+  await openAddModel();
+  fireEvent.click(await screen.findByRole('button', { name: /^Model A/ }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'High' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add this model' }));
+  expect(
+    screen.getByRole('button', { name: 'Remove model Model A · High' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  expect(starts[0].target.model).toEqual({
+    override: 'model-a',
+    options: { effort: 'low' },
+  });
+  expect(starts[1].target).toEqual({
+    ...starts[0].target,
+    model: { override: 'model-a', options: { effort: 'high' } },
+  });
+  expect(starts[1].message).toBe(starts[0].message);
+  expect(starts[1].conversationId).not.toBe(starts[0].conversationId);
+  await act(async () => answer(1, 'worktree'));
+  expect(
+    await screen.findByText('Model A · High', {
+      selector: '.inbox-row__agent',
+    }),
+  ).toBeTruthy();
+});
 
 test.each(['first', 'later'] as const)(
   'reports an unsent %s chat while account preferences load',
@@ -1341,6 +1501,17 @@ test('preview off sends the ordinary first message and its retry', async () => {
   fixture.preview = false;
   await openDraft();
   expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Send and start another' }),
+  ).toBeNull();
+  openRunSettings();
+  draftField().focus();
+  fireEvent.keyDown(draftField(), {
+    key: 'Enter',
+    ctrlKey: true,
+    shiftKey: true,
+  });
+  expect(starts).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
   await waitFor(() => expect(starts).toHaveLength(1));
   expect(starts[0]).toEqual({

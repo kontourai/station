@@ -22,9 +22,12 @@ import { selectChatReadyAgents } from '../agent-selection-policy';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
+  comparisonModelLabel,
   readStartChatSelection,
   type SeveralModelStart,
+  type StartAnother,
   type StartChatSelection,
+  startEffort,
 } from '../chat-start/startChatSelection';
 import type { ChatInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
@@ -1170,13 +1173,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const selectedSession = allSessions.find(
     (session) => session.id === selectedSessionId,
   );
+  const [draftSendSessionId, setDraftSendSessionId] = useState<string | null>(
+    null,
+  );
+  const draftSendRef = useRef<string | null>(null);
   const activeSessionId =
-    inChatsRoute &&
+    draftSendSessionId ??
+    (inChatsRoute &&
     (!chatsRouteId ||
       (selectedSessionId !== chatsRouteId &&
         selectedSession?.conversationId !== chatsRouteId))
       ? null
-      : selectedSessionId;
+      : selectedSessionId);
 
   // A non-tab recovery is still committed UI state (not a toast). It is used
   // only when Station cannot safely hydrate an existing transcript into a
@@ -1409,7 +1417,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const previewFlags = useSurfaceVisibilityFlags();
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
   const severalModelsEnabled = previewFlags.has('several-model-start');
+  const startAnotherEnabled = previewFlags.has('send-and-start-another');
   const severalModelsEnabledRef = useRef(severalModelsEnabled);
+  const startAnotherEnabledRef = useRef(startAnotherEnabled);
   const severalStartLifetime = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     const lifetime = new AbortController();
@@ -1418,7 +1428,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, []);
   useLayoutEffect(() => {
     severalModelsEnabledRef.current = severalModelsEnabled;
-  }, [severalModelsEnabled]);
+    startAnotherEnabledRef.current = startAnotherEnabled;
+  }, [severalModelsEnabled, startAnotherEnabled]);
   const workFactSources = useMemo(
     () => ({ tasks: durableTasks.data ?? [], inventoryById }),
     [durableTasks.data, inventoryById],
@@ -2137,6 +2148,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : mentionAuthority,
     defaultModelSource: activeSessionForHook?.defaultModelSource,
     onSessionMigrate: (newSessionId) => {
+      if (draftSendRef.current === newSessionId) return;
       const navigation = navigationStore.getSnapshot();
       if (
         newSessionId !== sendReader.current.sessionId ||
@@ -2225,6 +2237,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         stages.some((stage) => stage.state !== 'complete')
       ) {
         setPendingGoalSend(null);
+        several?.abandon();
         return;
       }
     }
@@ -2493,6 +2506,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeChatModelId,
     effectiveModels,
   );
+  const activeComparison = useSyncExternalStore(
+    activeChatsStore.subscribe,
+    () =>
+      severalModelsEnabled && activeSessionId
+        ? activeChatsStore.getSnapshot()[activeSessionId]?.startComparison
+        : undefined,
+    () => undefined,
+  );
+  const visibleModelLabel = activeComparison
+    ? comparisonModelLabel(
+        activeChatModelLabel ?? undefined,
+        activeComparison.effort,
+      )
+    : activeChatModelLabel;
 
   // The panel belongs to one task. Close it instead of showing stale context
   // when the active session changes.
@@ -5468,9 +5495,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const startSeveralModels = (
     starts: SeveralModelStart[],
     draftText: string,
+    another?: StartAnother,
   ) => {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) return;
+    let firstFinished = false;
+    let draftSessionId: string | undefined;
+    const releaseDraftSend = () => {
+      if (!draftSessionId || draftSendRef.current !== draftSessionId) return;
+      draftSendRef.current = null;
+      setDraftSendSessionId(null);
+    };
     let noteId: string | undefined;
     let toastId: string | undefined;
     let prepared:
@@ -5484,18 +5519,35 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const canStart = () =>
       Boolean(
         requestAuthority?.isCurrent() &&
-          severalModelsEnabledRef.current &&
+          (starts.length === 1 || severalModelsEnabledRef.current) &&
+          (!another ||
+            firstFinished ||
+            (startAnotherEnabledRef.current && another.isCurrent())) &&
           prepared?.connection?.isCurrent() !== false,
       );
     return runSeveralModelStart(starts, {
       canStart,
       lifetime: lifetime.signal,
       open: (selection, first) => {
+        if (first && another && draftSendRef.current)
+          throw new Error('A chat is already starting.');
         const chat = openSelectedChat(
           selection,
-          first ? undefined : { activate: false },
+          first && !another ? undefined : { activate: false },
         );
-        if (chat.sessionId && first) finishStartedDraft(chat.sessionId);
+        if (chat.sessionId && starts.length > 1) {
+          updateChat(chat.sessionId, {
+            startComparison: { effort: startEffort(selection.providerOptions) },
+          });
+        }
+        if (chat.sessionId && first) {
+          if (another) {
+            draftSessionId = chat.sessionId;
+            draftSendRef.current = chat.sessionId;
+            reanchorNewChatDraft(chat.sessionId);
+            setDraftSendSessionId(chat.sessionId);
+          } else finishStartedDraft(chat.sessionId);
+        }
         return chat.sessionId
           ? { ...chat, sessionId: chat.sessionId }
           : undefined;
@@ -5545,6 +5597,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             authority: requestAuthority,
             prompt: chat.initialMessage,
             ambientContext: chat.ambientContext,
+            files: chat.initialFiles?.length ? chat.initialFiles : undefined,
             several: {
               isCurrent: () => !signal.aborted && canStart(),
               abandon: () => {
@@ -5571,6 +5624,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           });
         });
       },
+      onFirstResult: another
+        ? (sessionId, outcome) => {
+            firstFinished = true;
+            releaseDraftSend();
+            if (!requestAuthority?.isCurrent()) {
+              if (another.isCurrent()) another.onResult('unconfirmed');
+              return;
+            }
+            if (outcome === 'refused' || outcome === 'not-sent')
+              activeChatsStore.removeChat(sessionId);
+            if (another.isCurrent()) another.onResult(outcome);
+          }
+        : undefined,
       onStopped: (sessionId, message) => {
         if (!requestAuthority?.isCurrent()) return;
         const previous =
@@ -5585,6 +5651,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         if (current !== previous) noteId = current?.at(-1)?.id;
       },
       onSummary: (message) => {
+        if (another && starts.length === 1) return;
         toastId = showToast(
           requestAuthority?.isCurrent()
             ? message
@@ -5618,7 +5685,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           actions: [{ label: action.label, onClick: action.handler }],
         });
       },
-    });
+    }).finally(releaseDraftSend);
   };
 
   // Use the project shown by this dock, including explicit No project.
@@ -5950,11 +6017,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? activeOrchestrationSession.displayTitle
                               : (activeSession?.title ?? 'Chat')
                     }
+                    showMeta={Boolean(activeComparison)}
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [
                             activeChatAgent?.name ?? activeSession.agentName,
-                            activeChatModelLabel,
+                            visibleModelLabel,
                           ]
                             .filter(Boolean)
                             .join(' · ')
@@ -6279,7 +6347,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           agent={activeChatAgent}
                           acpConnections={acpConnections}
                           executionAgent={activeExecutionAgent}
-                          modelLabel={activeChatModelLabel}
+                          modelLabel={visibleModelLabel}
                           stationName={
                             activeSession.stationBinding?.affinity.kind !==
                             'host'
@@ -6658,6 +6726,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   },
                                   onSelectSeveral:
                                     severalModelsEnabled && requestAuthority
+                                      ? startSeveralModels
+                                      : undefined,
+                                  onStartAnother:
+                                    startAnotherEnabled && requestAuthority
                                       ? startSeveralModels
                                       : undefined,
                                   onConversationStarted: (agent, start) => {

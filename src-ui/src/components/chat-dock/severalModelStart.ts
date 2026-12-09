@@ -3,6 +3,7 @@ import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import {
+  type FirstStartOutcome,
   MAX_START_MODELS,
   type SeveralModelStart,
   type StartChatSelection,
@@ -57,6 +58,7 @@ type OpenedStart = {
   agentSlug: string;
   initialMessage?: string;
   ambientContext?: string;
+  initialFiles?: File[];
 };
 
 function waitForStart(
@@ -98,6 +100,7 @@ export async function runSeveralModelStart(
     onStopped,
     onSummary,
     onLateResult,
+    onFirstResult,
     lifetime,
   }: {
     canStart: () => boolean;
@@ -120,6 +123,7 @@ export async function runSeveralModelStart(
       resultChat: string,
       warning?: boolean,
     ) => void;
+    onFirstResult?: (sessionId: string, outcome: FirstStartOutcome) => void;
     lifetime: AbortSignal;
   },
 ) {
@@ -258,6 +262,17 @@ export async function runSeveralModelStart(
           .then(({ readForeground }) => readForeground(error))
           .catch(() => undefined);
         if (!foreground) {
+          if (first)
+            onFirstResult?.(
+              chat.sessionId,
+              admission.receipt
+                ? 'accepted'
+                : admission.stationRefused
+                  ? 'refused'
+                  : admission.sending && admission.status !== 'not-invoked'
+                    ? 'unconfirmed'
+                    : 'not-sent',
+            );
           if (admission.receipt) started += 1;
           else if (
             admission.stationRefused ||
@@ -285,6 +300,17 @@ export async function runSeveralModelStart(
         : !accepted && admission.status === 'accepted'
           ? undefined
           : admission.status;
+      if (first)
+        onFirstResult?.(
+          chat.sessionId,
+          accepted
+            ? 'accepted'
+            : admission.stationRefused
+              ? 'refused'
+              : status === 'not-invoked' || !admission.sending
+                ? 'not-sent'
+                : 'unconfirmed',
+        );
       if (accepted) started += 1;
       const stopped = outcome === 'stopped' || pending.signal.aborted;
       if (stopped || outcome === 'timed-out') {
@@ -311,7 +337,8 @@ export async function runSeveralModelStart(
         break;
       }
       if (accepted) {
-        if (admission.workspaceMode === 'worktree') continue;
+        if (starts.length === 1 || admission.workspaceMode === 'worktree')
+          continue;
         stop(
           index + 1,
           admission.workspaceMode === 'shared'

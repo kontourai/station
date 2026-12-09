@@ -13,6 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSessionWorkClaims } from '../../contexts/WorkClaimsContext';
@@ -22,6 +23,7 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
@@ -47,6 +49,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import { comparisonModelLabel } from '../chat-start/startChatSelection';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
@@ -677,6 +680,38 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
   );
 }
 
+function ComparedChatModel({ item }: { item: HomeWorkItem }) {
+  const key = item.chatSessionId;
+  const comparison = useSyncExternalStore(
+    activeChatsStore.subscribe,
+    () =>
+      key ? activeChatsStore.getSnapshot()[key]?.startComparison : undefined,
+    () => undefined,
+  );
+  return (
+    comparison && (
+      <ComparedChatModelLabel
+        model={item.modelLabel}
+        effort={comparison.effort}
+      />
+    )
+  );
+}
+
+function ComparedChatModelLabel({
+  model,
+  effort,
+}: {
+  model: string;
+  effort?: string;
+}) {
+  const previews = useSurfaceVisibilityFlags();
+  const label = comparisonModelLabel(model, effort);
+  return previews.has('several-model-start') && label ? (
+    <span className="inbox-row__agent">{label}</span>
+  ) : null;
+}
+
 /**
  * The row title. Unread sets it bold (#3075), and a weight change must not
  * move anything: a bolder title is wider, so it could re-wrap a two-line
@@ -1183,6 +1218,7 @@ export function InboxRow({
         (agentText !== contextLabel || identity.marks.length === 0) ? (
         <span className="inbox-row__agent">{agentText}</span>
       ) : null}
+      <ComparedChatModel item={item} />
     </InboxRowProjectLine>
   );
   const spokenContext = [
@@ -1406,6 +1442,7 @@ export function InboxRow({
               pinned={pinned}
               match={chatList?.option?.match}
             />{' '}
+            <ComparedChatModel item={item} />
             {hasUnsentDraft && <DraftMarker />}
             {/* Provenance survives the one-line size: a remote row must
                 never read as local work. */}

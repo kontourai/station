@@ -2,8 +2,32 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { EffectiveModelSource } from '../../utils/execution';
+import {
+  effortLabel,
+  MODEL_NOT_REPORTED,
+  type SelectableModel,
+} from '../../utils/modelCapabilities';
 
 export const MAX_START_MODELS = 4;
+
+export function startModelEfforts(model: SelectableModel): readonly string[] {
+  return model.capabilities?.supportsEffort
+    ? (model.capabilities.supportedEffortLevels ?? [])
+    : [];
+}
+
+export function startEffort(options?: Record<string, unknown>) {
+  const effort = options?.effort ?? options?.reasoningEffort;
+  return typeof effort === 'string' ? effort : undefined;
+}
+
+export function comparisonModelLabel(
+  model: string | undefined,
+  effort?: string,
+) {
+  if (!model || model === MODEL_NOT_REPORTED) return undefined;
+  return effort ? `${model} · ${effortLabel(effort)}` : model;
+}
 
 // Keep the positional callback for existing NewChatModal callers.
 export type StartChatArguments = [
@@ -79,4 +103,15 @@ export type StartChatSelection = ReturnType<typeof readStartChatSelection>;
 export type SeveralModelStart = {
   selection: StartChatSelection;
   label: string;
+};
+
+export type FirstStartOutcome =
+  | 'accepted'
+  | 'refused'
+  | 'not-sent'
+  | 'unconfirmed';
+
+export type StartAnother = {
+  isCurrent: () => boolean;
+  onResult: (outcome: FirstStartOutcome) => void;
 };
