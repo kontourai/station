@@ -132,6 +132,8 @@ export interface WorktreeOutputSettlementEvidence {
   pullRequest?: WorktreeOutputPullRequestEvidence;
   /** `discarded`: the worktree had uncommitted or untracked changes. */
   hadUncommittedChanges?: boolean;
+  /** `discarded`: the folder was already absent when Station checked it for this decision. */
+  folderAlreadyMissing?: true;
   /** `discarded`: the request accepted losing those changes. */
   acceptedUncommittedLoss?: boolean;
   /**
@@ -255,7 +257,15 @@ export interface ProjectWorktreesRead {
  * removes nothing; a discard is judged again when it is asked for.
  */
 export type WorktreeDiscardInspection =
-  | { state: 'missing' }
+  | {
+      state: 'missing';
+      /** The folder itself is absent, including when Git still lists it. */
+      folderMissing?: true;
+      /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
+      head?: string;
+      turnRunning?: boolean;
+      branchCheckedOutElsewhere?: boolean;
+    }
   /**
    * A discard began and its folder is still on disk, no longer listed by Git
    * as this Session's worktree. A discard is refused

@@ -1,4 +1,5 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
+import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
   type CSSProperties,
   memo,
@@ -213,16 +214,17 @@ const WORKTREE_OUTCOME = {
  * discards it, here. Shown only for a chat that holds one. The dialog is not
  * run through the rows' `wrap`: it opens over the sheet, which stays.
  */
-function WorktreeRow({ conversationId }: { conversationId: string }) {
-  const facts = useSessionWorktreeFacts(conversationId);
-  const now = useCoarseNow(undefined, {
-    enabled: Boolean(facts.data?.settlement?.settledAt),
-  });
-  const worktree = facts.data?.worktree;
+function WorktreeRow({
+  conversationId,
+  facts,
+  now,
+}: {
+  conversationId: string;
+  facts: SessionWorktreeSettlementRead;
+  now: number;
+}) {
+  const { worktree, settlement } = facts;
   if (!worktree) return null;
-  const settlement = facts.data?.settlement;
-  // Only a settled record is a decision. A pending one is a discard that
-  // did not finish (a file in the folder was open elsewhere): still open.
   const settled = settlement?.state === 'settled' ? settlement : undefined;
   const unfinished = settlement?.state === 'pending';
   const settledAgo = relativeTimeAgoFromIso(settled?.settledAt, now);
@@ -241,7 +243,6 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           <WorktreeDiscardControl
             conversationId={conversationId}
             path={worktree.path}
-            unfinished={unfinished}
           />
         </span>
       )}
@@ -281,7 +282,18 @@ export function SessionContextRows({
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
-  const now = useCoarseNow(undefined, { enabled: Boolean(startedAt) });
+  const facts = useSessionWorktreeFacts(conversationId).data;
+  const settlement = facts?.settlement;
+  const discarded =
+    settlement?.state === 'settled' && settlement.outcome === 'discarded';
+  const discardedAt = discarded ? settlement.settledAt : undefined;
+  const now = useCoarseNow(undefined, {
+    enabled: Boolean(startedAt || settlement?.settledAt),
+  });
+  const discardedAgo = relativeTimeAgoFromIso(discardedAt, now);
+  const availableCopyActions = discarded
+    ? copyActions?.filter((action) => action.key !== 'copy-project-path')
+    : copyActions;
   const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
@@ -309,7 +321,25 @@ export function SessionContextRows({
       )}
       <ul className="session-context-card__rows">
         {details && <li className="session-context-card__section">Setup</li>}
-        {workspace && (workspace.projectName || workspace.directory) ? (
+        {discarded ? (
+          <Row
+            label="Workspace"
+            icon={<FolderGlyph className="session-context-card__glyph" />}
+          >
+            <span className="session-context-card__primary">
+              Worktree discarded
+            </span>
+            {discardedAt && discardedAgo ? (
+              <time
+                className="session-context-card__secondary"
+                dateTime={discardedAt}
+                title={formatDateTime(discardedAt)}
+              >
+                {discardedAgo}
+              </time>
+            ) : null}
+          </Row>
+        ) : workspace && (workspace.projectName || workspace.directory) ? (
           <Row
             label="Workspace"
             icon={<FolderGlyph className="session-context-card__glyph" />}
@@ -373,8 +403,12 @@ export function SessionContextRows({
             </span>
           </Row>
         ) : null}
-        {conversationId ? (
-          <WorktreeRow conversationId={conversationId} />
+        {conversationId && facts && !discarded ? (
+          <WorktreeRow
+            conversationId={conversationId}
+            facts={facts}
+            now={now}
+          />
         ) : null}
         {details?.agentModel && (
           <Row label="Agent and model">
@@ -458,7 +492,7 @@ export function SessionContextRows({
       {conversationId ? (
         <SessionScheduledSection conversationId={conversationId} wrap={wrap} />
       ) : null}
-      {inventory || copyActions?.length ? (
+      {inventory || availableCopyActions?.length ? (
         <div className="session-context-card__footer">
           {inventory ? (
             <button
@@ -474,7 +508,7 @@ export function SessionContextRows({
               Chat inventory
             </button>
           ) : null}
-          {copyActions?.map((action) => (
+          {availableCopyActions?.map((action) => (
             <button
               key={action.key}
               type="button"

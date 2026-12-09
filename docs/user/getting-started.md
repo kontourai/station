@@ -1747,7 +1747,11 @@ and its branch until you discard them. Open the chat's details and choose
 changes that are not committed, commits that are not on the branch the
 worktree started from, and files Git ignores, such as build output and local
 settings. Discarding removes the folder and the branch, and the chat cannot
-continue afterwards. Station does not discard while a turn is running in the
+continue afterwards. If you already deleted the folder, **Discard** can clear
+Git's record of it and remove the branch. Station cannot tell whether the
+missing folder held uncommitted changes. Once the discard finishes, the
+Workspace row shows **Worktree discarded** and the composer says the chat
+cannot continue. Station does not discard while a turn is running in the
 worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
 program, Station says what to check and the row reads **Discard did not

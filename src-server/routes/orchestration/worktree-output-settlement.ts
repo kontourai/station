@@ -79,9 +79,31 @@ const REMOVAL_FAILED: Record<WorktreeRemovalFailure, string> = {
   locked:
     'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.',
   incomplete:
-    'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.',
+    'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.',
+  signaled:
+    'Git was interrupted while removing this worktree. Open Discard again to see what remains.',
   refused:
     'Git refused to remove this worktree. Run git worktree remove on it yourself to see why.',
+};
+
+const FOLDER_AT_PATH =
+  'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
+const DISCARD_REFUSAL_COPY: Partial<
+  Record<WorktreeOutputSettlementRefusal, string>
+> = {
+  'folder-left-behind': FOLDER_AT_PATH,
+  'worktree-replaced': FOLDER_AT_PATH,
+  'worktree-path-not-a-directory':
+    'Something other than a folder is at this worktree’s path. Move it, then discard again.',
+  'settlement-pending':
+    'Another discard of this worktree is still running. Wait a moment, then discard again.',
+  'session-running': 'A turn is running here. Wait for it to finish.',
+  'uncommitted-changes':
+    'The folder has uncommitted changes. Close this and open Discard again to review them.',
+  'branch-moved':
+    'The branch changed since you opened Discard. Close this and open Discard again to review it.',
+  'branch-checked-out-elsewhere':
+    'Its branch is checked out in another folder. Switch that folder to another branch first.',
 };
 
 const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
@@ -245,7 +267,14 @@ export function createWorktreeOutputSettlementRoutes(deps: {
     if (result instanceof WorktreeRemovalError)
       return refusal(c, 'removal-failed', REMOVAL_FAILED[result.failure]);
     if (result.kind === 'refused')
-      return refusal(c, result.reason, result.detail, result.settlement);
+      return refusal(
+        c,
+        result.reason,
+        (parsed.request.outcome === 'discarded'
+          ? DISCARD_REFUSAL_COPY[result.reason]
+          : undefined) ?? result.detail,
+        result.settlement,
+      );
     return c.json(
       {
         success: true,

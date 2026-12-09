@@ -1247,7 +1247,9 @@ describe('the chat’s own worktree', () => {
       request: { expectedHead: 'a'.repeat(40), acceptUncommittedLoss: true },
     });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    await waitFor(() => expect(card()!.textContent).toContain('Discarded'));
+    await waitFor(() =>
+      expect(card()!.textContent).toContain('Worktree discarded'),
+    );
     expect(
       within(card()!).queryByRole('button', { name: 'Discard worktree' }),
     ).toBeNull();
@@ -1296,37 +1298,45 @@ describe('the chat’s own worktree', () => {
     expect(dialog.textContent).not.toContain('Nothing is lost');
   });
 
-  // A discard whose removal failed (a file open elsewhere) leaves a pending
-  // record. It is not a decision: the row says so and the person can finish
-  // it, even when the folder is already gone.
-  // A discard whose removal did not finish leaves a pending record. It is not
-  // a decision: the row says so. When the folder is in fact gone, discarding
-  // again finishes it as it was first asked for.
-  test('a discard that did not finish is shown as unfinished and can be completed once its folder is gone', async () => {
-    fixture.authority = AUTHORITY;
-    fixture.worktree = {
-      ...kept,
-      settlement: { state: 'pending', outcome: 'discarded' },
-    };
-    fixture.worktreeInspection = { state: 'missing' };
-    const row = await worktreeRow();
-    expect(card()!.textContent).toContain('Discard did not finish');
-    expect(card()!.textContent).not.toContain('Discarded');
-    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-    const dialog = await screen.findByRole('alertdialog');
-    await within(dialog).findByText(
-      'The folder is already gone. Discarding finishes the removal.',
-    );
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Discard worktree' }),
-    );
-    await waitFor(() => expect(fixture.discards).toHaveLength(1));
-    // Nothing new is accepted on the person's behalf.
-    const { request } = fixture.discards[0] as { request: object };
-    expect(request).not.toHaveProperty('expectedHead');
-    expect(request).not.toHaveProperty('acceptUncommittedLoss');
-    await waitFor(() => expect(card()!.textContent).toContain('Discarded'));
-  });
+  test.each([false, true])(
+    'a missing folder can be discarded at its inspected head (unfinished: %s)',
+    async (unfinished) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = unfinished
+        ? { ...kept, settlement: { state: 'pending', outcome: 'discarded' } }
+        : kept;
+      fixture.worktreeInspection = {
+        state: 'missing',
+        folderMissing: true,
+        head: present.head,
+      };
+      const row = await worktreeRow();
+      expect(card()!.textContent).toContain(
+        unfinished ? 'Discard did not finish' : 'Kept for this chat',
+      );
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await within(dialog).findByText(
+        'The folder is already gone. Station cannot tell whether it held uncommitted changes.',
+      );
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Discard worktree' }),
+      );
+      await waitFor(() => expect(fixture.discards).toHaveLength(1));
+      const { request } = fixture.discards[0] as { request: object };
+      expect(request).toHaveProperty('expectedHead', present.head);
+      expect(request).not.toHaveProperty('acceptUncommittedLoss');
+      await waitFor(() => {
+        const workspace = within(card()!).getByText('Workspace').closest('li')!;
+        expect(within(workspace).getByText('Worktree discarded')).toBeTruthy();
+        expect(workspace.querySelector('time[datetime]')).toBeTruthy();
+        expect(workspace.textContent).not.toContain('/work/demo');
+        expect(
+          within(card()!).queryByRole('button', { name: 'Copy folder path' }),
+        ).toBeNull();
+      });
+    },
+  );
 
   // Station never deletes a folder Git will not vouch for. The dialog names
   // the folder and leaves the deleting to the person.
@@ -1344,11 +1354,11 @@ describe('the chat’s own worktree', () => {
       'Unless you use that folder for something else, delete it, then discard again.',
     );
     within(dialog).getByText('/work/demo-worktrees/thread-1');
-    const confirm = within(dialog).getByRole('button', {
+    const discardButton = within(dialog).getByRole('button', {
       name: 'Discard worktree',
     }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
-    fireEvent.click(confirm);
+    expect(discardButton.disabled).toBe(true);
+    fireEvent.click(discardButton);
     expect(fixture.discards).toHaveLength(0);
   });
 
@@ -1382,7 +1392,7 @@ describe('the chat’s own worktree', () => {
       status: 409,
       code: 'removal-failed',
       message:
-        'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.',
+        'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.',
     };
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
@@ -1393,7 +1403,7 @@ describe('the chat’s own worktree', () => {
       });
     await within(dialog).findByText('Changes that are not committed');
     fireEvent.click(discardButton());
-    await within(dialog).findByText(/Delete what is left of the folder/);
+    await within(dialog).findByText(/check that it is writable/);
     // One instruction, not two: the fixed words stay out when the server spoke.
     expect(dialog.textContent).not.toContain('read-only or locked in Git');
     expect(dialog.textContent).not.toContain('Try again in a moment');
@@ -1419,11 +1429,11 @@ describe('the chat’s own worktree', () => {
     await within(dialog).findByText(
       'A turn is running here. Wait for it to finish.',
     );
-    const confirm = within(dialog).getByRole('button', {
+    const discardButton = within(dialog).getByRole('button', {
       name: /^Discard worktree/,
     }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
-    fireEvent.click(confirm);
+    expect(discardButton.disabled).toBe(true);
+    fireEvent.click(discardButton);
     expect(fixture.discards).toHaveLength(0);
   });
 });

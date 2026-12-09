@@ -168,12 +168,15 @@ createdAt}`), or `null` when it has none of its own. It uses Session read
 authority and the orchestration read scope. With `?inspect=1`, for a person
 and while no settlement is settled (none, or a discard that did not finish),
 `data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `unreadable` with a detail, or
+(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
+disk after a failed discard, `unreadable` with a detail, or
 `present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
 ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
 has commits and the base names no branch to compare with), `baseBranch`,
 `turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not.
+time for a Session; the plain read does not. When the folder itself is gone,
+`missing` includes `folderMissing: true` and the branch `head` if available.
+Use that head as `expectedHead` when confirming or finishing a discard.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later
@@ -193,7 +196,10 @@ another commit is refused with `branch-moved` and nothing is removed. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
-listed (`ignoredEntries`). A discard is refused while the branch has moved on
+listed (`ignoredEntries`). When the folder is already gone at inspection,
+the record carries `folderAlreadyMissing: true`; its last uncommitted state
+and ignored files could not be read. If Git still lists the worktree,
+Station clears that entry with `git worktree remove`. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
 record says so (`branchKept`). A `kept` base must name a local or
@@ -215,18 +221,14 @@ own worktree, or `authority-changed`) with a `code` such as
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing, with one exception: `removal-failed` means Git
-did not remove the worktree, and the answer's sentence says which way. Git
-refused before deleting anything (the worktree is locked, or another refusal
-Git explains when asked directly), or Git stopped partway because a file in
-it is open in another program or a folder in it is read-only, and may have
-removed part of it. The discard stays recorded as pending. Git drops a
-worktree's registration even when it could not delete every file, so the next
-discard may find a folder Git no longer lists: it answers
-`folder-left-behind`, names the folder, and removes nothing. Station deletes
-no folder Git does not list as the worktree; once a person has deleted it, a
-discard finishes. While a discard is pending, the inspection reports that
-folder as `left-behind`. Any other failure is a 500, not one of these codes.
+records and removes nothing, with one exception. With `removal-failed`,
+Git refused, could not finish, or was interrupted by a signal. The reply
+describes what happened and the discard stays pending. Git can drop its
+record while files remain, or delete the folder while its record remains.
+If the folder is still on disk and Git no longer lists it, the next
+inspection reports `left-behind` and the discard answers `folder-left-behind`.
+The inspection reports a missing folder as `missing`, and a discard can
+finish it. Unhandled failures return 500.
 Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 The SDK's `worktree-settlement` client reads this route and sends a discard;

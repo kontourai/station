@@ -189,7 +189,8 @@ export type SessionWorktreeInspection =
       /** Another checkout has the Session's branch checked out. */
       checkedOutElsewhere: boolean;
     }
-  /** Not in place: its folder, its registration or its branch is gone. */
+  | { kind: 'folder-missing'; head?: string; checkedOutElsewhere: boolean }
+  /** A folder exists without this worktree's Git record or branch. */
   | { kind: 'missing' }
   | {
       kind: 'refused';
@@ -205,9 +206,8 @@ export type SessionWorktreeDiscard =
       removedBranch: boolean;
       /** Why the branch was kept, when it was. */
       branchKept?: 'moved' | 'checked-out-elsewhere';
-      hadUncommittedChanges: boolean;
-      /** Ignored entries removed with the worktree (none when it was gone). */
-      ignoredEntries: number;
+      hadUncommittedChanges?: boolean;
+      ignoredEntries?: number;
     }
   /** A refusal happens before anything is removed. */
   | {
@@ -235,7 +235,11 @@ export function folderLeftDetail(path: string): string {
  * could not delete a file or folder, part of the folder may be gone, and Git
  * no longer lists the worktree.
  */
-export type WorktreeRemovalFailure = 'locked' | 'refused' | 'incomplete';
+export type WorktreeRemovalFailure =
+  | 'locked'
+  | 'refused'
+  | 'incomplete'
+  | 'signaled';
 
 /** `git worktree remove` did not remove the worktree. */
 export class WorktreeRemovalError extends Error {
@@ -316,6 +320,7 @@ type GitCommandResult = {
   stdout: string;
   stderr: string;
   code: number;
+  signal?: NodeJS.Signals;
 };
 
 export interface GitCommandRunner {
@@ -778,7 +783,7 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
     return await new Promise((resolve, reject) => {
       const child = spawnGit(args, {
         cwd: options.cwd,
-        env: options.env,
+        env: { ...options.env, LC_ALL: 'C' },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       // A command past its time is stopped, so it does not outlive the
@@ -804,16 +809,24 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
         stderr += chunk;
       });
       child.on('error', reject);
-      child.on('close', (code) => {
+      child.on('close', (code, signal) => {
         const exitCode = code ?? 1;
-        const result = { stdout, stderr, code: exitCode };
-        if (options.allowAnyCode || allowCodes.includes(exitCode)) {
+        const result = {
+          stdout,
+          stderr,
+          code: exitCode,
+          ...(signal ? { signal } : {}),
+        };
+        if (
+          options.allowAnyCode ||
+          (!signal && allowCodes.includes(exitCode))
+        ) {
           resolve(result);
           return;
         }
         reject(
           new Error(
-            `git ${args.join(' ')} failed with code ${exitCode}: ${
+            `git ${args.join(' ')} failed with ${signal ?? `code ${exitCode}`}: ${
               stderr.trim() || stdout.trim()
             }`,
           ),
@@ -1265,10 +1278,32 @@ export class WorktreeProvisioningService {
   async inspectSessionWorktree(
     metadata: WorktreeSessionMetadata,
     sessionId: string,
+    allowMissingFolder = false,
   ): Promise<SessionWorktreeInspection> {
     assertWorktreeMetadataSessionBinding(metadata, sessionId);
     const shape = await this.sessionWorktreeShape(metadata);
-    if (shape === 'missing') return { kind: 'missing' };
+    if (shape === 'missing') {
+      if (!allowMissingFolder) return { kind: 'missing' };
+      const checkouts = await this.branchCheckouts(metadata);
+      const opened = await this.openOwnRepository(metadata);
+      if ('refused' in opened) return opened.refused;
+      try {
+        const tip = await this.ownBranchTip(opened.repository, metadata.branch);
+        if (tip.kind === 'unsafe-config')
+          return {
+            kind: 'refused',
+            reason: 'unsafe-config',
+            detail: tip.detail,
+          };
+        return {
+          kind: 'folder-missing',
+          ...(tip.kind === 'tip' ? { head: tip.commit } : {}),
+          checkedOutElsewhere: checkouts.elsewhere,
+        };
+      } finally {
+        await opened.repository.dispose();
+      }
+    }
     if (shape !== 'directory')
       return { kind: 'refused', reason: shape, detail: SHAPE_DETAIL[shape] };
     const checkouts = await this.branchCheckouts(metadata);
@@ -1464,7 +1499,10 @@ export class WorktreeProvisioningService {
       // Nothing removed yet: refuse rather than leave a half discard.
       if (kept && checkouts.registered && shape === 'directory')
         return discardRefusal(kept, metadata.branch);
-      let removed = { hadUncommittedChanges: false, ignoredEntries: 0 };
+      let removed: {
+        hadUncommittedChanges?: boolean;
+        ignoredEntries?: number;
+      } = {};
       if (checkouts.registered) {
         const result = await this.removeOwnWorktree(
           repository,
@@ -1633,8 +1671,7 @@ export class WorktreeProvisioningService {
 
   /**
    * #4771: `worktree remove`, forced only when the request accepted losing
-   * uncommitted changes. A registration whose folder is already gone is
-   * pruned by the same command.
+   * uncommitted changes. The same command clears Git's record of a missing folder.
    */
   private async removeOwnWorktree(
     repository: LiveRepository,
@@ -1643,13 +1680,13 @@ export class WorktreeProvisioningService {
   ): Promise<
     | {
         kind: 'removed';
-        hadUncommittedChanges: boolean;
-        ignoredEntries: number;
+        hadUncommittedChanges?: boolean;
+        ignoredEntries?: number;
       }
     | Extract<SessionWorktreeDiscard, { kind: 'refused' }>
   > {
-    let status = { dirty: false, ignoredEntries: 0 };
-    if (existsSync(metadata.path)) {
+    let status: { dirty: boolean; ignoredEntries: number } | undefined;
+    if (lstatOrMissing(metadata.path)) {
       let worktree: LiveRepository;
       try {
         worktree = await this.ownRepository(metadata.path, metadata.path, {});
@@ -1676,7 +1713,7 @@ export class WorktreeProvisioningService {
         ...repository.repoArgs,
         'worktree',
         'remove',
-        ...(acceptUncommittedLoss ? ['--force'] : []),
+        ...(status && acceptUncommittedLoss ? ['--force'] : []),
         metadata.path,
       ],
       // Every exit is read here. Git refuses with 128, and stops partway
@@ -1686,8 +1723,12 @@ export class WorktreeProvisioningService {
     if (removed.code === 0)
       return {
         kind: 'removed',
-        hadUncommittedChanges: status.dirty,
-        ignoredEntries: status.ignoredEntries,
+        ...(status
+          ? {
+              hadUncommittedChanges: status.dirty,
+              ignoredEntries: status.ignoredEntries,
+            }
+          : {}),
       };
     // Without `--force`, git itself refuses a worktree that gained a change
     // after the check above; the change is kept. Only a refusal (128) is
@@ -1698,13 +1739,15 @@ export class WorktreeProvisioningService {
     )
       return UNCOMMITTED_REFUSAL;
     throw new WorktreeRemovalError(
-      `git worktree remove failed with code ${removed.code}: ${removed.stderr.trim() || removed.stdout.trim()}`,
-      removed.code !== 128
-        ? 'incomplete'
-        : // Git's own sentence, not the path, which may hold the word.
-          /cannot remove a locked working tree/.test(removed.stderr)
-          ? 'locked'
-          : 'refused',
+      `git worktree remove failed with ${removed.signal ?? `code ${removed.code}`}: ${removed.stderr.trim() || removed.stdout.trim()}`,
+      removed.signal
+        ? 'signaled'
+        : removed.code !== 128
+          ? 'incomplete'
+          : // Git's own sentence, not the path, which may hold the word.
+            /cannot remove a locked working tree/.test(removed.stderr)
+            ? 'locked'
+            : 'refused',
     );
   }
 
