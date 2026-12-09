@@ -384,7 +384,9 @@
 
     "src-ui/src/__tests__/useHeaderViewModel.test.tsx",
 
-    "src-ui/src/__tests__/active-chats-store.test.ts"
+    "src-ui/src/__tests__/active-chats-store.test.ts",
+
+    "src-ui/src/app-shell/after-home-paint.ts"
   ],
 
   "checks": [
