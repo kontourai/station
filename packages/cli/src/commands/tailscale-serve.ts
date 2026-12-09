@@ -14,7 +14,7 @@ const TAILSCALE_PROBE_TIMEOUT_MS = 5_000;
  * order. 443 gives the plain MagicDNS origin; the rest are tried only when an
  * earlier one already serves something that is not this Station.
  */
-export const AUTO_TAILSCALE_SERVE_PORTS = [443, 8443, 8444, 8445, 10000];
+const AUTO_TAILSCALE_SERVE_PORTS = [443, 8443, 8444, 8445, 10000];
 
 export interface TailscaleCommandResult {
   exitCode: number | null;
