@@ -349,7 +349,7 @@ export default defineConfig(({ command, mode }) => {
           const main = Object.values(bundle).find(
             (item) =>
               item.type === 'chunk' &&
-              item.facadeModuleId?.endsWith('/src/main.tsx'),
+              item.moduleIds.some((id) => id.endsWith('/src/main.tsx')),
           );
           const modules =
             main?.type === 'chunk' ? Object.keys(main.modules) : [];
