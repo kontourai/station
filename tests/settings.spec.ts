@@ -134,7 +134,7 @@ test.describe('Settings', () => {
       const touchFloor = 44;
       await page.getByRole('button', { name: 'Toggle menu' }).click();
       await page
-        .getByRole('button', { name: 'Customize', exact: true })
+        .getByRole('button', { name: /^Customize(?:, needs attention)?$/ })
         .click();
       await expect(page).toHaveURL(/\/customize$/);
       // On a phone the left list is hidden; the landing's list is the way in.
@@ -154,7 +154,9 @@ test.describe('Settings', () => {
           name: new RegExp(`^${label}\\b`),
         });
         await expect(entry).toBeVisible();
-        await entry.scrollIntoViewIfNeeded();
+        await entry.evaluate((element) => {
+          element.scrollIntoView({ block: 'center', inline: 'nearest' });
+        });
         expect(
           await entry.evaluate((element) =>
             Number.parseFloat(getComputedStyle(element).minHeight),
@@ -184,13 +186,16 @@ test.describe('Settings', () => {
           )
           .toBe(true);
       }
-      for (const gone of [
-        'Registry',
-        'Developer',
-        'Plugins',
-        'Apps',
-        'Connections',
-      ]) {
+      const elsewhere = chooser.getByRole('region', {
+        name: 'Elsewhere Set up outside Customize',
+        exact: true,
+      });
+      const apps = chooser.getByRole('link', { name: 'Apps', exact: true });
+      await expect(apps).toHaveCount(1);
+      await expect(
+        elsewhere.getByRole('link', { name: 'Apps', exact: true }),
+      ).toHaveAttribute('href', '/apps');
+      for (const gone of ['Registry', 'Developer', 'Plugins', 'Connections']) {
         await expect(
           chooser.getByRole('link', { name: new RegExp(`^${gone}`) }),
         ).toHaveCount(0);
@@ -223,7 +228,9 @@ test.describe('Settings', () => {
   test('Customize opens an item and Settings remains easy to return to', async ({
     page,
   }) => {
-    await page.getByRole('button', { name: 'Customize', exact: true }).click();
+    await page
+      .getByRole('button', { name: /^Customize(?:, needs attention)?$/ })
+      .click();
     await page
       .getByRole('navigation', { name: 'Customize' })
       .getByRole('link', { name: /^Tools\b/ })
@@ -399,7 +406,7 @@ test.describe('Settings', () => {
       .click();
     const tooltip = page.getByRole('tooltip');
     await expect(tooltip).toContainText(
-      'Review asks you to decide when the guardian objects.',
+      'Review asks you when it objects; Enforce blocks the call and asks you after three blocks in a row.',
     );
     await page.keyboard.press('Escape');
     await expect(tooltip).toHaveCount(0);
@@ -711,14 +718,26 @@ test.describe('Settings', () => {
 
   test('accent color picker applies color', async ({ page }) => {
     await page.getByRole('link', { name: 'Appearance', exact: true }).click();
-    const swatch = page.locator('.settings__accent-swatch').first();
+    await page
+      .getByRole('button', {
+        name: 'Open Appearance for Accent color',
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(/\/appearance$/);
+    const swatch = page.getByRole('button', {
+      name: 'Accent color #6366f1',
+      exact: true,
+    });
     await swatch.click();
     const accent = await page.evaluate(() =>
       document.documentElement.style.getPropertyValue('--accent-primary'),
     );
     expect(accent).toBeTruthy();
     // Reset
-    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Use default', exact: true })
+      .click();
     const cleared = await page.evaluate(() =>
       document.documentElement.style.getPropertyValue('--accent-primary'),
     );
@@ -775,7 +794,7 @@ test.describe('Settings', () => {
       .click();
     const toggle = page.locator('#section-notifications [role="switch"]');
     await expect(toggle).toHaveAccessibleDescription(
-      'Browser push notifications for tool approvals and high-priority alerts',
+      'Turn off to unsubscribe this browser from Web Push.',
     );
   });
 });
