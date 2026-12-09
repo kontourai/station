@@ -12,11 +12,17 @@ import './WorktreeDiscardControl.css';
  * for a failed request ("Try again in a moment") hide the one thing the
  * person can do about each of these.
  */
+const FOLDER_AT_PATH =
+  'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
 const DISCARD_REFUSAL_COPY: Readonly<Record<string, string>> = {
   'removal-failed':
     'Station could not remove the folder. Check that it is not in use, read-only or locked in Git, then discard again.',
-  'folder-left-behind':
-    'Part of the folder is still on disk. Delete it yourself, then discard again.',
+  'folder-left-behind': FOLDER_AT_PATH,
+  'worktree-replaced': FOLDER_AT_PATH,
+  'worktree-path-not-a-directory':
+    'Something that is not a folder is at this worktree’s path. Remove it, then discard again.',
+  'settlement-pending':
+    'Another discard of this worktree is still running. Wait a moment, then discard again.',
   'session-running': 'A turn is running here. Wait for it to finish.',
   'uncommitted-changes':
     'The folder has changes that were not here a moment ago. Close this and open Discard again to see them.',
@@ -49,7 +55,7 @@ function discardLosses(
     return {
       lines: [
         'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
-        'Delete the folder yourself, then discard again.',
+        'Unless you use that folder for something else, delete it, then discard again.',
       ],
       blocked: true,
     };

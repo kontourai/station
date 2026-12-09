@@ -225,18 +225,23 @@ export type SessionWorktreeDiscard =
 
 /** What a person is told when a worktree's folder outlived its removal. */
 export function folderLeftDetail(path: string): string {
-  return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. Delete that folder yourself, then discard again.`;
+  return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. If you have not put that folder to another use, delete it, then discard again.`;
 }
 
 /**
- * Git refused or could not finish `git worktree remove`. `locked` when the
- * worktree is locked in Git, which stops the removal before anything is
- * deleted; otherwise part of the folder may already be gone.
+ * Why `git worktree remove` did not remove a worktree. `locked` and
+ * `refused` are Git declining before it deleted anything (a worktree locked
+ * in Git; any other refusal). `incomplete` is Git stopping partway: it
+ * could not delete a file or folder, part of the folder may be gone, and Git
+ * no longer lists the worktree.
  */
+export type WorktreeRemovalFailure = 'locked' | 'refused' | 'incomplete';
+
+/** `git worktree remove` did not remove the worktree. */
 export class WorktreeRemovalError extends Error {
   constructor(
     message: string,
-    readonly locked: boolean,
+    readonly failure: WorktreeRemovalFailure,
   ) {
     super(message);
     this.name = 'WorktreeRemovalError';
@@ -319,6 +324,8 @@ export interface GitCommandRunner {
     options?: {
       cwd?: string;
       allowCodes?: number[];
+      /** Resolve whatever the exit code is; the caller reads it. */
+      allowAnyCode?: boolean;
       env?: NodeJS.ProcessEnv;
       /** Stop the command when it runs longer than this. */
       timeoutMs?: number;
@@ -753,6 +760,7 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
     options: {
       cwd?: string;
       allowCodes?: number[];
+      allowAnyCode?: boolean;
       env?: NodeJS.ProcessEnv;
       timeoutMs?: number;
     } = {},
@@ -790,7 +798,7 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
       child.on('close', (code) => {
         const exitCode = code ?? 1;
         const result = { stdout, stderr, code: exitCode };
-        if (allowCodes.includes(exitCode)) {
+        if (options.allowAnyCode || allowCodes.includes(exitCode)) {
           resolve(result);
           return;
         }
@@ -1662,7 +1670,9 @@ export class WorktreeProvisioningService {
         ...(acceptUncommittedLoss ? ['--force'] : []),
         metadata.path,
       ],
-      { allowCodes: [0, 128], env: repository.env },
+      // Every exit is read here. Git refuses with 128, and stops partway
+      // through deleting the folder with another code (255 on POSIX).
+      { allowAnyCode: true, env: repository.env },
     );
     if (removed.code === 0)
       return {
@@ -1675,8 +1685,13 @@ export class WorktreeProvisioningService {
     if (/modified or untracked files/.test(removed.stderr))
       return UNCOMMITTED_REFUSAL;
     throw new WorktreeRemovalError(
-      `git worktree remove failed: ${removed.stderr.trim() || removed.stdout.trim()}`,
-      /\blocked\b/.test(removed.stderr),
+      `git worktree remove failed with code ${removed.code}: ${removed.stderr.trim() || removed.stdout.trim()}`,
+      removed.code !== 128
+        ? 'incomplete'
+        : // Git's own sentence, not the path, which may hold the word.
+          /cannot remove a locked working tree/.test(removed.stderr)
+          ? 'locked'
+          : 'refused',
     );
   }
 

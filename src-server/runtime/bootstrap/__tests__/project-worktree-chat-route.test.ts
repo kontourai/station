@@ -460,7 +460,10 @@ describe('Project worktrees through the chat route', () => {
     git(project.repo, 'worktree', 'lock', firstPath);
     const unfinished = await station.settlement(first, request);
     expect(unfinished.status, await unfinished.clone().text()).toBe(409);
-    expect(await unfinished.json()).toMatchObject({ code: 'removal-failed' });
+    expect(await unfinished.json()).toMatchObject({
+      code: 'removal-failed',
+      error: expect.stringContaining('locked in Git'),
+    });
     expect((await list()).kept).toContainEqual(
       expect.objectContaining({
         conversationId: 'first-chat',

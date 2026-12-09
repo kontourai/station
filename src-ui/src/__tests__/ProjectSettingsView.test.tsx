@@ -2237,7 +2237,7 @@ describe('Kept worktrees in Chat workspace', () => {
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
     await within(dialog).findByText(
-      'Delete the folder yourself, then discard again.',
+      'Unless you use that folder for something else, delete it, then discard again.',
     );
     expect(within(dialog).getByText(row.path)).toBeTruthy();
     expect(confirm).toHaveProperty('disabled', true);
