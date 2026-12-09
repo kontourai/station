@@ -157,7 +157,9 @@ image intake; the web adapter reports `image-share-intake` unsupported, so
 The [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
 registers only after the trusted platform profile establishes a mobile, Windows
 or macOS Tauri host. Desktop independently checks the selected authorized controller's
-default-off `desktop-nearby` preview before preparing or browsing. Its shared
+default-off `desktop-nearby` preview before preparing or browsing; the entry
+point is offered only after a visibility check (native `prepare`, which opens no
+sockets) admits it when the hosting surface opens or the selected Station changes. Its shared
 Windows/macOS [native browser](../../src-desktop/plugins/station-discovery/src/desktop.rs)
 uses `mdns-sd` with a five-second browse window, up to 1.5 seconds for shutdown
 confirmation, and at most 32 private/link-local IPv4 hints. Unconfirmed shutdown

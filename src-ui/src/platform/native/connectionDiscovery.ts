@@ -60,10 +60,39 @@ function httpsAppOrigin(value: unknown): string | undefined {
   }
 }
 
-export function registerNativeConnectionDiscovery(): () => void {
+/**
+ * Desktop admission (`desktopAdmission: true`, Windows and macOS) makes the
+ * provider visible only while the selected Station admits its `desktop-nearby`
+ * Feature Preview. The visibility check asks native `prepare`, which reads that
+ * admission without opening sockets; `discover` still asks again before any
+ * scan. Mobile never sets it: Android's `prepare` can show a permission prompt.
+ */
+export function registerNativeConnectionDiscovery({
+  desktopAdmission = false,
+}: {
+  desktopAdmission?: boolean;
+} = {}): () => void {
   const active = new Map<string, AbortController>();
   const unregister = registerConnectionCandidateProvider({
     id: 'native.lan-dns-sd',
+    ...(desktopAdmission
+      ? {
+          async available() {
+            try {
+              const admission = await invokeTauri<unknown>(
+                'plugin:station-discovery|prepare',
+              );
+              return (
+                typeof admission === 'object' &&
+                admission !== null &&
+                (admission as Record<string, unknown>).status === 'ready'
+              );
+            } catch {
+              return false;
+            }
+          },
+        }
+      : {}),
     async discover({ signal }) {
       if (signal.aborted || isAppHidden())
         throw new ConnectionCandidateProviderError('cancelled');

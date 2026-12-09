@@ -75,6 +75,13 @@ describe('PlatformBootstrap notification priming', () => {
 
   it('primes notifications at boot when a saved Station exists', async () => {
     const prime = await renderFreshBootstrap();
+    const { registerNativeConnectionDiscovery } = await import(
+      '../native/connectionDiscovery'
+    );
+    // Mobile Nearby keeps its unconditional provider.
+    expect(registerNativeConnectionDiscovery).toHaveBeenCalledWith({
+      desktopAdmission: false,
+    });
     expect(profileStorage.hasSavedProfiles).toHaveBeenCalled();
     expect(prime).toHaveBeenCalledOnce();
   });
@@ -90,6 +97,13 @@ describe('PlatformBootstrap notification priming', () => {
     async (platform) => {
       nativeTarget.platform = platform;
       await renderFreshBootstrap();
+      const { registerNativeConnectionDiscovery } = await import(
+        '../native/connectionDiscovery'
+      );
+      // Desktop is offered only once the selected Station admits the preview.
+      expect(registerNativeConnectionDiscovery).toHaveBeenCalledWith({
+        desktopAdmission: true,
+      });
       expect(unregisterDiscovery).not.toHaveBeenCalled();
       cleanup();
       expect(unregisterDiscovery).toHaveBeenCalledOnce();

@@ -272,7 +272,8 @@ export function ConnectionManagerModalContent({
     providerCount,
     refresh: refreshCandidates,
     cancel: cancelCandidates,
-  } = useConnectionCandidates();
+    // Mounted only while open: ask on every open and Station change.
+  } = useConnectionCandidates({ availabilityKey: activeConnection?.id ?? '' });
   useEffect(() => {
     if (panel !== 'discover') return;
     refreshCandidates();

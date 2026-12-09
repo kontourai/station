@@ -301,6 +301,57 @@ describe('Connect Station grant composition', () => {
     setClientCredentialResolver(undefined);
   });
 
+  test('offers desktop Nearby only after the selected Station admits it, asking on each open and Station change', async () => {
+    const answers: Array<(admitted: boolean) => void> = [];
+    const discover = vi.fn(async () => []);
+    const unregister = registerConnectionCandidateProvider({
+      id: 'test.desktop-nearby',
+      available: () =>
+        new Promise<boolean>((resolve) => {
+          answers.push(resolve);
+        }),
+      discover,
+    });
+    const nearby = () =>
+      screen.queryByRole('button', { name: 'Nearby Stations' });
+    try {
+      const view = mount();
+      const rerender = (isOpen: boolean) =>
+        view.rerender(
+          <QueryClientProvider client={view.client}>
+            <ConnectStationDialog {...view.props} isOpen={isOpen} />
+          </QueryClientProvider>,
+        );
+      await waitFor(() => expect(answers).toHaveLength(1));
+      expect(nearby()).toBeNull();
+      await act(async () => answers[0](false));
+      expect(nearby()).toBeNull();
+
+      // Closed asks nothing; reopening asks again rather than reusing "no".
+      rerender(false);
+      rerender(true);
+      await waitFor(() => expect(answers).toHaveLength(2));
+      expect(nearby()).toBeNull();
+      await act(async () => answers[1](true));
+      expect(nearby()).not.toBeNull();
+
+      // Another selected Station hides it until that Station answers.
+      const seeded = wire.useConnections();
+      wire.useConnections.mockImplementation(() => ({
+        ...seeded,
+        activeConnection: { ...seeded.activeConnection, id: 'other-station' },
+      }));
+      rerender(true);
+      await waitFor(() => expect(answers).toHaveLength(3));
+      expect(nearby()).toBeNull();
+      await act(async () => answers[2](false));
+      expect(nearby()).toBeNull();
+      expect(discover).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
+  });
+
   test('serializes nearby Station identification before requesting access', async () => {
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,

@@ -224,7 +224,8 @@ type an address when discovery is unavailable or finds nothing.
 The Windows and macOS desktop apps can also **Find nearby Stations** when the
 selected Station has **Desktop Nearby discovery** turned on under
 **Settings → Advanced → Feature previews**. It is off by default; without it,
-the desktop app keeps QR and address entry. On macOS, allow Station when the
+the desktop app does not show the option and keeps QR and address entry. After
+turning it on, reopen the Stations dialog. On macOS, allow Station when the
 system asks for local network access.
 
 If an exchange loses its response or cannot save approved access, Station holds

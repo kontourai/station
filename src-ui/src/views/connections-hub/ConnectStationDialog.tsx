@@ -102,7 +102,11 @@ export function ConnectStationDialog({
   const [method, setMethod] = useState<'address' | 'code' | 'scan' | 'nearby'>(
     'address',
   );
-  const discovery = useConnectionCandidates();
+  // Ask checked providers (desktop Nearby admission) each time the dialog
+  // opens and whenever the selected Station changes; closed asks nothing.
+  const discovery = useConnectionCandidates({
+    availabilityKey: isOpen ? (connections.activeConnection?.id ?? '') : null,
+  });
   const identificationInFlight = useRef(false);
   const { refresh: refreshCandidates, cancel: cancelCandidates } = discovery;
   // Offer scanning only where this browser can have a camera; a capture that

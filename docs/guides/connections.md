@@ -3012,9 +3012,12 @@ On the Windows and macOS desktop apps, browsing is separately gated by **Desktop
 (`desktop-nearby`) in **Settings → Advanced → Feature previews** on the
 currently selected, already-authorized Station. It defaults to off. The native
 host checks that Station's authenticated admission route before preparation and
-again before opening multicast sockets; an older host, missing authorization,
-unreadable preview state or disabled preview leaves QR and address entry
-available. Disabling prevents the next scan; an already admitted scan remains
+again before opening multicast sockets. **Find nearby Stations** (and **Nearby
+Stations** in Connect a Station) appears only after that admission answers yes:
+the app asks each time the Stations dialog or Connect a Station opens and again
+when the selected Station changes. An older host, missing authorization,
+unreadable preview state or disabled preview hides it and leaves QR and address
+entry as they are; after turning the preview on, reopen the dialog. Disabling prevents the next scan; an already admitted scan remains
 bounded to a five-second browse window. Shutdown confirmation can take another
 1.5 seconds; unconfirmed shutdown keeps further scans unavailable until restart.
 This is not the `dynamic-route-publications` preview:

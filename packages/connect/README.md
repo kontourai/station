@@ -258,6 +258,11 @@ registry. Providers return untrusted address hints and explicit availability,
 permission, timeout and cancellation states. The picker enters the existing
 access-request flow; discovery never navigates to an advertised page, writes a
 profile or grants access. Browser clients have no native LAN provider.
+A provider may add an `available()` visibility check. `useConnectionCandidates`
+asks it each time a hosting surface opens and whenever its `availabilityKey`
+(the selected Station) changes, never reusing an earlier answer; the provider
+is counted only after it resolves `true`, and a refusal, rejection or
+five-second silence hides it. Providers without a check are offered as before.
 
 Pairing HTTP requests refuse redirects. Before exchanging a one-time proof,
 Station commits an origin-and-kind scoped IndexedDB claim with strict transaction

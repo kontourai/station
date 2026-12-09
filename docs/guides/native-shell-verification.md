@@ -1022,7 +1022,10 @@ results and confirmed daemon shutdown. The native host obtains `desktop-nearby`
 preview admission only from the selected host-authorized Station's exact origin;
 redirects are disabled and its credential never goes to an advertisement.
 Both `prepare` and `discover` fail closed while the default-off preview is
-disabled or unavailable. Each operation rechecks it; turning it off does not
+disabled or unavailable. The UI asks `prepare` only to decide visibility, each
+time Connect a Station or the Stations dialog opens; the journey checks that
+Nearby Stations is absent before the preview is enabled and appears after the
+dialog is reopened. Each operation rechecks it; turning it off does not
 retroactively extend or authorize another scan. HTTPS TXT publication remains a
 different preview and untrusted hints never authorize pairing or selection.
 
