@@ -32,16 +32,20 @@ import type {
 } from '@kontourai/station-contracts/layout';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { hasCapability } from '../capability';
 import {
+  addPluginPaneApp,
   createPersonalLayout,
   deletePersonalLayout,
   getPersonalLayout,
   listPersonalLayouts,
   type PersonalLayoutCreateInput,
   type PersonalLayoutUpdateInput,
+  type PluginPaneAppInput,
   promotePersonalLayout,
   updatePersonalLayout,
 } from '../client/personal-layouts';
+import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   type MutationOptions,
   type QueryConfig,
@@ -86,6 +90,42 @@ export function useCreatePersonalLayoutMutation(
   return useMutation({
     mutationFn: async (input: PersonalLayoutCreateInput) =>
       createPersonalLayout(await _getApiBase(), input),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
+      options?.onSuccess?.(data, variables);
+    },
+    onError: (error, variables) => {
+      options?.onError?.(error as Error, variables);
+    },
+  });
+}
+
+/**
+ * Whether the host can add a plugin pane as the caller's own app
+ * (`pluginPaneApps`). `null`: its handshake could not be read. An older host
+ * answers the route 404, so a client offers the action only on this flag.
+ */
+export function usePluginPaneAppsCapability(enabled = true) {
+  return useApiQuery(
+    ['me', 'layouts', 'plugin-pane-apps', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake ? hasCapability(handshake, 'pluginPaneApps') : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/** Add an installed plugin's pane as the caller's own app (#6000). */
+export function useAddPluginPaneAppMutation(
+  options?: MutationOptions<LayoutConfig, PluginPaneAppInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: PluginPaneAppInput) =>
+      addPluginPaneApp(await _getApiBase(), input),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
       options?.onSuccess?.(data, variables);
@@ -180,4 +220,8 @@ export function usePromotePersonalLayoutMutation(
   });
 }
 
-export type { PersonalLayoutCreateInput, PersonalLayoutUpdateInput };
+export type {
+  PersonalLayoutCreateInput,
+  PersonalLayoutUpdateInput,
+  PluginPaneAppInput,
+};

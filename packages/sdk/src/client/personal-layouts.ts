@@ -85,6 +85,32 @@ export async function createPersonalLayout(
   return (await unwrapOrThrow(response)) as LayoutConfig;
 }
 
+/** Which installed plugin pane to add as the caller's own app. */
+export interface PluginPaneAppInput {
+  plugin: string;
+  paneId: string;
+}
+
+/**
+ * `POST /api/me/layouts/from-plugin-pane` (#6000) — add an installed
+ * plugin's pane that needs no project as the caller's own app. Answers the
+ * Board that renders it; adding the same pane again answers the one it
+ * already made. Gate the call on the `pluginPaneApps` capability.
+ */
+export async function addPluginPaneApp(
+  apiBase: string,
+  body: PluginPaneAppInput,
+  opts?: ClientRequestOptions,
+): Promise<LayoutConfig> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/from-plugin-pane`,
+    'POST',
+    opts,
+    body,
+  );
+  return (await unwrapOrThrow(response)) as LayoutConfig;
+}
+
 /** `PUT /api/me/layouts/:layoutSlug` — patch a Board; omitted fields stay. */
 export async function updatePersonalLayout(
   apiBase: string,
