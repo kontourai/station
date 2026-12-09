@@ -497,8 +497,9 @@ test.describe('Coding stack — phone (390px)', () => {
     await expect(
       page.getByRole('button', { name: 'Switch tool, current: Diff' }),
     ).toBeVisible();
-    const room = await drillInPage(page).boundingBox();
-    expect(room!.width).toBe(390);
+    const room = drillInPage(page);
+    await expect(room).toHaveCSS('transform', 'none');
+    expect((await room.boundingBox())!.width).toBe(390);
     await page
       .getByRole('button', { name: 'Switch tool, current: Diff' })
       .click();
