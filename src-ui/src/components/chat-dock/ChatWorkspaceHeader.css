@@ -194,3 +194,35 @@
   width: 39vw;
   height: 40dvh;
 }
+
+/* A subagent on screen: the breadcrumb (‹ Parent / Subagent) takes the
+   title's place, at this bar's hit size rather than the trail's phone one. */
+.chat-workspace-header__child {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.chat-workspace-header__child .child-chat-trail {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.chat-workspace-header__child .child-chat-trail button {
+  min-inline-size: var(--chat-header-hit);
+  min-block-size: var(--chat-header-hit);
+}
+
+.chat-workspace-header__child .child-chat-trail__segment button {
+  padding-inline: var(--k-space-1);
+}
+
+.chat-workspace-header__child .child-chat-trail__segment:not(:last-child) {
+  flex: 0 8 auto;
+  max-inline-size: 45%;
+}
+
+.chat-workspace-header__child .child-chat-trail__segment:last-child {
+  flex: 0 1 auto;
+  font-weight: 600;
+}

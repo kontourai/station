@@ -27,6 +27,7 @@ import {
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { useComposerAttachments } from '../hooks/useComposerAttachments';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
@@ -145,6 +146,32 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   if (props.modelQuery === null)
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
   return props;
+}
+
+function ReplyComposerWithDocumentRefusal({
+  onAddAttachments,
+}: {
+  onAddAttachments: Parameters<
+    typeof useComposerAttachments
+  >[0]['onAddAttachments'];
+}) {
+  const uploads = useComposerAttachments({
+    apiBase: 'http://localhost:3242',
+    attachments: [],
+    stages: [],
+    capabilities: { images: true, files: false },
+    onAddAttachments,
+    onStagesChange: vi.fn(),
+  });
+  return (
+    <ChatInputArea
+      {...chatInputAreaProps({ fileAttachmentsSupported: false })}
+      selectAttachmentFiles={uploads.selectFiles}
+      attachmentError={uploads.error}
+      refusedAttachments={uploads.refusedAttachments}
+      onDismissRefusedAttachment={uploads.dismissRefusedAttachment}
+    />
+  );
 }
 
 function accountSendMode(
@@ -1810,6 +1837,35 @@ describe('ChatInputArea', () => {
     );
     expect(onRemoveAttachment).toHaveBeenCalledTimes(1);
     expect(onRemoveAttachment).toHaveBeenCalledWith('att-second');
+  });
+
+  test('shows a refused document with its reason until the file is dismissed', async () => {
+    const onAddAttachments = vi.fn();
+
+    render(
+      <ReplyComposerWithDocumentRefusal onAddAttachments={onAddAttachments} />,
+    );
+    const file = new File(['Meeting notes'], 'notes.txt', {
+      type: 'text/plain',
+    });
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Message' }), {
+      clipboardData: { files: [file] },
+    });
+
+    const list = await screen.findByRole('list', {
+      name: 'Attachment selections',
+    });
+    expect(within(list).getByText('notes.txt')).toBeTruthy();
+    expect(within(list).getByText('Not attached')).toBeTruthy();
+    const reason = 'This agent does not support document attachments.';
+    expect(screen.getByText(reason).closest('[role="status"]')).toBeTruthy();
+    expect(onAddAttachments).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(list).getByRole('button', { name: 'Remove notes.txt' }),
+    );
+    expect(screen.queryByText('notes.txt')).toBeNull();
+    expect(screen.queryByText(reason)).toBeNull();
   });
 
   test('nothing is rendered for the strip when there are no attachments', () => {
