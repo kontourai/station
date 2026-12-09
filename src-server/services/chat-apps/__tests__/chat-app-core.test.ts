@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parseChatDeliveryLogEntry } from '@kontourai/station-contracts/chat-app';
 import {
   DISCORD_CAPABILITIES,
   type DiscordGatewayConfiguration,
@@ -13,6 +14,7 @@ import { DiscordAuthorizationService } from '../../discord/discord-authorization
 import { DiscordGatewayConfigurationStore } from '../../discord/discord-gateway-config-store.js';
 import { DiscordGatewayService } from '../../discord/discord-gateway-service.js';
 import { ChatAppCore, splitChatText } from '../chat-app-core.js';
+import type { ChatChannelAdapter } from '../chat-channel-adapter-registry.js';
 
 const makeTempDir = trackTempDirs();
 const guildId = '1' + '23456789' + '012345678';
@@ -74,6 +76,133 @@ class GatewaySocket {
     for (const listener of this.listeners.get(event) ?? []) listener(...args);
   }
 }
+
+describe('kernel-registered chat channel adapters', () => {
+  const app = 'acme.ops:matrix';
+  const destination = {
+    externalWorkspaceId: 'example.test',
+    externalChannelId: '!room:example.test',
+    externalThreadId: '$thread',
+  };
+  const link = {
+    app,
+    externalUserId: '@person:example.test',
+    principalId: 'person-1',
+    linkedAt: now,
+  };
+  const binding = {
+    ...destination,
+    id: 'binding-1',
+    app,
+    target: { kind: 'project' as const, projectId: 'project-1' },
+    boundByPrincipalId: 'operator',
+    boundAt: now,
+  };
+  const context = {
+    ...destination,
+    app,
+    direction: 'outbound' as const,
+    action: 'notify' as const,
+    principalId: link.principalId,
+    projectId: binding.target.projectId,
+  };
+  const killSwitch = {
+    app,
+    disabled: true,
+    updatedAt: now,
+    updatedByPrincipalId: 'operator',
+  };
+
+  test('uses a registered adapter with a persisted binding, identity, kill switch, and provider receipt', async () => {
+    const homeDir = makeTempDir('station-chat-channel-');
+    const send = vi
+      .fn<ChatChannelAdapter['send']>()
+      .mockResolvedValue({ externalMessageId: '$delivered' });
+    const adapter = { id: app, version: 1, send } satisfies ChatChannelAdapter;
+    const core = new ChatAppCore(homeDir, [adapter]);
+    await expect(core.deliver(context, 'unbound')).resolves.toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    core.links.link(link, () => true);
+    core.bind(binding, () => true);
+
+    const reopened = new ChatAppCore(homeDir, [adapter]);
+    expect(reopened.links.lookup(app, link.externalUserId)).toEqual({
+      state: 'linked',
+      link,
+    });
+    expect(reopened.resolveBinding(context)).toEqual(binding);
+    await expect(reopened.deliver(context, 'Update')).resolves.toBe(true);
+    expect(send).toHaveBeenCalledExactlyOnceWith(destination, 'Update');
+
+    reopened.setKillSwitch(killSwitch, () => true);
+    const restarted = new ChatAppCore(homeDir, [adapter]);
+    await expect(restarted.deliver(context, 'Disabled')).resolves.toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    const receipts = restarted.deliveryLog();
+    expect(
+      receipts.map((entry) => parseChatDeliveryLogEntry(entry)?.outcome),
+    ).toEqual([
+      { state: 'refused', reason: 'app-disabled' },
+      { state: 'delivered', externalMessageId: '$delivered' },
+      { state: 'refused', reason: 'channel-unbound' },
+    ]);
+    expect(receipts[1]).toMatchObject(context);
+  });
+
+  test('persisted rows cannot authorize an unregistered adapter and invalid ids cannot deliver', async () => {
+    const homeDir = makeTempDir('station-chat-channel-');
+    const send = vi
+      .fn<ChatChannelAdapter['send']>()
+      .mockResolvedValue({ externalMessageId: '$delivered' });
+    const core = new ChatAppCore(homeDir, [{ id: app, version: 1, send }]);
+    core.links.link(link, () => true);
+    core.bind(binding, () => true);
+
+    const withoutAdapter = new ChatAppCore(homeDir);
+    expect(withoutAdapter.links.lookup(app, link.externalUserId)).toEqual({
+      state: 'unlinked',
+    });
+    expect(withoutAdapter.resolveBinding(context)).toBeUndefined();
+    expect(() => withoutAdapter.setKillSwitch(killSwitch, () => true)).toThrow(
+      'Invalid chat app kill switch',
+    );
+    await expect(
+      withoutAdapter.deliver(context, () => send(destination, 'unknown')),
+    ).resolves.toBe(false);
+    await expect(
+      core.deliver({ ...context, app: 'matrix/../../slack' }, 'invalid'),
+    ).resolves.toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(core.deliveryLog().map((entry) => entry.outcome)).toEqual([
+      { state: 'refused', reason: 'not-connected' },
+    ]);
+  });
+
+  test('a custom adapter cannot shadow Slack and Slack keeps its delivery path', async () => {
+    const homeDir = makeTempDir('station-chat-channel-');
+    const send = vi.fn(async () => ({ externalMessageId: '1700000000.1234' }));
+    expect(
+      () => new ChatAppCore(homeDir, [{ id: 'slack', version: 1, send }]),
+    ).toThrow('Invalid or duplicate chat channel adapter');
+    const core = new ChatAppCore(homeDir);
+    await expect(
+      core.deliver(
+        {
+          app: 'slack',
+          externalWorkspaceId: 'TABC123',
+          externalChannelId: 'CABC123',
+          direction: 'outbound',
+          action: 'notify',
+        },
+        send,
+      ),
+    ).resolves.toBe(true);
+    expect(parseChatDeliveryLogEntry(core.deliveryLog()[0])?.outcome).toEqual({
+      state: 'delivered',
+      externalMessageId: '1700000000.1234',
+    });
+  });
+});
 
 describe('messaging core at the Discord and SQLite seams', () => {
   test('the kill switch survives reopening the SQLite store', () => {
