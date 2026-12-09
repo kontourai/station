@@ -1769,7 +1769,16 @@ export class StationRuntime {
   ): StagedPreToolPolicyEvaluator {
     const spec = generation.spec;
     return createStagedPreToolPolicyEvaluator({
-      spec,
+      spec: {
+        ...spec,
+        tools: input.agent?.askBeforeUse
+          ? {
+              mcpServers: [],
+              ...spec.tools,
+              askBeforeUse: input.agent.askBeforeUse,
+            }
+          : spec.tools,
+      },
       pullRequestWatchPolicy: this.pullRequestWatchPolicy,
       autopilotActive: (invocation: import('../types.js').InvocationContext) =>
         this.orchestrationService?.isAutopilotActiveFor(

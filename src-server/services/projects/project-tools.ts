@@ -9,8 +9,9 @@ export function projectMcpServers(
     ...new Set([
       ...(project.toolDefaults?.mcpServers ?? []).filter(
         (id) =>
-          id !== 'station-knowledge' ||
-          project.toolDefaults?.knowledge !== false,
+          id !== 'station-control' &&
+          (id !== 'station-knowledge' ||
+            project.toolDefaults?.knowledge !== false),
       ),
       ...(hasKnowledgeStore && project.toolDefaults?.knowledge !== false
         ? ['station-knowledge']
@@ -24,7 +25,8 @@ export function withProjectToolDefaults(
   spec: AgentSpec,
   servers: readonly string[],
 ): AgentSpec {
-  if (!servers.length) return spec;
+  const additions = servers.filter((id) => id !== 'station-control');
+  if (!additions.length) return spec;
   return {
     ...spec,
     tools: {
@@ -33,7 +35,9 @@ export function withProjectToolDefaults(
       spec.tools?.mcpMode === undefined
         ? { mcpMode: 'add' as const }
         : {}),
-      mcpServers: [...new Set([...(spec.tools?.mcpServers ?? []), ...servers])],
+      mcpServers: [
+        ...new Set([...(spec.tools?.mcpServers ?? []), ...additions]),
+      ],
     },
   };
 }

@@ -79,6 +79,16 @@ class AgentWriteRefused extends Error {
   }
 }
 
+export type AgentToolReview = (
+  c: Context,
+  previous: AgentSpec | undefined,
+  candidate: Pick<AgentSpec, 'execution' | 'name' | 'project'> & {
+    tools: AgentTools;
+  },
+  intent?: AgentToolSourceIntent,
+  revalidate?: boolean,
+) => Promise<AgentTools>;
+
 export function createAgentRoutes(
   agentService: AgentService,
   skillService: SkillService,
@@ -141,14 +151,7 @@ export function createAgentRoutes(
    * `never`.
    */
   resolveStationDefaultApprovalMode?: () => Promise<unknown>,
-  reviewAgentTools?: (
-    c: Context,
-    previous: AgentSpec | undefined,
-    candidate: Pick<AgentSpec, 'execution' | 'name' | 'project'> & {
-      tools: AgentTools;
-    },
-    intent?: AgentToolSourceIntent,
-  ) => Promise<AgentTools>,
+  reviewAgentTools?: AgentToolReview,
 ) {
   const app = new Hono();
 
@@ -432,7 +435,23 @@ export function createAgentRoutes(
     previous?: AgentSpec,
     intent?: AgentToolSourceIntent,
   ): Promise<AgentTools | undefined> {
-    const supplied = updates.tools;
+    const project = Object.hasOwn(updates, 'project')
+      ? (updates.project ?? undefined)
+      : previous?.project;
+    const execution = Object.hasOwn(updates, 'execution')
+      ? updates.execution
+      : previous?.execution;
+    const nextExecution =
+      execution && typeof execution === 'object'
+        ? (execution as AgentSpec['execution'])
+        : undefined;
+    const revalidate =
+      !!previous &&
+      (project !== previous.project ||
+        nextExecution?.agentConnectionId !==
+          previous.execution?.agentConnectionId);
+    const supplied =
+      updates.tools ?? (revalidate ? previous?.tools : undefined);
     if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied))
       return undefined;
     const { mcpServerInstances: _untrusted, ...tools } = supplied as AgentTools;
@@ -454,12 +473,6 @@ export function createAgentRoutes(
         'Station Control is provided by Station.',
       );
     if (!reviewAgentTools) return tools;
-    const project = Object.hasOwn(updates, 'project')
-      ? updates.project
-      : previous?.project;
-    const execution = Object.hasOwn(updates, 'execution')
-      ? updates.execution
-      : previous?.execution;
     return reviewAgentTools(
       c,
       previous,
@@ -469,13 +482,11 @@ export function createAgentRoutes(
             ? updates.name
             : (previous?.name ?? ''),
         ...(typeof project === 'string' && { project }),
-        execution:
-          execution && typeof execution === 'object'
-            ? (execution as AgentSpec['execution'])
-            : undefined,
+        execution: nextExecution,
         tools,
       },
       intent,
+      revalidate,
     );
   }
 
@@ -719,6 +730,7 @@ export function createAgentRoutes(
               if (refused) throw new AgentWriteRefused(refused);
               const previous =
                 Object.hasOwn(updates, 'project') ||
+                Object.hasOwn(updates, 'execution') ||
                 Object.hasOwn(updates, 'tools')
                   ? await agentService.getAgent(slug)
                   : undefined;

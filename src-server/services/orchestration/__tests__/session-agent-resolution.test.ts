@@ -428,6 +428,24 @@ describe('createSessionAgentResolver', () => {
     );
   });
 
+  test('Project defaults cannot give Station Control to an ordinary agent', async () => {
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () => agentSpec({ tools: { mcpServers: [] } }),
+      resolveProjectToolServers: async () => ['station-control', 'reports'],
+      resolveToolServer: async (id) => ({
+        id,
+        kind: 'mcp',
+        transport: 'streamable-http',
+        endpoint: 'http://fixture.test/mcp',
+      }),
+      resolveSkillDir: async () => null,
+    });
+    const resolved = await resolve(baseInput({ provider: 'claude' }));
+    expect(resolved.agent?.toolServers?.map(({ id }) => id)).toEqual([
+      'reports',
+    ]);
+  });
+
   test('an ordinary alias cannot receive Station Control through a legacy authored attachment', async () => {
     const toolDef: ToolDef = {
       id: 'station-control',
@@ -635,9 +653,7 @@ describe('createSessionAgentResolver', () => {
         coordinatorGenerationForSession: () => 42,
       });
       const result = await resolver(baseInput({ provider: 'codex' }));
-      expect(result.agent?.toolServers?.[0]?.coordinatorDerived ?? false).toBe(
-        source === 'agent',
-      );
+      expect(result.agent?.toolServers?.[0]?.coordinatorDerived).toBe(true);
     },
   );
 

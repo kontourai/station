@@ -789,6 +789,26 @@ describe('Project Routes', () => {
         body: JSON.stringify(body),
       });
 
+    test('Project defaults refuse Station Control before writing and accept ordinary sources', async () => {
+      const { service, app } = await seeded();
+      const reserved = await put(app, {
+        toolDefaults: { mcpServers: ['station-control'] },
+      });
+      expect(reserved.status).toBe(400);
+      expect(await reserved.text()).toMatch(
+        /Station Control is provided by Station/,
+      );
+      expect(service.updateProject).not.toHaveBeenCalled();
+      expect(
+        (await put(app, { toolDefaults: { mcpServers: ['reports'] } })).status,
+      ).toBe(200);
+      expect(service.updateProject).toHaveBeenLastCalledWith(
+        'atlas',
+        { toolDefaults: { mcpServers: ['reports'] } },
+        expect.anything(),
+      );
+    });
+
     test('default Agent IDs are validated before writing; null explicitly clears the preference', async () => {
       const { service, app } = await seeded();
       expect((await put(app, { defaultAgent: 'bad/agent' })).status).toBe(400);

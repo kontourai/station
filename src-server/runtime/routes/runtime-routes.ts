@@ -9249,7 +9249,10 @@ export function configureRuntimeRoutes(
       onConnectionReady: adoptRemoteTaskEngine,
     }),
   );
-  context.app.route('/agents', createAgentToolRoutes(runtimeContext));
+  context.app.route(
+    '/agents',
+    createAgentToolRoutes(runtimeContext, toolLibrary.reviewAgentTools),
+  );
   context.app.route(
     '/agents',
     createAgentMcpPromptRoutes({

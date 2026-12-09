@@ -40,13 +40,17 @@ all the Agent's tabs. Discard restores the saved configuration.
 Station and Claude can ask before using an attached tool. New attachments
 start with **Ask me first**. **Run without asking** asks for confirmation
 before granting foreground access to the server's current and future tools.
-The grant identifies the reviewed server instance. Individual tool decisions
-still apply, along with Station's permission checks. A bounded Autopilot grant
-can affect whether a tool asks. Other engines use their own approval rules.
+The grant identifies the reviewed server instance. Review access again if the
+server is replaced or if an older configuration has no recorded review.
+Individual tool decisions and Station's permission checks still apply.
+Autopilot can still run a tool without asking. Other engines use their own
+approval rules.
 
 Station Control is provided to Station Assistant and explicitly designated
 coordinator sessions through their authorized delivery paths. Ordinary Agents
-cannot attach it. For Board authoring, use an authorized chat and review the
+and Project tool defaults cannot attach it. If changing the engine or owning
+Project makes a saved tool setting unavailable, Save explains what must be
+reviewed before applying the change. For Board authoring, use an authorized chat and review the
 private proposal before applying it in the Board. See
 [Personal Boards](../user/personal-boards.md).
 

@@ -78,7 +78,10 @@ import { stationControlToolCatalog } from '../../tools/station-control-mcp-serve
 import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
 import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
-import { ToolLibraryRefusal } from '../plugins/tool-library-service.js';
+import {
+  guardUnreviewedToolGrants,
+  ToolLibraryRefusal,
+} from '../plugins/tool-library-service.js';
 import { withProjectToolDefaults } from '../projects/project-tools.js';
 
 export { sessionAgentStartUnavailableReason } from './session-agent-start-policy.js';
@@ -545,16 +548,14 @@ export function createSessionAgentResolver(
           );
         return input;
       }
-      if (
-        spec.tools?.askBeforeUse?.length &&
-        !['station-agent', 'claude'].includes(input.provider)
-      ) {
-        throw new ToolApprovalDeliveryError(
-          'This engine cannot enforce the Agent’s Ask me tool rules.',
-        );
-      }
-
       if (!channels) {
+        if (
+          spec.tools?.askBeforeUse?.length &&
+          input.provider !== 'station-agent'
+        )
+          throw new ToolApprovalDeliveryError(
+            'This engine cannot enforce the Agent’s Ask me tool rules.',
+          );
         if (
           input.provider === 'station-agent' &&
           !spec.execution?.agentConnectionId
@@ -568,7 +569,9 @@ export function createSessionAgentResolver(
       try {
         if (options.resolveProjectToolServers) {
           const projectServers = await options.resolveProjectToolServers(input);
-          for (const id of projectServers) coordinatorAdded.delete(id);
+          for (const id of projectServers) {
+            if (id !== 'station-control') coordinatorAdded.delete(id);
+          }
           spec = withProjectToolDefaults(spec, projectServers);
         }
         await options.validateProjectTools?.(slug, spec, input);
@@ -579,6 +582,24 @@ export function createSessionAgentResolver(
           'Project tool permissions could not be verified. Try again after restoring the Project and its policy.',
         );
       }
+      if (spec.tools) {
+        spec = {
+          ...spec,
+          tools: guardUnreviewedToolGrants(
+            spec.tools,
+            spec.tools.mcpServers.filter((id) => id !== 'station-control'),
+          ),
+        };
+      }
+      if (
+        spec.tools?.askBeforeUse?.length &&
+        !['station-agent', 'claude'].includes(input.provider)
+      ) {
+        throw new ToolApprovalDeliveryError(
+          'This engine cannot enforce the Agent’s Ask me tool rules.',
+        );
+      }
+
       const definition: ResolvedAgentDefinition = { slug };
       const report: SessionCapabilityDeliveryMetadata = { agentSlug: slug };
 

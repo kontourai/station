@@ -22,6 +22,7 @@ import { toolLibraryCatalog } from '../../services/plugins/tool-library-catalog.
 import {
   type AgentToolSourceIntent,
   assertToolSourceAvailable,
+  guardUnreviewedToolGrants,
   reviewAgentToolSources,
   ToolLibraryRefusal,
   ToolLibraryService,
@@ -142,6 +143,7 @@ export function runtimeToolLibraryDependencies(
     id: string,
     connectionId: string | undefined,
     project?: { id: string; slug: string },
+    needsAsk = true,
   ): Promise<string> {
     const home = context.configLoader.getProjectHomeDir();
     const observed = readIntegrationInstanceId(home, id);
@@ -159,25 +161,29 @@ export function runtimeToolLibraryDependencies(
             (row) => row.id === connectionId,
           )
         : undefined;
-    const engineId =
-      connectionId && connectionId !== 'station'
-        ? engine && resolveEngineCapabilityMatrix(engine.id, engine).engineId
-        : 'station';
+    const matrix = resolveEngineCapabilityMatrix(connectionId, engine);
+    const engineId = matrix.engineId;
     if (
-      (engineId !== 'station' && engineId !== 'claude') ||
+      (connectionId && connectionId !== 'station' && !engine) ||
+      matrix.toolServers.state === 'unsupported' ||
       engine?.enabled === false ||
       definition.kind !== 'mcp' ||
       definition.enabled === false ||
       definition.probe?.ok === false ||
-      (engineId === 'claude' &&
-        ((definition.env && Object.keys(definition.env).length > 0) ||
-          (definition.credentialOwnership &&
-            definition.transport !== 'sse' &&
-            definition.transport !== 'streamable-http')))
+      (needsAsk && engineId !== 'station' && engineId !== 'claude') ||
+      (engineId !== 'station' &&
+        definition.env &&
+        Object.keys(definition.env).length > 0) ||
+      (engineId !== 'station' &&
+        definition.credentialOwnership &&
+        (!['claude', 'codex'].includes(engineId) ||
+          !['sse', 'streamable-http'].includes(definition.transport ?? '')))
     )
       throw new ToolLibraryRefusal(
         'conflict',
-        'This engine cannot deliver this tool server with Ask me first.',
+        needsAsk
+          ? 'This engine cannot deliver this tool server with Ask me first.'
+          : 'This engine cannot deliver this tool server.',
       );
     const instance =
       observed ?? (await context.configLoader.integrationInstanceId(id));
@@ -378,6 +384,10 @@ export function runtimeToolLibraryDependencies(
           'This engine cannot enforce Ask me rules. Choose Station or Claude.',
         );
       const publicSlug = slug ?? `project-agent-${randomUUID()}`;
+      const connectionId =
+        chosenEngine === 'station'
+          ? undefined
+          : engineConnectionId(draft.engineId);
       const spec = {
         slug: publicSlug,
         name: draft.name,
@@ -390,9 +400,7 @@ export function runtimeToolLibraryDependencies(
           permission: 'view',
         },
         execution: {
-          ...(chosenEngine === 'station'
-            ? {}
-            : { agentConnectionId: engineConnectionId(draft.engineId) }),
+          ...(connectionId && { agentConnectionId: connectionId }),
           approvalMode: 'ask',
         },
         tools: { ...draft.tools, mcpMode: 'replace', browser: false },
@@ -407,9 +415,41 @@ export function runtimeToolLibraryDependencies(
           const exists = (await context.agentService.listAgents()).some(
             (row) => row.slug === publicSlug,
           );
+          const previous = exists
+            ? await context.agentService.getAgent(publicSlug)
+            : undefined;
+          const tools = await reviewAgentToolSources(
+            previous?.tools,
+            spec.tools,
+            draft,
+            (id) =>
+              reviewSource(
+                id,
+                connectionId,
+                project,
+                chosenEngine === 'station' ||
+                  chosenEngine === 'claude' ||
+                  !!spec.tools.askBeforeUse?.length,
+              ),
+            {
+              revalidate: true,
+              requireConsent: true,
+              defaultAsk:
+                chosenEngine === 'station' || chosenEngine === 'claude',
+            },
+          );
+          await authorize();
           begin();
-          if (exists) await context.agentService.updateAgent(publicSlug, spec);
-          else await context.agentService.createAgent(spec);
+          if (previous) {
+            await context.agentService.updateAgent(publicSlug, {
+              ...spec,
+              tools,
+              commands: previous.commands,
+              skills: previous.skills,
+            });
+          } else {
+            await context.agentService.createAgent({ ...spec, tools });
+          }
         },
         { resolveAgentSlug: () => publicSlug, activationMode: 'defer' },
       );
@@ -445,7 +485,39 @@ export function runtimeToolLibraryDependencies(
         tools: NonNullable<AgentSpec['tools']>;
       },
       intent?: AgentToolSourceIntent,
+      revalidate?: boolean,
     ) {
+      const trusted = guardUnreviewedToolGrants(
+        {
+          ...candidate.tools,
+          mcpServerInstances: previous?.tools?.mcpServerInstances,
+        },
+        candidate.tools.mcpServers,
+      );
+      const needsAsk =
+        !!trusted.askBeforeUse?.length ||
+        candidate.tools.mcpServers.some(
+          (id) => !previous?.tools?.mcpServers?.includes(id),
+        );
+      const connectionId = candidate.execution?.agentConnectionId;
+      if (
+        revalidate &&
+        needsAsk &&
+        connectionId &&
+        connectionId !== 'station'
+      ) {
+        const selected = (
+          await context.connectionService.listRuntimeConnections()
+        ).find((engine) => engine.id === connectionId);
+        const kind =
+          selected &&
+          resolveEngineCapabilityMatrix(selected.id, selected).engineId;
+        if (kind !== 'station' && kind !== 'claude')
+          throw new ToolLibraryRefusal(
+            'conflict',
+            'This engine cannot enforce Ask me rules. Remove or review those settings before changing engines.',
+          );
+      }
       return reviewAgentToolSources(
         previous?.tools,
         candidate.tools,
@@ -459,8 +531,9 @@ export function runtimeToolLibraryDependencies(
             );
           const instance = await reviewSource(
             id,
-            candidate.execution?.agentConnectionId,
+            connectionId,
             access.project,
+            needsAsk,
           );
           const current = await actor(c, candidate.project);
           if (
@@ -474,6 +547,7 @@ export function runtimeToolLibraryDependencies(
             );
           return instance;
         },
+        { revalidate },
       );
     },
   };

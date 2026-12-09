@@ -9,6 +9,7 @@ import type {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
+  type AgentToolSourceIntent,
   assertToolSourceAvailable,
   ToolLibraryRefusal,
   type ToolLibraryService,
@@ -44,7 +45,7 @@ export interface ToolLibraryRouteDeps {
   getAgent(slug: string): Promise<AgentSpec>;
   saveAgent(
     slug: string | undefined,
-    draft: ProjectAgentDraft,
+    draft: ProjectAgentDraft & AgentToolSourceIntent,
     project: { id: string; slug: string },
     authorize: () => Promise<void>,
   ): Promise<string>;
@@ -74,6 +75,8 @@ const draftSchema = z
     prompt: z.string().max(50000),
     engineId: id,
     tools: toolRules,
+    sourceReview: z.record(id, id).optional(),
+    sourceConsent: z.record(id, id).optional(),
   })
   .strict();
 

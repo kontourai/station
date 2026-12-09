@@ -7,6 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
@@ -25,7 +26,12 @@ import { createAgentRoutes } from '../agents.js';
 
 const makeTempDir = trackTempDirs();
 
-function fixture(reviewSource?: (id: string) => Promise<string>) {
+function fixture(
+  reviewSource?: (
+    id: string,
+    candidate: Pick<AgentSpec, 'execution' | 'project'>,
+  ) => Promise<string>,
+) {
   const home = makeTempDir('station-agent-audience-');
   // An Agent may only be owned by a Project that exists (`owningProjectExists`).
   mkdirSync(join(home, 'projects', 'clients'), { recursive: true });
@@ -56,12 +62,13 @@ function fixture(reviewSource?: (id: string) => Promise<string>) {
       undefined,
       undefined,
       reviewSource
-        ? (_c, previous, candidate, intent) =>
+        ? (_c, previous, candidate, intent, revalidate) =>
             reviewAgentToolSources(
               previous?.tools,
               candidate.tools,
               intent,
-              reviewSource,
+              (id) => reviewSource(id, candidate),
+              { revalidate },
             )
         : undefined,
     ),
@@ -354,7 +361,10 @@ async function openFixtureApprovalPolicy(
   });
   expect(agent).toBeDefined();
   const evaluate = createStagedPreToolPolicyEvaluator({
-    spec,
+    spec: {
+      ...spec,
+      tools: spec.tools && { ...spec.tools, askBeforeUse: agent?.askBeforeUse },
+    },
     toolNameMapping: new Map(),
     isGranted: (tool) =>
       isAutoApprovedExternalTool(
@@ -520,4 +530,84 @@ test('creates a Station-engine agent with empty instructions', async () => {
   const saved = await configLoader.loadAgent(result.body.data.slug);
   expect(saved.prompt).toBe('');
   expect(saved.execution?.agentConnectionId).toBeUndefined();
+});
+
+test('engine and Project changes review unchanged tool settings before persistence', async () => {
+  const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+  const { create, update, configLoader } = fixture(async (_id, candidate) => {
+    if (candidate.execution?.agentConnectionId === 'codex-fixture') {
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'This engine cannot enforce Ask rules.',
+      );
+    }
+    if (candidate.project === 'clients') {
+      throw new ToolLibraryRefusal(
+        'forbidden',
+        'The Project does not allow this source.',
+      );
+    }
+    return instance;
+  });
+  const created = await create({ tools: { mcpServers: ['reports'] } });
+  expect(created.status).toBe(201);
+  const slug = created.body.data.slug;
+  const codex = await update(slug, {
+    execution: { agentConnectionId: 'codex-fixture' },
+  });
+  expect(codex.status).toBe(409);
+  expect(await codex.json()).toMatchObject({ persisted: false });
+  const project = await update(slug, { project: 'clients' });
+  expect(project.status).toBe(403);
+  const original = await configLoader.loadAgent(slug);
+  expect(original.project).toBeUndefined();
+  expect(original.execution?.agentConnectionId).toBeUndefined();
+  const claude = await update(slug, {
+    execution: { agentConnectionId: 'claude-fixture' },
+  });
+  expect(claude.status).toBe(200);
+  const policy = await openFixtureApprovalPolicy(configLoader, slug, instance);
+  expect(policy.offered).toEqual(['reports']);
+  await expect(policy.evaluate('mcp__reports__future')).resolves.toMatchObject({
+    behavior: 'ask',
+    required: true,
+  });
+});
+
+test('a legacy unbound source-wide grant is inactive until explicitly reviewed', async () => {
+  const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+  const { home, configLoader, update } = fixture(async () => instance);
+  const slug = 'legacy-reports';
+  const tools = { mcpServers: ['reports'], autoApprove: ['reports_*'] };
+  const path = join(home, 'agents', slug);
+  mkdirSync(path, { recursive: true });
+  writeFileSync(
+    join(path, 'agent.json'),
+    JSON.stringify({ name: 'Legacy reports', prompt: 'Help.', tools }),
+  );
+  const legacy = await openFixtureApprovalPolicy(configLoader, slug, instance);
+  expect(legacy.offered).toEqual(['reports']);
+  await expect(legacy.evaluate('mcp__reports__future')).resolves.toMatchObject({
+    behavior: 'ask',
+    required: true,
+  });
+  const saved = await update(slug, {
+    tools,
+    editorSave: {
+      sourceReview: { reports: instance },
+      sourceConsent: { reports: instance },
+    },
+  });
+  expect(saved.status).toBe(200);
+  const reviewed = await openFixtureApprovalPolicy(
+    configLoader,
+    slug,
+    instance,
+  );
+  await expect(
+    reviewed.evaluate('mcp__reports__future'),
+  ).resolves.toMatchObject({ behavior: 'allow' });
+  await expect(
+    openFixtureApprovalPolicy(configLoader, slug, 'replacement'),
+  ).rejects.toThrow('The tool server changed.');
 });

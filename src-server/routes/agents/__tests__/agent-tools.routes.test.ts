@@ -416,3 +416,15 @@ describe('Agent Tool Routes', () => {
     );
   });
 });
+
+test('the dedicated attachment route refuses to persist Station Control', async () => {
+  const ctx = createMockRuntimeContext();
+  const app = createAgentToolRoutes(ctx as any);
+  const response = await app.request('/planner/tools', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ toolId: 'station-control' }),
+  });
+  expect(response.status).toBe(403);
+  expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
+});
