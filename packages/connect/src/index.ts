@@ -119,6 +119,7 @@ export {
   retryLocalSelfProvisionAfterRejection,
 } from './core/localSelfProvision';
 export type {
+  PairingCodeReading,
   PairingDeepLinkChannel,
   PairingDeepLinkParseResult,
 } from './core/pairingDeepLink';
@@ -128,6 +129,7 @@ export {
   PAIRING_LINK_REMEDY,
   pairingDeepLinkScheme,
   parsePairingDeepLink,
+  readPairingCode,
 } from './core/pairingDeepLink';
 export type {
   CompletePaired,

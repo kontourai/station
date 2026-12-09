@@ -3,11 +3,12 @@ import {
   DEVICE_PAIRING_OFFER_TTL_MS,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
 } from '@kontourai/station-contracts/environment-security';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { checkPairingAddress } from '../core/devicePairing';
+import { checkPairingAddress } from '../core/pairingAddressCheck';
 import { JoinDevicePairingPanel } from '../react/DevicePairingPanel';
 
 const STATION = 'https://studio.example.test';
@@ -19,7 +20,35 @@ function json(body: unknown, status = 200) {
   });
 }
 
-/** Routes the two paths the panel calls: the address check and the code request. */
+/**
+ * The public handshake a Station built before the address check answered on
+ * 2026-12-08 (shape as recorded; values trimmed).
+ */
+const OLDER_STATION_HANDSHAKE = {
+  schemaVersion: 1,
+  environmentId: '339adbb7-eeb3-4c1e-8fa4-bcb5627e8d18',
+  authentication: { scheme: 'bearer', protocolVersion: 1 },
+  transports: { http: 1, sse: 1, websocket: 1 },
+  compatibility: {
+    serverVersion: '0.2.0',
+    protocolVersion: 4,
+    minClientProtocol: 1,
+  },
+};
+
+/**
+ * That Station's answer to the address check: its scope gate's refusal,
+ * without CORS headers, which a browser hides from a cross-origin page by
+ * failing the fetch.
+ */
+const olderStationHiddenRefusal = () => {
+  throw new TypeError('Failed to fetch');
+};
+
+/**
+ * Routes the paths the panel calls: the address check, the public handshake
+ * (asked only when the check fails) and the code request.
+ */
 function stationFetch(
   check: () => Response | Promise<Response>,
   request: () => Response = () =>
@@ -34,14 +63,23 @@ function stationFetch(
       },
       202,
     ),
+  handshake: () => Response | Promise<Response> = () => {
+    throw new TypeError('Failed to fetch');
+  },
 ) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const path = new URL(String(input)).pathname;
     if (path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH) return check();
+    if (path === PUBLIC_STATION_HANDSHAKE_PATH) return handshake();
     if (path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH) return request();
     throw new Error(`unexpected request to ${path}`);
   });
 }
+const handshakeReads = (spy: ReturnType<typeof stationFetch>) =>
+  spy.mock.calls.filter(
+    ([input]) =>
+      new URL(String(input)).pathname === PUBLIC_STATION_HANDSHAKE_PATH,
+  );
 const codeRequests = (spy: ReturnType<typeof stationFetch>) =>
   spy.mock.calls.filter(
     ([input]) =>
@@ -155,8 +193,8 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     openManual();
     typeAddressAndCode();
     const note = await screen.findByRole('alert');
-    // An older Station that refuses the page looks exactly like an unreachable
-    // one, so the copy covers both.
+    // An older Station whose handshake also refuses the page looks exactly
+    // like an unreachable one, so the copy covers both.
     expect(note.textContent).toContain(
       'No answer from a Station at this address',
     );
@@ -182,6 +220,23 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
       ).toBe(false),
     );
     expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
+  });
+
+  test('a Station from before the check, whose gate hides its refusal, is not refused when its handshake answers', async () => {
+    const spy = stationFetch(olderStationHiddenRefusal, undefined, () =>
+      json(OLDER_STATION_HANDSHAKE),
+    );
+    openManual();
+    typeAddressAndCode();
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    expect(screen.queryByText(/No answer from a Station/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
   });
@@ -433,6 +488,82 @@ describe('checkPairingAddress', () => {
     expect(await checkPairingAddress(STATION)).toEqual({
       state: 'unreachable',
     });
+  });
+
+  // first-run-10: a Station too old to answer the check is not checked. One
+  // built before the route existed refuses it through its scope gate.
+  test.each([
+    ['refusal its browser hides', olderStationHiddenRefusal],
+    [
+      'readable refusal',
+      () => json({ error: { code: 'insufficient_scope' } }, 403),
+    ],
+  ])(
+    'a Station from before the check is unchecked: a %s, then its handshake',
+    async (_label, check) => {
+      const spy = stationFetch(check, undefined, () =>
+        json(OLDER_STATION_HANDSHAKE),
+      );
+      expect(await checkPairingAddress(STATION)).toEqual({
+        state: 'unchecked',
+      });
+      const [url, init] = handshakeReads(spy)[0] ?? [];
+      expect(String(url)).toBe(`${STATION}${PUBLIC_STATION_HANDSHAKE_PATH}`);
+      expect(init).toMatchObject({
+        method: 'GET',
+        credentials: 'omit',
+        redirect: 'error',
+      });
+      expect(init?.headers).toBeUndefined();
+    },
+  );
+
+  test.each([
+    ['no handshake either', olderStationHiddenRefusal],
+    ['a page that is not a Station', () => new Response('<html></html>')],
+    [
+      'a handshake-shaped page with no identity',
+      () => json({ schemaVersion: 1 }),
+    ],
+    [
+      'an oversized handshake',
+      () => json({ ...OLDER_STATION_HANDSHAKE, padding: 'x'.repeat(40_000) }),
+    ],
+    ['a failing handshake', () => json(OLDER_STATION_HANDSHAKE, 503)],
+  ])(
+    'a failed check with %s stays unreachable, never accepted',
+    async (_label, handshake) => {
+      stationFetch(olderStationHiddenRefusal, undefined, handshake);
+      expect(await checkPairingAddress(STATION)).toEqual({
+        state: 'unreachable',
+      });
+    },
+  );
+
+  test('a Station that answers the check is believed: a refusal is not softened by its handshake', async () => {
+    const spy = stationFetch(
+      () => json({ accepts: false }),
+      undefined,
+      () => json(OLDER_STATION_HANDSHAKE),
+    );
+    expect(await checkPairingAddress(STATION)).toEqual({ state: 'blocked' });
+    expect(handshakeReads(spy)).toHaveLength(0);
+  });
+
+  test('a cancelled check asks nothing more', async () => {
+    const abort = new AbortController();
+    const spy = stationFetch(
+      () => {
+        abort.abort();
+        throw new DOMException('aborted', 'AbortError');
+      },
+      undefined,
+      () => json(OLDER_STATION_HANDSHAKE),
+    );
+    expect(await checkPairingAddress(STATION, abort.signal)).toEqual({
+      state: 'unreachable',
+    });
+    expect(handshakeReads(spy)).toHaveLength(0);
   });
 
   test('a page on the Station’s own address is accepted without asking', async () => {
