@@ -12,6 +12,20 @@ import type {
 } from '@kontourai/station-contracts/workspace-browser-pane';
 import type { Page, Route } from '@playwright/test';
 
+const SHELL_RECOVERY_PATH = '/api/plugins/safe-mode';
+
+/** Register after a broad fixture route so it cannot mask this boot read. */
+export async function mockShellRecoveryStatus(page: Page, origin?: string) {
+  await page.route(
+    (url) =>
+      url.pathname === SHELL_RECOVERY_PATH &&
+      (!origin || url.origin === origin),
+    async (route) => {
+      if (!(await fulfillStationShellRead(route))) await route.fallback();
+    },
+  );
+}
+
 export async function enableChatWorkspacePreview(page: Page) {
   await page.route('**/api/feature-previews', (route) =>
     route.fulfill({
@@ -49,7 +63,7 @@ const READS: Readonly<Record<string, unknown>> = {
   '/api/connections/agents': { success: true, data: [] },
   '/api/models': { success: true, data: [] },
   '/api/plugins': { plugins: [] },
-  '/api/plugins/safe-mode': { bootRequested: false, canManage: false },
+  [SHELL_RECOVERY_PATH]: { bootRequested: false, canManage: false },
   '/api/projects': { success: true, data: [] },
   '/api/projects/run-locations': { success: true, data: {} },
   '/api/orchestration/sessions/read-model': { success: true, data: [] },
