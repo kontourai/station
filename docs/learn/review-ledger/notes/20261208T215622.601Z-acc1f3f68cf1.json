@@ -1,0 +1,255 @@
+{
+  "revision": "504d4e67393ac1abb89502b36081556504c4cd4d",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the owner and Project authority paths, bounded automatic anchors without a fingerprint, Station wording for tool warnings, and the task driver reading the brief and review measurement.","inputs":["docs/guides/knowledge.md","scripts/memory-task-eval.ts","src-server/knowledge-store/memory-file-anchors.ts","src-server/knowledge-store/memory-review.ts","src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the canonical-store decision against the revised workspace warnings and evaluation API. Both read the owner-private root and recorded decisions.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The task driver reads the actual owner-authorized review service and compiles the brief and measurement before running the workspace trials.","inputs":["scripts/memory-task-eval.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the bounded SHA-256 read and the representation for an automatic anchor whose fingerprint was unavailable at confirmation.","inputs":["src-server/knowledge-store/memory-file-anchors.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked confirmation for missing, oversized and unbound automatic references. Recall and brief report when a workspace fingerprint is unavailable.","inputs":["src-server/knowledge-store/memory-review.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the additive fresh-turn brief declaration. It gates private dispatch independently of the existing model, session and tool capabilities.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the additive fresh-turn brief declaration. It gates private dispatch independently of the existing model, session and tool capabilities.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the additive fresh-turn brief declaration against ACP connection selection, tool delivery and native continuation.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the additive fresh-turn brief declaration against Claude Code activation, tool delivery and configuration.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the additive fresh-turn brief declaration against Codex approval, replay and launch.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the scoped test for hard policy precedence and the Station wording of the matched-memory warning.","inputs":["src-server/runtime/agents/__tests__/pre-tool-policy.test.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked that hard policy precedes the generic Station warning and that the denial body carries no private memory text.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Traced the pitfall check through authenticated request authority, the persisted Project projection and the post-read owner, Project and delegation checks. The operator access screens and step-up media still follow their recorded authorization flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the capability, recorded owner, first native turn and delegated-child checks. Brief data stays in model input. Durable intent, replay and approval inspection still read the captured request.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

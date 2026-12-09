@@ -460,7 +460,12 @@ import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapt
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
-import { createMemoryBriefProvider } from '../../knowledge-store/memory-brief-provider.js';
+import {
+  createMemoryBriefProvider,
+  type MemoryBriefProviderDeps,
+  privateMemoryAccess,
+  withMemoryBriefRequest,
+} from '../../knowledge-store/memory-brief-provider.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import {
   MEMORY_ADAPTER_ID,
@@ -8780,6 +8785,23 @@ export function configureRuntimeRoutes(
         }
         return projectDelegationAttemptClaim(record, input.attemptId);
       },
+      withPrivateMemoryBrief: (c, send) => {
+        const provider = memoryBriefProvider;
+        if (!isPersonalHost || !provider) return send();
+        let authority: SessionReadAuthority;
+        try {
+          authority = conversationReadAuthorityForContext(c);
+        } catch {
+          return send();
+        }
+        if (authority.mode !== 'personal') return send();
+        const request = c.req.raw;
+        knowledgeReadAuthorities.set(request, authority);
+        return withMemoryBriefRequest(
+          (session) => provider(request, session),
+          send,
+        );
+      },
       executeForegroundMessage: stationServerEntry((input) =>
         executeExecutionTargetMessage(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -9407,8 +9429,11 @@ export function configureRuntimeRoutes(
     }
     await next();
   });
+  const warnedMemoryPitfalls = new Map<string, Set<string>>();
   // Assigned where the private memory objects exist, later in this function.
-  let memoryBriefProvider: RuntimeContext['memoryBrief'] | undefined;
+  let memoryBriefProvider:
+    | ReturnType<typeof createMemoryBriefProvider>
+    | undefined;
   context.app.route(
     '/api/agents',
     createChatRoutes({
@@ -9416,6 +9441,59 @@ export function configureRuntimeRoutes(
       fileConversationOwnerId: (request) => {
         const authority = knowledgeReadAuthorities.get(request);
         return authority?.mode === 'personal' ? authority.userId : undefined;
+      },
+      memoryPitfall: async (request, sessionId, action) => {
+        if (!memoryEnabled()) return false;
+        const owner =
+          context.orchestrationService.sessionRecordedOwnerId(sessionId);
+        const project =
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          );
+        if (
+          !owner ||
+          !project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        const access = privateMemoryAccess(memoryAccessDeps, request, owner);
+        if (!access) return false;
+        const matches = await access.read((scope, root, assertCurrent) =>
+          memoryReview.matchingPitfallIds(
+            scope,
+            root,
+            assertCurrent,
+            project,
+            action,
+          ),
+        );
+        if (
+          !matches?.length ||
+          !access.isCurrent() ||
+          context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
+            owner ||
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          ) !== project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        let warned = warnedMemoryPitfalls.get(sessionId);
+        if (!warned) {
+          warned = new Set();
+          warnedMemoryPitfalls.set(sessionId, warned);
+          if (warnedMemoryPitfalls.size > 5000) {
+            const oldest = warnedMemoryPitfalls.keys().next().value;
+            if (oldest !== undefined) warnedMemoryPitfalls.delete(oldest);
+          }
+        }
+        if (warned.size >= 64) return false;
+        const pitfallId = matches[0];
+        if (!pitfallId || warned.has(pitfallId)) return false;
+        warned.add(pitfallId);
+        return true;
       },
       memoryBrief: (request, session) =>
         memoryBriefProvider
@@ -13207,11 +13285,17 @@ export function configureRuntimeRoutes(
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
     home: context.configLoader.getProjectHomeDir(),
+    workspaceForProject: (slug) => {
+      try {
+        const cwd = context.storageAdapter.getProject(slug).workingDirectory;
+        return cwd ? resolve(expandTilde(cwd)) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
   });
-  // The chat seam asks for the signed-in person's brief on a new session's first turn.
-  memoryBriefProvider = createMemoryBriefProvider({
+  const memoryAccessDeps: Omit<MemoryBriefProviderDeps, 'review'> = {
     manager: memoryRootManager,
-    review: memoryReview,
     enabled: memoryEnabled,
     authority: (request) => knowledgeReadAuthorities.get(request),
     isRequestCurrent: (request) =>
@@ -13222,6 +13306,10 @@ export function configureRuntimeRoutes(
     mayReadRoot: (request, root) => mayUseKnowledgeRoot(request, root, 'view'),
     guardReadResponse: (request, roots, response) =>
       guardKnowledgeReadResponse(request, roots, response),
+  };
+  memoryBriefProvider = createMemoryBriefProvider({
+    ...memoryAccessDeps,
+    review: memoryReview,
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
