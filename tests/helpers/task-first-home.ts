@@ -550,6 +550,17 @@ export async function mockTaskFirstHome(
     // terminal runs, and a turn directory derived from the fixture's events.
     if (route.request().method() === 'GET') {
       const url = new URL(route.request().url());
+      if (path === '/api/me/notifications') {
+        await route.fulfill(json([]));
+        return;
+      }
+      if (
+        path ===
+        '/api/orchestration/sessions/task-first-home/worktree-settlement'
+      ) {
+        await route.fulfill(json({ settlement: null, worktree: null }));
+        return;
+      }
       if (path === '/api/orchestration/agent-schedule/task-first-home') {
         await route.fulfill(json({ wakeUps: [], jobProposals: [], jobs: [] }));
         return;

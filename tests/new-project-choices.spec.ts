@@ -18,24 +18,30 @@ test('new project icon choices and Home scope render at desktop and phone widths
     for (const width of [390, 412, 1440]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 915 });
       await page.goto('/?dock=open');
-      const mobileInbox = page.getByRole('button', {
-        name: 'Chats',
-        exact: true,
-      });
-      await expect
-        .poll(
-          async () =>
-            (await scope.isVisible()) ||
-            (await showInbox.isVisible()) ||
-            (await mobileInbox.isVisible()),
-        )
-        .toBe(true);
-      if (!(await scope.isVisible())) {
+      if (width === 1440) {
+        await expect(scope.or(showInbox)).toBeVisible();
         if (await showInbox.isVisible()) await showInbox.click();
-        else await mobileInbox.click();
+        await expect(scope).toHaveValue('all');
+      } else {
+        const mobileChats = page.getByRole('button', {
+          name: 'Chats',
+          exact: true,
+        });
+        const filter = page.getByRole('button', {
+          name: 'Filter chats',
+          exact: true,
+        });
+        await expect(filter.or(mobileChats)).toBeVisible();
+        if (!(await filter.isVisible())) await mobileChats.click();
+        await filter.click();
+        const filters = page.getByRole('dialog', { name: 'Filter chats' });
+        for (const choice of ['All Stations', 'All projects']) {
+          await expect(
+            filters.getByRole('button', { name: choice, exact: true }),
+          ).toHaveAttribute('aria-pressed', 'true');
+        }
+        await filters.getByRole('button', { name: 'Close filters' }).click();
       }
-      await expect(scope).toBeVisible();
-      await expect(scope).toHaveValue('all');
       await page.evaluate(
         (value) => document.documentElement.setAttribute('data-theme', value),
         theme,
