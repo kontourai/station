@@ -881,7 +881,7 @@
   grid-template-columns: 18px minmax(0, 1fr);
   gap: 6px;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--touch-target-min, 40px);
   padding: 8px;
   border: 0;
   border-radius: 7px;
@@ -909,13 +909,6 @@
    full-screen popover layer into the composer beneath it. */
 .composer-popover-overlay.session-reference-picker__drag-passthrough {
   pointer-events: none;
-}
-
-@media (max-width: 600px) {
-  .composer-mentions__chip,
-  .file-mention-picker__option {
-    min-height: 44px;
-  }
 }
 
 .composer-attachments__thumb {
@@ -2670,6 +2663,39 @@ div.chat-input
 }
 .chat-controls-row > .chat-input__send-group {
   margin-inline-start: 0;
+}
+
+@container (max-width: 420px) {
+  .composer-choices.chat-input__settings
+    > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
+    flex: 0 1 auto;
+    min-width: var(--touch-target-min, 44px);
+  }
+
+  .composer-choices:has(> .chat-input__model-btn--workspace)
+    > .choice-trigger.composer-run-control {
+    flex: none;
+    gap: var(--k-space-1);
+  }
+
+  .composer-choices:has(> .chat-input__model-btn--workspace)
+    > .composer-run-control
+    > :is(.chat-input__chip-stack, .composer-run-control__notice) {
+    display: none;
+  }
+
+  .composer-choices:has(> .chat-input__model-btn--workspace)
+    > .composer-run-control:has(.composer-run-control__notice)
+    .composer-run-control__marks::after {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    width: var(--k-space-1);
+    aspect-ratio: 1;
+    border-radius: var(--st-radius-pill);
+    background: var(--k-caution);
+    content: "";
+  }
 }
 .chat-input__meta:not(
   :has(
