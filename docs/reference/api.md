@@ -6228,6 +6228,18 @@ cover preserve/reset and the observed installed generation. Do not construct
 fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
+Optional `agentEngines` maps a contributed Agent's slug to the engine
+connection it runs on (`null`: Station's own engine). It applies while the
+`plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
+preview marked with `engine: { defaultConnectionId }`: one whose definition
+names no engine and that has no engine choice recorded. Such an Agent without
+an entry gets `defaultConnectionId`, the engine Station's default Agent uses;
+when that is `null` it stays on Station's engine as before. A connection id
+that is not an enabled engine connection returns 400 before anything is
+installed. The choice is recorded like an engine picked on the Agents page, so
+updates keep it. Clients send the field only when the host advertises the
+`pluginAgentEngines` capability; an older host ignores it.
+
 This route uses the [person-approval predicate](../../src-server/routes/plugins/plugin-person-approval.ts):
 internal agent tools and unconfirmed person-device callers cannot install
 directly. An Agent can propose work for a person to complete. Normal request

@@ -3942,6 +3942,12 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
 
+Optional `agentEngines` names the engine connection each contributed Agent
+runs on (`null`: Station's own engine), for Agents whose preview component
+carries `engine`. Send it only when `usePluginAgentEnginesCapability()`
+returns `true`: `false` is a host without the field, `null` an unreadable
+handshake. See [install](api.md#install-plugin).
+
 For verified registry acquisitions, carry the preview's optional
 `registryTrustRevision` in root and dependency consent. The normal SDK/CLI/UI
 paths forward it as an opaque precondition. A preview dependency's

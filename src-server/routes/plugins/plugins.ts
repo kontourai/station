@@ -69,6 +69,8 @@ export function createPluginRoutes(
   eventBus?: EventBus,
   runtime?: {
     recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+    /** #5995: the engine an install gives a contributed Agent. */
+    agentEngineChoice?: import('./plugin-install-routes.js').PluginAgentEngineChoiceDeps;
     onTelemetryRemoval?: (
       publisher: TelemetryPublisherId,
       reason?: TelemetryFeedbackReason,
@@ -377,6 +379,7 @@ export function createPluginRoutes(
   });
   registerPluginInstallRoutes(app, {
     recoveryInventoryPreview: runtime?.recoveryInventoryPreview,
+    agentEngineChoice: runtime?.agentEngineChoice,
     registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,
     packageMcpJournal: runtime?.packageMcpJournal,
     installationHost: runtime?.installationHost,
