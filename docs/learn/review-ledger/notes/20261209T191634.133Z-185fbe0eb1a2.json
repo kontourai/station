@@ -1,0 +1,7 @@
+{
+  "revision": "a41104acc1084c86cded73e34b66b14ffc00eece",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the real Git signal fixture's process-name assertion. It accepts Git's executable name whether ps provides a basename or an absolute path. The caller still receives the signal-specific refusal and can retry.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/__tests__/worktree-output-settlement.test.ts"]}
+  ]
+}
