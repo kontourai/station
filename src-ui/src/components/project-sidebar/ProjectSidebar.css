@@ -470,8 +470,9 @@
     --touch-target-min: 44px;
   }
 
-  .chat-sidebar-group__new {
-    --chat-sidebar-new-opacity: 1;
+  .sidebar__project-row-main:has(.chat-sidebar-group__new) {
+    --chat-sidebar-idle-action-position: static;
+    --chat-sidebar-idle-action-opacity: 1;
   }
 
   .chat-sidebar-toolbar__search kbd {
