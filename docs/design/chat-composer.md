@@ -1361,6 +1361,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Conversation stats row naming the share used; it opens the same stats panel.
+   With the `autopilot-mode` Feature Preview on, the meta row also carries the
+   **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
+   (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
+   caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
+   phone) arms the chat tree for a chosen duration or stops it, stating the scope
+   and end time. Opening it never arms anything; it hides when managed policy
+   blocks arming and no grant is active.
 
 ### 3.1 Provider and model picker
 
