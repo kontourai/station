@@ -39,6 +39,7 @@ import {
   type ToolDef,
   type ToolMetadata,
   toolServerConfigIssue,
+  toolServerSecureEnvironmentNames,
   withStationIntegrationTrustDefaults,
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
@@ -712,6 +713,11 @@ async function writeIntegrationConfigLocked(
     toolServerConfigIssue({
       command: incoming.command,
       args: incoming.args,
+      secureEnvNames: toolServerSecureEnvironmentNames({
+        ...incoming,
+        storedEnvNames: current?.storedEnvNames,
+        secretEnvRefs: current?.secretEnvRefs,
+      }),
     }) === 'arguments'
   )
     throw new Error('Enter a valid credential-free tool server configuration.');
@@ -1223,7 +1229,11 @@ export async function decideIntegrationTrustReview(
 }
 
 function integrationLaunchLabel(def: ToolDef): string | undefined {
-  return toolServerConfigIssue({ ...def, headers: undefined })
+  return toolServerConfigIssue({
+    ...def,
+    headers: undefined,
+    secureEnvNames: toolServerSecureEnvironmentNames(def),
+  })
     ? undefined
     : def.command || def.endpoint;
 }

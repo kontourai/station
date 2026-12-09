@@ -153,6 +153,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     { headers: { 'X-Trace': 'arbitrary-header-sentinel' } },
     { args: ['--password=argument-sentinel'] },
     { args: ['-e', 'REPORT_API_KEY=assignment-sentinel'] },
+    { args: ['--header', 'Authorization: Bearer header-arg-sentinel'] },
+    { args: ['--header=Authorization: Bearer inline-header-sentinel'] },
+    { args: ['-H', 'X-API-Key: short-header-sentinel'] },
+    { args: ['--headers', 'Cookie: cookie-header-sentinel'] },
     {
       transport: 'streamable-http',
       command: undefined,
@@ -168,6 +172,47 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(refusal.status).toBe(400);
     expect(await refusal.text()).not.toContain('sentinel');
   }
+  const placeholderId = 'placeholder-tool';
+  const placeholderArgs = [
+    ...definition.args,
+    '--header',
+    'Authorization: ${REPORT_TOKEN}',
+  ];
+  const unbacked = await request('/reviewed', {
+    ...definition,
+    id: placeholderId,
+    args: placeholderArgs,
+  });
+  expect(unbacked.status).toBe(400);
+  const placeholderCreated = await request('/reviewed', {
+    ...definition,
+    id: placeholderId,
+  });
+  expect(placeholderCreated.status).toBe(201);
+  const placeholderReceipt = (await readJson(placeholderCreated)).data
+    .executionReview;
+  const backed = await request('/placeholder-tool/environment', {
+    executionReview: placeholderReceipt,
+    launch: { command: definition.command, args: placeholderArgs },
+    values: { REPORT_TOKEN: 'fixture-secure-header-value' },
+  });
+  expect(backed.status).toBe(200);
+  const placeholderProjection = (await readJson(backed)).data;
+  expect(placeholderProjection.args).toEqual(placeholderArgs);
+  expect(placeholderProjection.enabled).toBe(false);
+  expect(JSON.stringify(placeholderProjection)).not.toContain(
+    'fixture-secure-header-value',
+  );
+  const placeholderStored = await readFile(
+    join(home, 'integrations', placeholderId, 'integration.json'),
+    'utf8',
+  );
+  expect(JSON.parse(placeholderStored).args).toEqual(placeholderArgs);
+  expect(placeholderStored).not.toContain('fixture-secure-header-value');
+  expect((await request('/placeholder-tool', undefined, 'DELETE')).status).toBe(
+    200,
+  );
+
   const otherProgram = await request(
     '/fixture-tool',
     { args: [...definition.args, 'another-editor'] },
@@ -191,10 +236,44 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     'another-editor',
   ]);
   const changed = (await readJson(await app.request('/fixture-tool'))).data;
+  const otherLoader = new ConfigLoader({ projectHomeDir: home });
+  const save = loader.saveIntegration.bind(loader);
+  const concurrentArgs = [...definition.args, 'written-after-review'];
+  const storageWrite = vi
+    .spyOn(loader, 'saveIntegration')
+    .mockImplementationOnce(async (id, next, options) => {
+      await otherLoader.saveIntegration(id, {
+        ...next,
+        args: concurrentArgs,
+        secretEnv: undefined,
+      });
+      await save(id, next, options);
+    });
+  const concurrent = await request('/fixture-tool/environment', {
+    executionReview: changed.executionReview,
+    launch: { command: definition.command, args: definition.args },
+    values: { STATION_FIXTURE_SECURE: 'blocked-race-fixture-value' },
+  });
+  expect(storageWrite).toHaveBeenCalledOnce();
+  storageWrite.mockRestore();
+  expect(concurrent.status).toBe(409);
+  expect((await loader.loadIntegration(definition.id)).args).toEqual(
+    concurrentArgs,
+  );
+  expect(() =>
+    new ToolServerCredentialStore(home).get(
+      definition.id,
+      'STATION_FIXTURE_SECURE',
+    ),
+  ).toThrow('credential is missing');
+  await expect(readFile(marker, 'utf8')).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
+  const afterRace = (await readJson(await app.request('/fixture-tool'))).data;
 
   const credentials = await request('/fixture-tool/environment', {
     launch: { command: definition.command, args: definition.args },
-    executionReview: changed.executionReview,
+    executionReview: afterRace.executionReview,
     values: { STATION_FIXTURE_SECURE: 'fixture-secure-value' },
   });
   expect(credentials.status, await credentials.clone().text()).toBe(200);

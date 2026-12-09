@@ -63,6 +63,7 @@ export function AddToolServerDialog({
   const tabId = useId();
   const serverChoiceId = useId();
   const transportId = useId();
+  const pasteIssueId = useId();
   const [mode, setMode] = useState<'paste' | 'form'>('paste');
   const [search, setSearch] = useState('');
   const [source, setSource] = useState('');
@@ -74,6 +75,7 @@ export function AddToolServerDialog({
   const [chosen, setChosen] = useState('');
   const [cleaned, setCleaned] = useState('');
   const [movedNames, setMovedNames] = useState<string[]>([]);
+  const [pasteIssue, setPasteIssue] = useState<string>();
   const [error, setError] = useState<string>();
   const [added, setAdded] = useState<IntegrationViewModel>();
   const [giving, setGiving] = useState(false);
@@ -90,10 +92,20 @@ export function AddToolServerDialog({
   const environment = useSaveToolServerEnvironmentMutation();
   const check = useReconnectIntegrationMutation();
   const enable = useSetIntegrationEnabledMutation();
-  const manualIssue = toolServerConfigIssue(manual);
+  const secureValues = Object.fromEntries(
+    Object.entries(manual.secretEnv ?? {}).filter(([, value]) => value !== ''),
+  );
+  const manualIssue = toolServerConfigIssue({
+    ...manual,
+    secureEnvNames: Object.keys(secureValues),
+  });
   const own = tab === 'own';
   const local = own
-    ? manual.transport === 'stdio'
+    ? manual.transport === 'stdio' &&
+      (mode === 'form' ||
+        Boolean(chosen) ||
+        (candidates.length > 0 &&
+          candidates.every(({ draft }) => draft.transport === 'stdio')))
     : review.data?.execution.transport === 'stdio';
   const [working, setWorking] = useState(false);
   const pending = working || enable.isPending;
@@ -116,11 +128,12 @@ export function AddToolServerDialog({
     setCleaned('');
     setMovedNames([]);
     setManual(EMPTY);
+    setPasteIssue(undefined);
     setError(undefined);
     if (paste.current) paste.current.value = '';
     const parsed = extractPastedSecrets(value, 'tool-server');
     if (!('candidates' in parsed)) {
-      setError(parsed.error);
+      setPasteIssue(parsed.error);
       return;
     }
     setCandidates(parsed.candidates);
@@ -139,6 +152,7 @@ export function AddToolServerDialog({
   }
 
   function clearInputs() {
+    setPasteIssue(undefined);
     setManual(EMPTY);
     setCandidates([]);
     setChosen('');
@@ -161,11 +175,25 @@ export function AddToolServerDialog({
             issuer,
           }
         : undefined;
-    const { id, displayName, transport, command, args, endpoint, secretEnv } =
-      manual;
+    const { id, displayName, transport, command, args, endpoint } = manual;
+    const requiresSecureLaunch =
+      own && toolServerConfigIssue(manual) === 'arguments';
     setWorking(true);
     setError(undefined);
-    clearInputs();
+    setManual((current) => ({
+      ...current,
+      secretEnv: Object.fromEntries(
+        Object.keys(current.secretEnv ?? {}).map((name) => [name, '']),
+      ),
+    }));
+    setCandidates((current) =>
+      current.map(({ draft, secureValues }) => ({
+        draft,
+        secureValues: Object.fromEntries(
+          Object.keys(secureValues).map((name) => [name, '']),
+        ),
+      })),
+    );
     try {
       if (!own && !catalogue) return;
       let saved = catalogue
@@ -175,16 +203,23 @@ export function AddToolServerDialog({
             displayName: displayName ?? id,
             transport,
             command,
-            args,
+            args: requiresSecureLaunch ? undefined : args,
             endpoint,
           });
-      setAdded(saved);
+      const hasSecureValues = Object.keys(secureValues).length > 0;
+      setAdded(
+        hasSecureValues ? { ...saved, executionReview: undefined } : saved,
+      );
       if (!saved.executionReview) throw new Error('Missing saved review');
-      if (secretEnv && Object.keys(secretEnv).length) {
+      if (hasSecureValues) {
         saved = await environment.mutateAsync({
           id: saved.id,
           executionReview: saved.executionReview,
-          values: secretEnv,
+          launch:
+            requiresSecureLaunch && command
+              ? { command, args: args ?? [] }
+              : undefined,
+          values: secureValues,
         });
         setAdded(saved);
       }
@@ -194,6 +229,7 @@ export function AddToolServerDialog({
         executionReview: saved.executionReview,
       });
       setAdded({ ...saved, ...checked, enabled: false });
+      clearInputs();
     } catch {
       setError(
         'Could not finish adding and checking the tool server. Review the saved settings or check for a Station update.',
@@ -255,63 +291,78 @@ export function AddToolServerDialog({
       onClose={onClose}
       dismissible={!pending}
       size="lg"
+      panelClassName="tool-server-add"
       footer={
-        added ? (
-          <ActionRow
-            overflowLabel="More tool server actions"
-            overflow={[
-              {
-                key: 'open-settings',
-                label: 'Open settings',
-                disabled: pending,
-                onSelect: () => onOpen(added.id),
-              },
-            ]}
-            secondary={
-              <Button variant="ghost" disabled={pending} onClick={onClose}>
-                Not now
-              </Button>
-            }
-            primary={
-              added.enabled === false ? (
-                <Button
-                  variant="primary"
-                  pending={pending}
-                  disabled={working || installed.isFetching || !currentReview}
-                  onClick={() =>
-                    void turnOn({ ...added, executionReview: currentReview })
-                  }
-                >
-                  Turn on
-                </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  disabled={!added.instanceId}
-                  onClick={() => setGiving(true)}
-                >
-                  Give it to agents
-                </Button>
+        added || own || entry || error ? (
+          <div className="tool-server-add-footer">
+            {error && (
+              <p className="editor-error" role="alert">
+                {error}
+              </p>
+            )}
+            {added ? (
+              <ActionRow
+                overflowLabel="More tool server actions"
+                overflow={[
+                  {
+                    key: 'open-settings',
+                    label: 'Open settings',
+                    disabled: pending,
+                    onSelect: () => onOpen(added.id),
+                  },
+                ]}
+                secondary={
+                  <Button variant="ghost" disabled={pending} onClick={onClose}>
+                    Not now
+                  </Button>
+                }
+                primary={
+                  added.enabled === false ? (
+                    <Button
+                      variant="primary"
+                      pending={pending}
+                      disabled={
+                        working || installed.isFetching || !currentReview
+                      }
+                      onClick={() =>
+                        void turnOn({
+                          ...added,
+                          executionReview: currentReview,
+                        })
+                      }
+                    >
+                      Turn on
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      disabled={!added.instanceId}
+                      onClick={() => setGiving(true)}
+                    >
+                      Give it to agents
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              (own || entry) && (
+                <div className="tool-server-add-actions">
+                  <Button disabled={pending} onClick={onClose}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    pending={pending}
+                    disabled={!ready}
+                    onClick={() => void addAndCheck()}
+                  >
+                    {action}
+                  </Button>
+                </div>
               )
-            }
-          />
-        ) : (
-          (own || entry) && (
-            <>
-              <Button disabled={pending} onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                pending={pending}
-                disabled={!ready}
-                onClick={() => void addAndCheck()}
-              >
-                {action}
-              </Button>
-            </>
-          )
-        )
+            )}
+          </div>
+        ) : undefined
       }
     >
       {added ? (
@@ -401,8 +452,11 @@ export function AddToolServerDialog({
                       <textarea
                         ref={paste}
                         className="editor-input"
+                        aria-describedby={pasteIssue ? pasteIssueId : undefined}
+                        aria-invalid={pasteIssue ? true : undefined}
                         autoComplete="off"
                         spellCheck={false}
+                        onChange={() => setPasteIssue(undefined)}
                         onPaste={(event) => {
                           event.preventDefault();
                           readPaste(event.clipboardData.getData('text/plain'));
@@ -412,6 +466,15 @@ export function AddToolServerDialog({
                         defaultValue={cleaned}
                       />
                     </label>
+                    {pasteIssue && (
+                      <p
+                        className="editor-error"
+                        id={pasteIssueId}
+                        role="alert"
+                      >
+                        {pasteIssue}
+                      </p>
+                    )}
                     <ActionRow
                       primaryFirst
                       overflowLabel="More configuration actions"
@@ -431,7 +494,7 @@ export function AddToolServerDialog({
                     />
                     {candidates.length > 1 && (
                       <label className="editor-field" htmlFor={serverChoiceId}>
-                        Which one?
+                        <span className="editor-label">Which one?</span>
                         <Select
                           id={serverChoiceId}
                           value={chosen}
@@ -460,7 +523,7 @@ export function AddToolServerDialog({
                 ) : (
                   <>
                     <label className="editor-field">
-                      Name
+                      <span className="editor-label">Name</span>
                       <input
                         className="editor-input"
                         value={manual.displayName ?? ''}
@@ -479,7 +542,7 @@ export function AddToolServerDialog({
                       />
                     </label>
                     <label className="editor-field" htmlFor={transportId}>
-                      Where it runs
+                      <span className="editor-label">Where it runs</span>
                       <Select
                         id={transportId}
                         value={manual.transport}
@@ -503,7 +566,7 @@ export function AddToolServerDialog({
                     {local ? (
                       <>
                         <label className="editor-field">
-                          Command
+                          <span className="editor-label">Command</span>
                           <input
                             className="editor-input"
                             value={manual.command ?? ''}
@@ -516,7 +579,7 @@ export function AddToolServerDialog({
                           />
                         </label>
                         <label className="editor-field">
-                          Arguments
+                          <span className="editor-label">Arguments</span>
                           <textarea
                             className="editor-input"
                             value={manual.args?.join('\n') ?? ''}
@@ -531,7 +594,7 @@ export function AddToolServerDialog({
                       </>
                     ) : (
                       <label className="editor-field">
-                        Address
+                        <span className="editor-label">Address</span>
                         <input
                           className="editor-input"
                           type="url"
@@ -545,9 +608,10 @@ export function AddToolServerDialog({
                         />
                       </label>
                     )}
-                    <p>
-                      Command arguments and web addresses are stored with the
-                      tool server configuration.
+                    <p className="page__subtitle">
+                      {local
+                        ? 'Arguments are saved with the tool server’s settings. Keep secrets in Environment.'
+                        : 'The address is saved with the tool server’s settings. Keep secrets out of it and use sign-in.'}
                     </p>
                   </>
                 )}
@@ -559,12 +623,8 @@ export function AddToolServerDialog({
                   />
                 )}
                 {(manual.command || manual.endpoint) && manualIssue && (
-                  <p role="status">
-                    {
-                      CONFIG_MESSAGES[
-                        toolServerConfigIssue(manual) ?? 'definition'
-                      ]
-                    }
+                  <p className="editor-error" role="status">
+                    {CONFIG_MESSAGES[manualIssue]}
                   </p>
                 )}
               </>
@@ -613,20 +673,36 @@ export function AddToolServerDialog({
                       }
                     />
                   )}
-                  {review.data?.execution.endpoint && (
-                    <p>{review.data.execution.endpoint}</p>
-                  )}
-                  {local && (
-                    <p>
-                      {[
-                        review.data?.execution.command,
-                        ...(review.data?.execution.args ?? []),
-                      ].join(' ')}
-                    </p>
+                  {review.data && (
+                    <dl className="page-facts">
+                      {review.data.execution.endpoint && (
+                        <>
+                          <dt>Address</dt>
+                          <dd>{review.data.execution.endpoint}</dd>
+                        </>
+                      )}
+                      {local && (
+                        <>
+                          <dt>Runs</dt>
+                          <dd>
+                            <code>
+                              {[
+                                review.data.execution.command,
+                                ...(review.data.execution.args ?? []),
+                              ].join(' ')}
+                            </code>
+                          </dd>
+                        </>
+                      )}
+                    </dl>
                   )}
                 </PageSection>
                 {configureClient && (
-                  <PageSection title="Sign-in" headingAs="h4">
+                  <PageSection
+                    title="Sign-in"
+                    bodyClassName="content-stack"
+                    headingAs="h4"
+                  >
                     <label className="editor-field">
                       <span className="editor-label">Authorization server</span>
                       <input
@@ -678,7 +754,7 @@ export function AddToolServerDialog({
                   />
                 ) : registry.error ? (
                   <ErrorState
-                    title="Tool server list unavailable"
+                    title="Couldn't load the tool server list"
                     action={
                       <Button onClick={() => void registry.refetch()}>
                         Retry
@@ -757,7 +833,6 @@ export function AddToolServerDialog({
           </div>
         </>
       )}
-      {error && <ErrorState title={error} />}
     </Dialog>
   );
 }

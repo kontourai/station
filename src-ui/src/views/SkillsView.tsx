@@ -946,7 +946,8 @@ export function SkillsView({
                             <dt>Used by</dt>
                             <dd>
                               {attached.length ? (
-                                <ul>
+                                // biome-ignore lint/a11y/noRedundantRoles: Safari needs an explicit list role when CSS removes its markers.
+                                <ul className="skill-about-users" role="list">
                                   {attached.map((agent) => (
                                     <li key={agent.slug}>
                                       <InlineLink

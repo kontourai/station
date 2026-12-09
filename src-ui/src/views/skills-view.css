@@ -251,3 +251,9 @@
   padding: 0;
   min-width: 0;
 }
+
+.skill-about-users {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

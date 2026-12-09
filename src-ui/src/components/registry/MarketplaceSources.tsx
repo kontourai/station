@@ -1,3 +1,4 @@
+import './MarketplaceSources.css';
 import type {
   RegistrySource,
   RegistrySourceKind,

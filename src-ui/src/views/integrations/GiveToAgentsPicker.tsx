@@ -5,7 +5,7 @@ import {
   useOwnToolAccess,
 } from '@kontourai/station-sdk/tool-library';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
@@ -36,6 +36,7 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
   const access = useOwnToolAccess(client);
   const agents = useAgents();
   const queryClient = useQueryClient();
+  const pickerId = useId();
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const candidates = agents.filter(
     (agent) =>
@@ -110,7 +111,8 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
       }
     >
       {apply.data ? (
-        <ul>
+        // biome-ignore lint/a11y/noRedundantRoles: Safari needs an explicit list role when CSS removes its markers.
+        <ul className="tool-server-results" role="list">
           {apply.data.map((row) => (
             <li key={row.agent}>
               <strong>
@@ -155,9 +157,14 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
               : !canAsk
                 ? 'Engine decides'
                 : null;
+            const reasonId = `${pickerId}-reason-${agent.slug}`;
             return (
-              <div className="tool-server-choice" key={agent.slug}>
+              <div
+                className="tool-server-choice tool-server-agent-choice"
+                key={agent.slug}
+              >
                 <Checkbox
+                  aria-describedby={reason ? reasonId : undefined}
                   checked={checked.has(agent.slug)}
                   disabled={!!reason || apply.isPending}
                   onChange={(selected) => {
@@ -170,12 +177,15 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
                   }}
                 >
                   {agent.name}
-                  {reason && (
-                    <span className="page__subtitle tool-server-choice__reason">
-                      {reason}
-                    </span>
-                  )}
                 </Checkbox>
+                {reason && (
+                  <p
+                    className="page__subtitle tool-server-choice__reason"
+                    id={reasonId}
+                  >
+                    {reason}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -187,7 +197,7 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
             apply.error instanceof StationHttpError &&
             apply.error.status === 404
               ? 'Update Station to give a server to agents here'
-              : 'Could not confirm the attachments'
+              : 'Couldn’t confirm which agents got it. Check Used by, then try again.'
           }
         />
       )}

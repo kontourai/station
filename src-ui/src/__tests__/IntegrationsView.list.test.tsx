@@ -328,3 +328,57 @@ test('Advanced Save switches an existing local command to an HTTP address', asyn
     ],
   ]);
 });
+
+test('Advanced Form and Raw JSON omit literal header values from an older Station read', async () => {
+  const sentinel = 'old-station-header-fixture-value';
+  mount(
+    [
+      {
+        ...fixture[0],
+        transport: 'stdio',
+        command: 'fixture-bridge',
+        args: ['--header', 'Authorization: Bearer ' + sentinel],
+      },
+    ],
+    undefined,
+    'reports',
+  );
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  expect(
+    screen.getByLabelText<HTMLTextAreaElement>('Arguments').value,
+  ).not.toContain(sentinel);
+  fireEvent.click(screen.getByRole('button', { name: 'Raw JSON' }));
+  expect(
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Raw MCP configuration',
+    }).value,
+  ).not.toContain(sentinel);
+});
+
+test('Advanced Save confirms when a stored variable removal turns the server off', async () => {
+  const saved: IntegrationViewModel = {
+    ...fixture[0],
+    transport: 'stdio',
+    command: 'fixture-reader',
+    enabled: true,
+    secretEnvKeys: ['REPORT_TOKEN'],
+  };
+  const servers = [saved];
+  const write = vi.fn(() => {
+    servers[0] = { ...saved, enabled: false, secretEnvKeys: [] };
+    return Response.json({ success: true, data: { enabled: false } });
+  });
+  mount(servers, undefined, saved.id, write);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Remove REPORT_TOKEN' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText('Saved. It’s off until you turn it on again.'),
+  ).toBeTruthy();
+  expect(write).toHaveBeenCalledWith(
+    '/integrations/reports',
+    expect.objectContaining({ removeSecretEnvKeys: ['REPORT_TOKEN'] }),
+  );
+});

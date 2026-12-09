@@ -1271,19 +1271,56 @@ const SECRET_MARKER =
 const SECRET_FLAG =
   /^--?(?:api[-_]?key|token|access[-_]?token|password|secret|authorization|credential)(?:[=:]|$)/i;
 
+const CREDENTIAL_NAME =
+  /(?:^|[-_])(?:api[-_]?key|access[-_]?key|private[-_]?key|token|password|passwd|secret|credential|authorization|cookie)(?:[-_]|$)/i;
+const HEADER_FLAG = /^(?:--headers?(?=[=\s]|$)|-H)(?:[=\s])?(.*)$/;
+const HEADER_PAIR = /^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/i;
+const HEADER_PLACEHOLDER = /^\$\{([a-z_][a-z0-9_]{0,127})\}$/i;
+
+function containsCredentialHeader(
+  args: readonly string[],
+  secureEnvNames: readonly string[],
+): boolean {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index].trim();
+    if (/^(?:Bearer|Basic)\s+\S/i.test(arg)) return true;
+    const flag = HEADER_FLAG.exec(arg);
+    const inline = flag?.[1];
+    const value = flag ? inline || args[++index]?.trim() : arg;
+    const pair = value && HEADER_PAIR.exec(value);
+    if (!flag && (!pair || !CREDENTIAL_NAME.test(pair[1]))) continue;
+    const placeholder = pair && HEADER_PLACEHOLDER.exec(pair[2]);
+    if (!placeholder || !secureEnvNames.includes(placeholder[1])) return true;
+  }
+  return false;
+}
+
 function containsCredentialAssignment(value: string): boolean {
   const assignments = value.matchAll(
     /(?:^|[\s"'=,;])(?:-e)?([a-z_][a-z0-9_]*)=/gi,
   );
   for (const [, name] of assignments) {
-    if (
-      /(?:^|_)(?:api_?key|access_?key|private_?key|token|password|passwd|secret|credential|authorization|cookie)(?:_|$)/i.test(
-        name,
-      )
-    )
-      return true;
+    if (CREDENTIAL_NAME.test(name)) return true;
   }
   return false;
+}
+
+/** Secure field names only. Legacy inline environment values do not back argument references. */
+export function toolServerSecureEnvironmentNames(
+  definition: Pick<
+    ToolDef,
+    'storedEnvNames' | 'secretEnvRefs' | 'secretEnv' | 'removeSecretEnvKeys'
+  >,
+): string[] {
+  const names = new Set([
+    ...(definition.storedEnvNames ?? []),
+    ...Object.keys(definition.secretEnvRefs ?? {}),
+    ...Object.entries(definition.secretEnv ?? {})
+      .filter(([, value]) => value !== '')
+      .map(([name]) => name),
+  ]);
+  for (const name of definition.removeSecretEnvKeys ?? []) names.delete(name);
+  return [...names];
 }
 
 export type ToolServerConfigIssue =
@@ -1299,9 +1336,11 @@ export function toolServerConfigIssue(input: {
   args?: readonly string[];
   endpoint?: string;
   headers?: unknown;
+  secureEnvNames?: readonly string[];
 }): ToolServerConfigIssue | undefined {
   if (input.headers !== undefined) return 'headers';
   if (
+    containsCredentialHeader(input.args ?? [], input.secureEnvNames ?? []) ||
     input.args?.some(
       (arg) =>
         SECRET_FLAG.test(arg) ||
@@ -1310,7 +1349,10 @@ export function toolServerConfigIssue(input: {
     ) ||
     (input.command &&
       (SECRET_MARKER.test(input.command) ||
-        containsCredentialAssignment(input.command)))
+        containsCredentialAssignment(input.command) ||
+        /(?:^|\s)(?:--headers?(?:[=\s]|$)|-H(?:\s|[='"]|[A-Z]))/i.test(
+          input.command,
+        )))
   )
     return 'arguments';
   if (input.transport === 'stdio' || (!input.transport && input.command)) {

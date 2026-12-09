@@ -9,6 +9,7 @@ import {
   type ToolDef,
   type ToolServerEventStreamFrame,
   toolServerConfigIssue,
+  toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool';
 import { LegacyTrustReviewRequiredError } from '@kontourai/station-shared/integration-trust-overlay';
 import {
@@ -247,7 +248,12 @@ function integrationReadProjection(
       }
     : undefined;
   const commandSafe =
-    toolServerConfigIssue({ transport: 'stdio', command, args }) === undefined;
+    toolServerConfigIssue({
+      transport: 'stdio',
+      command,
+      args,
+      secureEnvNames: toolServerSecureEnvironmentNames(def),
+    }) === undefined;
   const endpointSafe =
     endpoint && toolServerConfigIssue({ endpoint }) === undefined;
   return {
@@ -605,7 +611,15 @@ export function createToolRoutes(
       if (
         !instanceId ||
         !launchesCommand(reviewedLaunch) ||
-        toolServerConfigIssue({ ...reviewedLaunch, headers: undefined })
+        toolServerConfigIssue({
+          ...reviewedLaunch,
+          headers: undefined,
+          secureEnvNames: toolServerSecureEnvironmentNames({
+            ...current,
+            secretEnv: values,
+            removeSecretEnvKeys: removeKeys,
+          }),
+        })
       )
         return c.json(
           {
@@ -1417,7 +1431,11 @@ export function createToolRoutes(
       }
       if (
         launchChanged &&
-        toolServerConfigIssue({ ...next, headers: undefined })
+        toolServerConfigIssue({
+          ...next,
+          headers: undefined,
+          secureEnvNames: toolServerSecureEnvironmentNames(next),
+        })
       )
         return c.json(
           {
@@ -1445,7 +1463,10 @@ export function createToolRoutes(
       // #3483: the config writer records untrusted-content permission
       // changes; the authenticated request principal is who made them.
       await mcpService.saveIntegration(merged, ...attribution(c, update));
-      return c.json({ success: true });
+      return c.json({
+        success: true,
+        ...(launchChanged && { data: { enabled: false } }),
+      });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }

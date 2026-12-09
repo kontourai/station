@@ -124,8 +124,18 @@
   flex: 1;
 }
 
+.tool-server-agent-choice {
+  display: grid;
+  align-content: center;
+}
+
+.tool-server-agent-choice > .cb--disabled {
+  min-block-size: 28px;
+}
+
 .tool-server-choice__reason {
-  display: block;
+  margin: 0;
+  padding-inline-start: calc(18px + var(--k-space-2));
 }
 
 .tool-server-tool-list {
@@ -134,10 +144,49 @@
   overflow-wrap: anywhere;
 }
 
+.tool-server-tool-list--choosing,
+.tool-server-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tool-server-tool-list--choosing .cb__label {
+  font-size: inherit;
+}
+
 .tool-server-actions--phone,
-.tool-server-actions--phone > button,
 .customize-section-frame--tools .page-create-action--inline > button {
   inline-size: 100%;
+}
+
+.tool-server-actions--phone > button {
+  flex: 1 1 0;
+}
+
+.tool-server-actions--phone > .action-row__status {
+  flex-basis: 100%;
+}
+
+.tool-server-add-footer {
+  display: grid;
+  inline-size: 100%;
+  justify-items: end;
+  gap: var(--k-space-3);
+}
+
+.tool-server-add-footer > .editor-error {
+  justify-self: stretch;
+  margin: 0;
+}
+
+.tool-server-add-actions {
+  display: flex;
+  gap: var(--k-space-3);
+}
+
+.tool-server-add .page-facts dd {
+  overflow-wrap: anywhere;
 }
 
 .tool-server-save-bar {

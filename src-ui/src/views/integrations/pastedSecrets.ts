@@ -9,9 +9,9 @@ export const CONFIG_MESSAGES: Record<ToolServerConfigIssue, string> = {
   headers:
     'Station can’t keep literal headers for a remote server. Use sign-in instead.',
   arguments:
-    'This config has a secret in its arguments. Put it in an environment variable instead.',
+    'Station can’t keep a secret in arguments. Put it in an environment variable instead.',
   address:
-    'Use an HTTP or HTTPS address without credentials, query parameters or a fragment.',
+    'Station can’t keep credentials, query parameters or a fragment in an address. Use a plain HTTP or HTTPS address.',
   definition: 'Enter a valid MCP configuration.',
 };
 
@@ -32,6 +32,7 @@ function record(input: unknown): input is Record<string, unknown> {
 export function extractPastedSecrets(
   text: string,
   fallbackId = '',
+  savedSecretNames: readonly string[] = [],
 ):
   | { candidates: PastedServer[]; cleaned: string; error?: never }
   | { error: string } {
@@ -93,9 +94,6 @@ export function extractPastedSecrets(
       args,
       endpoint: url ?? endpoint,
     } satisfies Draft;
-    const problem = toolServerConfigIssue({ ...draft, headers });
-    if (problem) return { error: CONFIG_MESSAGES[problem] };
-
     const secrets: Array<[string, string]> = [];
     for (const [name, value] of Object.entries(env ?? {})) {
       if (
@@ -106,6 +104,12 @@ export function extractPastedSecrets(
         return { error: CONFIG_MESSAGES.definition };
       if (value && value !== '${' + name + '}') secrets.push([name, value]);
     }
+    const problem = toolServerConfigIssue({
+      ...draft,
+      headers,
+      secureEnvNames: [...savedSecretNames, ...secrets.map(([name]) => name)],
+    });
+    if (problem) return { error: CONFIG_MESSAGES[problem] };
     candidates.push({ draft, secureValues: Object.fromEntries(secrets) });
     cleaned[id || 'tool-server'] = {
       ...(draft.transport === 'stdio'

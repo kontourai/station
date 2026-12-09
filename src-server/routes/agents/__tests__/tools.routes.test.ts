@@ -1075,38 +1075,104 @@ describe('Tool Routes', () => {
     expect(raw).not.toHaveProperty('args');
   });
 
-  test('ordinary tool server creation refuses credential assignments before publishing a definition', async () => {
-    const home = makeTempDir('tool-launch-credentials-');
-    const service = createMockMCPService();
-    service.getIntegration.mockRejectedValue(new Error('Not found'));
-    service.saveIntegration.mockImplementation((def) =>
-      saveIntegrationConfig(home, def.id, def),
-    );
-    const app = createToolRoutes(service as any, vi.fn());
-    const request = new Request('http://station.test/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: 'fixture-tool',
+  test.each([
+    {
+      shape: 'credential assignments',
+      args: ['-e', 'API_KEY=opaque-fixture-value'],
+    },
+    {
+      shape: 'split Authorization headers',
+      args: ['--header', 'Authorization: Bearer opaque-fixture-value'],
+    },
+    {
+      shape: 'inline Authorization headers',
+      args: ['--header=Authorization: Bearer opaque-fixture-value'],
+    },
+    {
+      shape: 'short API-key header flags',
+      args: ['-H', 'X-API-Key: opaque-fixture-value'],
+    },
+  ])(
+    'ordinary tool server creation refuses $shape before publishing a definition',
+    async ({ args }) => {
+      const home = makeTempDir('tool-launch-credentials-');
+      const service = createMockMCPService();
+      service.getIntegration.mockRejectedValue(new Error('Not found'));
+      service.saveIntegration.mockImplementation((def) =>
+        saveIntegrationConfig(home, def.id, def),
+      );
+      const app = createToolRoutes(service as any, vi.fn());
+      const request = new Request('http://station.test/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'fixture-tool',
+          kind: 'mcp',
+          transport: 'stdio',
+          command: 'fixture-program',
+          args,
+        }),
+      });
+      setRuntimeAuthenticatedRequestPrincipal(request, {
+        kind: 'credential',
+        authority: 'operator-credential',
+        credential: 'fixture-operator',
+        source: 'bearer',
+      });
+
+      const refused = await app.fetch(request);
+      expect(refused.status).toBe(400);
+      expect(await refused.text()).not.toContain('opaque-fixture-value');
+      await expect(
+        readFile(
+          join(home, 'integrations', 'fixture-tool', 'integration.json'),
+        ),
+      ).rejects.toMatchObject({ code: 'ENOENT' });
+    },
+  );
+
+  test('omits legacy credential-bearing launch arguments from list and detail', async () => {
+    const home = makeTempDir('legacy-tool-arguments-');
+    const id = 'old-reports';
+    const folder = join(home, 'integrations', id);
+    const secret = 'private-header-fixture-value';
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      join(folder, 'integration.json'),
+      JSON.stringify({
+        id,
         kind: 'mcp',
         transport: 'stdio',
-        command: 'fixture-program',
-        args: ['-e', 'API_KEY=opaque-fixture-value'],
+        command: 'fixture-bridge',
+        args: ['-H', 'X-API-Key: ' + secret],
+        enabled: false,
       }),
-    });
-    setRuntimeAuthenticatedRequestPrincipal(request, {
-      kind: 'credential',
-      authority: 'operator-credential',
-      credential: 'fixture-operator',
-      source: 'bearer',
-    });
+    );
+    const service = new MCPService(
+      new ConfigLoader({ projectHomeDir: home }),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const app = createToolRoutes(service, vi.fn());
 
-    const refused = await app.fetch(request);
-    expect(refused.status).toBe(400);
-    expect(await refused.text()).not.toContain('opaque-fixture-value');
-    await expect(
-      readFile(join(home, 'integrations', 'fixture-tool', 'integration.json')),
-    ).rejects.toMatchObject({ code: 'ENOENT' });
+    const listed = await app.request('/');
+    expect(listed.status).toBe(200);
+    const listBody = await json(listed);
+    const row = listBody.data.find((entry: { id: string }) => entry.id === id);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('source');
+    expect(JSON.stringify(listBody)).not.toContain(secret);
+
+    const detail = await app.request('/' + id);
+    expect(detail.status).toBe(200);
+    const detailBody = await json(detail);
+    expect(detailBody.data).toMatchObject({ id, enabled: false });
+    expect(detailBody.data).not.toHaveProperty('args');
+    expect(JSON.stringify(detailBody)).not.toContain(secret);
   });
 
   test('a concurrent definition write cannot receive the Advanced Save credentials', async () => {

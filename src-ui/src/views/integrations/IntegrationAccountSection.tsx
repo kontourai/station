@@ -149,7 +149,7 @@ function IntegrationAccountControls({
       </h3>
       <p className="agent-editor__section-desc">
         {sharedAccount
-          ? 'This integration uses the shared Station account.'
+          ? 'This tool server uses the shared Station account.'
           : 'Each person connects their own account.'}
       </p>
       {requireSave ? (
@@ -167,7 +167,7 @@ function IntegrationAccountControls({
           <p role="status" className="integration-account__status">
             {connectedLabel}
           </p>
-          <p>{signInStatus}</p>
+          <p className="integration-account__status">{signInStatus}</p>
           <ScopesField
             id={scopesId}
             label="Scopes"

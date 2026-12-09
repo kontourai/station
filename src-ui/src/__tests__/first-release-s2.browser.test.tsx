@@ -99,6 +99,7 @@ const fixture = `
     endpoint: 'https://notes.example.test/mcp', enabled: false, executionReview: 'a'.repeat(64),
   };
   let scene = 'base';
+  let savedOff = false;
   let visit = 0;
   const root = createRoot(document.getElementById('root'));
   window.fetch = async (input, init) => {
@@ -141,6 +142,13 @@ const fixture = `
       return ok({ ...disabled, restartRequired: true });
     }
     if (path === '/integrations/reports') {
+      if (scene === 'save-turns-off') {
+        if (init?.method === 'PUT') {
+          savedOff = true;
+          return ok({ enabled: false });
+        }
+        return ok({ ...report, enabled: !savedOff, secretEnvKeys: savedOff ? [] : ['REPORT_TOKEN'] });
+      }
       return ok(scene === 'detail-unchecked' ? { ...report, probe: undefined, tools: [] } : report);
     }
     if (path === '/integrations/station-docs') return ok(builtIn);
@@ -246,6 +254,7 @@ const fixture = `
   }
   window.setFixture = (nextScene, path) => {
     scene = nextScene;
+    savedOff = false;
     client.clear();
     navigationStore.navigate(path);
     root.render(
@@ -313,6 +322,7 @@ test.each([1440, 390])(
           if (out)
             await page.screenshot({
               path: join(out, `${name}-${width}-${theme}.png`),
+              animations: 'disabled',
             });
         };
         const open = (path: string) =>
@@ -366,9 +376,21 @@ test.each([1440, 390])(
           name: 'Reference Library',
         });
         await listing.waitFor();
+        const sourceToolbar = addDialog.locator('.marketplaces__toolbar');
+        expect(
+          await sourceToolbar.evaluate((el) => getComputedStyle(el).display),
+        ).toBe('flex');
         await capture('add-tool-server-list');
         await listing.click();
         await page.getByRole('heading', { name: 'About' }).waitFor();
+        await addDialog.getByText('Address', { exact: true }).waitFor();
+        const issuer = await addDialog
+          .getByLabel('Authorization server')
+          .boundingBox();
+        const clientId = await addDialog
+          .getByText('Client ID', { exact: true })
+          .boundingBox();
+        expect(clientId!.y - (issuer!.y + issuer!.height)).toBeGreaterThan(2);
         await capture('add-tool-server-review');
         await page
           .getByLabel('Authorization server')
@@ -421,7 +443,7 @@ test.each([1440, 390])(
           expect(rect!.y + rect!.height).toBeGreaterThan(height - 60);
         }
         await capture('browse-skills');
-        if (out && theme === 'light') {
+        if (theme === 'light' || out) {
           const scene = (name: string, path: string) =>
             page.evaluate(
               ([fixtureName, address]) =>
@@ -489,16 +511,42 @@ test.each([1440, 390])(
 
           await scene('list-status', '/customize/tools/needs-check');
           await button('See why').click();
+          if (width === 390) {
+            const check = await button('Check now').first().boundingBox();
+            const menu = await button('More tool server actions').boundingBox();
+            expect(Math.abs(check!.y - menu!.y)).toBeLessThan(8);
+            expect(check!.width).toBeGreaterThan(menu!.width * 2);
+          }
           await submitScreenshot(
             'tool-detail-reason',
             'The server did not answer.',
           );
           await scene('base', detail);
+          const tools = page.getByRole('region', { name: 'Tools it provides' });
+          const readSize = await tools
+            .getByText('read_report', { exact: true })
+            .evaluate((el) => getComputedStyle(el).fontSize);
           await button('Choose tools').click();
           await page.getByRole('checkbox', { name: 'read_report' }).uncheck();
+          const chooseName = tools.getByText('read_report', { exact: true });
+          expect(
+            await chooseName.evaluate((el) => getComputedStyle(el).fontSize),
+          ).toBe(readSize);
+          expect(
+            await chooseName.evaluate(
+              (el) => getComputedStyle(el.closest('li')!).listStyleType,
+            ),
+          ).toBe('none');
           await button('Save').scrollIntoViewIfNeeded();
           await capture('tool-detail-choose-tools');
           await button('Discard').click();
+          await scene('save-turns-off', detail);
+          await button('Remove REPORT_TOKEN').click();
+          await button('Save').click();
+          await submitScreenshot(
+            'tool-save-turns-off',
+            'Saved. It’s off until you turn it on again.',
+          );
           await scene('base', '/customize/tools/station-docs');
           await page.getByRole('region', { name: 'Used by' }).waitFor();
           expect(await button('Add to agent').count()).toBe(0);
@@ -519,6 +567,19 @@ test.each([1440, 390])(
             await page
               .getByRole('region', { name: 'Your connected account' })
               .scrollIntoViewIfNeeded();
+            const account = page.getByRole('region', {
+              name: 'Your connected account',
+            });
+            await account
+              .getByText('This tool server uses the shared Station account.')
+              .waitFor();
+            const line = await account
+              .getByText(status, { exact: typeof status === 'string' })
+              .boundingBox();
+            const scopes = await account
+              .getByText('Scopes', { exact: true })
+              .boundingBox();
+            expect(scopes!.y - (line!.y + line!.height)).toBeGreaterThan(2);
             await submitScreenshot(name, status);
           }
 
@@ -526,7 +587,10 @@ test.each([1440, 390])(
             ['picker-disabled', 'No edit access'],
             ['picker-empty', /Create an agent in Customize/],
             ['picker-success', /Added · Asks first/],
-            ['picker-failure', 'Could not confirm the attachments'],
+            [
+              'picker-failure',
+              'Couldn’t confirm which agents got it. Check Used by, then try again.',
+            ],
           ] as const) {
             await scene(name, detail);
             await button('Add to agent').click();
@@ -536,12 +600,28 @@ test.each([1440, 390])(
                 .check();
               await button('Add to agents').click();
             }
+            if (name === 'picker-disabled') {
+              const disabled = page.getByText('No edit access', {
+                exact: true,
+              });
+              expect(
+                await disabled.evaluate((el) => el.closest('label')),
+              ).toBeNull();
+            }
+            if (name === 'picker-success') {
+              const row = page
+                .getByRole('listitem')
+                .filter({ hasText: 'Added · Asks first' });
+              expect(
+                await row.evaluate((el) => getComputedStyle(el).listStyleType),
+              ).toBe('none');
+            }
             await submitScreenshot(name, status);
           }
 
           for (const [name, status] of [
             ['add-empty', 'Try a different source'],
-            ['add-error', 'Tool server list unavailable'],
+            ['add-error', "Couldn't load the tool server list"],
             ['add-blocked', 'Not available yet'],
           ] as const) {
             await scene(name, add);
@@ -554,6 +634,11 @@ test.each([1440, 390])(
           await addDialog
             .getByRole('button', { name: 'Reports', exact: true })
             .click();
+          const runs = addDialog.getByText('fixture-report-reader show', {
+            exact: true,
+          });
+          expect(await runs.evaluate((el) => el.tagName)).toBe('CODE');
+          await addDialog.getByText('Runs', { exact: true }).waitFor();
           await submitScreenshot(
             'add-local-catalogue',
             /This program runs on this computer/,
@@ -593,12 +678,12 @@ test.each([1440, 390])(
                 command: 'fixture-report-reader',
                 args: ['-e', 'API_KEY=fixture-value'],
               },
-              /secret in its arguments/,
+              /secret in arguments/,
             ],
             [
               'add-refused-url',
               { url: 'https://example.test/mcp?token=fixture-value' },
-              /address without credentials/,
+              /can’t keep credentials/,
             ],
           ] as const) {
             await scene('base', `${add}?from=own`);
@@ -606,6 +691,18 @@ test.each([1440, 390])(
               JSON.stringify({ mcpServers: { reports: config } }),
             );
             await submitScreenshot(name, message);
+            const refusal = addDialog
+              .getByRole('alert')
+              .filter({ hasText: message });
+            const configField = addDialog.getByRole('textbox', {
+              name: 'Config',
+            });
+            expect(await configField.getAttribute('aria-describedby')).toBe(
+              await refusal.getAttribute('id'),
+            );
+            expect(
+              await addDialog.getByLabel('Local program caution').count(),
+            ).toBe(0);
           }
           await scene('add-save-failure', `${add}?from=own`);
           await button('Fill in a form').click();
@@ -613,15 +710,38 @@ test.each([1440, 390])(
           await page
             .getByLabel('Command', { exact: true })
             .fill('fixture-report-reader');
+          await addDialog
+            .getByText(
+              'Arguments are saved with the tool server’s settings. Keep secrets in Environment.',
+            )
+            .waitFor();
           await capture('add-form-local');
           await button('Add and run a check').click();
-          await submitScreenshot('add-save-failure', /Could not finish adding/);
+          const failure = addDialog
+            .getByRole('alert')
+            .filter({ hasText: /Could not finish adding/ });
+          await failure.waitFor({ state: 'visible' });
+          const failureRect = await failure.boundingBox();
+          const addAction = await button('Add and run a check').boundingBox();
+          expect(failureRect!.y).toBeGreaterThanOrEqual(0);
+          expect(failureRect!.y + failureRect!.height).toBeLessThan(
+            addAction!.y,
+          );
+          expect(
+            await addDialog.getByLabel('Name', { exact: true }).inputValue(),
+          ).toBe('Reports');
+          await capture('add-save-failure');
 
           await scene('base', `${add}?from=own`);
           await button('Fill in a form').click();
           await page
             .getByRole('combobox', { name: 'Where it runs' })
             .selectOption('streamable-http');
+          await addDialog
+            .getByText(
+              'The address is saved with the tool server’s settings. Keep secrets out of it and use sign-in.',
+            )
+            .waitFor();
           await capture('add-form-web');
           await scene('base', `${add}?from=own`);
           await pasteConfig(
@@ -652,13 +772,33 @@ test.each([1440, 390])(
           await scene('skills-detail', '/skills/release-check');
           await page.getByRole('region', { name: 'About' }).waitFor();
           await button('Source').click();
+          const about = page.getByRole('region', { name: 'About' });
+          const attached = about.getByRole('link', {
+            name: 'Release reviewer',
+          });
+          expect(
+            await attached.evaluate(
+              (el) => getComputedStyle(el.closest('li')!).listStyleType,
+            ),
+          ).toBe('none');
           await capture('skills-source-added-readonly-unavailable-stats');
           await scene('browse-added', browse);
           await button(/^Write release notes/).click();
           await button('Open').waitFor();
           await capture('browse-added');
           await button('Remove').click();
-          await page.getByRole('alertdialog', { name: /Remove/ }).waitFor();
+          const remove = page.getByRole('alertdialog', { name: /Remove/ });
+          await remove
+            .getByRole('button', { name: 'Remove', exact: true })
+            .waitFor({ state: 'visible' });
+          await page.waitForFunction(() => {
+            const panel = document.querySelector('[role="alertdialog"]');
+            return (
+              panel &&
+              getComputedStyle(panel).opacity === '1' &&
+              panel.getBoundingClientRect().height > 0
+            );
+          });
           await capture('browse-remove-confirmation');
           await scene('browse-preview-error', browse);
           await button(/^Write release notes/).click();
@@ -668,7 +808,15 @@ test.each([1440, 390])(
           );
           await scene('base', browse);
           await button('Sources…').click();
-          await page.getByRole('dialog', { name: 'Skill sources' }).waitFor();
+          const skillSources = page.getByRole('dialog', {
+            name: 'Skill sources',
+          });
+          await skillSources.waitFor();
+          expect(
+            await skillSources
+              .locator('.marketplaces__toolbar')
+              .evaluate((el) => getComputedStyle(el).display),
+          ).toBe('flex');
           await capture('browse-sources');
           await scene('base', toolList);
         }

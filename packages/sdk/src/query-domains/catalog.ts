@@ -422,7 +422,7 @@ export function useSaveIntegrationMutation(
         isNew: boolean;
         secretEnvBindingIds?: unknown;
       };
-      await requestIntegration<void>(
+      return requestIntegration<{ enabled: boolean } | undefined>(
         isNew ? '' : `/${encodeURIComponent(id)}`,
         {
           method: isNew ? 'POST' : 'PUT',
@@ -435,7 +435,8 @@ export function useSaveIntegrationMutation(
       invalidateKeys: [['integrations']],
       // This mutation's variables carry write-only secretEnv material.
       evictSettledVariables: true,
-      onSuccess: options?.onSuccess,
+      onSuccess: (_result, variables) =>
+        options?.onSuccess?.(undefined, variables),
       onError: options?.onError,
     },
   );

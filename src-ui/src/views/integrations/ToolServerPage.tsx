@@ -294,7 +294,14 @@ export function ToolServerPage({
               }
             >
               {tools.length > 0 ? (
-                <ul className="tool-server-tool-list">
+                <ul
+                  className={
+                    choosing
+                      ? 'tool-server-tool-list tool-server-tool-list--choosing'
+                      : 'tool-server-tool-list'
+                  }
+                  role={choosing ? 'list' : undefined}
+                >
                   {tools.map(({ name }) => {
                     const displayName = originalMcpToolName(form.id, name);
                     const disabled = mcpToolDisabled(

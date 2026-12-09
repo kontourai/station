@@ -6444,9 +6444,14 @@ the local installation identity and an opaque execution receipt.
 include `launch: {command, args}` in the same request. An optional
 `removeKeys` array names stored variables to remove in that write. The
 execution receipt must match the saved program before the definition and
-credentials change. The server stays off and returns a receipt for the new
+credentials change. A header argument accepts a whole-value `${NAME}`
+placeholder only when a secure environment field of that name is already
+stored or included in this write. Station passes the placeholder as an
+argument and supplies the value through the child's environment. The server
+stays off and returns a receipt for the new
 execution settings. An ordinary `PUT` with `removeSecretEnvKeys` also turns
-the server off and requires another review before execution.
+the server off and requires another review before execution. A launch-changing
+`PUT` confirms the change with `data: {enabled: false}`.
 
 Use the current receipt for `POST /api/integrations/:id/reconnect` or an
 explicit enable request. The receipt identifies the exact execution settings

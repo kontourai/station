@@ -33,9 +33,11 @@ const server = {
 
 function mount({
   failSecure = false,
+  failCreate,
   catalogue,
 }: {
   failSecure?: boolean;
+  failCreate?: boolean;
   catalogue?: RegistryItem[];
 } = {}) {
   const calls: Array<{ path: string; body: unknown }> = [];
@@ -116,7 +118,10 @@ function mount({
         case '/integrations/reviewed':
         case '/integrations/reports/environment':
         case '/integrations/reports/reconnect':
-          if (failSecure && path.endsWith('/environment'))
+          if (
+            (failCreate && path === '/integrations/reviewed') ||
+            (failSecure && path.endsWith('/environment'))
+          )
             return Response.json(
               { success: false, error: 'Fixture write refused.' },
               { status: 409 },
@@ -200,11 +205,118 @@ test('refuses a credential-bearing environment assignment in launch arguments', 
       },
     }),
   );
-  expect(screen.getByText(/has a secret in its arguments/)).toBeTruthy();
+  expect(
+    screen.getByText(/secret in arguments|has a secret in its arguments/),
+  ).toBeTruthy();
   expect(
     screen.getByRole<HTMLInputElement>('textbox', { name: 'Config' }).value,
   ).toBe('');
   expect(calls).toEqual([]);
+});
+
+test.each(
+  [
+    ['--header', 'Authorization: Bearer fixture-opaque-value'],
+    ['--header=Authorization: Bearer fixture-opaque-value'],
+    ['-H', 'X-API-Key: fixture-opaque-value'],
+    ['--headers', 'Cookie: fixture-opaque-value'],
+  ].map((args) => ({ args })),
+)(
+  'refuses pasted header arguments inline and keeps them out of requests $args',
+  ({ args }) => {
+    const { calls } = mount();
+    pasteConfig(JSON.stringify({ command: 'fixture-bridge', args }));
+    const config = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Config',
+    });
+    expect(config.value).toBe('');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain(
+      'Station can’t keep a secret in arguments.',
+    );
+    expect(config.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(screen.queryByLabelText('Local program caution')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add and check' })).toBeTruthy();
+    expect(calls).toEqual([]);
+  },
+);
+
+test('saves a header placeholder with its secure field before checking the local program', async () => {
+  const { calls } = mount();
+  const args = ['--header', 'Authorization: ${REPORT_TOKEN}'];
+  pasteConfig(
+    JSON.stringify({
+      mcpServers: {
+        reports: {
+          command: 'fixture-bridge',
+          args,
+          env: { REPORT_TOKEN: accountSentinel },
+        },
+      },
+    }),
+  );
+  expect(
+    screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Config' }).value,
+  ).not.toContain(accountSentinel);
+  fireEvent.click(screen.getByRole('button', { name: 'Add and run a check' }));
+  await waitFor(() =>
+    expect(calls.map(({ path }) => path)).toEqual([
+      '/integrations/reviewed',
+      '/integrations/reports/environment',
+      '/integrations/reports/reconnect',
+    ]),
+  );
+  expect(calls[0].body).not.toHaveProperty('args');
+  expect(calls[1].body).toMatchObject({
+    executionReview: server.executionReview,
+    launch: { command: 'fixture-bridge', args },
+    values: { REPORT_TOKEN: accountSentinel },
+  });
+  expect(JSON.stringify([calls[0], calls[2]])).not.toContain(accountSentinel);
+});
+
+test('preserves the local form and clears only secret values when creation fails', async () => {
+  const { calls } = mount({ failCreate: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Fill in a form' }));
+  fireEvent.change(screen.getByLabelText('Name'), {
+    target: { value: 'Reports' },
+  });
+  fireEvent.change(screen.getByLabelText('Command'), {
+    target: { value: 'fixture-reader' },
+  });
+  fireEvent.change(screen.getByLabelText('Arguments'), {
+    target: { value: 'report' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add variable' }));
+  fireEvent.change(screen.getByPlaceholderText('KEY'), {
+    target: { value: 'REPORT_TOKEN' },
+  });
+  fireEvent.change(screen.getByLabelText('REPORT_TOKEN secret value'), {
+    target: { value: accountSentinel },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add and run a check' }));
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Could not finish adding',
+  );
+  expect(
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value,
+  ).toBe('Reports');
+  expect(
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Command' }).value,
+  ).toBe('fixture-reader');
+  expect(
+    screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Arguments' })
+      .value,
+  ).toBe('report');
+  expect(
+    screen.getByLabelText<HTMLInputElement>('REPORT_TOKEN secret value').value,
+  ).toBe('');
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Add and run a check',
+    }).disabled,
+  ).toBe(false);
+  expect(JSON.stringify(calls)).not.toContain(accountSentinel);
 });
 
 test('clears rejected paste and evicts secure values after a failed write without checking', async () => {

@@ -41,6 +41,15 @@ import './PluginManagementView.css';
 import './IntegrationsView.css';
 import './editor-layout.css';
 
+function secureFieldNames(form: IntegrationViewModel | undefined): string[] {
+  return [
+    ...(form?.secretEnvKeys ?? []),
+    ...Object.entries(form?.secretEnv ?? {})
+      .filter(([, value]) => value !== '')
+      .map(([name]) => name),
+  ].filter((name) => !form?.removeSecretEnvKeys?.includes(name));
+}
+
 function fields(form: IntegrationViewModel | undefined) {
   return {
     displayName: form?.displayName,
@@ -286,7 +295,16 @@ function ToolServerEditor({
     text: string;
   } | null>(null);
   const saved = detail.data;
-  const form = draft ?? saved;
+  const savedLaunch =
+    saved &&
+    toolServerConfigIssue({
+      command: saved.command,
+      args: saved.args,
+      secureEnvNames: saved.secretEnvKeys,
+    }) === 'arguments'
+      ? { ...saved, command: undefined, args: undefined }
+      : saved;
+  const form = draft ?? savedLaunch;
   const server = {
     ...(form ?? { kind: 'mcp' as const, id }),
     ...summary,
@@ -294,7 +312,7 @@ function ToolServerEditor({
     tools: summary?.tools,
   };
   const changedFields = fields(form);
-  const baseline = fields(saved);
+  const baseline = fields(savedLaunch);
   const dirtyCount =
     Object.entries(changedFields).filter(
       ([key, value]) =>
@@ -326,7 +344,7 @@ function ToolServerEditor({
 
   function fromRaw() {
     if (rawJson === undefined) return form;
-    const parsed = extractPastedSecrets(rawJson, id);
+    const parsed = extractPastedSecrets(rawJson, id, secureFieldNames(form));
     if (
       !('candidates' in parsed) ||
       parsed.candidates.length !== 1 ||
@@ -363,7 +381,11 @@ function ToolServerEditor({
     );
     const changesAddress = changes.some(([key]) => isLaunchField(key));
     const problem =
-      (changesAddress || hasSecrets) && toolServerConfigIssue(next);
+      (changesAddress || hasSecrets) &&
+      toolServerConfigIssue({
+        ...next,
+        secureEnvNames: secureFieldNames(next),
+      });
     if (problem) {
       setMessage({ type: 'error', text: CONFIG_MESSAGES[problem] });
       return;
@@ -372,10 +394,11 @@ function ToolServerEditor({
     setRawJson(undefined);
     setDraft({ ...next, env: undefined, secretEnv: undefined });
     try {
+      let turnedOff = false;
       if (hasSecrets) {
         if (!next.executionReview || !next.command)
           throw new Error('Review the saved launch before changing secrets');
-        await secure.mutateAsync({
+        const result = await secure.mutateAsync({
           id,
           executionReview: next.executionReview,
           launch: changesAddress
@@ -386,6 +409,7 @@ function ToolServerEditor({
             Object.entries(values).filter(([, value]) => value !== ''),
           ),
         });
+        turnedOff = result.enabled === false;
       }
       const entries = hasSecrets
         ? changes.filter(
@@ -393,19 +417,26 @@ function ToolServerEditor({
           )
         : changes;
       if (entries.length > 0) {
-        await save.mutateAsync({
+        const result = await save.mutateAsync({
           id: next.id,
           kind: next.kind,
           isNew: false,
           ...Object.fromEntries(entries),
         });
+        turnedOff ||= result?.enabled === false;
       }
       setDraft(undefined);
       if (pending) {
         onLifecycle(await apply.mutateAsync({ id, disabledTools: pending }));
         setDisabledTools(undefined);
       }
-      setMessage({ type: 'success', text: 'Saved' });
+      setMessage({
+        type: 'success',
+        text:
+          saved?.enabled !== false && turnedOff
+            ? 'Saved. It’s off until you turn it on again.'
+            : 'Saved',
+      });
     } catch {
       setMessage({
         type: 'error',
@@ -476,7 +507,7 @@ function ToolServerEditor({
           setViewMode('raw');
         }}
         onRawPaste={(text) => {
-          const parsed = extractPastedSecrets(text, id);
+          const parsed = extractPastedSecrets(text, id, secureFieldNames(form));
           if (
             !('candidates' in parsed) ||
             parsed.candidates.length !== 1 ||
