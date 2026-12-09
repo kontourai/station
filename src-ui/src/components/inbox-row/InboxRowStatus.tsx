@@ -25,6 +25,7 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import type { InboxRowChip, InboxRowChipKind } from './inbox-row-chips';
+import { WorkRunDuration } from './WorkRunDuration';
 
 /**
  * One icon per rung, so a status is never colour-only: the icon and the word
@@ -221,13 +222,25 @@ export function InboxRowStatusLine({
           </span>
         </>
       )}
-      {status.since !== undefined && (
+      {status.rung === 'quiet' && status.since !== undefined ? (
+        <>
+          <span aria-hidden="true" className="inbox-row__sep">
+            {' · '}
+          </span>
+          <WorkRunDuration
+            startedAt={status.turnStartedAt}
+            quietSince={status.since}
+            className="inbox-row__elapsed"
+            descriptionId={durationId}
+          />
+        </>
+      ) : status.since !== undefined ? (
         <InboxRowDuration
           since={status.since}
           now={now}
           durationId={durationId}
         />
-      )}
+      ) : null}
     </span>
   );
 }

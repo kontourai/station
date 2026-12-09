@@ -82,6 +82,7 @@ import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
+import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import {
@@ -804,7 +805,14 @@ function InboxRowSummary({
               : status.word}
           </span>
         </span>{' '}
-        {status.since !== undefined ? (
+        {status.rung === 'quiet' && status.since !== undefined ? (
+          <WorkRunDuration
+            startedAt={status.turnStartedAt}
+            quietSince={status.since}
+            className="inbox-row__elapsed"
+            descriptionId={`${statusId}-duration`}
+          />
+        ) : status.since !== undefined ? (
           <InboxRowDuration
             since={status.since}
             now={now}
@@ -1196,6 +1204,10 @@ export function InboxRow({
   ]
     .filter(Boolean)
     .join(', ');
+  const chatListHasDuration =
+    chatList &&
+    status.since !== undefined &&
+    (status.rung === 'running' || status.rung === 'quiet');
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
@@ -1337,7 +1349,11 @@ export function InboxRow({
           chatList?.option ? (event) => event.preventDefault() : undefined
         }
         data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
-        aria-describedby={describedBy}
+        aria-describedby={
+          chatListHasDuration
+            ? [describedBy, durationId].filter(Boolean).join(' ')
+            : describedBy
+        }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
@@ -1438,11 +1454,20 @@ export function InboxRow({
                 </span>
               )}
             </span>{' '}
-            {hasTime && (
+            {chatListHasDuration ? (
+              <WorkRunDuration
+                startedAt={
+                  status.rung === 'quiet' ? status.turnStartedAt : status.since
+                }
+                quietSince={status.rung === 'quiet' ? status.since : undefined}
+                className="inbox-row__time"
+                descriptionId={durationId}
+              />
+            ) : hasTime ? (
               <span className="inbox-row__time">
                 {relativeTime(item.updatedAt, now)}
               </span>
-            )}
+            ) : null}
           </>
         ) : (
           <>

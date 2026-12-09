@@ -110,6 +110,8 @@ export interface WorkStatus {
    * open: the turn's start, or for a quiet run the instant it went quiet.
    */
   since?: number;
+  /** Start of the open turn when `since` measures silence. */
+  turnStartedAt?: number;
   /** The whole line as text at `now`. */
   line: string;
 }
@@ -255,11 +257,6 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         item.turnProgress?.progressSilence?.silentSinceEventAt,
       );
       //
-      // The duration is how long it has been quiet, not how long the turn
-      // has run: it is the line's one ticking number ("No progress · 4m",
-      // "No progress · Bash · 4m"), the same `since` slot a running row
-      // ticks in, so every surface counts it off the one shared clock
-      // instead of baking a minute count into the word at its own `now`.
       if (silentSince !== undefined) {
         return {
           rung: 'quiet',
@@ -268,6 +265,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           word: 'No progress',
           detail: activity?.toolName,
           since: silentSince,
+          turnStartedAt: since,
         };
       }
       return {
@@ -347,6 +345,7 @@ export function workStatus(
         word: `Last known: ${known.word}`,
         tone: 'neutral' as const,
         since: undefined,
+        turnStartedAt: undefined,
       }
     : known;
   const line = [
