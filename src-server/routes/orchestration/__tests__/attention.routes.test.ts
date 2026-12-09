@@ -424,7 +424,22 @@ describe('revision-bound Inbox completion and viewer counts', () => {
               authority.userId === operatorId,
           ),
         readSessionFlowRun: async () => null,
-        readSession: async () => ({ events: [] }),
+        readSession: async (threadId: string) => ({
+          events: threadId.endsWith('question')
+            ? [
+                {
+                  method: 'request.opened',
+                  eventId: `opening-${threadId}`,
+                  provider: 'codex',
+                  createdAt: version,
+                  threadId,
+                  requestId: 'question',
+                  requestType: 'input',
+                  title: 'Fixture question',
+                },
+              ]
+            : [],
+        }),
       } as never,
       { getRunConsole: async () => ({ gates: [] }) } as never,
       undefined,
@@ -468,11 +483,13 @@ describe('revision-bound Inbox completion and viewer counts', () => {
       items: expect.arrayContaining([
         expect.objectContaining({
           id: 'needs_input:project-question',
+          requestInstanceId: 'event:opening-project-question',
           projectSlug: 'public',
         }),
         expect.objectContaining({ id: 'needs_input:projectless-question' }),
         expect.objectContaining({
           id: 'needs_input:deferred-question',
+          requestInstanceId: 'event:opening-deferred-question',
           snoozedUntil: later,
         }),
         expect.objectContaining({
@@ -485,6 +502,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     expect(reader.needsYouCountByProject).toEqual({ public: 1 });
     const readerIds = reader.items.map((row: { id: string }) => row.id);
     expect(readerIds).toHaveLength(5);
+    expect(readerIds).not.toContain('needs_input:private-question');
+    expect(JSON.stringify(reader)).not.toContain('opening-private-question');
     const operator = (
       await json(
         await app.request('/', {
@@ -498,6 +517,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
       expect.arrayContaining([
         expect.objectContaining({
           id: 'needs_input:private-question',
+          requestInstanceId: 'event:opening-private-question',
           projectSlug: 'private',
         }),
         expect.objectContaining({ kind: 'plugin-lifecycle-proposal' }),

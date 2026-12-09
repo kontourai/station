@@ -84,6 +84,7 @@
     "./station-tool-phrases": "./src/station-tool-phrases.ts",
     "./claude-artifact": "./src/claude-artifact.ts",
     "./attention": "./src/attention.ts",
+    "./attention-request-instance": "./src/attention-request-instance.ts",
     "./action-operation": "./src/action-operation.ts",
     "./auth": "./src/auth.ts",
     "./authority-observation": "./src/authority-observation.ts",

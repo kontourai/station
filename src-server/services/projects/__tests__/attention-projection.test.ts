@@ -499,6 +499,7 @@ describe('AttentionProjectionService', () => {
             status: 'block',
             is_open: true,
             limit_exceeded: true,
+            attempt: 3,
           },
         ],
       },
@@ -531,6 +532,7 @@ describe('AttentionProjectionService', () => {
         }),
         expect.objectContaining({
           kind: 'gate-exception',
+          requestInstanceId: 'gate-exception:run-3:verify-gate:3',
           title: 'Exception pending: verify',
           limitExceeded: true,
           openHref: '/projects/proj-a/flow-console?run=run-3',
@@ -1366,6 +1368,64 @@ describe('AttentionProjectionService', () => {
   // (`{"title":"Allow bash","body":"test wants approval to use bash."}`).
   // This describe proves the two paths now converge (issue archive#1185 Ask #4).
   describe('live approval presentation convergence (station#1185 fix round, Ask #4)', () => {
+    test('an approval and its lifecycle shadow share one event identity across needs-load rewrites and Session revisions', async () => {
+      const threadId = 'same-session';
+      const first = requestOpened({ threadId, eventId: 'first-opening' });
+      const notifications: Notification[] = [];
+      const session = baseSession({
+        threadId,
+        lifecycleState: 'review_pending',
+      });
+      const options = {
+        notifications,
+        sessions: [session],
+        sessionEvents: { [threadId]: [first] },
+      };
+      const projection = makeService(options);
+      expect((await projection.list()).items[0]).toMatchObject({
+        kind: 'review_pending',
+        requestInstanceId: 'event:first-opening',
+      });
+      notifications.push(
+        registryApproval({
+          metadata: {
+            requestKind: 'orchestration',
+            threadId,
+            sessionId: threadId,
+            requestId: 'req-1',
+            requestEventId: 'first-opening',
+          },
+        }),
+      );
+      expect((await projection.list()).items).toMatchObject([
+        { kind: 'approval', requestInstanceId: 'event:first-opening' },
+      ]);
+      notifications[0] = {
+        ...notifications[0],
+        actions: [{ id: 'needs-load', label: 'Open chat' }],
+      };
+      session.updatedAt = '2026-07-23T12:01:00.000Z';
+      expect((await projection.list()).items[0]?.requestInstanceId).toBe(
+        'event:first-opening',
+      );
+
+      notifications[0].status = 'actioned';
+      const reopened = makeService({
+        ...options,
+        sessionEvents: {
+          [threadId]: [
+            first,
+            requestResolved({ threadId }),
+            requestOpened({ threadId, eventId: 'new-opening' }),
+          ],
+        },
+      });
+      expect((await reopened.list()).items[0]).toMatchObject({
+        kind: 'review_pending',
+        requestInstanceId: 'event:new-opening',
+      });
+    });
+
     test('a live orchestration-kind approval notification converges onto the same evidenced presentation as the lifecycle path', async () => {
       // Mirrors exactly what wireApprovalInboxNotifications
       // (approval-inbox.ts) schedules for a live `request.opened`: the
@@ -1451,7 +1511,11 @@ describe('AttentionProjectionService', () => {
       const result = await projection.list();
 
       expect(result.items[0]).toEqual(
-        expect.objectContaining({ kind: 'approval', title: 'Allow tool' }),
+        expect.objectContaining({
+          kind: 'approval',
+          requestInstanceId: 'registry:approval-registry-1',
+          title: 'Allow tool',
+        }),
       );
     });
 
@@ -2706,6 +2770,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     expect(result.items).toEqual([
       {
         id: 'device-pairing:pair-req-1',
+        requestInstanceId: 'pairing:pair-req-1',
         kind: 'device-pairing',
         title: 'A device is asking to pair',
         body: 'Test Phone is waiting for approval on this Station.',
@@ -2735,6 +2800,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     expect(result.items).toEqual([
       {
         id: 'device-pairing:pair-req-1',
+        requestInstanceId: 'pairing:pair-req-1',
         kind: 'device-pairing',
         title: 'A device is asking to pair',
         body: 'A device is waiting for approval on this Station.',
@@ -2918,10 +2984,13 @@ describe('device pairing requests need attention (#765 D5)', () => {
       },
     });
 
+    const before = (await projection.list()).items[0]?.requestInstanceId;
+    expect(before).toBe('pairing:pair-req-1');
     expect(await projection.acknowledge('device-pairing:pair-req-1')).toBe(
       true,
     );
     const result = await projection.list();
+    expect(result.items[0]?.requestInstanceId).toBe(before);
     expect(result.pendingCount).toBe(0);
     expect(result.items).toEqual([
       expect.objectContaining({
@@ -3205,6 +3274,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     );
     expect(item).toMatchObject({
       id: 'proposed-change:change-1',
+      requestInstanceId: 'proposed-change:change-1',
       title: 'src/index.ts',
       projectSlug: 'campfit',
       path: 'src/index.ts',
@@ -3232,6 +3302,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     );
     expect(item).toMatchObject({
       id: 'gate-review:review-session-1',
+      requestInstanceId: 'gate-review:review-session-1',
       kind: 'gate-review',
       title: 'Survey gate review',
       projectSlug: 'campfit',
@@ -3443,6 +3514,7 @@ describe('#2323 S5 plugin lifecycle proposal attention', () => {
     expect(items).toEqual([
       expect.objectContaining({
         id: `plugin-lifecycle-proposal:${proposal.id}`,
+        requestInstanceId: `plugin-proposal:${proposal.id}`,
         kind: 'plugin-lifecycle-proposal',
         title: 'Install plugin from a local folder',
         rationale: 'Adds the pulse pane.',
@@ -3805,6 +3877,9 @@ describe('versioned attention snooze', () => {
     const result = await service.list();
     expect(result.pendingCount).toBe(0);
     expect(result.items).toHaveLength(2);
+    expect(result.items.map((item) => item.requestInstanceId)).toEqual(
+      initial.items.map((item) => item.requestInstanceId),
+    );
     expect(
       result.items.every(
         (item) => item.snoozedUntil === until && !item.acknowledgedAt,

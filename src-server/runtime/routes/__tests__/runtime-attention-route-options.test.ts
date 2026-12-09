@@ -85,6 +85,7 @@ afterEach(async () => {
 
 function projectionWithPeerApproval(
   requestType: 'approval' | 'input' = 'approval',
+  legacy = false,
 ) {
   const home = makeTempDir('station-attention-options-');
   const store = new EventStore(join(home, 'orchestration.sqlite'));
@@ -104,7 +105,7 @@ function projectionWithPeerApproval(
     logger: { debug() {}, warn() {} },
   });
   cleanups.push(() => service.shutdown());
-  service.recordPeerDelegationActivityDispatch({
+  const threadId = service.recordPeerDelegationActivityDispatch({
     taskId: 'task-peer',
     conversationId: 'task-peer',
     prompt: 'Run it there',
@@ -117,14 +118,40 @@ function projectionWithPeerApproval(
     environmentId: 'environment-peer',
     status: requestType === 'input' ? 'needs_input' : 'review_pending',
   });
-  service.recordPeerDelegationPendingRequest({
-    taskId: 'task-peer',
-    environmentId: 'environment-peer',
-    pendingRequest: { id: 'req-1', type: requestType, title: 'Allow bash' },
-  });
-  return new AttentionProjectionService({ list: () => [] } as never, service, {
-    getRunConsole: async () => ({ gates: [] }),
-  } as never);
+  const record = (
+    pendingRequest: Parameters<
+      OrchestrationService['recordPeerDelegationPendingRequest']
+    >[0]['pendingRequest'],
+  ) =>
+    service.recordPeerDelegationPendingRequest({
+      taskId: 'task-peer',
+      environmentId: 'environment-peer',
+      pendingRequest,
+    });
+  const pending = { id: 'req-1', type: requestType, title: 'Allow bash' };
+  if (legacy) {
+    store.appendEvent({
+      eventId: 'legacy-observation',
+      method: 'session.configured',
+      threadId,
+      provider: 'station-agent',
+      createdAt: '2026-11-16T09:00:00.000Z',
+      metadata: {
+        peerPendingRequest: {
+          ...pending,
+          observedAt: '2026-11-16T09:00:00.000Z',
+        },
+      },
+    });
+  } else record(pending);
+  const projection = new AttentionProjectionService(
+    { list: () => [] } as never,
+    service,
+    {
+      getRunConsole: async () => ({ gates: [] }),
+    } as never,
+  );
+  return { projection, record, pending };
 }
 
 async function peerItemAs(
@@ -132,7 +159,7 @@ async function peerItemAs(
   options: Parameters<typeof createAttentionRoutes>[1] | 'runtime' = 'runtime',
   requestType: 'approval' | 'input' = 'approval',
 ): Promise<ReviewPendingAttentionItem | undefined> {
-  const projection = projectionWithPeerApproval(requestType);
+  const { projection } = projectionWithPeerApproval(requestType);
   const app = new Hono();
   app.use('*', async (c, next) => {
     if (typeof credential === 'string') {
@@ -242,4 +269,73 @@ test('a bound operator station-control caller may respond (control)', async () =
   expect((await peerItemAs({ assurance: 'bound' }))?.viewerCanRespond).toBe(
     true,
   );
+});
+
+test('peer request instance survives enrichment and changes only at a new opening', async () => {
+  const { projection, record, pending } = projectionWithPeerApproval();
+  const read = async () =>
+    (await projection.list()).items.find(
+      (item) => item.kind === 'review_pending',
+    );
+  const before = await read();
+  expect(before?.requestInstanceId).toMatch(
+    /^peer:environment-peer:task-peer:req-1:/,
+  );
+  expect(record(pending)).toBe(false);
+
+  const enriched = {
+    ...pending,
+    threadId: 'remote-session',
+    eventId: 'first-event',
+  };
+  expect(record(enriched)).toBe(true);
+  expect(await read()).toMatchObject({
+    requestInstanceId: before?.requestInstanceId,
+    peerRequestReference: {
+      instanceId: before?.requestInstanceId,
+      requestEventId: 'first-event',
+    },
+  });
+
+  expect(record({ ...enriched, eventId: 'second-event' })).toBe(true);
+  expect((await read())?.requestInstanceId).toBe(
+    'peer:environment-peer:task-peer:req-1:second-event',
+  );
+  const another = { ...pending, id: 'another-request' };
+  expect(record(another)).toBe(true);
+  const anotherId = (await read())?.requestInstanceId;
+  expect(anotherId).toMatch(
+    /^peer:environment-peer:task-peer:another-request:/,
+  );
+
+  expect(record(null)).toBe(true);
+  expect((await read())?.requestInstanceId).toBeUndefined();
+  expect(record(another)).toBe(true);
+  const reopened = (await read())?.requestInstanceId;
+  expect(reopened).toMatch(/^peer:environment-peer:task-peer:another-request:/);
+  expect(reopened).not.toBe(anotherId);
+});
+
+test('a pre-change peer observation adopts its already projected fallback on enrichment', async () => {
+  const { projection, record, pending } = projectionWithPeerApproval(
+    'approval',
+    true,
+  );
+  const read = async () =>
+    (await projection.list()).items.find(
+      (item) => item.kind === 'review_pending',
+    );
+  expect((await read())?.requestInstanceId).toBe(
+    'peer:environment-peer:task-peer:req-1',
+  );
+  expect(
+    record({ ...pending, threadId: 'remote-session', eventId: 'first-event' }),
+  ).toBe(true);
+  expect(await read()).toMatchObject({
+    requestInstanceId: 'peer:environment-peer:task-peer:req-1',
+    peerRequestReference: {
+      instanceId: 'peer:environment-peer:task-peer:req-1',
+      requestEventId: 'first-event',
+    },
+  });
 });

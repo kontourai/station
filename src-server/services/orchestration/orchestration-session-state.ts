@@ -1416,6 +1416,9 @@ export function extractPeerPendingRequestObservation(
     if (!id || !observedAt) return undefined;
     return {
       id,
+      ...(typeof record.instanceId === 'string' && record.instanceId
+        ? { instanceId: record.instanceId }
+        : {}),
       ...(typeof record.type === 'string' && PEER_REQUEST_TYPES.has(record.type)
         ? {
             type: record.type as OrchestrationPeerPendingRequest['type'],

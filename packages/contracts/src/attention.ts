@@ -90,6 +90,11 @@ export type AttentionRequestInspection =
 
 export interface AttentionItemBase {
   id: string;
+  /**
+   * Present on each Needs-you request with a known instance. Absent on update
+   * kinds and older Stations. Immutable for one request opening.
+   */
+  requestInstanceId?: string;
   title: string;
   body?: string;
   createdAt: string;
@@ -241,6 +246,8 @@ export interface AttentionSessionEnvironment {
 
 /** See `AttentionSessionEnvironment.peerRequestReference`. */
 export interface AttentionPeerRequestReference {
+  /** Immutable identity assigned by the observing Station for this opening. */
+  instanceId?: string;
   environmentId: string;
   taskId: string;
   requestId: string;

@@ -900,6 +900,8 @@ export interface OrchestrationDelegationContext {
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
 export interface OrchestrationPeerPendingRequest {
   id: string;
+  /** Opening identity minted by the local delegation recorder. */
+  instanceId?: string;
   /** The paired Station's `requestType`, when it reported a known one. */
   type?: CanonicalRequestType;
   /** The paired Station's request title, bounded. */

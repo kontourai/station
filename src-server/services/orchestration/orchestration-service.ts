@@ -26,6 +26,7 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { peerRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type AutopilotGrant,
   type AutopilotPosture,
@@ -1647,6 +1648,7 @@ function samePeerPendingRequest(
 ): boolean {
   return (
     a.id === b.id &&
+    a.instanceId === b.instanceId &&
     a.type === b.type &&
     a.title === b.title &&
     a.eventId === b.eventId &&
@@ -6083,9 +6085,24 @@ export class OrchestrationService {
       Array.from(reported.threadId).length <= ATTENTION_REQUEST_ID_MAX_CHARS
         ? { eventId: reported.eventId, threadId: reported.threadId }
         : undefined;
+    const observationId = `peer-pending-request:${threadId}:${crypto.randomUUID()}`;
+    const sameInstance =
+      current?.id === id &&
+      (!current?.eventId ||
+        !binding?.eventId ||
+        current.eventId === binding.eventId);
     const next = id
       ? {
           id,
+          instanceId: sameInstance
+            ? (current?.instanceId ??
+              peerRequestInstance(input.environmentId, input.taskId, id))
+            : peerRequestInstance(
+                input.environmentId,
+                input.taskId,
+                id,
+                binding?.eventId ?? observationId,
+              ),
           ...(isPeerRequestType(reported?.type) ? { type: reported.type } : {}),
           ...(title ? { title: boundedPeerRequestTitle(title) } : {}),
           ...(binding ?? {}),
@@ -6112,7 +6129,7 @@ export class OrchestrationService {
     )
       return false;
     this.projectAndPublishEvent({
-      eventId: `peer-pending-request:${threadId}:${crypto.randomUUID()}`,
+      eventId: observationId,
       provider: session.provider,
       threadId,
       createdAt: new Date().toISOString(),
