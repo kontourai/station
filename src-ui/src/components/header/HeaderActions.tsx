@@ -30,6 +30,7 @@ import type { NavigationView } from '../../types';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
+import { SkeletonBlock } from '../state';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
 /**
@@ -605,12 +606,9 @@ export function HeaderActions({
           pending={
             showHelp
               ? createPortal(
-                  <p
-                    className="menu-surface app-toolbar__help-menu"
-                    role="status"
-                  >
-                    Loading help…
-                  </p>,
+                  <div className="menu-surface app-toolbar__help-menu">
+                    <SkeletonBlock count={1} label="Loading help" />
+                  </div>,
                   document.body,
                 )
               : null
