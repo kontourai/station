@@ -1,0 +1,7 @@
+{
+  "revision": "80cb28c249178e958980831aa1bdb873bbf09da5",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the new Remove a removed plugin's apps section and config.paneApp note against personal-layouts.ts routes (boards GET, remove POST, preview 404, strict body) and the registry opensAs sentence against deriveRegistryAppFacts.","inputs":["docs/reference/api.md","packages/contracts/src/catalog.ts","packages/contracts/src/environment-security.ts","src-server/routes/me/personal-layouts.ts","src-server/security/pairing-route-scopes.ts","src-server/services/layouts/personal-layout-service.ts"]}
+  ]
+}
