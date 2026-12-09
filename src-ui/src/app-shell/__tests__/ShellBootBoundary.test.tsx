@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -42,9 +41,11 @@ vi.mock('../../components/chat-dock/ChatDock', () => ({
 
 let ShellBootBoundary: typeof import('../ShellBootBoundary').ShellBootBoundary;
 let admission: typeof import('../shellBootAdmission');
+let reactQuery: typeof import('@tanstack/react-query');
 beforeEach(async () => {
   // Each case starts a fresh document's module state.
   vi.resetModules();
+  reactQuery = await import('@tanstack/react-query');
   admission = await import('../shellBootAdmission');
   ({ ShellBootBoundary } = await import('../ShellBootBoundary'));
   mocks.authorityKey = 'initial';
@@ -83,6 +84,7 @@ function AppProbe() {
 }
 
 function renderShell() {
+  const { QueryClient, QueryClientProvider } = reactQuery;
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
