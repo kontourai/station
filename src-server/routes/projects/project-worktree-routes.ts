@@ -4,10 +4,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import {
-  grantedPairingScope,
-  type PairingScopeContextStore,
-} from '../../security/pairing-route-scopes.js';
+import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { createProjectKeptWorktreeReader } from '../../services/projects/project-kept-worktrees.js';
@@ -48,7 +45,7 @@ export function createProjectWorktreeRoutes(deps: {
         mayDiscard:
           deps.canReachDiscard(request) &&
           pairingScopeIncludes(
-            grantedPairingScope(c as unknown as PairingScopeContextStore) ?? '',
+            grantedPairingScope(c) ?? '',
             PAIRING_SCOPE_ORCHESTRATION_OPERATE,
           ),
       })
