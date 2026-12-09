@@ -1,0 +1,7 @@
+{
+  "revision": "b90a4c1b7f37a901a6c2df0b663802df7a3e1a68",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked DestinationRegistry and routing after merging main. Standing Agents adds an exact route through the shared registry, with sidebar and command palette visibility controlled by its preview flag. The canonical view round-trip passes in app-routing.test.ts. The existing Chats route and preview behavior still follow the documented owners.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/app-shell/routing.ts"]}
+  ]
+}
