@@ -6152,9 +6152,10 @@ export function configureRuntimeRoutes(
           .filter(
             (chat) =>
               chat.conversationId === conversationId &&
-              tasks.readTask(chat.task.id)?.createdAt === chat.task.createdAt,
+              tasks.readTask(chat.task.taskId)?.createdAt ===
+                chat.task.taskCreatedAt,
           )
-          .map((chat) => chat.task.id)
+          .map((chat) => chat.task.taskId)
       : [];
     const ids = [...new Set([...bound, ...workChats])];
     return ids.length === 1

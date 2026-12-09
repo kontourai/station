@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
+import type { TaskWorkChatMutationResult } from '@kontourai/station-contracts/task-graph';
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
@@ -93,8 +94,9 @@ test('runtime visual reply actions follow the current preview, Session and Task 
   const task = {
     id: 'review',
     projectId: 'charts',
-    createdAt: new Date().toISOString(),
+    createdAt: '2026-10-02T00:00:00.000Z',
   };
+  let workChat: TaskWorkChatMutationResult | undefined;
   const featurePreviews = new FeaturePreviewRegistry(
     home,
     createLogger({ name: 'html-replies-test', level: 'error' }),
@@ -151,17 +153,19 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       listTasks: () => [task],
       readTask: (id: string) => (id === task.id ? task : null),
       readTaskView: (id: string) => (id === task.id ? task : null),
-      listTaskWorkChatCandidates: () => [],
+      listTaskWorkChatCandidates: () => (workChat ? [workChat] : []),
       readSessionRelations: () => ({
-        links: [
-          {
-            sourceType: 'task',
-            sourceId: task.id,
-            relationType: 'spawned_session',
-            targetType: 'session',
-            targetId: 'publisher',
-          },
-        ],
+        links: workChat
+          ? []
+          : [
+              {
+                sourceType: 'task',
+                sourceId: task.id,
+                relationType: 'spawned_session',
+                targetType: 'session',
+                targetId: 'publisher',
+              },
+            ],
       }),
     },
     projectService: { listProjects: () => [] },
@@ -192,6 +196,7 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     const responseSchema = z.object({
       data: z.object({ html: z.string() }),
       frameOrigin: z.string(),
+      actions: z.unknown().optional(),
     });
     const rawBody = await response.json();
     expect(rawBody).not.toHaveProperty('interactive');
@@ -291,6 +296,29 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       interactive: true,
       data: { choices: [{ id: 'chart', label: 'Chart' }] },
       actions: { board, taskId: task.id },
+    });
+    workChat = {
+      task: { taskId: task.id, taskCreatedAt: '2026-10-01T00:00:00.000Z' },
+      conversationId: 'publisher',
+      linked: true,
+      revision: 1,
+    };
+    const staleWorkChat = await request(path);
+    expect(staleWorkChat.status).toBe(200);
+    expect(responseSchema.parse(await staleWorkChat.json()).actions).toEqual({
+      board: { kind: 'session', id: 'publisher' },
+    });
+    const staleKeep = await keep();
+    expect(staleKeep.status).toBe(404);
+    expect(await staleKeep.json()).toMatchObject({
+      error: 'Task output not found',
+    });
+    workChat.task.taskCreatedAt = task.createdAt;
+    const currentWorkChat = await request(path);
+    expect(currentWorkChat.status).toBe(200);
+    expect(responseSchema.parse(await currentWorkChat.json()).actions).toEqual({
+      board,
+      taskId: task.id,
     });
     const agentCaller = {
       [STATION_CONTROL_CALLER_TOKEN_HEADER]: mintStationControlMcpToken(
