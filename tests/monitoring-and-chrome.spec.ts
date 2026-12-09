@@ -27,8 +27,8 @@ test.beforeAll(async () => {
       createRoot(document.getElementById('root')).render(window.scenario === 'monitoring'
         ? <div>{rows.map((event, i) => <EventEntrySections key={i} event={event} onCopyResult={text => window.copied = text} />)}</div>
         : <div>
-          <div className="sidebar" style={{width: 260}}><ProjectSidebarHeader appName="Station" homeLabel="Station Nightly" channelBadge="Nightly" collapsed={false} isMobile={false} onGoHome={noop} onCloseMobile={noop} onToggleCollapse={noop} /></div>
-          <DetailHeader title="Project settings"><button>Save</button><button>More actions</button></DetailHeader>
+          <div className="sidebar" style={{width: 260}}><ProjectSidebarHeader appName="Station" homeLabel="Station Nightly" channelBadge="Nightly" isMobile={false} onGoHome={noop} onCloseMobile={noop} /></div>
+          <div style={{width: 340}}><DetailHeader title="Project settings"><button>Save</button><button>More actions</button></DetailHeader></div>
           <ChatDockHeaderMoreMenu actions={[{key:'copy',label:'Copy thread ID',onSelect:()=>window.selected=true},{key:'settings',label:'Chat settings',onSelect:noop}]} />
         </div>);
     `,
@@ -88,7 +88,7 @@ test('collapsed monitoring payloads do no serialization or payload DOM work', as
 for (const touch of [false, true]) {
   test.describe(touch ? 'touch tablet' : 'fine pointer tablet', () => {
     test.use({ viewport: { width: 1000, height: 800 }, hasTouch: touch });
-    test('responsive chrome keeps actions reachable and the channel below its name', async ({
+    test('responsive chrome keeps actions reachable and the channel beside the Station name', async ({
       page,
     }) => {
       await mount(page, 'chrome');
@@ -99,14 +99,18 @@ for (const touch of [false, true]) {
       const saveBox = (await save.boundingBox())!;
       expect(saveBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
       expect(saveBox.height).toBeGreaterThanOrEqual(44);
-      const brand = (await page
+      const home = page.getByRole('button', { name: 'Station Nightly home' });
+      await expect(home).toBeVisible();
+      const brand = (await home
         .getByText('Station', { exact: true })
         .boundingBox())!;
-      const channel = (await page
+      const channel = (await home
         .getByText('Nightly', { exact: true })
         .boundingBox())!;
-      expect(channel.y).toBeGreaterThanOrEqual(brand.y + brand.height);
-      expect(Math.abs(channel.x - brand.x)).toBeLessThan(1);
+      expect(channel.x).toBeGreaterThanOrEqual(brand.x + brand.width);
+      const brandCenterY = brand.y + brand.height / 2;
+      const channelCenterY = channel.y + channel.height / 2;
+      expect(Math.abs(channelCenterY - brandCenterY)).toBeLessThan(1);
       await page
         .getByRole('button', { name: 'More dock actions', exact: true })
         .click();
