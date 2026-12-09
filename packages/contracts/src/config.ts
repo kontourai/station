@@ -146,6 +146,8 @@ export interface AppConfig {
   registryTrust?: RegistryTrustConfiguration;
   gitRemote?: string;
   defaultLLMProvider?: string;
+  /** Ordered Station-managed Model Connections to try after each primary. */
+  modelConnectionFallbacks?: Record<string, string[]>;
   defaultEmbeddingProvider?: string;
   defaultEmbeddingModel?: string;
   defaultVectorDbProvider?: string;
@@ -837,6 +839,23 @@ export function appConfigSemanticError(config: unknown): string | undefined {
       ))
   )
     return 'projectParallelWriterPolicies must map Project slugs to isolate, share-with-warning or refuse.';
+  const fallbacks = (config as Partial<AppConfig>).modelConnectionFallbacks;
+  if (
+    fallbacks !== undefined &&
+    (!fallbacks ||
+      typeof fallbacks !== 'object' ||
+      Array.isArray(fallbacks) ||
+      Object.keys(fallbacks).length > 64 ||
+      Object.entries(fallbacks).some(
+        ([primary, ids]) =>
+          !validFallbackConnectionId(primary) ||
+          !Array.isArray(ids) ||
+          ids.length > 8 ||
+          new Set(ids).size !== ids.length ||
+          ids.some((id) => id === primary || !validFallbackConnectionId(id)),
+      ))
+  )
+    return 'modelConnectionFallbacks must map connection IDs to up to eight distinct fallback IDs.';
   const formatError = templateVariableFormatError(templateVariables);
   if (formatError) return `templateVariables: ${formatError}`;
   if (
@@ -846,4 +865,10 @@ export function appConfigSemanticError(config: unknown): string | undefined {
   )
     return 'builtinAgentEngineConnectionId must be a clean engine connection identity.';
   return undefined;
+}
+
+function validFallbackConnectionId(id: unknown): id is string {
+  return (
+    typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/u.test(id)
+  );
 }
