@@ -2311,24 +2311,27 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await page.getByRole('button', { name: 'Home', exact: true }).click();
 
       await sendDraft(await openNewChatDraft(page), 'Start from a phone.');
-      await expect(page.locator('.chat-dock')).toBeVisible();
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Full screen', exact: true })
+      const dock = page.locator('#chat-dock');
+      const restore = dock.getByRole('button', {
+        name: 'Restore chat size',
+        exact: true,
+      });
+      await expect(dock).toHaveClass(/is-maximized/);
+      await restore.click();
+      await expect(dock).not.toHaveClass(/is-maximized/);
+      await dock
+        .getByRole('button', { name: 'Full screen chat', exact: true })
         .click();
-      await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
-      await expect(page.locator('.chat-dock textarea')).toBeVisible();
+      await expect(dock).toHaveClass(/is-maximized/);
+      await expect(
+        dock.getByRole('textbox', { name: 'Message' }),
+      ).toBeVisible();
       await page.evaluate(() =>
         (window as any).__setTaskFirstViewport(520, 260),
       );
-      await expect(page.locator('.chat-dock')).toBeVisible();
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Exit full screen', exact: true })
-        .click();
-      await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
+      await expect(dock).toBeVisible();
+      await restore.click();
+      await expect(dock).not.toHaveClass(/is-maximized/);
 
       const geometry = await page.evaluate(() => {
         const visibleButtons = Array.from(
