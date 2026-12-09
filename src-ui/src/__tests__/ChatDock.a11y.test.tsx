@@ -97,8 +97,7 @@ describe('ChatDock activity region', () => {
 });
 
 /**
- * Extracts the brace-balanced body of the FIRST `{` found at or after
- * `anchor` in `source` — tolerant of exact indentation/formatting (a biome
+ * Extracts the brace-balanced arrow body after `anchor` in `source` — tolerant of exact indentation/formatting (a biome
  * reformat cannot redden this the way a multi-line, whitespace-sensitive
  * regex can). Used only for the one property below
  * that a pure function genuinely cannot carry (archive#4525:
@@ -112,7 +111,11 @@ function extractBalancedBody(source: string, anchor: string | RegExp): string {
     anchorIndex,
     `expected to find "${anchor}" in ChatDock.tsx`,
   ).toBeGreaterThanOrEqual(0);
-  const braceStart = source.indexOf('{', anchorIndex);
+  const arrow = source.indexOf('=>', anchorIndex);
+  expect(arrow, `expected an arrow after "${anchor}"`).toBeGreaterThanOrEqual(
+    0,
+  );
+  const braceStart = source.indexOf('{', arrow + 2);
   expect(
     braceStart,
     `expected an opening brace after "${anchor}"`,
@@ -158,10 +161,15 @@ describe('ChatDock project-binding wiring (archive#4525)', () => {
     );
     expect(runForkBody).not.toMatch(/setActiveProjectSlug/);
 
-    const nonForkBody = extractBalancedBody(source, /onSelect: \(\s*agent,/);
+    const nonForkBody = extractBalancedBody(source, 'onSelect: (...args) =>');
+    expect(nonForkBody).toMatch(/openSelectedChat\(args\)/);
+    const selectedOpenBody = extractBalancedBody(
+      source,
+      'const openSelectedChat = (',
+    );
     expect(
-      nonForkBody,
-      'the non-fork new-chat path must route the explicit project choice through the scoped opener',
+      selectedOpenBody,
+      'the new-chat opener must route the explicit project choice through the scoped opener',
     ).toMatch(/openChatForAgentInScopedPane/);
     const scopedOpenBody = extractBalancedBody(
       source,
