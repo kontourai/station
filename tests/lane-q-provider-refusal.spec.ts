@@ -223,9 +223,15 @@ test('the named in-app toast and primary automation recovery action', async ({
   const toast = page
     .getByTestId('toast-card')
     .filter({ hasText: 'Release Helper' });
-  await expect(toast).toContainText(
-    /Release Helper.*couldn’t start: more than one provider/,
+  const reason = toast.getByText(
+    'Release Helper (Station) couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    { exact: true },
   );
+  await expect(reason).toBeVisible();
+  expect(
+    await reason.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  await expectRecovery(toast, 390);
   await captureProviderEvidence(toast, info, 'toast-390');
   await mount(page, 'automation', 1280);
   const pause = page.getByRole('region', { name: 'Why it paused' });

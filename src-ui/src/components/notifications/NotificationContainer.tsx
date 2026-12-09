@@ -191,8 +191,12 @@ function ToastCard({
   );
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
+  const isProviderRefusal =
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
   const headline =
-    firstLine.length > 160 ? `${firstLine.slice(0, 157)}…` : firstLine;
+    !isProviderRefusal && firstLine.length > 160
+      ? `${firstLine.slice(0, 157)}…`
+      : firstLine;
   const attribution =
     typeof notification.metadata?.attribution === 'string'
       ? notification.metadata.attribution
@@ -235,6 +239,7 @@ function ToastCard({
         isApproval ? 'toast-card--approval' : '',
         isPairing ? 'toast-card--pairing' : '',
         isTurn ? 'toast-card--turn' : '',
+        isProviderRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
         swipe.dragging ? 'toast-card--dragging' : '',
@@ -310,8 +315,7 @@ function ToastCard({
           {attribution && (
             <div className="toast-card__conversation">{attribution}</div>
           )}
-          {notification.metadata?.failureCode ===
-            MODEL_PROVIDER_AMBIGUOUS_CODE && (
+          {isProviderRefusal && (
             <LazyProviderAmbiguityRecovery
               target={{
                 environmentId:

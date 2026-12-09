@@ -107,6 +107,12 @@ if (fixture === 'toast') {
     agentSlug: 'release-helper',
     agentName: 'Release Helper',
     title,
+    stationBinding: {
+      version: 1,
+      environmentId: station,
+      stationName: 'Station',
+      affinity: { kind: 'host' },
+    },
   });
   setTimeout(() => {
     notifyTurnTerminal({
