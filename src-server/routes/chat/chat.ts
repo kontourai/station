@@ -34,7 +34,6 @@ import {
   readNativeOutputRelayCompanion,
   readSkillExperienceRelayContext,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
-import { INTERNAL_STATION_RELAY_TURN_HEADER } from '../../runtime/streaming/station-relay-invocation.js';
 import {
   INTERNAL_NATIVE_WORKSPACE_HEADER,
   type NativeExecutionWorkspace,
@@ -53,6 +52,7 @@ import {
   ManagedModelUnavailableError,
   type StationEngineAvailabilitySource,
 } from '../../runtime/plugins/runtime-provider-resolution.js';
+import { INTERNAL_STATION_RELAY_TURN_HEADER } from '../../runtime/streaming/station-relay-invocation.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import {
   isManagedEngineRefusal,

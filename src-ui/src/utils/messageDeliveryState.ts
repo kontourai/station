@@ -235,6 +235,7 @@ export interface ConversationDeliveryNotice {
   text: string;
   description: string;
   code?: string;
+  environmentId?: string;
   diagnostic: string;
   state: 'not-sent' | 'unconfirmed';
 }

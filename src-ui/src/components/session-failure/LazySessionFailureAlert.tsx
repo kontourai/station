@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import type { SessionFailureAlert } from './SessionFailureAlert';
 
 const loadFailure = () =>
@@ -17,7 +18,7 @@ export function LazySessionFailureAlert(
       componentProps={props}
       shareAcrossMounts
       surface={{ id: 'session-failure', label: 'the session failure' }}
-      pending={<p role="status">Loading session failure…</p>}
+      pending={<SkeletonBlock count={1} label="Loading session failure" />}
     />
   );
 }

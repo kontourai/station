@@ -2855,7 +2855,9 @@ function LiveConversationBody({
             ? undefined
             : activeOrchestrationSession?.terminalAttribution?.code
         }
-        target={{ environmentId: station?.environmentId }}
+        target={
+          station ? { environmentId: station.environmentId } : 'active-station'
+        }
         className="chat-dock__session-failure"
         testId="chat-dock-session-failure"
         note={
@@ -2933,7 +2935,11 @@ function LiveConversationBody({
                 <strong>This agent can’t start:</strong>{' '}
                 {MODEL_PROVIDER_AMBIGUOUS_CLAUSE}{' '}
                 <LazyProviderAmbiguityRecovery
-                  target={{ environmentId: station?.environmentId }}
+                  target={
+                    station
+                      ? { environmentId: station.environmentId }
+                      : 'active-station'
+                  }
                 />
               </>
             ) : resolveNewChatAgentEnable(agent) ? (

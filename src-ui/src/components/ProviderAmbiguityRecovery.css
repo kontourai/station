@@ -1,3 +1,7 @@
+:where(.provider-ambiguity-link) {
+  color: var(--accent-primary);
+}
+
 .provider-ambiguity-link {
   display: inline-flex;
   align-items: center;

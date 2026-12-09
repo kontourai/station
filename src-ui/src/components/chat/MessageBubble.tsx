@@ -1445,7 +1445,10 @@ function MessageBubbleComponent({
         deliveryState === msg.deliveryNotice.state ? (
           <ConversationDeliveryNotice
             notice={msg.deliveryNotice}
-            environmentId={connection?.station?.environmentId}
+            environmentId={
+              msg.deliveryNotice.environmentId ??
+              connection?.station?.environmentId
+            }
           />
         ) : null}
 

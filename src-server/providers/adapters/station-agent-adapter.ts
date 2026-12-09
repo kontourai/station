@@ -34,10 +34,6 @@ import {
   decodeDurableAgentFrame,
 } from '../../runtime/agents/durable-agent-lifecycle.js';
 import {
-  INTERNAL_STATION_RELAY_TURN_HEADER,
-  stationRelayInvocationComment,
-} from '../../runtime/streaming/station-relay-invocation.js';
-import {
   forgetDurableInvocationIdentity,
   retainDurableInvocationIdentity,
 } from '../../runtime/agents/durable-invocation-identity.js';
@@ -76,6 +72,10 @@ import {
 } from '../../runtime/mcp/station-knowledge-native-tools.js';
 import { stripOutputDeclarationHandle } from '../../runtime/native-output-declaration.js';
 import { currentNativeOutputRelayCompanion } from '../../runtime/native-output-turn-grant.js';
+import {
+  INTERNAL_STATION_RELAY_TURN_HEADER,
+  stationRelayInvocationComment,
+} from '../../runtime/streaming/station-relay-invocation.js';
 import {
   runAsStationServer,
   stationServerScopeHeaders,

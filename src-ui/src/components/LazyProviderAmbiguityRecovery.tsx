@@ -16,7 +16,11 @@ export function LazyProviderAmbiguityRecovery(
       load={loadRecovery}
       componentProps={props}
       shareAcrossMounts
-      pending={<span role="status">Loading provider help…</span>}
+      pending={
+        <span role="status" aria-busy="true" aria-label="Loading provider help">
+          …
+        </span>
+      }
       unavailable={() => (
         <span>
           Couldn’t load provider help.{' '}

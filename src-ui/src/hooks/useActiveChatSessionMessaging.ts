@@ -2200,7 +2200,10 @@ export function useSendMessage(
                   text: content,
                   description: translated.body,
                   ...(providerAmbiguityRefused
-                    ? { code: MODEL_PROVIDER_AMBIGUOUS_CODE }
+                    ? {
+                        code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+                        environmentId: station.environmentId,
+                      }
                     : {}),
                   diagnostic: [err.code, err.message]
                     .filter(Boolean)

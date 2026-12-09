@@ -805,23 +805,21 @@ describe('client execution', () => {
     async (marked) => {
       vi.stubGlobal(
         'fetch',
-        vi
-          .fn<typeof fetch>()
-          .mockResolvedValue(
-            Response.json(
-              {
-                success: false,
-                code: 'client_turn_in_flight',
-                error: 'An earlier attempt holds the key.',
-              },
-              {
-                status: 409,
-                headers: marked
-                  ? { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE }
-                  : {},
-              },
-            ),
+        vi.fn<typeof fetch>().mockResolvedValue(
+          Response.json(
+            {
+              success: false,
+              code: 'client_turn_in_flight',
+              error: 'An earlier attempt holds the key.',
+            },
+            {
+              status: 409,
+              headers: marked
+                ? { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE }
+                : {},
+            },
           ),
+        ),
       );
       await expect(
         continueExecutionMessage('http://station.test', 'conv', {
