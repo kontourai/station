@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
 import ts from 'typescript-api';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { mergeBaseWith, resolveRef } from './lib/git-ref.mjs';
 import { isTestPath, trackedFiles } from './lib/hygiene/source-text.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
@@ -127,17 +129,43 @@ function readCeilings(entries, threshold, category) {
   return entries;
 }
 
+function readBaseBaseline() {
+  const ref = mergeBaseWith('origin/main') ?? resolveRef('HEAD');
+  if (!ref) return null;
+  const gitOptions = { encoding: 'utf8', windowsHide: true };
+  const path = execFileSyncBounded(
+    'git',
+    ['ls-tree', '--name-only', ref, '--', BASELINE],
+    gitOptions,
+  ).trim();
+  if (!path) return null;
+  return JSON.parse(
+    execFileSyncBounded('git', ['show', `${ref}:${BASELINE}`], gitOptions),
+  );
+}
+
 function main(args) {
   const update = args.length === 1 && args[0] === '--update';
   if (args.length && !update)
     throw new Error('Usage: node scripts/source-size-ratchet.mjs [--update]');
   const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'));
+  const base = readBaseBaseline();
   const { current, scanned } = scan();
   const violations = [];
   const ordered = {};
   for (const [category, entries] of Object.entries(current)) {
     const threshold = LIMITS[category];
     const previous = readCeilings(baseline?.[category], threshold, category);
+    if (base !== null) {
+      const baseCeilings = readCeilings(base[category], threshold, category);
+      for (const [key, lines] of Object.entries(previous)) {
+        const limit = baseCeilings[key] ?? threshold;
+        if (lines <= limit) continue;
+        violations.push(
+          `  Baseline ${key} (${lines} lines > ${limit} line limit)`,
+        );
+      }
+    }
     const keys = Object.keys(entries).sort();
     ordered[category] = Object.fromEntries(
       keys.map((key) => [key, entries[key]]),
@@ -151,7 +179,7 @@ function main(args) {
   }
   if (violations.length) {
     console.error(
-      `Source size ratchet failed. Split the following sources:\n${violations.join('\n')}`,
+      `Source size ratchet failed. Split oversized sources or restore increased ceilings:\n${violations.join('\n')}`,
     );
     process.exitCode = 1;
     return;

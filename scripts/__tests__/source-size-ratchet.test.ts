@@ -42,6 +42,20 @@ function fixture(baseline: {
     execFileSyncBounded('git', args, { cwd, windowsHide: true });
   git(['init', '-q']);
 
+  function commit(message: string) {
+    git(['add', '-A']);
+    git([
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '--no-gpg-sign',
+      '-qm',
+      message,
+    ]);
+  }
+
   function write(path: string, text: string) {
     const target = join(cwd, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -49,7 +63,10 @@ function fixture(baseline: {
   }
   const original = JSON.stringify(baseline);
   write(baselinePath, original);
+  commit('Seed source size baseline');
+  git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
   return {
+    commit,
     original,
     write,
     readBaseline: () => readFileSync(join(cwd, baselinePath), 'utf8'),
@@ -95,6 +112,28 @@ describe('source size ratchet', () => {
       `${methodKey} (701 lines > 700 line limit)`,
     );
     expect(result.stderr).not.toContain(paneKey);
+  });
+
+  it('rejects committed baseline growth against the branch base', () => {
+    const f = fixture({ files: { [uiPath]: 1001 }, functions: {} });
+    f.write(uiPath, pane(701, 1002));
+    f.write(
+      baselinePath,
+      JSON.stringify({
+        files: { [uiPath]: 1002 },
+        functions: { [paneKey]: 701 },
+      }),
+    );
+    f.commit('Raise file ceiling and add function ceiling');
+
+    const result = f.run();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain(
+      `Baseline ${uiPath} (1002 lines > 1001 line limit)`,
+    );
+    expect(result.stderr).toContain(
+      `Baseline ${paneKey} (701 lines > 700 line limit)`,
+    );
   });
 
   it('accepts shrinkage and leaves the baseline alone in check mode', () => {

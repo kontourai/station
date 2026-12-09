@@ -1251,9 +1251,9 @@ review evidence, not a separate budget system.
 
 ### Source size ratchet
 
-Run `node scripts/source-size-ratchet.mjs` from the repository root. The
+Run `npm run source-size:ratchet` from the repository root. The
 pre-push static gate runs it for changes to either source tree or to the
-gate itself. Use `npm run gate:for -- <paths>` to see that routing.
+gate itself. `gate:ui-contracts` also runs it as part of `verify:static`.
 
 The ratchet counts physical lines in tracked JavaScript, TypeScript and
 stylesheets under `src-ui/src` and `src-server`, excluding tests, fixtures and
@@ -1262,8 +1262,10 @@ declarations, methods and callbacks, including nested functions. New files
 may have up to 1,000 lines and new functions up to 700. Existing entries in
 [`source-size-baseline.json`](../../scripts/source-size-baseline.json) can
 shrink from their recorded ceilings. After splitting a file or function,
-run `node scripts/source-size-ratchet.mjs --update` to lower the ceilings and
-drop entries that now fit. The update fails when a ceiling is exceeded.
+run `npm run source-size:ratchet -- --update` to lower the ceilings and
+drop entries that now fit. The gate rejects increased or new baseline entries
+against the branch's common ancestor with `origin/main` once that ancestor
+contains the baseline.
 
 ### Pre-push orchestration transfer gate
 
