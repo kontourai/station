@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import {
   deleteAgent,
   readAgent,
-  readyAgentConnections,
   seedAgent,
+  seedAgentEditorProvider,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -31,20 +31,12 @@ const SOURCE_DESCRIPTION = 'Seeded source for the copy journey.';
 const CREDENTIAL_REF = 'e2e-credential-profile-must-not-copy';
 const COPY_SLUG = `${SOURCE_SLUG}-copy`;
 
-async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
-  // Bind the source to an engine the SERVER reports ready. The copy inherits
-  // the binding, and §4's Create gate refuses an engine that is not ready — so
-  // a source on an engine this host does not have would block the create for a
-  // reason that has nothing to do with the claim under test.
-  const ready = await readyAgentConnections(request);
-  const engine = ready.find((connection) =>
-    ['claude', 'codex', 'muse'].includes(connection.id),
-  );
-  expect(
-    engine,
-    'no installed CLI engine connection is ready on this host, so the copy journey has no ready engine to inherit',
-  ).toBeTruthy();
+let fixtureProvider:
+  | Awaited<ReturnType<typeof seedAgentEditorProvider>>
+  | undefined;
 
+async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
+  fixtureProvider = await seedAgentEditorProvider(request);
   await deleteAgent(request, COPY_SLUG);
   await deleteAgent(request, SOURCE_SLUG);
   await seedAgent(request, {
@@ -53,7 +45,9 @@ async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
     prompt: SOURCE_PROMPT,
     description: SOURCE_DESCRIPTION,
     execution: {
-      agentConnectionId: (engine as { id: string }).id,
+      modelConnectionId: fixtureProvider.modelConnectionId,
+      modelId: fixtureProvider.modelId,
+      approvalMode: 'auto',
       credentialProfileRef: CREDENTIAL_REF,
     },
   });
@@ -87,6 +81,8 @@ test.describe('New agent — Copy an existing agent', () => {
   test.afterEach(async ({ authenticatedRequest }) => {
     await deleteAgent(authenticatedRequest, COPY_SLUG);
     await deleteAgent(authenticatedRequest, SOURCE_SLUG);
+    await fixtureProvider?.close();
+    fixtureProvider = undefined;
   });
 
   test('the clone is named "<original> copy", carries the authored fields, and carries no credential binding', async ({
@@ -136,6 +132,8 @@ test.describe('New agent — Copy an existing agent at 390x844', () => {
   test.afterEach(async ({ authenticatedRequest }) => {
     await deleteAgent(authenticatedRequest, COPY_SLUG);
     await deleteAgent(authenticatedRequest, SOURCE_SLUG);
+    await fixtureProvider?.close();
+    fixtureProvider = undefined;
   });
 
   test('on a phone New agent is a full-screen step with Create pinned', async ({

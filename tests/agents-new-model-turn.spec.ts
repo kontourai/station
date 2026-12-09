@@ -3,9 +3,9 @@ import { expect, type Page } from '@playwright/test';
 import {
   createButton,
   deleteAgent,
+  openAgentCreationEngine,
   openChatWithAgent,
   sendComposerTurn,
-  startingPoint,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -131,28 +131,17 @@ async function provisionFixtureConnection(
   ).toBe(true);
 }
 
-/**
- * Walk §4's "Use a model connection" beat to a created agent and return its slug.
- *
- * The System Instructions field is filled because a Station-engine agent must
- * author one. archive#3741 landed the other half — the field says so, and
- * Create is disabled until it is filled rather than refusing after submit — so
- * the enabled assertion below sits after the fields rather than before them.
- * This journey still covers the engine gate §4 rebuilt; the marker itself is
- * pinned by `agents-editor-gates`.
- */
 async function createModelAgent(page: Page, name: string): Promise<string> {
   await page.goto('/agents/new');
-  await startingPoint(page, 'model').click();
+  await openAgentCreationEngine(page, '');
 
   const create = createButton(page);
 
-  await page.locator('#ae-name').fill(name);
-  await page.locator('#ae-prompt').fill('Answer in one short sentence.');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page
+    .getByLabel('What should it do?')
+    .fill('Answer in one short sentence.');
 
-  // Asserted AFTER the required fields, not before: since archive#3741 Create
-  // is disabled while the form is incomplete as well as while the engine is
-  // unready, so an empty form is legitimately refused here.
   await expect(create).toBeEnabled({ timeout: 20_000 });
 
   // §3.3 renders only for this starting point. Choose the fixture explicitly
@@ -183,15 +172,13 @@ test.describe('New agent — Use a model connection', () => {
     await setConnectionsEnabled(authenticatedRequest, enabled, false);
     try {
       await page.goto('/agents/new');
-      await startingPoint(page, 'model').click();
+      await openAgentCreationEngine(page, '');
 
-      // The gate: the engine is chosen, and it is not Ready.
-      await expect(createButton(page)).toBeDisabled({ timeout: 20_000 });
-
-      // §4: "the fixing action is shown inline instead of a validation error
-      // after submit". The repair is what makes the disabled button honest.
-      // archive#4521 LOW-1: canonical copy is CustomizeSectionFrame's own
-      // `addLabel` ("Add provider"), not this file's prior wording.
+      await page.getByLabel('Name', { exact: true }).fill('Unavailable model');
+      await createButton(page).click();
+      await expect(
+        page.getByText('Choose a ready engine or provider under Runs on.'),
+      ).toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Add provider' }),
       ).toBeVisible();

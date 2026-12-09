@@ -47,7 +47,8 @@ export function audienceWords(audience: AgentData['audience']) {
 export function AgentProjectAvailability({ agent }: { agent: AgentData }) {
   const projects = useScopedProjectsQuery();
   if (projects.isPending) return <p>Loading projects…</p>;
-  if (projects.isError && !projects.data) return <p>Couldn’t load projects.</p>;
+  if (projects.isError && !projects.data)
+    return <p>Projects are unavailable.</p>;
   const visible = (projects.data ?? []).filter(
     (project): project is ProjectMetadata => !('kind' in project),
   );
@@ -96,7 +97,7 @@ function AgentAutomations({ slug }: { slug: string }) {
     requestScope,
   });
   if (jobs.isPending) return <p>Loading automations…</p>;
-  if (jobs.isError && !jobs.data) return <p>Couldn’t load automations.</p>;
+  if (jobs.isError && !jobs.data) return <p>Automations are unavailable.</p>;
   const named =
     jobs.data?.filter((job) =>
       job.target?.kind === 'dedicated'

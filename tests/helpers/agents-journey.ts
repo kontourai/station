@@ -1,5 +1,6 @@
 import { errors, expect, type Locator, type Page } from '@playwright/test';
 import type { AuthenticatedE2ERequest } from './authenticated-request';
+import { closeFixtureServer, startOllamaFixture } from './ollama-fixture';
 
 /**
  * Shared seeding and locators for the redone Agents surfaces
@@ -61,6 +62,43 @@ export async function seedAgent(
     `seeding agent ${input.slug} failed with HTTP ${response.status()}`,
   ).toBe(true);
   return { slug: input.slug, name: input.name };
+}
+
+export async function seedAgentEditorProvider(
+  request: AuthenticatedE2ERequest,
+) {
+  const modelConnectionId = 'agents-editor-fixture';
+  const fixture = await startOllamaFixture('fixture-model:latest');
+  const close = async () => {
+    try {
+      await request.delete(`/api/connections/${modelConnectionId}`);
+    } finally {
+      await closeFixtureServer(fixture.server);
+    }
+  };
+  try {
+    const response = await request.post('/api/connections', {
+      data: {
+        id: modelConnectionId,
+        kind: 'model',
+        type: 'ollama',
+        name: 'Fixture provider',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { baseUrl: fixture.origin },
+        status: 'ready',
+        prerequisites: [],
+      },
+    });
+    expect(
+      response.ok(),
+      `seeding the agent editor provider returned ${response.status()}`,
+    ).toBe(true);
+    return { modelConnectionId, modelId: fixture.model, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 export async function deleteAgent(
@@ -234,25 +272,18 @@ export async function waitForAgentsRail(page: Page): Promise<void> {
   });
 }
 
-/**
- * DESIGN.md §4 beat one: the three starting points. Named so a spec reads as
- * the journey rather than as a regex.
- */
-export function startingPoint(
-  page: Page,
-  which: 'model' | 'cli' | 'copy',
-): Locator {
-  const label = {
-    model: /^Use a provider/,
-    cli: /^Use a connected engine/,
-    copy: /^Copy an existing agent/,
-  }[which];
-  return page.getByRole('button', { name: label });
+export async function openAgentCreationEngine(page: Page, engineId: string) {
+  const dialog = page.getByRole('dialog', { name: 'New agent' });
+  await dialog
+    .getByRole('button', { name: 'Change' })
+    .click({ timeout: 20_000 });
+  await dialog.getByLabel('Engine', { exact: true }).selectOption(engineId);
 }
 
-/** The one primary action in the editor's DetailHeader while creating. */
 export function createButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Create agent' });
+  return page
+    .getByRole('dialog', { name: 'New agent' })
+    .getByRole('button', { name: 'Create', exact: true });
 }
 
 /**

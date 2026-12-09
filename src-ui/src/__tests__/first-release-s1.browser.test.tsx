@@ -157,7 +157,10 @@ test.each([1440, 390])(
           path,
         );
       for (const theme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: theme });
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
         await page.evaluate((mode) => {
           document.documentElement.dataset.theme = mode;
         }, theme);
@@ -169,6 +172,7 @@ test.each([1440, 390])(
           if (out)
             await page.screenshot({
               path: join(out, `${name}-${width}-${theme}.png`),
+              animations: 'disabled',
             });
         };
         await open('/agents');

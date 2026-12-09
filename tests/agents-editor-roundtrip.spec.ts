@@ -4,8 +4,8 @@ import { expect } from '@playwright/test';
 import {
   deleteAgent,
   readAgent,
-  readyAgentConnections,
   seedAgent,
+  seedAgentEditorProvider,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -16,24 +16,15 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 const SLUG = 'e2e-editor-cli';
 const NAME = 'E2E Editor CLI';
 
-async function seedCliAgent(request: AuthenticatedE2ERequest): Promise<string> {
-  const ready = await readyAgentConnections(request);
-  const engine = ready.find((connection) =>
-    ['claude', 'codex', 'muse'].includes(connection.id),
-  );
-  expect(
-    engine,
-    'no installed CLI engine connection is ready on this host, so the CLI-engine editor cannot be observed',
-  ).toBeTruthy();
+async function seedCliAgent(request: AuthenticatedE2ERequest): Promise<void> {
   await deleteAgent(request, SLUG);
   await seedAgent(request, {
     slug: SLUG,
     name: NAME,
     prompt: 'You are the editor round-trip fixture.',
     description: 'Seeded description.',
-    execution: { agentConnectionId: (engine as { id: string }).id },
+    execution: { agentConnectionId: 'codex' },
   });
-  return (engine as { name: string }).name;
 }
 
 test.describe('Agent editor', () => {
@@ -45,12 +36,12 @@ test.describe('Agent editor', () => {
     page,
     authenticatedRequest,
   }) => {
-    const engineName = await seedCliAgent(authenticatedRequest);
+    await seedCliAgent(authenticatedRequest);
 
     await page.goto(`/agents/${SLUG}/runs-on`);
     const engine = page.getByLabel('Engine', { exact: true });
     await expect(engine).toBeVisible({ timeout: 20_000 });
-    await expect(engine.locator('option:checked')).toContainText(engineName);
+    await expect(engine).toHaveValue('codex');
     await expect(page.getByLabel('Provider', { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Add provider' }),
@@ -131,15 +122,30 @@ test.describe('Agent editor at 390x844', () => {
     hasTouch: true,
   });
 
+  let fixtureProvider:
+    | Awaited<ReturnType<typeof seedAgentEditorProvider>>
+    | undefined;
+
   test.afterEach(async ({ authenticatedRequest }) => {
     await deleteAgent(authenticatedRequest, SLUG);
+    await fixtureProvider?.close();
+    fixtureProvider = undefined;
   });
 
   test("on a phone the agent's sections are rows that push a page, with Duplicate and Chat pinned", async ({
     page,
     authenticatedRequest,
   }) => {
-    await seedCliAgent(authenticatedRequest);
+    fixtureProvider = await seedAgentEditorProvider(authenticatedRequest);
+    await seedAgent(authenticatedRequest, {
+      slug: SLUG,
+      name: NAME,
+      description: 'Seeded description.',
+      execution: {
+        modelConnectionId: fixtureProvider.modelConnectionId,
+        modelId: fixtureProvider.modelId,
+      },
+    });
     await page.goto(`/agents/${SLUG}`);
     const footer = page.locator('.detail-header__mobile-footer');
     const sections = page.locator('.agent-page .page-group__list');
