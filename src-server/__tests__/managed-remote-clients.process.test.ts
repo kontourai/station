@@ -25,6 +25,10 @@ import {
   waitForSuiteSettlement,
 } from '../../scripts/lib/owned-process.mjs';
 import { trackTempDirs } from '../__test-utils__/temp-dirs.js';
+import {
+  observeLanNetwork,
+  readDefaultRoute,
+} from '../services/connections/lan-network.js';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 const readyPrefix = '{"event":"listening",';
@@ -494,4 +498,147 @@ describe('managed limit without remote clients at real server startup', () => {
         }),
       ).rejects.toThrow();
   }, 300_000);
+
+  test('#6048: a home that saved Wi-Fi connections on, with the preview on, opens no Wi-Fi listener at startup', async () => {
+    // The listener opens on this computer's default route only; without one
+    // with a private address this proof cannot run, and must not pass.
+    const observed = observeLanNetwork(await readDefaultRoute());
+    expect(
+      observed,
+      'a private network on the default route is required for this proof',
+    ).toMatchObject({ kind: 'usable' });
+    if (observed.kind !== 'usable') return;
+    const { address } = observed.network;
+    const root = fixtureRoot();
+    const policyPath = join(root, 'policy.json');
+    const home = join(root, 'home');
+    // A home the real schema gate created, with the preview turned on.
+    ensureStationHomeSchemaSync(home);
+    mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(home, 'config', 'feature-previews.json'),
+      JSON.stringify({ 'lan-listener': { enabled: true } }),
+    );
+
+    const boot = async (env: Record<string, string>) => {
+      const { owned, stop, capture } = startServer(env);
+      const child = owned.child;
+      if (!('stdout' in child) || !child.stdout)
+        throw new Error('Station stdout unavailable');
+      let pending = '';
+      const ready = new Promise<{ port: number }>((resolveReady) => {
+        child.stdout?.on('data', (chunk: Buffer) => {
+          pending += chunk.toString('utf8');
+          const lines = pending.split('\n');
+          pending = lines.pop() ?? '';
+          for (const line of lines)
+            if (line.startsWith(readyPrefix)) resolveReady(JSON.parse(line));
+        });
+      });
+      const early = owned.completion.then((result) => {
+        throw new Error(
+          `Station exited before listening (${result.status}): ${capture
+            .finish()
+            .stderr.text.slice(-3000)}`,
+        );
+      });
+      void early.catch(() => {});
+      const { port } = await bounded(
+        Promise.race([ready, early]),
+        'readiness',
+        150_000,
+      );
+      const apiBase = `http://127.0.0.1:${port}`;
+      const grant = await fetch(
+        `${apiBase}/.well-known/station/v1/pairing/local-grant`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            secret: readFileSync(
+              join(home, 'runtime/local-grant.secret'),
+              'utf8',
+            ).trim(),
+            deviceName: 'managed-clients-test',
+            clientInstanceId: randomUUID(),
+          }),
+        },
+      );
+      expect(grant.status).toBe(200);
+      const { credential } = (await grant.json()) as { credential: string };
+      const status = async () =>
+        (
+          (await (
+            await fetch(`${apiBase}/config/app`, {
+              headers: { Authorization: `Bearer ${credential}` },
+            })
+          ).json()) as {
+            data: { lanListenerStatus?: Record<string, unknown> };
+          }
+        ).data.lanListenerStatus;
+      const reachable = () =>
+        fetch(`http://${address}:${port}/.well-known/station/v1`, {
+          signal: AbortSignal.timeout(3_000),
+        }).then(
+          (response) => response.ok,
+          () => false,
+        );
+      return { apiBase, port, credential, status, reachable, stop };
+    };
+
+    // Control: with no policy, the local operator turns it on and the
+    // listener opens on this network's address.
+    // No policy at all: the override names only an existing file.
+    const { STATION_MANAGED_POLICY_TEST_FILE: _none, ...unmanaged } =
+      isolatedEnv(root, policyPath);
+    const open = await boot(unmanaged);
+    const saved = await fetch(`${open.apiBase}/config/app`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${open.credential}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ lanListenerEnabled: true }),
+    });
+    expect(saved.status, await saved.text()).toBe(200);
+    await bounded(
+      (async () => {
+        while ((await open.status())?.state !== 'listening')
+          await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+      })(),
+      'the Wi-Fi listener opening',
+      30_000,
+    );
+    expect(await open.status()).toMatchObject({
+      state: 'listening',
+      addresses: [address],
+      port: open.port,
+    });
+    expect(await open.reachable()).toBe(true);
+    await open.stop();
+
+    // The same home under a policy without remote clients: the saved
+    // setting, the preview and the confirmed network all stand, and nothing
+    // listens on the Wi-Fi.
+    expect(
+      JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8')),
+    ).toMatchObject({ lanListenerEnabled: true });
+    expect(
+      readFileSync(join(home, 'config', 'lan-listener-network.json'), 'utf8'),
+    ).toContain(observed.network.gatewayMac);
+    const managed = await boot(managedEnv(root, join(root, 'no-tailscale')));
+    expect(await managed.reachable()).toBe(false);
+    expect(await managed.status()).toEqual({
+      state: 'disabled',
+      message: expect.stringContaining("Acme's policy manages remote access"),
+      managedPolicy: true,
+    });
+    // Past more than one network check.
+    await new Promise((resolveWait) => setTimeout(resolveWait, 6_000));
+    expect(await managed.reachable()).toBe(false);
+    expect(await managed.status()).toMatchObject({
+      state: 'disabled',
+      managedPolicy: true,
+    });
+  }, 400_000);
 });

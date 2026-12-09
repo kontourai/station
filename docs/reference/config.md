@@ -191,21 +191,32 @@ policy's sentence, and turning it on is refused with
 `lanListenerEnabled` is a Station boolean, default `false`, saved in
 `config/app.json`. It takes effect only with the default-off `lan-listener`
 Feature Preview (Wi-Fi connections) and only while the API listener is
-loopback-only: Station then also listens on each private IPv4 address of this
-computer, on the API port, over plain HTTP. Changing it requires the bound
-Station owner, as for `lanDiscoveryEnabled`; a paired device is refused with
-`403`. Turning it on while the preview is off is refused with the typed `404`
-`feature_preview_disabled` refusal (`previewId: "lan-listener"`), and under a
-managed policy without `remote` clients with `403`
+loopback-only: Station then also listens, over plain HTTP on the API port, on
+the private IPv4 address of the interface that carries the default route, while
+this computer is on the network the setting was turned on for. Turning it on
+requires the operator in person on this computer (home possession) and is
+refused for an agent; any other caller, a paired owner device included, gets
+`403`. Turning it off requires the bound Station owner, as for
+`lanDiscoveryEnabled`. Turning it on while the preview is off is refused with
+the typed `404` `feature_preview_disabled` refusal (`previewId:
+"lan-listener"`), and under a managed policy without `remote` clients with `403`
 `managed-policy-remote-clients`. Turning it off is always accepted. **Accept
 connections from this Wi-Fi**, under Devices with access, changes it.
 
+Turning it on records the network (default-route interface, subnet and gateway
+MAC address) in `config/lan-listener-network.json`, owner-readable only;
+turning it off removes the file. `POST /config/lan-listener/network` (**Use
+this network**) records the current one, with the same authority, preview and
+policy refusals as turning it on, and `409` while the setting is off or when
+this computer has no usable network.
+
 While the preview is on, the authorized config read also reports
-`lanListenerStatus`: `state` (`disabled`, `listening`, `unavailable` or
-`not-needed`), `message`, and, while listening, `addresses` and `port`;
-`managedPolicy: true` when the policy refuses it. `not-needed` means the API
-listener already accepts network connections. The status is an observation,
-not configuration. See
+`lanListenerStatus`: `state` (`disabled`, `listening`, `paused`, `unavailable`
+or `not-needed`), `message`, and, while listening, `addresses` and `port`;
+`managedPolicy: true` when the policy refuses it. `paused` means this computer
+is on a network that was not confirmed; `not-needed` means the API listener
+already accepts network connections. The status is an observation, not
+configuration. See
 [Accept connections from this Wi-Fi](../guides/connections.md#accept-connections-from-this-wi-fi).
 
 ### telemetry destinations

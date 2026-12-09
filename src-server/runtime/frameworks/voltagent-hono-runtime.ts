@@ -120,14 +120,14 @@ export function stationHonoServer(
           const gateway = terminalGateway;
           await lanListeners.attach({
             primary: next,
-            createServer: () => {
-              const lan = createServer();
-              gateway?.mount(lan, link());
-              return lan;
-            },
+            createServer,
             listen: (server, address) =>
               link().listenUnheld?.(server, address) ??
               listenDirect(server, address),
+            // Mounted once it listens; a bind that fails mounts nothing.
+            mount: gateway
+              ? (server) => gateway.mount(server, link())
+              : undefined,
           });
         }
         await discovery?.bound(next, lanListeners);

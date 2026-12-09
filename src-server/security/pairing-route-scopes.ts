@@ -5891,6 +5891,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/config/delegation-grants/sessions/:id' },
     { method: 'POST', path: '/config/first-run' },
     { method: 'POST', path: '/config/new-chat-default' },
+    // #6048 "Use this network": the family tier is the floor; the handler
+    // answers only the local operator (home possession), never an agent.
+    { method: 'POST', path: '/config/lan-listener/network' },
     { method: 'GET', path: '/events' },
     { method: 'POST', path: '/invoke' },
     { method: 'GET', path: '/monitoring/events' },

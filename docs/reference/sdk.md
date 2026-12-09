@@ -2314,6 +2314,16 @@ Fetches app configuration.
 the config read. It resolves `{ recorded, newChatDefault }`: `recorded: false`
 is the host keeping the default that already stood (its 409), not a failure.
 
+### `useConfirmLanListenerNetworkMutation()`
+
+Posts [`POST /config/lan-listener/network`](api.md#use-this-network-for-the-wi-fi-listener)
+("Use this network" for the Wi-Fi listener) and refreshes the config read. It
+resolves the listener's `LanListenerStatus`. A refusal rejects with an `Error`
+whose message is the route's sentence and whose `status` is `403` (not the
+local operator, or a managed policy, with its `code`), `404` (the preview is
+off) or `409` (the setting is off, or no usable network).
+`confirmLanListenerNetwork()` is the same call without React Query.
+
 ### `useStatsQuery(agentSlug, conversationId, config?)`
 
 Fetches conversation stats. Disabled when either param is undefined. The

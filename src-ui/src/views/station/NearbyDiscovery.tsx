@@ -5,6 +5,7 @@ import type {
 import {
   useConfigProvenanceQuery,
   useConfigQuery,
+  useConfirmLanListenerNetworkMutation,
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
@@ -33,13 +34,16 @@ import {
  *
  * With the Wi-Fi connections preview (#6048), such a Station first offers
  * "Accept connections from this Wi-Fi": its own saved setting, which opens
- * unencrypted listeners on this computer's private addresses. The server
- * reports `lanListenerStatus` only while the preview is on and the listener is
- * local-only, so without it this page is exactly what it was.
+ * an unencrypted listener on this computer's private address on the network
+ * it was turned on for. On another network it is `paused`, and "Use this
+ * network" confirms the new one. The server reports `lanListenerStatus` only
+ * while the preview is on and the listener is local-only, so without it this
+ * page is exactly what it was.
  */
 export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const query = useConfigQuery({ refetchInterval: 2000 });
   const update = useUpdateConfigMutation();
+  const confirmNetwork = useConfirmLanListenerNetworkMutation();
   const status: LanDiscoveryStatus | undefined = query.data?.lanDiscoveryStatus;
   const enabled = query.data?.lanDiscoveryEnabled === true;
   // #4517: the managed policy may lock this setting.
@@ -115,9 +119,27 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
       !query.isPending &&
       !query.isError &&
       (listenerEnabled || listener.managedPolicy === true) ? (
-        <p className="station-devices__note" role="status">
-          {listener.message}
-        </p>
+        <>
+          <p className="station-devices__note" role="status">
+            {listener.message}
+          </p>
+          {listener.state === 'paused' && listenerEnabled ? (
+            <Button
+              size="sm"
+              className="station-nearby__action"
+              disabled={confirmNetwork.isPending || update.isPending}
+              onClick={() => confirmNetwork.mutate()}
+            >
+              Use this network
+            </Button>
+          ) : null}
+          {confirmNetwork.isError ? (
+            <p role="alert" className="station-devices__error">
+              {refusalSentence(confirmNetwork.error) ??
+                describeStationFailure(confirmNetwork.error).body}
+            </p>
+          ) : null}
+        </>
       ) : null}
       {query.isPending ? (
         <SkeletonBlock count={1} label="Reading discovery status" />
@@ -164,4 +186,16 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * "Use this network" answers its refusals (403, 404, 409) in sentences for
+ * the person: not the local operator, a managed policy, the preview off, or
+ * no usable network. Anything else is described as any failure is.
+ */
+function refusalSentence(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !('status' in error)) return undefined;
+  return error.status === 403 || error.status === 404 || error.status === 409
+    ? error.message
+    : undefined;
 }

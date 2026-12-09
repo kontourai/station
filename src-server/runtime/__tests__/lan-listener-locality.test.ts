@@ -67,10 +67,20 @@ async function startStation() {
   await security.initialize();
   const secretPath = join(homeDir, 'runtime', 'local-grant.secret');
   const lan = new LanListeners({
-    interfaces: () => [{ name: 'en0', address: address as string }],
+    network: async () => ({
+      kind: 'usable',
+      network: {
+        interface: 'en0',
+        address: address as string,
+        subnet: '192.168.0.0/16',
+        gateway: '192.168.0.1',
+        gatewayMac: '04:42:1a:91:79:90',
+      },
+    }),
   });
   lan.setPreview(() => true);
   await lan.configure({ lanListenerEnabled: true });
+  await lan.recordNetwork();
   const provider = stationHonoServer(
     {
       port: 0,

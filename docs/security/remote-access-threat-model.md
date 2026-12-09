@@ -52,12 +52,17 @@ Its local-operator setting does not widen the listener or firewall.
 
 The separate **Accept connections from this Wi-Fi** setting
 (`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
-does widen it, deliberately and only on a loopback-only host: it adds
-plain-HTTP listeners on this computer's private IPv4 addresses, never a
-wildcard, beside the unchanged `127.0.0.1` listener. Only the Station's local
-operator may turn it on, the managed policy without `remote` clients refuses
-it, and turning it, the preview or an address off closes those listeners and
-ends their connections. Traffic on them is unencrypted, so any peer on that
+does widen it, deliberately and only on a loopback-only host: it adds one
+plain-HTTP listener on the default route interface's private IPv4 address,
+never a wildcard, another interface or a tunnel, VPN, bridge or virtual
+adapter, beside the unchanged `127.0.0.1` listener. Only the operator in
+person on this computer (home possession, never an agent and never a paired
+device, the owner's own included) may turn it on or confirm a network, and the
+managed policy without `remote` clients refuses it. It opens only on the
+network it was turned on for, identified by interface, subnet and gateway MAC
+address, so carrying the laptop to another network pauses it rather than
+exposing the Station there. Turning it, the preview or the network off closes
+the listener and ends its connections. Traffic on them is unencrypted, so any peer on that
 network can read requests and responses, including bearer credentials a paired
 device presents there; this is the exposure the switch's description names. A
 peer on them is classified by its socket address, which is never loopback:

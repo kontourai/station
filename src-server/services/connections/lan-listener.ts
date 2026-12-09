@@ -5,20 +5,23 @@ import type {
   AppConfig,
   LanListenerStatus,
 } from '@kontourai/station-contracts/config';
+import {
+  fileLanNetworkStore,
+  isPrivateIpv4,
+  type LanNetworkIdentity,
+  type LanNetworkObservation,
+  type LanNetworkStore,
+  observeLanNetwork,
+  readDefaultRoute,
+  sameNetwork,
+} from './lan-network.js';
+
+export { isPrivateIpv4 } from './lan-network.js';
 
 /** One private IPv4 address of a network interface. */
 export interface LanInterfaceAddress {
   name: string;
   address: string;
-}
-
-/** An RFC 1918 IPv4 address: what a device on the same Wi-Fi can reach. */
-export function isPrivateIpv4(address: string): boolean {
-  return (
-    address.startsWith('10.') ||
-    address.startsWith('192.168.') ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(address)
-  );
 }
 
 /** This computer's private IPv4 addresses, one entry per interface address. */
@@ -48,7 +51,9 @@ export function isLoopbackListener(bound: AddressInfo): boolean {
  * What the API server provider lends the Wi-Fi listener: the primary
  * listener, whose port each Wi-Fi listener shares, and how to make and bind
  * another HTTP server for the same app, with the same authorization
- * middleware, terminal capacity and drain tracking.
+ * middleware and drain tracking. `mount` gives a listening server the same
+ * terminal capacity and returns how to take it away again; it is called only
+ * once the server listens, so a bind that fails leaves nothing behind.
  */
 export interface LanListenerHost {
   readonly primary: Server;
@@ -57,6 +62,7 @@ export interface LanListenerHost {
     server: Server,
     address: { port: number; host: string },
   ): Promise<unknown>;
+  mount?(server: HttpServer): () => void;
 }
 
 /** How often the listener rechecks the network and the preview. */
@@ -66,35 +72,73 @@ const CLOSE_GRACE_MS = 1000;
 
 const controllers = new WeakMap<object, LanListeners>();
 
-/** One owner shared by the API server provider and the configuration route. */
-export function lanListenersFor(owner: object): LanListeners {
+/**
+ * One owner shared by the API server provider and the configuration route.
+ * An owner with a Station home (the configuration loader) keeps the confirmed
+ * network there, so a restart on another network stays paused.
+ */
+export function lanListenersFor(
+  owner: { getProjectHomeDir?: () => string },
+  /** Used only by the call that creates the owner's controller. */
+  options: LanListenersOptions = {},
+): LanListeners {
   let controller = controllers.get(owner);
   if (!controller) {
-    controller = new LanListeners();
+    const home = owner.getProjectHomeDir?.();
+    controller = new LanListeners({
+      ...(home ? { store: fileLanNetworkStore(home) } : {}),
+      ...options,
+    });
     controllers.set(owner, controller);
   }
   return controller;
 }
 
+export interface LanListenersOptions {
+  /** What network this computer is on; the default reads the OS. */
+  network?: () => Promise<LanNetworkObservation>;
+  /** Where the confirmed network is kept; without one, in memory. */
+  store?: LanNetworkStore;
+  intervalMs?: number;
+}
+
+/** What this computer's default route is on now. */
+async function observeNow(): Promise<LanNetworkObservation> {
+  return observeLanNetwork(await readDefaultRoute());
+}
+
 /**
- * The Wi-Fi listener (#6048): when the operator turns on
+ * The Wi-Fi listener (#6048): when the local operator turns on
  * `lanListenerEnabled` and the `lan-listener` Feature Preview is on, a
  * Station whose API listener accepts only local connections (the desktop
- * app's `127.0.0.1`) also listens on each of this computer's private IPv4
- * addresses, on the same port. Never on a wildcard address, and never while
+ * app's `127.0.0.1`) also listens on this computer's private IPv4 address on
+ * the network it was turned on for, on the same port. Never on a wildcard
+ * address, never on a tunnel, VPN, bridge or virtual adapter, and never while
  * the managed policy forbids remote clients.
+ *
+ * Turning it on records that network ({@link LanNetworkIdentity}: the
+ * default route's interface, its subnet and the gateway's MAC address). On
+ * any other network the listener closes and reports `paused` until the local
+ * operator chooses "Use this network", which records the new one.
  *
  * The primary listener stays where it is: lifecycle and operator credentials
  * keep requiring a loopback socket, which a peer on a Wi-Fi listener never
- * presents. Addresses that appear or go away (another network, waking from
- * sleep) are followed every few seconds.
+ * presents. The network is checked again every few seconds, so joining
+ * another network, losing the address or waking from sleep is followed.
  */
 export class LanListeners {
   private enabled = false;
   private previewSelected: () => boolean = () => false;
   private managedRefusal?: string;
   private host?: LanListenerHost;
+  /** The network the operator confirmed; read from the store once. */
+  private recorded?: LanNetworkIdentity;
+  private recordedLoaded = false;
+  /** The network at the last check, while the listener could open. */
+  private observation?: LanNetworkObservation;
   private readonly listening = new Map<string, Server>();
+  /** Takes a Wi-Fi listener's terminal capacity away when it closes. */
+  private readonly unmounts = new Map<Server, () => void>();
   /** Every connection a Wi-Fi listener accepted, so closing one ends them. */
   private readonly sockets = new WeakMap<Server, Set<Socket>>();
   /** Why an address could not be listened on, at the last attempt. */
@@ -103,12 +147,7 @@ export class LanListeners {
   private timer?: ReturnType<typeof setInterval>;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(
-    private readonly options: {
-      interfaces?: () => LanInterfaceAddress[];
-      intervalMs?: number;
-    } = {},
-  ) {}
+  constructor(private readonly options: LanListenersOptions = {}) {}
 
   /** The preview's selector, read at every reconcile; never cached. */
   setPreview(selected: () => boolean): void {
@@ -138,11 +177,45 @@ export class LanListeners {
     return this.managedRefusal;
   }
 
+  /** Turning it off also forgets the confirmed network. */
   configure(config: Pick<AppConfig, 'lanListenerEnabled'>): Promise<void> {
     const enabled = config.lanListenerEnabled === true;
     if (enabled === this.enabled) return this.queue;
     this.enabled = enabled;
-    return this.reconcile();
+    if (enabled) return this.reconcile();
+    return this.enqueue(async () => {
+      await this.reconcileNow();
+      if (this.enabled) return;
+      this.recorded = undefined;
+      this.recordedLoaded = true;
+      await this.options.store?.write(undefined);
+    });
+  }
+
+  /**
+   * Records the network this computer is on now as the one devices may
+   * connect from ("Use this network", and turning the listener on), then
+   * opens the listener there if everything else allows it. On a network
+   * that cannot be used (no private address, a VPN default route) nothing is
+   * recorded, and the observation says why.
+   */
+  recordNetwork(): Promise<LanNetworkObservation> {
+    return this.enqueue(async () => {
+      const observation = await this.observe();
+      this.observation = observation;
+      this.recorded =
+        observation.kind === 'usable'
+          ? {
+              interface: observation.network.interface,
+              subnet: observation.network.subnet,
+              gatewayMac: observation.network.gatewayMac,
+            }
+          : undefined;
+      this.recordedLoaded = true;
+      await this.options.store?.write(this.recorded);
+      await this.reconcileNow();
+      return observation;
+    });
   }
 
   /** Starts following the network for the API server provider's primary listener. */
@@ -213,6 +286,7 @@ export class LanListeners {
         message: 'The Station listener is not running.',
       };
     const servers = this.servers();
+    const observation = this.observation;
     if (servers.size > 0)
       return {
         state: 'listening',
@@ -224,12 +298,30 @@ export class LanListeners {
         port: this.port(),
         addresses: [...servers.keys()],
       };
+    if (!observation)
+      return {
+        state: 'unavailable',
+        message: 'Checking this computer’s network.',
+      };
+    if (observation.kind === 'unusable')
+      return { state: 'unavailable', message: observation.reason };
+    if (!this.recorded)
+      return {
+        state: 'paused',
+        message:
+          'Paused: confirm this network before devices on it can connect.',
+      };
+    if (!sameNetwork(this.recorded, observation.network))
+      return {
+        state: 'paused',
+        message: 'Paused: this computer is on a different network.',
+      };
     const failure = [...this.failures.values()][0];
     return {
       state: 'unavailable',
       message:
         failure ??
-        'No private network connection to listen on. Check the Wi-Fi or Ethernet connection.',
+        'Station could not listen on this network. It will try again.',
     };
   }
 
@@ -238,34 +330,63 @@ export class LanListeners {
     return bound && typeof bound === 'object' ? bound : undefined;
   }
 
-  /** The addresses to listen on now; none unless every condition holds. */
-  private desired(): Map<string, number> {
+  /** Whether the listener may open at all, whatever the network. */
+  private allowed(): boolean {
     const primary = this.primaryAddress();
-    if (
-      !primary ||
-      !isLoopbackListener(primary) ||
-      !this.enabled ||
-      this.managedRefusal !== undefined ||
-      !this.previewEnabled()
-    )
-      return new Map();
-    const interfaces = (this.options.interfaces ?? privateLanInterfaces)();
-    return new Map(
-      interfaces
-        .filter((entry) => isPrivateIpv4(entry.address))
-        .map((entry) => [entry.address, primary.port]),
+    return (
+      primary !== undefined &&
+      isLoopbackListener(primary) &&
+      this.enabled &&
+      this.managedRefusal === undefined &&
+      this.previewEnabled()
     );
   }
 
+  /**
+   * The address to listen on now: the confirmed network's, when this
+   * computer is on it; none unless every condition holds.
+   */
+  private desired(): Map<string, number> {
+    const primary = this.primaryAddress();
+    const observation = this.observation;
+    if (
+      !primary ||
+      !this.allowed() ||
+      observation?.kind !== 'usable' ||
+      !this.recorded ||
+      !sameNetwork(this.recorded, observation.network) ||
+      !isPrivateIpv4(observation.network.address)
+    )
+      return new Map();
+    return new Map([[observation.network.address, primary.port]]);
+  }
+
+  private observe(): Promise<LanNetworkObservation> {
+    return (this.options.network ?? observeNow)();
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task);
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
   private reconcile(): Promise<void> {
-    this.queue = this.queue
-      .then(() => this.reconcileNow())
-      .catch(() => undefined);
-    return this.queue;
+    return this.enqueue(() => this.reconcileNow()).catch(() => undefined);
   }
 
   private async reconcileNow(): Promise<void> {
     const host = this.host;
+    if (!this.recordedLoaded) {
+      this.recorded = await this.options.store?.read();
+      this.recordedLoaded = true;
+    }
+    // The network is read only while the listener could open, so a Station
+    // with it off never asks the operating system for its routes.
+    this.observation = this.allowed() ? await this.observe() : undefined;
     const desired = this.desired();
     let changed = false;
     for (const [address, server] of [...this.listening]) {
@@ -295,9 +416,18 @@ export class LanListeners {
           this.close(server);
           continue;
         }
+        // Turned off, detached or moved while the bind was in flight: close
+        // it now rather than at the next check.
+        if (this.host !== host || !this.desired().has(address)) {
+          this.close(server);
+          continue;
+        }
+        const unmount = host.mount?.(server);
+        if (unmount) this.unmounts.set(server, unmount);
         // A host that stops for another reason (a supervisor drain) closes
         // its listeners itself; forget them so the next check can rebind.
         server.once('close', () => {
+          this.unmount(server);
           if (this.listening.get(address) !== server) return;
           this.listening.delete(address);
           this.notify();
@@ -318,6 +448,7 @@ export class LanListeners {
    * off) gets {@link CLOSE_GRACE_MS} to finish its response first.
    */
   private close(server: Server): void {
+    this.unmount(server);
     if (server.listening) server.close();
     (server as Partial<HttpServer>).closeIdleConnections?.call(server);
     const sockets = this.sockets.get(server);
@@ -325,6 +456,12 @@ export class LanListeners {
     setTimeout(() => {
       for (const socket of sockets) socket.destroy();
     }, CLOSE_GRACE_MS).unref();
+  }
+
+  private unmount(server: Server): void {
+    const unmount = this.unmounts.get(server);
+    this.unmounts.delete(server);
+    unmount?.();
   }
 
   private notify(): void {

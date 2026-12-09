@@ -16,6 +16,12 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   update: { mutate: vi.fn(), isPending: false, isError: false },
+  confirm: {
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: undefined as unknown,
+  },
   provenance: {} as Record<string, unknown>,
 }));
 const openConnectionsModal = vi.hoisted(() => vi.fn());
@@ -26,6 +32,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useConfigQuery: () => state.query,
   useConfigProvenanceQuery: () => ({ data: state.provenance }),
   useUpdateConfigMutation: () => state.update,
+  useConfirmLanListenerNetworkMutation: () => state.confirm,
 }));
 
 import { NearbyDiscovery } from '../NearbyDiscovery';
@@ -36,6 +43,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.query.isPending = false;
   state.provenance = {};
+  state.confirm.isError = false;
+  state.confirm.error = undefined;
 });
 
 it('names the Station, shows saved opt-in apart from loopback-only status, and sends only the intended setting', () => {
@@ -285,4 +294,72 @@ it('#6048: the managed policy disables the Wi-Fi switch and says why', () => {
   ).toBe(true);
   fireEvent.click(toggle);
   expect(state.update.mutate).not.toHaveBeenCalled();
+});
+
+it('#6048: on another network the listener says it is paused and offers Use this network, which sends only that confirmation', () => {
+  state.query.data = {
+    lanDiscoveryEnabled: false,
+    lanListenerEnabled: true,
+    lanDiscoveryStatus: {
+      state: 'disabled',
+      message: 'Discovery is off.',
+      localOnly: true,
+    },
+    lanListenerStatus: {
+      state: 'paused',
+      message: 'Paused: this computer is on a different network.',
+    },
+  } as never;
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(
+    screen.getByRole('switch', { name: WIFI }).getAttribute('aria-checked'),
+  ).toBe('true');
+  expect(
+    screen
+      .getAllByRole('status')
+      .some(
+        (s) =>
+          s.textContent === 'Paused: this computer is on a different network.',
+      ),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Use this network' }));
+  expect(state.confirm.mutate).toHaveBeenCalledOnce();
+  expect(state.update.mutate).not.toHaveBeenCalled();
+});
+
+it('#6048: a refused Use this network says why, and listening offers no confirmation', () => {
+  state.query.data = {
+    lanDiscoveryEnabled: false,
+    lanListenerEnabled: true,
+    lanDiscoveryStatus: { state: 'disabled', message: 'Discovery is off.' },
+    lanListenerStatus: {
+      state: 'paused',
+      message: 'Paused: this computer is on a different network.',
+    },
+  } as never;
+  state.confirm.isError = true;
+  state.confirm.error = Object.assign(
+    new Error(
+      'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+    ),
+    { status: 403 },
+  );
+  const { unmount } = render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+  );
+  unmount();
+  state.confirm.isError = false;
+  state.query.data = {
+    ...(state.query.data as object),
+    lanListenerStatus: {
+      state: 'listening',
+      message:
+        'Devices on this network can connect over unencrypted HTTP at 192.0.2.4:3141.',
+      addresses: ['192.0.2.4'],
+      port: 3141,
+    },
+  } as never;
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.queryByRole('button', { name: 'Use this network' })).toBeNull();
 });

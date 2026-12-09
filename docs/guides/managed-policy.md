@@ -385,8 +385,9 @@ Without `remote`:
   invitations, personal access tokens and Tailscale Serve setup
   (`station environment offer --tailscale`) are refused. Nearby discovery
   stays off and cannot be turned on, and so does **Accept connections from
-  this Wi-Fi** (`lanListenerEnabled`): its listeners stay closed and turning it
-  on is refused. **Connect a device** in the Station
+  this Wi-Fi** (`lanListenerEnabled`): its listener stays closed, even when
+  the setting was saved on before the policy arrived, and turning it on or
+  **Use this network** is refused. **Connect a device** in the Station
   menu, on the Station page and under Add a computer is disabled and shows the
   policy's message, with a **Get help** link when the policy has a support
   link.

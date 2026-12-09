@@ -7,6 +7,7 @@ import {
   LanDiscovery,
 } from '../../../services/connections/lan-discovery.js';
 import { LanListeners } from '../../../services/connections/lan-listener.js';
+import type { LanNetworkObservation } from '../../../services/connections/lan-network.js';
 import { RoutePublications } from '../../../services/connections/route-publications.js';
 import {
   DIRECT_LISTENER_LINK,
@@ -200,11 +201,24 @@ describe('API host discovery lifecycle', () => {
   it('#6048: advertises a loopback-only host’s Wi-Fi listener over http on its own port, and falls back when it closes', async () => {
     const discovery = new LanDiscovery();
     discovery.setAppOriginResolver(async () => undefined);
+    const home = {
+      kind: 'usable' as const,
+      network: {
+        interface: 'en0',
+        address: '192.168.55.2',
+        subnet: '192.168.55.0/24',
+        gateway: '192.168.55.1',
+        gatewayMac: '04:42:1a:91:79:90',
+      },
+    };
+    let network: LanNetworkObservation = home;
     const lan = new LanListeners({
-      interfaces: () => [{ name: 'en0', address: '192.168.55.2' }],
+      network: async () => network,
+      intervalMs: 25,
     });
     lan.setPreview(() => true);
     await lan.configure({ lanListenerEnabled: true });
+    await lan.recordNetwork();
     const provider = host(discovery, '127.0.0.1', lan);
     await provider.start();
     const [primary, wifi] = doubles.listeners;
@@ -231,6 +245,31 @@ describe('API host discovery lifecycle', () => {
       addresses: ['192.168.55.2'],
       localOnly: false,
     });
+    // On another network the listener pauses, and the advertisement goes
+    // with it.
+    network = {
+      kind: 'usable',
+      network: { ...home.network, gatewayMac: 'aa:bb:cc:00:00:01' },
+    };
+    await vi.waitFor(() =>
+      expect(discovery.snapshot()).toMatchObject({
+        state: 'loopback-only',
+        localOnly: true,
+      }),
+    );
+    expect(lan.snapshot()).toMatchObject({ state: 'paused' });
+    expect(entry.service.destroy).toHaveBeenCalledOnce();
+    expect(wifi.listening).toBe(false);
+
+    // Back home it listens and is advertised again.
+    network = home;
+    await vi.waitFor(() => expect(lan.servers().size).toBe(1));
+    await vi.waitFor(() => {
+      expect(doubles.entries.at(-1)).not.toBe(entry);
+      expect(doubles.entries.at(-1)?.config).toBeDefined();
+    });
+    const again = doubles.entries.at(-1);
+    again.resolve();
     // Turning the listener off withdraws its advertisement at once.
     await lan.configure({ lanListenerEnabled: false });
     await vi.waitFor(() =>
@@ -239,8 +278,7 @@ describe('API host discovery lifecycle', () => {
         localOnly: true,
       }),
     );
-    expect(entry.service.destroy).toHaveBeenCalledOnce();
-    expect(wifi.listening).toBe(false);
+    expect(again.service.destroy).toHaveBeenCalledOnce();
     await provider.stop();
   });
   it('points nearby devices at the one HTTPS app address a loopback-only host owns, and withdraws it when that address goes', async () => {

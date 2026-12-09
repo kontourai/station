@@ -269,7 +269,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Accept connections from this Wi-Fi',
     help: 'Let devices on the same network reach this Station over unencrypted HTTP.',
     description:
-      'With the Wi-Fi connections Feature Preview, a Station that accepts only local connections also listens on this computer’s private network addresses. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the Station operator can change it.',
+      'With the Wi-Fi connections Feature Preview, a Station that accepts only local connections also listens on this computer’s private address on the network where it was turned on, and pauses on any other. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the operator at this computer can turn it on.',
     defaultValue: false,
   }),
   defineSetting({
