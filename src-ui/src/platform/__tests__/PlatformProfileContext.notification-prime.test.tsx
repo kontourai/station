@@ -85,11 +85,39 @@ describe('PlatformBootstrap notification priming', () => {
     expect(prime).not.toHaveBeenCalled();
   });
 
-  it('registers Nearby in a trusted Windows shell and disposes its provider on unmount', async () => {
-    nativeTarget.platform = 'windows';
-    await renderFreshBootstrap();
-    expect(unregisterDiscovery).not.toHaveBeenCalled();
-    cleanup();
-    expect(unregisterDiscovery).toHaveBeenCalledOnce();
+  it.each(['windows', 'macos'])(
+    'registers Nearby in a trusted %s desktop shell and disposes its provider on unmount',
+    async (platform) => {
+      nativeTarget.platform = platform;
+      await renderFreshBootstrap();
+      expect(unregisterDiscovery).not.toHaveBeenCalled();
+      cleanup();
+      expect(unregisterDiscovery).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps Nearby unregistered in a Linux desktop shell', async () => {
+    nativeTarget.platform = 'linux';
+    document.documentElement.classList.remove('is-dev-build');
+    vi.resetModules();
+    const { PlatformBootstrap } = await import('../PlatformProfileContext');
+    const { registerNativeConnectionDiscovery } = await import(
+      '../native/connectionDiscovery'
+    );
+    render(
+      <PlatformBootstrap>
+        <div>boot child</div>
+      </PlatformBootstrap>,
+    );
+    await screen.findByText('boot child');
+    // The dev-build marker is applied by an effect declared after the
+    // discovery effect, so once it appears for this resolved Linux profile the
+    // discovery effect has already run and declined to register.
+    await waitFor(() =>
+      expect(document.documentElement.classList.contains('is-dev-build')).toBe(
+        true,
+      ),
+    );
+    expect(registerNativeConnectionDiscovery).not.toHaveBeenCalled();
   });
 });

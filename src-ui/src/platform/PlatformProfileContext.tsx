@@ -493,10 +493,15 @@ export function PlatformBootstrap({ children }: { children: ReactNode }) {
     };
   }, [profile]);
 
+  // Native Nearby: mobile shells, plus Windows and macOS desktop, whose
+  // browser separately asks the selected Station's `desktop-nearby` preview
+  // before every scan. Linux desktop keeps QR and address entry only.
   useEffect(() => {
     if (
       !profile?.isTauri ||
-      (!profile.isMobile && profile.target !== 'windows')
+      (!profile.isMobile &&
+        profile.target !== 'windows' &&
+        profile.target !== 'macos')
     )
       return;
     let disposed = false;

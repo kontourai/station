@@ -1,3 +1,7 @@
+//! Windows and macOS desktop browser for `_station._tcp`. One bounded
+//! implementation serves both: private/link-local IPv4 interfaces only, at
+//! most 32 untrusted hints, a five-second foreground window and confirmed
+//! daemon shutdown before another request can own the scan slot.
 use mdns_sd::{
     instance_name_unescaped, DaemonStatus, IfKind, IfPredicate, RecvTimeoutError, ResolvedService,
     ServiceDaemon, ServiceEvent,
@@ -154,15 +158,25 @@ pub async fn discover(
         Err(status) => return Ok(DiscoveryResult::empty(status)),
     };
     let check = admission.0.clone();
-    let worker = tauri::async_runtime::spawn_blocking(move || {
-        if check() {
-            browse(cancelled)
-        } else {
-            Ok(DiscoveryResult::empty("unavailable"))
-        }
-    })
-    .await;
+    let worker =
+        tauri::async_runtime::spawn_blocking(move || admitted_browse(&*check, cancelled, browse))
+            .await;
     Ok(state.complete(&scan_id, worker.unwrap_or(Err(()))))
+}
+
+/// Rechecks the selected Station's `desktop-nearby` admission immediately
+/// before any multicast socket exists. A refused or unreadable preview returns
+/// `unavailable` without calling the browser.
+fn admitted_browse(
+    admitted: &dyn Fn() -> bool,
+    cancelled: Arc<AtomicBool>,
+    browse: impl FnOnce(Arc<AtomicBool>) -> Result<DiscoveryResult, ()>,
+) -> Result<DiscoveryResult, ()> {
+    if admitted() {
+        browse(cancelled)
+    } else {
+        Ok(DiscoveryResult::empty("unavailable"))
+    }
 }
 
 fn private_ipv4(address: Ipv4Addr) -> bool {
@@ -334,6 +348,79 @@ mod tests {
             .as_resolved_service();
             assert!(candidate(&service).is_none());
         }
+    }
+
+    #[test]
+    fn refused_admission_returns_unavailable_without_opening_a_browser() {
+        let state = DiscoveryState::default();
+        let cancelled = state.start("refused").unwrap();
+        let browsed = AtomicBool::new(false);
+        let result = admitted_browse(&|| false, cancelled, |_| {
+            browsed.store(true, Ordering::Release);
+            Ok(DiscoveryResult::empty("available"))
+        });
+        assert!(!browsed.load(Ordering::Acquire), "preview-off scan browsed");
+        let result = state.complete("refused", result);
+        assert_eq!(result.status, "unavailable");
+        assert!(result.candidates.is_empty());
+        // The refused request released its slot; an admitted one browses.
+        let cancelled = state.start("admitted").unwrap();
+        let result = admitted_browse(&|| true, cancelled, |_| {
+            browsed.store(true, Ordering::Release);
+            Ok(DiscoveryResult::empty("empty"))
+        });
+        assert!(browsed.load(Ordering::Acquire));
+        assert_eq!(state.complete("admitted", result).status, "empty");
+    }
+
+    /// Live LAN check, never run by default. Advertise one Station first, e.g.
+    /// `dns-sd -R live-check _station._tcp local. 3999 v=1 transport=http`,
+    /// then run with `STATION_DISCOVERY_LIVE_NAME=live-check
+    /// STATION_DISCOVERY_LIVE_PORT=3999 cargo test -p
+    /// tauri-plugin-station-discovery live_ -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs a real _station._tcp advertisement on this LAN"]
+    fn live_browse_finds_a_real_advertisement_and_confirms_shutdown() {
+        let name = std::env::var("STATION_DISCOVERY_LIVE_NAME").expect("live name");
+        let port: u16 = std::env::var("STATION_DISCOVERY_LIVE_PORT")
+            .expect("live port")
+            .parse()
+            .unwrap();
+        let started = Instant::now();
+        let result =
+            browse(Arc::new(AtomicBool::new(false))).expect("browser shutdown was not confirmed");
+        let elapsed = started.elapsed();
+        for candidate in &result.candidates {
+            println!("candidate {candidate:?}");
+        }
+        println!("status {} after {elapsed:?}", result.status);
+        assert!(elapsed >= SCAN_DURATION && elapsed < SCAN_DURATION + SHUTDOWN_DURATION);
+        let found = result
+            .candidates
+            .iter()
+            .find(|candidate| candidate.name == name)
+            .expect("advertisement not found");
+        assert_eq!(result.status, "available");
+        assert_eq!(found.port, port);
+        assert_eq!(found.transport, "http");
+        assert!(private_ipv4(found.host.parse().unwrap()));
+        // Confirmed shutdown lets the next request bind again; cancelling it
+        // mid-window still confirms its own daemon shutdown.
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let canceller = {
+            let cancelled = cancelled.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(500));
+                cancelled.store(true, Ordering::Release);
+            })
+        };
+        let started = Instant::now();
+        let again = browse(cancelled).expect("cancelled browser shutdown was not confirmed");
+        canceller.join().unwrap();
+        println!("cancelled rerun finished after {:?}", started.elapsed());
+        assert_eq!(again.status, "cancelled");
+        assert!(again.candidates.is_empty());
+        assert!(started.elapsed() < SCAN_DURATION);
     }
 
     #[test]

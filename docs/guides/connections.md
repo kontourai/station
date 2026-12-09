@@ -3008,7 +3008,7 @@ so browser timer overflow cannot close a valid link early.
 
 ## Make this host discoverable on the LAN
 
-On Windows, browsing is separately gated by **Desktop Nearby discovery**
+On the Windows and macOS desktop apps, browsing is separately gated by **Desktop Nearby discovery**
 (`desktop-nearby`) in **Settings → Advanced → Feature previews** on the
 currently selected, already-authorized Station. It defaults to off. The native
 host checks that Station's authenticated admission route before preparation and
@@ -3018,15 +3018,19 @@ available. Disabling prevents the next scan; an already admitted scan remains
 bounded to a five-second browse window. Shutdown confirmation can take another
 1.5 seconds; unconfirmed shutdown keeps further scans unavailable until restart.
 This is not the `dynamic-route-publications` preview:
-that switch controls publishing an HTTPS hint, not Windows browsing.
+that switch controls publishing an HTTPS hint, not desktop browsing.
 
-The Windows browser uses `mdns-sd` 0.22.0 on private/link-local IPv4 interfaces,
-returns at most 32 untrusted hints, and requires confirmed browser shutdown before
-another foreground request. macOS and Linux desktop browsing are not enabled by this
-Windows slice. Neither multicast browsing nor advertisement implies discovery
+Windows and macOS share one desktop browser. It uses `mdns-sd` 0.22.0 on
+private/link-local IPv4 interfaces, returns at most 32 untrusted hints, and
+requires confirmed browser shutdown before another foreground request. On macOS
+the first scan can raise the system Local Network prompt; the app declares
+`NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_station._tcp`) so the
+prompt names its reason. Denying it leaves the scan empty until access is allowed
+in System Settings → Privacy & Security → Local Network. Linux desktop browsing
+is not enabled. Neither multicast browsing nor advertisement implies discovery
 across a Tailscale network.
 
-The Windows [native browser](../../src-desktop/plugins/station-discovery/src/windows.rs)
+The desktop [native browser](../../src-desktop/plugins/station-discovery/src/desktop.rs)
 uses the existing [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
 and shared candidate registry. [Selected-controller admission](../../src-desktop/src/desktop_discovery.rs)
 checks the existing [Feature Preview registry](../../src-server/routes/system/feature-previews.ts);

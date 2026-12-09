@@ -221,6 +221,12 @@ versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
 
+The Windows and macOS desktop apps can also **Find nearby Stations** when the
+selected Station has **Desktop Nearby discovery** turned on under
+**Settings → Advanced → Feature previews**. It is off by default; without it,
+the desktop app keeps QR and address entry. On macOS, allow Station when the
+system asks for local network access.
+
 If an exchange loses its response or cannot save approved access, Station holds
 the attempt instead of sending the one-time proof again. Choose **Connect again** to
 send a fresh request; approving it replaces any access the held attempt left
