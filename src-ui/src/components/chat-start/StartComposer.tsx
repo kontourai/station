@@ -29,12 +29,41 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
+import {
+  ArrowDownGlyph,
+  CloseGlyph,
+  LockGlyph,
+  PlusGlyph,
+} from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import './StartComposer.css';
+
+function RemovableStartChip({
+  label,
+  removeLabel,
+  onRemove,
+}: {
+  label: string;
+  removeLabel: string;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="start-composer__chip start-composer__chip--removable">
+      <span className="start-composer__chip-text">{label}</span>
+      <button
+        type="button"
+        className="start-composer__chip-remove"
+        aria-label={removeLabel}
+        onClick={onRemove}
+      >
+        <CloseGlyph />
+      </button>
+    </span>
+  );
+}
 
 /**
  * Files for the new chat's first message. They are handed to the chat Start
@@ -281,6 +310,7 @@ export function StartComposer({
   agent,
   onOpenAgents,
   onOpenModel,
+  severalModels,
   project,
   onOpenProject,
   onClearProject,
@@ -294,6 +324,7 @@ export function StartComposer({
   pending,
   onStart,
   signInFirst = false,
+  startLabel = 'Start',
   startBlockedReason,
   hideHeading = false,
   note,
@@ -327,6 +358,11 @@ export function StartComposer({
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
+  severalModels?: {
+    canAdd: boolean;
+    onAdd: (trigger: HTMLElement) => void;
+    models: readonly { key: string; label: string; onRemove: () => void }[];
+  };
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
@@ -346,6 +382,7 @@ export function StartComposer({
    * and start", and `onStart` opens the sign-in that finishes the start.
    */
   signInFirst?: boolean;
+  startLabel?: string;
   /**
    * Why Start cannot be pressed yet, said beside Start (nothing is installed:
    * "Choose an engine above to start"). While it is set there is no engine to
@@ -469,6 +506,23 @@ export function StartComposer({
         </span>
       )}
     </>
+  );
+  const modelControl = onOpenModel && agent.status === 'ready' && (
+    <ComposerChoice
+      className="start-composer__chip start-composer__chip--model"
+      aria-haspopup="dialog"
+      aria-label={`Model: ${agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED ? `${agent.modelLabel}${agent.effortLabel ? ` · ${agent.effortLabel}` : ''}` : 'Model'}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
+      title={agent.modelNote}
+      disabled={!agent.agent}
+      onClick={(event) => onOpenModel(event.currentTarget)}
+      caption="Model"
+      valueClassName="chat-input__model-name"
+      value={
+        agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED
+          ? [agent.modelLabel, agent.effortLabel].filter(Boolean).join(' · ')
+          : 'Model'
+      }
+    />
   );
   return (
     <form
@@ -645,6 +699,9 @@ export function StartComposer({
             {!startBlockedReason && (
               <fieldset
                 className="composer-choices start-composer__chips"
+                data-several-models={
+                  Boolean(severalModels?.models.length) || undefined
+                }
                 aria-label="Chat setup"
               >
                 <ComposerRunControl
@@ -711,25 +768,28 @@ export function StartComposer({
                       }
                     />
                   )}
-                  {onOpenModel && agent.status === 'ready' && (
-                    <ComposerChoice
-                      className="start-composer__chip start-composer__chip--model"
-                      aria-haspopup="dialog"
-                      aria-label={`Model: ${agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED ? `${agent.modelLabel}${agent.effortLabel ? ` · ${agent.effortLabel}` : ''}` : 'Model'}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
-                      title={agent.modelNote}
-                      disabled={!agent.agent}
-                      onClick={(event) => onOpenModel(event.currentTarget)}
-                      caption="Model"
-                      valueClassName="chat-input__model-name"
-                      value={
-                        agent.modelLabel &&
-                        agent.modelLabel !== MODEL_NOT_REPORTED
-                          ? [agent.modelLabel, agent.effortLabel]
-                              .filter(Boolean)
-                              .join(' · ')
-                          : 'Model'
-                      }
-                    />
+                  {severalModels && modelControl ? (
+                    <div className="start-composer__model-row">
+                      {modelControl}
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="start-composer__add-model"
+                        aria-label="Add model"
+                        aria-haspopup="dialog"
+                        disabled={!severalModels.canAdd}
+                        title={
+                          severalModels.canAdd ? 'Add model' : 'Up to 4 models'
+                        }
+                        onClick={(event) =>
+                          severalModels.onAdd(event.currentTarget)
+                        }
+                      >
+                        <PlusGlyph />
+                      </Button>
+                    </div>
+                  ) : (
+                    modelControl
                   )}
                   {agent.status === 'ready' &&
                     (!agent.environmentId ||
@@ -748,20 +808,20 @@ export function StartComposer({
                       />
                     )}
                 </ComposerRunControl>
+                {severalModels?.models.map((model) => (
+                  <RemovableStartChip
+                    key={model.key}
+                    label={model.label}
+                    removeLabel={`Remove ${model.label}`}
+                    onRemove={model.onRemove}
+                  />
+                ))}
                 {skill && (
-                  <span className="start-composer__chip start-composer__chip--skill">
-                    <span className="start-composer__chip-text">
-                      {skill.title}
-                    </span>
-                    <button
-                      type="button"
-                      className="start-composer__chip-remove"
-                      aria-label={`Remove visual skill ${skill.title}`}
-                      onClick={skill.onRemove}
-                    >
-                      <CloseGlyph />
-                    </button>
-                  </span>
+                  <RemovableStartChip
+                    label={skill.title}
+                    removeLabel={`Remove visual skill ${skill.title}`}
+                    onRemove={skill.onRemove}
+                  />
                 )}
               </fieldset>
             )}
@@ -785,7 +845,7 @@ export function StartComposer({
               pendingLabel="Starting…"
             >
               {signInFirst && <LockGlyph />}
-              {signInFirst ? 'Sign in and start' : 'Start'}
+              {signInFirst ? 'Sign in and start' : startLabel}
             </Button>
           </div>
         </div>

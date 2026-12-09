@@ -7,6 +7,7 @@ import {
 } from '../../hooks/useExecutionStationCatalog';
 import type { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import type { useStartSelection } from '../../hooks/useStartSelection';
+import type { SelectableModel } from '../../utils/modelCapabilities';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { LazyBoundary } from '../LazyBoundary';
@@ -29,7 +30,13 @@ const loadNewProjectModal = () =>
   }));
 
 export type StartPickerMenu = {
-  kind: 'agents' | 'project' | 'create-project' | 'model' | 'station';
+  kind:
+    | 'agents'
+    | 'project'
+    | 'create-project'
+    | 'model'
+    | 'add-model'
+    | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
 };
@@ -49,6 +56,7 @@ export function StartPickerMenus({
   enablePending,
   interactionDisabled,
   onChooseProject,
+  addModel,
   canCreateProject = true,
   projectOverride,
   icons,
@@ -68,6 +76,10 @@ export function StartPickerMenus({
   enablePending: boolean;
   interactionDisabled?: boolean;
   onChooseProject: (context: string) => void;
+  addModel?: {
+    isChosen: (model: SelectableModel) => boolean;
+    onChoose: (model: SelectableModel) => void;
+  };
   canCreateProject?: boolean;
   projectOverride?: {
     options: ComponentProps<typeof StartProjectMenu>['options'];
@@ -196,6 +208,30 @@ export function StartPickerMenus({
     (entry) => entry.slug === menu.agentSlug,
   );
   if (!agent) return null;
+  if (menu.kind === 'add-model') {
+    if (!addModel) return null;
+    return (
+      <StartModelPicker
+        anchor={menu.trigger}
+        layer={layer}
+        models={executionModelsForAgent(agent).map((model) =>
+          addModel.isChosen(model)
+            ? {
+                ...model,
+                available: false,
+                unavailableReason: 'Already chosen',
+              }
+            : model,
+        )}
+        loading={modelsLoading}
+        modelConnections={modelConnections}
+        onSelect={addModel.onChoose}
+        onReset={() => {}}
+        onRuntimeOptionChange={() => {}}
+        onClose={close}
+      />
+    );
+  }
   if (menu.kind === 'station')
     return (
       <StationMenu

@@ -207,11 +207,27 @@
 .start-composer__chip--attention {
   border-color: var(--k-caution);
 }
-.start-composer__chip--skill {
+.start-composer__chips[data-several-models] {
+  flex-wrap: wrap;
+}
+.start-composer__chip--removable {
   padding-left: var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   font-size: var(--k-text-sm);
+}
+.start-composer__chips[data-several-models] .start-composer__chip-remove {
+  flex: none;
+}
+.start-composer__model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.start-composer__add-model {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
 }
 .start-composer__chip-remove {
   display: inline-flex;

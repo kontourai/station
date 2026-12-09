@@ -567,6 +567,12 @@ would. Write what you want done
 and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
+With [**Start on several models**](settings.md#feature-previews) enabled, open
+**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+In a worktree Project, you can pick up to four models for the same request.
+Station starts the chats in order, each in its own worktree and branch. Each
+engine bills separately.
+
 - The combined Agent & model button shows the Agent's icon and the Model's name,
   followed by the thinking effort when you chose one (for example
   **Opus · High**). It opens **Agent & model**. Its Agent choice

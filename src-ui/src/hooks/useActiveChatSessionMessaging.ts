@@ -30,6 +30,7 @@ import {
 } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
+  type ForegroundMessageReceipt,
   readConversationInboxHead,
   submitConversationSteer,
 } from '@kontourai/station-sdk/client';
@@ -435,6 +436,7 @@ export function useSendMessage(
         preserveComposer?: boolean;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission) => void;
+        onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -1607,6 +1609,7 @@ export function useSendMessage(
           invalidate(conversationQueries.inventory().queryKey);
         }
         options?.onAdmission?.('accepted');
+        options?.onAccepted?.(receipt);
         onActiveSessionChange?.(sessionId);
         return options?.dispatch
           ? ({

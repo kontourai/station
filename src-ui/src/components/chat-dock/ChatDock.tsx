@@ -22,6 +22,7 @@ import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
+import type { SeveralModelStart } from '../modals/NewChatModal';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
@@ -30,6 +31,7 @@ import type {
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { ContinueInProjectDialog } from './ContinueInProjectDialog';
+import { runSeveralModelStart } from './severalModelStart';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -128,6 +130,7 @@ import {
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
 import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';
 import { useActiveProject } from '../../hooks/useActiveProject';
 import {
@@ -1326,6 +1329,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // (never carried on them).
   const previewFlags = useSurfaceVisibilityFlags();
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
+  const severalModelsEnabled = previewFlags.has('several-model-start');
+  const severalModelsEnabledRef = useRef(severalModelsEnabled);
+  useLayoutEffect(() => {
+    severalModelsEnabledRef.current = severalModelsEnabled;
+  }, [severalModelsEnabled]);
   const workFactSources = useMemo(
     () => ({ tasks: durableTasks.data ?? [], inventoryById }),
     [durableTasks.data, inventoryById],
@@ -2866,7 +2874,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
 
   // Get updateChat from context
-  const { updateChat } = useActiveChatActions();
+  const { updateChat, addEphemeralMessage } = useActiveChatActions();
 
   const stagedAgentChange = useStagedAgentChange({
     apiBase,
@@ -3117,6 +3125,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       executionAgent?: AgentData,
       expectedDefinitionFingerprint?: string,
       executionOnCurrentStation?: boolean,
+      options?: { activate?: false },
     ) => {
       if (routeToScopedChatProject(targetProjectSlug)) return;
       const effectiveProjectSlug = hasImmutableProjectScope
@@ -3143,8 +3152,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         executionAgent,
         expectedDefinitionFingerprint,
         executionOnCurrentStation,
+        options,
       );
-      if (!hasImmutableProjectScope && effectiveProjectSlug) {
+      if (
+        options?.activate !== false &&
+        !hasImmutableProjectScope &&
+        effectiveProjectSlug
+      ) {
         setActiveProjectSlug(effectiveProjectSlug);
       }
       return sessionId;
@@ -3159,6 +3173,78 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       setActiveProjectSlug,
     ],
   );
+  const openSelectedChat = (
+    args: SeveralModelStart['args'],
+    options?: { activate?: false },
+  ) => {
+    const [
+      agent,
+      projectSlug,
+      projectName,
+      initialMessage,
+      modelOverride,
+      modelSource,
+      defaultModel,
+      defaultModelSource,
+      providerOptions,
+      providerId,
+      providerType,
+      ,
+      ,
+      executionAgentId,
+      expectedDefinitionFingerprint,
+      executionOnCurrentStation,
+      ,
+      ,
+      approvalMode,
+    ] = args;
+    const executionAgent = executionAgentId
+      ? agents.find(
+          (entry) => entry.slug === executionAgentId && entry.executionDefault,
+        )
+      : undefined;
+    if (executionAgentId && !executionAgent) {
+      throw new Error(
+        "The selected engine isn't available. Choose an engine again.",
+      );
+    }
+    const sessionId = openChatForAgentInScopedPane(
+      agent,
+      projectSlug,
+      projectName,
+      initialMessage,
+      modelOverride,
+      modelSource,
+      defaultModel,
+      defaultModelSource,
+      providerOptions,
+      undefined,
+      providerId,
+      providerType,
+      executionAgent,
+      expectedDefinitionFingerprint,
+      executionOnCurrentStation,
+      options,
+    );
+    if (sessionId && approvalMode) {
+      updateChat(sessionId, { queuedApprovalMode: approvalMode });
+    }
+    return sessionId;
+  };
+
+  const sendSeveralModelMessage = useSendMessage(apiBase, (sessionId) => {
+    if (
+      requestAuthority?.isCurrent() &&
+      navigationStore.getSnapshot().activeChat === sessionId
+    ) {
+      setActiveChat(
+        activeChatDurableId(
+          sessionId,
+          activeChatsStore.getSnapshot()[sessionId],
+        ),
+      );
+    }
+  });
   const handleStartNewChatWithMessage = useCallback(
     async (
       initialMessage?: string,
@@ -5008,6 +5094,44 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     chatBelongsToStation(activeSession, conversationConnection) &&
     conversationAccessFor(activeSession, conversationConnection)?.continue;
 
+  const finishStartedDraft = (sessionId: string) => {
+    requestComposerFocus(sessionId, { whileBusy: true });
+    // Settle before navigation dismisses the draft's Back entry.
+    settleDockForStartedDraft();
+    setShowNewChatModal(false, undefined, 'started');
+    navigate(pathname, { chat: sessionId });
+    setNewChatProjectOverride(null);
+    setHandoffSource(null);
+  };
+  const startSeveralModels = (starts: SeveralModelStart[]) =>
+    runSeveralModelStart(starts, {
+      canStart: () =>
+        Boolean(
+          requestAuthority?.isCurrent() && severalModelsEnabledRef.current,
+        ),
+      open: (args, first) => {
+        const sessionId = openSelectedChat(
+          args,
+          first ? undefined : { activate: false },
+        );
+        if (sessionId && first) finishStartedDraft(sessionId);
+        return sessionId;
+      },
+      send: sendSeveralModelMessage,
+      onStopped: (sessionId, message) => {
+        if (requestAuthority?.isCurrent()) {
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            endsWhen: 'next-send',
+            content: message,
+          });
+        }
+      },
+      onPartial: (message) => {
+        if (requestAuthority?.isCurrent()) showToast(message);
+      },
+    });
+
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
   const newChatDefaultProjectSlug = resolveNewChatModalDefaultProjectSlug({
@@ -5814,69 +5938,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   projectsLoaded: projectsConfirmed,
                                   projectAccentBySlug,
                                   projectIconBySlug,
-                                  onSelect: (
-                                    agent,
-                                    projectSlug,
-                                    projectName,
-                                    initialMessage,
-                                    modelOverride,
-                                    modelSource,
-                                    defaultModel,
-                                    defaultModelSource,
-                                    providerOptions,
-                                    providerId,
-                                    providerType,
-                                    experienceDraft,
-                                    sendInitialMessage,
-                                    executionAgentId,
-                                    expectedDefinitionFingerprint,
-                                    executionOnCurrentStation,
-                                    initialFiles,
-                                    ambientContext,
-                                    approvalMode,
-                                  ) => {
-                                    // station#4525: an explicit project choice inside the New Chat
-                                    // modal is exactly as deliberate as a picker pick (#4524's
-                                    // acceptance names an explicit picker change or deletion as the
-                                    // only things that may move the binding) — sync it so the
-                                    // header agrees with the chat that's about to open instead of
-                                    // the new session immediately diverging from a stale badge.
-                                    if (
-                                      executionAgentId &&
-                                      !agents.some(
-                                        (entry) =>
-                                          entry.slug === executionAgentId &&
-                                          entry.executionDefault,
-                                      )
-                                    )
-                                      throw new Error(
-                                        "The selected engine isn't available. Choose an engine again.",
-                                      );
-                                    // Never CLEARS the binding: a modal chat started with no project
-                                    // chosen leaves it exactly where it was.
-                                    const sessionId =
-                                      openChatForAgentInScopedPane(
-                                        agent,
-                                        projectSlug,
-                                        projectName,
-                                        initialMessage,
-                                        modelOverride,
-                                        modelSource,
-                                        defaultModel,
-                                        defaultModelSource,
-                                        providerOptions,
-                                        undefined,
-                                        providerId,
-                                        providerType,
-                                        executionAgentId
-                                          ? agents.find(
-                                              (entry) =>
-                                                entry.slug === executionAgentId,
-                                            )
-                                          : undefined,
-                                        expectedDefinitionFingerprint,
-                                        executionOnCurrentStation,
-                                      );
+                                  onSelect: (...args) => {
+                                    const initialMessage = args[3];
+                                    const experienceDraft = args[11];
+                                    const sendInitialMessage = args[12];
+                                    const initialFiles = args[16];
+                                    const ambientContext = args[17];
+                                    const sessionId = openSelectedChat(args);
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
@@ -5903,12 +5971,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     )
                                       updateChat(sessionId, {
                                         taskShaping: true,
-                                      });
-                                    // Before the first send is scheduled: that send carries a queued
-                                    // pick to the server, which records it before the engine starts.
-                                    if (sessionId && approvalMode)
-                                      updateChat(sessionId, {
-                                        queuedApprovalMode: approvalMode,
                                       });
                                     if (sessionId && experienceDraft)
                                       updateChat(sessionId, {
@@ -5967,26 +6029,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       throw new Error(
                                         'The chat could not be opened. Check the selected Agent and try again.',
                                       );
-                                    // The new chat's composer takes focus once it can, as
-                                    // choosing a working chat does; the draft hands it over
-                                    // rather than returning focus to its opener.
-                                    requestComposerFocus(sessionId, {
-                                      whileBusy: true,
-                                    });
-                                    // Started before navigating: the navigation collapses
-                                    // the draft's Back entry through its dismissal, which
-                                    // must find no size to restore and no request left
-                                    // to tell 'dismissed'.
-                                    settleDockForStartedDraft();
-                                    setShowNewChatModal(
-                                      false,
-                                      undefined,
-                                      'started',
-                                    );
-                                    navigate(pathname, { chat: sessionId });
-                                    setNewChatProjectOverride(null);
-                                    setHandoffSource(null);
+                                    finishStartedDraft(sessionId);
                                   },
+                                  onSelectSeveral:
+                                    severalModelsEnabled && requestAuthority
+                                      ? startSeveralModels
+                                      : undefined,
                                   onConversationStarted: (agent, start) => {
                                     const sessionId =
                                       openChatForAgentInScopedPane(
