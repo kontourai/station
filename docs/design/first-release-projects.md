@@ -129,7 +129,7 @@ On a phone: Chat is full width. Panes become a chip strip (Chat, Files, Changes,
 1. **The old Coding layout opens the project-filtered Chats workspace.** The chat workspace keeps the rail (owner ruling #5954). _(copy; slice 3.3)_
 2. **The pane rail keeps Files, Changes and Terminal. The plus opens the chooser.** The chooser works well today. _(layout; slice 3.6)_
 3. **The Add a pane chooser is a compact list with state on the right (Showing, In rail, Add).** Replaces a two-column grid of colour blocks where every item said "Available". _(layout; slice 3.6)_
-4. **The phone and emulator pane is hidden for v1. Basis and Plugin preview are dropped from the default list.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_
+4. **The phone and emulator pane is offered when the Device developer loop preview is on. Basis, Trust and Readiness appear with Developer tools. Plugin preview appears by default for projects with a plugin manifest.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_
 5. **"Diff" is renamed "Changes".** A plain word for the same thing. _(copy; slice 3.6)_
 
 ### `projects-10` Tasks view

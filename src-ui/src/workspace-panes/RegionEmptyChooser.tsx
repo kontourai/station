@@ -1,7 +1,7 @@
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
   type ReactNode,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +21,7 @@ import {
   type RegionPaneContext,
   regionSurfacePane,
 } from '../regions/region-surface-panes';
+import { PaneChooserRow } from './PaneChooserRow';
 import './RegionEmptyChooser.css';
 
 /** The gap between the "+" and the panel it opens, above or below. */
@@ -53,6 +54,7 @@ interface ChooserRow {
   surface: RegisteredSurface;
   detail: string | null;
   enabled: boolean;
+  state?: 'Add' | 'Showing' | 'In rail';
 }
 
 /**
@@ -79,21 +81,33 @@ function chooserRows(
   regions: ReturnType<typeof useRegionModel>['regions'],
   regionId: DockRegionId,
   context: RegionPaneContext,
+  devicePreview: boolean,
 ): ChooserRow[] {
+  const priority = ['coding:file-browser', 'coding:diff', 'coding:terminal'];
   return [...surfaces.values()]
-    .filter((surface) => surface.regions.includes(regionId))
+    .filter(
+      (surface) =>
+        surface.regions.includes(regionId) &&
+        (surface.id !== 'device' || devicePreview),
+    )
+    .sort(
+      (a, b) =>
+        (priority.indexOf(a.id) + 1 || priority.length + 1) -
+        (priority.indexOf(b.id) + 1 || priority.length + 1),
+    )
     .map((surface) => {
       const pane = regionSurfacePane(surface.id);
       const enabled = pane !== undefined && pane.instance(context) !== null;
       const held = occupiedRegion(regions, surface.id);
-      const detail = !enabled
-        ? describeOpenInRegionRefusal('unsupplied')
-        : held === undefined
-          ? null
-          : held === regionId
-            ? 'Already here'
-            : `Move here from ${regionLabel(held)}`;
-      return { surface, detail, enabled };
+      const detail = enabled ? null : describeOpenInRegionRefusal('unsupplied');
+      const state = !enabled
+        ? undefined
+        : !held
+          ? 'Add'
+          : regions[held].visible && regions[held].occupant === surface.id
+            ? 'Showing'
+            : 'In rail';
+      return { surface, detail, enabled, state };
     });
 }
 
@@ -107,50 +121,16 @@ function ChooserRowButton({
   menuitem: boolean;
   onSelect: () => void;
 }) {
-  const ids = useId();
-  const titleId = `${ids}-title`;
-  const detailId = `${ids}-detail`;
   return (
-    <button
-      type="button"
-      // Spread so an inline row carries no `role` attribute at all.
-      {...(menuitem ? { role: 'menuitem' as const } : {})}
-      className="menu-row region-chooser__row"
-      // `aria-disabled`, not `disabled`: the row stays in the tab order and
-      // its accessible name carries the reason (the same rule the toolbar's
-      // inert region button applies, `RegionToolbarControls`).
-      aria-disabled={row.enabled ? undefined : true}
-      // The name is composed from the two rendered spans (#1868, the rule
-      // `WorkspacePaneAvailabilityList` set): name-from-content joins
-      // adjacent inline spans with nothing between them ("Chat:Move here"),
-      // and a hand-written `aria-label` would be a composition the DOM does
-      // not derive. `aria-labelledby` joins its references with a space.
-      aria-labelledby={row.detail ? `${titleId} ${detailId}` : titleId}
-      onClick={(event) => {
-        event.stopPropagation();
-        if (!row.enabled) return;
-        onSelect();
-      }}
-    >
-      <span className="menu-row__glyph" aria-hidden="true">
-        <RegionSurfaceGlyph icon={row.surface.icon} />
-      </span>
-      <span className="region-chooser__text">
-        <span id={titleId} className="region-chooser__title">
-          {row.surface.title}
-        </span>
-        {row.detail ? (
-          <>
-            {/* Real text for `textContent` (selection, find-in-page), clipped
-                from view because the layout already separates the two. */}
-            <span className="sr-only">{': '}</span>
-            <span id={detailId} className="region-chooser__detail">
-              {row.detail}
-            </span>
-          </>
-        ) : null}
-      </span>
-    </button>
+    <PaneChooserRow
+      name={row.surface.title}
+      icon={<RegionSurfaceGlyph icon={row.surface.icon} />}
+      state={row.state}
+      detail={row.detail}
+      disabled={!row.enabled}
+      menuitem={menuitem}
+      onSelect={onSelect}
+    />
   );
 }
 
@@ -312,7 +292,18 @@ export function RegionEmptyChooser({
 }) {
   const model = useRegionModel();
   const [notice, setNotice] = useState<string | null>(null);
-  const rows = chooserRows(model.surfaces, model.regions, regionId, context);
+  const previews = useFeaturePreviewsQuery();
+  const devicePreview =
+    previews.data?.some(
+      ({ id, enabled }) => id === 'device-developer-loop' && enabled,
+    ) === true;
+  const rows = chooserRows(
+    model.surfaces,
+    model.regions,
+    regionId,
+    context,
+    devicePreview,
+  );
   const label = regionLabel(regionId);
   const select = (surfaceId: string) => {
     const outcome = model.openSurfaceInRegion(surfaceId, { region: regionId });

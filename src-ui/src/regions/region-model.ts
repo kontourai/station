@@ -1079,7 +1079,7 @@ export const REGION_SURFACE_REGISTRY = createSurfaceRegistry([
   },
   {
     id: 'coding:diff',
-    title: 'Diff',
+    title: 'Changes',
     icon: 'diff',
     regions: DOCK_REGION_IDS,
     defaultRegion: 'right',

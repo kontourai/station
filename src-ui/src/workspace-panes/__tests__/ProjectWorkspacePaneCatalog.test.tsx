@@ -50,7 +50,7 @@ function renderModal(notice?: string | null, onClose = vi.fn()) {
 
 test('carries an open refusal in the sanctioned callout primitive, above a still-usable list', () => {
   renderModal('That pane is already open in this workspace.');
-  const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+  const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
   // `alert`, not `status`: the callout is mounted BY the click it answers, and
   // a polite live region inserted already holding its text is not reliably
   // announced — a screen-reader user would get the same "nothing happened"
@@ -79,14 +79,14 @@ test('carries an open refusal in the sanctioned callout primitive, above a still
   ).toBeTruthy();
   expect(
     within(dialog)
-      .getByRole('button', { name: 'Open File Preview' })
+      .getByRole('button', { name: 'File Preview Add' })
       .hasAttribute('disabled'),
   ).toBe(false);
 });
 
 test('shows no callout when the picker has refused nothing', () => {
   renderModal(null);
-  const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+  const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
   expect(
     within(dialog).queryByRole('alert', {
       name: 'Workspace pane could not open',
@@ -101,20 +101,20 @@ test('shows no callout when the picker has refused nothing', () => {
 // primitive is a silent regression otherwise.
 test('Escape inside the picker closes it', () => {
   const onClose = renderModal(null);
-  const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+  const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
   fireEvent.keyDown(dialog, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test('the close control closes the picker', () => {
   const onClose = renderModal(null);
-  fireEvent.click(screen.getByRole('button', { name: 'Close pane picker' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test('Cancel closes the picker', () => {
   const onClose = renderModal(null);
-  const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+  const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
@@ -138,7 +138,7 @@ function renderCatalog(error: boolean, onRetry = vi.fn()) {
 
 test('marks a cached list whose background refresh failed, with Retry, and keeps the list usable (#2345)', () => {
   const onRetry = renderCatalog(true);
-  const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+  const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
   const marker = within(dialog).getByRole('status', {
     name: 'Pane list not refreshed',
   });
@@ -178,7 +178,7 @@ test('a cached EMPTY list whose refresh failed gets the marker, not "Couldn\'t l
       canExecuteAction={vi.fn(() => false)}
     />,
   );
-  const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+  const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
   expect(within(dialog).queryByText("Couldn't load panes")).toBeNull();
   const marker = within(dialog).getByRole('status', {
     name: 'Pane list not refreshed',
@@ -206,4 +206,24 @@ test('a list that never loaded still reads as an error (#2345)', () => {
   expect(
     screen.queryByRole('status', { name: 'Pane list not refreshed' }),
   ).toBeNull();
+});
+
+test('a pane already showing is labeled Showing and cannot be added again', () => {
+  const onSelect = vi.fn();
+  render(
+    <ProjectWorkspacePaneModal
+      show
+      onClose={vi.fn()}
+      entries={entries}
+      loading={false}
+      error={false}
+      onRetry={vi.fn()}
+      onSelect={onSelect}
+      onAction={() => ''}
+      canExecuteAction={() => false}
+      isOpen={() => true}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'File Preview Showing' }));
+  expect(onSelect).not.toHaveBeenCalled();
 });

@@ -3,7 +3,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
@@ -69,6 +69,7 @@ import {
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
   WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-contracts/workspace-coding-panels';
+import { WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-plugin-draft-pane';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
@@ -802,6 +803,21 @@ export function createProjectRoutes(
    * always 404s the request, and the swallow only made the code *look* like
    * it had a resilience it did not have.
    */
+  function projectPluginManifestPresence(project: {
+    workingDirectory?: string;
+  }) {
+    const directory = project.workingDirectory?.trim();
+    if (!directory) return 'missing' as const;
+    try {
+      const root = realpathSync(resolve(expandTilde(directory)));
+      return lstatSync(join(root, 'plugin.json')).isFile()
+        ? ('present' as const)
+        : ('missing' as const);
+    } catch {
+      return 'missing' as const;
+    }
+  }
+
   function projectWorkingDirectory(slug: string): string | undefined {
     return storageAdapter.getProject(slug).workingDirectory;
   }
@@ -2106,7 +2122,15 @@ export function createProjectRoutes(
                         candidate.descriptor.id ===
                           WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID
                       ? { context: projectWorkspacePaneContext(project) }
-                      : {},
+                      : candidate.descriptor.id ===
+                          WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID
+                        ? {
+                            context: {
+                              pluginManifest:
+                                projectPluginManifestPresence(project),
+                            },
+                          }
+                        : {},
                 recordTelemetry: (event) =>
                   workspacePaneAvailabilityResolutions.add(
                     1,

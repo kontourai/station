@@ -1,13 +1,51 @@
+import { WORKSPACE_BASIS_PANE_DESCRIPTOR_ID } from '@kontourai/station-basis-pane/workspace-basis-pane';
+import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-browser-preview';
+import { WORKSPACE_CHAT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-chat-pane';
+import {
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-coding-panels';
+import {
+  WORKSPACE_PLAN_PANE_DESCRIPTOR_ID,
+  WORKSPACE_READINESS_PANE_DESCRIPTOR_ID,
+  WORKSPACE_TRUST_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-evidence-panels';
+import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-file-preview';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
+import { WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-plugin-draft-pane';
+import { WORKSPACE_SPATIAL_BOARD_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-spatial-board';
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { PageCallout } from '../components/PageCallout';
 import { Empty, ErrorState, SkeletonList } from '../components/state';
+import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
+import { useRegionModelOptional } from '../contexts/RegionModelContext';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { occupiedRegion } from '../regions/region-model';
+import { regionSurfaceOfDescriptor } from '../regions/region-surface-panes';
 import type { ResolvedWorkspacePaneCatalogEntry } from './resolvedWorkspacePaneCatalog';
 import { WorkspacePaneAvailabilityList } from './WorkspacePaneAvailabilityList';
 import { WorkspacePaneCatalogRefreshNotice } from './WorkspacePaneCatalogRefreshNotice';
 import type { WorkspacePaneAvailabilityCatalogEntry } from './workspacePaneAvailabilityPresentation';
 import { isProjectPlaceableWorkspacePane } from './workspacePaneHostAdmission';
+
+const paneOrder = [
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+  WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID,
+  WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CHAT_PANE_DESCRIPTOR_ID,
+  WORKSPACE_PLAN_PANE_DESCRIPTOR_ID,
+  WORKSPACE_SPATIAL_BOARD_PANE_DESCRIPTOR_ID,
+];
+
+const developerPaneIds = new Set([
+  WORKSPACE_BASIS_PANE_DESCRIPTOR_ID,
+  WORKSPACE_TRUST_PANE_DESCRIPTOR_ID,
+  WORKSPACE_READINESS_PANE_DESCRIPTOR_ID,
+]);
 
 interface CatalogProps {
   entries: readonly ResolvedWorkspacePaneCatalogEntry[];
@@ -48,6 +86,44 @@ function CatalogContents({
   isOpen,
   onReviewExtensions,
 }: CatalogProps) {
+  const phone = useIsMobile();
+  const { developerToolsEnabled } = useDeviceSettings();
+  const regionModel = useRegionModelOptional();
+  function placement(entry: WorkspacePaneAvailabilityCatalogEntry) {
+    if (isOpen?.(entry)) return 'showing';
+    if (!regionModel || !entry.instance) return 'available';
+    const surface = regionSurfaceOfDescriptor(entry.descriptor.id);
+    const region = surface
+      ? occupiedRegion(regionModel.regions, surface)
+      : undefined;
+    if (!region) return 'available';
+    const current = regionModel.regions[region];
+    return current.visible && current.occupant === surface ? 'showing' : 'rail';
+  }
+  const defaultPanes: ResolvedWorkspacePaneCatalogEntry[] = [];
+  const developerPanes: ResolvedWorkspacePaneCatalogEntry[] = [];
+  for (const entry of entries) {
+    if (phone && placement(entry) === 'showing') continue;
+    const id = entry.descriptor.id;
+    if (
+      id === WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID &&
+      entry.availability.state === 'unsupported'
+    )
+      continue;
+    if (
+      developerPaneIds.has(id) ||
+      (id === WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID &&
+        entry.pluginManifestPresent !== true)
+    ) {
+      if (developerToolsEnabled) developerPanes.push(entry);
+    } else {
+      defaultPanes.push(entry);
+    }
+  }
+  const order = (id: string) =>
+    paneOrder.indexOf(id) + 1 || paneOrder.length + 1;
+  defaultPanes.sort((a, b) => order(a.descriptor.id) - order(b.descriptor.id));
+
   if (loading && entries.length === 0) {
     return <SkeletonList count={2} label="Loading workspace panes" />;
   }
@@ -69,7 +145,7 @@ function CatalogContents({
   // the label collapses to the family's shared phrasing (#192 ratchet) and the
   // description carries the only information the old "No workspace panes are
   // known…" label added.
-  if (entries.length === 0) {
+  if (defaultPanes.length === 0 && developerPanes.length === 0) {
     return (
       <>
         {error ? (
@@ -97,15 +173,27 @@ function CatalogContents({
           retrying={retrying}
         />
       ) : null}
-      <WorkspacePaneAvailabilityList
-        entries={entries}
-        aria-label="Workspace panes"
-        onSelect={onSelect}
-        onAction={onAction}
-        canExecuteAction={canExecuteAction}
-        isOpen={isOpen}
-        onReviewExtensions={onReviewExtensions}
-      />
+      {[
+        { title: 'Workspace panes', panes: defaultPanes },
+        { title: 'Developer panes', panes: developerPanes },
+      ].map(
+        ({ title, panes }) =>
+          panes.length > 0 && (
+            <div key={title}>
+              {title === 'Developer panes' && <h3>{title}</h3>}
+              <WorkspacePaneAvailabilityList
+                entries={panes}
+                aria-label={title}
+                onSelect={onSelect}
+                onAction={onAction}
+                canExecuteAction={canExecuteAction}
+                isOpen={(entry) => placement(entry) === 'showing'}
+                isInRail={(entry) => placement(entry) === 'rail'}
+                onReviewExtensions={onReviewExtensions}
+              />
+            </div>
+          ),
+      )}
     </>
   );
 }
@@ -142,7 +230,7 @@ export function ProjectWorkspacePaneModal({
   show,
   onClose,
   notice,
-  title = 'Add workspace pane',
+  title = 'Add a pane',
   subtitle,
   ...catalog
 }: CatalogProps & {
@@ -169,7 +257,7 @@ export function ProjectWorkspacePaneModal({
     <Dialog
       title={title}
       subtitle={subtitle}
-      closeLabel="Close pane picker"
+      closeLabel="Close"
       size="lg"
       onClose={onClose}
       footer={<Button onClick={onClose}>Cancel</Button>}

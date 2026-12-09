@@ -109,6 +109,7 @@ export type WorkspacePaneAvailabilityReasonCode =
   | 'missing-project'
   | 'missing-task'
   | 'missing-workspace'
+  | 'missing-plugin-manifest'
   | 'missing-git-repository'
   | 'context-unknown'
   | 'configuration-missing'
@@ -181,6 +182,7 @@ export type WorkspacePaneAvailabilityHealth =
 export interface WorkspacePaneAvailabilityRequirements {
   /** An additional context requirement not represented by Pane binding IDs. */
   gitRepository?: true;
+  pluginManifest?: true;
   /** A known configuration fact must be supplied before this Pane is available. */
   configuration?: true;
   /** A known permission fact must be supplied before this Pane is available. */
@@ -236,6 +238,7 @@ export interface WorkspacePaneAvailabilityInput {
     task?: WorkspacePaneAvailabilityPresence;
     workspace?: WorkspacePaneAvailabilityPresence;
     gitRepository?: WorkspacePaneAvailabilityPresence;
+    pluginManifest?: WorkspacePaneAvailabilityPresence;
   };
   configuration?: WorkspacePaneAvailabilityPresence;
   permission?: WorkspacePaneAvailabilityPermission;
@@ -321,6 +324,12 @@ function resolveContextRequirement(
       input.requirements?.gitRepository,
       'missing-git-repository',
       'select-git-repository',
+    ],
+    [
+      'pluginManifest',
+      input.requirements?.pluginManifest,
+      'missing-plugin-manifest',
+      'select-workspace',
     ],
   ] as const;
   for (const [name, isRequired, missingCode, actionCode] of required) {

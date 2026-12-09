@@ -23,6 +23,14 @@ import {
 const harness = vi.hoisted(() => ({
   openSurfaceInRegion: vi.fn(),
   regions: null as unknown,
+  devicePreview: false,
+}));
+
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'device-developer-loop', enabled: harness.devicePreview }],
+  }),
 }));
 
 vi.mock('../../contexts/RegionModelContext', async (importOriginal) => {
@@ -86,6 +94,7 @@ function freshArrangement(): RegionArrangement {
 
 beforeEach(() => {
   harness.regions = freshArrangement();
+  harness.devicePreview = false;
   harness.openSurfaceInRegion.mockReset();
   harness.openSurfaceInRegion.mockImplementation(
     (surfaceId: string, options?: { region?: RegionId }) =>
@@ -442,4 +451,22 @@ test('the panel flips above the "+" when the menu does not fit below it', () => 
       value: innerHeight,
     });
   }
+});
+
+test('the chooser puts Files, Changes and Terminal first and gates Device on its preview', () => {
+  const { rerender } = render(
+    <RegionEmptyChooser regionId="right" context={ALPHA} variant="inline" />,
+  );
+  const list = screen.getByRole('list', { name: 'Add to Right region' });
+  expect(rowNames(list).slice(0, 3)).toEqual([
+    'FilesAdd',
+    'ChangesAdd',
+    'TerminalAdd',
+  ]);
+  expect(within(list).queryByRole('button', { name: /^Device/ })).toBeNull();
+  harness.devicePreview = true;
+  rerender(
+    <RegionEmptyChooser regionId="right" context={ALPHA} variant="inline" />,
+  );
+  expect(within(list).getByRole('button', { name: /^Device/ })).toBeTruthy();
 });

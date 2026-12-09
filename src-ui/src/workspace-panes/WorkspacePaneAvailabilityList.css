@@ -10,90 +10,16 @@
  */
 
 .workspace-pane-availability-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
   list-style: none;
-  margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  margin: 0;
 }
 
 .workspace-pane-availability-list__card {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-primary, #333);
-  border-radius: 8px;
-  background: var(--bg-secondary, #151515);
-  overflow: hidden;
-}
-
-/*
- * State is carried by the top border rather than by colour alone, so the
- * distinction survives a monochrome or high-contrast render. The state is also
- * always present as text inside the card, so this is decoration, never the
- * only signal.
- */
-.workspace-pane-availability-list__card--available {
-  border-top: 3px solid var(--accent-primary, #4a9eff);
-}
-
-.workspace-pane-availability-list__card--coming-soon,
-.workspace-pane-availability-list__card--not-configured,
-.workspace-pane-availability-list__card--unsupported,
-.workspace-pane-availability-list__card--permission-required,
-.workspace-pane-availability-list__card--temporarily-unavailable {
-  border-top: 3px solid var(--border-primary, #333);
-}
-
-/*
- * The generated placeholder: pane icon or initial on an accent field. The
- * accent is a deterministic per-descriptor-id token (`panePreviewAccent`), so
- * a pane keeps its color across renders and orderings. Unavailable cards mute
- * the field, never remove it — identity survives, state stays textual.
- */
-.workspace-pane-availability-list__preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 64px;
-  background: color-mix(
-    in srgb,
-    var(--pane-preview-accent, var(--accent-primary, #4a9eff)) 16%,
-    var(--bg-tertiary, #1d1d1d)
-  );
-  color: var(--pane-preview-accent, var(--accent-primary, #4a9eff));
-}
-
-.workspace-pane-availability-list__card--coming-soon
-  .workspace-pane-availability-list__preview,
-.workspace-pane-availability-list__card--not-configured
-  .workspace-pane-availability-list__preview,
-.workspace-pane-availability-list__card--unsupported
-  .workspace-pane-availability-list__preview,
-.workspace-pane-availability-list__card--permission-required
-  .workspace-pane-availability-list__preview,
-.workspace-pane-availability-list__card--temporarily-unavailable
-  .workspace-pane-availability-list__preview {
-  opacity: 0.55;
-}
-
-.workspace-pane-availability-list__preview-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.workspace-pane-availability-list__preview-glyph {
-  font-size: var(--st-title);
-  font-weight: 600;
-  line-height: 1;
-}
-
-/* #765 F4: a built-in pane's real icon (SVG glyph, 1em-sized) centered on the
-   accent tile — same footprint as the text glyph above, stroked in the tile's
-   accent via currentColor. */
-.workspace-pane-availability-list__preview-icon {
-  font-size: var(--st-hero);
+  border-block-end: 1px solid var(--st-line);
 }
 
 .workspace-pane-availability-list__body {

@@ -1,4 +1,10 @@
+import { mkdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  resolveWorkspacePaneAvailability,
+  type WorkspacePaneAvailabilityInput,
+} from '@kontourai/station-contracts/workspace-pane-availability';
+import { WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-plugin-draft-pane';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
@@ -125,4 +131,38 @@ test('an unknown project cannot read or persist its synthesized Tasks view', asy
     });
   }
   expect(storage.listLayouts('missing')).toEqual([]);
+});
+
+test('a plugin.json symlink pointing outside the folder does not satisfy the manifest requirement', async () => {
+  const { routes, storage } = await setup();
+  const root = storage.getProject('docs-site').workingDirectory!;
+  mkdirSync(root, { recursive: true });
+  const elsewhere = join(root, '..', 'outside-manifest.json');
+  const manifest = join(root, 'plugin.json');
+  writeFileSync(elsewhere, '{"name":"outside-plugin"}');
+  symlinkSync(elsewhere, manifest);
+  async function pluginAvailability() {
+    const response = await routes.request('/docs-site/panes');
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    const entry = data.availability.find(
+      ({ descriptorId }: { descriptorId: string }) =>
+        descriptorId === WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID,
+    );
+    return resolveWorkspacePaneAvailability(
+      {
+        ...(entry.input as WorkspacePaneAvailabilityInput),
+        renderer: 'present',
+      },
+      { project: true },
+    );
+  }
+  expect(await pluginAvailability()).toMatchObject({
+    reason: { code: 'missing-plugin-manifest' },
+  });
+  unlinkSync(manifest);
+  writeFileSync(manifest, '{"name":"inside-plugin"}');
+  expect(await pluginAvailability()).toMatchObject({
+    state: 'available',
+  });
 });

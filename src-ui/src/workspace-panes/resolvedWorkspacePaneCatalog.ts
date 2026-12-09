@@ -62,6 +62,7 @@ export interface ResolvedWorkspacePaneCatalogEntry
    * resolver result. Presence here never proves the renderer executed.
    */
   clientRendererPresence: ClientWorkspacePaneRendererPresence;
+  pluginManifestPresent?: boolean;
   /** Exact declared renderer selected from host facts; absent when none qualify. */
   selectedRenderer?: Extract<
     ReturnType<typeof selectClientWorkspacePaneRenderer>,
@@ -249,6 +250,12 @@ export function resolveWorkspacePaneCatalogPresentation(
         ? { rendererResolution: 'pending' as const }
         : {}),
       clientRendererPresence,
+      ...(projection?.input?.context?.pluginManifest === undefined
+        ? {}
+        : {
+            pluginManifestPresent:
+              projection.input.context.pluginManifest === 'present',
+          }),
       ...(rendererSelection.state === 'selected'
         ? { selectedRenderer: rendererSelection.candidate }
         : {}),

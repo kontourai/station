@@ -1,15 +1,9 @@
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
-import {
-  type CSSProperties,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PlugGlyph } from '../components/icons/Glyph';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
+import { PaneChooserRow } from './PaneChooserRow';
 import {
   presentWorkspacePaneAvailability,
   type WorkspacePaneAvailabilityCatalogEntry,
@@ -36,30 +30,9 @@ export interface WorkspacePaneAvailabilityListProps {
   isPending?: (entry: WorkspacePaneAvailabilityCatalogEntry) => boolean;
   /** A host can report that one exact catalog occurrence is already open. */
   isOpen?: (entry: WorkspacePaneAvailabilityCatalogEntry) => boolean;
+  isInRail?: (entry: WorkspacePaneAvailabilityCatalogEntry) => boolean;
   onReviewExtensions?: () => void;
   'aria-label'?: string;
-}
-
-/**
- * The preview placeholder's accent is derived from the descriptor id alone,
- * hashed into a token palette, so a pane keeps its color regardless of
- * catalog order or availability churn.
- */
-const PANE_PREVIEW_ACCENTS = [
-  'var(--event-agent-start)',
-  'var(--event-agent-complete)',
-  'var(--event-tool-call)',
-  'var(--event-tool-result)',
-  'var(--event-agent-health)',
-  'var(--event-reasoning)',
-] as const;
-
-function panePreviewAccent(descriptorId: string): string {
-  let hash = 0;
-  for (let index = 0; index < descriptorId.length; index += 1) {
-    hash = (hash * 31 + descriptorId.charCodeAt(index)) | 0;
-  }
-  return PANE_PREVIEW_ACCENTS[(hash >>> 0) % PANE_PREVIEW_ACCENTS.length];
 }
 
 function WorkspacePaneAvailabilityCard({
@@ -69,6 +42,7 @@ function WorkspacePaneAvailabilityCard({
   canExecuteAction,
   pending,
   open,
+  inRail,
   onReviewExtensions,
 }: {
   entry: WorkspacePaneAvailabilityCatalogEntry;
@@ -83,6 +57,7 @@ function WorkspacePaneAvailabilityCard({
   ) => boolean;
   pending: boolean;
   open: boolean;
+  inRail: boolean;
   onReviewExtensions?: () => void;
 }) {
   const ids = useId();
@@ -96,16 +71,13 @@ function WorkspacePaneAvailabilityCard({
   );
   const reviewActionAvailable = presentation.reviewExtensions;
   const isAvailable =
-    presentation.state === 'available' && entry.instance !== undefined && !open;
-  const stateLabel = open ? 'Open in this workspace' : presentation.stateLabel;
-  const reasonLabel = open
-    ? 'This pane is already open in this workspace.'
-    : presentation.reasonLabel;
+    presentation.state === 'available' && entry.instance !== undefined;
+  const stateLabel = presentation.stateLabel;
+  const reasonLabel = presentation.reasonLabel;
   const descriptionId = `${ids}-availability`;
   const nameId = `${ids}-name`;
   const stateId = `${ids}-state`;
   const explanationId = `${ids}-explanation`;
-  const openLabelId = `${ids}-open-label`;
   const hasDescription = Boolean(entry.descriptor.description);
 
   const activateAction = () => {
@@ -129,45 +101,22 @@ function WorkspacePaneAvailabilityCard({
     !presentation.pending &&
     presentation.state === 'temporarily-unavailable';
 
+  if (isAvailable || open) {
+    return (
+      <li>
+        <PaneChooserRow
+          name={entry.descriptor.name}
+          icon={PaneGlyph ? <PaneGlyph /> : <PlugGlyph />}
+          state={open ? 'Showing' : inRail ? 'In rail' : 'Add'}
+          disabled={open || pending}
+          onSelect={() => onSelect(entry)}
+        />
+      </li>
+    );
+  }
+
   return (
-    <li
-      className={`workspace-pane-availability-list__card workspace-pane-availability-list__card--${presentation.state}`}
-    >
-      <div
-        className="workspace-pane-availability-list__preview"
-        aria-hidden="true"
-        style={
-          {
-            '--pane-preview-accent': panePreviewAccent(entry.descriptor.id),
-          } as CSSProperties
-        }
-      >
-        {entry.descriptor.previewImage ? (
-          <img
-            className="workspace-pane-availability-list__preview-image"
-            src={entry.descriptor.previewImage}
-            alt=""
-          />
-        ) : entry.descriptor.icon ? (
-          <span className="workspace-pane-availability-list__preview-glyph">
-            {entry.descriptor.icon}
-          </span>
-        ) : PaneGlyph ? (
-          // #765 F4: a built-in pane's real icon on the accent tile —
-          // Coding and Chat both rendered a giant letter "C" before this.
-          <PaneGlyph className="workspace-pane-availability-list__preview-icon" />
-        ) : (
-          // #1536 E8: #765 F4 fixed the built-ins and left this branch as the
-          // pane name's first letter, so a contributed pane with no `icon` and
-          // no `previewImage` still rendered a lone capital ("S" for the
-          // starter plugin's SDK Patterns). Everything that reaches here is
-          // outside the built-in renderer inventory — a plugin, an MCP app, a
-          // standard-data view, or a renderer name this build does not know —
-          // so the tile says "contributed" rather than spelling one letter of
-          // a name the card already prints in full beside it.
-          <PlugGlyph className="workspace-pane-availability-list__preview-icon" />
-        )}
-      </div>
+    <li className="workspace-pane-availability-list__card">
       <div className="workspace-pane-availability-list__body">
         <div className="workspace-pane-availability-list__heading">
           <span id={nameId} className="workspace-pane-availability-list__name">
@@ -199,33 +148,24 @@ function WorkspacePaneAvailabilityCard({
           <span className="workspace-pane-availability-list__separator">
             {': '}
           </span>
-          {isAvailable ? (
+          <button
+            type="button"
+            className="workspace-pane-availability-list__state-toggle"
+            onClick={() => setExpanded((current) => !current)}
+            disabled={pending}
+            aria-busy={pending || undefined}
+            aria-labelledby={`${nameId} ${stateId}`}
+            aria-describedby={hasDescription ? descriptionId : undefined}
+            aria-expanded={expanded}
+            aria-controls={explanationId}
+          >
             <span
               id={stateId}
               className="workspace-pane-availability-list__state"
             >
               {stateLabel}
             </span>
-          ) : (
-            <button
-              type="button"
-              className="workspace-pane-availability-list__state-toggle"
-              onClick={() => setExpanded((current) => !current)}
-              disabled={pending}
-              aria-busy={pending || undefined}
-              aria-labelledby={`${nameId} ${stateId}`}
-              aria-describedby={hasDescription ? descriptionId : undefined}
-              aria-expanded={expanded}
-              aria-controls={explanationId}
-            >
-              <span
-                id={stateId}
-                className="workspace-pane-availability-list__state"
-              >
-                {stateLabel}
-              </span>
-            </button>
-          )}
+          </button>
         </div>
         {hasDescription && (
           <span
@@ -235,21 +175,8 @@ function WorkspacePaneAvailabilityCard({
             {entry.descriptor.description}
           </span>
         )}
-        {(isAvailable || reviewActionAvailable || executableAction) && (
+        {(reviewActionAvailable || executableAction) && (
           <div className="workspace-pane-availability-list__actions">
-            {isAvailable && (
-              <button
-                type="button"
-                className="workspace-pane-availability-list__open"
-                onClick={() => onSelect(entry)}
-                disabled={pending}
-                aria-busy={pending || undefined}
-                aria-labelledby={`${openLabelId} ${nameId}`}
-                aria-describedby={hasDescription ? descriptionId : undefined}
-              >
-                <span id={openLabelId}>Open</span>
-              </button>
-            )}
             {!isAvailable && reviewActionAvailable && onReviewExtensions && (
               <button
                 type="button"
@@ -311,14 +238,8 @@ function WorkspacePaneAvailabilityCard({
 }
 
 /**
- * A host-neutral visual pane catalog: a card grid with a preview thumbnail per
- * pane (descriptor-supplied image, generated placeholder fallback). Available
- * cards carry an explicit Open action; unavailable cards carry their state as
- * a badge whose toggle expands the truthful explanation, plus the bounded
- * remediation action — a card never has a whole-surface click that means
- * different things per state. Native buttons preserve equivalent mouse,
- * keyboard, and touch activation; unavailable entries stay enabled so their
- * reason and bounded next action remain reachable.
+ * Available panes use the same compact row as the dock chooser. Setup and
+ * failure rows retain their explanation and any supported remedy.
  */
 function PaneAvailabilityCards({
   entries,
@@ -327,6 +248,7 @@ function PaneAvailabilityCards({
   canExecuteAction,
   isPending,
   isOpen,
+  isInRail,
   onReviewExtensions,
   'aria-label': ariaLabel = 'Workspace panes',
 }: WorkspacePaneAvailabilityListProps) {
@@ -341,6 +263,7 @@ function PaneAvailabilityCards({
           canExecuteAction={canExecuteAction}
           pending={isPending?.(entry) ?? false}
           open={isOpen?.(entry) ?? false}
+          inRail={isInRail?.(entry) ?? false}
           onReviewExtensions={onReviewExtensions}
         />
       ))}
