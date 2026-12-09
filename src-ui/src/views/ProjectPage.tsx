@@ -1,14 +1,12 @@
-import { useConnections } from '@kontourai/station-connect';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
-  StationHttpError,
   useKnowledgeDocsQuery,
   useKnowledgeNamespacesQuery,
   useKnowledgeStatusQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { useReducer, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../components/Button';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -18,7 +16,6 @@ import {
   useScopedProjectPageViewQuery,
 } from '../contexts/ProjectsContext';
 import { useForegroundProject } from '../hooks/projectForeground';
-import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { errorText } from '../utils/errorText';
@@ -29,12 +26,12 @@ import {
   workspacePaneDirectRoute,
   workspacePaneRequiresLayoutIdentity,
 } from '../workspace-panes/workspacePaneDirectRoute';
-import { COMPUTERS_PATH } from './connections-hub/connection-sections';
 import { MemberProjectPage } from './project-page/MemberProjectPage';
 import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
 import { ProjectLibrarySection } from './project-page/ProjectLibrarySection';
+import { ProjectLoadState } from './project-page/ProjectLoadState';
 import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
@@ -50,107 +47,14 @@ export function ProjectPage({
   page?: 'overview' | 'files';
 }) {
   const projectQuery = useScopedProjectPageViewQuery(slug);
-  const { captureCredentialEvidence, isCredentialEvidenceCurrent } =
-    useConnections();
-  const evidence = captureCredentialEvidence();
-  const selectedNativeRelay = Boolean(
-    evidence?.nativeBrokerRoute && isCredentialEvidenceCurrent(evidence),
-  );
-  const { navigate } = useNavigation();
-  const [projectRetrySeq, bumpProjectRetry] = useReducer(
-    (n: number) => n + 1,
-    0,
-  );
-  const projectQueryState = useDegradedQueryState({
-    isPending: projectQuery.isPending,
-    resetKey: projectRetrySeq,
-  });
   const requestScope = projectQuery.requestScope;
-
-  if (!requestScope?.isCurrent()) {
-    if (selectedNativeRelay) {
-      return (
-        <div className="project-page">
-          <div className="project-page__inner">
-            <ErrorState
-              title="Sign in to this Station account"
-              description="A native relay route is selected. Sign in to its Station account before opening shared Projects."
-              action={
-                <Button onClick={() => navigate(COMPUTERS_PATH)}>
-                  Open Station connections
-                </Button>
-              }
-            />
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="project-page">
-        <div className="project-page__inner">
-          <ErrorState
-            title="Station connection unavailable"
-            description="Connect to a Station with current access to this Project."
-          />
-        </div>
-      </div>
-    );
-  }
-
-  if (projectQuery.isError) {
-    return (
-      <div className="project-page">
-        <div className="project-page__inner">
-          <ErrorState
-            title="Couldn't load project"
-            description={
-              projectQuery.error instanceof StationHttpError &&
-              [401, 403, 404].includes(projectQuery.error.status)
-                ? 'This Project is unavailable or your access has changed.'
-                : errorText(projectQuery.error)
-            }
-            action={
-              <button type="button" onClick={() => void projectQuery.refetch()}>
-                Retry
-              </button>
-            }
-          />
-        </div>
-      </div>
-    );
-  }
-
-  if (projectQuery.isPending || !projectQuery.data) {
-    if (projectQueryState === 'degraded') {
-      return (
-        <div className="project-page">
-          <div className="project-page__inner">
-            <ErrorState
-              title="Project is taking longer than expected"
-              description="This view hasn't loaded yet."
-              action={
-                <button
-                  type="button"
-                  onClick={() => {
-                    bumpProjectRetry();
-                    void projectQuery.refetch();
-                  }}
-                >
-                  Retry
-                </button>
-              }
-            />
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="project-page">
-        <div className="project-page__inner">
-          <SkeletonBlock count={3} label="Loading project" />
-        </div>
-      </div>
-    );
+  if (
+    !requestScope?.isCurrent() ||
+    projectQuery.isError ||
+    projectQuery.isPending ||
+    !projectQuery.data
+  ) {
+    return <ProjectLoadState query={projectQuery} />;
   }
 
   if (projectQuery.isMemberProject) {

@@ -394,6 +394,23 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
     await page.goBack();
     await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   });
+
+  await test.step('Missing Overview and Settings show the same access error', async () => {
+    for (const path of [
+      '/projects/unknown-fixture',
+      '/projects/unknown-fixture/settings',
+    ]) {
+      await page.goto(path);
+      await expect(
+        page
+          .getByRole('alert')
+          .getByText('This Project is unavailable or your access has changed.'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Retry', exact: true }),
+      ).toBeVisible();
+    }
+  });
 });
 
 test.describe('Project lifecycle', () => {

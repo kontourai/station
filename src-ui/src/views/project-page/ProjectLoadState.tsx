@@ -1,0 +1,87 @@
+import { useConnections } from '@kontourai/station-connect';
+import { StationHttpError } from '@kontourai/station-sdk';
+import { type ReactNode, useReducer } from 'react';
+import { Button } from '../../components/Button';
+import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useNavigation } from '../../contexts/NavigationContext';
+import type { useScopedProjectPageViewQuery } from '../../contexts/ProjectsContext';
+import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
+import { errorText } from '../../utils/errorText';
+import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
+import '../project-page-frame.css';
+import '../ProjectPage.css';
+
+export function ProjectLoadState({
+  query,
+}: {
+  query: ReturnType<typeof useScopedProjectPageViewQuery>;
+}) {
+  const { captureCredentialEvidence, isCredentialEvidenceCurrent } =
+    useConnections();
+  const evidence = captureCredentialEvidence();
+  const { navigate } = useNavigation();
+  const [retrySequence, bumpRetry] = useReducer(
+    (sequence: number) => sequence + 1,
+    0,
+  );
+  const stage = useDegradedQueryState({
+    isPending: query.isPending,
+    resetKey: retrySequence,
+  });
+
+  let content: ReactNode;
+  if (!query.requestScope?.isCurrent()) {
+    if (evidence?.nativeBrokerRoute && isCredentialEvidenceCurrent(evidence)) {
+      content = (
+        <ErrorState
+          title="Sign in to this Station account"
+          description="A native relay route is selected. Sign in to its Station account before opening shared Projects."
+          action={
+            <Button onClick={() => navigate(COMPUTERS_PATH)}>
+              Open Station connections
+            </Button>
+          }
+        />
+      );
+    } else {
+      content = (
+        <ErrorState
+          title="Station connection unavailable"
+          description="Connect to a Station with current access to this Project."
+        />
+      );
+    }
+  } else if (query.isError) {
+    content = (
+      <ErrorState
+        title="Couldn't load project"
+        description={
+          query.error instanceof StationHttpError &&
+          [401, 403, 404].includes(query.error.status)
+            ? 'This Project is unavailable or your access has changed.'
+            : errorText(query.error)
+        }
+        onRetry={() => void query.refetch()}
+      />
+    );
+  } else if (stage === 'degraded') {
+    content = (
+      <ErrorState
+        title="Project is taking longer than expected"
+        description="This view hasn't loaded yet."
+        onRetry={() => {
+          bumpRetry();
+          void query.refetch();
+        }}
+      />
+    );
+  } else {
+    content = <SkeletonBlock count={3} label="Loading project" />;
+  }
+
+  return (
+    <div className="project-page">
+      <div className="project-page__inner">{content}</div>
+    </div>
+  );
+}

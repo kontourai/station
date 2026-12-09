@@ -1,12 +1,12 @@
 import { BUILTIN_REVIEW_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import { lazy } from 'react';
-import { ErrorState, SkeletonBlock } from '../components/state';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { useScopedProjectPageViewQuery } from '../contexts/ProjectsContext';
 import type { NavigationView } from '../types';
 import { MemberProjectPage } from '../views/project-page/MemberProjectPage';
 import { ProjectFrame } from '../views/project-page/ProjectFrame';
+import { ProjectLoadState } from '../views/project-page/ProjectLoadState';
 import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneHostActions';
 
 const ChatsRoute = lazy(() => import('./ChatsRoute'));
@@ -94,15 +94,14 @@ function ProjectSubpage({
   const slug = 'slug' in route ? route.slug : route.projectSlug;
   const query = useScopedProjectPageViewQuery(slug);
   const { setProject, setLayout } = useNavigationActions();
-  if (query.isError || !query.requestScope?.isCurrent()) {
-    return (
-      <ErrorState
-        title="Couldn't load project"
-        onRetry={() => void query.refetch()}
-      />
-    );
+  if (
+    !query.requestScope?.isCurrent() ||
+    query.isError ||
+    query.isPending ||
+    !query.data
+  ) {
+    return <ProjectLoadState query={query} />;
   }
-  if (!query.data) return <SkeletonBlock label="Loading project" />;
   if (query.isMemberProject) {
     return (
       <MemberProjectPage

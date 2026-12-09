@@ -4188,6 +4188,11 @@ function projectOverviewScreens(): Screen[] {
               await expect(
                 page.getByText("Couldn't load project", { exact: true }),
               ).toBeVisible();
+              await expect(
+                page.getByText(
+                  'This Project is unavailable or your access has changed.',
+                ),
+              ).toBeVisible();
               return;
             }
             if (surface === 'legacy-coding') {
