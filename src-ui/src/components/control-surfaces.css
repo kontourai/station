@@ -1903,7 +1903,8 @@
   }
 
   .message-row[data-message-mobile="false"]:not(:hover):not(:focus-within)
-    .message-action-bar:not([data-coarse]) {
+    .message-action-bar:not([data-coarse])
+    > :not(.message-action-bar__meta) {
     opacity: 0;
     pointer-events: none;
   }

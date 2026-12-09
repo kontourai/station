@@ -21,6 +21,10 @@
   --chat-header-hit: 44px;
 }
 
+.chat-workspace-pane--fullscreen .chat-workspace-header {
+  flex: none;
+}
+
 .chat-workspace-header[data-mobile] {
   flex: none;
   min-block-size: 56px;
@@ -42,6 +46,20 @@
 
 .chat-workspace-header button:focus-visible {
   outline-offset: -1px;
+}
+
+.chat-workspace-header__leading {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 28%;
+}
+
+.chat-workspace-header__leading .inline-link {
+  display: block;
+  overflow: hidden;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chat-workspace-header__title-zone {
@@ -128,6 +146,8 @@
 
 .chat-workspace-header .chat-workspace-header__status[data-compact] {
   padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
 }
 
 .chat-workspace-header__actions svg[data-placement="left"] {

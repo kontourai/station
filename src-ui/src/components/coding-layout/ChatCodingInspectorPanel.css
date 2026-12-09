@@ -1,0 +1,45 @@
+.chat-inspector {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 min(340px, calc(100% - 480px));
+  min-inline-size: 0;
+  min-block-size: 0;
+  border-inline-start: 1px solid var(--k-line);
+  background: var(--k-bg);
+}
+
+.chat-inspector--overlay {
+  flex: none;
+  border-inline-start: 0;
+}
+
+.chat-inspector__panel {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.chat-inspector__panel:has(> .coding-terminal-shell) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-inspector__panel[hidden] {
+  display: none;
+}
+
+.chat-inspector__details.session-context-card {
+  inline-size: auto;
+  max-inline-size: none;
+  min-block-size: 100%;
+  block-size: auto;
+  overflow: visible;
+  border: 0;
+  background: inherit;
+  animation: none;
+}
+
+.chat-inspector__details .session-context-card__footer {
+  display: grid;
+}
