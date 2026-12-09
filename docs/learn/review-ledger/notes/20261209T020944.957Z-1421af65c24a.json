@@ -1,0 +1,11 @@
+{
+  "revision": "1b9b6686b19a137f02148b28d93d2c3377bf81f3",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the Inbox and bell shared completion hold and checked the motion ratchet. VoicePill accounts for the two remaining timing exceptions and its focused test pins those values.","inputs":["docs/design/motion.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the registered empty Inbox case with the repository mutation runner. Its green baseline, named injected failure and green exact-byte restoration still demonstrate the documented clean-worktree mutation workflow.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Verified the registered empty Inbox case with the repository mutation runner. Its green baseline, named injected failure and green exact-byte restoration still demonstrate the documented clean-worktree mutation workflow.","inputs":["scripts/run-test-mutations.mjs"]}
+  ]
+}
