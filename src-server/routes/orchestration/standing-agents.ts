@@ -35,6 +35,9 @@ const update = z.strictObject({
   memory: z
     .array(z.strictObject({ id, text: z.string().trim().min(1).max(8000) }))
     .max(16)
+    .refine(
+      (notes) => new Set(notes.map((note) => note.id)).size === notes.length,
+    )
     .optional(),
   channels: z
     .array(z.strictObject({ kind: name, id }))

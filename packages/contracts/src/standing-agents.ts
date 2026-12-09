@@ -81,7 +81,9 @@ export function standingAgentStarterDraft(
   const preset = starter && STANDING_AGENT_STARTERS[starter];
   const description = intent.trim();
   return {
-    name: preset?.name ?? description.slice(0, 100),
+    name:
+      preset?.name ??
+      (intent.split(/[\r\n\u2028\u2029]/, 1)[0] ?? '').trim().slice(0, 100),
     instructions: [preset?.instructions, description]
       .filter(Boolean)
       .join('\n\n'),

@@ -353,20 +353,23 @@ only when this Station's build can run it; if none is, the section says
 then review the name, instructions, Agent template and Station in the proposal.
 **Create standing agent** saves the setup. Use **Start home chat** to open a
 new chat with **Ask first** approvals, or enter an existing conversation ID in
-the proposal to use that chat and its approval settings.
+the proposal to keep that chat's approval settings. Choose a chat with
+restricted access. Station refuses to bind a chat with **Full access**.
 
 The home chat shows its inspector alongside the conversation. **Routines**
 uses cron in UTC. New routines start paused. Turn on **Scheduled** for
-recurring runs or choose **Run now** for one run. A routine sends the saved
-instructions and memory notes to the home chat. Switching the preview off
+recurring runs or choose **Run now** for one run. Choose **Remove** from the
+routine's actions to delete it. A routine sends the saved instructions and
+memory notes to the home chat. Changing the chat to **Full access** holds its
+routines. Switching the preview off
 holds scheduled runs and refuses routine turns still waiting to start. Turns
 already running continue.
 
 The operator can choose a saved peer for the home chat and open it from Chats
 on that Station. The inspector manages routines for chats on this Station.
 **Reach from** stores channel references as part of the agent's setup.
-Removing a Standing Agent keeps its home chat and prevents its routines from
-starting new turns.
+Removing a Standing Agent keeps its home chat and deletes its routines from
+Automations. Routine turns still waiting to start are refused.
 
 For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Recovery replay for finished turns (completed, failed or cancelled) expires after seven days; this cleanup does not delete conversation history.
 

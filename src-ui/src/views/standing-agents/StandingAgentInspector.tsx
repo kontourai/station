@@ -268,7 +268,7 @@ function StandingAgentRoutines({
               }
             />
           ) : null}
-          {query.data?.length === 0 ? <Empty title="Add a routine" /> : null}
+          {query.data?.length === 0 ? <Empty label="Add a routine" /> : null}
           {query.data?.map((routine) => (
             <div
               key={routine.id}
@@ -277,7 +277,22 @@ function StandingAgentRoutines({
               <strong>{routine.name}</strong>
               {routine.cron ? <p>{routine.cron} UTC</p> : null}
               <ActionRow
-                overflowLabel="Routine actions"
+                overflowLabel={`Routine actions for ${routine.name}`}
+                overflow={[
+                  {
+                    key: 'remove',
+                    label: 'Remove',
+                    tone: 'danger',
+                    disabled: mutation.isPending,
+                    onSelect: () => {
+                      setFeedback(undefined);
+                      mutation.mutate({
+                        method: 'POST',
+                        path: `${path}/${encodeURIComponent(routine.id)}/delete`,
+                      });
+                    },
+                  },
+                ]}
                 secondary={
                   <label>
                     <input

@@ -17883,6 +17883,18 @@ export class OrchestrationService {
     );
   }
 
+  sessionMayUseFullAccess(threadId: string): boolean {
+    const mode = this.approvalPosture.decision(threadId)?.approvalMode;
+    if (mode === 'ask' || mode === 'auto') return false;
+    // The scheduler cannot resolve a Default pick asynchronously at claim time.
+    // Hold host-stamped chats until they have an explicit restricted mode.
+    return (
+      mode === 'never' ||
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' ||
+      this.sessionRunsHost(threadId)
+    );
+  }
+
   /**
    * #2898: whether `threadId`'s engine last ran a turn unconfined (`host`)
    * while `workspace` applies now: a NARROWING, such as a host stamp whose

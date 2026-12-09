@@ -157,3 +157,47 @@ test('explains the update path when a host does not support the Standing Agents 
     screen.queryByRole('button', { name: '+ New standing agent' }),
   ).toBeNull();
 });
+
+test('removes a routine from the inspector and refreshes the list', async () => {
+  const root = `${context.scope.apiBase}/api/orchestration/standing-agents`;
+  const routine = { id: 'routine-1', name: 'Daily digest', enabled: true };
+  const path = `${root}/standing-brief/routines`;
+  let routines = [routine];
+  const fetch = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url === `${path}/${routine.id}/delete` && options?.method === 'POST') {
+      routines = [];
+      return Response.json({ success: true, data: null });
+    }
+    if (url === path) return Response.json({ success: true, data: routines });
+    expect(url).toBe(root);
+    return Response.json({
+      success: true,
+      data: {
+        agents: [
+          {
+            id: 'standing-brief',
+            name: 'Morning brief',
+            agentSlug: 'station',
+            instructions: 'Summarize changes.',
+            host: { kind: 'local' },
+            home: { conversationId: 'brief-chat', started: true },
+            memory: [],
+            channels: [],
+          },
+        ],
+        peers: [],
+      },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Morning brief' }));
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Routine actions for Daily digest',
+    }),
+  );
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+  expect(await screen.findByText('Add a routine')).toBeTruthy();
+  expect(screen.queryByText('Daily digest')).toBeNull();
+});

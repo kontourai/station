@@ -230,7 +230,7 @@ function StandingAgentWorkspace({
       ) : (
         <section className="standing-agent-panel standing-agent-setup">
           <Empty
-            title="Create a standing agent"
+            label="Create a standing agent"
             description="Give a recurring responsibility its own home chat."
           />
         </section>
@@ -239,7 +239,7 @@ function StandingAgentWorkspace({
       <ConfirmModal
         isOpen={deleteOpen}
         title="Remove standing agent?"
-        message="This removes its instructions and memory and stops its routines. The chat stays in Chats."
+        message="This removes its instructions, memory, and routines. The chat stays in Chats."
         confirmLabel="Remove"
         variant="danger"
         pending={mutation.isPending}
@@ -416,7 +416,7 @@ function StandingAgentSetup({
             <dt>Approvals</dt>
             <dd>
               {proposal.conversationId
-                ? 'Use the chat’s existing approvals'
+                ? 'Uses the chat’s settings. Choose a chat with restricted access.'
                 : 'Ask first'}
             </dd>
             <dt>Auto-merge</dt>

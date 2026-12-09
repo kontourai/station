@@ -27,3 +27,13 @@ test('keeps long custom intent in the instructions and bounds the proposed name'
     host: { kind: 'local' },
   });
 });
+
+test('names a custom agent from the first line of its intent', () => {
+  const intent = '  Release brief  \r\nInclude open decisions.';
+  expect(standingAgentStarterDraft(undefined, intent, 'station')).toMatchObject(
+    {
+      name: 'Release brief',
+      instructions: intent.trim(),
+    },
+  );
+});

@@ -7510,6 +7510,12 @@ export function configureRuntimeRoutes(
   const standingAgents = new StandingAgentsService({
     homeDir: context.configLoader.getProjectHomeDir(),
     scheduler: () => threadInbox && projectScheduler,
+    chatHasFullAccess: (conversationId) =>
+      context.orchestrationService.sessionMayUseFullAccess(
+        context.orchestrationService.currentConversationSessionId(
+          conversationId,
+        ),
+      ),
     enabled: () =>
       standingAgentsPreview.select({
         enabled: () => true,
