@@ -9,6 +9,7 @@
 }
 
 .workspace-search__results {
+  grid-auto-rows: max-content;
   min-height: 0;
   overflow-y: auto;
 }
