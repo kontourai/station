@@ -12,6 +12,7 @@ import {
   type LayoutComponent,
 } from '@kontourai/station-sdk';
 import { createElement } from 'react';
+import { shellAdmitsPluginBundles } from '../app-shell/shellBootAdmission';
 import { isolatedPluginLayout } from '../components/plugins/isolatedPluginLayout';
 import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost';
 import { nativePlatformPromise } from '../platform/native';
@@ -299,6 +300,7 @@ export class PluginRegistry {
     private readonly platformPromise: PromiseLike<{
       readonly platform: 'web' | 'tauri';
     }> = nativePlatformPromise,
+    private readonly admitsBundles: () => boolean = () => true,
   ) {}
 
   subscribe = (listener: () => void) => {
@@ -334,6 +336,7 @@ export class PluginRegistry {
   }
 
   async initialize(): Promise<PluginRegistrySettledLoadState> {
+    if (!this.admitsBundles()) return 'ready';
     const apiBase = this.apiBase;
     const apiBaseGeneration = this.apiBaseGeneration;
     const signal = this.apiBaseAbortController.signal;
@@ -395,6 +398,7 @@ export class PluginRegistry {
       let allBundlesLoaded = true;
       const installable = (plugin: any) =>
         plugin.hasBundle &&
+        plugin.browserDisabled !== true &&
         (plugin.installationReadiness === undefined ||
           plugin.installationReadiness?.state === 'ready');
       const prefetchedCss =
@@ -402,6 +406,7 @@ export class PluginRegistry {
           ? new Map<string, PrefetchedStylesheet>()
           : this.prefetchBundles(plugins.filter(installable), apiBase, signal);
       for (const plugin of plugins) {
+        if (!this.admitsBundles()) break;
         if (!installable(plugin)) continue;
         if (remoteBrowserIsolation || remoteNativeIsolation) {
           if (!this.registerIsolatedPlugin(plugin, registryGeneration)) {
@@ -583,6 +588,7 @@ export class PluginRegistry {
     apiBaseGeneration: number,
   ): boolean {
     return (
+      this.admitsBundles() &&
       this.apiBase === apiBase &&
       this.apiBaseGeneration === apiBaseGeneration &&
       (isLoopbackPluginOrigin(apiBase) ||
@@ -863,12 +869,12 @@ export class PluginRegistry {
     desktopDelivery = false,
     prefetched?: PrefetchedStylesheet,
   ): Promise<void> {
+    if (
+      signal.aborted ||
+      !this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)
+    )
+      return;
     if (desktopDelivery) {
-      if (
-        signal.aborted ||
-        !this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)
-      )
-        return;
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.referrerPolicy = 'no-referrer';
@@ -962,6 +968,9 @@ export class PluginRegistry {
     registrationKey: string;
     signal: AbortSignal;
   }): Promise<PluginDraftBundle> {
+    if (!this.admitsBundles()) {
+      throw new Error('Plugin bundles are disabled during shell recovery.');
+    }
     if (!(await this.executesBundlesInProcess())) {
       throw new Error('Plugin drafts do not run on this connection.');
     }
@@ -1009,6 +1018,7 @@ export class PluginRegistry {
 
   /** Reload — re-fetch plugin list and load any new bundles */
   reload(): Promise<PluginRegistrySettledLoadState> {
+    if (!this.admitsBundles()) return Promise.resolve('ready');
     if (this.reloadInFlight) {
       // Every caller gets a fresh pass behind the running one: its read may
       // predate an install or a recovery. Behind a background re-read, show
@@ -1239,4 +1249,7 @@ export class PluginRegistry {
   }
 }
 
-export const pluginRegistry = new PluginRegistry();
+export const pluginRegistry = new PluginRegistry(
+  nativePlatformPromise,
+  shellAdmitsPluginBundles,
+);

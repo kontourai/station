@@ -49,6 +49,7 @@ const READS: Readonly<Record<string, unknown>> = {
   '/api/connections/agents': { success: true, data: [] },
   '/api/models': { success: true, data: [] },
   '/api/plugins': { plugins: [] },
+  '/api/plugins/safe-mode': { bootRequested: false, canManage: false },
   '/api/projects': { success: true, data: [] },
   '/api/projects/run-locations': { success: true, data: {} },
   '/api/orchestration/sessions/read-model': { success: true, data: [] },

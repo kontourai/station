@@ -6341,6 +6341,10 @@ own these stages.
 
 ## Package lifecycle results
 
+`listPlugins` reports `browserDisabled: true` for an installed plugin whose
+browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
+`hasBundle` describes the installed artifact.
+
 `listPlugins` also reports optional `installationReadiness`: `ready`,
 `pending` (with `recovery: "review"`: the plugin is not active), or `unavailable`.
 A row also carries `activationInFlight: true` while this server is still

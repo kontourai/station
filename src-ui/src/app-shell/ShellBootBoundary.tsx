@@ -1,0 +1,89 @@
+import {
+  REQUIRED_SLOT_DEFAULTS,
+  type RequiredSlot,
+  resolveRequiredSlot,
+} from '@kontourai/station-contracts/required-slots';
+import { useQuery } from '@tanstack/react-query';
+import { lazy, type ReactNode, Suspense, useLayoutEffect } from 'react';
+import { SkeletonBlock } from '../components/state';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import {
+  loadBuiltinChat,
+  loadBuiltinHome,
+  SAFE_MODE_PATH,
+  setShellPluginAdmission,
+  shellNeedsCleanRecoveryDocument,
+} from './shellBootAdmission';
+import { useShellRecovery } from './useShellRecovery';
+
+const SafeModeView = lazy(() =>
+  import('../views/SafeModeView').then(({ SafeModeView }) => ({
+    default: SafeModeView,
+  })),
+);
+
+async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
+  const defaults = await Promise.allSettled([
+    loadBuiltinHome().then(
+      (module) =>
+        typeof module.HomeView === 'function' &&
+        module.isBuiltinHomeSelected(false),
+    ),
+    loadBuiltinChat().then(
+      (module) => typeof module.ChatWorkspacePane === 'function',
+    ),
+  ]);
+  const slots = ['home', 'chat'] as const;
+  return (
+    slots.find((slot, index) => {
+      const result = defaults[index];
+      return (
+        resolveRequiredSlot(slot, {
+          id: REQUIRED_SLOT_DEFAULTS[slot],
+          available: result.status === 'fulfilled' && result.value,
+          value: slot,
+        }).state === 'safe-mode'
+      );
+    }) ?? null
+  );
+}
+
+export function ShellBootBoundary({ children }: { children: ReactNode }) {
+  const scope = useHostRequestAuthorityScope();
+  const recovery = useShellRecovery();
+  const explicit = window.location.pathname === SAFE_MODE_PATH;
+  const bootRequested =
+    recovery.data?.kind === 'supported' && recovery.data.bootRequested;
+  const defaults = useQuery({
+    queryKey: ['required-shell-modules'],
+    queryFn: unavailableRequiredSlot,
+    staleTime: Infinity,
+    enabled: !explicit && !bootRequested,
+  });
+  const safeMode = explicit || bootRequested || Boolean(defaults.data);
+  const needsFreshDocument = safeMode && shellNeedsCleanRecoveryDocument();
+  const admitBundles = !safeMode && defaults.isSuccess && recovery.isSuccess;
+
+  useLayoutEffect(() => {
+    setShellPluginAdmission(admitBundles);
+    return () => setShellPluginAdmission(false);
+  }, [admitBundles]);
+
+  useLayoutEffect(() => {
+    if (needsFreshDocument) window.location.replace(SAFE_MODE_PATH);
+  }, [needsFreshDocument]);
+
+  if (needsFreshDocument) return <SkeletonBlock label="Loading Safe mode" />;
+
+  if (safeMode)
+    return (
+      <Suspense fallback={<SkeletonBlock label="Loading Safe mode" />}>
+        <SafeModeView failedSlot={defaults.data ?? null} />
+      </Suspense>
+    );
+
+  if ((scope && recovery.isPending) || defaults.isPending)
+    return <SkeletonBlock label="Loading Station" />;
+
+  return children;
+}

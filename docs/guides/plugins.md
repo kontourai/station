@@ -213,11 +213,12 @@ Both actual [Home](../../src-ui/src/views/HomeView.tsx) and
 [Inbox/Chat](../../src-ui/src/components/chat-dock/ChatDock.tsx) callers use
 [RequiredSlotHost](../../src-ui/src/workspace-panes/RequiredSlotHost.tsx).
 A failing override renders the default without a recovery signal. The pure
-resolver returns `safeMode: true` when the default is unavailable. Home’s
-production caller reports selection refusal with an explanation and Close Home,
-using the same continuation-or-Settings target as pane recovery. Chat mounts its
-built-in directly; neither caller currently computes a module-load failure.
-Default render errors instead reach
+resolver returns `safeMode: true` when the default is unavailable. The
+[shell boot check](../../src-ui/src/app-shell/ShellBootBoundary.tsx) imports
+the actual Home and Inbox/Chat modules and checks Home's built-in renderer
+selection before the plugin registry opens. A failed import or unavailable
+default opens Safe mode. Home is the working layout when a project has no
+usable layout. An empty project list is a valid Home state. Default render errors reach
 [WorkspacePaneFrame](../../src-ui/src/workspace-panes/WorkspacePaneFrame.tsx),
 which retains Retry, failure details and the pane's Close/Minimize actions.
 Home's Close returns to its continuation, or Settings when none is available.
@@ -234,19 +235,38 @@ frame unmounts. Chat placements without a pane frame report no repeated-render
 diagnostic.
 Even after that diagnostic, the frame keeps its recovery actions.
 
-There is no `station:required-slot-safe-mode` window event. Module-local
-subscribers reduce accidental forgery/suppression through DOM events, but
-in-page plugins share the renderer realm: **these diagnostics are not recovery
-authority**. Slice f must obtain its signal through a kernel-owned channel,
-never this callback or a window event. Kernel recovery UI, explicit safe-mode
-entry and authoritative retry accounting remain slice f work. The server's
-installation response cannot attest browser load/render health.
+In-page plugins share the renderer realm. The boot check reads its own
+module and selection results independently of pane diagnostics and DOM
+events. Pane render failures, including repeated failures after mounting,
+retain their local recovery actions.
 
 Boundary and read-through migration proof lives in
 [`required-slots.test.ts`](../../src-server/routes/plugins/__tests__/required-slots.test.ts).
 Component tests cover fallback, recovery signaling and the actual Home and
 Chat caller wiring. These tests do not qualify bundled-plugin extraction,
 independent security review or hosted release behavior.
+
+### Safe mode
+
+Open `/safe-mode` on the Station's web origin, choose **Enter Safe mode**
+under **Settings → System**, or start the Station with
+`station start --safe-mode`. A direct server launch can set
+`STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
+operator leaves Safe mode or the server starts without it.
+
+The recovery screen uses normal sign-in and Station access checks. The
+operator can see installed packages and choose **Disable browser code**
+for a broken plugin. The choice applies to all windows on their next
+registry load. Station keeps the plugin installed with its data and grants,
+and records the setting under `config/disabled-plugin-bundles/` in the
+Station home. Use the same screen to enable its browser code again. Choose
+**Leave Safe mode** to open a fresh shell and recheck the required surfaces.
+
+Safe mode makes no installed or draft plugin bundle requests. Installed
+browser assets are also refused by the server when startup Safe mode is in
+effect or when that plugin's browser code is disabled. Server-side
+integrations keep their existing lifecycle and permissions. Plugin installation
+reserves the `safe-mode` identity.
 
 ## Directory Structure
 

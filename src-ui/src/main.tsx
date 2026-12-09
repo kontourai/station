@@ -167,6 +167,21 @@ const loadPluginRegistryBootstrap = () =>
     default: module.PluginRegistryBootstrap,
   }));
 
+const loadShellBootBoundary = () =>
+  import('./app-shell/ShellBootBoundary').then((module) => ({
+    default: module.ShellBootBoundary,
+  }));
+
+function ShellRecovery({ children }: { children: React.ReactNode }) {
+  return (
+    <LazyBoundary
+      load={loadShellBootBoundary}
+      componentProps={{ children }}
+      pending={<SkeletonBlock label="Loading Station" />}
+    />
+  );
+}
+
 /**
  * A share holder is not this Station's operator, so their page is mounted
  * ABOVE the whole provider tree rather than inside it.
@@ -412,59 +427,61 @@ function renderApp(): void {
                                     <ManagedPolicyProvider>
                                       <SyntaxHighlighterProvider>
                                         <AuthProvider>
-                                          {/* extension-registry stays in the protected
+                                          <ShellRecovery>
+                                            {/* extension-registry stays in the protected
                             query/auth boundary: PluginRegistryBootstrap
                             invalidates ['layouts'] on the authority client
                             and must never run against the observation
                             bootstrap client. Navigation/toast read from
                             the stable providers above. */}
-                                          <PermissionManager>
-                                            <ConversationsProvider>
-                                              <ActiveChatsProvider>
-                                                <VoiceProviderContext>
-                                                  <MessageContextContext>
-                                                    <AnalyticsProvider>
-                                                      <PreviewProvider>
-                                                        <LocaleProvider
-                                                          developmentLocale={
-                                                            developmentLocale
-                                                          }
-                                                        >
-                                                          <RegionModelProvider>
-                                                            <PaneRelationsProvider>
-                                                              <BrandingThemeBridge />
-                                                              <CustomAppearanceBridge />
-                                                              <WorkClaimsProvider>
-                                                                <ConversationWorkStateProvider>
-                                                                  <InboxDismissUndo>
-                                                                    <UndoableActionShortcut>
-                                                                      <App />
-                                                                    </UndoableActionShortcut>
-                                                                  </InboxDismissUndo>
-                                                                </ConversationWorkStateProvider>
-                                                              </WorkClaimsProvider>
-                                                            </PaneRelationsProvider>
-                                                          </RegionModelProvider>
-                                                          <LazyNotificationContainer />
-                                                        </LocaleProvider>
-                                                      </PreviewProvider>
-                                                    </AnalyticsProvider>
-                                                  </MessageContextContext>
-                                                </VoiceProviderContext>
-                                              </ActiveChatsProvider>
-                                            </ConversationsProvider>
-                                          </PermissionManager>
-                                          <DeferredCapabilityBoundary
-                                            id="extension-registry"
-                                            failurePresentation="notification"
-                                            load={loadPluginRegistryBootstrap}
-                                            copy={{
-                                              failureTitle:
-                                                EXTENSIONS_UNAVAILABLE_LABEL,
-                                              failure:
-                                                'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
-                                            }}
-                                          />
+                                            <PermissionManager>
+                                              <ConversationsProvider>
+                                                <ActiveChatsProvider>
+                                                  <VoiceProviderContext>
+                                                    <MessageContextContext>
+                                                      <AnalyticsProvider>
+                                                        <PreviewProvider>
+                                                          <LocaleProvider
+                                                            developmentLocale={
+                                                              developmentLocale
+                                                            }
+                                                          >
+                                                            <RegionModelProvider>
+                                                              <PaneRelationsProvider>
+                                                                <BrandingThemeBridge />
+                                                                <CustomAppearanceBridge />
+                                                                <WorkClaimsProvider>
+                                                                  <ConversationWorkStateProvider>
+                                                                    <InboxDismissUndo>
+                                                                      <UndoableActionShortcut>
+                                                                        <App />
+                                                                      </UndoableActionShortcut>
+                                                                    </InboxDismissUndo>
+                                                                  </ConversationWorkStateProvider>
+                                                                </WorkClaimsProvider>
+                                                              </PaneRelationsProvider>
+                                                            </RegionModelProvider>
+                                                            <LazyNotificationContainer />
+                                                          </LocaleProvider>
+                                                        </PreviewProvider>
+                                                      </AnalyticsProvider>
+                                                    </MessageContextContext>
+                                                  </VoiceProviderContext>
+                                                </ActiveChatsProvider>
+                                              </ConversationsProvider>
+                                            </PermissionManager>
+                                            <DeferredCapabilityBoundary
+                                              id="extension-registry"
+                                              failurePresentation="notification"
+                                              load={loadPluginRegistryBootstrap}
+                                              copy={{
+                                                failureTitle:
+                                                  EXTENSIONS_UNAVAILABLE_LABEL,
+                                                failure:
+                                                  'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
+                                              }}
+                                            />
+                                          </ShellRecovery>
                                         </AuthProvider>
                                       </SyntaxHighlighterProvider>
                                     </ManagedPolicyProvider>
