@@ -1,6 +1,5 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
-import { useAgents } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -48,7 +47,6 @@ interface HeaderProps {
 }
 
 export function Header({ currentView, onNavigate }: HeaderProps) {
-  const agents = useAgents();
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
@@ -61,8 +59,6 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     closeNotifications,
     closeOverflow,
     goHome,
-    handleHelpPrompt,
-    helpPrompts,
     openConnectionModal,
     openProfile,
     openStation,
@@ -73,7 +69,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     openNotifications,
     toggleOverflow,
     userInitials,
-  } = useHeaderViewModel({ currentView, agents, onNavigate });
+  } = useHeaderViewModel({ currentView, onNavigate });
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -242,7 +238,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       <CommandPaletteEntry />
 
       <HeaderActions
-        helpPrompts={helpPrompts}
+        currentView={currentView}
         showHelp={showHelp}
         showNotifications={showNotifications}
         showOverflow={showOverflow}
@@ -250,7 +246,6 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         onCloseHelp={closeHelp}
         onCloseNotifications={closeNotifications}
         onCloseOverflow={closeOverflow}
-        onHelpPrompt={handleHelpPrompt}
         onOpenConnections={openConnectionModal}
         onOpenStation={openStation}
         onOpenProfile={openProfile}

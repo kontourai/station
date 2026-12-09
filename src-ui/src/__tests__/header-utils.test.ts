@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import {
-  getHeaderBreadcrumb,
-  getHelpPrompts,
-} from '../components/header/utils';
+import { getHelpPrompts } from '../components/header/help-prompts';
+import { getHeaderBreadcrumb } from '../components/header/utils';
 
 describe('header utils', () => {
   test('offers concrete reads of this Station and scopes project questions', () => {
