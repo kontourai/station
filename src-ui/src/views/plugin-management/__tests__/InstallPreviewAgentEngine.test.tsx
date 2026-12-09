@@ -8,10 +8,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { InstallPreviewModal } from '../InstallPreviewModal';
 
-const capability = vi.hoisted(() => ({ supported: true as boolean | null }));
+const capability = vi.hoisted(() => ({
+  supported: true as boolean | null,
+  registry: false as boolean | null,
+}));
 
 vi.mock('@kontourai/station-sdk', () => ({
   usePluginAgentEnginesCapability: () => ({ data: capability.supported }),
+  usePluginRegistryAgentEnginesCapability: () => ({
+    data: capability.registry,
+  }),
   useEngineConnectionsQuery: () => ({
     data: [
       {
@@ -38,6 +44,7 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 beforeEach(() => {
   capability.supported = true;
+  capability.registry = false;
 });
 
 function renderPreview(

@@ -1,0 +1,7 @@
+{
+  "revision": "0bcf75fc89e2345f4663929ffa19c4698a53b56d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the named Hono router registration against the pairing-scope source scanner. The path, HTTP method, guards and response stay the same.","inputs":["src-server/routes/projects/project-worktree-routes.ts"]}
+  ]
+}

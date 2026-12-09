@@ -512,6 +512,7 @@ import type { DeviceSessionService } from '../../services/devices/device-session
 import type { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
+import { LspPoolService } from '../../services/lsp/lsp-pool-service.js';
 import type { AgentActivityPublisher } from '../../services/notifications/agent-activity-publisher.js';
 import type { NotificationDeliveryRouter } from '../../services/notifications/delivery/router.js';
 import {
@@ -574,6 +575,7 @@ import {
   resolveRuntimeVectorDbProvider,
 } from '../plugins/runtime-provider-resolution.js';
 import { configureRuntimeRoutes } from '../routes/runtime-routes.js';
+import { loadLspTools } from '../tools/lsp-tools.js';
 import { SC_AUTO_APPROVED_TOOLS } from '../tools/runtime-control-tools.js';
 import { guardRuntimeGenerationTools } from '../tools/runtime-generation-tools.js';
 import type {
@@ -1408,6 +1410,11 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
+  private localV1GatewayPreview?: FeaturePreviewSelector;
+  private lspCodeIntelligence?: {
+    preview: FeaturePreviewSelector;
+    pool: LspPoolService;
+  };
   private readonly stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
   >[0];
@@ -1446,6 +1453,8 @@ export class StationRuntime {
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
   private accountSharingSettingPreview!: FeaturePreviewSelector;
+  /** #6048: absent in a hosted runtime, which never binds it. */
+  private hostReachabilityPreview?: FeaturePreviewSelector;
   private codexBoundToolsPreview?: FeaturePreviewSelector;
   private codexToolFamiliesPreview?: FeaturePreviewSelector;
   /** The `codex-tool-families` preview's current choice. */
@@ -2096,6 +2105,21 @@ export class StationRuntime {
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
+        this.localV1GatewayPreview = this.featurePreviews.bind({
+          id: 'local-v1-gateway',
+          label: 'Local API gateway',
+          description:
+            'Serve configured model routes to scoped clients on this host. Requests can spend provider credits.',
+        });
+        this.lspCodeIntelligence = {
+          preview: this.featurePreviews.bind({
+            id: 'lsp-code-intelligence',
+            label: 'LSP code intelligence',
+            description:
+              'Give native Project turns read-only code navigation using operator-configured language servers. Servers use host CPU and memory.',
+          }),
+          pool: new LspPoolService(process.env.STATION_LSP_SERVERS),
+        };
         const inspector = this.featurePreviews.bind({
           id: 'context-cache-inspector',
           label: 'Context and cache inspector',
@@ -2147,6 +2171,14 @@ export class StationRuntime {
             publication.appOrigins.length === 1
             ? publication.appOrigins[0]
             : undefined;
+        });
+        // #6048: Connect a device sets up Tailscale Serve for this Station
+        // on request. A hosted runtime has no host tailnet to publish on.
+        this.hostReachabilityPreview = this.featurePreviews.bind({
+          id: 'host-reachability',
+          label: 'Reachable from Connect a device',
+          description:
+            'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
         });
         this.reviewedTariffsPreview = this.featurePreviews.bind({
           id: 'reviewed-usage-tariffs',
@@ -5573,6 +5605,7 @@ export class StationRuntime {
     await attempt(() => this.sshEnvironmentService.shutdown());
     await attempt(() => this.discordGatewayService.stop());
     await attempt(() => this.pluginDraftService?.dispose());
+    await attempt(() => this.lspCodeIntelligence?.pool.close());
     this.pluginDraftService = undefined;
     await attempt(() => engineSignIn()?.dispose());
     // #2443: route composition may have built these before the failure. The
@@ -5989,6 +6022,9 @@ export class StationRuntime {
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
       accountSharingPreview: this.accountSharingSettingPreview,
+      ...(this.hostReachabilityPreview
+        ? { hostReachabilityPreview: this.hostReachabilityPreview }
+        : {}),
       applicationSessions: this.applicationSessions,
       nativeRelayEnrollment: this.nativeRelayEnrollment,
       nativeSurfaceRegistry: this.nativeSurfaceRegistry,
@@ -6108,6 +6144,7 @@ export class StationRuntime {
       getMcpUiFrameOrigin: () => this.mcpUiFrameServer?.origin,
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
+      localV1GatewayPreview: this.localV1GatewayPreview,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
@@ -6149,35 +6186,42 @@ export class StationRuntime {
    */
   private buildRuntimeContext(): RuntimeContext {
     const runtime = this;
+    const loadProjectTools = createProjectNativeToolLoader({
+      validateProjectTools: (slug, spec, project, servers) =>
+        new ToolLibraryService(
+          this.configLoader.getProjectHomeDir(),
+        ).assertAgent(slug, spec, project.id, servers),
+      agentSpecs: this.agentSpecs,
+      getProject: (slug) => this.projectService.getProject(slug),
+      listRoots: () => this.knowledgeStoreProvider.listRoots(),
+      hasAdditionalKnowledgeSources: (projectId) =>
+        hasProjectS3Sources(this.configLoader.getProjectHomeDir(), projectId),
+      loadTools: (slug, spec) =>
+        this.framework.loadTools(slug, spec, {
+          configLoader: this.configLoader,
+          mcpConfigs: this.mcpConfigs,
+          mcpCustody: this.mcpCustody,
+          mcpConnectionStatus: this.mcpConnectionStatus,
+          integrationMetadata: this.integrationMetadata,
+          toolNameMapping: this.toolNameMapping,
+          toolNameReverseMapping: this.toolNameReverseMapping,
+          mcpToolProvenanceGeneration: this.mcpToolProvenanceGeneration,
+          integrationSecretResolver: this.secretBindingAdministration,
+          logger: this.logger,
+          serverPort: this.port,
+        }),
+    });
     return createRuntimeContext({
       activeAgents: this.activeAgents,
       agentSpecs: this.agentSpecs,
       agentTools: this.agentTools,
-      loadProjectTools: createProjectNativeToolLoader({
-        validateProjectTools: (slug, spec, project, servers) =>
-          new ToolLibraryService(
-            this.configLoader.getProjectHomeDir(),
-          ).assertAgent(slug, spec, project.id, servers),
-        agentSpecs: this.agentSpecs,
-        getProject: (slug) => this.projectService.getProject(slug),
-        listRoots: () => this.knowledgeStoreProvider.listRoots(),
-        hasAdditionalKnowledgeSources: (projectId) =>
-          hasProjectS3Sources(this.configLoader.getProjectHomeDir(), projectId),
-        loadTools: (slug, spec) =>
-          this.framework.loadTools(slug, spec, {
-            configLoader: this.configLoader,
-            mcpConfigs: this.mcpConfigs,
-            mcpCustody: this.mcpCustody,
-            mcpConnectionStatus: this.mcpConnectionStatus,
-            integrationMetadata: this.integrationMetadata,
-            toolNameMapping: this.toolNameMapping,
-            toolNameReverseMapping: this.toolNameReverseMapping,
-            mcpToolProvenanceGeneration: this.mcpToolProvenanceGeneration,
-            integrationSecretResolver: this.secretBindingAdministration,
-            logger: this.logger,
-            serverPort: this.port,
-          }),
-      }),
+      loadProjectTools: async (slug, projectSlug) => {
+        const existing = await loadProjectTools(slug, projectSlug);
+        const lsp = this.lspCodeIntelligence;
+        if (!lsp) return existing;
+        const scoped = loadLspTools(lsp.preview, lsp.pool);
+        return scoped.length ? [...(existing ?? []), ...scoped] : existing;
+      },
       memoryAdapters: this.memoryAdapters,
       mcpConnectionStatus: this.mcpConnectionStatus,
       integrationMetadata: this.integrationMetadata,
@@ -7077,6 +7121,11 @@ export class StationRuntime {
     }
     try {
       await this.discordGatewayService?.stop();
+    } catch (error) {
+      failures.push(error);
+    }
+    try {
+      await this.lspCodeIntelligence?.pool.close();
     } catch (error) {
       failures.push(error);
     }

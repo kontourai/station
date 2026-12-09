@@ -1,0 +1,13 @@
+{
+  "revision": "56b47d25504b9bb815bc0bad4b502a9c481e9b2e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the transcript artifact row against the shared ActionRow wrapping and overflow rules, the viewer’s 44px styles, and the focused Board action test. The responsive inventory check passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the transcript artifact row against the shared ActionRow wrapping and overflow rules, the viewer’s 44px styles, and the focused Board action test. The responsive inventory check passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the transcript artifact row against the shared ActionRow wrapping and overflow rules, the viewer’s 44px styles, and the focused Board action test. The responsive inventory check passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the transcript artifact row against the shared ActionRow wrapping and overflow rules, the viewer’s 44px styles, and the focused Board action test. The responsive inventory check passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

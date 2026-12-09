@@ -1392,7 +1392,11 @@ on the host (`ui-bootstrap`):
   the host browser's limits: device grants only, never a delegation, never a
   protected administration or consent scope
   (`isProtectedPairingPromotionScope`, and the existing `access:devices` and
-  `home:control` refusals);
+  `home:control` refusals). Its ingress admits the reachability leaves
+  (`/api/pairing/reachability` and `/tailnet`, `/tailnet/remove`), but the
+  route refuses it: changing this computer's Tailscale Serve needs the
+  operator credential or a credential held on this computer
+  ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device));
 - the [Paired Station chat bridge](../design/chat-composer.md#paired-station-foreground-chats)'s
   enumerated mutations under `/api/environments/peers/:id/chat-api`, matched by
   the shared [method/path/body policy](../../src-server/routes/environments/peer-chat-policy.ts) in
@@ -2237,6 +2241,27 @@ unauthenticated handshake. The handshake carries only the static
 authenticating, from `GET /api/inference/manifest`. Advertising participation
 publicly would let any LAN or tailnet scanner enumerate which of the owner's
 machines have GPUs.
+
+### Local model gateway and language servers
+
+The `local-v1-gateway` preview admits the three exact model gateway paths
+through runtime HTTP admission. All require a current `inference:invoke`
+bearer grant, a directly connected loopback socket, and a loopback Host.
+Forwarding evidence, cookie-only authentication, internal attestation, and
+general personal access tokens cannot authorize the gateway. The Anthropic
+API key header carries a Station credential and goes through the same
+verification as a bearer. An enabled gateway can spend credits on the default
+models of configured connections. Station resolves the model again at
+execution, and gateway responses and observations omit provider credentials.
+
+The `lsp-code-intelligence` preview uses the native Project turn's private
+workspace binding. The operator chooses an absolute server command and a root
+that resolves to the session workspace in the Station process environment. Tool callers
+cannot select either one. Station confines requested files and returned
+navigation locations to the bound workspace and owns the server trees.
+The server runs as the Station user, so binaries, plugins and workspace
+configuration must all be trusted by the operator. See
+[gateway and language server setup](../reference/local-v1-gateway.md).
 
 ### SSH environment host alias, and the host key that actually gates it (station#1144, revised)
 
