@@ -21,7 +21,7 @@
   gap: var(--k-space-2, 0.5rem);
   padding-left: var(--k-space-4, 1rem);
   font-weight: 600;
-  color: var(--k-text, var(--color-text, var(--text-primary)));
+  color: var(--k-text);
   white-space: nowrap;
 }
 .workspace-tabs__identity-name {
