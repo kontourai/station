@@ -580,6 +580,11 @@ Android device.
 
 ### Chat list swipe actions
 
+The desktop Chats list shows elapsed time for the current turn when its start
+is recorded. Other rows show when they were last active. When Station detects
+a quiet turn, Chats and Inbox rows show both durations, for example
+`34m · quiet 5m`. Screen readers get the durations in words.
+
 The Swipe actions device preview enables a left swipe on touch inbox rows
 in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the

@@ -14,17 +14,15 @@ export function WorkRunDuration({
   return (
     <>
       <span aria-hidden="true" className={className}>
-        <span>
-          {startedAt !== undefined && (
-            <ElapsedDuration since={startedAt} mode="compact" />
-          )}
-          {quietSince !== undefined && (
-            <>
-              {startedAt === undefined ? 'quiet ' : ' · quiet '}
-              <ElapsedDuration since={quietSince} mode="compact" />
-            </>
-          )}
-        </span>
+        {startedAt !== undefined && (
+          <ElapsedDuration since={startedAt} mode="compact" />
+        )}
+        {quietSince !== undefined && (
+          <>
+            {startedAt === undefined ? 'quiet ' : ' · quiet '}
+            <ElapsedDuration since={quietSince} mode="compact" />
+          </>
+        )}
       </span>
       <span
         id={descriptionId}

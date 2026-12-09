@@ -228,26 +228,42 @@ describe('work row timing', () => {
     vi.useRealTimers();
   });
 
-  it('ticks from the running turn start in Chats', () => {
-    const item = workItem({ updatedAt: NOW - 500 });
-    const turnStartedAt = new Date(NOW - 779_000).toISOString();
-    renderChatsRow(item, new Map([[item.id, { activity: { turnStartedAt } }]]));
+  it.each([0, 2])(
+    'ticks from the turn start with %i sub-agents',
+    (childWorkCount) => {
+      const item = workItem({ updatedAt: NOW - 500 });
+      const turnStartedAt = new Date(NOW - 779_000).toISOString();
+      renderChatsRow(
+        item,
+        new Map([[item.id, { activity: { turnStartedAt, childWorkCount } }]]),
+      );
 
-    const name = /Shared row title/;
-    const row = screen.getByRole('button', {
-      name,
-      description: 'Running for 12 minutes',
-    });
-    expect(within(row).getByText('12m')).not.toBeNull();
-
-    act(() => vi.advanceTimersByTime(1000));
-    expect(within(row).getByText('13m')).not.toBeNull();
-    expect(
-      screen.getByRole('button', {
+      const name = /Shared row title/;
+      const row = screen.getByRole('button', {
         name,
-        description: 'Running for 13 minutes',
-      }),
-    ).toBe(row);
+        description: 'Running for 12 minutes',
+      });
+      expect(within(row).getByText('12m')).not.toBeNull();
+
+      act(() => vi.advanceTimersByTime(1000));
+      expect(within(row).getByText('13m')).not.toBeNull();
+      expect(
+        screen.getByRole('button', {
+          name,
+          description: 'Running for 13 minutes',
+        }),
+      ).toBe(row);
+    },
+  );
+
+  it('omits the duration when the host has no recorded turn start', () => {
+    renderChatsRow(workItem({ updatedAt: NOW - 500 }));
+
+    const row = screen.getByRole('button', {
+      name: /Shared row title.*Running/,
+      description: '',
+    });
+    expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
   });
 
   it.each(['Chats', 'mobile Inbox', 'desktop Inbox'])(

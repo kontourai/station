@@ -110,7 +110,7 @@ export interface WorkStatus {
    * open: the turn's start, or for a quiet run the instant it went quiet.
    */
   since?: number;
-  /** Start of the open turn when `since` measures silence. */
+  /** Start of the observed open turn, including quiet and sub-agent rungs. */
   turnStartedAt?: number;
   /** The whole line as text at `now`. */
   line: string;
@@ -214,6 +214,8 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         reason: item.unanswerableNotice,
       };
     case 'Running': {
+      const activity = facts?.activity;
+      const turnStartedAt = parseEpochMs(activity?.turnStartedAt);
       const ownedState = facts?.ownedWorkState;
       if (ownedState && ownedState !== 'running')
         return {
@@ -230,9 +232,8 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
             ownedState === 'unknown'
               ? facts?.ownedStopReasons?.join(' ')
               : undefined,
+          turnStartedAt,
         };
-      const activity = facts?.activity;
-      const since = parseEpochMs(activity?.turnStartedAt);
       const children = activity?.childWorkCount ?? 0;
       if (children > 0) {
         return {
@@ -240,7 +241,8 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           lane: 'running',
           tone: 'active',
           word: `${children} sub-agent${children === 1 ? '' : 's'}`,
-          since,
+          since: turnStartedAt,
+          turnStartedAt,
         };
       }
       // The watchdog's own silence marker, never a comparison of
@@ -256,7 +258,6 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
       const silentSince = parseEpochMs(
         item.turnProgress?.progressSilence?.silentSinceEventAt,
       );
-      //
       if (silentSince !== undefined) {
         return {
           rung: 'quiet',
@@ -265,7 +266,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           word: 'No progress',
           detail: activity?.toolName,
           since: silentSince,
-          turnStartedAt: since,
+          turnStartedAt,
         };
       }
       return {
@@ -274,7 +275,8 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         tone: 'active',
         word: SESSION_STATUS_WORDS.running,
         detail: activity?.toolName,
-        since,
+        since: turnStartedAt,
+        turnStartedAt,
       };
     }
     case 'Draft':

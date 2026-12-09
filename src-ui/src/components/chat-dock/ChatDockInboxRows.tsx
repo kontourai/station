@@ -1204,10 +1204,10 @@ export function InboxRow({
   ]
     .filter(Boolean)
     .join(', ');
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
   const chatListHasDuration =
     chatList &&
-    status.since !== undefined &&
-    (status.rung === 'running' || status.rung === 'quiet');
+    (status.turnStartedAt !== undefined || quietSince !== undefined);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
@@ -1456,14 +1456,14 @@ export function InboxRow({
             </span>{' '}
             {chatListHasDuration ? (
               <WorkRunDuration
-                startedAt={
-                  status.rung === 'quiet' ? status.turnStartedAt : status.since
-                }
-                quietSince={status.rung === 'quiet' ? status.since : undefined}
+                startedAt={status.turnStartedAt}
+                quietSince={quietSince}
                 className="inbox-row__time"
                 descriptionId={durationId}
               />
-            ) : hasTime ? (
+            ) : hasTime &&
+              (!chatList ||
+                (status.rung !== 'running' && status.rung !== 'quiet')) ? (
               <span className="inbox-row__time">
                 {relativeTime(item.updatedAt, now)}
               </span>
