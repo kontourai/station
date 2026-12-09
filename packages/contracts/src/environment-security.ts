@@ -1302,6 +1302,11 @@ export interface StationCapabilityFlags {
    * plugin's pane that needs no project as the caller's own app.
    */
   pluginPaneApps?: boolean;
+  /**
+   * #5462: `POST /api/me/layouts/from-plugin-layout` adds an installed
+   * plugin's layout that needs no project as the caller's own app.
+   */
+  pluginLayoutApps?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**

@@ -1189,6 +1189,54 @@ const CONSUMED_FLAGS: Record<
     });
     return response.status === 201;
   },
+  // POST /api/me/layouts/from-plugin-layout adds an installed plugin's
+  // layout that needs no project as the caller's own app, with its preview on.
+  pluginLayoutApps: async () => {
+    const home = makeTempDir('layout-apps-flag-');
+    const pluginDir = join(home, 'plugins', 'desk');
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'desk',
+        displayName: 'Desk',
+        version: '0.1.0',
+        layout: { slug: 'desk', source: './layout.json' },
+      }),
+    );
+    writeFileSync(
+      join(pluginDir, 'layout.json'),
+      JSON.stringify({
+        name: 'Desk',
+        slug: 'desk',
+        tabs: [{ id: 'main', label: 'Main', component: 'desk-main' }],
+      }),
+    );
+    const catalog = new DistributionProfileService(home, undefined, undefined);
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+        resolvePluginLayout: (plugin) => {
+          const item = catalog
+            .listLayouts()
+            .find(
+              (candidate) =>
+                candidate.source === 'plugin' && candidate.plugin === plugin,
+            );
+          return item ? catalog.resolveForApply(item.id) : undefined;
+        },
+      },
+    );
+    const response = await routes.request('/layouts/from-plugin-layout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plugin: 'desk' }),
+    });
+    return response.status === 201;
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1324,6 +1372,7 @@ describe('consumed capability flags match what their routes serve', () => {
     newChatDefault: { personal: true, hosted: true },
     pluginAgentEngines: { personal: true, hosted: true },
     pluginPaneApps: { personal: true, hosted: true },
+    pluginLayoutApps: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

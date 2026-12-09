@@ -1,5 +1,7 @@
 import {
+  useAddPluginLayoutAppMutation,
   useAddPluginPaneAppMutation,
+  usePluginLayoutAppsCapability,
   usePluginPaneAppsCapability,
 } from '@kontourai/station-sdk';
 import { boardPath } from '../../app-shell/board-route';
@@ -29,6 +31,72 @@ export function PaneAppAction({
   const previewOn = useSurfaceVisibilityFlags().has('pane-apps');
   const capability = usePluginPaneAppsCapability(previewOn);
   const add = useAddPluginPaneAppMutation();
+  return (
+    <AddToMyApps
+      previewOn={previewOn}
+      capability={capability}
+      name={paneName}
+      pending={add.isPending}
+      error={add.error}
+      add={(onAdded) =>
+        add.mutate(
+          { plugin: pluginName, paneId: workspacePaneId },
+          { onSuccess: onAdded },
+        )
+      }
+    />
+  );
+}
+
+/**
+ * The same action for an installed plugin's layout (#5462): the person's
+ * own Board with the layout's tabs, an Apps row in the sidebar. Gated on the
+ * same preview and on `pluginLayoutApps`.
+ */
+export function LayoutAppAction({
+  pluginName,
+  layoutSlug,
+  layoutName,
+}: {
+  pluginName: string;
+  layoutSlug: string;
+  layoutName: string;
+}) {
+  const previewOn = useSurfaceVisibilityFlags().has('pane-apps');
+  const capability = usePluginLayoutAppsCapability(previewOn);
+  const add = useAddPluginLayoutAppMutation();
+  return (
+    <AddToMyApps
+      previewOn={previewOn}
+      capability={capability}
+      name={layoutName}
+      pending={add.isPending}
+      error={add.error}
+      add={(onAdded) =>
+        add.mutate(
+          { plugin: pluginName, layoutSlug },
+          { onSuccess: onAdded },
+        )
+      }
+    />
+  );
+}
+
+function AddToMyApps({
+  previewOn,
+  capability,
+  name,
+  pending,
+  error,
+  add,
+}: {
+  previewOn: boolean;
+  capability: { isPending: boolean; data: boolean | null | undefined };
+  name: string;
+  pending: boolean;
+  error: Error | null;
+  add: (onAdded: (board: { slug: string }) => void) => void;
+}) {
   const { navigate } = useNavigation();
   if (!previewOn || capability.isPending || capability.data === null)
     return null;
@@ -38,29 +106,25 @@ export function PaneAppAction({
         Update Station to add this to your apps.
       </span>
     );
-  const addApp = () =>
-    add.mutate(
-      { plugin: pluginName, paneId: workspacePaneId },
-      { onSuccess: (board) => navigate(boardPath(board.slug)) },
-    );
+  const addApp = () => add((board) => navigate(boardPath(board.slug)));
   return (
     <>
       <Button
         variant="secondary"
         size="sm"
         className="plugins__contribution-action"
-        aria-label={`Add ${paneName} to my apps`}
-        disabled={add.isPending}
+        aria-label={`Add ${name} to my apps`}
+        disabled={pending}
         onClick={addApp}
       >
-        {add.isPending ? 'Adding…' : 'Add to my apps'}
+        {pending ? 'Adding…' : 'Add to my apps'}
       </Button>
-      {add.error && (
+      {error && (
         <ErrorState
           variant="compact"
           className="plugins__contribution-error"
-          title={`Could not add ${paneName}`}
-          description={describeStationFailure(add.error).body}
+          title={`Could not add ${name}`}
+          description={describeStationFailure(error).body}
           action={<Button onClick={addApp}>Try again</Button>}
         />
       )}

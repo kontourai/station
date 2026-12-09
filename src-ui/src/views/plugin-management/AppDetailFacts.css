@@ -1,0 +1,32 @@
+/* #5462: what an installed app is, on its Library detail. */
+.app-facts {
+  display: grid;
+  gap: var(--k-space-4);
+}
+
+.app-facts section {
+  display: grid;
+  gap: var(--k-space-2);
+}
+
+.app-facts h3 {
+  margin: 0;
+}
+
+.app-facts__line {
+  margin: 0;
+  color: var(--k-text);
+}
+
+.app-facts__runs {
+  color: var(--k-text-muted);
+}
+
+.app-facts__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

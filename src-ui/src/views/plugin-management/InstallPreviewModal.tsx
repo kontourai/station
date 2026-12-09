@@ -1,5 +1,11 @@
-import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
-import { usePluginAgentEnginesCapability } from '@kontourai/station-sdk';
+import {
+  type PluginLifecycleProposal,
+  permissionTier,
+} from '@kontourai/station-contracts/plugin';
+import {
+  useConversationsQuery,
+  usePluginAgentEnginesCapability,
+} from '@kontourai/station-sdk';
 import { type ReactNode, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
@@ -9,6 +15,10 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
+import {
+  describePermission,
+  TIER_LABEL,
+} from '../../core/permission-vocabulary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { compareProposalDigest } from '../../utils/pluginProposal';
 import {
@@ -16,6 +26,12 @@ import {
   InstallPreviewAgentEngine,
   initialAgentEngineChoices,
 } from './InstallPreviewAgentEngine';
+import {
+  type AppPlacement,
+  offersPlacement,
+  WhereItGoes,
+} from './appPlacement';
+import { PermissionTierMeanings } from './PluginPermissionsSection';
 import { PluginRegistryTrustSection } from './PluginRegistryTrustSection';
 import { ReinstallDelta } from './ReinstallDelta';
 import type { PreviewData, ReinstallFromSource } from './types';
@@ -76,10 +92,13 @@ function InstallPreviewBody({
   /**
    * `agentEngines`: #5995, the engine each contributed Agent runs on, sent
    * only when the host installs on it (`pluginAgentEngines`).
+   * `placement`: #5462, where the person chose to put the app once it is
+   * installed ("Where it goes").
    */
   onConfirm: (
     dataPolicy?: 'preserve' | 'retain-and-reset',
     agentEngines?: Record<string, string | null>,
+    placement?: AppPlacement,
   ) => void;
 }) {
   useDecisionSurface('plugin-install-preview');
@@ -87,6 +106,12 @@ function InstallPreviewBody({
   const [engines, setEngines] = useState(() =>
     initialAgentEngineChoices(previewData.components),
   );
+  // #5462: where the person chose to put the app. Undefined while the
+  // review does not ask, so the caller keeps its own flow.
+  const [placement, setPlacement] = useState<AppPlacement | undefined>();
+  const asksPlacement =
+    !reinstall && offersPlacement(previewData, previewSkips);
+  const requiredPermissions = previewData.permissions?.required ?? [];
   const hasBlockingConflict = previewData.components.some(
     (component) => component.skippable === false && !!component.conflict,
   );
@@ -281,6 +306,42 @@ function InstallPreviewBody({
             </div>
           </div>
         )}
+        {asksPlacement && (
+          <WhereItGoes
+            preview={previewData}
+            skips={previewSkips}
+            disabled={installPending}
+            onChange={setPlacement}
+          />
+        )}
+        {requiredPermissions.length > 0 && (
+          <section
+            className="plugins__preview-permissions"
+            aria-labelledby="install-preview-permissions"
+          >
+            <h4
+              id="install-preview-permissions"
+              className="plugins__preview-heading"
+            >
+              Permissions
+            </h4>
+            <ul className="plugins__preview-permission-list">
+              {requiredPermissions.map((permission) => (
+                <li key={permission}>
+                  <span
+                    className={`plugin-permissions__tier plugin-permissions__tier--${permissionTier(permission)}`}
+                  >
+                    {TIER_LABEL[permissionTier(permission)]}
+                  </span>{' '}
+                  {describePermission(permission)}
+                </li>
+              ))}
+            </ul>
+            <PermissionTierMeanings
+              tiers={requiredPermissions.map(permissionTier)}
+            />
+          </section>
+        )}
         {previewData.existingDataScope && (
           <div>
             <p>Existing plugin data will be preserved.</p>
@@ -309,15 +370,17 @@ function InstallPreviewBody({
                 previewData.existingDataScope && resetData
                   ? 'retain-and-reset'
                   : 'preserve';
-              if (engineChoiceSupported)
-                onConfirm(
-                  dataPolicy,
-                  agentEnginesForInstall(
+              const chosen = asksPlacement ? placement : undefined;
+              const engineChoice = engineChoiceSupported
+                ? agentEnginesForInstall(
                     previewData.components,
                     engines,
                     previewSkips,
-                  ),
-                );
+                  )
+                : undefined;
+              if (chosen) onConfirm(dataPolicy, engineChoice, chosen);
+              else if (engineChoiceSupported)
+                onConfirm(dataPolicy, engineChoice);
               else onConfirm(dataPolicy);
             }}
             disabled={installPending || hasBlockingConflict}
@@ -348,6 +411,7 @@ function ProposalProvenance({
   previewDigest: string | undefined;
 }) {
   const comparison = compareProposalDigest(proposal, previewDigest);
+  const chatTitle = useAskingChatTitle(proposal);
   return (
     <div
       className="plugins__modal-message plugins__preview-proposal"
@@ -357,6 +421,7 @@ function ProposalProvenance({
         author={proposal.author}
         source={proposal.source}
         rationale={proposal.rationale}
+        chatTitle={chatTitle}
         testId="install-preview-proposal-summary"
       />
       {comparison === 'changed' && (
@@ -388,4 +453,26 @@ function unrecordedDigestSentence(proposal: PluginLifecycleProposal): string {
     default:
       return 'Station did not record the files when this was proposed, so it cannot tell whether they changed since.';
   }
+}
+
+/**
+ * #5462 (`apps-12` change 3): the title of the chat that asked, so the
+ * review names it. Read only for a conversation Station's runtime reported;
+ * undefined until it is found, and then the review names the conversation by
+ * its id as before.
+ */
+function useAskingChatTitle(
+  proposal: PluginLifecycleProposal,
+): string | undefined {
+  const { author } = proposal;
+  const vouched =
+    author.principal === 'agent' &&
+    author.reportedBy === 'runtime' &&
+    !!author.conversationId;
+  const chats = useConversationsQuery(vouched ? author.agentSlug : undefined);
+  if (!vouched) return undefined;
+  const found = (chats.data as Array<{ id: string; title?: string }> | undefined)
+    ?.find((chat) => chat.id === author.conversationId)
+    ?.title?.trim();
+  return found || undefined;
 }

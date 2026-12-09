@@ -13,6 +13,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { usePermissions } from '../../core/PermissionManager';
 import { pluginRegistry } from '../../core/PluginRegistry';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
 import { InstallPreviewModal } from './InstallPreviewModal';
 import { installedDependencyPermissions, type PreviewData } from './types';
@@ -66,6 +67,7 @@ export function usePluginCatalogInstall({
   const reloadPluginsMutation = useReloadPluginsMutation();
   const { requestConsent, requestInstallConsent } = usePermissions();
   const pluginMutation = usePluginRegistryInstallMutation();
+  const placeInstalledApp = usePlaceInstalledApp();
   // Which installed plugins read Needs recovery, so an install of one offers
   // Recover instead of a second copy.
   const { data: installedPluginRows } = usePluginsQuery();
@@ -113,7 +115,10 @@ export function usePluginCatalogInstall({
     });
   };
 
-  const confirmPluginInstall = async (installAgainWhileInactive = false) => {
+  const confirmPluginInstall = async (
+    installAgainWhileInactive = false,
+    placement?: AppPlacement,
+  ) => {
     const preview = pluginInstallPreview;
     if (!preview) return;
     const { data, item, itemId, tab } = preview;
@@ -148,7 +153,7 @@ export function usePluginCatalogInstall({
           },
           {
             label: 'Install again anyway',
-            onClick: () => void confirmPluginInstall(true),
+            onClick: () => void confirmPluginInstall(true, placement),
           },
         ],
         'warning',
@@ -282,6 +287,15 @@ export function usePluginCatalogInstall({
         // the new layout components register without depending on that
         // connection being up.
         await pluginRegistry.reload();
+        // #5462: where the review said to put it.
+        if (placement && installedPluginName) {
+          const failures = await placeInstalledApp(
+            installedPluginName,
+            displayName,
+            placement,
+          );
+          if (failures.length > 0) setMessage(failures.join(' '));
+        }
         onInstalled?.();
       },
     };
@@ -348,7 +362,9 @@ export function usePluginCatalogInstall({
           return next;
         })
       }
-      onConfirm={() => void confirmPluginInstall()}
+      onConfirm={(_dataPolicy, _agentEngines, placement) =>
+        void confirmPluginInstall(false, placement)
+      }
     />
   ) : null;
 

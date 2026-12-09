@@ -17,6 +17,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'newChatDefault',
   'pluginAgentEngines',
   'pluginPaneApps',
+  'pluginLayoutApps',
   'privateMemoryReview',
   'privateOperationalOutcomes',
   'projectSchedules',

@@ -42,6 +42,7 @@ import {
 } from '../../core/permission-vocabulary';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { installMatchesProposal } from '../../utils/pluginProposal';
+import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
 import {
   installedDependencyPermissions,
   isRejectedPlugin,
@@ -204,6 +205,7 @@ export function usePluginManagementViewModel() {
   const installMutation = usePluginInstallMutation();
   const createProjectMutation = useCreateProjectMutation();
   const addLayoutFromPluginMutation = useAddProjectLayoutFromPluginMutation();
+  const placeInstalledApp = usePlaceInstalledApp();
   const reloadPluginsMutation = useReloadPluginsMutation();
   const revokePermissionMutation = useRevokePluginPermissionMutation();
   // archive#3815: the permission being withdrawn, so its own row shows the
@@ -398,6 +400,8 @@ export function usePluginManagementViewModel() {
       installAgainWhileInactive?: boolean;
       /** #5995: the engine each contributed Agent runs on. */
       agentEngines?: Record<string, string | null>;
+      /** #5462: where the review said to put the app; absent if it did not ask. */
+      placement?: AppPlacement;
     },
   ) {
     const source = installSource.trim();
@@ -690,7 +694,16 @@ export function usePluginManagementViewModel() {
               : `${pluginName} is ready.`,
           });
 
-          if (data.layout?.slug && !reinstalling) {
+          const placement = options?.placement;
+          if (placement && !reinstalling) {
+            const failures = await placeInstalledApp(
+              installedPlugin.name,
+              pluginName,
+              placement,
+            );
+            if (failures.length > 0)
+              setMessage({ type: 'error', text: failures.join(' ') });
+          } else if (data.layout?.slug && !reinstalling) {
             setQuickProjectName(pluginName);
             setSelectedProjects(new Set());
             setLayoutAssignment({

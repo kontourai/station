@@ -16,6 +16,10 @@ import {
 } from '../views/plugin-management/usePluginManagementViewModel';
 
 const mocks = vi.hoisted(() => ({
+  addLayoutApp: vi.fn(async () => ({ slug: 'enterprise' })),
+  addPaneApp: vi.fn(async () => ({ slug: 'drops' })),
+  layoutAppsCapability: true as boolean | null,
+  featurePreviews: undefined as unknown,
   installMutate: vi.fn(),
   previewMutate: vi.fn(),
   requestInstallConsent: vi.fn(),
@@ -120,6 +124,13 @@ vi.mock('../hooks/useUrlSelection', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // #5462: the install review's "Where it goes" placement.
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: mocks.addLayoutApp }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: mocks.addPaneApp }),
+  usePluginLayoutAppsCapability: () => ({ data: mocks.layoutAppsCapability }),
+  usePluginPaneAppsCapability: () => ({ data: true }),
+  useFeaturePreviewsQuery: () => ({ data: mocks.featurePreviews }),
+  useConversationsQuery: () => ({ data: undefined }),
   useAddProjectLayoutFromPluginMutation: () => ({
     mutateAsync: mocks.addLayoutFromPlugin,
   }),
@@ -172,6 +183,9 @@ vi.mock('@kontourai/station-sdk/plugin-local-sources-query', () => ({
 
 describe('usePluginManagementViewModel', () => {
   beforeEach(() => {
+    mocks.addLayoutApp.mockClear();
+    mocks.addPaneApp.mockClear();
+    mocks.featurePreviews = undefined;
     mocks.queryClient.invalidateQueries.mockReset();
     mocks.requestConsent.mockReset();
     mocks.requestInstallConsent.mockReset();
@@ -1260,6 +1274,73 @@ describe('usePluginManagementViewModel', () => {
   });
 
   /**
+   * #5462 (`apps-05` change 1): the review's "Where it goes" is carried out
+   * once the install succeeds, in place of asking for a project afterwards.
+   */
+  test('puts the installed app in the sidebar and a chosen project, as the review said', async () => {
+    mocks.projects = [{ slug: 'demo', name: 'Demo' }];
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await primePreview(result, {
+      ...PREVIEW,
+      dependencies: [],
+      permissions: { required: [], autoGranted: [], pendingConsent: [] },
+    });
+    await act(async () => {
+      await result.current.install([], 'preserve', {
+        placement: {
+          sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+          project: { slug: 'demo', name: 'Demo' },
+        },
+      });
+    });
+    await act(async () => {
+      await mocks.installOnSuccess?.({
+        plugin: { name: 'enterprise-layout', displayName: 'Enterprise' },
+        layout: { slug: 'enterprise' },
+      } as never);
+    });
+    expect(mocks.addLayoutApp).toHaveBeenCalledExactlyOnceWith({
+      plugin: 'enterprise-layout',
+      layoutSlug: 'enterprise',
+    });
+    expect(mocks.addLayoutFromPlugin).toHaveBeenCalledExactlyOnceWith({
+      projectSlug: 'demo',
+      plugin: 'enterprise-layout',
+    });
+    // Already placed: the project picker is not opened afterwards.
+    expect(result.current.layoutAssignment).toBeNull();
+  });
+
+  test('says which placement failed, and keeps the install', async () => {
+    mocks.addLayoutApp.mockRejectedValueOnce(new Error('Plugin layout not found'));
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await primePreview(result, {
+      ...PREVIEW,
+      dependencies: [],
+      permissions: { required: [], autoGranted: [], pendingConsent: [] },
+    });
+    await act(async () => {
+      await result.current.install([], 'preserve', {
+        placement: {
+          sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+          project: null,
+        },
+      });
+    });
+    await act(async () => {
+      await mocks.installOnSuccess?.({
+        plugin: { name: 'enterprise-layout', displayName: 'Enterprise' },
+        layout: { slug: 'enterprise' },
+      } as never);
+    });
+    expect(result.current.message?.type).toBe('error');
+    expect(result.current.message?.text).toContain(
+      'Enterprise is installed but not in your sidebar',
+    );
+    expect(mocks.addLayoutFromPlugin).not.toHaveBeenCalled();
+  });
+
+  /**
    * What survives after the install: the trusted tier. A same-origin click
    * cannot authorize it, so the server leaves it pending and the existing
    * host-approval path runs against the installed tree. Declining THAT leaves
@@ -1878,6 +1959,79 @@ describe('InstallPreviewModal', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  /**
+   * #5462 (`apps-05` change 1): with Plugin apps on, the review asks where the
+   * app goes and hands that choice to the install; with it off it asks nothing.
+   */
+  test('asks where the app goes and hands the choice to the install', async () => {
+    mocks.featurePreviews = [{ id: 'pane-apps', enabled: true }];
+    mocks.projects = [{ slug: 'demo', name: 'Demo' }];
+    const onConfirm = vi.fn();
+    render(
+      <InstallPreviewModal
+        previewData={{
+          valid: true,
+          manifest: {
+            name: 'enterprise-layout',
+            displayName: 'Enterprise',
+            version: '1.0.0',
+            layout: { slug: 'enterprise' },
+          } as never,
+          components: [{ type: 'layout', id: 'enterprise' }],
+          conflicts: [],
+        }}
+        previewSkips={new Set()}
+        installPending={false}
+        onClose={vi.fn()}
+        onToggleSkip={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Where it goes' })).toBeTruthy();
+    const sidebar = screen.getByRole('checkbox', {
+      name: 'Your sidebar, under Apps · only you',
+    }) as HTMLInputElement;
+    expect(sidebar.checked).toBe(true);
+    fireEvent.change(screen.getByLabelText('A project, as a view'), {
+      target: { value: 'demo' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenLastCalledWith('preserve', undefined, {
+        sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+        project: { slug: 'demo', name: 'Demo' },
+      }),
+    );
+  });
+
+  test('asks nothing about placement while Plugin apps is off', () => {
+    mocks.featurePreviews = [];
+    const onConfirm = vi.fn();
+    render(
+      <InstallPreviewModal
+        previewData={{
+          valid: true,
+          manifest: {
+            name: 'enterprise-layout',
+            displayName: 'Enterprise',
+            version: '1.0.0',
+            layout: { slug: 'enterprise' },
+          } as never,
+          components: [{ type: 'layout', id: 'enterprise' }],
+          conflicts: [],
+        }}
+        previewSkips={new Set()}
+        installPending={false}
+        onClose={vi.fn()}
+        onToggleSkip={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+    expect(screen.queryByRole('heading', { name: 'Where it goes' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    expect(onConfirm).toHaveBeenLastCalledWith('preserve');
   });
 
   test('falls back to the component id when the manifest declares no name', () => {

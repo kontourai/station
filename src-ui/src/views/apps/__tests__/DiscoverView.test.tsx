@@ -48,6 +48,13 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // #5462: placing a just-installed app; the Plugin apps preview is off here.
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
+  usePluginLayoutAppsCapability: () => ({ data: true }),
+  usePluginPaneAppsCapability: () => ({ data: true }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useRegistryItemsQuery: () => ({
     data: state.loading ? undefined : state.error ? undefined : state.rows,
     error: state.error,
