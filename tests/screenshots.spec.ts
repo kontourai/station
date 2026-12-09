@@ -4306,6 +4306,10 @@ function projectOverviewScreens(): Screen[] {
             if (surface === 'legacy-tasks') return;
             if (surface === 'member') {
               await expect(tabs.getByRole('tab')).toHaveCount(2);
+              await tabs.getByRole('tab', { name: 'Tasks' }).click();
+              await expect(
+                page.getByText('There is no shared work in this Project yet.'),
+              ).toBeVisible();
               if (phone) await openDrawer();
               await expect(
                 page
