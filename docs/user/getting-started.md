@@ -1055,9 +1055,10 @@ which asks Station once and says what it found. It never sends the message again
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
 open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** or select the chat title to open the chat palette. On phones,
-Chats still groups conversations by status. The following dock list controls
-describe the default workspace.
+**Search chats** or select the chat title to open the chat palette. Use
+**Filter chats** beside the sidebar search to set the scope or status. The
+phone Chats panel keeps its status groups and uses the same saved status
+filter. The following dock list controls describe the default workspace.
 
 In **Chats**, delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
