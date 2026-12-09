@@ -117,7 +117,10 @@
 }
 
 .sidebar__project-row:not(
-    :has(.chat-sidebar-group, .conversation-list--sidebar)
+    :has(
+      .chat-sidebar-group,
+      .conversation-list--sidebar .conversation-list__rows
+    )
   )
   .sidebar__project-disclosure[data-chat-project-empty][aria-expanded="true"] {
   display: none;

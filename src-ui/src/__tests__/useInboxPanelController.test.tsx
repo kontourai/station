@@ -356,7 +356,7 @@ test('palette arrows wrap to actions and forward the message query', async () =>
   expect(onSearchMessages).toHaveBeenCalledWith('No title matches');
   expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
 
-  await user.click(screen.getByRole('button', { name: 'Chats', exact: true }));
+  await user.click(screen.getByRole('button', { name: 'Chats' }));
   await screen.findByRole('combobox', { name: 'Search chats' });
   await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
   expect(onNewChat).toHaveBeenCalledWith({ slug: null, name: 'No project' });
