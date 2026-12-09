@@ -415,7 +415,7 @@ test.describe('Notifications at 390x844', () => {
 // managed app. These cases exercise the browser command and stale-event guard
 // together, without an external account or a second runtime authority.
 for (const viewport of [
-  { label: 'desktop', width: 1280, height: 900 },
+  { label: 'desktop', width: 1440, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
 ]) {
   test(`exact request inspector waits for full bound content on ${viewport.label}`, async ({
@@ -455,11 +455,33 @@ for (const viewport of [
       await expect(approve).toBeDisabled();
       await expect(dialog.getByRole('button', { name: 'Deny' })).toBeEnabled();
       expect(backend.effects).toEqual([]);
+      const capture = async (state: 'loading' | 'ready') => {
+        for (const theme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          await page.screenshot({
+            path: testInfo.outputPath(
+              'round-11-inspector-' +
+                state +
+                '-' +
+                viewport.width +
+                '-' +
+                theme +
+                '.png',
+            ),
+            animations: 'disabled',
+          });
+        }
+      };
+      await capture('loading');
       release();
       await expect(
         dialog.getByText(/Complete fixture tool content/),
       ).toBeVisible();
       await expect(approve).toBeEnabled();
+      await capture('ready');
       await approve.click();
       await expect
         .poll(() => backend.effects)

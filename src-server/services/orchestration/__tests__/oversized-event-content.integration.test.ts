@@ -56,6 +56,7 @@ import { ApprovalRegistry } from '../../approvals/approval-registry.js';
 import { agentActivityRowsWithEntries } from '../../notifications/agent-activity-publisher.js';
 import { composeApnsAlertPlaintext } from '../../notifications/delivery/apns-alert-channel.js';
 import { deliveryEnvelopeFor } from '../../notifications/delivery/channel.js';
+import { DesktopHostChannel } from '../../notifications/delivery/desktop-host-channel.js';
 import { FcmAlertChannel } from '../../notifications/delivery/fcm-alert-channel.js';
 import { createNativePushSendFloor } from '../../notifications/native-push-send-floor.js';
 import { NotificationService } from '../../notifications/notification-service.js';
@@ -307,6 +308,10 @@ describe('oversized event content through the live adapter loop', () => {
     },
     {
       producer: 'FCM alert',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'desktop notification feed',
       expected: ['accept', 'acceptForSession', 'decline'],
     },
     {
@@ -646,7 +651,8 @@ describe('oversized event content through the live adapter loop', () => {
           case 'relayed approval notification':
           case 'Web Push':
           case 'APNs alert':
-          case 'FCM alert': {
+          case 'FCM alert':
+          case 'desktop notification feed': {
             const waiting = approvals.registerForAnswer(request.requestId, {
               metadata: {
                 agentName: 'Fixture agent',
@@ -675,6 +681,18 @@ describe('oversized event content through the live adapter loop', () => {
                   composeWebPushPayload(notification)?.payload.allowedDecisions;
               } else if (producer === 'FCM alert') {
                 published = await deliveredFcmChoices(tmp, notification);
+              } else if (producer === 'desktop notification feed') {
+                const channel = new DesktopHostChannel();
+                const surface = 'local:desktop-fixture';
+                channel.read(surface, 0);
+                await channel.deliver(
+                  notification,
+                  deliveryEnvelopeFor(notification).envelope,
+                  [{ surface, ref: surface, hideContent: true }],
+                );
+                const [entry] = channel.read(surface, 0).entries;
+                published =
+                  entry?.kind === 'alert' ? entry.allowedDecisions : undefined;
               } else {
                 const payload = JSON.parse(
                   composeApnsAlertPlaintext({
