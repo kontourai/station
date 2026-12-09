@@ -1,0 +1,7 @@
+{
+  "revision": "463fae5a2079197e82423c66eb8a09687c446383",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that the route fixture decodes the response as ProjectWorktreesRead. The real repository, pending retry, and list assertions are unchanged.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]}
+  ]
+}

@@ -865,10 +865,11 @@ returns to the chat it was asked from. On a phone with **Chat workspace** off,
 choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
 also available when you reopen an older side chat from a link.
 
-In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
-row, as an ordinary fork is, in the lane its own work puts it in. Only History
-nests it: there it is listed under **Side chats** on its chat's row and left out
-of the top level. A side chat in another Project than the one History is
+Home, the Inbox and the legacy **Open chat** picker show a side chat in the
+status group for its own work. With **Chat workspace** on, the desktop Project
+sidebar and chat palette list it beneath its parent when both chats are visible.
+History lists it under **Side chats** on its parent's row. A side chat in another
+Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat
 closes its tab, exactly as closing any fork's tab does, and it stays listed with
 its chat. A side chat with nothing sent in it stays listed until you delete it,
@@ -1063,6 +1064,13 @@ Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
 row keeps that status and adds **Last message may not have arrived** with **Check**,
 which asks Station once and says what it found. It never sends the message again.
+
+With **Chat workspace** enabled in Settings → Advanced → Feature previews,
+open a project in the desktop sidebar to see its chats and channels. Choose
+**Search chats** or select the chat title to open the chat palette. Use
+**Filter chats** beside the sidebar search to set the scope or status. The
+phone Chats panel keeps its status groups and uses the same saved status
+filter. The following dock list controls describe the default workspace.
 
 In **Chats**, delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
@@ -1754,6 +1762,12 @@ program, Station says what to check and the row reads **Discard did not
 finish**. If part of the folder is left behind, Station shows you its path:
 delete that folder yourself, then discard again. Station does not delete a
 folder it can no longer check with Git.
+
+You can also open **Project settings → Chat workspace → Kept worktrees** to
+open a chat or discard its worktree. Other linked checkouts leave out Project
+folders and checkouts where chats run directly. For paths with
+[safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
+personal Station's owner can copy a Git command to run on the Station computer.
 
 A conversation keeps its Project after its worktree is removed. If its Project
 is deleted while other Projects remain, it moves to **No project**. A conversation inside a git submodule
