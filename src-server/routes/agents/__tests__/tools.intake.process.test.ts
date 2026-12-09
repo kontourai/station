@@ -49,7 +49,9 @@ test('reviewed create stays off, reserves the id, writes secrets separately, and
     prompt: '',
     tools: {
       mcpServers: ['fixture-tool'],
-      mcpServerInstances: attachmentId ? { 'fixture-tool': attachmentId } : {},
+      mcpServerInstances: attachmentId
+        ? { 'fixture-tool': attachmentId }
+        : undefined,
     },
   });
   const loadTools = () =>

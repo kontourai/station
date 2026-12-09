@@ -13,6 +13,10 @@ import { NavigationProvider } from '../contexts/NavigationContext';
 import { IntegrationsView } from '../views/IntegrationsView';
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => null,
+}));
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -39,7 +43,11 @@ const fixture: IntegrationViewModel[] = [
   },
 ];
 
-function mount(servers = fixture, onEnable?: () => Promise<void>) {
+function mount(
+  servers = fixture,
+  onEnable?: () => Promise<void>,
+  selectedId: string | null = null,
+) {
   _setApiBase('http://station.test');
   vi.stubGlobal(
     'fetch',
@@ -50,6 +58,11 @@ function mount(servers = fixture, onEnable?: () => Promise<void>) {
         (!init?.method || init.method === 'GET')
       )
         return Response.json({ success: true, data: servers });
+      const detail = servers.find((server) =>
+        path.endsWith(`/integrations/${server.id}`),
+      );
+      if (detail && (!init?.method || init.method === 'GET'))
+        return Response.json({ success: true, data: detail });
       if (
         path.endsWith('/integrations/reports/enabled') &&
         init?.method === 'POST' &&
@@ -73,7 +86,7 @@ function mount(servers = fixture, onEnable?: () => Promise<void>) {
     <QueryClientProvider client={client}>
       <NavigationProvider>
         <IntegrationsView
-          selection={{ selectedId: null, select: vi.fn(), deselect: vi.fn() }}
+          selection={{ selectedId, select: vi.fn(), deselect: vi.fn() }}
         />
       </NavigationProvider>
     </QueryClientProvider>,
@@ -119,4 +132,30 @@ test('Station servers have their own group and show implicit users', async () =>
   expect(builtIn.getByRole('button', { name: 'Station Docs' })).toBeTruthy();
   expect(builtIn.getByText(/Station Assistant \(always\)/)).toBeTruthy();
   expect(builtIn.queryByRole('button', { name: 'Remove' })).toBeNull();
+});
+
+test.each([
+  [{ kind: 'station' }, 'Built into Station'],
+  [
+    { kind: 'registry', registryId: 'mcp-subregistry:station-curated' },
+    "From Station's checked list",
+  ],
+  [
+    { kind: 'registry', registryId: 'fixture', registryName: 'Team List' },
+    'From Team List',
+  ],
+  [{ kind: 'plugin', pluginName: 'fixture-app' }, 'From the app fixture-app'],
+  [{ kind: 'manual' }, 'Added by you'],
+  [{ kind: 'unavailable' }, 'Source no longer available'],
+] as const)('says where the server came from ($1)', async (origin, label) => {
+  mount([{ ...fixture[0], origin }], undefined, 'reports');
+  const details = within(
+    await screen.findByRole('region', { name: 'Details' }),
+  );
+  expect(details.getByText('Where it came from')).toBeTruthy();
+  expect(details.getByText(label)).toBeTruthy();
+  if (origin.kind === 'plugin')
+    expect(
+      details.getByRole('link', { name: label }).getAttribute('href'),
+    ).toBe('/apps/library/fixture-app');
 });

@@ -325,7 +325,7 @@ test('catalogue Add links the OAuth client secret through the selected store aft
       target: { value: 'fixture-binding' },
     },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Link', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
   expect(
     await screen.findByText('Fixture app credential', { selector: 'span' }),
   ).toBeTruthy();

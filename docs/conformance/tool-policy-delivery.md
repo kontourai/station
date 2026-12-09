@@ -245,6 +245,14 @@ after generation, delegation and config-protection refusals and retains guardian
 denies; guardian allows, session grants and unattended grants cannot bypass it.
 Managed calls without an approval channel are denied.
 
+**Customize › Tools › Add to agent** applies the source Ask default through
+Tool Library authority. Station checks write access to each Agent's Project,
+the Project's source policy and the engine's ability to enforce Ask. The
+attachment clears earlier automatic grants for that source and records the
+installed server's identity. Removing and adding the same server ID creates
+a new installation. An attachment to the previous installation cannot deliver
+the replacement's tools.
+
 ## Outbound tools after untrusted content
 
 On the Station engine, a turn that has read a tool result from an
