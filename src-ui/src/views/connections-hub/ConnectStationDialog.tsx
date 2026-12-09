@@ -7,6 +7,7 @@ import {
   normalizeHostInput,
   type PendingPairingExchange,
   QRScanner,
+  readPairingCode,
   savePendingExchange,
   useConnectionCandidates,
   useConnections,
@@ -102,9 +103,25 @@ export function ConnectStationDialog({
   const [method, setMethod] = useState<'address' | 'code' | 'scan' | 'nearby'>(
     'address',
   );
-  const discovery = useConnectionCandidates();
+  // Ask checked providers (desktop Nearby admission) each time the dialog
+  // opens and whenever the selected Station changes; closed asks nothing.
+  const discovery = useConnectionCandidates({
+    availabilityKey: isOpen ? (connections.activeConnection?.id ?? '') : null,
+  });
   const identificationInFlight = useRef(false);
-  const { refresh: refreshCandidates, cancel: cancelCandidates } = discovery;
+  const {
+    refresh: refreshCandidates,
+    cancel: cancelCandidates,
+    clear: clearCandidates,
+  } = discovery;
+  const nearbyOffered = discovery.providerCount > 0;
+  // Reopening or another selected Station withdraws Nearby until it is
+  // admitted again: leave the method and drop the earlier Station's results.
+  useEffect(() => {
+    if (nearbyOffered) return;
+    clearCandidates();
+    setMethod((current) => (current === 'nearby' ? 'address' : current));
+  }, [nearbyOffered, clearCandidates]);
   // Offer scanning only where this browser can have a camera; a capture that
   // finds none also withdraws it.
   const [cameraUnavailable, setCameraUnavailable] = useState(
@@ -119,10 +136,17 @@ export function ConnectStationDialog({
   }, [method, fellBackToTyping]);
   const [destination, setDestination] = useState<Destination | null>(null);
   useEffect(() => {
-    if (!isOpen || method !== 'nearby' || destination) return;
+    if (!isOpen || method !== 'nearby' || destination || !nearbyOffered) return;
     refreshCandidates();
     return cancelCandidates;
-  }, [isOpen, method, destination, refreshCandidates, cancelCandidates]);
+  }, [
+    isOpen,
+    method,
+    destination,
+    nearbyOffered,
+    refreshCandidates,
+    cancelCandidates,
+  ]);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const [peerInvitation, setPeerInvitation] = useState(false);
   const [manualPairingCode, setManualPairingCode] = useState<string>();
@@ -425,18 +449,28 @@ export function ConnectStationDialog({
   const deviceSavedCopy = scope
     ? 'Device access saved. Switch to it from Stations.'
     : 'Device access saved. This Station is available in Stations.';
-  const acceptCode = (payload: string) => {
-    const offer = decodeDevicePairingPayload(payload);
-    if (!offer) {
-      if (address.trim() && /^[A-Za-z0-9]{6,16}$/.test(payload)) {
-        identifyStation({ address, manualCode: payload.toUpperCase() });
-      } else
-        setError(
-          'Enter an unexpired invitation, or the Station address and its short pairing code.',
-        );
+  // A scan or a typed/pasted value: the raw payload, the host's app link or
+  // its browser link, or a short code for the address above.
+  const acceptCode = (value: string) => {
+    const reading = readPairingCode(value);
+    const offer =
+      reading.status === 'ok'
+        ? decodeDevicePairingPayload(reading.payload)
+        : null;
+    if (reading.status === 'ok' && offer) {
+      identifyStation({ address: offer.endpoint, payload: reading.payload });
       return;
     }
-    identifyStation({ address: offer.endpoint, payload });
+    if (reading.status === 'unusable') {
+      setError(reading.message);
+      return;
+    }
+    if (address.trim() && /^[A-Za-z0-9]{6,16}$/.test(value)) {
+      identifyStation({ address, manualCode: value.toUpperCase() });
+    } else
+      setError(
+        'Enter an unexpired invitation, or the Station address and its short pairing code.',
+      );
   };
   const close = () => onClose();
   const status = observed?.status;

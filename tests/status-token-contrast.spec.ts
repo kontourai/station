@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * The semantic status token families — error/danger and success — measured the
@@ -88,6 +89,7 @@ async function mockReady(page: import('@playwright/test').Page) {
       body: JSON.stringify({ success: true, data: body }),
     });
   });
+  await mockShellRecoveryStatus(page);
 }
 
 /**

@@ -35,6 +35,7 @@ export {
   ConnectionCandidateProviderError,
   connectionCandidateProviderCount,
   connectionCandidateProviderRevision,
+  countAvailableConnectionCandidateProviders,
   discoverConnectionCandidates,
   registerConnectionCandidateProvider,
   subscribeConnectionCandidateProviders,
@@ -119,6 +120,7 @@ export {
   retryLocalSelfProvisionAfterRejection,
 } from './core/localSelfProvision';
 export type {
+  PairingCodeReading,
   PairingDeepLinkChannel,
   PairingDeepLinkParseResult,
 } from './core/pairingDeepLink';
@@ -128,6 +130,7 @@ export {
   PAIRING_LINK_REMEDY,
   pairingDeepLinkScheme,
   parsePairingDeepLink,
+  readPairingCode,
 } from './core/pairingDeepLink';
 export type {
   CompletePaired,
@@ -235,7 +238,10 @@ export {
   type RequestAuthorityScopeOptions,
   requestAuthorityScopeFromCredentialEvidence,
 } from './react/request-authority';
-export type { UseConnectionCandidatesResult } from './react/useConnectionCandidates';
+export type {
+  UseConnectionCandidatesOptions,
+  UseConnectionCandidatesResult,
+} from './react/useConnectionCandidates';
 export { useConnectionCandidates } from './react/useConnectionCandidates';
 export type {
   ConnectionStatusResult,

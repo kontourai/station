@@ -1501,19 +1501,20 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
     ).toBeNull();
   });
 
-  it('opens on the dialog layer when its row sits inside a dialog-layer host, and as a popover otherwise', async () => {
+  it('opens above a dialog-layer host that holds its row, and on the plain popover layer otherwise', async () => {
     // A popover-layer sheet opened from the mobile task switcher (a dialog)
-    // would paint UNDER the switcher. The layer follows the host's computed
-    // layer, not which host it is.
+    // would paint UNDER the switcher. The shared surface raises it above the
+    // host's computed layer, whichever host that is.
     document.documentElement.style.setProperty(
       '--layer-surface-popover',
       '9250',
     );
-    const layerOf = () =>
+    const overlayOf = () =>
       screen
         .getByTestId('inbox-row-details')
-        .closest('.responsive-surface-overlay')
-        ?.getAttribute('data-responsive-layer');
+        .closest<HTMLElement>('.responsive-surface-overlay');
+    const raisedLayerOf = () =>
+      overlayOf()?.style.getPropertyValue('--responsive-host-raised-layer');
     try {
       const inDialog = render(
         <div style={{ position: 'fixed', zIndex: 10000 }}>
@@ -1530,12 +1531,18 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
         </div>,
       );
       await openSheet();
-      expect(layerOf()).toBe('dialog');
+      expect(overlayOf()?.getAttribute('data-responsive-layer')).toBe(
+        'popover',
+      );
+      expect(raisedLayerOf()).toBe('10001');
       inDialog.unmount();
 
       renderRow(rowFor(), { chrome: 'touch', hoverCard: true });
       await openSheet();
-      expect(layerOf()).toBe('popover');
+      expect(overlayOf()?.getAttribute('data-responsive-layer')).toBe(
+        'popover',
+      );
+      expect(raisedLayerOf()).toBe('');
     } finally {
       document.documentElement.style.removeProperty('--layer-surface-popover');
     }

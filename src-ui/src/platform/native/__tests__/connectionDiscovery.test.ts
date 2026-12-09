@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { discoverConnectionCandidates } from '@kontourai/station-connect';
+import {
+  countAvailableConnectionCandidateProviders,
+  discoverConnectionCandidates,
+} from '@kontourai/station-connect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerNativeConnectionDiscovery } from '../connectionDiscovery';
 
@@ -234,5 +237,71 @@ describe('native LAN provider', () => {
     ).toBe(true);
     finish?.({ status: 'available', candidates: [station] });
     expect((await result).providers[0].status).toBe('cancelled');
+  });
+});
+
+describe('desktop Nearby visibility', () => {
+  beforeEach(() => {
+    unregister?.();
+    unregister = registerNativeConnectionDiscovery({ desktopAdmission: true });
+  });
+
+  it('is offered only when native preparation reports the preview admitted', async () => {
+    prepare.mockResolvedValue({ status: 'ready' });
+    await expect(countAvailableConnectionCandidateProviders()).resolves.toBe(1);
+    for (const answer of [
+      { status: 'unavailable' },
+      { status: 'permission-required' },
+      null,
+      'ready',
+    ]) {
+      prepare.mockResolvedValue(answer);
+      await expect(countAvailableConnectionCandidateProviders()).resolves.toBe(
+        0,
+      );
+    }
+    prepare.mockRejectedValue(new Error('older host'));
+    await expect(countAvailableConnectionCandidateProviders()).resolves.toBe(0);
+    // The visibility check never starts or cancels a scan.
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing on mobile, where prepare can show a permission prompt', async () => {
+    unregister?.();
+    unregister = registerNativeConnectionDiscovery();
+    await expect(countAvailableConnectionCandidateProviders()).resolves.toBe(1);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+});
+
+describe('denied local network access', () => {
+  const remedy =
+    'Turn on Station in System Settings › Privacy & Security › Local Network, then choose Check again.';
+
+  it('carries the platform remedy from a denied scan and from denied preparation', async () => {
+    unregister?.();
+    unregister = registerNativeConnectionDiscovery({
+      desktopAdmission: true,
+      permissionDeniedRemedy: remedy,
+    });
+    invoke.mockResolvedValue({ status: 'permission-denied', candidates: [] });
+    let result = await discoverConnectionCandidates();
+    expect(result.providers).toEqual([
+      { providerId: 'native.lan-dns-sd', status: 'permission-denied', remedy },
+    ]);
+    prepare.mockResolvedValue({ status: 'permission-denied' });
+    result = await discoverConnectionCandidates();
+    expect(result.providers[0]).toMatchObject({
+      status: 'permission-denied',
+      remedy,
+    });
+  });
+
+  it('adds no remedy where the platform names none', async () => {
+    invoke.mockResolvedValue({ status: 'permission-denied', candidates: [] });
+    const result = await discoverConnectionCandidates();
+    expect(result.providers).toEqual([
+      { providerId: 'native.lan-dns-sd', status: 'permission-denied' },
+    ]);
   });
 });

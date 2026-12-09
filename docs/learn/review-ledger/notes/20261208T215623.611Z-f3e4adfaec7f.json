@@ -1,0 +1,7 @@
+{
+  "revision": "2250cef5d632dc1ad6e71aca90f25a99ba974cfe",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Compared the generated bundle before and after the architecture refresh. Both contain 140 topics, and only architecture-destinationregistry changed. The Station Docs reference still describes static content and digest semantics accurately. The generator check passed.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

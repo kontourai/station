@@ -27,6 +27,7 @@
   "exports": {
     "./delegation-group": "./src/delegation-group.ts",
     "./ensemble": "./src/ensemble.ts",
+    "./setup-bundle": "./src/setup-bundle.ts",
     "./peer-chat": "./src/peer-chat.ts",
     "./managed-policy": "./src/managed-policy.ts",
     "./managed-policy-engines": "./src/managed-policy-engines.ts",

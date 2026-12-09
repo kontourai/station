@@ -24,6 +24,7 @@ Prefer an intent-shaped Interface over storage-shaped operations. Compose requir
 The optional [Durable Station Agent](#durable-station-agent) owner sits above the engine-neutral kernel.
 
 - [Work and projects](modules/work-and-projects.md)
+  - [SetupBundleService](modules/work-and-projects.md#setupbundleservice)
 - [Orchestration and providers](modules/orchestration.md)
 - [Workspace surfaces](modules/workspace-surfaces.md)
 - [Identity, access and remote connections](modules/identity-and-access.md)
@@ -160,7 +161,7 @@ and where to start reading; it is a pointer, not a reviewed interface contract.
 | `src-server/services/access/` | Station groups, personal access tokens, and the principal a paired device is tied to (#3557) | [Principals](../design/principals.md) |
 | `src-server/services/automation/` | Default-off GitHub intake, bounded native Tasks, isolated repair execution and separately granted draft publication (#3439) | [Automations proposal](../design/automations.md) |
 | `src-server/services/board/` | The Board store for one Task or Session (tabs and ordinal widgets; contract in `packages/contracts/src/board.ts`), behind `src-server/routes/board.ts`, which authorizes the owning reference before any store read | Source |
-| `src-server/services/chat-apps/` | Messaging bindings, identity links, kill switches and delivery receipts in the orchestration database; Discord imports its legacy authority once. Live Discord validation remains outstanding. | [Messaging core](../../src-server/services/chat-apps/chat-app-core.ts) |
+| `src-server/services/chat-apps/` | Messaging bindings, identity links, kill switches and delivery receipts in the orchestration database. Discord imports its legacy authority once. Live Discord validation remains outstanding. The core can also deliver through a kernel-registered adapter using a current channel binding. | [Messaging core](../../src-server/services/chat-apps/chat-app-core.ts) |
 | `src-server/services/config/` | The idempotent log-level edit with retained terminal receipts | [Logging configuration](../reference/config.md#logging) |
 | `src-server/services/discord/` | Discord transport and ordered, bounded reply chunks with separate receipts and linked busy refusals; the private token stays in `<home>/security/discord-gateway.json`, whose live policy remains an additional authority ceiling | [Gateway service](../../src-server/services/discord/discord-gateway-service.ts) |
 | `src-server/services/feature-previews/` | The registry of feature previews this build can run, persisted per Station and shown under Settings → Advanced; served by `src-server/routes/system/feature-previews.ts`. [Contributor workflow](../guides/feature-previews.md) | Source |

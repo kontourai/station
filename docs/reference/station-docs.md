@@ -567,7 +567,7 @@ Query hooks follow @tanstack/react-query: read `data`, `isLoading` and `error`, 
 PERMISSIONS. Declare only what the plugin uses. The complete list, by what granting it takes:
 - passive (granted automatically at install): "navigation.dock"
 - active (the person consents at install): "ui.confirm", "layout.primaryChat", "network.fetch", "agents.invoke", "tools.invoke"
-- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config"
+- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config", "chat.channels.register", "automations.triggers.register"
 A permission Station does not recognise is treated as trusted, the strictest tier.
 
 Grants are bound to reviewed content. Changed or unreadable installed bytes can

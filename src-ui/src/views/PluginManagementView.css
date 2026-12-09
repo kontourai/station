@@ -741,6 +741,12 @@
 .plugins__registry-item--skipped {
   opacity: 0.5;
 }
+.plugins__registry-item--engine {
+  flex-wrap: wrap;
+}
+.plugins__preview-agent-engine {
+  flex-basis: 100%;
+}
 .plugins__preview-label {
   display: flex;
   align-items: center;

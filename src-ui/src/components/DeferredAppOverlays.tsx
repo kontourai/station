@@ -31,7 +31,6 @@ import {
   AgentActivityRefresher,
 } from './AgentActivityRefresher';
 import { CommandPalette } from './CommandPalette';
-import { HomeRecoveryBannerSource } from './notifications/HomeRecoveryBannerSource';
 import { NotificationStationOpener } from './notifications/NotificationStationOpener';
 import { RemoteSessionReaderHost } from './remote-session/RemoteSessionReaderHost';
 import { ReportProblemHost } from './report-problem/ReportProblemHost';
@@ -83,7 +82,6 @@ export default function DeferredAppOverlays() {
       <TroubleshootHost />
       <SchedulerJobDialogHost />
       <RemoteSessionReaderHost />
-      <HomeRecoveryBannerSource />
       <TrayNavigationListener />
       <NotificationStationOpener />
       <NotificationOpenListener />

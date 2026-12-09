@@ -43,6 +43,8 @@ const PRE_SHELL_MAIN_OWNERS = new Set([
   // main.tsx places this above AuthorityQueryProvider/App; a fresh phone
   // renders the welcome instead of its children, so only this main mounts.
   'components/MobileWelcomeBoundary.tsx',
+  // ShellBootBoundary renders the recovery view in place of App.
+  'views/SafeModeView.tsx',
   // The shell's own landmark.
   'App.tsx',
 ]);

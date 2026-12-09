@@ -1,4 +1,5 @@
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
 
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
@@ -22,6 +23,7 @@ export interface ChatActionsInput {
   changedFiles?: { count: number; checked: boolean; onToggle: () => void };
   taskContext?: { checked: boolean; onToggle: () => void };
   browseTurns?: () => void;
+  sideChat?: SideChatMenuAction;
   history?: () => void;
   /** Rows the coordinator hook supplies (one-shot commands). */
   coordinator?: readonly DockMoreAction[];
@@ -65,6 +67,8 @@ export interface ChatActionsInput {
       onSelect: (surfaceId: string) => void;
     };
   };
+  onOpenInChats?: () => void;
+  onOpenInDock?: () => void;
   onChatSettings: () => void;
 }
 
@@ -98,6 +102,22 @@ export function buildChatActions(
     phone,
   } = input;
   const rows: ChatWorkspaceAction[] = [];
+  if (input.onOpenInChats) {
+    rows.push({
+      key: 'open-in-chats',
+      group: 'dock',
+      label: 'Open in Chats',
+      onSelect: input.onOpenInChats,
+    });
+  }
+  if (input.onOpenInDock) {
+    rows.push({
+      key: 'open-in-dock',
+      group: 'dock',
+      label: 'Open in dock',
+      onSelect: input.onOpenInDock,
+    });
+  }
 
   if (phone?.onNewChat) {
     rows.push({
@@ -126,6 +146,19 @@ export function buildChatActions(
       label: `Changed files${changedFiles.count > 0 ? ` (${changedFiles.count})` : ''}`,
       checked: changedFiles.checked,
       onSelect: changedFiles.onToggle,
+    });
+  }
+  if (input.sideChat) {
+    const { onSelect, disabledReason } = input.sideChat;
+    rows.push({
+      key: 'open-side-chat',
+      group: 'chat',
+      label: sideChatMenuCopy.label,
+      hint: disabledReason ? undefined : sideChatMenuCopy.hint,
+      disabled: Boolean(disabledReason),
+      disabledReason,
+      haspopup: 'dialog',
+      onSelect,
     });
   }
   if (input.browseTurns) {

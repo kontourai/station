@@ -1123,8 +1123,13 @@ button:hover:where(:not(:disabled)) {
   z-index: var(--layer-dialog) !important;
 }
 
+/* `--responsive-host-raised-layer`: set by the surface when the popover's
+   host (a dialog, the system layer) outranks the popover layer. */
 .responsive-surface-overlay[data-responsive-layer="popover"] {
-  z-index: var(--layer-surface-popover) !important;
+  z-index: var(
+    --responsive-host-raised-layer,
+    var(--layer-surface-popover)
+  ) !important;
 }
 
 .responsive-surface-overlay[data-responsive-layer="system"] {
