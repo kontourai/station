@@ -37,6 +37,7 @@ import {
   runtimeConfigurationLeaseIsCurrent,
 } from '../../runtime/plugins/runtime-configuration-lease.js';
 import { InjectableStream } from '../../runtime/streaming/InjectableStream.js';
+import { stationRelayInvocationComment } from '../../runtime/streaming/station-relay-invocation.js';
 import type { IStreamResult, RuntimeContext } from '../../runtime/types.js';
 import {
   assertInheritedDelegationToolBinding,
@@ -150,6 +151,7 @@ interface StreamPrimaryAgentChatArgs {
   submissionDigest?: string;
   /** Exact authorized orchestration coordinate from Station's internal relay only. */
   turnCorrelation?: AuthorizedTurnCorrelation;
+  relayTurnId?: string;
   mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
   /**
    * #2589: the orchestration thread this turn relays for (the Station-agent
@@ -220,6 +222,7 @@ export function streamPrimaryAgentChat({
   submissionDigest,
   projectSlug,
   turnCorrelation,
+  relayTurnId,
   mcpPromptOrigin,
   orchestrationThreadId,
   nativeOutputGrant,
@@ -689,6 +692,11 @@ export function streamPrimaryAgentChat({
           )
         : await invokeAgent();
       result = invokedResult;
+      if (relayTurnId) {
+        await streamWriter.write(
+          `${stationRelayInvocationComment(relayTurnId)}\n\n`,
+        );
+      }
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
       ctx.agentStatus.set(slug, 'running');
 

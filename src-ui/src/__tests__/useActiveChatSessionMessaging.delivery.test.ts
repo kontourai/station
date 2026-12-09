@@ -1172,6 +1172,52 @@ describe('useSendMessage: durable before the request', () => {
     ).toBe('unconfirmed');
   });
 
+  it.each([
+    ['client_turn_in_flight', true],
+    ['client_turn_input_conflict', false],
+  ] as const)(
+    'a Station 409 for %s preserves only an existing delivery claim',
+    async (code, unconfirmed) => {
+      const clientTurnId = 'held-by-station';
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          new StationHttpError(409, 'Station refused the current attempt', {
+            code,
+          }),
+          true,
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+
+      await act(async () => {
+        const send = result.current(
+          chat,
+          'codex',
+          undefined,
+          'A message with an existing key',
+          undefined,
+          undefined,
+          clientTurnId,
+        );
+        if (unconfirmed) await expect(send).rejects.toMatchObject({ code });
+        else await send;
+      });
+
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      if (unconfirmed) {
+        expect(message).toBeDefined();
+        expect(messageDeliveryStateFor(state, message!)).toBe('unconfirmed');
+        expect(await outboundDispatch.snapshot()).toEqual([
+          expect.objectContaining({ clientTurnId, status: 'may-have-started' }),
+        ]);
+      } else {
+        expect(await outboundDispatch.snapshot()).toEqual([]);
+        expect(state.deliveryChecks?.[clientTurnId]).not.toBe('indeterminate');
+      }
+    },
+  );
+
   const indeterminateFor = (threadId: string) =>
     Object.assign(
       new ChatHttpError(

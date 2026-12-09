@@ -34,6 +34,10 @@ import {
   decodeDurableAgentFrame,
 } from '../../runtime/agents/durable-agent-lifecycle.js';
 import {
+  INTERNAL_STATION_RELAY_TURN_HEADER,
+  stationRelayInvocationComment,
+} from '../../runtime/streaming/station-relay-invocation.js';
+import {
   forgetDurableInvocationIdentity,
   retainDurableInvocationIdentity,
 } from '../../runtime/agents/durable-invocation-identity.js';
@@ -1514,6 +1518,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
               // `request.opened` (below), so their registry twins are on the
               // card. Same value as `options.conversationId`.
               [INTERNAL_ORCHESTRATION_THREAD_HEADER]: input.threadId,
+              ...(this.#runtimeLocalRelay
+                ? { [INTERNAL_STATION_RELAY_TURN_HEADER]: turnId }
+                : {}),
               ...stationServerScopeHeaders(),
               ...(relayHandoff
                 ? {
@@ -1659,28 +1666,46 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       throw error;
     }
 
-    if (this.#runtimeLocalRelay) this.publish(startedEvent);
-    void this.consumeChatStream(
-      record,
-      turnId,
-      controller,
-      origin,
-      response,
-      modelMetadata,
-    )
-      .catch((error) => {
-        if (this.options.durable?.owns(record.session.threadId, turnId)) return;
-        this.failTurn(
-          record,
-          turnId,
-          controller,
-          origin,
-          error instanceof StationAgentStreamStallError
-            ? error.message
-            : undefined,
-        );
-      })
-      .finally(() => nativeForeground?.refuse());
+    const consume = (onInvocation?: () => void) =>
+      this.consumeChatStream(
+        record,
+        turnId,
+        controller,
+        origin,
+        response,
+        modelMetadata,
+        onInvocation,
+      );
+    const reportStreamFailure = (error: unknown) => {
+      if (this.options.durable?.owns(record.session.threadId, turnId)) return;
+      this.failTurn(
+        record,
+        turnId,
+        controller,
+        origin,
+        error instanceof StationAgentStreamStallError
+          ? error.message
+          : undefined,
+      );
+    };
+    if (this.#runtimeLocalRelay) {
+      await new Promise<void>((resolve, reject) => {
+        void consume(() => {
+          this.publish(startedEvent);
+          resolve();
+        })
+          .catch((error: unknown) => {
+            reject(error);
+            reportStreamFailure(error);
+            controller.abort();
+          })
+          .finally(() => nativeForeground?.refuse());
+      });
+    } else {
+      void consume()
+        .catch(reportStreamFailure)
+        .finally(() => nativeForeground?.refuse());
+    }
     if (nativeForeground) {
       try {
         await nativeForeground.waitForInvocation(controller.signal);
@@ -1927,6 +1952,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     origin: TurnOrigin,
     response: Response,
     modelMetadata: ReturnType<typeof effectiveModelMetadata>,
+    onInvocation?: () => void,
   ): Promise<void> {
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -1935,6 +1961,11 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     let outputText = '';
     let resolvedFinishReason: ReturnType<typeof finishReason> = 'stop';
     let failed = false;
+    const invocationDeadline =
+      performance.now() + STATION_AGENT_STREAM_STALL_TIMEOUT_MS;
+    const invocationMissing = () =>
+      new Error('Station did not confirm the relayed model invocation.');
+    const expectedInvocation = stationRelayInvocationComment(turnId);
     // archive#2649: /chat emits at most one context-injection frame per
     // turn; a later frame (should the route ever re-emit) supersedes.
     let contextInjection: TurnProvenanceContextInjection | undefined;
@@ -1948,16 +1979,32 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     const pendingIdlessToolCalls: PendingIdlessToolCall[] = [];
     try {
       while (true) {
+        const remaining = onInvocation
+          ? invocationDeadline - performance.now()
+          : STATION_AGENT_STREAM_STALL_TIMEOUT_MS;
+        if (remaining <= 0) throw invocationMissing();
         const { done, value } = await readWithStallWatchdog(
           reader,
-          STATION_AGENT_STREAM_STALL_TIMEOUT_MS,
-          (ms) => new StationAgentStreamStallError(ms),
+          remaining,
+          onInvocation
+            ? invocationMissing
+            : (ms) => new StationAgentStreamStallError(ms),
         );
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
+        if (onInvocation && buffer.length > 16_384) throw invocationMissing();
         for (const line of lines) {
+          if (onInvocation) {
+            if (line === expectedInvocation && !controller.signal.aborted) {
+              onInvocation();
+              onInvocation = undefined;
+            } else if (line.startsWith('data: ')) {
+              throw invocationMissing();
+            }
+            continue;
+          }
           if (line.startsWith('id: agent-runtime-v1:')) {
             durableMarker = decodeDurableAgentFrame(line);
             if (!durableMarker || durableMarker.turnId !== turnId)
@@ -2041,6 +2088,8 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         reader.releaseLock();
       } catch {}
     }
+
+    if (onInvocation) throw invocationMissing();
 
     if (controller.signal.aborted) {
       if (

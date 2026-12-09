@@ -20,7 +20,10 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createGateTestRegistry } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
+import {
+  STATION_AGENT_STREAM_STALL_TIMEOUT_MS,
+  StationAgentAdapter,
+} from '../../../providers/adapters/station-agent-adapter.js';
 import { createChatRoutes } from '../../../routes/chat/chat.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import { ManagedModelUnavailableError } from '../../../runtime/plugins/runtime-provider-resolution.js';
@@ -67,7 +70,7 @@ async function relay(
     catalogRefusal?: boolean;
     changeConfigurationAtAdmission?: boolean;
     legacyRetirement?: 'applied' | 'unavailable';
-    script?: () => Response;
+    script?: () => Response | undefined;
   } = {},
 ) {
   const root = makeTempDir('station-relay-refusal-');
@@ -102,12 +105,14 @@ async function relay(
   const spec: AgentSpec = { name: agentId, prompt: '', model };
   const streamText = vi.fn();
   const createModel = vi.fn();
-  const agent = { getMemory: () => null, streamText };
+  const getMemory = vi.fn(() => null);
+  const agent = { getMemory, streamText };
   const responses: unknown[] = [];
   const app = new Hono();
   let outer = new Hono();
   app.all('/api/orchestration/*', (c) => outer.fetch(c.req.raw));
   const ctx = {
+    monitoringEvents: [],
     get orchestrationEventStore() {
       return store;
     },
@@ -146,7 +151,8 @@ async function relay(
   app.use('/api/agents/*', async (c, next) => {
     relayCalls++;
     beforeRelay?.();
-    if (input.script) return input.script();
+    const scripted = input.script?.();
+    if (scripted) return scripted;
     await next();
     if (!c.res.ok) responses.push(await c.res.clone().json());
   });
@@ -338,6 +344,7 @@ async function relay(
   return {
     responses,
     createModel,
+    getMemory,
     streamText,
     claim,
     modelInventory,
@@ -636,60 +643,136 @@ test('a diagnostic observed early cannot retire the linked invoking boundary', a
   }
 });
 
-test('an error after HTTP 2xx SSE preserves acceptance and never becomes a pre-effect refusal', async () => {
+test('the real relay keeps a setup failure after SSE opens unconfirmed across restart', async () => {
+  const f = await relay({ active: true, appDefault: 'first' });
+  f.getMemory.mockImplementationOnce(() => {
+    throw new Error('Synthetic setup failure before invoking the model');
+  });
+
+  await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
+    code: 'foreground_message_indeterminate',
+    outcome: 'indeterminate',
+    stationEnvelope: true,
+  });
+  expect(f.claim).toHaveBeenCalledOnce();
+  expect(f.streamText).not.toHaveBeenCalled();
+  expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  await f.restart();
+  await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
+    status: 409,
+    code: 'client_turn_in_flight',
+    stationEnvelope: true,
+  });
+  expect(f.relayCalls()).toBe(1);
+});
+
+test('the real relay preserves acceptance when the invoked model stream subsequently fails', async () => {
+  const f = await relay({ active: true, appDefault: 'first' });
+  f.streamText.mockResolvedValueOnce({
+    fullStream: (async function* () {
+      yield { type: 'text-delta', text: 'Partial fixture answer' };
+      throw new Error('Synthetic failure after model acceptance');
+    })(),
+  });
+
+  const accepted = await f.sdk.continue('relay-key');
+  expect(accepted).toMatchObject({
+    conversationId,
+    providerTurnId: expect.any(String),
+  });
+  expect(f.streamText).toHaveBeenCalledOnce();
+  await vi.waitFor(() => {
+    expect(f.store.listEventPayloads(threadId, ['runtime.error'])).toEqual([
+      expect.objectContaining({ turnId: accepted.providerTurnId }),
+    ]);
+  });
+  expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([
+    expect.objectContaining({ turnId: accepted.providerTurnId }),
+  ]);
+  expect(await f.sdk.continue('relay-key')).toMatchObject({
+    providerTurnId: accepted.providerTurnId,
+  });
+  expect(f.relayCalls()).toBe(1);
+});
+
+test.each([
+  ['EOF', ': turn-key\n\n'],
+  [
+    'an explicit error',
+    'data: {"type":"error","errorText":"Setup failed"}\n\n',
+  ],
+  ['a different turn', ': station-relay-invoked another-turn\n\n'],
+])(
+  'relay SSE with %s before matching invocation evidence is indeterminate',
+  async (_case, body) => {
+    const f = await relay({
+      script: () =>
+        new Response(body, {
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+    });
+    await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
+      code: 'foreground_message_indeterminate',
+      outcome: 'indeterminate',
+    });
+    expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+    expect(f.relayCalls()).toBe(1);
+  },
+);
+
+test('an open but silent relay stream never acknowledges model invocation', async () => {
   const f = await relay({
     script: () =>
       new Response(
-        'data: ' +
-          JSON.stringify({
-            type: 'error',
-            errorText: marked.error,
-            code: marked.code,
-            failurePhase: marked.failurePhase,
-          }) +
-          '\n\ndata: [DONE]\n\n',
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(': turn-key\n\n'));
+          },
+        }),
         { headers: { 'content-type': 'text/event-stream' } },
       ),
   });
-  const accepted = await f.send();
-  expect(accepted).toMatchObject({ receipt: { status: 'accepted' } });
-  await vi.waitFor(() => {
-    const errors = f.store.listEventPayloads(threadId, ['runtime.error']);
-    expect(errors).not.toHaveLength(0);
-    for (const error of errors) {
-      expect(error).not.toMatchObject({ code: 'model_provider_ambiguous' });
-      expect(error).not.toHaveProperty('failurePhase', 'refused');
-    }
-  });
-  if (!accepted.result || !('turnId' in accepted.result))
-    throw new Error('Expected the accepted turn identity');
-  expect(await f.send()).toMatchObject({
-    result: { threadId, turnId: accepted.result.turnId },
-  });
-  expect(f.relayCalls()).toBe(1);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const timers = vi.spyOn(globalThis, 'setTimeout');
+  try {
+    const failure = expect(f.send()).rejects.toMatchObject({
+      code: 'foreground_message_indeterminate',
+      outcome: 'indeterminate',
+    });
+    await vi.waitFor(() =>
+      expect(
+        timers.mock.calls.some(
+          ([, ms]) =>
+            typeof ms === 'number' &&
+            ms > STATION_AGENT_STREAM_STALL_TIMEOUT_MS / 2 &&
+            ms <= STATION_AGENT_STREAM_STALL_TIMEOUT_MS,
+        ),
+      ).toBe(true),
+    );
+    await vi.advanceTimersByTimeAsync(STATION_AGENT_STREAM_STALL_TIMEOUT_MS);
+    await failure;
+    expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  } finally {
+    timers.mockRestore();
+    vi.useRealTimers();
+  }
 });
 
 test.each(['applied', 'unavailable'] as const)(
   'legacy retirement %s releases the key only after acknowledgment',
   async (legacyRetirement) => {
-    let admittedCalls = 0;
     let serveRefusal = true;
-    let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
     const f = await relay({
       legacyRetirement,
-      script: () => {
-        if (serveRefusal) return Response.json(marked, { status: 409 });
-        admittedCalls++;
-        return new Response(
-          new ReadableStream<Uint8Array>({
-            start: (controller) => {
-              stream = controller;
-              controller.enqueue(new TextEncoder().encode(': attached\n\n'));
-            },
-          }),
-          { headers: { 'content-type': 'text/event-stream' } },
-        );
-      },
+      active: true,
+      appDefault: 'first',
+      script: () =>
+        serveRefusal ? Response.json(marked, { status: 409 }) : undefined,
+    });
+    f.streamText.mockResolvedValue({
+      fullStream: (async function* () {
+        yield { type: 'text-delta', textDelta: 'Fixture answer' };
+      })(),
     });
     if (legacyRetirement === 'applied') {
       await expect(f.send()).rejects.toMatchObject({
@@ -704,14 +787,10 @@ test.each(['applied', 'unavailable'] as const)(
       // Exercise the released key through the current acceptance boundary.
       f.restoreCurrentBoundary();
       serveRefusal = false;
-      try {
-        await expect(f.send()).resolves.toMatchObject({
-          receipt: { status: 'accepted' },
-        });
-      } finally {
-        stream?.close();
-      }
-      expect(admittedCalls).toBe(1);
+      await expect(f.send()).resolves.toMatchObject({
+        receipt: { status: 'accepted' },
+      });
+      expect(f.streamText).toHaveBeenCalledOnce();
       expect(f.relayCalls()).toBe(2);
     } else {
       await expect(f.send()).rejects.toMatchObject({
@@ -722,7 +801,7 @@ test.each(['applied', 'unavailable'] as const)(
         code: 'foreground_message_indeterminate',
         outcome: 'indeterminate',
       });
-      expect(admittedCalls).toBe(0);
+      expect(f.streamText).not.toHaveBeenCalled();
       expect(f.relayCalls()).toBe(1);
     }
   },
@@ -734,11 +813,15 @@ test('fixing saved provider configuration admits a new key without replaying the
     code: 'model_provider_ambiguous',
   });
   f.appConfig.defaultLLMProvider = 'first';
-  f.streamText.mockRejectedValueOnce(new Error('Synthetic downstream failure'));
   await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
     code: 'client_turn_settled',
   });
   expect(f.relayCalls()).toBe(1);
+  f.streamText.mockResolvedValueOnce({
+    fullStream: (async function* () {
+      throw new Error('Synthetic downstream failure after invocation');
+    })(),
+  });
   await expect(f.sdk.continue('new-key')).resolves.toMatchObject({
     conversationId,
   });

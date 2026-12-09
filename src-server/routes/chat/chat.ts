@@ -34,6 +34,7 @@ import {
   readNativeOutputRelayCompanion,
   readSkillExperienceRelayContext,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
+import { INTERNAL_STATION_RELAY_TURN_HEADER } from '../../runtime/streaming/station-relay-invocation.js';
 import {
   INTERNAL_NATIVE_WORKSPACE_HEADER,
   type NativeExecutionWorkspace,
@@ -499,6 +500,9 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
 
       agent = await projectToolContext(ctx, slug, projectSlug, agent);
 
+      const relayTurnId = matchedRelay
+        ? c.req.header(INTERNAL_STATION_RELAY_TURN_HEADER)
+        : undefined;
       const streamed = streamPrimaryAgentChat({
         c,
         ctx,
@@ -526,6 +530,10 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         dedupStore: new ChatTurnDedupStore(ctx.orchestrationEventStore),
         submissionDigest,
         turnCorrelation,
+        relayTurnId:
+          !turnCorrelation || relayTurnId === turnCorrelation.turnId
+            ? relayTurnId
+            : undefined,
         ...(mcpPromptOrigin ? { mcpPromptOrigin } : {}),
         // A relay thread that is not this request's own conversation is
         // ignored, never trusted for another conversation's approvals.

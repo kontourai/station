@@ -29,6 +29,7 @@ import {
   type TurnDeliveryInspection,
   type TurnDeliveryOutcome,
 } from '@kontourai/station-contracts/orchestration';
+import { CLIENT_TURN_IN_FLIGHT_CODE } from '@kontourai/station-contracts/provider';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { createStore, get, promisifyRequest, set, update } from 'idb-keyval';
 import type { ChatStationBindingV1 } from '../connections/station-connection';
@@ -851,19 +852,36 @@ export function readForeground(error: unknown):
   const candidate = error as {
     code?: unknown;
     outcome?: unknown;
+    status?: unknown;
+    stationEnvelope?: unknown;
     detail?: { session?: { threadId?: unknown } };
   };
+  const retainedKey =
+    candidate.code === CLIENT_TURN_IN_FLIGHT_CODE &&
+    candidate.status === 409 &&
+    candidate.stationEnvelope === true;
   if (
     !(
       candidate.code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
       candidate.outcome === 'indeterminate'
     ) &&
+    !retainedKey &&
     !(
       candidate.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
       !isVerifiedProviderAmbiguityRefusal(error)
     )
   ) {
     return undefined;
+  }
+  if (retainedKey) {
+    return {
+      translation: {
+        title: 'Message delivery needs confirmation',
+        body: 'Your earlier send may have reached the agent.',
+        hint: 'Check delivery before sending another message.',
+        indeterminateSession: true,
+      },
+    };
   }
   const sessionId =
     typeof candidate.detail?.session?.threadId === 'string'
