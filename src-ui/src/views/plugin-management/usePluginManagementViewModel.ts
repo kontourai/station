@@ -532,204 +532,202 @@ export function usePluginManagementViewModel() {
       ? activeProposal?.id
       : undefined;
     const confirmProposal = captureProposal(proposalId);
-    publishInboxDecision(
-      installMutation.mutateAsync(
-        {
-          source,
-          ...(proposalId ? { proposalId } : {}),
-          skip: skipList || Array.from(previewSkips),
-          dataPolicy,
-          expectedInstallation: basis.installationRevision,
-          consent: {
-            registryTrustRevision: basis.registryTrustRevision,
-            ...(basis.grantRevision !== undefined
-              ? { grantRevision: basis.grantRevision }
-              : {}),
-            permissions: basis.permissions.required,
-            contentDigest: basis.contentDigest,
-            ...(basis.gitMetadata ? { gitMetadata: basis.gitMetadata } : {}),
-            dependencies: (basis.dependencies ?? []).map(
-              (dependency) => dependency.id,
-            ),
-            ...((basis.dependencies ?? []).some(
-              (dependency) => dependency.consent,
-            )
-              ? {
-                  dependencyApprovals: (basis.dependencies ?? []).flatMap(
-                    (dependency) =>
-                      dependency.consent
-                        ? [
-                            {
-                              id: dependency.id,
-                              registryTrustRevision:
-                                dependency.consent.registryTrustRevision,
-                              ...(dependency.consent.grantRevision !== undefined
-                                ? {
-                                    grantRevision:
-                                      dependency.consent.grantRevision,
-                                  }
-                                : {}),
-                              permissions: dependency.consent.permissions,
-                              contentDigest: dependency.consent.contentDigest,
-                              dependencies: dependency.consent.dependencies,
-                            },
-                          ]
-                        : [],
-                  ),
-                }
-              : {}),
-          },
+    const mutation = installMutation.mutateAsync(
+      {
+        source,
+        ...(proposalId ? { proposalId } : {}),
+        skip: skipList || Array.from(previewSkips),
+        dataPolicy,
+        expectedInstallation: basis.installationRevision,
+        consent: {
+          registryTrustRevision: basis.registryTrustRevision,
+          ...(basis.grantRevision !== undefined
+            ? { grantRevision: basis.grantRevision }
+            : {}),
+          permissions: basis.permissions.required,
+          contentDigest: basis.contentDigest,
+          ...(basis.gitMetadata ? { gitMetadata: basis.gitMetadata } : {}),
+          dependencies: (basis.dependencies ?? []).map(
+            (dependency) => dependency.id,
+          ),
+          ...((basis.dependencies ?? []).some(
+            (dependency) => dependency.consent,
+          )
+            ? {
+                dependencyApprovals: (basis.dependencies ?? []).flatMap(
+                  (dependency) =>
+                    dependency.consent
+                      ? [
+                          {
+                            id: dependency.id,
+                            registryTrustRevision:
+                              dependency.consent.registryTrustRevision,
+                            ...(dependency.consent.grantRevision !== undefined
+                              ? {
+                                  grantRevision:
+                                    dependency.consent.grantRevision,
+                                }
+                              : {}),
+                            permissions: dependency.consent.permissions,
+                            contentDigest: dependency.consent.contentDigest,
+                            dependencies: dependency.consent.dependencies,
+                          },
+                        ]
+                      : [],
+                ),
+              }
+            : {}),
         },
-        {
-          onSuccess: async (data) => {
-            setShowInstallModal(false);
-            if (reinstalling) setReinstall(null);
-            if (proposalId) setActiveProposal(null);
-            const unapplied = pluginLifecycleUnapplied(data);
-            if (unapplied) {
-              // Installed but not active. Trusted permissions stay owed, but
-              // their host review refuses a plugin that is not active, so
-              // asking now would take a yes that cannot be recorded; the row's
-              // permissions ask once recovery activates it.
-              setInstallSource('');
-              const installedName =
-                data.plugin?.displayName || data.plugin?.name || displayName;
-              setMessage({
-                type: unappliedTone(unapplied),
-                text: unappliedMessage('installed', installedName, unapplied),
-              });
-              if (data.plugin?.name) selectPlugin(data.plugin.name);
-              // The server's own instruction for an unlisted selection; a
-              // reload replays nothing the person approved.
-              if (unapplied.kind === 'projection') {
-                await reloadPluginsMutation.mutateAsync().catch(() => {});
-                await reloadClientPluginRegistry();
-              }
-              return;
-            }
-            const installedPlugin = data.plugin;
-            if (!installedPlugin) {
-              setMessage({
-                type: 'error',
-                text: 'Station did not return installed plugin details. Refresh Apps › Library before continuing.',
-              });
-              await reloadPluginsMutation.mutateAsync().catch(() => {});
-              await reloadClientPluginRegistry();
-              return;
-            }
-            const pluginName =
-              installedPlugin.displayName || installedPlugin.name;
-            const pending = data.permissions?.pendingConsent;
-
-            if (pending?.length) {
-              const approved = await requestConsent(
-                installedPlugin.name,
-                pluginName,
-                pending,
-              );
-              if (!approved) {
-                setMessage({
-                  type: 'error',
-                  text: consentFailureMessage(pluginName, pending),
-                });
-                await reloadPluginsMutation.mutateAsync().catch((error) => {
-                  console.warn('Plugin reload failed', error);
-                });
-                await reloadClientPluginRegistry();
-                return;
-              }
-            }
-            const dependencyStatus = installedDependencyPermissions(data);
-            if (
-              dependencyStatus === undefined &&
-              (basis.dependencies?.length ?? 0) > 0
-            ) {
-              setMessage({
-                type: 'error',
-                text: `${pluginName} is installed, but Station did not report current dependency approval status. Check Apps › Library on the Station host.`,
-              });
-              await reloadPluginsMutation.mutateAsync().catch(() => {});
-              await reloadClientPluginRegistry();
-              return;
-            }
-            for (const dependency of dependencyStatus ?? []) {
-              const dependencyPending = dependency.pendingConsent;
-              if (dependencyPending.length === 0) continue;
-              const approved = await requestConsent(
-                dependency.id,
-                dependency.id,
-                dependencyPending,
-              );
-              if (!approved) {
-                setMessage({
-                  type: 'error',
-                  text: consentFailureMessage(
-                    `Dependency ${dependency.id}`,
-                    dependencyPending,
-                  ),
-                });
-                await reloadPluginsMutation.mutateAsync().catch(() => {});
-                await reloadClientPluginRegistry();
-                return;
-              }
-            }
-
+      },
+      {
+        onSuccess: async (data) => {
+          setShowInstallModal(false);
+          if (reinstalling) setReinstall(null);
+          if (proposalId) setActiveProposal(null);
+          const unapplied = pluginLifecycleUnapplied(data);
+          if (unapplied) {
+            // Installed but not active. Trusted permissions stay owed, but
+            // their host review refuses a plugin that is not active, so
+            // asking now would take a yes that cannot be recorded; the row's
+            // permissions ask once recovery activates it.
             setInstallSource('');
+            const installedName =
+              data.plugin?.displayName || data.plugin?.name || displayName;
             setMessage({
-              type: 'success',
-              text: `Installed ${pluginName}. Setting up tools...`,
+              type: unappliedTone(unapplied),
+              text: unappliedMessage('installed', installedName, unapplied),
             });
-
-            try {
-              await reloadPluginsMutation.mutateAsync();
-            } catch (error) {
-              console.warn('Plugin reload failed', error);
+            if (data.plugin?.name) selectPlugin(data.plugin.name);
+            // The server's own instruction for an unlisted selection; a
+            // reload replays nothing the person approved.
+            if (unapplied.kind === 'projection') {
+              await reloadPluginsMutation.mutateAsync().catch(() => {});
+              await reloadClientPluginRegistry();
             }
+            return;
+          }
+          const installedPlugin = data.plugin;
+          if (!installedPlugin) {
+            setMessage({
+              type: 'error',
+              text: 'Station did not return installed plugin details. Refresh Apps › Library before continuing.',
+            });
+            await reloadPluginsMutation.mutateAsync().catch(() => {});
             await reloadClientPluginRegistry();
+            return;
+          }
+          const pluginName =
+            installedPlugin.displayName || installedPlugin.name;
+          const pending = data.permissions?.pendingConsent;
 
-            const agents = installedPlugin.agents || [];
-            if (agents.length > 0) {
-              const slug = agents[0].slug;
-              const health = await waitForAgentHealth(slug);
-              if (!health) {
-                console.warn('Agent health poll timed out', { slug });
-              }
-            }
-
-            queryClient.invalidateQueries({ queryKey: ['agents'] });
-            queryClient.invalidateQueries({ queryKey: ['projects'] });
-            setMessage({
-              type: 'success',
-              text: reinstalling
-                ? `Reinstalled ${pluginName} from ${reinstalling.projectName}.${reinstalledDataSentence(data)}`
-                : `${pluginName} is ready.`,
-            });
-
-            if (data.layout?.slug && !reinstalling) {
-              setQuickProjectName(pluginName);
-              setSelectedProjects(new Set());
-              setLayoutAssignment({
-                pluginName: installedPlugin.name,
-                displayName: pluginName,
-                layoutSlug: data.layout.slug,
-              });
-            }
-          },
-          onError: (error) => {
-            if (reinstalling) {
-              setReinstall(null);
+          if (pending?.length) {
+            const approved = await requestConsent(
+              installedPlugin.name,
+              pluginName,
+              pending,
+            );
+            if (!approved) {
               setMessage({
                 type: 'error',
-                text: `${displayName} was not reinstalled: ${error.message}`,
+                text: consentFailureMessage(pluginName, pending),
               });
+              await reloadPluginsMutation.mutateAsync().catch((error) => {
+                console.warn('Plugin reload failed', error);
+              });
+              await reloadClientPluginRegistry();
               return;
             }
-            setInstallMessage({ type: 'error', text: error.message });
-          },
+          }
+          const dependencyStatus = installedDependencyPermissions(data);
+          if (
+            dependencyStatus === undefined &&
+            (basis.dependencies?.length ?? 0) > 0
+          ) {
+            setMessage({
+              type: 'error',
+              text: `${pluginName} is installed, but Station did not report current dependency approval status. Check Apps › Library on the Station host.`,
+            });
+            await reloadPluginsMutation.mutateAsync().catch(() => {});
+            await reloadClientPluginRegistry();
+            return;
+          }
+          for (const dependency of dependencyStatus ?? []) {
+            const dependencyPending = dependency.pendingConsent;
+            if (dependencyPending.length === 0) continue;
+            const approved = await requestConsent(
+              dependency.id,
+              dependency.id,
+              dependencyPending,
+            );
+            if (!approved) {
+              setMessage({
+                type: 'error',
+                text: consentFailureMessage(
+                  `Dependency ${dependency.id}`,
+                  dependencyPending,
+                ),
+              });
+              await reloadPluginsMutation.mutateAsync().catch(() => {});
+              await reloadClientPluginRegistry();
+              return;
+            }
+          }
+
+          setInstallSource('');
+          setMessage({
+            type: 'success',
+            text: `Installed ${pluginName}. Setting up tools...`,
+          });
+
+          try {
+            await reloadPluginsMutation.mutateAsync();
+          } catch (error) {
+            console.warn('Plugin reload failed', error);
+          }
+          await reloadClientPluginRegistry();
+
+          const agents = installedPlugin.agents || [];
+          if (agents.length > 0) {
+            const slug = agents[0].slug;
+            const health = await waitForAgentHealth(slug);
+            if (!health) {
+              console.warn('Agent health poll timed out', { slug });
+            }
+          }
+
+          queryClient.invalidateQueries({ queryKey: ['agents'] });
+          queryClient.invalidateQueries({ queryKey: ['projects'] });
+          setMessage({
+            type: 'success',
+            text: reinstalling
+              ? `Reinstalled ${pluginName} from ${reinstalling.projectName}.${reinstalledDataSentence(data)}`
+              : `${pluginName} is ready.`,
+          });
+
+          if (data.layout?.slug && !reinstalling) {
+            setQuickProjectName(pluginName);
+            setSelectedProjects(new Set());
+            setLayoutAssignment({
+              pluginName: installedPlugin.name,
+              displayName: pluginName,
+              layoutSlug: data.layout.slug,
+            });
+          }
         },
-      ),
-      confirmProposal,
+        onError: (error) => {
+          if (reinstalling) {
+            setReinstall(null);
+            setMessage({
+              type: 'error',
+              text: `${displayName} was not reinstalled: ${error.message}`,
+            });
+            return;
+          }
+          setInstallMessage({ type: 'error', text: error.message });
+        },
+      },
     );
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   /**
@@ -807,35 +805,34 @@ export function usePluginManagementViewModel() {
   function updatePlugin(name: string, proposalId?: string) {
     setMessage(null);
     const confirmProposal = captureProposal(proposalId);
-    publishInboxDecision(
-      updateMutation.mutateAsync(proposalId ? { name, proposalId } : name, {
-        onSuccess: (data) => {
-          const unapplied = pluginLifecycleUnapplied(data);
-          if (unapplied) {
-            // Saved, not applied. The receipt's `recovery` says whether the
-            // row now needs recovery; open it either way.
-            setMessage({
-              type: unappliedTone(unapplied),
-              text: unappliedMessage(
-                'updated',
-                data.plugin?.name || name,
-                unapplied,
-              ),
-            });
-            selectPlugin(data.plugin?.name || name);
-            if (unapplied.kind === 'projection')
-              void reloadPluginsMutation.mutateAsync().catch(() => {});
-            return;
-          }
+    const target = proposalId ? { name, proposalId } : name;
+    const mutation = updateMutation.mutateAsync(target, {
+      onSuccess: (data) => {
+        const unapplied = pluginLifecycleUnapplied(data);
+        if (unapplied) {
+          // Saved, not applied. The receipt's `recovery` says whether the
+          // row now needs recovery; open it either way.
           setMessage({
-            type: 'success',
-            text: `Updated ${data.plugin?.name || name} to v${data.plugin?.version}`,
+            type: unappliedTone(unapplied),
+            text: unappliedMessage(
+              'updated',
+              data.plugin?.name || name,
+              unapplied,
+            ),
           });
-        },
-        onError: (error) => setMessage({ type: 'error', text: error.message }),
-      }),
-      confirmProposal,
-    );
+          selectPlugin(data.plugin?.name || name);
+          if (unapplied.kind === 'projection')
+            void reloadPluginsMutation.mutateAsync().catch(() => {});
+          return;
+        }
+        setMessage({
+          type: 'success',
+          text: `Updated ${data.plugin?.name || name} to v${data.plugin?.version}`,
+        });
+      },
+      onError: (error) => setMessage({ type: 'error', text: error.message }),
+    });
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   /** #2323 S5: the open update proposal the person confirmed. */
@@ -860,42 +857,41 @@ export function usePluginManagementViewModel() {
         : undefined;
     if (activeProposal?.kind === 'remove') setActiveProposal(null);
     const confirmProposal = captureProposal(proposalId);
-    publishInboxDecision(
-      removeMutation.mutateAsync(proposalId ? { name, proposalId } : name, {
-        onSuccess: async (result) => {
-          // Short on purpose: the toast sits over the top of a phone's list and
-          // must stay within two lines at 320px so it covers no control.
-          const kept = result.lifecycle?.reclamation === 'not-proven';
-          // A removal activates nothing, so a saved removal whose runtime reload
-          // did not finish is completed by Station's next reconciliation.
-          const unloading = Boolean(pluginLifecycleUnapplied(result));
-          const removed: PluginMessage = {
-            type: 'success',
-            text: unloading
-              ? kept
-                ? `Removed ${name}, still unloading. Data and code kept.`
-                : `Removed ${name}. It finishes unloading in the background.`
-              : kept
-                ? `Removed ${name}. Its data and code are retained.`
-                : `Removed ${name}.`,
-          };
-          if (toast) {
-            setMessage(null);
-            toast.showToast(
-              removed.text,
-              undefined,
-              undefined,
-              undefined,
-              'success',
-            );
-          } else setMessage(removed);
-          deselectPlugin();
-          await reloadClientPluginRegistry();
-        },
-        onError: (error) => setMessage({ type: 'error', text: error.message }),
-      }),
-      confirmProposal,
-    );
+    const target = proposalId ? { name, proposalId } : name;
+    const mutation = removeMutation.mutateAsync(target, {
+      onSuccess: async (result) => {
+        // Short on purpose: the toast sits over the top of a phone's list and
+        // must stay within two lines at 320px so it covers no control.
+        const kept = result.lifecycle?.reclamation === 'not-proven';
+        // A removal activates nothing, so a saved removal whose runtime reload
+        // did not finish is completed by Station's next reconciliation.
+        const unloading = Boolean(pluginLifecycleUnapplied(result));
+        const removed: PluginMessage = {
+          type: 'success',
+          text: unloading
+            ? kept
+              ? `Removed ${name}, still unloading. Data and code kept.`
+              : `Removed ${name}. It finishes unloading in the background.`
+            : kept
+              ? `Removed ${name}. Its data and code are retained.`
+              : `Removed ${name}.`,
+        };
+        if (toast) {
+          setMessage(null);
+          toast.showToast(
+            removed.text,
+            undefined,
+            undefined,
+            undefined,
+            'success',
+          );
+        } else setMessage(removed);
+        deselectPlugin();
+        await reloadClientPluginRegistry();
+      },
+      onError: (error) => setMessage({ type: 'error', text: error.message }),
+    });
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   async function revokePermission(pluginName: string, permission: string) {
