@@ -2579,7 +2579,8 @@ stopped the Agent's turn (any other stop reads `failed`). Each row's `decisions`
 `suppressed` (with a reason) for an `observe` rule, `intent-retained` or
 `suppressed` for a `live` one, plus the rule name, action kind, Project, Agent
 and episode id. `polls` retains partial coverage and failed observations with
-their last poll time and cursor; missing coverage is not success.
+their last poll time, cursor and next due time (from the source's current
+interval); missing coverage is not success.
 
 `sources` and `rules` print the configuration with its
 `configurationFingerprint`. `source-create` creates a disabled `github-poll`
