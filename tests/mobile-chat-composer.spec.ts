@@ -33,7 +33,10 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import {
+  composerModelTrigger,
+  MODEL_PICKER_NAME,
+} from './helpers/model-picker';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -259,16 +262,15 @@ async function openComposer(
   const textarea = page.locator('textarea[placeholder*="Type a message"]');
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
+    const composer = page.locator('.chat-input').filter({ has: textarea });
+    await expect(await composerModelTrigger(composer)).toContainText(
+      'Selected Test Model',
+    );
     await expect(
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(composer, (panel) =>
         panel.getByRole('button', { name: /^Approval mode:/ }),
       ),
     ).toBeVisible();
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-    ).toContainText('Selected Test Model');
   }
   // The dock settles its height before geometry is compared; compare boxes
   // from one frame, not from a transition.
@@ -6525,11 +6527,7 @@ for (const width of [320, 390, 1280]) {
       await page.locator('.chat-input').screenshot({
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
-      await (
-        await runSetupControl(activeComposer, (panel) =>
-          panel.locator('.chat-input__model-btn'),
-        )
-      ).click();
+      await (await composerModelTrigger(activeComposer)).click();
       const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();

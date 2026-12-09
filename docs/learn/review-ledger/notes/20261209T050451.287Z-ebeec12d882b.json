@@ -1,0 +1,173 @@
+{
+  "revision": "13df56ec6585ca4171d42f6ee0d05bfb8b4fa0eb",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the Project defaults response, direct member start admission and current-Station guard. The host checkout field is visible to the Project owner, and the composer refreshes only while a local start is blocked and visible.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the worktree-base omission for shared members and shared workspace mode. The three existing statuses remain the wire values.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the Project defaults response, direct member start admission and current-Station guard. The host checkout field is visible to the Project owner, and the composer refreshes only while a local start is blocked and visible.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the Project defaults response, direct member start admission and current-Station guard. The host checkout field is visible to the Project owner, and the composer refreshes only while a local start is blocked and visible.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the worktree-base omission for shared members and shared workspace mode. The three existing statuses remain the wire values.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the worktree-base omission for shared members and shared workspace mode. The three existing statuses remain the wire values.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the worktree-base omission for shared members and shared workspace mode. The three existing statuses remain the wire values.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked chat-defaults admission against the Agent audience gate. Members retain their own defaults and the operator alone gets the checkout check. The other Project routes keep their existing grants.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked chat-defaults admission against the Agent audience gate. Members retain their own defaults and the operator alone gets the checkout check. The other Project routes keep their existing grants.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked chat-defaults admission against the Agent audience gate. Members retain their own defaults and the operator alone gets the checkout check. The other Project routes keep their existing grants.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked chat-defaults admission against the Agent audience gate. Members retain their own defaults and the operator alone gets the checkout check. The other Project routes keep their existing grants.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Checked chat-defaults admission against the Agent audience gate. Members retain their own defaults and the operator alone gets the checkout check. The other Project routes keep their existing grants.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked chat-defaults admission against the Agent audience gate. Members retain their own defaults and the operator alone gets the checkout check. The other Project routes keep their existing grants.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the first-commit cache expiry, coalesced read timing and quiet exit with a timeout. The test uses tracked real Git repositories and existing route admission.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked runtime route composition. The chat-defaults route skips the checkout probe for admitted members, and still passes caller-specific defaults through the same view. The other cited mounts and depicted journeys retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked mounted recovery and poll suppression for a remote destination, hidden Home and collapsed dock. The worktree reason has status semantics and still describes disabled Start.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked mounted recovery and poll suppression for a remote destination, hidden Home and collapsed dock. The worktree reason has status semantics and still describes disabled Start.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the separate-folder reason, its status role, Start description and the preserved setup controls. The layout and the existing captures still depict their stated scenarios.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Home visibility gate and local start choice. A hidden Home composer does not refresh the host checkout. The cited images still depict their documented states.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the Home visibility gate and local start choice. A hidden Home composer does not refresh the host checkout. The cited images still depict their documented states.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the Home visibility gate and local start choice. A hidden Home composer does not refresh the host checkout. The cited images still depict their documented states.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Home visibility gate and local start choice. A hidden Home composer does not refresh the host checkout. The cited images still depict their documented states.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the dock visibility and local start conditions. An expanded, blocked draft can recover and a collapsed or remote draft does not poll. The cited captures retain their documented meanings.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the dock visibility and local start conditions. An expanded, blocked draft can recover and a collapsed or remote draft does not poll. The cited captures retain their documented meanings.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the dock visibility and local start conditions. An expanded, blocked draft can recover and a collapsed or remote draft does not poll. The cited captures retain their documented meanings.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the dock visibility and local start conditions. An expanded, blocked draft can recover and a collapsed or remote draft does not poll. The cited captures retain their documented meanings.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the dock visibility and local start conditions. An expanded, blocked draft can recover and a collapsed or remote draft does not poll. The cited captures retain their documented meanings.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the dock visibility and local start conditions. An expanded, blocked draft can recover and a collapsed or remote draft does not poll. The cited captures retain their documented meanings.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the scoped defaults query and its refetch method. Start surfaces now decide when a visible local block can refresh; the shared query keeps the same authority and default selection.","inputs":["src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the scoped defaults query and its refetch method. Start surfaces now decide when a visible local block can refresh; the shared query keeps the same authority and default selection.","inputs":["src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the late refusal with the exported API error and the app error card. The default HEAD failure has a first-commit hint, both cases retain Details and Send again, and other worktree refusals use the earlier translation.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]}
+  ]
+}

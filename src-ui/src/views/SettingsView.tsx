@@ -4,6 +4,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
@@ -1228,6 +1229,23 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       hasUnsavedChanges={hasChanges}
                       provenance={stationProvenance}
                     />
+                    {isOperator && (
+                      <PageRow
+                        label="Safe mode"
+                        description="Restart this window with plugin browser code paused."
+                        control={
+                          <Button
+                            onClick={() =>
+                              guard(() =>
+                                window.location.assign(SAFE_MODE_PATH),
+                              )
+                            }
+                          >
+                            Enter Safe mode
+                          </Button>
+                        }
+                      />
+                    )}
                     {/* #4305: whether this Station shares Projects with local
                   accounts at all; the account list below manages them. */}
                     <AccountSharingSection />

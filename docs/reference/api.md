@@ -124,18 +124,35 @@ The transcript is never edited. See
 ## Worktree output settlement
 
 `GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement}}`: the Session's one
+`{success:true, data:{settlement, worktree}}`: the one
 [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`. It uses Session read authority and the orchestration read scope.
+or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
+createdAt}`), or `null` when it has none of its own. It uses Session read
+authority and the orchestration read scope. With `?inspect=1`, for a person
+and while no settlement is settled (none, or a discard that did not finish),
+`data.inspection` says what a discard would lose now
+(`WorktreeDiscardInspection`): `missing`, `unreadable` with a detail, or
+`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
+ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
+has commits and the base names no branch to compare with), `baseBranch`,
+`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
+time for a Session; the plain read does not.
+
+A conversation's worktree belongs to its first Session, whose id is the
+conversation's. Any Session of the conversation names it in the path: a later
+Session's id resolves to that owner, the record is kept under the owner, and
+the caller needs authority over both.
 
 `POST` to the same path settles it once. It requires an authenticated person
 with Session mutation authority and the orchestration operate scope; agent
 callers are refused. The strict body is one of
-`{requestKey, outcome:'discarded', acceptUncommittedLoss?}`,
+`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?}`,
 `{requestKey, outcome:'kept'}` or
 `{requestKey, outcome:'released', pullRequest:{provider, host, repository:{owner, name}, ref}}`.
 `requestKey` is 1–128 characters of `A-Z a-z 0-9 . _ : -`. A body that names
-an `actor` is refused with 400: the actor is the request's principal. The
+an `actor` is refused with 400: the actor is the request's principal.
+`expectedHead` is the commit id the person was shown; a branch whose head is
+another commit is refused with `branch-moved` and nothing is removed. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
@@ -156,13 +173,27 @@ is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
-`branch-moved`, `worktree-path-not-a-directory`, `worktree-replaced`,
+`branch-moved`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing. Outcomes, evidence and crash behavior are described in
+records and removes nothing, with one exception: `removal-failed` means Git
+did not remove the worktree, and the answer's sentence says which way. Git
+refused before deleting anything (the worktree is locked, or another refusal
+Git explains when asked directly), or Git stopped partway because a file in
+it is open in another program or a folder in it is read-only, and may have
+removed part of it. The discard stays recorded as pending. Git drops a
+worktree's registration even when it could not delete every file, so the next
+discard may find a folder Git no longer lists: it answers
+`folder-left-behind`, names the folder, and removes nothing. Station deletes
+no folder Git does not list as the worktree; once a person has deleted it, a
+discard finishes. While a discard is pending, the inspection reports that
+folder as `left-behind`. Any other failure is a 500, not one of these codes.
+Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
-No SDK or CLI command calls this route yet.
+The SDK's `worktree-settlement` client reads this route and sends a discard;
+no CLI command calls it.
 
 This reference explains selected HTTP route families and their current owners.
 It is not a complete endpoint inventory. Request examples use illustrative IDs;
@@ -410,8 +441,17 @@ member admitted to the Project reads it too, with only their own values,
 because the start applies the same approval layer to their chats; any other
 caller gets 404. A member's composer does not see the Project's model fields,
 so for a member `fixed` means the Agent's own model chain; `last-used` still
-uses the member's own recorded model. The composer only displays this view
-("Set when the chat starts" until it is read) and never waits for it to send.
+uses the member's own recorded model. The composer shows “Set when the chat
+starts” until it reads the approval default. The first send can resolve
+approval even without a cached answer.
+
+For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
+HEAD resolves to a commit and `no-commits` when it does not, as with a new
+repository or an orphan branch. `unchecked` covers a folder without a
+repository, a read that is refused or fails, a busy repository, and a read
+that reaches its deadline. Shared workspace mode and shared member reads
+omit the field. The composer blocks Start on `no-commits` when the draft runs
+on this Station and rechecks while the blocked composer is visible.
 
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and
@@ -2964,6 +3004,13 @@ marked `(draft)`; the saved dashboard remains unchanged for an existing Board.
 Agent-originated requests cannot use PUT or DELETE to publish/dismiss; the
 `propose_personal_board` tool reaches only the proposal endpoint. The principal
 is never a body field.
+
+Pass `?inspect=surface` on the Board GET to include the accepted surface and
+field-level validation issues for the saved definition and pending proposal.
+An invalid stored definition is returned as null in the parsed view, with
+issues in `inspection.issues`. Add `&revision=<expected>` to report whether that
+revision is current or stale. Inspection uses the same owner check as the
+ordinary read and leaves the Board's revision unchanged.
 
 Definitions have version 1, name, description and at most 24 sections. Live
 sources are Tasks, attention, recent work and Projects; notes and safe HTTP/HTTPS
@@ -6181,6 +6228,18 @@ cover preserve/reset and the observed installed generation. Do not construct
 fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
+Optional `agentEngines` maps a contributed Agent's slug to the engine
+connection it runs on (`null`: Station's own engine). It applies while the
+`plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
+preview marked with `engine: { defaultConnectionId }`: one whose definition
+names no engine and that has no engine choice recorded. Such an Agent without
+an entry gets `defaultConnectionId`, the engine Station's default Agent uses;
+when that is `null` it stays on Station's engine as before. A connection id
+that is not an enabled engine connection returns 400 before anything is
+installed. The choice is recorded like an engine picked on the Agents page, so
+updates keep it. Clients send the field only when the host advertises the
+`pluginAgentEngines` capability; an older host ignores it.
+
 This route uses the [person-approval predicate](../../src-server/routes/plugins/plugin-person-approval.ts):
 internal agent tools and unconfirmed person-device callers cannot install
 directly. An Agent can propose work for a person to complete. Normal request
@@ -6975,6 +7034,18 @@ no longer read reads as none, and PUT replaces it without `replace`. Replacing
 or removing a designation withdraws the wakes still queued for the old
 conversation and revokes its designation-derived Station Control and Knowledge
 credentials. Independently authored Agent or Project grants remain separate.
+
+For a person's enabled local coordinator, `POST /api/orchestration/chat` and
+`POST /api/orchestration/chat/:conversationId/continue` accept an optional
+`clientObservation`. It contains the client-reported capture time, omitted
+count, visible Tasks, open approval count and IDs, active runs, visible Boards,
+and route. A malformed snapshot or one exceeding 16 KiB of serialized UTF-8
+JSON returns 400 with `invalid_client_observation`. The snapshot accompanies
+the model input as untrusted context and is recorded on `turn.started`; ordinary
+read and execution authorization still applies. Other turns ignore this field.
+Retrying with the same `clientTurnId` requires the original snapshot.
+Observation-bearing sends use live foreground dispatch, so a busy reply may
+need to be resent after the current turn finishes.
 
 The default-off coordinator-picture preview, which also needs
 `coordinator-session`, adds

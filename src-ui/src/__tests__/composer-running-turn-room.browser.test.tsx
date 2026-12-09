@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
@@ -10,8 +11,6 @@ const controls: Plugin = {
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
       KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
@@ -70,7 +69,7 @@ function runningTurn(input: string, width = 390) {
 async function runningTurnGeometry(input: string, width = 390) {
   const { browser, page, errors } = await scrollBrowserFixture(
     runningTurn(input, width),
-    [controls],
+    [deviceSettingsStub, controls],
     { viewport: { width, height: 844 } },
   );
   try {

@@ -1,0 +1,7 @@
+{
+  "revision": "d25329665e7d0beaba6a9bb06bd30259f18a0301",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the route and host-actions ownership in the split workspace surfaces map. Chats now shares the lazy workspace route loader. The host-actions frame remains confined to Project Layout and direct Workspace Pane routes, and Chats still handles its own route and reader history. All 345 focused cases passed.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]}
+  ]
+}

@@ -3370,7 +3370,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  'fb659ff2499b70d55523ff70841f07aaa076e06b052b98a847bdea05d904b824';
+  '88ba26d14115720f6aba0ca75c57f053591f68e69084971659d89e28a34e80ad';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === '.github/workflows/pr-ci-supersession.yml') {
     const digest = createHash('sha256')
@@ -3911,10 +3911,15 @@ export function legacyActionlintSources(workflows) {
         job?.concurrency &&
         typeof job.concurrency === 'object' &&
         Object.hasOwn(job.concurrency, 'queue');
-      if (
+      const group =
         file === '.github/workflows/ci.yml' &&
         Object.hasOwn(PR_SOURCE_FIFO_GROUPS, jobId)
-      ) {
+          ? PR_SOURCE_FIFO_GROUPS[jobId]
+          : file === '.github/workflows/landing-automation.yml' &&
+              jobId === 'dequeue'
+            ? 'landing-dequeue'
+            : undefined;
+      if (group) {
         const concurrency = job?.concurrency;
         if (
           !concurrency ||
@@ -3923,11 +3928,15 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== PR_SOURCE_FIFO_GROUPS[jobId] ||
+          concurrency.group !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )
-          throw new Error(`Unreviewed PR source FIFO job ${jobId}`);
+          throw new Error(
+            file === '.github/workflows/ci.yml'
+              ? `Unreviewed PR source FIFO job ${jobId}`
+              : `Unreviewed FIFO job ${jobId} in ${file}`,
+          );
       } else if (queued) throw new Error(`Unreviewed FIFO job in ${file}`);
     }
     for (const job of Object.values(copy?.jobs ?? {}))

@@ -18,6 +18,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
+import type { PersonalBoardDocument } from '@kontourai/station-contracts/personal-board';
 import {
   humanPrincipal,
   PRINCIPAL_UNRESOLVED_CODE,
@@ -1578,6 +1579,68 @@ describe('Personal Board authoring', () => {
         )
       ).status,
     ).toBe(400);
+  });
+
+  test('surface inspection diagnoses a stale revision and a stored preview error without changing the Board or disclosing it to another person', async () => {
+    const { app, storage } = seeded();
+    const draft = (
+      await json<{ data: PersonalBoardDocument }>(
+        await author(app, '/boards/daily/proposal', 'POST', {
+          revision: null,
+          definition,
+        }),
+      )
+    ).data;
+    const owner = draft.layout.owner;
+    if (!owner) throw new Error('Expected an owned Board');
+    const stored = await storage.mutateOwnedLayout(owner, 'daily', () => ({
+      ...draft.layout,
+      config: {
+        ...draft.layout.config,
+        dashboard: {
+          version: 1,
+          name: 'Legacy dashboard',
+          description: '',
+          sections: [
+            {
+              id: 'legacy-links',
+              title: 'Links',
+              kind: 'links',
+              width: 'half',
+              links: [{ label: 'Legacy', href: '//other-host.test/path' }],
+            },
+          ],
+        },
+      },
+    }));
+    const path = `/boards/daily?inspect=surface&revision=${draft.revision}`;
+    const response = await author(app, path, 'GET', undefined, 'alice-phone');
+    expect(response.status).toBe(200);
+    const { data } = await json<{ data: PersonalBoardDocument }>(response);
+    expect(data).toMatchObject({
+      definition: null,
+      proposal: definition,
+      inspection: {
+        revisionStatus: 'stale',
+        issues: {
+          definition: [
+            {
+              path: ['sections', 0, 'links', 0, 'href'],
+              message: expect.stringContaining('internal Station path'),
+            },
+          ],
+          proposal: [],
+        },
+      },
+    });
+    expect(data.revision).not.toBe(draft.revision);
+    expect(storage.getOwnedLayout(owner, 'daily')).toEqual(stored);
+    const stranger = await author(app, path, 'GET', undefined, 'bob-laptop');
+    expect(stranger.status).toBe(404);
+    expect(await stranger.json()).toEqual({
+      success: false,
+      error: 'Board not found',
+    });
   });
 
   test.each([

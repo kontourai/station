@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
@@ -10,8 +11,6 @@ const controls: Plugin = {
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
       KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
@@ -147,6 +146,7 @@ function unclipped(selector: string) {
 
 test('a phone composer shows the next-turn destination in full above its Run setup trigger', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(composer(true), [
+    deviceSettingsStub,
     controls,
   ]);
   try {
@@ -187,7 +187,10 @@ test('a phone composer shows the next-turn destination in full above its Run set
 
 /** Mount `composer`, with the app's design tokens, until Run setup is ready. */
 async function mounted(source: string) {
-  const fixture = await scrollBrowserFixture(source, [controls]);
+  const fixture = await scrollBrowserFixture(source, [
+    deviceSettingsStub,
+    controls,
+  ]);
   // Design tokens: the row and the Run setup sheet at their real widths.
   await fixture.page.addStyleTag({
     content: resolveCssImports(resolve('src-ui/src/index.css')),
@@ -450,7 +453,7 @@ function sheetFaults() {
 test('a freshly reopened context reservation enables a real composer submission', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     composer(false, { reopenFreshContext: true }),
-    [controls],
+    [deviceSettingsStub, controls],
     { viewport: { width: 390, height: 844 } },
     async (page) => {
       await page.route(
@@ -504,7 +507,7 @@ test('a freshly reopened context reservation enables a real composer submission'
 test('a staged Agent notice can be undone without clearing the composer', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     composer(false, { staged: true }),
-    [controls],
+    [deviceSettingsStub, controls],
     { viewport: { width: 390, height: 844 } },
   );
   try {

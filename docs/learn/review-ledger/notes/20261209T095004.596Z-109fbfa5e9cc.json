@@ -1,0 +1,7 @@
+{
+  "revision": "6ca069b6c0a2e54cf34bcd2f3ef052cbec1ed76c",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the CSP smoke journey against its isolated built-UI server, its API route order, and the shell recovery response parser. The mock now returns the normal Safe mode status before the generic API route can respond. The same focused pr-smoke command reproduced the missing toolbar before the repair and passed the CSP, toolbar, Stations dialog, and browser-health assertions afterward.","inputs":["docs/testing/browser-smoke.md","tests/csp-shell.spec.ts"]}
+  ]
+}
