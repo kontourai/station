@@ -45,6 +45,30 @@ const longCommand = Array.from(
   (_, index) => `node scripts/check-report.mjs --section=${index + 1}`,
 ).join('\n');
 
+const feedbackPullRequest: PullRequestLinkIdentity = {
+  provider: 'github',
+  host: 'github.com',
+  repository: { owner: 'example', name: 'reports' },
+  ref: '42',
+};
+
+function pausedFeedback(viewerMayChange: boolean): AttentionItem {
+  const conversationId = viewerMayChange ? 'writer-chat' : 'reader-chat';
+  return {
+    id: `pull-request-feedback:${conversationId}`,
+    kind: 'pull-request-feedback',
+    title: viewerMayChange ? 'Report checks paused' : 'Shared checks paused',
+    createdAt: stamp,
+    updatedAt: stamp,
+    sessionId: conversationId,
+    source: { conversationId, identity: feedbackPullRequest },
+    reason: 'round-limit',
+    pullRequestUrl: 'https://github.com/example/reports/pull/42',
+    openHref: `/?chat=${conversationId}`,
+    viewerMayChange,
+  };
+}
+
 async function fixture(
   page: Page,
   options: {
@@ -208,10 +232,8 @@ async function fixture(
         items.findIndex((item) => item.id === 'approval:mirrored'),
         1,
       );
-      notifications.splice(
-        notifications.findIndex((item) => item.id === 'mirrored'),
-        1,
-      );
+      const mirror = notifications.find((item) => item.id === 'mirrored');
+      if (mirror) mirror.status = 'actioned';
     }
     return route.fulfill({
       json: {
@@ -506,14 +528,37 @@ for (const width of [1440, 390]) {
           );
         }
         await capture(page, testInfo, `bell-${width}-${theme}`);
+        const requests = bell.getByTestId('attention-item');
+        const approvalIndex = (await requests.allTextContents()).findIndex(
+          (row) => row.includes('Check the report changes'),
+        );
+        expect(approvalIndex).toBeGreaterThanOrEqual(0);
+        const settledRead = page.waitForResponse(async (response) => {
+          if (
+            new URL(response.url()).pathname !== '/notifications' ||
+            response.request().resourceType() === 'document' ||
+            !response.ok()
+          )
+            return false;
+          const { data }: { data: Notification[] } = await response.json();
+          return data.some(
+            (item) => item.id === 'mirrored' && item.status === 'actioned',
+          );
+        });
         await bell.getByRole('button', { name: 'Allow once' }).click();
+        await settledRead;
         await expect(
           bell.getByRole('heading', { name: 'Needs you · 1' }),
         ).toBeVisible();
         await expect(
           page.getByRole('button', { name: 'Inbox, 1 needs you' }),
         ).toBeAttached();
-        await expect(bell.getByText('Allowed once.')).toBeVisible();
+        const decided = requests.nth(approvalIndex);
+        await expect(decided.getByText('Allowed once.')).toBeVisible();
+        await expect(decided.getByText('Needs approval')).toHaveCount(0);
+        await expect(
+          bell.getByText('Check the report changes', { exact: true }),
+        ).toHaveCount(1);
         await expect(
           bell.getByRole('button', { name: 'Allow once' }),
         ).toHaveCount(0);
@@ -665,6 +710,52 @@ for (const width of [1440, 390]) {
         await capture(page, testInfo, `bell-clamped-${width}-${theme}`);
       });
 
+      test('captures the paused feedback writer action and menu', async ({
+        page,
+      }, testInfo) => {
+        await fixture(page, {
+          empty: true,
+          additionalItems: [pausedFeedback(true)],
+        });
+        await page.goto('/inbox');
+        const updates = page.getByRole('region', { name: 'Updates · 1' });
+        await expect(updates.getByText('Report checks paused')).toBeVisible();
+        await expect(
+          updates.getByRole('button', { name: 'Send again' }),
+        ).toBeVisible();
+        await updates.getByRole('button', { name: 'More actions' }).click();
+        for (const name of [
+          'Open chat',
+          'Open pull request',
+          'Turn off agent feedback',
+        ]) {
+          await expect(updates.getByRole('menuitem', { name })).toBeVisible();
+        }
+        await capture(page, testInfo, `inbox-feedback-${width}-${theme}`);
+      });
+
+      if (width === 390 && theme === 'light') {
+        test('captures the paused feedback reader remedy and chat link', async ({
+          page,
+        }, testInfo) => {
+          await fixture(page, {
+            empty: true,
+            additionalItems: [pausedFeedback(false)],
+          });
+          await page.goto('/inbox');
+          const updates = page.getByRole('region', { name: 'Updates · 1' });
+          await expect(
+            updates.getByRole('link', { name: 'Open chat' }),
+          ).toHaveAttribute('href', '/?chat=reader-chat');
+          await expect(
+            updates.getByText(
+              "Change this from the chat on this Station's owner device.",
+            ),
+          ).toBeVisible();
+          await capture(page, testInfo, 'inbox-feedback-reader-390-light');
+        });
+      }
+
       test('captures loading and retryable failures on the page and in the bell', async ({
         page,
       }, testInfo) => {
@@ -712,6 +803,10 @@ for (const width of [1440, 390]) {
         await expect(
           inbox.getByRole('button', { name: 'Retry' }),
         ).toBeVisible();
+        await expect(inbox.getByText('Nothing needs you')).toHaveCount(0);
+        await expect(
+          inbox.getByRole('region', { name: 'Updates · 0' }),
+        ).toHaveCount(0);
         await capture(page, testInfo, `inbox-failure-${width}-${theme}`);
         failed = false;
         await inbox.getByRole('button', { name: 'Retry' }).click();
@@ -1044,45 +1139,11 @@ for (const width of [1440, 390]) {
 test('Inbox and bell offer one scoped Send again for a paused pull request writer and a chat link for a reader', async ({
   page,
 }) => {
-  await fixture(page, { empty: true });
-  const identity: PullRequestLinkIdentity = {
-    provider: 'github',
-    host: 'github.com',
-    repository: { owner: 'example', name: 'reports' },
-    ref: '42',
-  };
+  await fixture(page, {
+    empty: true,
+    additionalItems: [pausedFeedback(true), pausedFeedback(false)],
+  });
   const sent: unknown[] = [];
-  await page.route('**/api/attention', (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: {
-          items: [true, false].map((viewerMayChange) => ({
-            id: `pull-request-feedback:${viewerMayChange}`,
-            kind: 'pull-request-feedback',
-            title: viewerMayChange
-              ? 'Report checks paused'
-              : 'Shared checks paused',
-            createdAt: stamp,
-            updatedAt: stamp,
-            sessionId: viewerMayChange ? 'writer-chat' : 'reader-chat',
-            source: {
-              conversationId: viewerMayChange ? 'writer-chat' : 'reader-chat',
-              identity,
-            },
-            reason: 'round-limit',
-            pullRequestUrl: 'https://github.com/example/reports/pull/42',
-            openHref: viewerMayChange
-              ? '/?chat=writer-chat'
-              : '/?chat=reader-chat',
-            viewerMayChange,
-          })),
-          pendingCount: 2,
-          needsYouCount: 0,
-        },
-      },
-    }),
-  );
   await page.route('**/api/pull-request-feedback/conversations/**', (route) => {
     const request = route.request();
     if (
@@ -1135,5 +1196,8 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
       .poll(() => sent.length)
       .toBe(surface === '.notifications-page' ? 1 : 2);
   }
-  expect(sent).toEqual([{ identity }, { identity }]);
+  expect(sent).toEqual([
+    { identity: feedbackPullRequest },
+    { identity: feedbackPullRequest },
+  ]);
 });

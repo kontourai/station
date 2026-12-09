@@ -603,6 +603,9 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
       viewerMayChange: true,
     },
   ];
+  sendFeedback.mockRejectedValueOnce(
+    new Error('Feedback is temporarily unavailable.'),
+  );
   mount();
   const updates = screen.getByRole('region', { name: 'Updates · 1' });
   fireEvent.click(within(updates).getByRole('button', { name: 'Send again' }));
@@ -614,6 +617,8 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
       { requestScope: expect.objectContaining({ authorityKey: 'operator' }) },
     ),
   );
+  const alert = await within(updates).findByRole('alert');
+  expect(alert.classList.contains('attention-error')).toBe(true);
 });
 
 test('the explained failure and the redacted scheduler notice offer their own steps', () => {
@@ -705,6 +710,8 @@ test('a failed read keeps the settings action and retries the scoped queries', (
       'Approvals, questions, and finished or failed work land here.',
     ),
   ).toBeNull();
+  expect(screen.queryByText('Nothing needs you')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Updates · 0' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(view.invalidate).toHaveBeenCalledWith({
     queryKey: ['attention', base, 'operator'],
@@ -714,20 +721,33 @@ test('a failed read keeps the settings action and retries the scoped queries', (
   });
 });
 
-test('an unavailable attention source is visible beside readable work', () => {
-  attention = {
-    items: [],
-    pendingCount: 0,
-    unavailableSources: [
-      {
-        source: 'gate-reviews',
-        projectSlug: 'alpha',
-        reason: 'Review sessions unreadable',
-      },
-    ],
-  };
+test.each([false, true])(
+  'an unavailable attention source keeps readable work and withholds empty claims (readable: %s)',
+  (readable) => {
+    attention = {
+      items: readable ? [approval('alpha')] : [],
+      pendingCount: readable ? 1 : 0,
+      unavailableSources: [
+        {
+          source: 'gate-reviews',
+          projectSlug: 'alpha',
+          reason: 'Review sessions unreadable',
+        },
+      ],
+    };
+    mount();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'alpha (Review sessions unreadable)',
+    );
+    expect(screen.queryByText('Nothing needs you')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Updates · 0' })).toBeNull();
+    if (readable) expect(screen.getByText('Build approval alpha')).toBeTruthy();
+  },
+);
+
+test('an Inbox with decisions alone omits the Updates section', () => {
+  attention.items = [approval('one')];
   mount();
-  expect(screen.getByRole('alert').textContent).toContain(
-    'alpha (Review sessions unreadable)',
-  );
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: /Updates/ })).toBeNull();
 });

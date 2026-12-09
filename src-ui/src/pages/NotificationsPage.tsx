@@ -6,7 +6,10 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useEffect, useState } from 'react';
-import { AttentionSection } from '../components/attention/AttentionSection';
+import {
+  AttentionSection,
+  UnavailableAttentionSources,
+} from '../components/attention/AttentionSection';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { SearchGlyph, SettingsGlyph } from '../components/icons/Glyph';
@@ -159,12 +162,19 @@ export function NotificationsPage() {
   const error = inbox.attentionQuery.error ?? inbox.notificationsQuery.error;
   const loading =
     inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
-  const missingTarget =
-    !focused && !storedFocus && (approval || pairing || toolRequest);
   const hasGaps = inbox.unavailableSources.length > 0 || !!error;
+  const missingTarget =
+    !hasGaps &&
+    !focused &&
+    !storedFocus &&
+    (approval || pairing || toolRequest);
+  const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
   const empty =
     pending.length === 0 && (activeTab !== 'all' || updates.length === 0);
   const showEmpty = empty && !hasGaps && !missingTarget;
+  const showNeedsYou =
+    pending.length > 0 ||
+    (!hasGaps && (!showEmpty || activeTab === 'needs-you'));
   const filteredEmpty = (
     <FilteredEmpty
       query={filters.query}
@@ -212,10 +222,16 @@ export function NotificationsPage() {
             {
               key: 'needs-you',
               label: 'Needs you',
-              count: inbox.needsYouCount,
+              count: hasGaps ? undefined : inbox.needsYouCount,
             },
             ...(snooze.enabled
-              ? [{ key: 'snoozed', label: 'Snoozed', count: snoozedCount }]
+              ? [
+                  {
+                    key: 'snoozed',
+                    label: 'Snoozed',
+                    count: hasGaps ? undefined : snoozedCount,
+                  },
+                ]
               : []),
           ]}
         />
@@ -285,19 +301,20 @@ export function NotificationsPage() {
                 }
               />
             )}
+            <UnavailableAttentionSources sources={inbox.unavailableSources} />
             {activeTab === 'snoozed' ? (
-              narrowed &&
-              !snoozedItems.length &&
-              !snoozedNotifications.length ? (
+              !hasGaps && narrowed && !hasSnoozed ? (
                 filteredEmpty
               ) : (
-                <SnoozedSection
-                  items={snoozedItems}
-                  notifications={snoozedNotifications}
-                  onUnsnooze={snooze.unsnooze}
-                  isUnsnoozing={snooze.unsnoozePending}
-                  unsnoozingItemId={snooze.unsnoozingItemId}
-                />
+                (hasSnoozed || !hasGaps) && (
+                  <SnoozedSection
+                    items={snoozedItems}
+                    notifications={snoozedNotifications}
+                    onUnsnooze={snooze.unsnooze}
+                    isUnsnoozing={snooze.unsnoozePending}
+                    unsnoozingItemId={snooze.unsnoozingItemId}
+                  />
+                )
               )
             ) : (
               <>
@@ -316,7 +333,7 @@ export function NotificationsPage() {
                 )}
                 {showEmpty && narrowed
                   ? filteredEmpty
-                  : (!showEmpty || activeTab === 'needs-you') && (
+                  : showNeedsYou && (
                       <AttentionSection
                         items={pending}
                         pendingTotal={inbox.needsYouCount}
@@ -325,7 +342,6 @@ export function NotificationsPage() {
                         focusedApprovalId={approval}
                         focusedPairingRequestId={pairing}
                         focusedToolRequestId={toolRequest}
-                        unavailableSources={inbox.unavailableSources}
                       />
                     )}
                 {missingTarget && (
@@ -337,7 +353,7 @@ export function NotificationsPage() {
                         : 'That tool request is no longer available.'}
                   </p>
                 )}
-                {activeTab === 'all' && !showEmpty && (
+                {activeTab === 'all' && updates.length > 0 && (
                   <PageSection
                     region
                     title={`Updates · ${updates.length}`}

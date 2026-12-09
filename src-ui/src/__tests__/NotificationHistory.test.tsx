@@ -275,7 +275,11 @@ test.each([
 ] satisfies Array<{ kind: string; item: AttentionItem }>)(
   'approves in place through the exact request with visible command and one confirmed answer ($kind)',
   async ({ item }) => {
-    attention.items = [item];
+    attention = {
+      items: [item, question()],
+      pendingCount: 2,
+      needsYouCount: 2,
+    };
     const writes: unknown[] = [];
     vi.stubGlobal(
       'fetch',
@@ -312,10 +316,16 @@ test.each([
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Close inbox' })).toBeTruthy();
 
-    attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+    attention = { items: [question()], pendingCount: 1, needsYouCount: 1 };
     view.setOpen(true);
-    expect(screen.getByRole('heading', { name: 'Inbox' })).toBeTruthy();
-    expect(screen.getByText('Allowed once.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Needs you · 1' })).toBeTruthy();
+    const rows = screen.getAllByTestId('attention-item');
+    const decided = screen.getByText('Allowed once.').closest('article')!;
+    expect(rows.indexOf(decided)).toBe(0);
+    const pendingLabel =
+      item.kind === 'approval' ? 'Needs approval' : 'Waiting on you';
+    expect(within(decided).queryByText(pendingLabel)).toBeNull();
+    expect(within(rows[1]).getByText('Which report?')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
 
     view.setOpen(false);
@@ -323,6 +333,42 @@ test.each([
     expect(screen.queryByText('Allowed once.')).toBeNull();
   },
 );
+
+test('a confirmed approval represents its actioned notification after both reads refresh', async () => {
+  attention = { items: [approval()], pendingCount: 1, needsYouCount: 1 };
+  notifications = [
+    {
+      ...updates()[0],
+      id: 'build',
+      title: 'Review the build',
+      source: 'approval-inbox',
+      category: 'approval-request',
+    },
+    ...updates(),
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? decisionResponse()
+        : Response.json({ success: true, data: inspected }),
+    ),
+  );
+  const view = mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+  await screen.findByText('Allowed once.');
+  attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+  notifications = [
+    { ...notifications[0], status: 'actioned' },
+    notifications[1],
+  ];
+  view.setOpen(true);
+  expect(screen.getByRole('heading', { name: 'Inbox' })).toBeTruthy();
+  expect(screen.getAllByText('Review the build', { exact: true })).toHaveLength(
+    1,
+  );
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+});
 
 test.each([
   ['blank', { ...inspected, decisionBody: undefined }, undefined],

@@ -43,7 +43,6 @@ export function AttentionSection({
   focusedApprovalId,
   focusedPairingRequestId,
   focusedToolRequestId,
-  unavailableSources = [],
   onMarkDone,
 }: {
   items: AttentionItem[];
@@ -53,14 +52,6 @@ export function AttentionSection({
   focusedApprovalId?: string;
   focusedPairingRequestId?: string;
   focusedToolRequestId?: string;
-  /**
-   * #2064 review (c): sources this read could not fully cover. Rendered
-   * whether or not there are items — a partial read under a populated list is
-   * the same absence-as-success failure, one level down, and the empty state
-   * below would otherwise say "Nothing needs you" on evidence it
-   * does not have.
-   */
-  unavailableSources?: readonly AttentionSourceUnavailable[];
   /** The page's Mark done, held behind an Undo (see `AttentionCard`). */
   onMarkDone?: (item: AttentionItem) => void;
 }) {
@@ -79,7 +70,6 @@ export function AttentionSection({
       region
       title={`Needs you${countLabel ? ` · ${countLabel}` : ''}`}
     >
-      <UnavailableAttentionSources sources={unavailableSources} />
       {items.length === 0 ? (
         <Empty
           variant="compact"

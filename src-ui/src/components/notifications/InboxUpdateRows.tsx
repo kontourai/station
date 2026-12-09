@@ -333,7 +333,9 @@ function PullRequestFeedbackUpdate({
         </p>
       )}
       {change.error && (
-        <p role="alert">{describeStationFailure(change.error).body}</p>
+        <p role="alert" className="attention-error">
+          {describeStationFailure(change.error).body}
+        </p>
       )}
       <InboxContextLine parts={context} />
     </NotificationHistoryRow>

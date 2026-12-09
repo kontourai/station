@@ -182,7 +182,7 @@ export function AttentionCard({
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {attentionKindLabel(item.kind)}
+              {!confirmedDecision && attentionKindLabel(item.kind)}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>

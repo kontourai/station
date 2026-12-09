@@ -11,6 +11,7 @@ import {
 } from '../../hooks/useAttentionInbox';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { suppressMirroredNotifications } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
@@ -96,7 +97,7 @@ function NotificationHistoryPanel({
     () =>
       new Map<
         string,
-        { item: AttentionItem; decision: ExactRequestDecision }
+        { item: AttentionItem; decision: ExactRequestDecision; index: number }
       >(),
   );
   const contextFor = useInboxContext();
@@ -111,18 +112,23 @@ function NotificationHistoryPanel({
   const needsYou = inbox.items
     .filter(isNeedsYouAttentionItem)
     .slice(0, NEEDS_YOU_LIMIT);
-  const requestRows = new Map(
-    needsYou.map((item) => [requestRowKey(item), item]),
-  );
-  if (inbox.authority?.isCurrent()) {
-    for (const [key, { item }] of confirmed) requestRows.set(key, item);
-  }
+  const authority = inbox.authority;
+  const current = authority?.isCurrent();
+  const retained = current
+    ? [...confirmed].sort(([, a], [, b]) => a.index - b.index)
+    : [];
+  const requestRows = needsYou
+    .map((item) => [requestRowKey(item), item] as const)
+    .filter(([key]) => !confirmed.has(key));
+  for (const [key, { index, item }] of retained)
+    requestRows.splice(index, 0, [key, item]);
   const paired = new Set(
     [...failedTurnPairs(inbox.items, inbox.notifications).values()].flat(),
   );
-  const notifications = inbox.notifications.filter(
-    (item) => !snooze.enabled || !isDeferredNotification(item),
-  );
+  const notifications = suppressMirroredNotifications(
+    inbox.notifications,
+    retained.map(([, { item }]) => item),
+  ).filter((item) => !snooze.enabled || !isDeferredNotification(item));
   const updates = inboxUpdates(inbox.items, notifications, paired).slice(
     0,
     UPDATES_LIMIT,
@@ -144,8 +150,6 @@ function NotificationHistoryPanel({
   const error = inbox.attentionQuery.error ?? inbox.notificationsQuery.error;
   const loading =
     inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
-  const authority = inbox.authority;
-  const current = authority?.isCurrent();
   const title = inbox.needsYouCount
     ? `Needs you · ${inbox.needsYouCount}`
     : 'Inbox';
@@ -189,7 +193,7 @@ function NotificationHistoryPanel({
               </div>
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
-            {[...requestRows].map(([key, item]) => (
+            {requestRows.map(([key, item], index) => (
               <AttentionCard
                 key={key}
                 item={item}
@@ -199,7 +203,7 @@ function NotificationHistoryPanel({
                 onDecisionConfirmed={(decision, hadFocus) => {
                   if (hadFocus) holdFocus();
                   setConfirmed((previous) =>
-                    new Map(previous).set(key, { item, decision }),
+                    new Map(previous).set(key, { item, decision, index }),
                   );
                 }}
                 menuItems={
@@ -247,7 +251,7 @@ function NotificationHistoryPanel({
             {current &&
               !error &&
               !inbox.unavailableSources.length &&
-              !requestRows.size &&
+              !requestRows.length &&
               !updates.length && (
                 <div className="notification-history__content--state">
                   <Empty
