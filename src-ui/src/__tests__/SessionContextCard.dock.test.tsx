@@ -1384,7 +1384,7 @@ describe('the chat’s own worktree', () => {
       });
     await within(dialog).findByText('Changes that are not committed');
     fireEvent.click(confirm());
-    await within(dialog).findByText(/A file in it may be open/);
+    await within(dialog).findByText(/not in use, read-only or locked in Git/);
     expect(dialog.textContent).not.toContain('Try again in a moment');
     expect(dialog.textContent).not.toContain('refused by the server');
     await waitFor(() => expect(confirm()).toHaveProperty('disabled', false));

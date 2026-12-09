@@ -212,7 +212,7 @@ function PullRequestsRow({
  */
 const DISCARD_REFUSAL_COPY: Readonly<Record<string, string>> = {
   'removal-failed':
-    'Station could not remove the folder. A file in it may be open, the folder may be read-only, or the worktree may be locked in Git. Fix that, then discard again.',
+    'Station could not remove the folder. Check that it is not in use, read-only or locked in Git, then discard again.',
   'folder-left-behind':
     'Part of the folder is still on disk. Delete it yourself, then discard again.',
   'session-running': 'A turn is running here. Wait for it to finish.',
