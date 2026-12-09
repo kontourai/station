@@ -179,9 +179,13 @@ function ProjectSubpage({
 
   return (
     <ProjectFrame project={query.data} selected={selected}>
-      <WorkspacePaneHostActionsFrame projectSlug={slug}>
-        {content}
-      </WorkspacePaneHostActionsFrame>
+      {route.type === 'layout' || route.type === 'workspace-pane' ? (
+        <WorkspacePaneHostActionsFrame projectSlug={slug}>
+          {content}
+        </WorkspacePaneHostActionsFrame>
+      ) : (
+        content
+      )}
     </ProjectFrame>
   );
 }

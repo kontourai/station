@@ -201,7 +201,7 @@ export function ProjectOverviewSection({
         <ProjectFolderCard
           project={project}
           status={gitStatus}
-          onChange={() => navigate(settings, { section: 'thread-execution' })}
+          onChange={() => navigate(settings, { section: 'workspace' })}
         />
         <div ref={setDefaultsOutlet} />
         <ProjectViewsCard

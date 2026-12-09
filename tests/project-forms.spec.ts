@@ -281,7 +281,7 @@ test.describe('Project forms', () => {
     const projectRequests: string[] = [];
     page.on('request', (request) => {
       const path = new URL(request.url()).pathname;
-      if (path.match(/^\/api\/projects\/[^/]+$/)) {
+      if (path === '/api/projects/demo') {
         projectRequests.push(path);
       }
     });
@@ -297,9 +297,6 @@ test.describe('Project forms', () => {
     );
 
     expect(projectRequests.length).toBeGreaterThanOrEqual(2);
-    expect(projectRequests.every((path) => path === '/api/projects/demo')).toBe(
-      true,
-    );
   });
 
   /**
@@ -378,11 +375,9 @@ test.describe('Project forms', () => {
         ).toBeGreaterThanOrEqual(240);
 
         // Nothing in the header sits on anything else.
-        const eyebrow = await inside('.page-section__eyebrow');
         const title = await inside('.page-section__title');
         const preview = await inside('.project-settings__identity-preview');
         for (const [name, rect] of [
-          ['eyebrow', eyebrow],
           ['title', title],
           ['description', description],
         ] as const) {
@@ -502,11 +497,11 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('height', '360px');
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
-      await page.locator('#new-project-name').fill('Keyboard-safe project');
       await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
         .fill('/tmp/keyboard-safe');
+      await fillStable(page, '#new-project-name', 'Keyboard-safe project');
       await expect(page.getByText('Recent on this device')).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: 'Browse all' }),

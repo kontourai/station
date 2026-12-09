@@ -508,6 +508,9 @@ test.describe('Project lifecycle', () => {
       .click();
 
     await expect(page).toHaveURL(/\/projects\/git-project$/);
+    await expect(
+      page.getByText('Project created', { exact: true }),
+    ).toBeVisible();
     expect(applyBodies).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -516,8 +519,10 @@ test.describe('Project lifecycle', () => {
   test('project settings guards unsaved navigation and surfaces failed saves', async ({
     page,
   }) => {
-    await page.goto('/projects/demo/edit');
-    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+    await page.goto('/projects/demo/edit?section=basic-info');
+    await expect(page).toHaveURL(
+      /\/projects\/demo\/settings\?section=basic-info$/,
+    );
 
     const nameInput = page.locator('.project-settings__name-input');
     await expect(nameInput).toBeVisible();
@@ -533,6 +538,8 @@ test.describe('Project lifecycle', () => {
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Name rejected by policy')).toBeVisible();
-    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+    await expect(page).toHaveURL(
+      /\/projects\/demo\/settings\?section=basic-info$/,
+    );
   });
 });

@@ -97,7 +97,7 @@ export function ProjectOverviewComposer({
               onClick={() =>
                 project.workingDirectory
                   ? setProject(project.slug, { page: 'files' })
-                  : navigate(settings, { section: 'resources' })
+                  : navigate(settings, { section: 'workspace' })
               }
             >
               {project.workingDirectory ? 'Add files' : 'Choose a folder'}

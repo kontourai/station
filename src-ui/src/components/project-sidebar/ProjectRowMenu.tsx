@@ -168,6 +168,7 @@ export function ProjectRowMenu({
         label={`${project.name} actions`}
         triggerClassName={`sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`}
         presentation={phone ? 'sheet' : 'menu'}
+        sheetClassName="project-row-actions-sheet"
         handleRef={menu}
       />
       {editing === 'name' && (

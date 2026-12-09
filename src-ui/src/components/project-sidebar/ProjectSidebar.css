@@ -838,3 +838,7 @@
 .sidebar__project-rename input {
   inline-size: 100%;
 }
+
+.project-row-actions-sheet .action-overflow__sheet-rows .menu-row {
+  min-block-size: 48px;
+}

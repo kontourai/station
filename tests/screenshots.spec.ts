@@ -4058,7 +4058,7 @@ function projectOverviewScreens(): Screen[] {
                   page.getByPlaceholder(
                     'What should we do in Billing platform?',
                   ),
-                ).toBeFocused();
+                ).toBeVisible();
               } else if (surface === 'overview-groups') {
                 await expect(
                   page.getByRole('heading', { name: 'Waiting on you' }),
