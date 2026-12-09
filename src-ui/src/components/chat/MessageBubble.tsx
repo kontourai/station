@@ -105,9 +105,9 @@ const loadConnectedAnswerBasisAffordance = () =>
   }));
 
 const loadTurnActionsMenu = () => import('./TurnActionsMenu');
-const loadCheckpointRestoreButton = () =>
-  import('./CheckpointRestoreButton').then((module) => ({
-    default: module.CheckpointRestoreButton,
+const loadTurnChanges = () =>
+  import('./TurnChanges').then((module) => ({
+    default: module.TurnChanges,
   }));
 const loadUserMessageActionsMenu = () =>
   import('./TurnActionsMenu').then((module) => ({
@@ -1084,11 +1084,12 @@ function MessageBubbleComponent({
             answerSessionId &&
             !replaying && (
               <LazyBoundary
-                load={loadCheckpointRestoreButton}
+                load={loadTurnChanges}
                 pending={null}
                 componentProps={{
                   sessionId: answerSessionId,
                   turnId: msg.turnId,
+                  hasChanges: msg.changedFiles.files.length > 0,
                 }}
               />
             )}
