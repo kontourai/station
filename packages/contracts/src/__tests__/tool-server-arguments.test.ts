@@ -153,8 +153,19 @@ test('unexpected classifier failures refuse the launch, hide every argument and 
       hiddenIndexes: [0, 1, 2],
     });
     expect(toolServerArgumentSuggestions(args, [])).toEqual([]);
+    expect(
+      hideRefusedArguments(
+        ['before', 'after'],
+        [],
+        'fixture https://example.test?x=1',
+      ),
+    ).toMatchObject({
+      args: [HIDDEN_ARGUMENT, HIDDEN_ARGUMENT],
+      hiddenIndexes: [0, 1],
+      hideCommand: true,
+    });
     expect(warning.mock.calls).toEqual(
-      Array.from({ length: 3 }, () => [
+      Array.from({ length: 4 }, () => [
         'Could not classify tool server arguments.',
       ]),
     );

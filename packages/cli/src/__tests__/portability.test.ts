@@ -880,6 +880,40 @@ ${JSON.stringify(
     },
   );
 
+  test('export with secrets still withholds arguments after an unexpected classification failure', async () => {
+    const id = 'fixture-reports';
+    const folder = join(home, 'integrations', id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, 'integration.json'),
+      JSON.stringify({
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'fixture-program',
+        args: [
+          'https://example.test/?fixture-fault=1',
+          'X-API-Key: ' + fixtureArgumentSecret,
+        ],
+      }),
+    );
+    const { exportConfig } = await import('../commands/export.js');
+    const parser = failFixtureArgumentUrlIteration();
+    try {
+      const output = exportConfig({
+        format: 'claude-desktop',
+        projectHome: home,
+        includeSecrets: true,
+      });
+      expect(JSON.parse(output).mcpServers[id]).toEqual({
+        command: 'fixture-program',
+      });
+      expect(output).not.toContain(fixtureArgumentSecret);
+    } finally {
+      parser.mockRestore();
+    }
+  });
+
   test('default tool-server export withholds legacy arguments and preserves secure references', async () => {
     const { ToolServerCredentialStore } = await import(
       '@kontourai/station-shared/tool-server-credential-store'
