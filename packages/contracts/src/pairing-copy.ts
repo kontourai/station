@@ -23,7 +23,7 @@ export const pairingUpgradeCopy = {
   update_required:
     'This Station now asks whoever approves to type a number your device shows. Update Station on this device, then ask again.',
   match_number_upgrade_required:
-    'The Station needs an update before it can take a request from this device. Update Station there, or connect with a code from it.',
+    'The Station needs an update before it can take this request. Update it, then try again.',
   match_number_required:
     'Approving now needs the six-digit number the device shows. Update Station on this device, then approve again.',
 } as const;

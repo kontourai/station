@@ -7567,7 +7567,7 @@ function pairingRequesterScreens(): Screen[] {
                 dialog.getByText(
                   state === 'update-required'
                     ? 'This Station now asks whoever approves to type a number your device shows. Update Station on this device, then ask again.'
-                    : 'The Station needs an update before it can take a request from this device. Update Station there, or connect with a code from it.',
+                    : 'The Station needs an update before it can take this request. Update it, then try again.',
                   { exact: true },
                 ),
               ).toBeVisible();
