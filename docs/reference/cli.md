@@ -1058,6 +1058,11 @@ ownership are ignored. A new imported integration takes Station's own
 classification (trusted, unless Station's bundled curated catalog classifies
 it) and the default ask permission; existing person choices are preserved.
 
+Station checks the tool server launch configuration before applying the file.
+Each launch argument must be a string. A malformed argument returns
+“Enter a valid credential-free tool server configuration.” and leaves the
+file’s integrations unapplied.
+
 An import records its progress locally before applying guidance, Agents, or
 integrations. Each target is pending, applied, or uncertain. An error or
 interruption can leave part of an uncertain target applied. Use

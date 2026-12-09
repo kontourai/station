@@ -6465,6 +6465,13 @@ before it starts. A portable export without secrets withholds the argument
 list when any entry is hidden. An unexpected classification error withholds arguments
 in either export mode.
 
+Installing or updating a Station plugin that bundles
+`integrations/<id>/integration.json` runs the same launch checks before
+publishing a new or changed command or argument list. Bundles can reference a
+secure field already on the server or declare the name in `requiredEnvNames`.
+An invalid launch refuses the publication and preserves the previous
+integration definitions.
+
 The server can still run a stored definition with an older literal credential.
 With command-choice authorization, send
 `moveArguments: [{index, name}]` and the current receipt to the environment
