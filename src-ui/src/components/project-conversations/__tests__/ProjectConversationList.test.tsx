@@ -369,13 +369,14 @@ test('a failed summary keeps channels listed and offers a retry for Task rooms',
     expect(screen.getByText("Couldn't load task rooms")).toBeTruthy(),
   );
   const retry = screen.getByRole('button', { name: 'Retry' });
-  // The sidebar is narrow: the failure is the family's bare glyph row, as the
-  // sidebar's other lists say theirs, with the ghost Retry. A badge and a
-  // bordered button left the label about 40px and split it word by word.
-  expect(retry.classList.contains('button--ghost')).toBe(true);
-  const failure = retry.closest('[role="alert"]')!;
-  expect(failure.textContent).toContain("Couldn't load task rooms");
-  expect(failure.querySelector('.empty--glyph')).not.toBeNull();
+  expect(retry.closest('[role="alert"]')?.textContent).toContain(
+    "Couldn't load task rooms",
+  );
+  fetchMock.mockImplementation(real);
+  await userEvent.setup().click(retry);
+  expect(
+    await screen.findByRole('button', { name: /Fix the login redirect/ }),
+  ).toBeTruthy();
 });
 
 test('a failed summary with no Tasks still says unread is unknown and retries it', async () => {

@@ -3930,7 +3930,7 @@ function projectOverviewScreens(): Screen[] {
               const busy = surface !== 'setup';
               const task = (id: string, title: string) => ({
                 id,
-                projectId,
+                projectId: project.slug,
                 title,
                 description: '',
                 priority: 'normal',
