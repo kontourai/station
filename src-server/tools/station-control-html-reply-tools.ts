@@ -9,19 +9,19 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
       .string()
       .max(256 * 1024)
       .describe(
-        'Self-contained HTML. Inline scripts run only in an isolated sandbox; CSP blocks ordinary network loads; In the published viewer, WebRTC isolation is incomplete for nested srcdoc frames. Never ask viewers for secrets. Use --background, --foreground, --accent, --chart-1..6 theme variables. Quoted absolute PNG/JPEG/GIF/WebP paths within this session workspace are embedded.',
+        'Sandboxed HTML with inline scripts. CSP blocks ordinary network loads. Published nested srcdoc frames may use WebRTC. Never ask for secrets. Use --background, --foreground, --accent, --chart-1..6. Quoted absolute workspace PNG/JPEG/GIF/WebP paths are embedded.',
       ),
     height: z.number().int().min(100).max(2000).default(500),
   };
   registry.tool(
     'html_render',
-    'Publish a self-contained visual reply inline in this conversation. Call html_preview first to inspect it. The page is retained with its publishing session and deleted with that conversation lineage. Returns a small page reference; do not repeat its HTML in prose.',
+    'Publish inline HTML after inspecting html_preview. Station retains it with the conversation. Use the returned page reference in place of repeating HTML.',
     {
       ...shape,
       choices: htmlReplyChoicesSchema
         .optional()
         .describe(
-          'Visual reply actions preview only. Declare up to eight choices for Station to show below the page. A page can hint at a declared ID with parent.postMessage({type: "html-reply-highlight-choice", choiceId: id}, "*"). Only the viewer can choose and send a reply.',
+          'With Visual reply actions, add choices below the page. Highlight via parent.postMessage({type:"html-reply-highlight-choice",choiceId:id},"*"). Viewers alone choose and send.',
         ),
     },
     async (args) =>
@@ -34,7 +34,7 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
   );
   registry.tool(
     'html_preview',
-    'Render HTML in a disposable headless Chromium using the same isolated page document. Returns a PNG, contentHeight and console output. Rejects oversized input/output, excessive content height, concurrency above two and previews exceeding 15 seconds. Does not publish or retain the page.',
+    'Preview HTML in isolated Chromium. Returns PNG, contentHeight and console output. Enforces size, height, two concurrent previews and a 15-second timeout.',
     {
       ...shape,
       width: z.number().int().min(320).max(1920).default(1024),
