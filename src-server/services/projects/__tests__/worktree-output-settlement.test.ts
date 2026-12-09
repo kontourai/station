@@ -352,7 +352,15 @@ describe('discard through the Session route (#6049)', () => {
       expect(existsSync(a.metadata.path)).toBe(!missing);
       expect(existsSync(record)).toBe(true);
       expect(
-        git(repo, '--git-dir', gitDir, 'rev-parse', 'refs/heads/keepme'),
+        git(
+          repo,
+          '--git-dir',
+          gitDir,
+          '--work-tree',
+          repo,
+          'rev-parse',
+          'refs/heads/keepme',
+        ),
       ).toBe(head);
       expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
     },
