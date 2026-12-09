@@ -231,8 +231,13 @@ settlement: the Worktree row in the chat's Details shows what a discard would
 lose (changes that are not committed, commits that are not on the base, and
 ignored files, which a removal deletes without asking) and sends the branch
 head the person was shown, so a commit made while they decided is not lost.
-A discard whose removal failed leaves its pending record; the row shows it as
-unfinished and a second discard completes or replaces it. The worktree belongs to the conversation's first
+A discard whose removal failed (`removal-failed`) leaves its pending record;
+the row shows it as unfinished and a second discard completes or replaces it.
+Git drops a worktree's registration even when it could not delete every file,
+so what is left is a folder Git no longer lists. The second discard removes
+that folder itself, only when the person accepts losing what it holds and its
+`.git` file still names a worktree of this repository, and the discard is
+never recorded while the folder is still there. The worktree belongs to the conversation's first
 Session; a later Session's exit leaves it alone, and any Session of the
 conversation names it for settlement. After a discard the conversation cannot
 continue (`continuation_workspace_worktree_gone`). Nothing lists a Project's

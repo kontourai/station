@@ -429,8 +429,10 @@ describe('worktree output settlement route (#4771)', () => {
       requestKey: 'discard-1',
       outcome: 'discarded',
     });
-    expect(response.status).toBe(500);
-    const body = (await response.json()) as { error: string };
+    // A refusal a person can act on, with a code a client can branch on.
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code: string; error: string };
+    expect(body.code).toBe('removal-failed');
     expect(body.error).toContain('open in another program');
     expect(body.error).not.toContain('git worktree');
   });

@@ -288,6 +288,12 @@ export type WorktreeOutputSettlementRefusal =
   | 'unsafe-repository-config'
   | 'uncommitted-changes'
   | 'branch-moved'
+  /**
+   * Git could not remove the worktree (a file in it is open in another
+   * program, or a folder in it cannot be written). Part of the folder may be
+   * gone. The discard's intent stays recorded and a later discard finishes it.
+   */
+  | 'removal-failed'
   | 'no-new-commits'
   | 'base-unresolvable'
   | 'base-does-not-contain-head'

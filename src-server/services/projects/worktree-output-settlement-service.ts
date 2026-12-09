@@ -450,6 +450,9 @@ export class WorktreeOutputSettlementService {
       input.metadata,
       existing,
       sameKey ? 'recorded' : 'existing',
+      // What is left of a removal that did not finish is removed only on
+      // acceptance, which this request may give where the first did not.
+      input.request.acceptUncommittedLoss === true,
     );
   }
 
@@ -521,15 +524,18 @@ export class WorktreeOutputSettlementService {
     metadata: WorktreeSessionMetadata,
     stored: StoredWorktreeOutputSettlement,
     kind: 'recorded' | 'existing',
+    acceptedNow = false,
   ): Promise<WorktreeOutputSettlementResult> {
     const { record } = stored;
     if (!record.headCommit)
       throw new Error('A pending discard has no recorded head commit.');
+    const accepted =
+      record.evidence.acceptedUncommittedLoss === true || acceptedNow;
     const result = await this.deps.worktrees.discardSessionWorktree({
       metadata,
       sessionId: record.sessionId,
       expectedHead: record.headCommit,
-      acceptUncommittedLoss: record.evidence.acceptedUncommittedLoss === true,
+      acceptUncommittedLoss: accepted,
     });
     if (result.kind === 'refused') {
       // A refusal removed nothing. The intent goes only while its worktree
@@ -550,6 +556,7 @@ export class WorktreeOutputSettlementService {
       requestKey: record.requestKey,
       evidence: {
         ...record.evidence,
+        ...(accepted ? { acceptedUncommittedLoss: true } : {}),
         hadUncommittedChanges:
           record.evidence.hadUncommittedChanges === true ||
           result.hadUncommittedChanges,

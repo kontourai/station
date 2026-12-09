@@ -1295,15 +1295,17 @@ describe('the chat’s own worktree', () => {
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
     await within(dialog).findByText(
-      'The folder or its branch is already gone.',
+      'Part of the folder may still be there. Discarding removes what is left.',
     );
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Discard worktree' }),
+      within(dialog).getByRole('button', { name: 'Discard what is left' }),
     );
     await waitFor(() => expect(fixture.discards).toHaveLength(1));
+    // Git no longer lists the folder, so there is no head to send; what is
+    // left is removed only because the person accepts losing it.
     const { request } = fixture.discards[0] as { request: object };
     expect(request).not.toHaveProperty('expectedHead');
-    expect(request).not.toHaveProperty('acceptUncommittedLoss');
+    expect(request).toMatchObject({ acceptUncommittedLoss: true });
     await waitFor(() => expect(card()!.textContent).toContain('Discarded'));
   });
 

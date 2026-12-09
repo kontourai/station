@@ -224,10 +224,14 @@ function discardLosses(
 ): { lines: string[]; blocked: boolean } {
   if (!inspection) return { lines: [], blocked: true };
   if (inspection.state === 'missing')
-    return {
-      lines: ['The folder or its branch is already gone.'],
-      blocked: !unfinished,
-    };
+    return unfinished
+      ? {
+          lines: [
+            'Part of the folder may still be there. Discarding removes what is left.',
+          ],
+          blocked: false,
+        }
+      : { lines: ['The folder or its branch is already gone.'], blocked: true };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (inspection.turnRunning)
@@ -341,7 +345,9 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
         confirmLabel={
           present?.uncommittedChanges
             ? 'Discard worktree and changes'
-            : 'Discard worktree'
+            : unfinished && !present
+              ? 'Discard what is left'
+              : 'Discard worktree'
         }
         confirmDisabled={losses.blocked}
         pending={discard.isPending}
@@ -354,7 +360,8 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
                   expectedHead: present.head,
                   acceptUncommittedLoss: present.uncommittedChanges,
                 }
-              : {},
+              : // Git no longer checks what is left; the person accepts it.
+                { acceptUncommittedLoss: true },
             { onSuccess: close },
           )
         }

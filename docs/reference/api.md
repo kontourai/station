@@ -173,11 +173,15 @@ is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
-`branch-moved`, `worktree-path-not-a-directory`, `worktree-replaced`,
+`branch-moved`, `removal-failed`, `worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing. Outcomes, evidence and crash behavior are described in
+records and removes nothing, with one exception: `removal-failed` means Git
+could not remove the worktree folder (a file in it is open in another program,
+or a folder in it is read-only) and may have removed part of it. The discard
+stays recorded as pending, and a later discard that sends
+`acceptUncommittedLoss` removes what is left. Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 No SDK or CLI command calls this route yet.
 

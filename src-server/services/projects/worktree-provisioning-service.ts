@@ -1421,6 +1421,7 @@ export class WorktreeProvisioningService {
       if (kept && checkouts.registered && shape === 'directory')
         return discardRefusal(kept, metadata.branch);
       let removed = { hadUncommittedChanges: false, ignoredEntries: 0 };
+      let removedWorktree = checkouts.registered;
       if (checkouts.registered) {
         const result = await this.removeOwnWorktree(
           repository,
@@ -1429,6 +1430,15 @@ export class WorktreeProvisioningService {
         );
         if (result.kind === 'refused') return result;
         removed = result;
+      } else if (shape === 'directory') {
+        const refused = await this.removeUnregisteredWorktreeFolder(
+          metadata,
+          request.acceptUncommittedLoss,
+        );
+        if (refused) return refused;
+        removedWorktree = true;
+        // Git could not say what the folder held; the request accepted that.
+        removed = { hadUncommittedChanges: true, ignoredEntries: 0 };
       }
       const branch =
         tip.kind === 'tip' && !kept
@@ -1436,7 +1446,7 @@ export class WorktreeProvisioningService {
           : { removed: false, ...(kept ? { kept } : {}) };
       return {
         kind: 'discarded',
-        removedWorktree: checkouts.registered,
+        removedWorktree,
         removedBranch: branch.removed,
         ...('kept' in branch && branch.kept ? { branchKept: branch.kept } : {}),
         ...removed,
@@ -1444,6 +1454,56 @@ export class WorktreeProvisioningService {
     } finally {
       await repository.dispose();
     }
+  }
+
+  /**
+   * #5990: removes what an interrupted `git worktree remove` left behind.
+   * Git drops a worktree's registration even when it could not delete every
+   * file in it (one open in another program, a folder it may not write). The
+   * folder is then still on disk and no longer a checkout Git will operate
+   * on, so a discard that only asked Git would record a removal that did not
+   * happen. Nothing is removed unless the request accepts losing what the
+   * folder holds (Git can no longer say whether that is committed) and the
+   * folder's own `.git` file still names a worktree of this repository.
+   */
+  private async removeUnregisteredWorktreeFolder(
+    metadata: WorktreeSessionMetadata,
+    acceptUncommittedLoss: boolean,
+  ): Promise<Extract<SessionWorktreeDiscard, { kind: 'refused' }> | undefined> {
+    if (!acceptUncommittedLoss)
+      return {
+        kind: 'refused',
+        reason: 'uncommitted-changes',
+        detail:
+          'Part of the worktree folder is left from a removal that did not finish, and Git can no longer check what it holds. Discard again to remove what is left.',
+      };
+    const link = /^gitdir: (.+)$/m.exec(
+      await readFile(join(metadata.path, '.git'), 'utf8'),
+    );
+    const commonDir = (
+      await this.git.run([
+        '-C',
+        metadata.repoPath,
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ])
+    ).stdout.trim();
+    if (
+      !link ||
+      !commonDir ||
+      canonicalizePath(dirname(resolve(metadata.path, link[1].trim()))) !==
+        canonicalizePath(join(commonDir, 'worktrees'))
+    )
+      return {
+        kind: 'refused',
+        reason: 'replaced',
+        detail: SHAPE_DETAIL.replaced,
+      };
+    await rm(metadata.path, { recursive: true, force: true });
+    if (lstatOrMissing(metadata.path))
+      throw new Error('worktree folder removal failed');
+    return undefined;
   }
 
   /**
