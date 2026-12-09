@@ -1,0 +1,236 @@
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { build } from 'esbuild';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { captureProviderEvidence } from './helpers/lane-q-capture';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+let javascript = '';
+let css = '';
+
+test.beforeAll(async () => {
+  const result = await build({
+    absWorkingDir: root,
+    stdin: {
+      contents: [
+        "import './src-ui/src/index.css'",
+        "import './src-ui/src/views/page-layout.css'",
+        "import './src-ui/src/components/notifications/NotificationHistory.css'",
+        "import './src-ui/src/components/chat-start/ChatStart.css'",
+        "import './src-ui/src/__tests__/fixtures/lane-q-provider-visuals.fixture.tsx'",
+      ].join('\n'),
+      resolveDir: root,
+      loader: 'tsx',
+    },
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    format: 'iife',
+    write: false,
+    outdir: 'provider-visuals-bundle',
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false,"PROD":true,"MODE":"production"}',
+    },
+    loader: {
+      '.woff2': 'dataurl',
+      '.woff': 'dataurl',
+      '.svg': 'dataurl',
+      '.png': 'dataurl',
+    },
+    plugins: [
+      {
+        name: 'local-provider-visual-fixture',
+        setup(builder) {
+          builder.onResolve({ filter: /^\/(fonts\/|favicon)/ }, (args) => ({
+            path: join(root, 'src-ui/public', args.path.slice(1)),
+          }));
+          builder.onResolve({ filter: /\/ApiBaseContext$/ }, (args) => ({
+            path: args.path,
+            namespace: 'fixture-api',
+          }));
+          builder.onLoad({ filter: /.*/, namespace: 'fixture-api' }, () => ({
+            contents: `
+              export const ApiBaseProvider = ({children}) => children;
+              export const useApiBase = () => ({apiBase: window.location.origin});
+              export const useHostRequestAuthorityScope = () => undefined;
+              export const useNativeRelayAccountSession = () => ({});
+            `,
+          }));
+        },
+      },
+    ],
+  });
+  javascript = result.outputFiles.find((file) =>
+    file.path.endsWith('.js'),
+  )!.text;
+  css = result.outputFiles.find((file) => file.path.endsWith('.css'))!.text;
+});
+
+async function mount(page: Page, fixture: string, width: number) {
+  await page.setViewportSize({ width, height: 844 });
+  await page.route(
+    'http://station.test/api/**',
+    rejectUnexpectedFixtureRequest,
+  );
+  await page.route(/^http:\/\/station\.test\/(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div></body></html>',
+    }),
+  );
+  await page.goto(`http://station.test/?fixture=${fixture}`);
+  await page.addStyleTag({ content: css });
+  await page.addScriptTag({ content: javascript });
+}
+
+async function expectRecovery(target: Locator, width: number) {
+  const link = target.getByRole('link', { name: 'Open providers' });
+  await expect(link).toHaveAttribute('href', '/customize/providers');
+  if (width === 390) {
+    const bounds = await link.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  }
+}
+
+test('provider refusal evidence for a reader and a queued message at phone width', async ({
+  page,
+}, info) => {
+  await mount(page, 'reader-bubble', 390);
+  const bubble = page.locator('.message.user');
+  await expect(
+    bubble.getByText('Ask the Station owner to turn one off.'),
+  ).toBeVisible();
+  await expect(
+    bubble.getByRole('link', { name: 'Open providers' }),
+  ).toHaveCount(0);
+  await captureProviderEvidence(bubble, info, 'reader-bubble-390');
+  await mount(page, 'outbox', 390);
+  const row = page.locator('.queued-message');
+  await expect(row.locator('.queued-message__delivery-note')).toContainText(
+    'Couldn’t start: more than one provider',
+  );
+  await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(
+    row.getByText('Ask the Station owner to turn one off.'),
+  ).toBeVisible();
+  await captureProviderEvidence(row, info, 'outbox-390');
+});
+
+for (const width of [390, 1280]) {
+  test(`provider refusal evidence for setup and Inbox at ${width}px`, async ({
+    page,
+  }, info) => {
+    await mount(page, 'setup', width);
+    const setup = page.getByRole('region', { name: 'Set up an engine' });
+    await expect(setup.getByText('Station', { exact: true })).toBeVisible();
+    await expect(
+      setup.getByText('Needs: one provider turned on, or a default chosen'),
+    ).toBeVisible();
+    await expectRecovery(setup, width);
+    await captureProviderEvidence(setup, info, `station-agent-setup-${width}`);
+    for (const [scene, label, name] of [
+      ['inbox', 'Inbox session failure', 'inbox-card'],
+      ['inbox-history', 'History session failure', 'inbox-history'],
+      ['inbox-notification', 'History turn failure', 'coded-notification'],
+    ]) {
+      await mount(page, scene, width);
+      const row = page.getByRole('region', { name: label });
+      await expect(row).toContainText(/more than one provider/i);
+      await expectRecovery(row, width);
+      await captureProviderEvidence(row, info, `${name}-${width}`);
+    }
+  });
+}
+
+test('historical provider failure on Home and the dock hover card', async ({
+  page,
+}, info) => {
+  await mount(page, 'work', 1280);
+  const home = page.getByRole('region', { name: 'Home Continue' });
+  const dock = page.getByRole('region', { name: 'Dock Chats' });
+  for (const [row, name] of [
+    [home, 'home-failed'],
+    [dock, 'dock-failed'],
+  ] as const) {
+    await expect(row).toContainText('Failed');
+    await expect(row).toContainText('more than one provider');
+    await expect(row).not.toContainText('LLM provider connections');
+    await captureProviderEvidence(row, info, `${name}-1280`);
+  }
+  await dock
+    .getByRole('button', { name: /^Prepare the release summary/ })
+    .hover();
+  const hover = page
+    .getByRole('tooltip')
+    .filter({ hasText: 'more than one provider' });
+  await expectRecovery(hover, 1280);
+  await captureProviderEvidence(hover, info, 'dock-hover-1280');
+});
+
+test('historical provider failure in the dock long-press sheet', async ({
+  page,
+}, info) => {
+  await mount(page, 'work', 390);
+  const row = page
+    .getByRole('region', { name: 'Dock Chats' })
+    .getByRole('button', { name: /^Prepare the release summary/ });
+  const bounds = await row.boundingBox();
+  if (!bounds) throw new Error('Expected the fixture row to be laid out');
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+    ],
+  });
+  try {
+    const sheet = page.getByRole('dialog', {
+      name: 'Details for Prepare the release summary',
+    });
+    await expectRecovery(sheet, 390);
+    await captureProviderEvidence(sheet, info, 'dock-long-press-390');
+  } finally {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await touch.detach();
+  }
+});
+
+test('the paired session failure banners keep an inline touch action and closed Details', async ({
+  page,
+}, info) => {
+  await mount(page, 'session', 390);
+  for (const [id, name] of [
+    ['chat-dock-session-failure', 'dock-session-banner'],
+    ['session-failure', 'session-detail-banner'],
+  ]) {
+    const banner = page.getByTestId(id);
+    await expectRecovery(banner.locator('.session-failure__cause'), 390);
+    await expect(banner.locator('details')).toHaveJSProperty('open', false);
+    await captureProviderEvidence(banner, info, `${name}-390`);
+  }
+});
+
+test('the named in-app toast and primary automation recovery action', async ({
+  page,
+}, info) => {
+  await mount(page, 'toast', 390);
+  const toast = page
+    .getByTestId('toast-card')
+    .filter({ hasText: 'Release Helper' });
+  await expect(toast).toContainText(
+    /Release Helper.*couldn’t start: more than one provider/,
+  );
+  await captureProviderEvidence(toast, info, 'toast-390');
+  await mount(page, 'automation', 1280);
+  const pause = page.getByRole('region', { name: 'Why it paused' });
+  await expect(
+    pause.getByRole('button', { name: 'Open providers' }),
+  ).toBeVisible();
+  await captureProviderEvidence(pause, info, 'automation-paused-1280');
+});

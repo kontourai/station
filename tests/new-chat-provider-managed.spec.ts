@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import { captureProviderEvidence } from './helpers/lane-q-capture';
 import { MODEL_PICKER_NAME } from './helpers/model-picker';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
@@ -1320,7 +1321,7 @@ test('new chat shows Station when the Station Agent matches the capability set',
 for (const width of [390, 1280]) {
   test(`ambiguous provider readiness fits New Chat at ${width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await seedRoutes(page);
     await page.route('**/api/agents', (route) =>
@@ -1360,5 +1361,61 @@ for (const width of [390, 1280]) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
+    await captureProviderEvidence(
+      modal.getByRole('region', { name: 'Set up an engine' }),
+      testInfo,
+      `new-chat-readiness-${width}`,
+    );
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`a mixed New Chat picker explains coded ambiguity accessibly at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedRoutes(page);
+    const raw =
+      'Multiple enabled LLM provider connections require an explicit default.';
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            AGENTS[0],
+            {
+              ...AGENTS[0],
+              slug: 'release-helper',
+              name: 'Release Helper',
+              description: 'Writes release summaries',
+              engineDefault: false,
+              available: false,
+              unavailableReason: raw,
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/?dock=open');
+    await openNewChatForViewport(page);
+    const picker = await openAgentList(page);
+    const ready = picker.locator('[data-agent-slug="station"]');
+    const refused = picker.locator('[data-agent-slug="release-helper"]');
+    const plain =
+      'More than one provider is turned on and Station can’t tell which one to use.';
+    await expect(ready).toBeEnabled();
+    await expect(refused).toHaveAccessibleDescription(plain);
+    await expect(refused.locator('..')).toHaveAttribute('title', plain);
+    const search = picker.getByPlaceholder('Search agents…');
+    await search.fill('Release Helper');
+    await search.press('Enter');
+    await expect(
+      page.getByRole('alert').filter({ hasText: plain }),
+    ).toBeVisible();
+    await expect(page.getByText(raw)).toHaveCount(0);
   });
 }

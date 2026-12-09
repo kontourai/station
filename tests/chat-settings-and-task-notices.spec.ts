@@ -12,6 +12,7 @@ import {
 import { build } from 'esbuild';
 import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { captureProviderEvidence } from './helpers/lane-q-capture';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -24,6 +25,7 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
  * The phone chat's Chat Settings dialog keeps Done reachable, and a
@@ -930,56 +932,58 @@ test('replay working chat selection focuses its transcript', async ({
   ).toBeFocused();
 });
 
+async function seedProviderRefusalChat(page: Page) {
+  await seedChat(page);
+  await page.route(`**/api/conversations/${CONVERSATION_ID}/open`, (request) =>
+    request.request().method() !== 'GET'
+      ? rejectUnexpectedFixtureRequest(request)
+      : request.fulfill({
+          json: {
+            success: true,
+            data: {
+              status: 'resolved',
+              currentSessionId: SESSION_ID,
+              conversation: {
+                id: CONVERSATION_ID,
+                source: 'runtime',
+                title: 'Working chat 1',
+                agentSlug: agentId('dev-agent'),
+                projectSlug: 'dev',
+                mutable: false,
+                answerability: { answerable: true },
+                createdAt: '2026-10-14T08:00:00.000Z',
+                updatedAt: '2026-10-14T08:00:01.000Z',
+                messageCount: 2,
+              },
+              execution: {
+                sessionId: SESSION_ID,
+                agentId: agentId('dev-agent'),
+                provider: 'codex',
+              },
+              transcript: {
+                available: true,
+                owner: 'runtime',
+                messageCount: 2,
+              },
+              canContinue: true,
+              callerAccess: {
+                continue: true,
+                startChat: true,
+              },
+              answerability: { answerable: true },
+              recoveryActions: [],
+            } satisfies ConversationOpenResolution,
+          },
+        }),
+  );
+}
+
 for (const viewport of [PHONE, DESKTOP]) {
   test(`a proven provider refusal fits the message bubble at ${viewport.width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize(viewport);
-    await seedChat(page);
-    await page.route(
-      `**/api/conversations/${CONVERSATION_ID}/open`,
-      (request) =>
-        request.request().method() !== 'GET'
-          ? rejectUnexpectedFixtureRequest(request)
-          : request.fulfill({
-              json: {
-                success: true,
-                data: {
-                  status: 'resolved',
-                  currentSessionId: SESSION_ID,
-                  conversation: {
-                    id: CONVERSATION_ID,
-                    source: 'runtime',
-                    title: 'Working chat 1',
-                    agentSlug: agentId('dev-agent'),
-                    projectSlug: 'dev',
-                    mutable: false,
-                    answerability: { answerable: true },
-                    createdAt: '2026-10-14T08:00:00.000Z',
-                    updatedAt: '2026-10-14T08:00:01.000Z',
-                    messageCount: 2,
-                  },
-                  execution: {
-                    sessionId: SESSION_ID,
-                    agentId: agentId('dev-agent'),
-                    provider: 'codex',
-                  },
-                  transcript: {
-                    available: true,
-                    owner: 'runtime',
-                    messageCount: 2,
-                  },
-                  canContinue: true,
-                  callerAccess: {
-                    continue: true,
-                    startChat: true,
-                  },
-                  answerability: { answerable: true },
-                  recoveryActions: [],
-                } satisfies ConversationOpenResolution,
-              },
-            }),
-    );
+    await seedProviderRefusalChat(page);
     const route = '**/api/orchestration/chat/**/continue';
     const requests: string[] = [];
     const mockRefusal = (request: import('@playwright/test').Route) => {
@@ -1006,9 +1010,15 @@ for (const viewport of [PHONE, DESKTOP]) {
     await expect(reason).toContainText(
       'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
     );
-    await expect(
-      reason.getByRole('link', { name: 'Open providers' }),
-    ).toHaveAttribute('href', '/customize/providers');
+    const recovery = reason
+      .locator('p')
+      .getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toHaveAttribute('href', '/customize/providers');
+    if (viewport.width === PHONE.width) {
+      expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
     await expect(
       transcript.getByRole('button', { name: 'Retry', exact: true }),
     ).toHaveCount(0);
@@ -1027,5 +1037,91 @@ for (const viewport of [PHONE, DESKTOP]) {
     expect(
       await reason.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
+    await captureProviderEvidence(
+      note,
+      testInfo,
+      `approved-bubble-${viewport.width}`,
+    );
   });
 }
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`coded unavailable conversation banner at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await seedProviderRefusalChat(page);
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              slug: 'dev-agent',
+              name: 'Release Helper',
+              source: 'local',
+              available: false,
+              unavailableReason: 'Private fixture diagnostic',
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await openChat(page, viewport);
+    const banner = page
+      .locator('div')
+      .filter({
+        has: page.getByText('This agent can’t start:', { exact: true }),
+      })
+      .filter({ has: page.getByRole('link', { name: 'Open providers' }) })
+      .last();
+    const recovery = banner.getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toBeVisible();
+    if (viewport.width === PHONE.width)
+      expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    await expect(banner).not.toContainText('Private fixture diagnostic');
+    await captureProviderEvidence(
+      banner,
+      testInfo,
+      `conversation-banner-${viewport.width}`,
+    );
+  });
+}
+
+test('a failed provider recovery chunk leaves the refusal visible with a reload action', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await seedProviderRefusalChat(page);
+  const recoveryChunk = /\/assets\/ProviderAmbiguityRecovery-[^/]+\.js$/;
+  await page.route(recoveryChunk, (route) => route.abort());
+  const refusal = (route: import('@playwright/test').Route) =>
+    route.fulfill(
+      foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
+    );
+  await page.route('**/api/orchestration/chat', refusal);
+  await page.route('**/api/orchestration/chat/**/continue', refusal);
+  await openChat(page, PHONE);
+  await page.locator('.chat-input textarea').fill('Send the prepared summary');
+  await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+
+  const note = page.locator('[data-delivery-state="not-sent"]');
+  await expect(note.getByRole('status').first()).toHaveText('Not sent');
+  const reason = page.locator('.message-delivery-notice');
+  await expect(reason).toContainText('Couldn’t start: more than one provider');
+  await expect(reason.getByText('Couldn’t load provider help.')).toBeVisible();
+  await page.unroute(recoveryChunk);
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    reason.getByRole('button', { name: 'Reload' }).click(),
+  ]);
+  await expect(
+    page.getByRole('log', { name: 'Conversation transcript' }),
+  ).toBeVisible();
+});
