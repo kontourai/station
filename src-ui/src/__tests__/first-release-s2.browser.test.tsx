@@ -82,6 +82,11 @@ const fixture = `
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
     const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
     if (path === '/agents') return Response.json({ success: true, data: [agent] });
+    if (path === '/outside-agent/clients') return Response.json({
+      resource: apiBase + '/mcp',
+      pending: [],
+      grants: [],
+    });
     if (path === '/integrations') return Response.json({ success: true, data: [builtIn, report] });
     if (path === '/integrations/reports') return Response.json({ success: true, data: report });
     if (path === '/registry/integrations') return Response.json({ success: true, data: [catalogueServer] });
@@ -162,6 +167,11 @@ test.each([1440, 390])(
       await page.addStyleTag({
         content: resolveCssImports(
           resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../components/editor-controls.css'),
         ),
       });
       await page.addStyleTag({
