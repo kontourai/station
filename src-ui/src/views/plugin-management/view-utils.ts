@@ -3,6 +3,10 @@ import {
   type PluginLifecycleUnapplied,
 } from '@kontourai/station-contracts/plugin';
 import {
+  isWorkspacePaneAppScreen,
+  parseWorkspacePaneDescriptor,
+} from '@kontourai/station-contracts/workspace-pane';
+import {
   isRejectedPlugin,
   type Plugin,
   type PluginUpdateSummary,
@@ -130,6 +134,12 @@ interface PluginContribution {
   name: string;
   /** Present only on a layout, and only then can it be added to a project. */
   layoutSlug?: string;
+  /**
+   * Present only on a pane that can be the plugin's own app screen: one
+   * that needs no project ({@link isWorkspacePaneAppScreen}). It is the
+   * pane id "Add to my apps" sends.
+   */
+  appPaneId?: string;
 }
 
 export function pluginContributions(plugin: ReadyPlugin): PluginContribution[] {
@@ -146,11 +156,17 @@ export function pluginContributions(plugin: ReadyPlugin): PluginContribution[] {
     });
   }
   for (const pane of plugin.workspacePanes ?? []) {
+    const descriptor = parseWorkspacePaneDescriptor(pane);
+    const appScreen =
+      descriptor !== null &&
+      descriptor.provenance.pluginId === plugin.name &&
+      isWorkspacePaneAppScreen(descriptor);
     contributions.push({
       kind: 'pane',
       kindLabel: 'Pane',
       id: `pane:${pane.id}`,
       name: pane.name || humanizeContributionSlug(pane.id),
+      ...(appScreen ? { appPaneId: pane.id } : {}),
     });
   }
   for (const agent of plugin.agents ?? []) {

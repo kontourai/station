@@ -1,0 +1,9 @@
+{
+  "revision": "feb6f9aae5812b5e7cc3f4b0d3f18c3ec387cffa",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"After main split the module map (#5988), reapplied the one sentence naming POST /api/me/layouts/from-plugin-pane under the personal routes paragraph; checked against personal-layouts.ts (pane-apps preview, plugin visibility, idempotent create of the caller's own Board). Rest of the section is main's text unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"runtime-routes.ts change on this branch only binds the pane-apps preview and wires two personal-layout deps; no background-service composition or claim on this page changes.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
