@@ -548,7 +548,14 @@ describe('the typed-address check (#6048)', () => {
   test.each([
     ['plain HTTP', 'http://192.168.1.20:3141'],
     ['a loopback address', 'https://127.0.0.1:3141'],
+    ['another 127/8 address', 'https://127.0.0.2'],
     ['localhost', 'https://localhost'],
+    ['a *.localhost name', 'https://station.localhost'],
+    ['IPv6 loopback', 'https://[::1]:8443'],
+    ['the IPv4 unspecified address', 'https://0.0.0.0:3141'],
+    ['the IPv6 unspecified address', 'https://[::]'],
+    ['IPv4-mapped loopback', 'https://[::ffff:7f00:1]'],
+    ['IPv4-mapped unspecified', 'https://[::ffff:0.0.0.0]'],
     ['credentials in the address', 'https://user:pw@station.example.com'],
     ['not an address', 'station.example.com'],
   ])('refuses %s without probing', async (_name, endpoint) => {

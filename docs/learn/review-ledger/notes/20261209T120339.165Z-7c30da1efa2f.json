@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"station-routes.ts gained a pure loopback/unspecified host predicate for the endpoint check; the design's route discovery, publication and listener claims are unchanged by it.","inputs":["docs/design/station-routes.md","packages/contracts/src/station-routes.ts"]}
+  ]
+}

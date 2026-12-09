@@ -24,6 +24,7 @@ import {
   pairingStateCopy,
 } from '@kontourai/station-contracts/pairing-copy';
 import {
+  isLoopbackOrUnspecifiedUrl,
   parseStationRoutesResponse,
   STATION_ROUTES_PATH,
   type StationRoute,
@@ -43,7 +44,6 @@ import {
   cameraApiBlockedByInsecureContext,
   hasCameraApi,
 } from '../core/cameraSupport';
-import { isLoopbackUrl } from '../core/connectionProfile';
 import { DEVICE_ACCESS_LEVELS } from '../core/deviceAccessLevels';
 import { describeDeviceScope, deviceRevokeError } from '../core/deviceActivity';
 import {
@@ -2179,7 +2179,10 @@ export function HostDevicePairingPanel({
   // input mistake this surface makes silently fatal — the code scans fine and
   // then opens the phone against itself. Name it at the field, in the same
   // vocabulary the field's hint uses, instead of after the scan fails.
-  const endpointIsLoopback = useMemo(() => isLoopbackUrl(endpoint), [endpoint]);
+  const endpointIsLoopback = useMemo(
+    () => isLoopbackOrUnspecifiedUrl(endpoint),
+    [endpoint],
+  );
 
   const downloads = MOBILE_APP_DOWNLOADS[clientChannel];
   // The app the QR code opens, said under it (#6048): a phone with only the
@@ -2682,6 +2685,18 @@ export function HostDevicePairingPanel({
     result: 'different-station' | 'unreachable';
   } | null>(null);
   const [checkingEndpoint, setCheckingEndpoint] = useState(false);
+  // What the address field holds now. The check takes seconds and the field
+  // stays editable, so a check's answer applies only while the field still
+  // names the address it asked about.
+  const endpointFieldRef = useRef(endpoint);
+  endpointFieldRef.current = endpoint;
+  const fieldStillNames = (origin: string) => {
+    try {
+      return new URL(endpointFieldRef.current).origin === origin;
+    } catch {
+      return false;
+    }
+  };
   /**
    * Resolves whether a pairing code now exists for `target`. With `check`,
    * an address the Station did not report itself is first asked for this
@@ -2706,7 +2721,7 @@ export function HostDevicePairingPanel({
       // HTTPS; a loopback address would point the phone at itself.
       if (!isPairableEndpoint(address.href)) {
         setError(
-          isLoopbackUrl(address.href)
+          isLoopbackOrUnspecifiedUrl(address.href)
             ? 'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.'
             : 'Use a reachable HTTPS address for a pairing code. For a local HTTP address, choose Nearby Stations or enter the address on the phone and request access.',
         );
@@ -2722,6 +2737,10 @@ export function HostDevicePairingPanel({
             authenticatedFetch,
             address.origin,
           );
+          // The operator changed the address while it was checked: this
+          // answer is about an address no longer on screen, so neither
+          // warn about it nor put it in a code.
+          if (!fieldStillNames(address.origin)) return false;
           if (result === 'different-station' || result === 'unreachable') {
             setEndpointCheck({ endpoint: address.origin, result });
             return false;
@@ -2964,6 +2983,7 @@ export function HostDevicePairingPanel({
             autoCapitalize="none"
             value={endpoint}
             onChange={(event) => {
+              endpointFieldRef.current = event.target.value;
               setEndpoint(event.target.value);
               setEndpointCheck(null);
             }}

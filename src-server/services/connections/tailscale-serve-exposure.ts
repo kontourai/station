@@ -387,6 +387,7 @@ export function createStationEndpointProbe(
   input: {
     /** Extra trust anchors; tests use their own CA. Production uses the system's. */
     readonly ca?: string | Buffer;
+    /** Overall deadline for the whole probe (connect, TLS, headers, body). */
     readonly timeoutMs?: number;
   } = {},
 ): StationEndpointProbe {
@@ -406,12 +407,20 @@ export function createStationEndpointProbe(
       // IPv4 first: every tailnet node has one, IPv6 may be filtered.
       const pinned =
         addresses.find((address) => isIPv4(address)) ?? addresses[0];
+      const timeoutMs = input.timeoutMs ?? 5_000;
       let settled = false;
+      // The whole probe, not each idle gap: a server that sends a byte every
+      // few seconds would otherwise hold it, and its check slot, forever.
+      const deadline = setTimeout(() => {
+        settle('unreachable');
+        request.destroy();
+      }, timeoutMs);
       const settle = (
         answer: 'same-station' | 'different-station' | 'unreachable',
       ) => {
         if (settled) return;
         settled = true;
+        clearTimeout(deadline);
         resolveProbe(answer);
       };
       const request = httpsRequest(
@@ -422,7 +431,7 @@ export function createStationEndpointProbe(
           // A fresh connection each time: a pooled socket would answer for
           // an address that no longer routes.
           agent: false,
-          timeout: input.timeoutMs ?? 5_000,
+          timeout: timeoutMs,
           ...(pinned ? { lookup: pinnedLookup(pinned) } : {}),
           ...(input.ca ? { ca: input.ca } : {}),
         },
@@ -459,6 +468,7 @@ export function createStationEndpointProbe(
       );
       request.on('timeout', () => request.destroy());
       request.on('error', () => settle('unreachable'));
+      request.on('close', () => settle('unreachable'));
       request.end();
     });
 }
@@ -469,7 +479,7 @@ const probeStationEndpoint = createStationEndpointProbe();
  * Whether a typed address answers as this Station, before Connect a device
  * puts it in a pairing code (#6048). The same handshake probe as publishing:
  * an HTTPS GET of `/.well-known/station/v1` with no credentials, no
- * redirects, a 5-second bound and a 64 KiB cap, answering only which
+ * redirects, a 5-second overall deadline and a 64 KiB cap, answering only which
  * Station (if any) is there. For this node's own MagicDNS name it dials one
  * of the node's Tailscale IPs, as publishing does, because this computer may
  * not resolve its own name while a phone can. Any other name resolves

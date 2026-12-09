@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"contracts.md change adds a pure, environment-free helper to station-routes, consistent with the contracts helper rules here; no scope guidance changed.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

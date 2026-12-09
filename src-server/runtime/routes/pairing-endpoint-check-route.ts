@@ -11,6 +11,7 @@
  * makes the host fetch an address someone typed.
  */
 import {
+  isLoopbackOrUnspecifiedHost,
   STATION_ENDPOINT_CHECK_PATH,
   type StationEndpointCheck,
 } from '@kontourai/station-contracts/station-routes';
@@ -45,16 +46,10 @@ function checkableOrigin(value: unknown): string | undefined {
   }
   if (url.protocol !== 'https:' || url.username || url.password)
     return undefined;
-  const host = url.hostname.toLowerCase();
-  // A pairing code never carries a loopback address: it would point the
-  // phone at itself. The panel refuses one before asking.
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host === '[::1]' ||
-    /^127\./.test(host)
-  )
-    return undefined;
+  // A pairing code never carries a loopback or unspecified address: it would
+  // point the phone at itself, and this host would probe itself. The panel
+  // refuses the same addresses with the same predicate before asking.
+  if (isLoopbackOrUnspecifiedHost(url.hostname)) return undefined;
   return url.origin;
 }
 
