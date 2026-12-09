@@ -1338,7 +1338,7 @@ describe('the chat’s own worktree', () => {
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
     await within(dialog).findByText(
-      'Delete the folder yourself, then discard again.',
+      'Unless you use that folder for something else, delete it, then discard again.',
     );
     within(dialog).getByText('/work/demo-worktrees/thread-1');
     const confirm = within(dialog).getByRole('button', {

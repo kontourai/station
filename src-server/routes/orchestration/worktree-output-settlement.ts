@@ -32,7 +32,10 @@ import {
   sessionWorktreeForSettlement,
   type WorktreeOutputSettlementService,
 } from '../../services/projects/worktree-output-settlement-service.js';
-import { WorktreeRemovalError } from '../../services/projects/worktree-provisioning-service.js';
+import {
+  WorktreeRemovalError,
+  type WorktreeRemovalFailure,
+} from '../../services/projects/worktree-provisioning-service.js';
 import { isNonPersonCaller } from '../plugins/plugin-person-approval.js';
 import { pullRequestLinkIdentitySchema } from '../pull-requests/conversation-pull-request-links.js';
 
@@ -67,6 +70,19 @@ const settlementRequestSchema = z.discriminatedUnion('outcome', [
     })
     .strict(),
 ]);
+
+/**
+ * What a person can do about each way `git worktree remove` fails. Git's
+ * own text is not theirs to read.
+ */
+const REMOVAL_FAILED: Record<WorktreeRemovalFailure, string> = {
+  locked:
+    'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.',
+  incomplete:
+    'Git removed part of this worktree and stopped. A file in it may be open in another program, or a folder in it may be read-only. Delete what is left of the folder yourself, then discard again.',
+  refused:
+    'Git refused to remove this worktree. Run git worktree remove on it yourself to see why, then discard again.',
+};
 
 const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'authority-changed': 404,
@@ -227,13 +243,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         throw error;
       });
     if (result instanceof WorktreeRemovalError)
-      return refusal(
-        c,
-        'removal-failed',
-        result.locked
-          ? 'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.'
-          : 'Station could not remove the folder. A file in it may be open in another program, or a folder in it may be read-only. Fix that, then discard again.',
-      );
+      return refusal(c, 'removal-failed', REMOVAL_FAILED[result.failure]);
     if (result.kind === 'refused')
       return refusal(c, result.reason, result.detail, result.settlement);
     return c.json(

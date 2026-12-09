@@ -179,8 +179,10 @@ own worktree, or `authority-changed`) with a `code` such as
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
 records and removes nothing, with one exception: `removal-failed` means Git
-refused or could not finish removing the worktree (it is locked in Git, a file
-in it is open in another program, or a folder in it is read-only) and may have
+did not remove the worktree, and the answer's sentence says which way. Git
+refused before deleting anything (the worktree is locked, or another refusal
+Git explains when asked directly), or Git stopped partway because a file in
+it is open in another program or a folder in it is read-only, and may have
 removed part of it. The discard stays recorded as pending. Git drops a
 worktree's registration even when it could not delete every file, so the next
 discard may find a folder Git no longer lists: it answers
