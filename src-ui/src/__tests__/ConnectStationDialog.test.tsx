@@ -336,11 +336,14 @@ describe('Connect Station grant composition', () => {
       expect(nearby()).not.toBeNull();
 
       // Another selected Station hides it until that Station answers.
-      const seeded = wire.useConnections();
-      wire.useConnections.mockImplementation(() => ({
-        ...seeded,
-        activeConnection: { ...seeded.activeConnection, id: 'other-station' },
-      }));
+      const seededConnections = wire.useConnections.getMockImplementation()!;
+      wire.useConnections.mockImplementation(() => {
+        const seeded = seededConnections();
+        return {
+          ...seeded,
+          activeConnection: { ...seeded.activeConnection, id: 'other-station' },
+        };
+      });
       rerender(true);
       await waitFor(() => expect(answers).toHaveLength(3));
       expect(nearby()).toBeNull();
