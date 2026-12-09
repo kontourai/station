@@ -124,6 +124,48 @@ export function pollStreamSpacingMs(
  * current configuration as the poller decides it. A stopped stream, or a
  * source no longer configured, has none.
  */
+/**
+ * What a GitHub 403 or 429 says, read in Station's own fetch wrapper
+ * because Telltale's item listings answer both `unavailable`. GitHub
+ * documents a used-up allowance as 403 or 429 with `x-ratelimit-remaining: 0`
+ * (wait for `x-ratelimit-reset`, epoch seconds) or with `retry-after`
+ * (seconds); a secondary limit can come as a 403 with neither header and
+ * only its message ("secondary rate limit"). Any other 403 is `forbidden`.
+ * A 429 is always a rate limit. Undefined for every other status.
+ */
+export type GitHubRefusal =
+  | Readonly<{ reason: 'rate_limited'; retryAt?: number }>
+  | Readonly<{ reason: 'forbidden' }>;
+
+const MAX_REFUSAL_BODY_CHARS = 4_096;
+
+export async function githubRefusal(
+  response: Response,
+  now: number,
+): Promise<GitHubRefusal | undefined> {
+  if (response.status !== 403 && response.status !== 429) return undefined;
+  const headers = response.headers;
+  const retryAfter = Number(headers.get('retry-after') ?? Number.NaN);
+  if (Number.isFinite(retryAfter) && retryAfter >= 0)
+    return { reason: 'rate_limited', retryAt: now + retryAfter * 1000 };
+  if (headers.get('x-ratelimit-remaining') === '0') {
+    const reset = Number(headers.get('x-ratelimit-reset') ?? Number.NaN);
+    return Number.isFinite(reset) && reset > 0
+      ? { reason: 'rate_limited', retryAt: reset * 1000 }
+      : { reason: 'rate_limited' };
+  }
+  if (response.status === 429) return { reason: 'rate_limited' };
+  let message = '';
+  try {
+    message = (await response.clone().text()).slice(0, MAX_REFUSAL_BODY_CHARS);
+  } catch {
+    message = '';
+  }
+  return /rate limit/i.test(message)
+    ? { reason: 'rate_limited' }
+    : { reason: 'forbidden' };
+}
+
 export function withNextPollTimes(
   polls: readonly AutomationPollRecord[],
   sources: readonly AutomationSource[],
@@ -142,9 +184,13 @@ export function withNextPollTimes(
           ? stream
           : {
               ...stream,
+              // A rate-limited stream also waits for GitHub's reset.
               nextDueAt: new Date(
-                Date.parse(stream.lastPolledAt) +
-                  pollStreamSpacingMs(source, stream.stream),
+                Math.max(
+                  Date.parse(stream.lastPolledAt) +
+                    pollStreamSpacingMs(source, stream.stream),
+                  stream.retryAt ? Date.parse(stream.retryAt) : 0,
+                ),
               ).toISOString(),
             },
       ),
@@ -640,11 +686,12 @@ export class GitHubPollAutomationPoller {
       return 'unavailable';
     if (
       state &&
-      input.now < state.lastPolledAt + pollStreamSpacingMs(source, resource)
+      (input.now < state.lastPolledAt + pollStreamSpacingMs(source, resource) ||
+        (state.retryAt !== undefined && input.now < state.retryAt))
     )
       return 'skipped-not-due';
 
-    const listing = await this.listCreated(
+    const { listing, refusal: githubAnswer } = await this.listCreated(
       source,
       stream,
       state?.cursor,
@@ -726,12 +773,15 @@ export class GitHubPollAutomationPoller {
     // A request failure is the stream's state; otherwise a refused item says
     // the clock is behind before a held one says it is waiting.
     const completed = step.outcome === 'ok' || step.outcome === 'partial';
+    // A failed look says what GitHub's 403 or 429 meant, when it said.
     const outcome: CreatedPollOutcome =
       completed && clockBehind
         ? 'clock_behind'
         : completed && notYet
           ? 'not_yet'
-          : step.outcome;
+          : step.outcome === 'unavailable' && githubAnswer
+            ? githubAnswer.reason
+            : step.outcome;
     const stopped =
       outcome === 'invalid_cursor' || outcome === 'repository_changed';
     // The stream row is also its poll record. Trailing non-items are covered
@@ -745,11 +795,18 @@ export class GitHubPollAutomationPoller {
         ...(outcome === 'partial' && step.behind !== undefined
           ? { behind: step.behind }
           : {}),
+        ...(githubAnswer?.reason === 'rate_limited' &&
+        outcome === 'rate_limited' &&
+        githubAnswer.retryAt !== undefined
+          ? { retryAt: githubAnswer.retryAt }
+          : {}),
       },
       () => undefined,
     );
     if (outcome === 'not_yet' || outcome === 'clock_behind') return 'partial';
-    return stopped ? 'unavailable' : outcome;
+    return stopped || outcome === 'rate_limited' || outcome === 'forbidden'
+      ? 'unavailable'
+      : outcome;
   }
 
   private async listCreated(
@@ -757,56 +814,66 @@ export class GitHubPollAutomationPoller {
     stream: CreatedStream,
     cursor: GitHubCreatedPollCursor | undefined,
     signal: AbortSignal,
-  ): Promise<GitHubItemListing> {
+  ): Promise<{ listing: GitHubItemListing; refusal?: GitHubRefusal }> {
     const failed = (
       outcome: 'unauthorized' | 'unavailable',
       detail: string,
     ): GitHubItemListing => ({ kind: 'failed', outcome, detail });
-    try {
-      return await withGitHubCredential<GitHubItemListing>(
-        {
-          binding: source.credentialSecretBinding,
-          resolver: this.options.integrationSecretResolver,
-          integrationId: 'automation:github-poll',
-          signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-        },
-        async (secret) => {
-          const token = secret?.environment.GITHUB_TOKEN;
-          if (source.credentialSecretBinding && !token)
-            return failed(
-              'unauthorized',
-              'GitHub credential binding is unavailable.',
-            );
-          const fetcher = this.options.fetcher ?? globalThis.fetch;
-          // Before and after each request: the previews and the scheduler
-          // only. The source and its rules are checked around the listing.
-          const disarmed = () => this.requestRefusal(signal, stream.type);
-          return await stream.list({
-            repository: source.repository,
-            cursor,
-            signal,
-            ...(token ? { token } : {}),
-            fetch: async (url, init) => {
-              if (disarmed())
+    // The last 403 or 429 GitHub answered during this listing, if any.
+    let refusal: GitHubRefusal | undefined;
+    const listing = await (async () => {
+      try {
+        return await withGitHubCredential<GitHubItemListing>(
+          {
+            binding: source.credentialSecretBinding,
+            resolver: this.options.integrationSecretResolver,
+            integrationId: 'automation:github-poll',
+            signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+          },
+          async (secret) => {
+            const token = secret?.environment.GITHUB_TOKEN;
+            if (source.credentialSecretBinding && !token)
+              return failed(
+                'unauthorized',
+                'GitHub credential binding is unavailable.',
+              );
+            const fetcher = this.options.fetcher ?? globalThis.fetch;
+            // Before and after each request: the previews and the scheduler
+            // only. The source and its rules are checked around the listing.
+            const disarmed = () => this.requestRefusal(signal, stream.type);
+            return await stream.list({
+              repository: source.repository,
+              cursor,
+              signal,
+              ...(token ? { token } : {}),
+              fetch: async (url, init) => {
+                if (disarmed())
+                  throw new Error('GitHub item polling is disarmed');
+                const response = await fetcher(url, init);
+                refusal =
+                  (await githubRefusal(response, Date.now())) ?? refusal;
+                if (!disarmed()) return response;
+                void response.body?.cancel().catch(() => undefined);
                 throw new Error('GitHub item polling is disarmed');
-              const response = await fetcher(url, init);
-              if (!disarmed()) return response;
-              void response.body?.cancel().catch(() => undefined);
-              throw new Error('GitHub item polling is disarmed');
-            },
-          });
-        },
-        {
-          succeeded: (listing) =>
-            listing.kind === 'items' &&
-            listing.stopped !== 'unavailable' &&
-            listing.stopped !== 'unauthorized',
-          unauthorized: () =>
-            failed('unauthorized', 'GitHub credential binding is unavailable.'),
-        },
-      );
-    } catch {
-      return failed('unavailable', 'GitHub item poll failed.');
-    }
+              },
+            });
+          },
+          {
+            succeeded: (listing) =>
+              listing.kind === 'items' &&
+              listing.stopped !== 'unavailable' &&
+              listing.stopped !== 'unauthorized',
+            unauthorized: () =>
+              failed(
+                'unauthorized',
+                'GitHub credential binding is unavailable.',
+              ),
+          },
+        );
+      } catch {
+        return failed('unavailable', 'GitHub item poll failed.');
+      }
+    })();
+    return refusal ? { listing, refusal } : { listing };
   }
 }

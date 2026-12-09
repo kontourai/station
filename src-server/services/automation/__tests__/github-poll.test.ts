@@ -15,6 +15,7 @@ import {
 } from '@kontourai/telltale';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createAutomationRoutes } from '../../../routes/operations/automations.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { BuiltinScheduler } from '../../scheduling/builtin-scheduler.js';
 import { createSchedulerLedger } from '../../scheduling/scheduler-ledger.js';
@@ -41,6 +42,7 @@ import {
   githubPullRequest,
   ISSUE_RULE,
 } from './fixtures/github-created-fixture.js';
+import refusals from './fixtures/github-item-refusals.json';
 import {
   QUALIFICATION_RULE,
   workflowRun,
@@ -1319,6 +1321,75 @@ describe('new GitHub items through the poller and ledger', () => {
     expect(shared.get().listDeliveries()).toEqual([]);
   });
 
+  test('starting a stopped stream again from now, through the route, never starts a run for an item opened before it', async () => {
+    writeConfiguration(home, configuration([ISSUE_RULE]));
+    const routes = createAutomationRoutes(
+      {
+        listPolls: () => shared.get().listPolls(),
+        listDeliveries: (limit) => shared.get().listDeliveries(limit),
+        resetStoppedPollStream: (stream) =>
+          shared.get().resetStoppedCreatedPoll(stream),
+        preview: enabledPreview,
+        newItemsPreview: enabledPreview,
+        store: new AutomationStore(home),
+        operator: async () => ({
+          id: 'operator',
+          assertCurrent: async () => undefined,
+        }),
+      },
+      { warn: () => undefined } as never,
+    );
+    const reset = () =>
+      routes.request('/sources/source-1/streams/issue/reset', {
+        method: 'POST',
+      });
+    await tick(T0);
+    // A working stream has nothing to start again.
+    expect((await reset()).status).toBe(409);
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(9);
+
+    // The repository is replaced; two issues open while the stream is stopped.
+    repositoryId += 1;
+    items = [githubIssue(10, iso(T0 + 1_000))];
+    await tick(T0 + INTERVAL);
+    expect(shared.get().createdPollState(issueKey)?.lastOutcome).toBe(
+      'repository_changed',
+    );
+    items = [
+      githubIssue(11, iso(T0 + INTERVAL + 1_000)),
+      githubIssue(10, iso(T0 + 1_000)),
+    ];
+    await tick(T0 + 2 * INTERVAL);
+
+    const response = await reset();
+    expect(response.status).toBe(200);
+    expect(shared.get().createdPollState(issueKey)).toBeUndefined();
+    // The next look is a new baseline: both stalled issues are passed.
+    await tick(T0 + 2 * INTERVAL + 60_000);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'ok',
+      cursor: { repositoryId, watermark: 11 },
+    });
+    expect(shared.get().listActionIntents()).toEqual([]);
+    // An issue opened after the reset starts its run, and only it.
+    items = [githubIssue(12, iso(T0 + 3 * INTERVAL)), ...items];
+    await tick(T0 + 3 * INTERVAL + 60_000);
+    expect(
+      shared
+        .get()
+        .listActionIntents()
+        .map(({ episodeId }) => episodeId),
+    ).toEqual(['issue:910012:opened']);
+    expect(
+      shared
+        .get()
+        .listDeliveries()
+        .map(({ semanticKey }) => semanticKey),
+    ).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/9100(10|11)/)]),
+    );
+  });
+
   test('turning the preview off during the listing prevents any later request and discards its response', async () => {
     fetcher.mockImplementationOnce(async (url) => {
       previewOn = false;
@@ -1605,18 +1676,19 @@ describe('new GitHub items through the poller and ledger', () => {
   });
 
   test.each([
-    ['a rate limit (429)', 429, {}, 'unavailable'],
+    ['a rate limit (429)', 429, {}, 'unavailable', 'rate_limited'],
     [
       'a rate limit (403)',
       403,
       { 'x-ratelimit-remaining': '0' },
       'unavailable',
+      'rate_limited',
     ],
-    ['a forbidden read (403)', 403, {}, 'unavailable'],
-    ['a refused credential (401)', 401, {}, 'unauthorized'],
+    ['a forbidden read (403)', 403, {}, 'unavailable', 'forbidden'],
+    ['a refused credential (401)', 401, {}, 'unauthorized', 'unauthorized'],
   ] as const)(
     '%s mid-listing keeps what was classified before it and waits a full interval',
-    async (_name, status, headers, outcome) => {
+    async (_name, status, headers, outcome, reason) => {
       await tick(T0);
       const now = T0 + INTERVAL;
       items = [
@@ -1643,14 +1715,14 @@ describe('new GitHub items through the poller and ledger', () => {
           .map(({ episodeId }) => episodeId),
       ).toEqual(['issue:910010:opened']);
       expect(shared.get().createdPollState(issueKey)).toMatchObject({
-        lastOutcome: outcome,
+        lastOutcome: reason,
         cursor: { watermark: 10 },
       });
       expect(shared.get().listPolls()[0]?.streams).toEqual([
         expect.objectContaining({
           stream: 'issue',
           lastOutcome: outcome,
-          reason: outcome,
+          reason,
         }),
       ]);
       respond = undefined;
@@ -1667,6 +1739,110 @@ describe('new GitHub items through the poller and ledger', () => {
       );
     },
   );
+
+  describe('a 403 or 429 from GitHub, told apart in Station’s fetch wrapper', () => {
+    /** One recorded refusal as GitHub sends it, the reset moved to `resetAt`. */
+    const recorded = (
+      name: keyof typeof refusals,
+      resetAt?: number,
+    ): Response => {
+      const { status, headers, body } = refusals[name] as {
+        status: number;
+        headers: Record<string, string>;
+        body: unknown;
+      };
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: {
+          ...headers,
+          ...(resetAt !== undefined && headers['x-ratelimit-reset']
+            ? { 'x-ratelimit-reset': String(Math.floor(resetAt / 1000)) }
+            : {}),
+        },
+      });
+    };
+    const issueStream = () =>
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      )[0]?.streams?.find(({ stream }) => stream === 'issue');
+
+    test('a used-up allowance is rate_limited with its reset, and the stream waits for the reset before it asks again', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      const resetAt = now + 40 * 60_000;
+      respond = (url) =>
+        url.includes('/issues?')
+          ? recorded('primaryRateLimit', resetAt)
+          : undefined;
+      expect(await tick(now)).toEqual([
+        expect.objectContaining({ outcome: 'unavailable' }),
+      ]);
+      expect(issueStream()).toEqual({
+        stream: 'issue',
+        lastPolledAt: new Date(now).toISOString(),
+        lastOutcome: 'unavailable',
+        reason: 'rate_limited',
+        retryAt: new Date(resetAt).toISOString(),
+        // GitHub's reset, not the next interval.
+        nextDueAt: new Date(resetAt).toISOString(),
+      });
+      respond = undefined;
+      fetcher.mockClear();
+      await tick(now + INTERVAL);
+      await tick(resetAt - 1);
+      expect(
+        fetcher.mock.calls.filter(([url]) => url.includes('/issues')),
+      ).toEqual([]);
+      await tick(resetAt);
+      expect(
+        fetcher.mock.calls.filter(([url]) => url.includes('/issues')).length,
+      ).toBeGreaterThan(0);
+      expect(issueStream()).toEqual(
+        expect.objectContaining({ lastOutcome: 'ok' }),
+      );
+      expect(issueStream()).not.toHaveProperty('retryAt');
+    });
+
+    test('a secondary limit is rate_limited, with retry-after or by its message alone', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      respond = (url) =>
+        url.includes('/issues?')
+          ? recorded('secondaryRateLimitRetryAfter')
+          : undefined;
+      await tick(now);
+      expect(issueStream()).toMatchObject({
+        reason: 'rate_limited',
+        retryAt: new Date(now + 60_000).toISOString(),
+      });
+      respond = (url) =>
+        url.includes('/issues?')
+          ? recorded('secondaryRateLimitMessageOnly')
+          : undefined;
+      await tick(now + INTERVAL);
+      const stream = issueStream();
+      expect(stream).toMatchObject({ reason: 'rate_limited' });
+      expect(stream).not.toHaveProperty('retryAt');
+    });
+
+    test('a 403 that is not a rate limit is forbidden, and no item is matched', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      items = [githubIssue(10, iso(now - 1_000)), ...items];
+      respond = (url) =>
+        url.includes('/issues?') ? recorded('forbidden') : undefined;
+      expect(await tick(now)).toEqual([
+        expect.objectContaining({ outcome: 'unavailable' }),
+      ]);
+      expect(issueStream()).toMatchObject({
+        lastOutcome: 'unavailable',
+        reason: 'forbidden',
+        nextDueAt: new Date(now + INTERVAL).toISOString(),
+      });
+      expect(shared.get().listActionIntents()).toEqual([]);
+    });
+  });
 
   test('the new items preview is bound once on a personal Station and never offered on a hosted one', () => {
     const personal = new FeaturePreviewRegistry(home, {

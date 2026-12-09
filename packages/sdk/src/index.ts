@@ -1260,6 +1260,7 @@ export {
   useReopenTaskOnOverviewMutation,
   useReorderProjectsMutation,
   useReposQuery,
+  useResetAutomationPollStream,
   useResetUsageStatsMutation,
   useResolveDiffCommentMutation,
   useResolveIndeterminateJobMonitor,

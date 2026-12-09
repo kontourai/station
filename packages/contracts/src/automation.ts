@@ -189,6 +189,41 @@ export function isGitHubNewItemEventType(
   return typeof value === 'string' && hasOwnKey(GITHUB_NEW_ITEM_EVENTS, value);
 }
 
+/**
+ * The GitHub author associations of people inside the repository. Any other
+ * value (`CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, `FIRST_TIMER`, `NONE`,
+ * `MANNEQUIN`) is an outside author.
+ */
+export const GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS: readonly string[] = [
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+];
+
+/** Whether an item's author association names someone outside the repository. */
+export function isOutsideGitHubAuthor(association: unknown): boolean {
+  return (
+    typeof association !== 'string' ||
+    !GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS.includes(association)
+  );
+}
+
+/**
+ * Whether a new item rule's conditions admit an outside author: a run of
+ * such a rule starts marked as having read untrusted content and asks
+ * before every tool call. False for a workflow-run rule.
+ */
+export function admitsOutsideGitHubAuthors(
+  type: unknown,
+  where: Readonly<Record<string, unknown>>,
+): boolean {
+  if (!isGitHubNewItemEventType(type)) return false;
+  const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
+  return (Array.isArray(associations) ? associations : [associations]).some(
+    isOutsideGitHubAuthor,
+  );
+}
+
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(
   type: GitHubNewItemEventType,
@@ -892,11 +927,18 @@ export const AUTOMATION_POLL_STREAMS: readonly AutomationPollStream[] = [
  * was dated so far after Station's clock that it was refused and passed,
  * so this Station's clock is probably behind;
  * `invalid_cursor` and `repository_changed`, the stream has stopped until a
- * person turns its rules off and on again.
+ * person starts it again from now (or turns its rules off and on again);
+ * `rate_limited` and `forbidden` (new item streams), GitHub answered 403 or
+ * 429: `rate_limited` when the answer said the request allowance was used up
+ * (`x-ratelimit-remaining: 0`, a `retry-after` header, or a 403 whose message
+ * names a rate limit), otherwise `forbidden`, which usually means the
+ * credential cannot read the repository's issues or pull requests.
  */
 export const AUTOMATION_POLL_STREAM_REASONS = [
   'unauthorized',
   'unavailable',
+  'rate_limited',
+  'forbidden',
   'incomplete',
   'not_yet',
   'clock_behind',
@@ -928,6 +970,12 @@ export interface AutomationPollStreamRecord {
    * Absent when unknown.
    */
   behind?: number;
+  /**
+   * With `reason: 'rate_limited'`: when GitHub said the allowance returns
+   * (`x-ratelimit-reset`, or `retry-after` from the answer). Absent when the
+   * answer gave neither.
+   */
+  retryAt?: string;
 }
 
 export interface AutomationPollRecord {
@@ -1163,6 +1211,7 @@ export const AUTOMATION_OPERATOR_OPERATIONS = [
   'episodes',
   'retry-episode',
   'answer-step',
+  'reset-stream',
 ] as const;
 
 export type AutomationOperatorOperation =
@@ -1264,6 +1313,12 @@ export const AUTOMATION_OPERATOR_SURFACE: Readonly<
     mcp: null,
     method: 'POST',
     path: '/automations/runs/:target/answer',
+  },
+  'reset-stream': {
+    cli: 'stream-reset',
+    mcp: null,
+    method: 'POST',
+    path: '/automations/sources/:target/streams/:stream/reset',
   },
 };
 

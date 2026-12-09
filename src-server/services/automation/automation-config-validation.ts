@@ -21,6 +21,7 @@ import {
   type AutomationEventType,
   type AutomationRule,
   type AutomationSource,
+  admitsOutsideGitHubAuthors,
   GITHUB_NEW_ITEM_EVENTS,
   isAutomationEventType,
   isGitHubNewItemEventType,
@@ -119,24 +120,6 @@ function unknownKeys(
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) problems.push(`${where}: unknown field ${key}`);
   }
-}
-
-const TRUSTED_GITHUB_ASSOCIATIONS = new Set([
-  'OWNER',
-  'MEMBER',
-  'COLLABORATOR',
-]);
-
-export function admitsOutsideGitHubAuthors(
-  type: unknown,
-  where: Readonly<Record<string, unknown>>,
-): boolean {
-  if (!isGitHubNewItemEventType(type)) return false;
-  const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
-  return (Array.isArray(associations) ? associations : [associations]).some(
-    (value) =>
-      typeof value !== 'string' || !TRUSTED_GITHUB_ASSOCIATIONS.has(value),
-  );
 }
 
 function fieldsFor(type: AutomationEventType): readonly string[] {

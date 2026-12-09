@@ -6,6 +6,7 @@ import {
   type AutomationRevocationCause,
   type AutomationRule,
   type AutomationStepEngine,
+  admitsOutsideGitHubAuthors,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
@@ -20,7 +21,6 @@ import {
   SteppedEngineRefusedError,
   type SteppedModelProvider,
 } from '../providers/stepped-automation.js';
-import { admitsOutsideGitHubAuthors } from '../services/automation/automation-config-validation.js';
 import {
   automationAmendmentMessage,
   automationIntentMessage,

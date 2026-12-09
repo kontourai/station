@@ -32,6 +32,9 @@ import {
   type AutomationRuleList,
   type AutomationSource,
   type AutomationSourceList,
+  GITHUB_NEW_ITEM_EVENTS,
+  type GitHubNewItemEventType,
+  type GitHubNewItemResource,
 } from '@kontourai/station-contracts/automation';
 import {
   isHostedSessionReadAuthority,
@@ -63,6 +66,14 @@ import type { SteppedEngineCheck } from '../../services/automation/stepped-engin
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
 
+/** A new item stream's name (its resource) to the event type it polls for. */
+const NEW_ITEM_TYPE_BY_RESOURCE: ReadonlyMap<string, GitHubNewItemEventType> =
+  new Map(
+    (Object.keys(GITHUB_NEW_ITEM_EVENTS) as GitHubNewItemEventType[]).map(
+      (type) => [GITHUB_NEW_ITEM_EVENTS[type].resource, type],
+    ),
+  );
+
 const AUTOMATION_DELIVERIES_DEFAULT_LIMIT = 50;
 const AUTOMATION_DELIVERIES_MAX_LIMIT = 200;
 
@@ -76,6 +87,14 @@ export interface AutomationRouteDependencies {
   preview: FeaturePreviewSelector | undefined;
   listDeliveries(limit: number): AutomationDeliveryRecord[];
   listPolls(): AutomationPollRecord[];
+  /**
+   * #5869: drops a stopped new item stream's cursor so its next look takes
+   * a new baseline. False when the stream has not stopped.
+   */
+  resetStoppedPollStream?(input: {
+    sourceId: string;
+    resource: GitHubNewItemResource;
+  }): boolean;
   /** Runtime composition derives this only from trusted request ingress. */
   readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
   /** Absent: the configuration surface answers 404 (not supported). */
@@ -565,6 +584,43 @@ export function createAutomationRoutes(
           polls: withNextPollTimes(polls, sources),
         },
       });
+    }),
+  );
+
+  /**
+   * #5869: start a stopped new item stream again from now. Items opened
+   * while it was stopped never start runs: the next look is a new baseline.
+   * The operator in person, with both previews on, as for changing a rule.
+   */
+  app.post('/sources/:target/streams/:stream/reset', (c) =>
+    guard(c, 'mutation', async (operator) => {
+      const type = NEW_ITEM_TYPE_BY_RESOURCE.get(c.req.param('stream'));
+      if (!type) throw new RouteRefusal(400, 'Invalid automation stream');
+      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
+      if (!deps.resetStoppedPollStream)
+        throw new RouteRefusal(404, 'Automations not found');
+      const source = store()
+        .read()
+        .sources.find(({ id }) => id === c.req.param('target'));
+      if (!source || source.kind !== 'github-poll')
+        throw new RouteRefusal(
+          404,
+          'Automation source not found',
+          'automation_not_found',
+        );
+      await current(operator, true, type)();
+      if (
+        !deps.resetStoppedPollStream({
+          sourceId: source.id,
+          resource: GITHUB_NEW_ITEM_EVENTS[type].resource,
+        })
+      )
+        throw new RouteRefusal(
+          409,
+          'That stream has not stopped, so there is nothing to start again.',
+          'automation_stream_not_stopped',
+        );
+      return c.json({ success: true });
     }),
   );
 

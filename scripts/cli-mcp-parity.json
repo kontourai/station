@@ -184,6 +184,10 @@
     "automation sources": {
       "tools": ["list_automation_sources"]
     },
+    "automation stream-reset": {
+      "exempt": "person-only",
+      "reason": "Starts a stopped Automation stream again from now, which decides which GitHub items can start runs; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never move its own trigger's baseline."
+    },
     "board move": {
       "tools": ["board_move"]
     },

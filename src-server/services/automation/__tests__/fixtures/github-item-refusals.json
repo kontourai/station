@@ -1,0 +1,57 @@
+{
+  "_comment": "GitHub REST refusals in the shapes GitHub documents (docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api and troubleshooting-the-rest-api), with header names lowercased as fetch returns them. Reset times are epoch seconds; tests read them relative to their own clock.",
+  "primaryRateLimit": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "0",
+      "x-ratelimit-used": "60",
+      "x-ratelimit-reset": "1796112000",
+      "x-ratelimit-resource": "core"
+    },
+    "body": {
+      "message": "API rate limit exceeded for 203.0.113.7. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)",
+      "documentation_url": "https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"
+    }
+  },
+  "secondaryRateLimitRetryAfter": {
+    "status": 429,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "retry-after": "60",
+      "x-ratelimit-limit": "5000",
+      "x-ratelimit-remaining": "4890"
+    },
+    "body": {
+      "message": "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      "documentation_url": "https://docs.github.com/rest/overview/rate-limits-for-the-rest-api#about-secondary-rate-limits"
+    }
+  },
+  "secondaryRateLimitMessageOnly": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "5000",
+      "x-ratelimit-remaining": "4890"
+    },
+    "body": {
+      "message": "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      "documentation_url": "https://docs.github.com/rest/overview/rate-limits-for-the-rest-api#about-secondary-rate-limits"
+    }
+  },
+  "forbidden": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "5000",
+      "x-ratelimit-remaining": "4999",
+      "x-accepted-github-permissions": "issues=read"
+    },
+    "body": {
+      "message": "Resource not accessible by personal access token",
+      "documentation_url": "https://docs.github.com/rest/issues/issues#list-repository-issues",
+      "status": "403"
+    }
+  }
+}

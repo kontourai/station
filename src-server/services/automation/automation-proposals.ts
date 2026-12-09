@@ -37,6 +37,10 @@ import {
   type AutomationRuleProposalInput,
   type AutomationSource,
   type AutomationSourceProposalInput,
+  admitsOutsideGitHubAuthors,
+  GITHUB_NEW_ITEM_EVENTS,
+  GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS,
+  isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import { z } from 'zod';
 import type { StationControlPolicyCaller } from '../../tools/station-control-policy.js';
@@ -464,6 +468,21 @@ export async function planRuleProposal(
       'automation_proposal_exceeds_authority',
       'An agent cannot propose a rule that approves its own tool calls. Leave approvalMode out (it runs as ask).',
     );
+  // #5869: who may start a new item rule is the proposal's to state, in so
+  // many words; the refusal says what to add.
+  if (isGitHubNewItemEventType(input.match.type)) {
+    const field = GITHUB_NEW_ITEM_EVENTS[input.match.type].associationField;
+    if (!Object.hasOwn(input.match.where, field))
+      return refuse(
+        'automation_proposal_invalid',
+        `A ${input.match.type} rule must say whose items may start it: add match.where["${field}"], for example ${JSON.stringify(GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS)}. Any other value admits people outside the repository, and its runs then ask before every tool call.`,
+      );
+    if (input.episode)
+      return refuse(
+        'automation_proposal_invalid',
+        `A ${input.match.type} rule starts one run per item, so it takes no episode. Leave episode out.`,
+      );
+  }
   const bound = await bindPairs(context.authority, [action.data]);
   if (!bound.ok)
     return refuse(
@@ -663,6 +682,12 @@ export function automationProposalForSurface<T extends AutomationProposal>(
   return { ...proposal, description };
 }
 
+/** What a new item rule's card calls its item; absent for workflow runs. */
+const NEW_ITEM_WORDS: Readonly<Partial<Record<string, string>>> = {
+  'github.issue.opened': 'issue',
+  'github.pull_request.opened': 'pull request',
+};
+
 function describeRuleProposal(
   rule: AutomationRuleProposalInput,
   source: { repository: string; pending: boolean } | undefined,
@@ -682,17 +707,27 @@ function describeRuleProposal(
     ? `The Task runs in ${action.steps.length} steps: after each step but the last it asks you the agent's question below and waits up to ${AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs / 86_400_000} days. Only your answer starts the next step.`
     : undefined;
   const limits = `Each run is limited to ${action.budget.maxTurns} turns, ${action.budget.maxTokens.toLocaleString('en-US')} tokens and ${hours(action.budget.maxWallRuntimeMs)}. It cannot merge, publish, or change automations or grants.`;
+  // #5869: a new issue or pull request rule says so, and says when people
+  // outside the repository can start it. A workflow-run rule reads as before.
+  const item = NEW_ITEM_WORDS[rule.match.type];
+  const outside = admitsOutsideGitHubAuthors(rule.match.type, rule.match.where)
+    ? ' People outside the repository can start this: each run starts marked as having read untrusted content.'
+    : '';
   return {
-    title: 'Open a Task when a matching GitHub run arrives',
-    watches: `Completed GitHub Actions runs ${from}, when every condition the agent wrote below matches.`,
-    opens: `A Task in ${projectLabel(context, action.projectId)} for a matching run, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`,
+    title: item
+      ? `Open a Task when a matching ${item} is opened`
+      : 'Open a Task when a matching GitHub run arrives',
+    watches: item
+      ? `New ${item}s ${from}, when every condition the agent wrote below matches.`
+      : `Completed GitHub Actions runs ${from}, when every condition the agent wrote below matches.`,
+    opens: `A Task in ${projectLabel(context, action.projectId)} for ${item ? `each matching ${item}` : 'a matching run'}, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`,
     ...(steps ? { opensSteps: steps } : {}),
     wakes: `Agent ${action.agentId} in ${projectLabel(context, action.projectId)}, with the agent's instructions below.`,
     // #5869: a rule in steps states no approval mode and its Agent has
     // nothing to act with. That sentence is its own field, shown in place
     // of `authority` only while the steps preview is on; `authority` is
     // what the same rule without steps says.
-    authority: `Asks before acting (approval mode ask) and never has full access. ${limits}`,
+    authority: `Asks before acting (approval mode ask) and never has full access.${outside} ${limits}`,
     ...(steps
       ? {
           authoritySteps: `Answers in text and cannot use tools: it has no approval mode and never has full access. ${limits}`,

@@ -1732,6 +1732,81 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     ).toEqual([expect.objectContaining({ match: input.match })]);
   });
 
+  test('an item rule proposal must say whose items may start it, takes no episode, and its card says when outside authors can', async () => {
+    const { sessionId, sourceId } = await confirmedSource();
+    facts.newItemsEnabled = true;
+    const item = (where: Record<string, unknown>, extra = {}) =>
+      rule(
+        { sourceId },
+        { match: { type: 'github.issue.opened', where }, ...extra },
+      );
+
+    const unnamed = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ repository: 'kontourai/station' }),
+    );
+    expect(unnamed.status).toBeGreaterThanOrEqual(400);
+    expect(unnamed.body.code).toBe('automation_proposal_invalid');
+    // The refusal names the field to add and what other values mean.
+    expect(unnamed.body.error).toContain(
+      'match.where["issue.author_association"]',
+    );
+    expect(unnamed.body.error).toContain('["OWNER","MEMBER","COLLABORATOR"]');
+    expect(unnamed.body.error).toContain('ask before every tool call');
+
+    const episodic = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        { 'issue.author_association': 'OWNER' },
+        {
+          episode: { keyFields: ['issue.number'], maxAttempts: 1 },
+        },
+      ),
+    );
+    expect(episodic.body.code).toBe('automation_proposal_invalid');
+    expect(episodic.body.error).toContain('takes no episode');
+
+    const members = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ 'issue.author_association': ['OWNER', 'MEMBER'] }),
+    );
+    expect(members.status).toBe(200);
+    const memberCard = (await stored(sessionId, members.body.data.id))
+      .description;
+    expect(memberCard.title).toBe(
+      'Open a Task when a matching issue is opened',
+    );
+    expect(memberCard.watches).toMatch(/^New issues in acme\/widgets, /);
+    expect(memberCard.authority).not.toContain('outside the repository');
+
+    const anyone = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ 'issue.author_association': ['OWNER', 'NONE'] }),
+    );
+    expect(anyone.status).toBe(200);
+    const proposal = await stored(sessionId, anyone.body.data.id);
+    expect(proposal.description.authority).toContain(
+      'Asks before acting (approval mode ask)',
+    );
+    expect(proposal.description.authority).toContain(
+      'People outside the repository can start this',
+    );
+    // Proposed rules never state a mode, so they run as ask.
+    expect(proposal.rule.action.approvalMode).toBeUndefined();
+  });
+
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {
     const { sessionId, sourceId } = await confirmedSource();
     const stepped = await agent(

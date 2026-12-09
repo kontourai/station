@@ -1355,6 +1355,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station automation source-enable <source-id> [--expected-fingerprint=<sha256>]',
       'station automation source-disable <source-id>',
       'station automation source-delete <source-id>',
+      'station automation stream-reset <source-id> <issue|pull_request>',
       'station automation rules',
       'station automation rule-create --data=<json>|--file=<path>',
       'station automation rule-update <rule-id> --data=<json>|--file=<path>',
@@ -1373,6 +1374,9 @@ const VERBS: Record<string, VerbSpec> = {
       'answer-step records your choice at a waiting run’s question; the Task',
       'shows the run id, the question’s wait id and the choices (Automation',
       'steps preview). An answer naming an earlier question is refused.',
+      'stream-reset starts a stopped new issue or pull request stream again',
+      'from now: items opened while it was stopped never start runs (GitHub',
+      'new issue and pull request triggers preview).',
     ],
   },
   runs: {

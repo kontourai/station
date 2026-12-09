@@ -48,6 +48,7 @@ import {
   listSchedulerProviders,
   previewSchedule,
   reconnectIntegration,
+  resetAutomationPollStream,
   retryAutomationEpisode,
   runIndependentReview,
   runJob,
@@ -958,6 +959,16 @@ async function runAutomationCommand(args: string[]) {
       printFetched(
         await answerAutomationStep(apiBase, { runId, waitId, choiceId }),
       );
+      return;
+    }
+    case surface['reset-stream'].cli: {
+      const sourceId = requirePositional(parsed, 1, 'source id');
+      const stream = requirePositional(parsed, 2, 'stream');
+      if (stream !== 'issue' && stream !== 'pull_request')
+        throw new Error('The stream must be issue or pull_request.');
+      announceMutationTarget(parsed);
+      await resetAutomationPollStream(apiBase, { sourceId, stream });
+      printFetched({ reset: { sourceId, stream } });
       return;
     }
     case surface['list-sources'].cli:

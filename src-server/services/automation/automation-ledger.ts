@@ -247,6 +247,7 @@ CREATE TABLE IF NOT EXISTS automation_created_poll_cursors (
   last_polled_ms INTEGER NOT NULL,
   last_outcome TEXT NOT NULL,
   behind INTEGER,
+  retry_at_ms INTEGER,
   PRIMARY KEY(source_id, resource)
 );
 `;
@@ -491,12 +492,16 @@ type TaskObservation = {
 /**
  * A new-item stream's last look: Telltale's step outcome; `not_yet` when
  * Station stopped before an item dated after its own clock; `clock_behind`
- * when it refused one dated beyond the tolerated skew.
+ * when it refused one dated beyond the tolerated skew; `rate_limited` or
+ * `forbidden` when the look failed on a 403 or 429 that Station's own fetch
+ * wrapper told apart (Telltale answers both `unavailable`).
  */
 export type CreatedPollOutcome =
   | GitHubCreatedPollStep['outcome']
   | 'not_yet'
-  | 'clock_behind';
+  | 'clock_behind'
+  | 'rate_limited'
+  | 'forbidden';
 
 type CreatedPollState = Readonly<{
   cursor: GitHubCreatedPollCursor | undefined;
@@ -504,6 +509,8 @@ type CreatedPollState = Readonly<{
   lastOutcome: CreatedPollOutcome;
   /** Telltale's count of numbers still to classify, on a `partial` look. */
   behind?: number;
+  /** On a `rate_limited` look: when GitHub said the allowance returns. */
+  retryAt?: number;
 }>;
 
 const POLL_SEVERITY: Readonly<Record<AutomationPollOutcome, number>> = {
@@ -530,6 +537,8 @@ function createdPollRecord(outcome: string): {
       return { lastOutcome: 'unauthorized', reason: 'unauthorized' };
     case 'invalid_cursor':
     case 'repository_changed':
+    case 'rate_limited':
+    case 'forbidden':
       return { lastOutcome: 'unavailable', reason: outcome };
     default:
       return { lastOutcome: 'unavailable', reason: 'unavailable' };
@@ -766,6 +775,13 @@ export interface AutomationLedger {
   pollState(sourceId: string): AutomationPollState | undefined;
   createdPollState(stream: CreatedPollStream): CreatedPollState | undefined;
   retainCreatedPollStreams(armed: readonly CreatedPollStream[]): void;
+  /**
+   * Drops one stopped new-item stream's cursor (`invalid_cursor` or
+   * `repository_changed`), so its next look takes a new baseline and
+   * nothing opened before it starts a run. Returns false, changing nothing,
+   * when the stream has no row or has not stopped.
+   */
+  resetStoppedCreatedPoll(stream: CreatedPollStream): boolean;
   commitCreatedPoll<T>(
     stream: CreatedPollStream,
     state: CreatedPollState,
@@ -838,6 +854,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS automation_action_intents_episode_retry
   ON automation_action_intents(rule_id, episode_id, retry);
 CREATE INDEX IF NOT EXISTS automation_action_intents_task
   ON automation_action_intents(task_id) WHERE task_id IS NOT NULL;`);
+}
+
+/**
+ * #5869 additive migration, idempotent: when a rate-limited new item stream
+ * may look again. An older Station names its poll columns, so it ignores it.
+ */
+function migrateCreatedPollColumns(db: {
+  exec(sql: string): void;
+  prepare(sql: string): { all: (...args: unknown[]) => unknown[] };
+}): void {
+  const columns = new Set(
+    (
+      db
+        .prepare('PRAGMA table_info(automation_created_poll_cursors)')
+        .all() as { name: string }[]
+    ).map((column) => column.name),
+  );
+  if (!columns.has('retry_at_ms'))
+    db.exec(
+      'ALTER TABLE automation_created_poll_cursors ADD COLUMN retry_at_ms INTEGER',
+    );
 }
 
 /**
@@ -1185,6 +1222,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       });
       db.exec(SCHEMA);
       migrateIntentColumns(db);
+      migrateCreatedPollColumns(db);
       // SQLite creates -wal/-shm with the database's mode; tighten anyway in
       // case they predate it.
       tightenIfPresent(`${databasePath}-wal`);
@@ -2847,7 +2885,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         );
       for (const row of this.db
         .prepare(
-          'SELECT source_id, resource, last_polled_ms, last_outcome, behind FROM automation_created_poll_cursors ORDER BY resource',
+          'SELECT source_id, resource, last_polled_ms, last_outcome, behind, retry_at_ms FROM automation_created_poll_cursors ORDER BY resource',
         )
         .all() as {
         source_id: string;
@@ -2855,6 +2893,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         last_polled_ms: number;
         last_outcome: string;
         behind: number | null;
+        retry_at_ms: number | null;
       }[]) {
         const published = createdPollRecord(row.last_outcome);
         add(row.source_id, {
@@ -2864,6 +2903,9 @@ class SqliteAutomationLedger implements AutomationLedger {
           ...published,
           ...(row.behind !== null && published.reason === 'incomplete'
             ? { behind: row.behind }
+            : {}),
+          ...(row.retry_at_ms !== null && published.reason === 'rate_limited'
+            ? { retryAt: iso(row.retry_at_ms) }
             : {}),
         });
       }
@@ -2941,7 +2983,7 @@ class SqliteAutomationLedger implements AutomationLedger {
     return this.read(() => {
       const row = this.db
         .prepare(
-          'SELECT cursor, last_polled_ms, last_outcome, behind FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
+          'SELECT cursor, last_polled_ms, last_outcome, behind, retry_at_ms FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
         )
         .get(stream.sourceId, stream.resource) as
         | {
@@ -2949,6 +2991,7 @@ class SqliteAutomationLedger implements AutomationLedger {
             last_polled_ms: number;
             last_outcome: CreatedPollState['lastOutcome'];
             behind: number | null;
+            retry_at_ms: number | null;
           }
         | undefined;
       if (!row) return undefined;
@@ -2959,6 +3002,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         lastPolledAt: row.last_polled_ms,
         lastOutcome: row.last_outcome,
         ...(row.behind === null ? {} : { behind: row.behind }),
+        ...(row.retry_at_ms === null ? {} : { retryAt: row.retry_at_ms }),
       };
     });
   }
@@ -2991,6 +3035,17 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
+  resetStoppedCreatedPoll(stream: CreatedPollStream): boolean {
+    return this.transaction(() => {
+      const result = this.db
+        .prepare(
+          "DELETE FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ? AND last_outcome IN ('invalid_cursor', 'repository_changed')",
+        )
+        .run(stream.sourceId, stream.resource);
+      return Number(result.changes ?? 0) > 0;
+    });
+  }
+
   commitCreatedPoll<T>(
     stream: CreatedPollStream,
     state: CreatedPollState,
@@ -3001,13 +3056,14 @@ class SqliteAutomationLedger implements AutomationLedger {
       this.db
         .prepare(`
         INSERT INTO automation_created_poll_cursors
-          (source_id, resource, cursor, last_polled_ms, last_outcome, behind)
-        VALUES (?, ?, ?, ?, ?, ?)
+          (source_id, resource, cursor, last_polled_ms, last_outcome, behind, retry_at_ms)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(source_id, resource) DO UPDATE SET
           cursor = excluded.cursor,
           last_polled_ms = excluded.last_polled_ms,
           last_outcome = excluded.last_outcome,
-          behind = excluded.behind
+          behind = excluded.behind,
+          retry_at_ms = excluded.retry_at_ms
       `)
         .run(
           stream.sourceId,
@@ -3016,6 +3072,7 @@ class SqliteAutomationLedger implements AutomationLedger {
           state.lastPolledAt,
           state.lastOutcome,
           state.behind ?? null,
+          state.retryAt ?? null,
         );
       return result;
     });

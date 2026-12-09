@@ -15281,6 +15281,8 @@ export function configureRuntimeRoutes(
       {
         listDeliveries: (limit) => automationLedger.get().listDeliveries(limit),
         listPolls: () => automationLedger.get().listPolls(),
+        resetStoppedPollStream: (stream) =>
+          automationLedger.get().resetStoppedCreatedPoll(stream),
         preview: automationPreview,
         readAuthorityForRequest,
         ...(isHostedTenantExecutionRequired()
