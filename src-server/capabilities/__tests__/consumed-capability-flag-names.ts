@@ -15,6 +15,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'eventStreamResume',
   'followUpAttachments',
   'newChatDefault',
+  'pluginPaneApps',
   'privateMemoryReview',
   'privateOperationalOutcomes',
   'projectSchedules',

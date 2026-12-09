@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 function json(body: unknown, status = 200) {
   return {
@@ -76,6 +77,8 @@ async function seedRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/usage-telemetry/status') return route.fallback();
+    if (await fulfillStationShellRead(route)) return;
     await route.fulfill(json({ success: true, data: [] }));
   });
 }
@@ -143,9 +146,13 @@ test.describe('Keyboard shortcuts cheatsheet', () => {
     await page.goto('/settings');
     const search = page.getByRole('searchbox', { name: 'Filter settings' });
     await search.fill('theme');
+    await expect(search).toHaveValue('theme');
     await search.press('Escape');
 
     await expect(page).toHaveURL(/\/settings$/);
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
+    await page.keyboard.type('theme');
     await expect(search).toHaveValue('theme');
   });
 
