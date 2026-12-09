@@ -21,6 +21,7 @@ import {
   serializeClientReportedOrigin,
 } from '@kontourai/station-contracts/client-origin';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -414,7 +415,8 @@ describe('Project worktrees through the chat route', () => {
         '/api/projects/example/worktrees',
       );
       expect(response.status, await response.clone().text()).toBe(200);
-      return (await response.json()).data;
+      const body = (await response.json()) as { data: ProjectWorktreesRead };
+      return body.data;
     };
     const firstRow = expect.objectContaining({
       conversationId: 'first-chat',
