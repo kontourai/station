@@ -1242,10 +1242,6 @@ export type DevicePairingExchangeResponse =
   | DevicePairingBearerExchangeResponse
   | DevicePairingBrowserExchangeResponse;
 
-export type DevicePairingExchangeError =
-  | { error: 'request_denied'; reason?: 'match_mismatch' }
-  | { error: Exclude<string, 'request_denied'>; reason?: never };
-
 export interface PublicStationProofRequest {
   protocolVersion: typeof STATION_PROOF_PROTOCOL_VERSION;
   nonce: string;

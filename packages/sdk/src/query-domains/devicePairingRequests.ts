@@ -241,7 +241,7 @@ async function pairingActionError(
  * promotion, or the documented attested-local floor for off-box requests)
  * decides at the HTTP boundary. This client function grants nothing.
  */
-export type ConfirmDevicePairingRequestInput = {
+type ConfirmDevicePairingRequestInput = {
   requestId: string;
   scope?: string;
 } & (
