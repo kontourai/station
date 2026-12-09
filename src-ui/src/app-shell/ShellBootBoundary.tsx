@@ -4,7 +4,13 @@ import {
   resolveRequiredSlot,
 } from '@kontourai/station-contracts/required-slots';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, type ReactNode, Suspense, useLayoutEffect } from 'react';
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import { Button } from '../components/Button';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import {
@@ -58,11 +64,18 @@ async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
   );
 }
 
-export function ShellBootBoundary({ children }: { children: ReactNode }) {
+export function ShellBootBoundary({
+  children,
+  pluginBootstrap,
+}: {
+  children: ReactNode;
+  pluginBootstrap: ReactNode;
+}) {
   const { apiBase, connectionId } = useApiBase();
   const scope = useHostRequestAuthorityScope();
   const recovery = useShellRecovery(scope);
   const connection = JSON.stringify([connectionId, apiBase]);
+  const [openedConnection, setOpenedConnection] = useState<string>();
   const previouslyAdmitted = admittedConnection === connection;
   const explicit = window.location.pathname === SAFE_MODE_PATH;
   const bootRequested =
@@ -98,18 +111,31 @@ export function ShellBootBoundary({ children }: { children: ReactNode }) {
       </Suspense>
     );
 
-  if (previouslyAdmitted) return children;
+  const recoveryFailed = !previouslyAdmitted && recovery.isError;
+  const waitingForShell = defaults.isPending || (scope && recovery.isPending);
+  const canOpenApp =
+    previouslyAdmitted || (!recoveryFailed && !waitingForShell);
+  const showApp = canOpenApp || openedConnection === connection;
 
-  if (recovery.isError)
-    return (
-      <ErrorState
-        title="Unable to check Station recovery"
-        action={<Button onClick={() => void recovery.refetch()}>Retry</Button>}
-      />
-    );
+  if (canOpenApp && openedConnection !== connection)
+    setOpenedConnection(connection);
 
-  if ((scope && recovery.isPending) || defaults.isPending)
+  if (!showApp && !recoveryFailed)
     return <SkeletonBlock label="Loading Station" />;
 
-  return children;
+  return (
+    <>
+      {recoveryFailed && (
+        <ErrorState
+          variant={showApp ? 'compact' : 'prominent'}
+          title="Unable to check Station recovery"
+          action={
+            <Button onClick={() => void recovery.refetch()}>Retry</Button>
+          }
+        />
+      )}
+      {showApp && children}
+      {admitBundles && pluginBootstrap}
+    </>
+  );
 }

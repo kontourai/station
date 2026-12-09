@@ -90,7 +90,7 @@ function renderShell() {
   });
   const shell = () => (
     <QueryClientProvider client={client}>
-      <ShellBootBoundary>
+      <ShellBootBoundary pluginBootstrap={<span>Plugin discovery</span>}>
         <AppProbe />
       </ShellBootBoundary>
     </QueryClientProvider>
@@ -147,6 +147,57 @@ test('a failed initial recovery read offers a retry before opening the App', asy
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await screen.findByRole('textbox', { name: 'Draft' });
   expect(admission.shellAdmitsPluginBundles()).toBe(true);
+});
+
+test('the first scoped recovery read preserves the mounted App and its draft', async () => {
+  mocks.authorityKey = undefined;
+  let finishRecovery!: (response: Response) => void;
+  const pendingRecovery = new Promise<Response>((resolve) => {
+    finishRecovery = resolve;
+  });
+  mocks.fetchRecovery.mockReturnValueOnce(pendingRecovery);
+
+  const rerender = renderShell();
+  const draft = await screen.findByRole('textbox', { name: 'Draft' });
+  fireEvent.change(draft, { target: { value: 'Still editing' } });
+  expect(mocks.fetchRecovery).not.toHaveBeenCalled();
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+
+  mocks.authorityKey = 'resolved';
+  rerender();
+
+  await waitFor(() => expect(mocks.fetchRecovery).toHaveBeenCalledTimes(1));
+  expect(screen.getByDisplayValue('Still editing')).toBe(draft);
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+  expect(screen.queryByText('Plugin discovery')).toBeNull();
+
+  finishRecovery(recoveryResponse(false));
+
+  await screen.findByText('Plugin discovery');
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+  expect(screen.getByDisplayValue('Still editing')).toBe(draft);
+});
+
+test('a late recovery failure offers Retry without replacing the mounted App', async () => {
+  mocks.authorityKey = undefined;
+  const rerender = renderShell();
+  const draft = await screen.findByRole('textbox', { name: 'Draft' });
+  fireEvent.change(draft, { target: { value: 'Still editing' } });
+
+  mocks.authorityKey = 'resolved';
+  mocks.fetchRecovery.mockResolvedValueOnce(
+    new Response(null, { status: 503 }),
+  );
+  rerender();
+
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.getByDisplayValue('Still editing')).toBe(draft);
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+
+  fireEvent.click(retry);
+  await screen.findByText('Plugin discovery');
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.getByDisplayValue('Still editing')).toBe(draft);
 });
 
 test('a credential refresh keeps the mounted App and plugin admission', async () => {

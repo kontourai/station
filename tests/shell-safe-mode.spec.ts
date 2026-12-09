@@ -81,7 +81,9 @@ test('a missing required Home module opens the plugin manager before any plugin 
     ).toBeVisible();
     expect(requests.filter((url) => url.includes(pluginName))).toEqual([]);
 
-    const requestsBeforeExplicitEntry = requests.length;
+    // Unload Home before measuring requests from the explicit Safe mode entry.
+    await page.goto('about:blank');
+    requests.length = 0;
     await page.goto('/safe-mode');
     await expect(
       page.getByRole('heading', { name: 'Safe mode' }),
@@ -89,7 +91,7 @@ test('a missing required Home module opens the plugin manager before any plugin 
     await expect(
       broken.getByRole('button', { name: 'Enable browser code' }),
     ).toBeVisible();
-    expect(requests).toHaveLength(requestsBeforeExplicitEntry);
+    expect(requests).toEqual([]);
   } finally {
     const clear = await authenticatedRequest.put('/api/plugins/safe-mode', {
       data: { name: pluginName, enabled: true },

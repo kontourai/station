@@ -159,9 +159,8 @@ const SharedAnswerView = lazy(() =>
   })),
 );
 
-// Registry discovery is non-blocking and its client bundle is only needed
-// after the shell has mounted. Keeping just its bootstrap lazy preserves the
-// shell's single mount while keeping registry diagnostics off first paint.
+// The recovery boundary mounts this bootstrap under the authority query
+// client only after plugin admission. Keep its client bundle off first paint.
 const loadPluginRegistryBootstrap = () =>
   import('./components/registry/PluginRegistryGate').then((module) => ({
     default: module.PluginRegistryBootstrap,
@@ -176,7 +175,21 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
   return (
     <LazyBoundary
       load={loadShellBootBoundary}
-      componentProps={{ children }}
+      componentProps={{
+        children,
+        pluginBootstrap: (
+          <DeferredCapabilityBoundary
+            id="extension-registry"
+            failurePresentation="notification"
+            load={loadPluginRegistryBootstrap}
+            copy={{
+              failureTitle: EXTENSIONS_UNAVAILABLE_LABEL,
+              failure:
+                'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
+            }}
+          />
+        ),
+      }}
       pending={<SkeletonBlock label="Loading Station" />}
     />
   );
@@ -428,12 +441,6 @@ function renderApp(): void {
                                       <SyntaxHighlighterProvider>
                                         <AuthProvider>
                                           <ShellRecovery>
-                                            {/* extension-registry stays in the protected
-                            query/auth boundary: PluginRegistryBootstrap
-                            invalidates ['layouts'] on the authority client
-                            and must never run against the observation
-                            bootstrap client. Navigation/toast read from
-                            the stable providers above. */}
                                             <PermissionManager>
                                               <ConversationsProvider>
                                                 <ActiveChatsProvider>
@@ -470,17 +477,6 @@ function renderApp(): void {
                                                 </ActiveChatsProvider>
                                               </ConversationsProvider>
                                             </PermissionManager>
-                                            <DeferredCapabilityBoundary
-                                              id="extension-registry"
-                                              failurePresentation="notification"
-                                              load={loadPluginRegistryBootstrap}
-                                              copy={{
-                                                failureTitle:
-                                                  EXTENSIONS_UNAVAILABLE_LABEL,
-                                                failure:
-                                                  'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
-                                              }}
-                                            />
                                           </ShellRecovery>
                                         </AuthProvider>
                                       </SyntaxHighlighterProvider>
