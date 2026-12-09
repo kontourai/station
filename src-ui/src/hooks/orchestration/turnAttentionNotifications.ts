@@ -285,10 +285,13 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
         : describeTurnOutcome(who, outcome, terminal.reason),
     ...(terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
       ? {
-          providerAmbiguityEnvironmentId:
-            station?.binding.environmentId ??
-            chat?.stationBinding?.environmentId ??
-            null,
+          metadata: {
+            failureCode: terminal.failureCode,
+            environmentId:
+              station?.binding.environmentId ??
+              chat?.stationBinding?.environmentId ??
+              null,
+          },
         }
       : {}),
     conversationTitle: chat?.title || 'New chat',

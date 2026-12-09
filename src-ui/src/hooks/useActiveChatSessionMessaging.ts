@@ -96,10 +96,7 @@ import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
-import {
-  describeStationFailure,
-  isVerifiedProviderAmbiguityRefusal,
-} from '../utils/stationFailure';
+import { describeStationFailure } from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
 import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
@@ -2064,8 +2061,11 @@ export function useSendMessage(
 
         const foreground = queueModule?.readForeground(err);
         const providerAmbiguityRefused =
-          isVerifiedProviderAmbiguityRefusal(err);
-        const foregroundIndeterminate = !!foreground;
+          queueModule?.isVerifiedProviderAmbiguityRefusal(err) === true;
+        const foregroundIndeterminate =
+          !!foreground ||
+          (err.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+            !providerAmbiguityRefused);
         if (foregroundIndeterminate && !options?.dispatch && !live) {
           updateChat(
             sessionId,
@@ -2113,7 +2113,7 @@ export function useSendMessage(
             err.code === TURN_START_BUSY_CODE ||
             err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
         const dispatchClaim = options?.dispatch;
-        if (dispatchClaim) {
+        if (dispatchClaim && !providerAmbiguityRefused) {
           // Once the foreground call has begun, neither an abort, a network
           // error, nor an HTTP/receipt error proves the provider did nothing.
           // Latch durable evidence before any observer or return path can
@@ -2142,10 +2142,15 @@ export function useSendMessage(
           // refusal itself is carried by the ephemeral notice below, which
           // already suppresses Retry for exactly this case.
           status:
-            foregroundIndeterminate || terminalSession || turnStartBlocked
+            foregroundIndeterminate ||
+            terminalSession ||
+            turnStartBlocked ||
+            providerAmbiguityRefused
               ? 'idle'
               : 'error',
-          error: userFacingErrorMessage(err),
+          error: providerAmbiguityRefused
+            ? translated.body
+            : userFacingErrorMessage(err),
           abortController: undefined,
           ...(foregroundIndeterminate
             ? {
@@ -2184,6 +2189,7 @@ export function useSendMessage(
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
+          !(providerAmbiguityRefused && dispatchClaim) &&
           stationAnswered(err) &&
           (providerAmbiguityRefused ||
             translated.title === 'Not sent' ||
@@ -2309,7 +2315,7 @@ export function useSendMessage(
               },
             ],
           });
-        } else {
+        } else if (!(providerAmbiguityRefused && dispatchClaim)) {
           addEphemeralMessage(sessionId, failureMessage);
         }
         // The engine just answered the image question for itself; the
@@ -2347,7 +2353,18 @@ export function useSendMessage(
           onActiveSessionChange?.(sessionId);
         }
         clearStreamingMessage(sessionId);
-        if (foregroundIndeterminate || dispatchClaim) throw err;
+        if (
+          foregroundIndeterminate ||
+          (dispatchClaim && !providerAmbiguityRefused)
+        )
+          throw err;
+        if (options?.dispatch && providerAmbiguityRefused) {
+          return {
+            kind: 'refused',
+            reason: translated.body,
+            code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+          } satisfies OutboundDispatchTransportResult;
+        }
         if (options?.dispatch) {
           return {
             kind: 'not-invoked',

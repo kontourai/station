@@ -133,8 +133,7 @@ export interface HomeWorkItem {
    * carry only the server-derived terminal attribution detail. Raw
    * `blockedReason` remains excluded because it can contain adapter output.
    */
-  failureNotice?: string;
-  failureCode?: string;
+  failureNotice?: string | { body: string; recovery: 'providers' };
   chatSessionId?: string;
   orchestrationThreadId?: string;
   /**
@@ -447,7 +446,13 @@ function buildSessionWorkItem(
   const failureNotice =
     lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped'
       ? session.terminalAttribution?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
-        ? translateChatError({ code: session.terminalAttribution.code }).body
+        ? {
+            body: translateChatError({
+              code: session.terminalAttribution.code,
+              message: session.terminalAttribution.detail ?? '',
+            }).body,
+            recovery: 'providers' as const,
+          }
         : session.terminalAttribution?.detail
       : undefined;
   const item: HomeWorkItem = {
@@ -527,10 +532,7 @@ function buildSessionWorkItem(
   // than recomputed at render so the row and the label come from one read
   // of one decoration.
   if (unanswerableNotice) item.unanswerableNotice = unanswerableNotice;
-  if (failureNotice) {
-    item.failureNotice = failureNotice;
-    item.failureCode = session.terminalAttribution?.code;
-  }
+  if (failureNotice) item.failureNotice = failureNotice;
   if (lifecycleLabel === 'Running')
     item.activeReason = session.conversationActivity?.openTurn
       ? 'turn'
@@ -676,7 +678,7 @@ function mergeHomeWorkItems(
     // whichever side recorded one.
     const mergedFailureNotice =
       mergedLifecycleLabel === 'Failed' || mergedLifecycleLabel === 'Stopped'
-        ? orchestration?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? typeof orchestration?.failureNotice === 'object'
           ? orchestration.failureNotice
           : (chat?.failureNotice ?? orchestration?.failureNotice)
         : undefined;
@@ -735,7 +737,6 @@ function mergeHomeWorkItems(
           ? (orchestration?.activeReason ?? chat?.activeReason)
           : undefined,
       failureNotice: mergedFailureNotice,
-      failureCode: mergedFailureNotice ? orchestration?.failureCode : undefined,
       orchestrationThreadId: orchestration?.orchestrationThreadId,
       ...(lineage.length > 0 ? { orchestrationThreadIds: lineage } : {}),
       // A handoff's newest server execution is the only authoritative answer

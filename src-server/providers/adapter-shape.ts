@@ -16,6 +16,7 @@ import type {
   SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   EngineId,
   ModelLaunchCapabilities,
@@ -102,6 +103,18 @@ export class SendTurnRefusedError extends Error {
   ) {
     super(message);
     this.name = 'SendTurnRefusedError';
+  }
+}
+
+export class RelayedTurnRefusedError extends SendTurnRefusedError {
+  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
+
+  constructor(
+    message: string,
+    readonly finishAfterSettlement: (settled: boolean) => void,
+  ) {
+    super(message, 'model_unavailable');
+    this.name = 'RelayedTurnRefusedError';
   }
 }
 

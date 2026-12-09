@@ -1,8 +1,5 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
-import {
-  describeStationFailure,
-  isVerifiedProviderAmbiguityRefusal,
-} from '../utils/stationFailure';
+import { describeStationFailure } from '../utils/stationFailure';
 
 /**
  * Durable offline message dispatch.
@@ -84,6 +81,7 @@ export interface QueuedOutboundTurn {
   attempts: number;
   status: OutboundDispatchStatus;
   lastError?: string;
+  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
   deliveryLookupFailures?: number;
   lastAttemptAt?: number;
   /**
@@ -191,6 +189,7 @@ export interface OutboundDispatchIntent
     | 'status'
     | 'createdAt'
     | 'lastError'
+    | 'refusalCode'
     | 'lastAttemptAt'
     | 'deferredAt'
     | 'dispatchBootId'
@@ -224,7 +223,11 @@ export type OutboundDispatchTransportResult =
   /** The request may have reached Station and must be looked up before retry. */
   | { kind: 'unanswered' }
   /** Station definitively refused the input before any effect. */
-  | { kind: 'refused'; reason: string }
+  | {
+      kind: 'refused';
+      reason: string;
+      code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+    }
   /** A temporary pre-provider gate. Releasing it must not consume an attempt. */
   | { kind: 'deferred'; reason?: string }
   | { kind: 'not-invoked'; reason?: string };
@@ -603,7 +606,10 @@ export interface LiveOutboundDispatch {
   /** Moved back into the chat's local queue: keep it durable, held, same key. */
   hold(): Promise<void>;
   /** Station refused it for good: keep it durable as not sent. */
-  notSent(reason: string): Promise<void>;
+  notSent(
+    reason: string,
+    code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
+  ): Promise<void>;
 }
 
 /**
@@ -805,6 +811,29 @@ class OutboundQueueStateError extends Error {
     super('Outbound queue state is malformed and was left unchanged.');
     this.name = 'OutboundQueueStateError';
   }
+}
+
+/** The foreground path only promises custody on a marked refusal envelope. */
+export function isVerifiedProviderAmbiguityRefusal(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const value = error as {
+    code?: unknown;
+    failurePhase?: unknown;
+    stationEnvelope?: unknown;
+    status?: unknown;
+    kind?: unknown;
+    retryable?: unknown;
+    outcome?: unknown;
+  };
+  return (
+    value.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    value.stationEnvelope === true &&
+    (value.status === 400 || value.status === 409) &&
+    value.failurePhase === 'refused' &&
+    value.kind === 'model_unavailable' &&
+    value.retryable === false &&
+    value.outcome === undefined
+  );
 }
 
 /** Error-only foreground receipt projection, kept with the lazy queue Module. */
@@ -1614,6 +1643,7 @@ async function settle(
   status: 'accepted' | 'failed' | 'may-have-started',
   reason?: string,
   providerTurnId?: string,
+  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
 ): Promise<OutboundSettlement> {
   // Set only inside the locked state updater. If it later throws after a
   // durable write, an absent row is the exact accepted+terminal completion,
@@ -1643,8 +1673,11 @@ async function settle(
           status === 'may-have-started'
             ? `Dispatch may have started: ${reason ?? 'transport outcome was unavailable'}`
             : status === 'failed'
-              ? `${WORKSPACE_REFUSAL_PREFIX} ${reason ?? 'request was rejected before invocation'}`
+              ? refusalCode
+                ? reason
+                : `${WORKSPACE_REFUSAL_PREFIX} ${reason ?? 'request was rejected before invocation'}`
               : undefined,
+        refusalCode,
         lastAttemptAt: Date.now(),
         ...(status === 'accepted'
           ? {
@@ -2286,6 +2319,8 @@ async function retry(
       findTurn(entries, { clientTurnId, station, conversationId })!,
     );
     if (index === -1) throw new Error('Queued turn no longer exists');
+    if (entries[index]?.refusalCode === MODEL_PROVIDER_AMBIGUOUS_CODE)
+      throw new Error('Provider configuration needs attention before sending.');
     if (protectedEvidence(entries[index]!)) {
       throw new Error(
         'Queued turn may have started; inspect the session instead of retrying it.',
@@ -2368,7 +2403,13 @@ async function flush(
             unavailable = true;
           }
         } else if (result.kind === 'refused') {
-          const refused = await settle(claimed, 'failed', result.reason);
+          const refused = await settle(
+            claimed,
+            'failed',
+            result.reason,
+            undefined,
+            result.code,
+          );
           unavailable ||= refused === 'unavailable';
           blockedSessions.add(claimed.sessionId);
         } else if (result.kind === 'unanswered') {
@@ -2825,12 +2866,13 @@ async function beginLive(
         claimedAt: undefined,
       }));
     },
-    notSent: async (reason) => {
+    notSent: async (reason, refusalCode) => {
       // Still this renderer's while it shows the refusal itself.
       await transition((entry) => ({
         ...entry,
         status: 'failed',
         lastError: reason,
+        refusalCode,
         dispatchBootId: undefined,
         claimedAt: undefined,
       }));

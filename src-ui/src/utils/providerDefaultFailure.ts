@@ -22,7 +22,10 @@ export function describeProviderDefaultFailure(text: string, code?: string) {
       : code === MODEL_PROVIDER_AMBIGUOUS_CODE;
   if (!ambiguous) return null;
   return {
-    summary: translateChatError({ code: MODEL_PROVIDER_AMBIGUOUS_CODE }).body,
+    summary: translateChatError({
+      code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+      message: text,
+    }).body,
     actionLabel: MODEL_PROVIDER_AMBIGUOUS_ACTION.label,
     actionHref: MODEL_PROVIDER_AMBIGUOUS_ACTION.href,
   };

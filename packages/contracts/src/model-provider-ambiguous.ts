@@ -9,3 +9,7 @@ export const MODEL_PROVIDER_AMBIGUOUS_ACTION = {
 export const MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE =
   'Ask the Station owner to turn one off.';
 export const MODEL_PROVIDER_AMBIGUOUS_SUMMARY = `Couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`;
+
+export const RELAY_PRE_EFFECT_REFUSAL_CODES = [
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+] as const;

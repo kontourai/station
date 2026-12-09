@@ -23,6 +23,7 @@ export function ChatSetupHelper({
   agents,
   connections,
   devicePresentation,
+  environmentId,
   busy,
   onRepair,
   onSetup,
@@ -32,6 +33,7 @@ export function ChatSetupHelper({
   agents: AgentData[];
   connections: AgentConnectionView[];
   devicePresentation?: DevicePresentation;
+  environmentId?: string | null;
   busy: boolean;
   onRepair: (agent: AgentData, route: AgentFixRoute) => void;
   onSetup: (agent?: AgentData) => void;
@@ -82,6 +84,7 @@ export function ChatSetupHelper({
                   agent={agent}
                   agentName={agent.name}
                   devicePresentation={devicePresentation}
+                  environmentId={environmentId}
                   fixDisabled={busy}
                   compact
                   part={

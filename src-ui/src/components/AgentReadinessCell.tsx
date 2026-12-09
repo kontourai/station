@@ -144,6 +144,7 @@ export function AgentReadinessCell({
   onChat,
   onFix,
   className,
+  environmentId,
   compact,
   part = 'both',
 }: {
@@ -171,6 +172,7 @@ export function AgentReadinessCell({
   onChat?: () => void;
   onFix?: (route: AgentFixRoute) => void;
   className?: string;
+  environmentId?: string | null;
   /**
    * Shorten the status badge to chip-native vocabulary (`agentReadinessCompactState`)
    * rather than the server's full reason sentence — for a context with no
@@ -213,7 +215,7 @@ export function AgentReadinessCell({
     .filter(Boolean)
     .join(' ');
   const action = ambiguous ? (
-    <ProviderAmbiguityRecovery />
+    <ProviderAmbiguityRecovery environmentId={environmentId} />
   ) : fixLabel ? (
     <button
       type="button"

@@ -1,3 +1,7 @@
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { outboundStationIdentity } from '../../connections/station-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -9,6 +13,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { EditGlyph } from '../icons/Glyph';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import './QueuedMessages.css';
 
@@ -19,6 +24,7 @@ interface OutboundQueuedTurn {
   createdAt?: number;
   status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
   lastError?: string;
+  refusalCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
   mergedTurns?: readonly { content: string }[];
   /** Written for another Station (its address): waits for that Station. */
   waitingForStation?: string;
@@ -462,62 +468,75 @@ function OutboundDeliveryNote({
     state,
     uncertain,
   );
+  const ambiguous =
+    state === 'not-sent' && turn.refusalCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
   return (
-    <MessageDeliveryNote
-      variant="inline"
-      state={state}
-      port={{
-        ...port,
-        savedOnDevice: true,
-        release:
-          turn.heldElsewhere && turn.status === 'pending'
-            ? async () => {
-                if (
-                  target?.station &&
-                  (!target.station.isCurrent() ||
-                    target.station.capabilities.send.state !== 'allowed')
-                )
-                  throw new Error('Reconnect to this chat’s Station.');
-                if (onSendHeld) await onSendHeld(turn);
-                else {
-                  const { outboundDispatch } = await import(
-                    '../../lib/outboundQueue'
-                  );
-                  if (target?.station)
-                    await outboundDispatch.sendHeld(
-                      turn.clientTurnId,
-                      outboundStationIdentity(target.station),
-                      activeChatsStore.getSnapshot()[sessionId]?.conversationId,
+    <>
+      <MessageDeliveryNote
+        variant="inline"
+        state={state}
+        port={{
+          ...port,
+          savedOnDevice: true,
+          release:
+            turn.heldElsewhere && turn.status === 'pending'
+              ? async () => {
+                  if (
+                    target?.station &&
+                    (!target.station.isCurrent() ||
+                      target.station.capabilities.send.state !== 'allowed')
+                  )
+                    throw new Error('Reconnect to this chat’s Station.');
+                  if (onSendHeld) await onSendHeld(turn);
+                  else {
+                    const { outboundDispatch } = await import(
+                      '../../lib/outboundQueue'
                     );
-                  else await outboundDispatch.sendHeld(turn.clientTurnId);
+                    if (target?.station)
+                      await outboundDispatch.sendHeld(
+                        turn.clientTurnId,
+                        outboundStationIdentity(target.station),
+                        activeChatsStore.getSnapshot()[sessionId]
+                          ?.conversationId,
+                      );
+                    else await outboundDispatch.sendHeld(turn.clientTurnId);
+                  }
                 }
-              }
-            : undefined,
-        canRetry: !isWorkspaceRefusedTurn(turn),
-        retry: () => onRetry(turn.clientTurnId),
-        edit:
-          state === 'not-sent'
-            ? async () => {
-                onEdit();
-                return null;
-              }
-            : uncertain
-              ? port.edit
               : undefined,
-        check:
-          !turn.waitingForStation &&
-          (uncertain || state === 'awaiting-confirmation')
-            ? port.check
+          canRetry: !ambiguous && !isWorkspaceRefusedTurn(turn),
+          retry: () => onRetry(turn.clientTurnId),
+          edit:
+            state === 'not-sent' && !ambiguous
+              ? async () => {
+                  onEdit();
+                  return null;
+                }
+              : uncertain
+                ? port.edit
+                : undefined,
+          check:
+            !turn.waitingForStation &&
+            (uncertain || state === 'awaiting-confirmation')
+              ? port.check
+              : undefined,
+          canDiscardUnconfirmed: uncertain,
+          discard: port.discard
+            ? async () => {
+                const outcome = await port.discard!();
+                onDiscarded();
+                return outcome;
+              }
             : undefined,
-        canDiscardUnconfirmed: uncertain,
-        discard: port.discard
-          ? async () => {
-              const outcome = await port.discard!();
-              onDiscarded();
-              return outcome;
-            }
-          : undefined,
-      }}
-    />
+        }}
+      />
+      {ambiguous && (
+        <p>
+          {MODEL_PROVIDER_AMBIGUOUS_SUMMARY}{' '}
+          <ProviderAmbiguityRecovery
+            environmentId={target?.station?.environmentId}
+          />
+        </p>
+      )}
+    </>
   );
 }

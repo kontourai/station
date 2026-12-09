@@ -1761,6 +1761,11 @@ export function NewChatModal({
               </p>
               <AgentReadinessCell
                 agent={needsAttention}
+                environmentId={
+                  targetStart.active
+                    ? (targetStart.connection?.environmentId ?? null)
+                    : undefined
+                }
                 devicePresentation={devicePresentation}
                 onFix={(route) => repairAgent(needsAttention, route)}
               />
@@ -2155,6 +2160,11 @@ export function NewChatModal({
                   }
                   connections={agentConnections}
                   devicePresentation={devicePresentation}
+                  environmentId={
+                    targetStart.active
+                      ? (targetStart.connection?.environmentId ?? null)
+                      : undefined
+                  }
                   busy={
                     enableInFlight ||
                     setupFetching ||

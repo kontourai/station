@@ -1,3 +1,8 @@
+import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 /**
  * @vitest-environment jsdom
  *
@@ -166,4 +171,62 @@ describe('AgentReadinessCell — the compact header form (station#4521)', () => 
     expect(fullChip.textContent).toBe(fullLabel);
     expect(fullChip.classList.contains(`tone-${tone}`)).toBe(true);
   });
+});
+
+test('ambiguous readiness gives one step to permitted viewers and owner guidance otherwise, including on a Station switch', async () => {
+  const agent: ReadinessAgent = {
+    available: false,
+    unavailableReason: 'Private recorded diagnosis',
+    unavailableFix: {
+      kind: 'model-connection',
+      code: 'model_provider_ambiguous',
+    },
+  };
+  const observe = (
+    station: string,
+    permitted: boolean,
+  ): AuthorityObservation => ({
+    schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+    environmentId: station,
+    principal: { kind: 'human' as const, id: 'reader' },
+    grant: {
+      kind: 'device' as const,
+      deviceId: 'reader-device',
+      grantedScopes: permitted
+        ? ['orchestration:operate']
+        : ['orchestration:read'],
+    },
+  });
+  const cell = (observation: ReturnType<typeof observe> | null) => (
+    <AuthorityPersistenceContext.Provider
+      value={{
+        observation,
+        namespace: observation ? 'verified-authority' : null,
+        status: observation ? 'verified' : 'unavailable',
+      }}
+    >
+      <AgentReadinessCell agent={agent} environmentId="origin" />
+    </AuthorityPersistenceContext.Provider>
+  );
+  const { rerender } = render(cell(observe('origin', true)));
+  expect(
+    screen.getByText('Needs: one provider turned on, or a default chosen'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Private recorded diagnosis')).toBeNull();
+  expect(
+    (await screen.findByRole('link', { name: 'Open providers' })).getAttribute(
+      'href',
+    ),
+  ).toBe('/customize/providers');
+  for (const observation of [
+    observe('origin', false),
+    null,
+    observe('another-station', true),
+  ]) {
+    rerender(cell(observation));
+    expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+    expect(
+      screen.getByText('Ask the Station owner to turn one off.'),
+    ).toBeTruthy();
+  }
 });

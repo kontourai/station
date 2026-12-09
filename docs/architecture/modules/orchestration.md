@@ -1485,6 +1485,17 @@ and the delegation/foreground start-port keepers.
 
 A retained explicit prepared settlement makes both `claim` and `inspect` throw `TurnIdempotencySettledError`, with closed code `client_turn_settled` and actual `cancelled | definitively-refused` disposition. Neither returns a provider result or new claim. The service records a rejected, non-retryable command receipt and forwards the code; an ordinary same-key send is refused, so a deliberate new request needs a new key. The delivery GET normalizes only this typed refusal to 409 with its fixed message and disposition, leaving the success DTO unchanged. Conversation read authorization precedes every ledger inspection: an unreadable local conversation retains its 200 not-received answer. Unrelated exceptions, even with matching code fields, retain ordinary error handling. These facade rules consume stored protocol evidence; they do not create a host settlement API.
 
+For a Station-agent relay, only the runtime’s redirect-disabled loopback call
+can confirm a refusal before a model call. It requires the per-agent route’s
+marked HTTP 409 with `failurePhase: 'refused'` and the allowed code
+`model_provider_ambiguous`. The route marks this response only when stored
+configuration refuses provider selection or an inactive persisted Agent is
+diagnosed before preparation or a launch attempt. Orchestration settles the
+key as definitively refused on the durable boundary, or releases it after
+acknowledged retirement on a legacy boundary. The terminal diagnostic is
+published after that decision. An unconfirmed response or settlement retains
+the key, and a provider acceptance keeps its existing custody.
+
 **Behavior.** The rules below are grouped by concern.
 
 - **Ownership and reclaim.** The SQLite store admits one current owner across concurrent connections and restart. A contending caller may receive an already-resolved turn ID or wait for one; the wait ends early when the owner releases the claim without a result, and that send is refused with the retryable code `client_turn_in_flight` so the client re-sends with the same key. An unresolved claim can be reclaimed only when its recorded process owner is provably dead or its exact birth identity changed, and only when that owner never called `beginInvocation`; unknown liveness remains contended.

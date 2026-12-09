@@ -9,6 +9,10 @@ import type {
   InputRequestContent,
   InputRequestResponse,
 } from '@kontourai/station-contracts/input-request';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  RELAY_PRE_EFFECT_REFUSAL_CODES,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import { stripReservedOrchestrationMetadata } from '@kontourai/station-contracts/provider';
 import type { ProviderRuntimeErrorEvent } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -97,6 +101,7 @@ import {
   type ProviderSession,
   type ProviderSessionStartInput,
   type ProviderTurnStartResult,
+  RelayedTurnRefusedError,
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import { effectiveModelMetadata } from '../llm/effective-model-metadata.js';
@@ -483,14 +488,16 @@ function normalizeRejectionReason(value: string): string | undefined {
  * (`{ error: { code, limit_bytes } }`, the mutation-budget middleware's 413
  * and the security middleware's 401/403/429 — archive#1885).
  */
+interface RelayRejectionReadOptions {
+  signal?: AbortSignal;
+  maxBytes?: number;
+  deadlineMs?: number;
+}
+
 export async function readChatRejectionReason(
   response: Response,
-  options: {
-    signal?: AbortSignal;
-    maxBytes?: number;
-    deadlineMs?: number;
-  } = {},
-): Promise<string | undefined> {
+  options: RelayRejectionReadOptions = {},
+): Promise<{ reason: string; preEffectRefusal: boolean } | undefined> {
   const body = response.body;
   if (!body || options.signal?.aborted) return undefined;
   const reader = body.getReader();
@@ -505,13 +512,12 @@ export async function readChatRejectionReason(
     void reader.cancel().catch(() => {});
   };
   options.signal?.addEventListener('abort', cancelRead, { once: true });
-  const deadline = setTimeout(
-    cancelRead,
-    options.deadlineMs ?? REJECTION_BODY_DEADLINE_MS,
-  );
+  const deadlineMs = options.deadlineMs ?? REJECTION_BODY_DEADLINE_MS;
+  const expiresAt = performance.now() + deadlineMs;
+  const deadline = setTimeout(cancelRead, deadlineMs);
   try {
     const maxBytes = options.maxBytes ?? REJECTION_BODY_MAX_BYTES;
-    const decoder = new TextDecoder();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
     let text = '';
     let bytes = 0;
     for (;;) {
@@ -524,14 +530,27 @@ export async function readChatRejectionReason(
       if (bytes > maxBytes) return undefined;
       text += decoder.decode(value, { stream: true });
     }
-    if (cancelled) return undefined;
+    if (cancelled || options.signal?.aborted || performance.now() >= expiresAt)
+      return undefined;
     text += decoder.decode();
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === 'object') {
-      const reason = rejectionReasonFromError(
-        (parsed as Record<string, unknown>).error,
-      );
-      return reason ? normalizeRejectionReason(reason) : undefined;
+      const body = parsed as Record<string, unknown>;
+      const reason = rejectionReasonFromError(body.error);
+      const normalized = reason && normalizeRejectionReason(reason);
+      if (!normalized) return undefined;
+      const preEffectRefusal =
+        response.status === 409 &&
+        !response.redirected &&
+        /^application\/json\s*(;|$)/i.test(
+          response.headers.get('content-type') ?? '',
+        ) &&
+        Object.keys(body).length === 4 &&
+        body.success === false &&
+        typeof body.error === 'string' &&
+        body.failurePhase === 'refused' &&
+        RELAY_PRE_EFFECT_REFUSAL_CODES.some((code) => code === body.code);
+      return { reason: normalized, preEffectRefusal };
     }
   } catch {
     // Rejection bodies are best-effort context; unreadable ones are not
@@ -1215,6 +1234,21 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     this.durableStreams.delete(this.durableKey(threadId, turnId));
   }
 
+  #runtimeLocalRelay = false;
+
+  static forLocalRuntime(
+    port: number,
+    options: Omit<StationAgentAdapterOptions, 'apiBase' | 'fetch'>,
+  ): StationAgentAdapter {
+    const adapter = new StationAgentAdapter({
+      ...options,
+      apiBase: `http://127.0.0.1:${port}`,
+      fetch: undefined,
+    });
+    adapter.#runtimeLocalRelay = true;
+    return adapter;
+  }
+
   constructor(private readonly options: StationAgentAdapterOptions) {
     options.eventBus.subscribe((event) => this.handleApprovalEvent(event));
   }
@@ -1424,7 +1458,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         ...startedEvent,
         invocationId: origin.invocationId,
       });
-    this.publish(startedEvent);
+    if (!this.#runtimeLocalRelay) this.publish(startedEvent);
 
     let response: Response;
     let rejectionReason: string | undefined;
@@ -1471,6 +1505,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           `${this.options.apiBase}/api/agents/${encodeURIComponent(record.agentId)}/chat`,
           {
             method: 'POST',
+            redirect: 'error',
             headers: {
               'Content-Type': 'application/json',
               [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
@@ -1568,7 +1603,14 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           },
         ),
       );
-      if (!response.ok || !response.body) {
+      if (
+        !response.ok ||
+        !response.body ||
+        (this.#runtimeLocalRelay &&
+          !/^text\/event-stream\s*(;|$)/i.test(
+            response.headers.get('content-type') ?? '',
+          ))
+      ) {
         // archive#1071: /chat rejections carry the actionable reason in their JSON
         // error body — surface it instead of only the generic string. The
         // read is bounded and abort-aware (this branch's hardening of
@@ -1576,18 +1618,48 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         // degenerate body hang the turn-failure path or buffer without
         // limit, and the republished reason is normalized before it becomes
         // durable event history.
-        rejectionReason = await readChatRejectionReason(response, {
+        const rejection = await readChatRejectionReason(response, {
           signal: controller.signal,
         });
+        rejectionReason = rejection?.reason;
+        if (
+          this.#runtimeLocalRelay &&
+          rejection?.preEffectRefusal &&
+          !controller.signal.aborted
+        ) {
+          throw new RelayedTurnRefusedError(
+            turnRejectionMessage(rejection.reason),
+            (settled) => {
+              if (settled)
+                this.failTurn(
+                  record,
+                  turnId,
+                  controller,
+                  origin,
+                  rejection.reason,
+                  true,
+                );
+              else if (record.activeController === controller) {
+                finishNativeKnowledgeTurn(record.session.threadId, turnId);
+                record.activeTurnId = undefined;
+                record.activeController = undefined;
+                record.activeOrigin = undefined;
+                this.updateSession(record, 'ready');
+              }
+            },
+          );
+        }
         throw new Error(turnRejectionMessage(rejectionReason));
       }
     } catch (error) {
       nativeForeground?.refuse();
       if (turnCorrelation) forgetDurableInvocationIdentity(turnCorrelation);
-      this.failTurn(record, turnId, controller, origin, rejectionReason);
+      if (!(error instanceof RelayedTurnRefusedError))
+        this.failTurn(record, turnId, controller, origin, rejectionReason);
       throw error;
     }
 
+    if (this.#runtimeLocalRelay) this.publish(startedEvent);
     void this.consumeChatStream(
       record,
       turnId,
@@ -2043,6 +2115,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     controller: AbortController,
     origin: TurnOrigin,
     reason?: string,
+    preEffectRefusal = false,
   ): void {
     if (
       controller?.signal.aborted ||
@@ -2059,11 +2132,15 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       ...origin,
       createdAt: this.now().toISOString(),
       method: 'runtime.error',
-      ...providerFailure('provider_error'),
+      ...(preEffectRefusal
+        ? providerFailure('model_unavailable', 'refused')
+        : providerFailure('provider_error')),
       severity: 'error',
       message: turnRejectionMessage(reason),
-      code: 'station_agent_turn_unavailable',
-      retriable: true,
+      code: preEffectRefusal
+        ? MODEL_PROVIDER_AMBIGUOUS_CODE
+        : 'station_agent_turn_unavailable',
+      retriable: !preEffectRefusal,
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(record, 'error');
     this.publishState(record, 'running', 'errored');

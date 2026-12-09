@@ -1888,9 +1888,10 @@ describe('Failed rows carry their reason (station#3688)', () => {
       sessions: [base],
     });
     expect(item.lifecycleLabel).toBe('Failed');
-    expect(item.failureNotice).toBe(
-      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
-    );
+    expect(item.failureNotice).toEqual({
+      body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+      recovery: 'providers',
+    });
   });
 
   test('a requested-stop session remains distinct from completed and carries its compact attribution', () => {

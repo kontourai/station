@@ -16,10 +16,12 @@ export function ConversationDeliveryNotice({
       {notice.code === MODEL_PROVIDER_AMBIGUOUS_CODE && (
         <ProviderAmbiguityRecovery environmentId={environmentId} />
       )}
-      <details>
-        <summary>Details</summary>
-        <pre>{notice.diagnostic}</pre>
-      </details>
+      {notice.diagnostic && (
+        <details>
+          <summary>Details</summary>
+          <pre>{notice.diagnostic}</pre>
+        </details>
+      )}
     </div>
   );
 }

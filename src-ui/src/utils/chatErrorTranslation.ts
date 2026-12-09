@@ -737,7 +737,7 @@ export function translateChatError(
 
   if (code === MODEL_PROVIDER_AMBIGUOUS_CODE) {
     return {
-      title: 'Provider unavailable',
+      title: 'Model unavailable',
       body: MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
       retryable: false,
       disclosureRaw: true,

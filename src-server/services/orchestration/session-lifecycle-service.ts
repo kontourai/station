@@ -757,10 +757,22 @@ function nextActiveTurnId(
 export function acceptsTurnTerminalEvent(
   event: Pick<CanonicalRuntimeEvent, 'turnId' | 'invocationId'> & {
     method?: string;
+    provider?: string;
+    code?: string;
+    failurePhase?: string;
     recoveryTerminal?: unknown;
   },
   activeTurnId?: TurnIdentityAnchor,
 ): boolean {
+  // A refused relay has its own diagnostic turn ID and no `turn.started`.
+  if (
+    event.method === 'runtime.error' &&
+    event.provider === 'station-agent' &&
+    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    event.failurePhase === 'refused'
+  ) {
+    return Boolean(event.turnId);
+  }
   if (typeof activeTurnId === 'object')
     return (
       event.turnId === activeTurnId.turnId &&

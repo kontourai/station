@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   captureReturnFocus,
   restoreReturnFocus,
@@ -309,13 +310,12 @@ function ToastCard({
           {attribution && (
             <div className="toast-card__conversation">{attribution}</div>
           )}
-          {notification.metadata?.providerAmbiguityEnvironmentId !==
-            undefined && (
+          {notification.metadata?.failureCode ===
+            MODEL_PROVIDER_AMBIGUOUS_CODE && (
             <ProviderAmbiguityRecovery
               environmentId={
-                typeof notification.metadata.providerAmbiguityEnvironmentId ===
-                'string'
-                  ? notification.metadata.providerAmbiguityEnvironmentId
+                typeof notification.metadata.environmentId === 'string'
+                  ? notification.metadata.environmentId
                   : null
               }
             />

@@ -243,7 +243,7 @@ On a phone: The same sheet.
 | Agents adding, enabling and running jobs directly | backend check first | Confirm which chat agents get these tools. Only the proposal path was verified. |
 | Inbox rename, tabs, removing chips and dates | copy | Also layout. |
 | One row per item (merge the failed-session attention with the failed-turn notification) | new screen state | Dedupe by conversation. |
-| Failure reason in plain words plus one step | copy | A map per failure code. |
+| Failure reason in plain words plus one step | copy | The first mapped code is `model_provider_ambiguous` (4.16). |
 | "Last message may not have arrived" as a flag | new screen state | A change to the status lane. |
 | "Mark done" acts as Settle where that exists, and as Dismiss otherwise | new screen state | A third-party Session is hidden on the host, as Hide did. |
 | One snooze preset list | copy |  |

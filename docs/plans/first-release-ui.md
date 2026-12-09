@@ -133,7 +133,7 @@ Done when: A person answers "what does it run on, what did it use, what did it d
 | 4.14 | #5453 | Rename Notifications to Inbox and simplify it | `automations-inbox-11` 1, 2, 3, 4, 5, 6, 7, 11; `automations-inbox-12` 1 | M | 4.13 |
 | 4.15 | #5454 | Let the bell popover answer what needs you | `automations-inbox-10` 1, 2, 3, 4, 5, 6, 7 | M | 4.13 |
 | 4.16 | #5487 | Say the "more than one model connection" refusal in plain words on chat, Home and the dock | follow-up of 0.17 | M | 0.17, 1.1 |
-| 4.17 | #5488 | Read a refused bound-agent start as not sent | follow-up of 0.17 | S | 2.20 |
+| 4.17 | #5488 | Read a proven pre-effect Station-agent relay refusal as not sent | follow-up of 0.17 | S | 2.20 |
 | 4.18 | #5489 | Remove the unused "delivery-unconfirmed" status word | follow-up of 0.16 | S | 0.16 |
 | 4.19 | #5490 | Read Cut off for every engine and on every surface | follow-up of 0.5 | M | 0.5 |
 | 4.20 | #5491 | Keep answered slash commands out of drafts, and keep New chat text | follow-up of 0.5 | S | 0.5 |

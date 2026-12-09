@@ -304,6 +304,7 @@ export class ProviderService {
      * turn on a different paid connection than the one the Agent was bound to.
      */
     agentModelConnectionId?: string;
+    onAmbiguousSelection?: (error: ModelProviderAmbiguousError) => void;
   }): Promise<{ providerId: string; model: string }> {
     const conversationProviderId = opts.conversationProviderId?.trim() ?? '';
     const conversationModel = opts.conversationModel?.trim() ?? '';
@@ -324,7 +325,10 @@ export class ProviderService {
     if (modelOnlyFallback) {
       const providerId =
         this.resolveAgentBoundProviderId(opts.agentModelConnectionId) ??
-        (await this.resolveDefaultProviderId(opts.projectSlug));
+        (await this.resolveDefaultProviderId(
+          opts.projectSlug,
+          opts.onAmbiguousSelection,
+        ));
       if (!providerId) {
         throw new Error(
           `An application default LLM provider must be configured to apply the model override '${conversationModel}'.`,
@@ -392,7 +396,9 @@ export class ProviderService {
       if (enabledProviders.length === 1) {
         fallbackProviderId = enabledProviders[0]!.id;
       } else if (enabledProviders.length > 1) {
-        throw new ModelProviderAmbiguousError();
+        const error = new ModelProviderAmbiguousError();
+        opts.onAmbiguousSelection?.(error);
+        throw error;
       }
     }
     const fallbackConnection = this.storageAdapter
@@ -475,6 +481,7 @@ export class ProviderService {
    */
   private async resolveDefaultProviderId(
     projectSlug?: string,
+    onAmbiguousSelection?: (error: ModelProviderAmbiguousError) => void,
   ): Promise<string | undefined> {
     if (projectSlug) {
       let project: Awaited<ReturnType<IStorageAdapter['getProject']>> | null =
@@ -508,7 +515,9 @@ export class ProviderService {
       return enabledProviders[0]!.id;
     }
     if (enabledProviders.length > 1) {
-      throw new ModelProviderAmbiguousError();
+      const error = new ModelProviderAmbiguousError();
+      onAmbiguousSelection?.(error);
+      throw error;
     }
     return undefined;
   }
