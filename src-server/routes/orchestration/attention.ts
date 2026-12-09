@@ -128,6 +128,20 @@ export function createAttentionRoutes(
     }
     return c.json({ success: true });
   });
+  app.post('/:id/ack-version', async (c) => {
+    const version = c.req.query('version');
+    if (!version || !Number.isFinite(Date.parse(version)))
+      return c.json(
+        { success: false, error: 'An Inbox revision is required' },
+        400,
+      );
+    const saved = await attention.acknowledge(
+      param(c, 'id'),
+      options.readAuthorityForRequest?.(c.req.raw),
+      version,
+    );
+    return c.json({ success: true, data: { saved } });
+  });
   app.post('/:id/snooze', async (c) => {
     let body: unknown;
     try {

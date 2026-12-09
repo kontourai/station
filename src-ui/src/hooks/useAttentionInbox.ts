@@ -1,10 +1,5 @@
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
-import {
-  useClearNotificationActivityMutation,
-  useDismissNotificationMutation,
-  useNotificationsQuery,
-  useQueryClient,
-} from '@kontourai/station-sdk';
+import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { suppressMirroredNotifications } from '../utils/attention';
 import { sortNotifications } from '../utils/notifications';
@@ -17,12 +12,10 @@ export function useAttentionInbox(
   const { attention, query: attentionQuery } = useScopedAttention(authority);
   const current = !!authority?.isCurrent();
   const notificationsQuery = useNotificationsQuery(
-    options,
+    { ...options, inbox: true },
     { enabled: current },
     authority,
   );
-  const clearMutation = useClearNotificationActivityMutation();
-  const dismissMutation = useDismissNotificationMutation();
   const queryClient = useQueryClient();
   const items = attention?.items ?? [];
   // #765 D5 / archive#1780: an approval or a pending pairing request projects
@@ -35,8 +28,6 @@ export function useAttentionInbox(
 
   return {
     attentionQuery,
-    clear: () => clearMutation.mutate(undefined),
-    dismiss: (id: string) => dismissMutation.mutate(id),
     items,
     authority,
     pendingCount: attention?.pendingCount ?? 0,

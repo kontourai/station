@@ -29,6 +29,8 @@ export interface Notification {
   metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  /** Present on Inbox list rows the server can complete without dispatching a decision. */
+  completionRevision?: number;
 }
 
 export interface ScheduleNotificationOpts {

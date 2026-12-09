@@ -47,6 +47,7 @@ export function NeedsInputReply({
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [stages, setStages] = useState<ComposerAttachmentStageSnapshot[]>([]);
+  const submitting = useRef(false);
   const [attempt, setAttempt] = useState<ForegroundMessageInput | null>(null);
   const [sent, setSent] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -125,6 +126,9 @@ export function NeedsInputReply({
         requestScope: scope,
       });
     },
+    onSettled: () => {
+      submitting.current = false;
+    },
     onError: (error) => {
       if (
         scope.isCurrent() &&
@@ -151,12 +155,14 @@ export function NeedsInputReply({
       !context ||
       !scope.isCurrent() ||
       changed ||
+      submitting.current ||
       mutation.isPending ||
       sent ||
       composer.sendBlockedReason
     )
       return;
     if (attempt) {
+      submitting.current = true;
       mutation.mutate(attempt);
       return;
     }
@@ -195,6 +201,7 @@ export function NeedsInputReply({
           ? { attachments: inlineComposerAttachments(attachments) }
           : {}),
     };
+    submitting.current = true;
     setAttempt(input);
     mutation.mutate(input);
   };

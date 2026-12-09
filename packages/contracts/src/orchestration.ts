@@ -1531,6 +1531,7 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
   blockedReason?: string;
+  failureCode?: string;
   /**
    * Compact attribution for the current failed/stopped outcome. This is
    * absent for clean completion and for terminal sessions with no known cause.

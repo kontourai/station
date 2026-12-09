@@ -9,19 +9,6 @@ import { PageSection } from '../PageSection';
 import { Empty } from '../state';
 import { AttentionCard } from './AttentionCard';
 
-/**
- * archive#3214: the heading takes BOTH counts, never one number whose meaning
- * depends on `filtered`. `pendingTotal` is the bell badge's own number
- * (`AttentionProjection.pendingCount`); `pendingVisible` is how many of those
- * survive the page's history filters. `attentionCountLabel` decides which of
- * them the label may honestly show.
- */
-/**
- * Names each gap with the source's OWN reported reason, never a rewording:
- * the remedy for an unreadable workspace differs from the remedy for an
- * unreadable session file, and a single "some things failed" sentence sends
- * the operator nowhere.
- */
 function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
 ): string {
@@ -42,6 +29,7 @@ export function AttentionSection({
   filtered = false,
   focusedApprovalId,
   focusedPairingRequestId,
+  focusedToolRequestId,
   unavailableSources = [],
   onMarkDone,
 }: {
@@ -51,11 +39,12 @@ export function AttentionSection({
   filtered?: boolean;
   focusedApprovalId?: string;
   focusedPairingRequestId?: string;
+  focusedToolRequestId?: string;
   /**
    * #2064 review (c): sources this read could not fully cover. Rendered
    * whether or not there are items — a partial read under a populated list is
    * the same absence-as-success failure, one level down, and the empty state
-   * below would otherwise say "Nothing needs you right now" on evidence it
+   * below would otherwise say "Nothing needs you" on evidence it
    * does not have.
    */
   unavailableSources?: readonly AttentionSourceUnavailable[];
@@ -74,7 +63,7 @@ export function AttentionSection({
   return (
     <PageSection
       region
-      title={`Needs attention${countLabel ? ` (${countLabel})` : ''}`}
+      title={`Needs you${countLabel ? ` · ${countLabel}` : ''}`}
     >
       {unavailableSources.length > 0 ? (
         <p role="alert">{unavailableSourcesNotice(unavailableSources)}</p>
@@ -82,13 +71,11 @@ export function AttentionSection({
       {items.length === 0 ? (
         <Empty
           variant="compact"
-          label={
-            filtered ? 'No matching attention' : 'Nothing needs you right now'
-          }
+          label={filtered ? 'No matching attention' : 'Nothing needs you'}
           description={
             filtered
               ? 'Try changing or clearing the history filters.'
-              : 'Approvals, failures, and other work needing you appear here.'
+              : 'Approvals and questions land here.'
           }
         />
       ) : (
@@ -111,7 +98,9 @@ export function AttentionSection({
                 (item.kind === 'approval' &&
                   item.source.notificationId === focusedApprovalId) ||
                 (item.kind === 'device-pairing' &&
-                  item.source.requestId === focusedPairingRequestId)
+                  item.source.requestId === focusedPairingRequestId) ||
+                (item.kind === 'tool-request' &&
+                  item.source.requestId === focusedToolRequestId)
               }
             />
           ))}

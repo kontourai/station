@@ -1,10 +1,9 @@
-/**
- * @vitest-environment jsdom
- */
-
-import type { AttentionProjection } from '@kontourai/station-contracts/attention';
+// @vitest-environment jsdom
+import type {
+  AttentionItem,
+  AttentionProjection,
+} from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
-import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -15,2102 +14,521 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-
-const clearActivity = vi.fn();
-const dismiss = vi.fn();
-const action = vi.fn();
-const confirmPairing = vi.fn();
-const denyPairing = vi.fn();
-const sdkMocks = vi.hoisted(() => ({ acknowledgeAttentionItem: vi.fn() }));
-const invalidateQueries = vi.fn();
-let notifications: Notification[] = [];
-let notificationsError: Error | null = null;
-let attention: AttentionProjection = { items: [], pendingCount: 0 };
-let sessions: OrchestrationSessionSummary[] = [];
-// The person's own feed (#4799), at the SDK boundary.
-let personFeed: Notification[] = [];
-let personFeedPending = false;
-let personFeedFailed = false;
-let personFeedError: unknown = new TypeError('Failed to fetch');
-const refetchPersonFeed = vi.fn();
-let hostScope = true;
-const markPersonRead = vi.fn(async () => 'read');
-
-// Snooze is a Feature Preview; off unless a test turns it on.
-let snoozePreviews: { id: string; enabled: boolean }[] = [];
-const snoozeAttention = vi.fn();
-const unsnoozeAttention = vi.fn();
-const snoozeNotification = vi.fn();
-let useRealUnsnooze = false;
-
-import { undoLatestAction } from '../components/undo/UndoableActionShortcut';
-import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
-import { chooseRowAction } from './helpers/row-menu';
-
-afterEach(() => resetUndoableActionsForTest());
-
-/**
- * Mark done on the page holds its write behind the notice's Undo; closing
- * the notice (its window ends, or it is dismissed) is what commits it.
- */
-async function commitMarkDone() {
-  await act(async () => {
-    for (const toast of toastStore.getSnapshot())
-      if (toast.id.startsWith('undoable-')) toastStore.dismiss(toast.id);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-}
-
-vi.mock('../contexts/AgentsContext', () => ({
-  useAgents: () => [],
-}));
-vi.mock('../contexts/ProjectsContext', () => ({
-  useProjects: () => ({ projects: [] }),
-}));
-
-vi.mock('@kontourai/station-sdk', async (importOriginal) => {
-  const sdk = await importOriginal<typeof import('@kontourai/station-sdk')>();
-  return {
-    useNotificationsQuery: () => ({
-      data: notifications,
-      error: notificationsError,
-      isLoading: false,
-    }),
-    useAttentionQuery: () => ({ data: attention, isLoading: false }),
-    useDevicePresentation: () => undefined,
-    useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
-    // The page's Mark done writes through the plain function after its Undo
-    // window; the row hooks write through the mutation below.
-    dismissNotification: (id: string) => {
-      dismiss(id);
-      return Promise.resolve();
-    },
-    useSnoozeAttentionItemMutation: (apiBase?: string) => {
-      const mutation = sdk.useSnoozeAttentionItemMutation(apiBase);
-      return useRealUnsnooze
-        ? mutation
-        : { mutate: snoozeAttention, isPending: false };
-    },
-    useUnsnoozeAttentionItemMutation: (apiBase?: string) => {
-      const mutation = sdk.useUnsnoozeAttentionItemMutation(apiBase);
-      return useRealUnsnooze
-        ? mutation
-        : { mutate: unsnoozeAttention, isPending: false };
-    },
-    useSnoozeNotificationMutation: () => ({
-      mutate: snoozeNotification,
-      isPending: false,
-    }),
-    useOrchestrationSessionsQuery: () => ({ data: sessions, isSuccess: true }),
-    useQueryClient: () => ({ invalidateQueries }),
-    sendOrchestrationTurn: vi.fn(),
-    useClearNotificationActivityMutation: () => ({
-      mutate: clearActivity,
-    }),
-    useDismissNotificationMutation: () => ({
-      isPending: false,
-      mutate: dismiss,
-    }),
-    useNotificationActionMutation: () => ({
-      isPending: false,
-      mutate: action,
-    }),
-    DevicePairingRequestActionError: class extends Error {},
-    useConfirmDevicePairingRequestMutation: () => ({
-      isPending: false,
-      error: null,
-      mutate: confirmPairing,
-    }),
-    useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
-    useDenyDevicePairingRequestMutation: () => ({
-      isPending: false,
-      error: null,
-      mutate: denyPairing,
-    }),
-    useAcknowledgeAttentionItemMutation: () => ({
-      isPending: false,
-      mutate: acknowledgeAttentionItem,
-    }),
-    acknowledgeAttentionItem: sdkMocks.acknowledgeAttentionItem,
-    usePersonNotificationsQuery: () =>
-      personFeedFailed
-        ? {
-            data: undefined,
-            isError: true,
-            error: personFeedError,
-            isSuccess: false,
-            isFetching: false,
-            refetch: refetchPersonFeed,
-          }
-        : personFeedPending
-          ? {
-              data: undefined,
-              isError: false,
-              isSuccess: false,
-              refetch: vi.fn(),
-            }
-          : {
-              data: personFeed,
-              isError: false,
-              isSuccess: true,
-              refetch: vi.fn(),
-            },
-    useMarkPersonNotificationReadMutation: () => ({
-      mutateAsync: markPersonRead,
-    }),
-  };
-});
-
-const acknowledgeAttentionItem = sdkMocks.acknowledgeAttentionItem;
-
-vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
-  useHostRequestAuthorityScope: () =>
-    hostScope
-      ? {
-          apiBase: 'http://station.test',
-          authorityKey: 'host',
-          isCurrent: () => true,
-        }
-      : undefined,
-}));
-
-const navigate = vi.fn();
-vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate }),
-}));
-
 import userEvent from '@testing-library/user-event';
-import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
-import { navigationStore } from '../contexts/navigation-store';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { toastStore } from '../contexts/ToastContext';
 import { NotificationsPage } from '../pages/NotificationsPage';
 
-function renderPage() {
-  const client = new QueryClient();
-  const view = render(
-    <QueryClientProvider client={client}>
-      <NotificationsPage />
-    </QueryClientProvider>,
-  );
+const base = 'https://station.test';
+const time = '2026-12-08T12:00:00Z';
+const later = '2026-12-09T12:00:00Z';
+let principal: string | undefined;
+let attention: AttentionProjection;
+let notifications: Notification[];
+let previews: { id: string; enabled: boolean }[];
+let noticeError: Error | undefined;
+let noticesReadable: boolean;
+let allowedSignIn: boolean;
+const navigate = vi.fn();
+const complete = vi.fn();
+const confirmPairing = vi.fn();
+const denyPairing = vi.fn();
+const genericAction = vi.fn();
+const wake = vi.fn();
+
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({
+    projects: [
+      { slug: 'alpha', name: 'Alpha' },
+      { slug: 'beta', name: 'Beta' },
+    ],
+  }),
+}));
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigation: () => ({ navigate }),
+}));
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useApiBase: () => ({ apiBase: base }),
+  useHostRequestAuthorityScope: () => {
+    const captured = principal;
+    return captured
+      ? {
+          apiBase: base,
+          authorityKey: captured,
+          isCurrent: () => principal === captured,
+        }
+      : undefined;
+  },
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useNotificationsQuery: () => ({
+    data: noticesReadable ? notifications : undefined,
+    error: noticeError,
+    isLoading: false,
+  }),
+  useFeaturePreviewsQuery: () => ({ data: previews }),
+  useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
+  useDevicePresentation: () => undefined,
+  usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
+  useMarkPersonNotificationReadMutation: () => ({}),
+  useConfirmDevicePairingRequestMutation: () => ({ mutate: confirmPairing }),
+  useDenyDevicePairingRequestMutation: () => ({ mutate: denyPairing }),
+  useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
+  useUnsnoozeAttentionItemMutation: () => ({ mutate: wake, mutateAsync: wake }),
+  completeInboxUpdate: (...args: unknown[]) => complete(...args),
+  useNotificationActionMutation: () => ({ mutate: genericAction }),
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery: () => ({
+    data: {
+      activeProfileRef: null,
+      accounts: [{ ref: null, signInAllowed: allowedSignIn }],
+    },
+  }),
+}));
+vi.mock('@kontourai/station-sdk/engine-sign-in', () => ({
+  useEngineSignInQuery: () => ({ data: undefined }),
+}));
+
+function approval(id: string, projectSlug?: string): AttentionItem {
   return {
-    ...view,
-    /**
-     * Re-render against the current module-level fixtures, standing in for the
-     * refetch a mutation's `invalidateQueries` triggers. A fresh element is
-     * required: React bails out of a re-render handed the identical element.
-     */
-    refresh: () =>
-      view.rerender(
-        <QueryClientProvider client={client}>
-          <NotificationsPage />
-        </QueryClientProvider>,
-      ),
+    id: `approval:${id}`,
+    kind: 'approval',
+    title: `Build approval ${id}`,
+    createdAt: time,
+    updatedAt: time,
+    projectSlug,
+    openHref: `/?chat=${id}&dock=open`,
+    source: { notificationId: id, notificationSource: 'approval-inbox' },
+    actions: [
+      { id: 'accept', label: 'Allow once' },
+      { id: 'acceptForSession', label: 'Allow for this session' },
+    ],
   };
 }
 
-test('a dismissed app error remains readable in Notifications without replaying its action', () => {
-  const retry = vi.fn();
-  const id = toastStore.show(
-    'Could not connect to this Station.',
-    undefined,
-    0,
-    [{ label: 'Retry expired request', onClick: retry }],
-    undefined,
-    'error',
-  );
-  toastStore.dismiss(id);
-  const view = renderPage();
-  try {
-    const history = screen.getByRole('region', { name: 'Recent app messages' });
-    expect(
-      within(history).getByText('Could not connect to this Station.'),
-    ).toBeTruthy();
-    expect(within(history).getByText('Error')).toBeTruthy();
-    expect(
-      within(history).queryByRole('button', { name: 'Retry expired request' }),
-    ).toBeNull();
-    expect(retry).not.toHaveBeenCalled();
-  } finally {
-    view.unmount();
-    toastStore.clearHistory();
-  }
-});
-
-/**
- * The number the header bell renders, derived exactly as `HeaderActions` does
- * `attention.pendingCount` through the notifications surface's own `badge`
- * so these tests compare the page against the real badge derivation rather
- * than against a number restated in the test.
- */
-function bellBadgeCount(): number | null {
-  const destination = APP_DESTINATION_REGISTRY.get('notifications');
-  if (!destination)
-    throw new Error('Notifications destination is not registered');
-  return (
-    destination.badge?.({ attentionCount: attention.pendingCount })?.count ??
-    null
-  );
+function failed(
+  id = 'nightly',
+  addition: Partial<Extract<AttentionItem, { kind: 'session-failed' }>> = {},
+): AttentionItem {
+  return {
+    id: `session-failed:${id}`,
+    kind: 'session-failed',
+    title: 'Nightly build',
+    createdAt: time,
+    updatedAt: time,
+    openHref: `/?chat=${id}&dock=open`,
+    source: { threadId: id },
+    ...addition,
+  };
 }
 
-function attentionHeading(): string {
-  const heading = screen.getByRole('heading', { name: /Needs attention/ });
-  return (heading.textContent ?? '').replaceAll(/\s+/g, ' ').trim();
-}
-
-describe('NotificationsPage', () => {
-  beforeEach(() => {
-    window.history.replaceState({}, '', '/notifications');
-    notifications = [];
-    notificationsError = null;
-    attention = { items: [], pendingCount: 0 };
-    sessions = [];
-    personFeed = [];
-    personFeedPending = false;
-    personFeedFailed = false;
-    personFeedError = new TypeError('Failed to fetch');
-    refetchPersonFeed.mockClear();
-    hostScope = true;
-    markPersonRead.mockClear();
-    clearActivity.mockReset();
-    dismiss.mockReset();
-    action.mockReset();
-    confirmPairing.mockReset();
-    denyPairing.mockReset();
-    acknowledgeAttentionItem.mockReset();
-    invalidateQueries.mockReset();
-    navigate.mockReset();
-  });
-
-  test('renders approval notifications with actions', () => {
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'approval:notif-1',
-          kind: 'approval',
-          title: 'Approval needed',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          openHref: '/?surface=activity&session=thread-1',
-          source: {
-            notificationId: 'notif-1',
-            notificationSource: 'approval-inbox',
-          },
-          actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
-        },
-      ],
-    };
-
-    renderPage();
-
-    expect(screen.getAllByText('Approval request').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText('Allow once'));
-    expect(action).toHaveBeenCalledWith(
-      { actionId: 'accept', id: 'notif-1' },
-      { onSuccess: expect.any(Function) },
-    );
-  });
-
-  /*
-   * #765 D5: an inbound pairing request used to file under passive Activity
-   * with only Dismiss, while "Needs attention" claimed nothing needed you —
-   * and approving was CLI-only. It is an attention item with the decision
-   * on it now, and its mirror activity row is suppressed while pending.
-   */
-  test('a pending pairing request needs attention, with Approve/Deny, and no duplicate activity row', () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'device-pairing:pair-req-1',
-          kind: 'device-pairing',
-          title: 'A device is asking to pair',
-          body: 'Test Phone is waiting for approval on this Station.',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          deviceName: 'Test Phone',
-          viewerCanDecide: true,
-          openHref: '/connections',
-          source: {
-            requestId: 'pair-req-1',
-            notificationId: 'pairing-notif-1',
-          },
-        },
-      ],
-    };
-    notifications = [
-      {
-        id: 'pairing-notif-1',
-        source: 'device-pairing',
-        category: 'pairing-request',
-        title: 'A device is asking to pair',
-        priority: 'high',
-        status: 'delivered',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        metadata: { requestId: 'pair-req-1' },
-      },
-    ];
-
-    renderPage();
-
-    // Counted by the same badge derivation the header bell uses.
-    expect(bellBadgeCount()).toBe(1);
-    // Filed under Needs attention, not only Activity.
-    const attentionSection = screen
-      .getByRole('heading', { name: /Needs attention/ })
-      .closest('section');
-    if (!attentionSection) throw new Error('attention section not rendered');
-    expect(
-      within(attentionSection).getByText('A device is asking to pair'),
-    ).toBeTruthy();
-    // The item is one line; Review opens the decision in a dialog.
-    expect(
-      within(attentionSection).queryByRole('button', { name: 'Approve' }),
-    ).toBeNull();
-    fireEvent.click(
-      within(attentionSection).getByRole('button', { name: 'Review' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(confirmPairing).toHaveBeenCalledWith(
-      'pair-req-1',
-      expect.anything(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
-    expect(denyPairing).toHaveBeenCalledWith('pair-req-1', expect.anything());
-    // The mirror notification does not double up in the activity list.
-    expect(screen.getByText(/Showing 0 of 0 activity items/)).toBeTruthy();
-  });
-
-  test('a pairing deep link keeps the exact request visible through filters and focuses it without deciding', () => {
-    window.history.replaceState(
-      null,
-      '',
-      '/notifications?pairing=pair-target&q=unmatched',
-    );
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 2,
-      items: ['pair-other', 'pair-target'].map((requestId) => ({
-        id: `device-pairing:${requestId}`,
-        kind: 'device-pairing' as const,
-        title: `Pair ${requestId}`,
-        body: 'Waiting for approval',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        deviceName: requestId,
-        viewerCanDecide: true,
-        openHref: '/connections',
-        source: { requestId },
-      })),
-    };
-    renderPage();
-    const target = screen.getByText('Pair pair-target').closest('article');
-    expect(target).toBe(document.activeElement);
-    expect(screen.queryByText('Pair pair-other')).toBeNull();
-    expect(confirmPairing).not.toHaveBeenCalled();
-    expect(denyPairing).not.toHaveBeenCalled();
-    if (!target) throw new Error('Target pairing card missing');
-    fireEvent.click(within(target).getByRole('button', { name: 'Review' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(confirmPairing).toHaveBeenCalledWith(
-      'pair-target',
-      expect.anything(),
-    );
-  });
-
-  test('an unavailable pairing deep link reports its absence without deciding another request', () => {
-    window.history.replaceState(
-      null,
-      '',
-      '/notifications?pairing=expired-request',
-    );
-    renderPage();
-    expect(
-      screen.getByText('That pairing request is no longer available.'),
-    ).toBeTruthy();
-    expect(confirmPairing).not.toHaveBeenCalled();
-    expect(denyPairing).not.toHaveBeenCalled();
-  });
-
-  test('a resolved pairing request leaves Needs attention empty and its record in activity', () => {
-    const timestamp = new Date().toISOString();
-    attention = { pendingCount: 0, items: [] };
-    notifications = [
-      {
-        id: 'pairing-notif-1',
-        source: 'device-pairing',
-        category: 'pairing-request',
-        title: 'A device is asking to pair',
-        priority: 'high',
-        status: 'actioned',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        metadata: { requestId: 'pair-req-1' },
-      },
-    ];
-
-    renderPage();
-
-    expect(bellBadgeCount()).toBeNull();
-    expect(screen.getByText('Nothing needs you right now')).toBeTruthy();
-    expect(screen.getByText(/Showing 1 of 1 activity items/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-  });
-
-  test('focuses the exact approval deep link even when history filters hide it', () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/notifications?q=does-not-match&approval=notif-exact',
-    );
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'approval:notif-exact',
-          kind: 'approval',
-          title: 'Exact approval',
-          createdAt: '2026-08-24T00:00:00.000Z',
-          updatedAt: '2026-08-24T00:00:00.000Z',
-          source: {
-            notificationId: 'notif-exact',
-            notificationSource: 'approval-inbox',
-          },
-          actions: [{ id: 'accept', label: 'Allow', variant: 'primary' }],
-        },
-      ],
-    };
-    renderPage();
-    expect(screen.getByText('Exact approval')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByTestId('attention-item'));
-    expect(action).not.toHaveBeenCalled();
-  });
-
-  test('does not substitute another approval for a missing exact deep link', () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/notifications?approval=missing-notification',
-    );
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'approval:other',
-          kind: 'approval',
-          title: 'Different approval',
-          createdAt: '2026-08-24T00:00:00.000Z',
-          updatedAt: '2026-08-24T00:00:00.000Z',
-          source: {
-            notificationId: 'other',
-            notificationSource: 'approval-inbox',
-          },
-          actions: [],
-        },
-      ],
-    };
-    renderPage();
-    expect(
-      screen.getByText('That approval request is no longer available.'),
-    ).toBeTruthy();
-    expect(document.activeElement).not.toBe(
-      screen.getByTestId('attention-item'),
-    );
-  });
-
-  test('focuses an exact terminal approval from durable activity history', () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/notifications?q=does-not-match&approval=terminal-approval',
-    );
-    notifications = [
-      {
-        id: 'terminal-approval',
-        source: 'approval-inbox',
-        category: 'approval-request',
-        title: 'Resolved exact approval',
-        priority: 'high',
-        status: 'actioned',
-        createdAt: '2026-08-24T00:00:00.000Z',
-        updatedAt: '2026-08-24T00:01:00.000Z',
-      },
-    ];
-    renderPage();
-    expect(screen.getByText('Resolved exact approval')).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByTestId('notification-card'),
-    );
-  });
-
-  test('names an unavailable deep-linked approval instead of all-caught-up for an empty inbox', () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/notifications?approval=missing-notification',
-    );
-    renderPage();
-    expect(
-      screen.getByText('That approval request is no longer available.'),
-    ).toBeTruthy();
-    expect(screen.queryByText('All caught up')).toBeNull();
-  });
-
-  test('renders structured empty-state copy when there are no notifications', () => {
-    renderPage();
-
-    // The title and subtitle are the page frame's (page-frame-registry.ts);
-    // what this page still owns is its sections and their empty copy.
-    expect(screen.getByText('All caught up')).toBeTruthy();
-    expect(
-      screen.getByText('Nothing needs your attention right now.'),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Dismiss eligible items' }),
-    ).toHaveProperty('disabled', true);
-  });
-
-  // #4799: a mention in the person's own feed, in the exact stored shape.
-  test.each([
-    { inbox: 'empty', key: '{Enter}' },
-    { inbox: 'non-empty', key: ' ' },
-  ])(
-    'For you shows an unread mention with a $inbox host inbox, never beside All caught up, and opens it from the keyboard',
-    async ({ inbox, key }) => {
-      const id = 'c1000000-0000-4000-8000-000000000001';
-      const messageId = 'a1000000-0000-4000-8000-000000000009';
-      const path = `/projects/room-live?section=room&message=${messageId}`;
-      const at = '2026-11-15T12:00:00.000Z';
-      personFeed = [
-        {
-          id,
-          source: 'project-room',
-          category: 'room-mention',
-          title: 'Lin mentioned you in #general',
-          body: '@Ada the pricing copy is ready.',
-          priority: 'normal',
-          status: 'delivered',
-          scheduledAt: null,
-          deliveredAt: at,
-          metadata: {
-            projectSlug: 'room-live',
-            messageId,
-            envelope: {
-              v: 1,
-              source: { kind: 'system', subsystem: 'project-room' },
-              audience: {
-                kind: 'principal',
-                principalId: 'human:local:ada',
-                projectId: 'project-room-live',
-              },
-              urgency: 'attention',
-              target: { kind: 'path', path },
-              interrupt: 'default',
-            },
-          },
-          createdAt: at,
-          updatedAt: at,
-        } as Notification,
-      ];
-      if (inbox === 'non-empty')
-        notifications = [
-          {
-            id: 'activity-1',
-            source: 'scheduler',
-            category: 'turn-completed',
-            title: 'Your agent finished',
-            priority: 'normal',
-            status: 'delivered',
-            scheduledAt: null,
-            deliveredAt: at,
-            createdAt: at,
-            updatedAt: at,
-          } as Notification,
-        ];
-      const open = vi
-        .spyOn(navigationStore, 'navigate')
-        .mockImplementation(() => {});
-      try {
-        renderPage();
-        const forYou = screen.getByRole('region', { name: 'For you' });
-        const row = within(forYou).getByRole('button', {
-          name: /Lin mentioned you in #general, unread/,
-        });
-        expect(screen.queryByText('All caught up')).toBeNull();
-        row.focus();
-        await userEvent.keyboard(key);
-        await waitFor(() =>
-          expect(markPersonRead).toHaveBeenCalledWith(
-            expect.objectContaining({ id }),
-          ),
-        );
-        expect(open).toHaveBeenCalledWith(path);
-      } finally {
-        open.mockRestore();
-      }
-    },
-  );
-
-  // The cases above all used a settled person feed with a host scope, so none
-  // could see what an empty host inbox shows while the feed is still loading
-  // or when no host scope exists to read it. "All caught up" may be claimed
-  // only after a successful feed answered with no mentions.
-  test.each([
-    { name: 'person feed still loading', pending: true, scope: true },
-    { name: 'no host scope to read it', pending: false, scope: false },
-  ])(
-    'an empty host inbox with the $name never claims All caught up',
-    ({ pending, scope }) => {
-      personFeedPending = pending;
-      hostScope = scope;
-      renderPage();
-      expect(screen.queryByText('All caught up')).toBeNull();
-      expect(screen.queryByRole('region', { name: 'For you' })).toBeNull();
-      if (pending)
-        expect(
-          screen.getByRole('status', { name: 'Loading notifications' }),
-        ).toBeTruthy();
-    },
-  );
-
-  test('reversed dates from a link are put in order on load, so no date field is invalid until the person edits one', () => {
-    window.history.replaceState(
-      null,
-      '',
-      '/notifications?from=2026-08-20&to=2026-08-10',
-    );
-    // Some activity, so the page shows its filter bar and not the empty state.
-    const at = '2026-08-15T12:00:00.000Z';
-    notifications = [
-      {
-        id: 'pairing-range',
-        source: 'device-pairing',
-        category: 'pairing-request',
-        title: 'Pixel pairing expired',
-        priority: 'normal',
-        status: 'expired',
-        createdAt: at,
-        updatedAt: at,
-      },
-    ];
-    renderPage();
-    const from = screen.getByLabelText('From') as HTMLInputElement;
-    const to = screen.getByLabelText('To') as HTMLInputElement;
-    // Swapped into order, so the range is usable and nothing is red.
-    expect(from.value).toBe('2026-08-10');
-    expect(to.value).toBe('2026-08-20');
-    expect(from.getAttribute('aria-invalid')).toBe('false');
-    expect(to.getAttribute('aria-invalid')).toBe('false');
-    expect(screen.queryByText('From date must be on or before To date.')).toBe(
-      null,
-    );
-    // The person edits From past To: now, and only now, the range is invalid.
-    fireEvent.change(from, { target: { value: '2026-08-25' } });
-    expect(from.getAttribute('aria-invalid')).toBe('true');
-    expect(to.getAttribute('aria-invalid')).toBe('true');
-    expect(
-      screen.getByText('From date must be on or before To date.'),
-    ).toBeTruthy();
-  });
-
-  test('filters both inbox sections and stores shareable filters in the URL', () => {
-    const timestamp = '2026-08-11T12:00:00.000Z';
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'session-failed:thread-boom',
-          kind: 'session-failed',
-          title: 'Build failed',
-          body: 'Compiler exited',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-boom',
-          source: { threadId: 'thread-boom' },
-        },
-      ],
-    };
-    notifications = [
-      {
-        id: 'pairing-one',
-        source: 'device-pairing',
-        category: 'pairing-request',
-        title: 'Pixel pairing expired',
-        priority: 'normal',
-        status: 'expired',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-    ];
-
-    renderPage();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'pixel' },
-    });
-
-    expect(screen.queryByText('Build failed')).toBeNull();
-    expect(screen.getByText('Pixel pairing expired')).toBeTruthy();
-    expect(new URLSearchParams(window.location.search).get('q')).toBe('pixel');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Session failed' }));
-    expect(screen.queryByText('Pixel pairing expired')).toBeNull();
-    expect(
-      new URLSearchParams(window.location.search).getAll('category'),
-    ).toEqual(['session-failed']);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getByText('Build failed')).toBeTruthy();
-    expect(screen.getByText('Pixel pairing expired')).toBeTruthy();
-    expect(window.location.search).toBe('');
-  });
-
-  test('restores filters from the URL and reacts to history navigation', () => {
-    notifications = [
-      {
-        id: 'job-one',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Nightly job failed',
-        priority: 'normal',
-        status: 'delivered',
-        createdAt: '2026-08-11T12:00:00.000Z',
-        updatedAt: '2026-08-11T12:00:00.000Z',
-      },
-    ];
-    window.history.replaceState({}, '', '/notifications?q=missing');
-    renderPage();
-
-    expect(screen.queryByText('Nightly job failed')).toBeNull();
-    window.history.pushState({}, '', '/notifications?q=nightly');
-    fireEvent(window, new PopStateEvent('popstate'));
-    expect(screen.getByText('Nightly job failed')).toBeTruthy();
-  });
-
-  // archive#settings-revamp: canonical cross-link to Settings → Notifications.
-  // No guard here (confirmed, 1) — this page holds no editable/dirty
-  // state a navigation could silently discard.
-  test('the Notification settings link navigates to Settings with the notifications section param', () => {
-    renderPage();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Notification settings' }),
-    );
-
-    // No `highlight`: it made Settings announce "Push notifications revealed
-    // in Settings." over a section the reader had simply asked to open.
-    expect(navigate).toHaveBeenCalledWith('/settings', {
-      view: 'notifications',
-    });
-  });
-
-  test('a failed For you feed says it could not load mentions, with the one Retry', () => {
-    personFeedFailed = true;
-
-    renderPage();
-
-    const forYou = screen
-      .getByRole('heading', { name: 'For you' })
-      .closest('section');
-    expect(forYou?.textContent).toContain("Couldn't load mentions");
-    expect(forYou?.textContent).not.toContain('could not be loaded');
-    fireEvent.click(
-      within(forYou as HTMLElement).getByRole('button', { name: 'Retry' }),
-    );
-    expect(refetchPersonFeed).toHaveBeenCalledOnce();
-  });
-
-  test('a For you feed Station refused (403) shows the failure and no Retry', () => {
-    personFeedFailed = true;
-    personFeedError = Object.assign(new Error('Forbidden'), {
-      status: 403,
-      stationEnvelope: true,
-    });
-
-    renderPage();
-
-    const forYou = screen
-      .getByRole('heading', { name: 'For you' })
-      .closest('section') as HTMLElement;
-    expect(forYou.textContent).toContain("Couldn't load mentions");
-    expect(within(forYou).queryByRole('button', { name: 'Retry' })).toBeNull();
-  });
-
-  test('reports notification loading failures and retries both sources', () => {
-    notificationsError = new Error('Notification service unavailable');
-
-    renderPage();
-
-    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
-    // Station named no cause, so the Retry button says it all.
-    expect(screen.queryByText('Try again in a moment.')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['attention', 'http://station.test'],
-    });
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['notifications'],
-    });
-  });
-
-  // the failure branch dropped the header the loading branch
-  // deliberately preserves, so a failed read took the route's own title and
-  // its Clear / Notification settings controls down with it — the 6-OPS-23
-  // defect the loading branch had already been fixed for.
-  test('a load failure keeps the page header the loading branch preserves', () => {
-    notificationsError = new Error('Notification service unavailable');
-
-    renderPage();
-
-    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
-    // The title is the page frame's (page-frame-registry.ts) and never
-    // depended on the read; what this page must keep publishing on a
-    // failure is its own header action.
-    expect(
-      screen.getByRole('button', { name: /Notification settings/i }),
-    ).toBeTruthy();
-  });
-
-  test('retains resolved approval history without duplicating active approvals', () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'approval:active',
-          kind: 'approval',
-          title: 'Active approval',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=active',
-          source: {
-            notificationId: 'active',
-            notificationSource: 'approval-inbox',
-          },
-          actions: [{ id: 'accept', label: 'Allow once' }],
-        },
-      ],
-    };
-    notifications = [
-      {
-        id: 'active',
-        source: 'approval-inbox',
-        category: 'approval-request',
-        title: 'Active approval',
-        priority: 'high',
-        status: 'delivered',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-      {
-        id: 'resolved',
-        source: 'approval-inbox',
-        category: 'approval-request',
-        title: 'Resolved approval',
-        priority: 'high',
-        status: 'actioned',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-    ];
-
-    renderPage();
-
-    expect(screen.getAllByText('Active approval')).toHaveLength(1);
-    expect(screen.getByText('Resolved approval')).toBeTruthy();
-  });
-
-  /**
-   * #1536 D8 review M1: "Dismiss all" mapped EVERY item to the acknowledge
-   * route, including the standing "Station cannot run yet" row — which is
-   * still true after the dismissal, which the server now refuses, and whose
-   * refusal would have reported the whole batch as partly failed.
-   */
-  test('bulk dismissal skips a standing notice the server refuses to acknowledge', async () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 2,
-      items: [
-        {
-          id: 'review_pending:thread-review',
-          kind: 'review_pending',
-          title: 'Review pending',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-review',
-          source: { threadId: 'thread-review' },
-        },
-        {
-          id: 'setup-incomplete:model-connection:station',
-          kind: 'setup-incomplete',
-          title: 'Station cannot run yet',
-          body: 'No enabled LLM provider connection is configured.',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/connections/models',
-          source: {
-            requirement: 'model-connection',
-            agentSlug: 'station',
-          },
-        },
-      ],
-    };
-
-    const view = renderPage();
-
-    fireEvent.click(screen.getByText('Dismiss eligible items'));
-    expect(screen.getByRole('dialog').textContent).toContain(
-      'Dismiss 1 eligible item? Activity stays.',
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Dismiss eligible items',
-      }),
-    );
-
-    await waitFor(() =>
-      expect(sdkMocks.acknowledgeAttentionItem).toHaveBeenCalledTimes(1),
-    );
-    expect(sdkMocks.acknowledgeAttentionItem).toHaveBeenCalledWith(
-      'review_pending:thread-review',
-      'http://station.test',
-    );
-    expect(sdkMocks.acknowledgeAttentionItem).not.toHaveBeenCalledWith(
-      'setup-incomplete:model-connection:station',
-      expect.anything(),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    attention = { pendingCount: 1, items: [attention.items[1]!] };
-    view.refresh();
-    expect(
-      (
-        screen.getByRole('button', {
-          name: 'Dismiss eligible items',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-  });
-
-  /**
-   * The bulk action acknowledges the eligible rows in THIS view, and its label
-   * says so. "Dismiss all attention items" promised the unfiltered set while
-   * the mutation only ever posted the rows the filter left visible — the
-   * confirm then counted a different population than the button named.
-   */
-  test('bulk dismissal names the filtered view it acts on', async () => {
-    const timestamp = new Date().toISOString();
-    window.history.replaceState(
-      {},
-      '',
-      '/notifications?category=review_pending',
-    );
-    attention = {
-      pendingCount: 2,
-      items: [
-        {
-          id: 'review_pending:thread-review',
-          kind: 'review_pending',
-          title: 'Review pending',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-review',
-          source: { threadId: 'thread-review' },
-        },
-        {
-          id: 'approval:notif-approval',
-          kind: 'approval',
-          title: 'Approval needed',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-approval',
-          source: {
-            notificationId: 'notif-approval',
-            notificationSource: 'approval-inbox',
-          },
-          actions: [{ id: 'accept', label: 'Allow once' }],
-        },
-      ],
-    };
-
-    renderPage();
-
-    // The heading keeps the server's total and names the narrowing; the bulk
-    // control names its own, smaller population.
-    expect(attentionHeading()).toBe('Needs attention (1 of 2)');
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Dismiss eligible items in this view',
-      }),
-    );
-    expect(screen.getByRole('dialog').textContent).toContain(
-      'Dismiss 1 eligible item in this view? Activity stays.',
-    );
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Dismiss eligible items',
-      }),
-    );
-
-    await waitFor(() =>
-      expect(sdkMocks.acknowledgeAttentionItem).toHaveBeenCalledTimes(1),
-    );
-    expect(sdkMocks.acknowledgeAttentionItem).toHaveBeenCalledWith(
-      'review_pending:thread-review',
-      'http://station.test',
-    );
-    expect(sdkMocks.acknowledgeAttentionItem).not.toHaveBeenCalledWith(
-      'approval:notif-approval',
-      expect.anything(),
-    );
-  });
-
-  test('bulk dismissal confirms and dismisses only attention items', async () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 2,
-      items: [
-        {
-          id: 'review_pending:thread-review',
-          kind: 'review_pending',
-          title: 'Review pending',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-review',
-          source: { threadId: 'thread-review' },
-        },
-        {
-          id: 'approval:notif-approval',
-          kind: 'approval',
-          title: 'Approval needed',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-approval',
-          source: {
-            notificationId: 'notif-approval',
-            notificationSource: 'approval-inbox',
-          },
-          actions: [{ id: 'accept', label: 'Allow once' }],
-        },
-      ],
-    };
-    notifications = [
-      {
-        id: 'notif-approval',
-        source: 'approval-inbox',
-        category: 'approval-request',
-        title: 'Approval needed',
-        priority: 'high',
-        status: 'delivered',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-      {
-        id: 'notif-2',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Job failed',
-        priority: 'normal',
-        status: 'delivered',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-    ];
-
-    renderPage();
-
-    expect(screen.getByText('Needs attention (2)')).toBeTruthy();
-    fireEvent.click(screen.getByText('Dismiss eligible items'));
-    const dialog = screen.getByRole('dialog');
-    expect(
-      within(dialog).getByText('Dismiss 2 eligible items? Activity stays.'),
-    ).toBeTruthy();
-    expect(sdkMocks.acknowledgeAttentionItem).not.toHaveBeenCalled();
-
-    fireEvent.click(
-      within(dialog).getByRole('button', {
-        name: 'Dismiss eligible items',
-      }),
-    );
-    await waitFor(() =>
-      expect(sdkMocks.acknowledgeAttentionItem).toHaveBeenCalledTimes(2),
-    );
-    expect(sdkMocks.acknowledgeAttentionItem).toHaveBeenCalledWith(
-      'review_pending:thread-review',
-      'http://station.test',
-    );
-    expect(clearActivity, 'activity count unchanged').not.toHaveBeenCalled();
-    // The answered confirm closes. It used to stay open and re-render against
-    // the emptied queue as "Dismiss 0 eligible items?".
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  /**
-   * #890 review. One failing item used to reject the whole `Promise.all`, so a
-   * batch that mostly succeeded reported as wholly failed and — because the
-   * refetch only ran `onSuccess` — left the rows that HAD been dismissed
-   * sitting in the inbox. Nothing is rolled back server-side, so the report
-   * and the refetch both have to reflect the partial outcome.
-   *
-   * The benign counterpart (an item that went stale inside the poll window) no
-   * longer reaches this layer at all: the SDK resolves it, which
-   * `attention.test.ts` pins directly. Here the failure is a real one.
-   */
-  test('a partial bulk dismissal reports only what failed and still clears what succeeded', async () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 2,
-      items: [
-        {
-          id: 'review_pending:thread-a',
-          kind: 'review_pending',
-          title: 'Review pending A',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-a',
-          source: { threadId: 'thread-a' },
-        },
-        {
-          id: 'review_pending:thread-b',
-          kind: 'review_pending',
-          title: 'Review pending B',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-b',
-          source: { threadId: 'thread-b' },
-        },
-      ],
-    };
-    acknowledgeAttentionItem.mockImplementation((id: string) =>
-      id === 'review_pending:thread-b'
-        ? Promise.reject(new Error('Could not record dismissal'))
-        : Promise.resolve(),
-    );
-
-    renderPage();
-
-    fireEvent.click(screen.getByText('Dismiss eligible items'));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Dismiss eligible items',
-      }),
-    );
-
-    // Only the one that failed is reported, and it is reported as one of two.
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('dialog')).getByText(
-          /1 of 2 could not be dismissed: Try again in a moment/,
-        ),
-      ).toBeTruthy(),
-    );
-    expect(acknowledgeAttentionItem).toHaveBeenCalledTimes(2);
-    // The successful ack is not rolled back, so the inbox must still refetch.
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['attention'],
-    });
-  });
-
-  test('bulk dismissal includes a still-pending device pairing item', async () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'device-pairing:pair-req-1',
-          kind: 'device-pairing',
-          title: 'Phone is waiting for approval',
-          deviceName: 'Phone',
-          viewerCanDecide: true,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/connections',
-          source: { requestId: 'pair-req-1' },
-        },
-      ],
-    };
-    renderPage();
-
-    fireEvent.click(screen.getByText('Dismiss eligible items'));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Dismiss eligible items',
-      }),
-    );
-
-    await waitFor(() =>
-      expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
-        'device-pairing:pair-req-1',
-        'http://station.test',
-      ),
-    );
-  });
-
-  test('cancelling the attention dismissal leaves activity untouched', () => {
-    notifications = [
-      {
-        id: 'notif-3',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Job failed',
-        priority: 'normal',
-        status: 'delivered',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
-
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'session-failed:thread-one',
-          kind: 'session-failed',
-          title: 'Failed',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          openHref: '/?surface=activity&session=thread-one',
-          source: { threadId: 'thread-one' },
-        },
-      ],
-    };
-    renderPage();
-    fireEvent.click(screen.getByText('Dismiss eligible items'));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sdkMocks.acknowledgeAttentionItem).not.toHaveBeenCalled();
-  });
-
-  // archive#1912: `NotificationCard` used to render its Dismiss button only
-  // for `status === 'delivered'` — an `expired` (or still-`pending`)
-  // notification, exactly the stale-pairing-request shape the issue
-  // reported, had no dismiss affordance at all.
-  test('an expired notification still offers a Dismiss button', async () => {
-    notifications = [
-      {
-        id: 'notif-expired',
-        source: 'device-pairing',
-        category: 'pairing-request',
-        title: 'Pairing request expired',
-        priority: 'normal',
-        status: 'expired',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
-
-    renderPage();
-
-    expect(screen.getByText('Pairing request expired')).toBeTruthy();
-    chooseRowAction('Dismiss');
-    // Held behind its Undo until the notice closes.
-    expect(dismiss).not.toHaveBeenCalled();
-    await commitMarkDone();
-    expect(dismiss).toHaveBeenCalledWith('notif-expired');
-  });
-
-  // A terminal status (already dismissed/actioned) still offers no dismiss —
-  // the fix widens the gate, it does not remove it. With snooze off the row
-  // has nothing else for its menu, so it renders no menu at all.
-  test('an already-dismissed notification offers no Dismiss', () => {
-    notifications = [
-      {
-        id: 'notif-gone',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Old job notice',
-        priority: 'normal',
-        status: 'dismissed',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
-
-    renderPage();
-
-    expect(screen.getByText('Old job notice')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-  });
-
-  // archive#1914: a `session-failed` attention item's "Dismiss" acknowledges
-  // it (a stored ack, not a notification delete) rather than doing nothing.
-  test('dismissing a session-failed attention item acknowledges it', async () => {
-    const timestamp = new Date().toISOString();
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'session-failed:thread-boom',
-          kind: 'session-failed',
-          title: 'Session failed',
-          body: 'Engine exited with code 1',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          openHref: '/?surface=activity&session=thread-boom',
-          source: { threadId: 'thread-boom' },
-        },
-      ],
-    };
-
-    renderPage();
-
-    expect(screen.getByText('Needs attention (1)')).toBeTruthy();
-    chooseRowAction('Mark done');
-    await commitMarkDone();
-    expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
-      'session-failed:thread-boom',
-      expect.any(String),
-    );
-  });
-
-  // One failed run, one row: the failed Session's attention row stands for
-  // the same thread's failed-turn notification.
-  describe('one failed run, one row', () => {
-    const timestamp = new Date().toISOString();
-    const failedSession = (acknowledgedAt?: string) => ({
-      id: 'session-failed:thread-boom',
-      kind: 'session-failed' as const,
-      title: 'Upgrade the test runner',
-      body: 'Engine exited with code 1',
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      ...(acknowledgedAt ? { acknowledgedAt } : {}),
-      openHref: '/?surface=activity&session=thread-boom',
-      source: { threadId: 'thread-boom' },
-    });
-    const turnFailed = (id: string, threadId: string): Notification => ({
-      id,
-      source: 'turn-completion',
-      category: 'turn-failed',
-      title: 'Your agent needs attention',
-      priority: 'high',
-      status: 'delivered',
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      metadata: { sessionId: threadId, threadId, turnId: `${id}-turn` },
-    });
-    beforeEach(() => {
-      attention = { pendingCount: 1, items: [failedSession()] };
-      notifications = [
-        turnFailed('pair', 'thread-boom'),
-        turnFailed('other', 'thread-other'),
-      ];
-    });
-
-    test('lists the pair once, and Mark done marks its notification done too', async () => {
-      renderPage();
-      // The pair's notification is not a second row; another thread's is.
-      expect(screen.getAllByText('Your agent needs attention')).toHaveLength(1);
-      expect(screen.getByText('Showing 1 of 1 activity items')).toBeTruthy();
-      chooseRowAction('Mark done');
-      // The row leaves at once; the write waits behind the notice's Undo.
-      expect(screen.queryByText('Upgrade the test runner')).toBeNull();
-      expect(acknowledgeAttentionItem).not.toHaveBeenCalled();
-      await commitMarkDone();
-      expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
-        'session-failed:thread-boom',
-        expect.any(String),
-      );
-      expect(dismiss).toHaveBeenCalledWith('pair');
-      expect(dismiss).not.toHaveBeenCalledWith('other');
-    });
-
-    test('offers a category chip only for rows the page lists', () => {
-      // `pair` is folded into its Session row; `other` is its own row.
-      renderPage();
-      const chips = () =>
-        screen
-          .getAllByRole('button', { pressed: false })
-          .map((button) => button.textContent)
-          .filter((label) => /failed/i.test(label ?? ''));
-      expect(chips()).toContain('Turn failed');
-
-      // With only the folded notification left, a Turn failed chip would lead
-      // to "Needs attention (0 of 1)" and "No matching activity".
-      notifications = [turnFailed('pair', 'thread-boom')];
-      cleanup();
-      renderPage();
-      expect(chips()).toContain('Session failed');
-      expect(chips()).not.toContain('Turn failed');
-    });
-
-    test('the heading stops counting a row hidden behind its Undo, and counts it again on Undo', () => {
-      renderPage();
-      const heading = () =>
-        screen.getByRole('heading', { name: /^Needs attention/ }).textContent;
-      expect(heading()).toContain('(1)');
-      chooseRowAction('Mark done');
-      expect(heading()).not.toContain('(1)');
-      act(() => {
-        expect(undoLatestAction()).toBe(true);
-      });
-      expect(heading()).toContain('(1)');
-    });
-
-    test('Undo (and ⌘Z) takes Mark done back before anything is written', async () => {
-      renderPage();
-      chooseRowAction('Mark done');
-      expect(screen.queryByText('Upgrade the test runner')).toBeNull();
-      act(() => {
-        expect(undoLatestAction()).toBe(true);
-      });
-      expect(screen.getByText('Upgrade the test runner')).toBeTruthy();
-      await commitMarkDone();
-      expect(acknowledgeAttentionItem).not.toHaveBeenCalled();
-      expect(dismiss).not.toHaveBeenCalled();
-    });
-
-    test('a run already marked done does not come back as its notification', () => {
-      attention = {
-        pendingCount: 0,
-        items: [failedSession(timestamp)],
-      };
-      notifications = [
-        { ...turnFailed('pair', 'thread-boom'), status: 'dismissed' },
-        turnFailed('other', 'thread-other'),
-      ];
-      renderPage();
-      expect(screen.getAllByText('Your agent needs attention')).toHaveLength(1);
-      expect(screen.getByText('Showing 1 of 1 activity items')).toBeTruthy();
-    });
-
-    test('the bulk action marks the paired notification done with its row', async () => {
-      renderPage();
-      fireEvent.click(
-        screen.getByRole('button', { name: /^Dismiss eligible items/ }),
-      );
-      fireEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', {
-          name: /^Dismiss eligible items/,
-        }),
-      );
-      await waitFor(() =>
-        expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
-          'session-failed:thread-boom',
-          expect.any(String),
-        ),
-      );
-      await waitFor(() => expect(dismiss).toHaveBeenCalledWith('pair'));
-      expect(dismiss).not.toHaveBeenCalledWith('other');
-    });
-  });
-});
-
-/**
- * archive#1780: the full notifications page carries the SAME annotation
- * the popover carries, on the same join. The two surfaces disagreeing about
- * one approval is the divergence this slice exists to end — and this page is
- * the one a reader reaches by clicking "View all notifications" from the
- * popover, so an unannotated row here directly contradicts what they just
- * read.
- */
-describe('NotificationsPage answerability annotation', () => {
-  beforeEach(() => {
-    window.history.replaceState({}, '', '/notifications');
-  });
-
-  const stranded: Notification = {
-    id: 'notif-stranded',
-    source: 'approval-inbox',
-    category: 'approval-request',
-    title: 'Approval needed',
-    priority: 'high',
+function stored(addition: Partial<Notification> = {}): Notification {
+  return {
+    id: 'finished',
+    source: 'turn-completion',
+    category: 'turn-completed',
+    title: 'Finished the report',
     status: 'delivered',
-    metadata: { requestKind: 'orchestration', threadId: 'thread-dead' },
-    createdAt: '2026-08-03T00:00:00.000Z',
-    updatedAt: '2026-08-03T00:00:00.000Z',
+    priority: 'normal',
+    createdAt: time,
+    updatedAt: time,
+    completionRevision: 3,
+    ...addition,
   };
+}
 
-  function session(
-    answerability: OrchestrationSessionSummary['answerability'],
-  ): OrchestrationSessionSummary {
-    return {
-      provider: 'acme',
-      threadId: 'thread-dead',
-      status: 'ready',
-      controlMode: 'station-owned',
-      lifecycleState: 'needs_input',
-      answerability,
-      isLoaded: true,
-      isPersisted: true,
-      eventCount: 3,
-      createdAt: '2026-08-03T00:00:00.000Z',
-      updatedAt: '2026-08-03T00:00:01.000Z',
-    };
-  }
-
-  test('annotates the stranded row with qualification, observer and observedAt', () => {
-    notifications = [stranded];
-    sessions = [
-      session({
-        answerable: false,
-        qualification: 'provider_absent',
-        observedBy: 'station-7f3a',
-        observedAt: '2026-08-03T12:04:03.000Z',
-      }),
-    ];
-    renderPage();
-
-    // Anti-filter first: the row must still be here.
-    expect(screen.getByText('Approval needed')).toBeTruthy();
-    const notice = screen.getByTestId('notification-answerability').textContent;
-    expect(notice).toContain("no adapter for provider 'acme'");
-    expect(notice).toContain('station-7f3a');
-    expect(notice).toContain('2026-08-03T12:04:03.000Z');
+function mount() {
+  const query = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
   });
+  const invalidate = vi.spyOn(query, 'invalidateQueries');
+  const page = () => (
+    <QueryClientProvider client={query}>
+      <NotificationsPage />
+    </QueryClientProvider>
+  );
+  const view = render(page());
+  return { ...view, refresh: () => view.rerender(page()), invalidate };
+}
 
-  test('control: an answerable session leaves the row unannotated', () => {
-    notifications = [stranded];
-    sessions = [session({ answerable: true })];
-    renderPage();
-    expect(screen.getByText('Approval needed')).toBeTruthy();
-    expect(screen.queryByTestId('notification-answerability')).toBeNull();
+async function settleUndo() {
+  await act(async () => {
+    const offer = toastStore
+      .getSnapshot()
+      .find((toast) => toast.id.startsWith('undoable-'));
+    expect(offer).toBeDefined();
+    if (offer) toastStore.dismiss(offer.id);
   });
+}
+
+beforeEach(() => {
+  window.history.replaceState({}, '', '/inbox');
+  principal = 'operator';
+  attention = { items: [], pendingCount: 0 };
+  notifications = [];
+  previews = [];
+  noticeError = undefined;
+  noticesReadable = true;
+  allowedSignIn = false;
+  vi.clearAllMocks();
+  complete.mockReset().mockResolvedValue(true);
+  wake.mockResolvedValue(undefined);
 });
 
-/**
- * archive#3214: the "Needs attention (N)" heading used to count the FILTERED
- * list while the bell badge counted the full pending set, so the two wore one
- * label for two populations. These pin the repaired contract: unfiltered the
- * heading IS the badge's number, and under a filter it names both.
- */
-describe('NotificationsPage attention count scope', () => {
-  const AT = '2026-08-11T12:00:00.000Z';
+afterEach(() => {
+  cleanup();
+  resetUndoableActionsForTest();
+  toastStore.clear();
+  toastStore.clearHistory();
+});
 
-  function failedItem(
-    id: string,
-    title: string,
-    acknowledgedAt?: string,
-  ): AttentionProjection['items'][number] {
-    return {
-      id: `session-failed:${id}`,
-      kind: 'session-failed',
-      title,
-      createdAt: AT,
-      updatedAt: AT,
-      openHref: `/?surface=activity&session=${id}`,
-      source: { threadId: id },
-      ...(acknowledgedAt ? { acknowledgedAt } : {}),
-    };
-  }
+test('an empty inbox says Nothing needs you', () => {
+  mount();
+  expect(screen.getByText('Nothing needs you')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Approvals, questions, and finished or failed work land here.',
+    ),
+  ).toBeTruthy();
+});
 
-  beforeEach(() => {
-    window.history.replaceState({}, '', '/notifications');
-    notifications = [];
-    notificationsError = null;
-    attention = { items: [], pendingCount: 0 };
-    sessions = [];
-    acknowledgeAttentionItem.mockReset();
+test('tabs All, Needs you and Snoozed replace category chips and dates', () => {
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  attention.items = [
+    approval('alpha'),
+    failed('snoozed', { snoozedUntil: later }),
+  ];
+  mount();
+  const tabs = screen.getByRole('tablist', { name: 'Inbox views' });
+  expect(
+    within(tabs)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent),
+  ).toEqual([
+    'All',
+    expect.stringMatching(/Needs you.*1/),
+    expect.stringMatching(/Snoozed.*1/),
+  ]);
+  expect(screen.queryByLabelText('From')).toBeNull();
+  expect(screen.queryByLabelText('To')).toBeNull();
+  expect(screen.queryByRole('group', { name: /categor/i })).toBeNull();
+  fireEvent.click(within(tabs).getByRole('tab', { name: /Snoozed/ }));
+  expect(window.location.search).toBe('?tab=snoozed');
+  expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
+  expect(screen.queryByText('Build approval alpha')).toBeNull();
+});
+
+test('Snoozed is unavailable while the preview is off', () => {
+  window.history.replaceState({}, '', '/inbox?tab=snoozed');
+  mount();
+  expect(screen.queryByRole('tab', { name: /Snoozed/ })).toBeNull();
+  expect(
+    screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected'),
+  ).toBe('true');
+});
+
+test('a project filter and search narrow rows and the URL keeps them', async () => {
+  attention = {
+    items: [
+      approval('one', 'alpha'),
+      approval('two', 'beta'),
+      approval('three'),
+    ],
+    pendingCount: 3,
+    needsYouCount: 3,
+  };
+  mount();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), {
+    target: { value: 'alpha' },
   });
-
-  test('unfiltered, the heading renders exactly the bell badge count', () => {
-    attention = {
-      pendingCount: 2,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-        failedItem('old', 'Old failure', AT),
-      ],
-    };
-
-    renderPage();
-
-    expect(bellBadgeCount()).toBe(2);
-    expect(attentionHeading()).toBe('Needs attention (2)');
+  await userEvent.type(screen.getByRole('searchbox'), 'Build approval');
+  expect(window.location.search).toBe('?project=alpha&q=Build+approval');
+  expect(
+    screen.getByRole('heading', { name: 'Needs you · 1 of 3' }),
+  ).toBeTruthy();
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(screen.queryByText('Build approval two')).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), {
+    target: { value: 'none' },
   });
+  expect(screen.getByText('Build approval three')).toBeTruthy();
+});
 
-  /**
-   * The reported symptom. Searching for one of three rows used to leave the
-   * heading reading "(1)" beside a bell still reading 2, with nothing on the
-   * page saying which of them meant what.
-   */
-  test('under a filter the heading names both populations instead of restating the badge label', () => {
-    attention = {
-      pendingCount: 2,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-        failedItem('old', 'Old failure', AT),
-      ],
-    };
+test('a filtered empty has Show all and restores the rows', () => {
+  window.history.replaceState({}, '', '/inbox?q=missing');
+  attention.items = [approval('one', 'alpha')];
+  mount();
+  expect(screen.getByText('Nothing matches this filter')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(window.location.search).toBe('');
+});
 
-    renderPage();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'build' },
-    });
-
-    expect(screen.getByText('Build failed')).toBeTruthy();
-    expect(screen.queryByText('Deploy crashed')).toBeNull();
-    expect(bellBadgeCount()).toBe(2);
-    // Both numbers present and each labelled by its position in the pair.
-    expect(attentionHeading()).toBe('Needs attention (1 of 2)');
-  });
-
-  /**
-   * The worst case: the filter hides every pending item. The old label printed
-   * nothing at all here, so the badge's 2 vanished from the page it links to.
-   */
-  test('a filter that hides every pending item still reports the badge total', () => {
-    attention = {
-      pendingCount: 2,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
-
-    renderPage();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'nothing-matches-this' },
-    });
-
-    expect(screen.getByText('No matching attention')).toBeTruthy();
-    expect(bellBadgeCount()).toBe(2);
-    expect(attentionHeading()).toBe('Needs attention (0 of 2)');
-  });
-
-  test('clearing the filter returns the heading to the badge number alone', () => {
-    attention = {
-      pendingCount: 2,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
-
-    renderPage();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'build' },
-    });
-    expect(attentionHeading()).toBe('Needs attention (1 of 2)');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(attentionHeading()).toBe('Needs attention (2)');
-    expect(bellBadgeCount()).toBe(2);
-  });
-
-  /**
-   * Acknowledging is the operation archive#3203 taught to move the badge; both
-   * numbers must move together, filtered or not. The projection is re-served
-   * with the acknowledgement recorded, exactly as the invalidation-driven
-   * refetch does.
-   */
-  test('acknowledging an item moves the heading and the badge together', async () => {
-    attention = {
-      pendingCount: 2,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
-
-    const page = renderPage();
-    expect(attentionHeading()).toBe('Needs attention (2)');
-
-    chooseRowAction('Mark done');
-    await commitMarkDone();
-    expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
-      'session-failed:boom',
-      expect.any(String),
+test('Back and Forward restore tabs and filters', () => {
+  attention.items = [approval('one', 'alpha')];
+  mount();
+  act(() => {
+    window.history.replaceState(
+      {},
+      '',
+      '/inbox?tab=needs-you&project=alpha&q=build',
     );
-
-    attention = {
-      pendingCount: 1,
-      items: [
-        failedItem('boom', 'Build failed', AT),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
-    page.refresh();
-
-    expect(bellBadgeCount()).toBe(1);
-    expect(attentionHeading()).toBe('Needs attention (1)');
+    window.dispatchEvent(new PopStateEvent('popstate'));
   });
+  expect(
+    screen
+      .getByRole('tab', { name: /Needs you/ })
+      .getAttribute('aria-selected'),
+  ).toBe('true');
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+    'build',
+  );
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+});
 
-  test('acknowledging under an active filter moves both halves of the pair', () => {
-    attention = {
-      pendingCount: 2,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
+test('the gear opens Settings › Notifications without a bulk dismissal control', () => {
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Notification settings' }),
+  );
+  expect(navigate).toHaveBeenCalledWith('/settings', { view: 'notifications' });
+  expect(screen.queryByRole('button', { name: /Dismiss eligible/ })).toBeNull();
+});
 
-    const page = renderPage();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'build' },
-    });
-    expect(attentionHeading()).toBe('Needs attention (1 of 2)');
+test('a pairing row offers its decisions and suppresses the stored mirror', () => {
+  attention.items = [
+    {
+      id: 'pairing',
+      kind: 'device-pairing',
+      title: 'A device is asking to pair',
+      deviceName: 'Test phone',
+      viewerCanDecide: true,
+      createdAt: time,
+      updatedAt: time,
+      openHref: '/inbox?pairing=pairing',
+      source: { requestId: 'pairing', notificationId: 'mirror' },
+    },
+  ];
+  notifications = [
+    stored({
+      id: 'mirror',
+      category: 'pairing-request',
+      title: 'A device is asking to pair',
+      metadata: { requestId: 'pairing' },
+    }),
+  ];
+  mount();
+  expect(screen.getAllByText('A device is asking to pair')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  expect(confirmPairing).toHaveBeenCalledWith('pairing', expect.anything());
+  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+  expect(denyPairing).toHaveBeenCalledWith('pairing', expect.anything());
+});
 
-    attention = {
-      pendingCount: 1,
-      items: [
-        failedItem('boom', 'Build failed', AT),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
-    page.refresh();
+test('an orphaned approval with grant actions offers only Open chat', () => {
+  attention.items = [approval('orphan')];
+  mount();
+  expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Allow/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+  expect(genericAction).not.toHaveBeenCalled();
+});
 
-    expect(bellBadgeCount()).toBe(1);
-    expect(attentionHeading()).toBe('Needs attention (0 of 1)');
+test('only a visible authorized request can receive focus', () => {
+  attention.items = [approval('one', 'alpha')];
+  window.history.replaceState({}, '', '/inbox?q=missing&approval=one');
+  const view = mount();
+  expect(document.activeElement).toBe(screen.getByTestId('attention-item'));
+  act(() => {
+    window.history.replaceState({}, '', '/inbox?q=missing&approval=unknown');
+    window.dispatchEvent(new PopStateEvent('popstate'));
   });
+  expect(screen.queryByText('Build approval one')).toBeNull();
+  expect(
+    screen.getByText('That approval request is no longer available.'),
+  ).toBeTruthy();
+  expect(genericAction).not.toHaveBeenCalled();
+  view.unmount();
+});
 
-  /**
-   * WHICH source the total comes from, not merely that it happens to agree.
-   * The fixture is deliberately inconsistent — `pendingCount` says 4 while the
-   * two unacknowledged rows would recompute to 2 — so the page can only read
-   * 4 by consuming `AttentionProjection.pendingCount`, the exact field the
-   * bell badge renders. A page that re-derived the total from `items` with its
-   * own `!acknowledgedAt` filter would print 2 here and reintroduce the
-   * two-derivations-for-one-label defect the moment the server's definition of
-   * pending changed.
-   */
-  test('the unfiltered total is read off pendingCount, not recomputed from items', () => {
-    attention = {
-      pendingCount: 4,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
+test('a foreign Station selector cannot focus a matching local approval', () => {
+  attention.items = [approval('one')];
+  window.history.replaceState({}, '', '/inbox?approval=one&station=other');
+  mount();
+  expect(document.activeElement).not.toBe(screen.getByTestId('attention-item'));
+  expect(genericAction).not.toHaveBeenCalled();
+});
 
-    renderPage();
+test('Mark all done holds shown updates behind one Undo and leaves requests alone', async () => {
+  attention.items = [failed(), approval('one')];
+  notifications = [
+    stored(),
+    stored({
+      id: 'orphan',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Orphaned approval',
+      completionRevision: undefined,
+      actions: [{ id: 'accept', label: 'Allow once' }],
+    }),
+  ];
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  expect(screen.queryByText('Nightly build')).toBeNull();
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(screen.getByText('Orphaned approval')).toBeTruthy();
+  expect(complete).not.toHaveBeenCalled();
+  const offer = toastStore
+    .getSnapshot()
+    .find((toast) => toast.message === '2 updates marked done');
+  expect(offer?.actions).toHaveLength(1);
+  if (!offer) throw new Error('Missing undo offer');
+  await act(async () => toastStore.runAction(offer.id, 0));
+  expect(screen.getByText('Nightly build')).toBeTruthy();
+  expect(screen.getByText('Finished the report')).toBeTruthy();
+  expect(complete).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  await settleUndo();
+  expect(complete.mock.calls.map(([target]) => target)).toEqual([
+    { kind: 'attention', id: 'session-failed:nightly', version: time },
+    { kind: 'notification', id: 'finished', revision: 3 },
+  ]);
+  expect(genericAction).not.toHaveBeenCalled();
+});
 
-    expect(bellBadgeCount()).toBe(4);
-    expect(attentionHeading()).toBe('Needs attention (4)');
+test('same-base authority changes drop old rows, counts, and the held completion', async () => {
+  attention = {
+    items: [approval('owner'), failed()],
+    pendingCount: 2,
+    needsYouCount: 1,
+  };
+  notifications = [stored()];
+  const view = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  principal = undefined;
+  view.refresh();
+  expect(screen.queryByText('Build approval owner')).toBeNull();
+  expect(screen.queryByText('Finished the report')).toBeNull();
+  expect(screen.getByRole('tab', { name: /^Needs you\s*0$/ })).toBeTruthy();
+  principal = 'member';
+  notifications = [];
+  attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+  view.refresh();
+  await settleUndo();
+  expect(complete).not.toHaveBeenCalled();
+});
+
+test('a partial completion reports the number actually saved and refreshes both reads', async () => {
+  attention.items = [failed()];
+  notifications = [stored()];
+  complete.mockResolvedValueOnce(false);
+  const view = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  await settleUndo();
+  await waitFor(() =>
+    expect(
+      toastStore
+        .getSnapshot()
+        .some((toast) => toast.metadata?.detail === '1 of 2 updates saved.'),
+    ).toBe(true),
+  );
+  expect(view.invalidate).toHaveBeenCalledWith({
+    queryKey: ['attention', base, 'operator'],
   });
-
-  test('the pair total is read off pendingCount too, so the badge half never drifts', () => {
-    attention = {
-      pendingCount: 4,
-      items: [
-        failedItem('boom', 'Build failed'),
-        failedItem('crash', 'Deploy crashed'),
-      ],
-    };
-
-    renderPage();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'build' },
-    });
-
-    expect(bellBadgeCount()).toBe(4);
-    expect(attentionHeading()).toBe('Needs attention (1 of 4)');
-  });
-
-  test('with no attention or activity the single prominent empty replaces both regions', () => {
-    attention = { pendingCount: 0, items: [failedItem('old', 'Old', AT)] };
-
-    renderPage();
-
-    expect(bellBadgeCount()).toBeNull();
-    expect(screen.getByText('All caught up')).toBeTruthy();
+  expect(view.invalidate).toHaveBeenCalledWith({
+    queryKey: ['notifications', base, 'operator'],
   });
 });
 
-describe('NotificationsPage snoozed items (Feature Preview)', () => {
-  const stamp = new Date().toISOString();
-  const later = new Date(Date.now() + 5 * 3_600_000).toISOString();
-  beforeEach(() => {
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'session-failed:a',
-          kind: 'session-failed',
-          title: 'Live failure',
-          createdAt: stamp,
-          updatedAt: stamp,
-          openHref: '/?surface=activity&session=a',
-          source: { threadId: 'a' },
-        },
-        {
-          id: 'session-failed:b',
-          kind: 'session-failed',
-          title: 'Snoozed failure',
-          createdAt: stamp,
-          updatedAt: stamp,
-          openHref: '/?surface=activity&session=b',
-          source: { threadId: 'b' },
-          snoozedUntil: later,
-        },
-      ],
-    };
-    notifications = [
+test('the explained failure and the redacted scheduler notice offer their own steps', () => {
+  allowedSignIn = true;
+  attention.items = [
+    failed('nightly', {
+      engine: 'codex',
+      failureCode: 'engine-sign-in-required',
+      body: 'Engine sign-in required.',
+    }),
+  ];
+  notifications = [
+    stored({
+      source: 'scheduler',
+      category: 'job-failure',
+      title: 'An automation failed',
+      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+    }),
+  ];
+  mount();
+  expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Sign in to Codex' }).getAttribute('href'),
+  ).toBe('/customize/engines/codex');
+  expect(screen.getByText('An automation failed')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Automations' }));
+  expect(genericAction).toHaveBeenCalledWith(
+    {
+      actionId: 'view-scheduler',
+      id: 'finished',
+      requestScope: expect.objectContaining({ authorityKey: 'operator' }),
+    },
+    expect.anything(),
+  );
+});
+
+test('a session reader without sign-in authority can open the chat', () => {
+  attention.items = [
+    failed('nightly', {
+      engine: 'codex',
+      failureCode: 'engine-sign-in-required',
+    }),
+  ];
+  mount();
+  expect(screen.queryByRole('link', { name: 'Sign in to Codex' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
+});
+
+test('a failed read keeps the settings action and retries the scoped queries', () => {
+  noticeError = new TypeError('Failed to fetch');
+  noticesReadable = false;
+  const view = mount();
+  expect(screen.getByText("Couldn't load the inbox")).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Notification settings' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText(
+      'Approvals, questions, and finished or failed work land here.',
+    ),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(view.invalidate).toHaveBeenCalledWith({
+    queryKey: ['attention', base, 'operator'],
+  });
+  expect(view.invalidate).toHaveBeenCalledWith({
+    queryKey: ['notifications', base, 'operator'],
+  });
+});
+
+test('an unavailable attention source is visible beside readable work', () => {
+  attention = {
+    items: [],
+    pendingCount: 0,
+    unavailableSources: [
       {
-        id: 'due',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Backup finished',
-        priority: 'normal',
-        status: 'delivered',
-        createdAt: stamp,
-        updatedAt: stamp,
+        source: 'gate-reviews',
+        projectSlug: 'alpha',
+        reason: 'Review sessions unreadable',
       },
-      {
-        id: 'later',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Cost report',
-        priority: 'normal',
-        status: 'pending',
-        scheduledAt: later,
-        createdAt: stamp,
-        updatedAt: stamp,
-      },
-    ];
-  });
-
-  describe('Wake now through the SDK HTTP mutation', () => {
-    beforeEach(() => {
-      useRealUnsnooze = true;
-      snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
-      act(() => {
-        toastStore.clear();
-        toastStore.clearHistory();
-      });
-    });
-
-    afterEach(() => {
-      useRealUnsnooze = false;
-      snoozePreviews = [];
-      vi.unstubAllGlobals();
-      act(() => {
-        toastStore.clear();
-        toastStore.clearHistory();
-      });
-    });
-
-    test('a rejected Wake now keeps the item, explains the failure and leaves retry available', async () => {
-      const request = vi.fn(
-        async (input: RequestInfo | URL, init?: RequestInit) => {
-          expect(String(input)).toBe(
-            'http://station.test/api/attention/session-failed%3Ab/snooze',
-          );
-          expect(init?.method).toBe('DELETE');
-          return Response.json(
-            { success: false, error: 'Snooze storage is unavailable' },
-            { status: 503 },
-          );
-        },
-      );
-      vi.stubGlobal('fetch', request);
-      renderPage();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Wake now' }));
-
-      await waitFor(() =>
-        expect(
-          screen.getByText(/Couldn't wake it:.*Try again in a moment/),
-        ).toBeTruthy(),
-      );
-      expect(screen.getByText('Snoozed failure')).toBeTruthy();
-      expect(request).toHaveBeenCalledTimes(1);
-      expect(
-        screen
-          .getByRole('button', { name: 'Wake now' })
-          .hasAttribute('disabled'),
-      ).toBe(false);
-    });
-
-    test('Wake now serializes requests while only the active row reports pending', async () => {
-      attention.items.push({
-        id: 'session-failed:c',
-        kind: 'session-failed',
-        title: 'Another snoozed failure',
-        createdAt: stamp,
-        updatedAt: stamp,
-        openHref: '/?surface=activity&session=c',
-        source: { threadId: 'c' },
-        snoozedUntil: later,
-      });
-      let respond!: (response: Response) => void;
-      const response = new Promise<Response>((resolve) => {
-        respond = resolve;
-      });
-      const request = vi.fn(
-        (_input: RequestInfo | URL, _init?: RequestInit) => response,
-      );
-      vi.stubGlobal('fetch', request);
-      renderPage();
-      const buttons = screen.getAllByRole('button', { name: 'Wake now' });
-      expect(buttons).toHaveLength(2);
-      const [button, otherButton] = buttons;
-
-      fireEvent.click(button);
-      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
-      try {
-        await waitFor(() => expect(button.hasAttribute('disabled')).toBe(true));
-        expect(button.textContent).toBe('Waking…');
-        expect(otherButton.textContent).toBe('Wake now');
-        expect(otherButton.hasAttribute('disabled')).toBe(true);
-        fireEvent.click(button);
-        fireEvent.click(otherButton);
-        expect(request).toHaveBeenCalledTimes(1);
-        expect(String(request.mock.calls[0]?.[0])).toBe(
-          'http://station.test/api/attention/session-failed%3Ab/snooze',
-        );
-      } finally {
-        await act(async () => {
-          respond(Response.json({ success: true }));
-          await response;
-        });
-      }
-    });
-
-    test('Undo retains its action until the wake response settles and can retry a rejection', async () => {
-      let rejectUndo!: (response: Response) => void;
-      const undoResponse = new Promise<Response>((resolve) => {
-        rejectUndo = resolve;
-      });
-      let deleteRequests = 0;
-      const request = vi.fn(
-        async (_input: RequestInfo | URL, init?: RequestInit) => {
-          if (init?.method === 'POST') {
-            return Response.json({
-              success: true,
-              data: { snoozedUntil: later },
-            });
-          }
-          expect(init?.method).toBe('DELETE');
-          deleteRequests += 1;
-          if (deleteRequests > 1) {
-            return Response.json({ success: true });
-          }
-          return undoResponse;
-        },
-      );
-      vi.stubGlobal('fetch', request);
-      renderPage();
-      chooseRowAction('In 1 hour');
-      await waitFor(() => expect(toastStore.getSnapshot().length).toBe(1));
-      const notice = toastStore.getSnapshot()[0];
-      expect(notice.actions?.[0].label).toBe('Undo');
-
-      act(() => toastStore.runAction(notice.id, 0));
-      await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
-      try {
-        expect(
-          toastStore.getSnapshot().find((item) => item.id === notice.id)
-            ?.pendingAction,
-        ).toBe(0);
-      } finally {
-        await act(async () => {
-          rejectUndo(
-            Response.json(
-              { success: false, error: 'Snooze storage is unavailable' },
-              { status: 503 },
-            ),
-          );
-          await undoResponse;
-        });
-      }
-      await waitFor(() =>
-        expect(
-          toastStore.getSnapshot().find((item) => item.id === notice.id)
-            ?.actionError,
-        ).toBe('Action failed. Try again.'),
-      );
-      act(() => toastStore.runAction(notice.id, 0));
-      await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
-      await waitFor(() =>
-        expect(
-          toastStore.getSnapshot().some((item) => item.id === notice.id),
-        ).toBe(false),
-      );
-    });
-  });
-
-  test('with the preview on, snoozed rows leave their lists for one Snoozed section', () => {
-    snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
-    renderPage();
-
-    const snoozed = screen.getByRole('region', { name: /Snoozed/ });
-    expect(within(snoozed).getByText('Snoozed failure')).toBeTruthy();
-    expect(within(snoozed).getByText('Cost report')).toBeTruthy();
-    const attentionSection = screen.getByRole('region', {
-      name: /Needs attention/,
-    });
-    expect(within(attentionSection).queryByText('Snoozed failure')).toBeNull();
-    // The activity count describes the activity shown, not the snoozed row.
-    expect(screen.getByText(/Showing 1 of 1 activity items/)).toBeTruthy();
-
-    fireEvent.click(within(snoozed).getByRole('button', { name: 'Wake now' }));
-    expect(unsnoozeAttention.mock.calls.at(-1)?.[0]).toBe('session-failed:b');
-    snoozePreviews = [];
-  });
-
-  test('page row menus put the clearing action before the snooze choices', () => {
-    snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
-    renderPage();
-    const triggers = screen.getAllByRole('button', { name: 'More actions' });
-    expect(triggers.length).toBeGreaterThan(1);
-    for (const trigger of triggers) {
-      fireEvent.click(trigger);
-      const names = screen
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent ?? '');
-      expect(names[0]).toMatch(/^(Mark done|Dismiss)$/);
-      expect(names[1]).toMatch(/^In 1 hour/);
-      fireEvent.click(trigger);
-      expect(screen.queryByRole('menu')).toBeNull();
-    }
-    snoozePreviews = [];
-  });
-
-  test('with the preview off there is no Snoozed section and no snooze control', () => {
-    snoozePreviews = [];
-    renderPage();
-    expect(screen.queryByRole('region', { name: /Snoozed/ })).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]);
-    expect(screen.queryByRole('menuitem', { name: /^In 1 hour/ })).toBeNull();
-  });
-
-  test('when everything is snoozed, filters stay reachable and clearing restores Wake now', () => {
-    snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
-    attention = {
-      pendingCount: 0,
-      items: attention.items.filter((item) => item.snoozedUntil),
-    };
-    notifications = [];
-    renderPage();
-    expect(screen.queryByText('All caught up')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
-      target: { value: 'no matching work' },
-    });
-    expect(screen.queryByRole('button', { name: 'Wake now' })).toBeNull();
-    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wake now' }));
-    expect(unsnoozeAttention.mock.calls.at(-1)?.[0]).toBe('session-failed:b');
-    snoozePreviews = [];
-  });
-
-  test('an overdue pending notification is activity, not snoozed', () => {
-    snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
-    notifications = [
-      {
-        id: 'overdue',
-        source: 'scheduler',
-        category: 'job',
-        title: 'Overdue report',
-        priority: 'normal',
-        status: 'pending',
-        scheduledAt: new Date(Date.now() - 3_600_000).toISOString(),
-        createdAt: stamp,
-        updatedAt: stamp,
-      },
-    ];
-    renderPage();
-    const activity = screen.getByRole('region', { name: /^Activity/ });
-    expect(within(activity).getByText('Overdue report')).toBeTruthy();
-    expect(screen.getByText(/Showing 1 of 1 activity items/)).toBeTruthy();
-    snoozePreviews = [];
-  });
+    ],
+  };
+  mount();
+  expect(screen.getByRole('alert').textContent).toContain(
+    'alpha (Review sessions unreadable)',
+  );
 });

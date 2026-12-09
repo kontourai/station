@@ -1082,6 +1082,19 @@ export class NotificationService {
     });
   }
 
+  async completeInboxUpdate(
+    id: string,
+    revision: number,
+    canRead: (notification: Notification) => boolean,
+  ): Promise<boolean> {
+    return (
+      (await this.dismissWithOptions(id, {
+        notifyProvider: false,
+        inboxUpdate: { revision, canRead },
+      })) === 'dismissed'
+    );
+  }
+
   async markStatus(
     id: string,
     status: Notification['status'],
@@ -1162,6 +1175,10 @@ export class NotificationService {
       notifyProvider: boolean;
       clientOrigin?: ClientOrigin;
       surface?: SurfaceId;
+      inboxUpdate?: {
+        revision: number;
+        canRead: (notification: Notification) => boolean;
+      };
     },
   ): Promise<NotificationDismissal> {
     const result = await this.mutate<NotificationDismissalResult>((all) => {
@@ -1171,6 +1188,14 @@ export class NotificationService {
       // a dismiss that wins while the action is merely reserved clears the
       // lease below, so the provider is never invoked.
       if (!current) return { result: { outcome: 'not-found' as const } };
+      const update = options.inboxUpdate;
+      if (
+        update &&
+        (update.revision !== current.revision ||
+          !isInboxCompletableUpdate(current) ||
+          !update.canRead(toPublicNotification(current)))
+      )
+        return { result: { outcome: 'not-found' as const } };
       if (current.actionLease?.phase === 'dispatching') {
         return { result: { outcome: 'action-dispatching' as const } };
       }
@@ -1305,6 +1330,18 @@ export class NotificationService {
     category?: string[];
   }): Promise<Notification[]> {
     return (await this.readFiltered(opts)).map(toPublicNotification);
+  }
+
+  async listInbox(opts?: {
+    status?: string[];
+    category?: string[];
+  }): Promise<Notification[]> {
+    return (await this.readFiltered(opts)).map((row) => ({
+      ...toPublicNotification(row),
+      ...(isInboxCompletableUpdate(row)
+        ? { completionRevision: row.revision }
+        : {}),
+    }));
   }
 
   /** Internal snapshot for callers that must retire only the row they read. */
@@ -2121,6 +2158,23 @@ function readPositiveInteger(
   if (!value || !/^\d+$/.test(value)) return fallback;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function isInboxCompletableUpdate(row: StoredNotification): boolean {
+  if (row.status === 'dismissed' || row.actionLease) return false;
+  if (row.source === TURN_COMPLETION_NOTIFICATION_SOURCE)
+    return ['turn-completed', 'turn-failed', 'turn-stopped'].includes(
+      row.category,
+    );
+  if (row.source === 'scheduler')
+    return ['job-failure', 'external-monitor'].includes(row.category);
+  return (
+    row.source === 'api' &&
+    !row.actions?.length &&
+    !['approval-request', 'pairing-request', 'tool-request'].includes(
+      row.category,
+    )
+  );
 }
 
 function isActiveApprovalNotification(notification: Notification): boolean {

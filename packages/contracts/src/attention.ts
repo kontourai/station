@@ -74,6 +74,8 @@ export type AttentionRequestInspection =
       title: string;
       guardianReason?: string;
       body?: string;
+      /** Complete, safely displayable command or tool arguments for inline approval. */
+      decisionBody?: string;
       openedAt: string;
       answerability: RequestAnswerability;
       canRespond: boolean;
@@ -365,6 +367,7 @@ export interface SessionFailedAttentionItem extends AttentionItemBase {
    * branch already asks callers to do.
    */
   engine?: string;
+  failureCode?: string;
   /** Delegation target, else the assigned agent slug — whichever the session recorded. */
   agent?: string;
 }

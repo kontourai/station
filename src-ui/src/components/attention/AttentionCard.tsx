@@ -10,6 +10,7 @@ import type {
   AttentionPeerRequestReference,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import type {
   ApprovalAttentionItem,
@@ -85,8 +86,9 @@ import {
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { SkeletonList } from '../state';
-import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+import { InboxApprovalDecision } from './InboxApprovalDecision';
+import { InboxOpenChat } from './InboxOpenChat';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
@@ -115,6 +117,7 @@ export function AttentionCard({
   context = [],
   menuItems,
   onMarkDone,
+  onOpen,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -133,39 +136,29 @@ export function AttentionCard({
    * writes at once.
    */
   onMarkDone?: (item: AttentionItem) => void;
+  onOpen?: () => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const menuMode = menuItems !== undefined;
   const { apiBase } = useApiBase();
   const acknowledge = useAcknowledgeAttentionItemMutation(apiBase);
-  const dismissNotification = useDismissNotificationMutation();
   // #1536 D8: a standing notice is not dismissible, and archive#3779: the
   // labels come from the shared action model.
-  const dismissItems: RowMenuItem[] = !menuMode
-    ? []
-    : item.kind === 'approval'
+  const dismissItems: RowMenuItem[] =
+    menuMode &&
+    !isNeedsYouAttentionItem(item) &&
+    item.kind !== 'approval' &&
+    isAcknowledgeableAttentionItem(item)
       ? [
           {
             id: 'dismiss',
-            label: DISMISS_NOTIFICATION_ACTION.label,
-            disabled: dismissNotification.isPending,
+            label: ACKNOWLEDGE_ATTENTION_ACTION.label,
+            disabled: acknowledge.isPending,
             onSelect: () =>
-              onMarkDone
-                ? onMarkDone(item)
-                : dismissNotification.mutate(item.source.notificationId),
+              onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
           },
         ]
-      : isAcknowledgeableAttentionItem(item)
-        ? [
-            {
-              id: 'dismiss',
-              label: ACKNOWLEDGE_ATTENTION_ACTION.label,
-              disabled: acknowledge.isPending,
-              onSelect: () =>
-                onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
-            },
-          ]
-        : [];
+      : [];
   useEffect(() => {
     if (focused) cardRef.current?.focus();
   }, [focused]);
@@ -213,7 +206,7 @@ export function AttentionCard({
         </div>
       </header>
       <div className="attention-item__footer">
-        <AttentionAction item={item} dismissInMenu={menuMode} />
+        <AttentionAction item={item} dismissInMenu={menuMode} onOpen={onOpen} />
         {/* #1536 D8: a standing notice is not dismissible — acknowledging the
           only row that says why chat cannot start would leave the inbox
           claiming nothing needs you while it still does. One predicate, shared
@@ -225,12 +218,7 @@ export function AttentionCard({
               <DismissAttentionItem item={item} />
             </div>
           )}
-        {menuMode ? (
-          <>
-            <MutationError error={acknowledge.error} />
-            <MutationError error={dismissNotification.error} />
-          </>
-        ) : null}
+        {menuMode && <MutationError error={acknowledge.error} />}
       </div>
     </article>
   );
@@ -286,9 +274,11 @@ const loadToolRequestPanel = () =>
 
 function AttentionAction({
   item,
+  onOpen,
   dismissInMenu,
 }: {
   item: AttentionItem;
+  onOpen?: () => void;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
 }) {
@@ -308,28 +298,22 @@ function AttentionAction({
         </StationToolLibraryProvider>
       );
     case 'approval':
-      // In the inbox (`dismissInMenu`), answered on the card through the
-      // exact-request decision, the full request one "Details" away — the
-      // same control the tray row uses. Other surfaces keep Inspect request.
-      return item.requestReference && !dismissInMenu ? (
+      return dismissInMenu ? (
+        <InboxApprovalDecision item={item} onOpen={onOpen} />
+      ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}
           openHref={item.openHref}
         />
-      ) : item.requestReference ? (
-        <ExactRequestInline
-          reference={item.requestReference}
-          openHref={item.openHref}
-          quiet={dismissInMenu ? undefined : <ApprovalDismiss item={item} />}
-          open={item.openHref ? <OpenSessionLink href={item.openHref} /> : null}
-        />
       ) : (
-        <ApprovalActions item={item} dismissInMenu={dismissInMenu} />
+        <ApprovalActions item={item} />
       );
     case 'needs_input':
-      return <NeedsInputAction item={item} />;
+      return <NeedsInputAction item={item} onOpen={onOpen} />;
     case 'review_pending':
-      return item.requestReference ? (
+      return dismissInMenu ? (
+        <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+      ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}
           openHref={item.openHref}
@@ -345,7 +329,7 @@ function AttentionAction({
     case 'gate-exception':
       return <GateExceptionAction item={item} />;
     case 'device-pairing':
-      return <DevicePairingActions item={item} />;
+      return <DevicePairingActions item={item} inline={dismissInMenu} />;
     // #2064 D4: the two kinds that moved in from Review.
     case 'proposed-change':
       return <ProposedChangeActions item={item} />;
@@ -537,7 +521,13 @@ function ExactRequestAction({
  * Needs attention; refusals render the honest remedy (mirrors
  * `HostDevicePairingPanel`'s copy for the same statuses).
  */
-function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
+function DevicePairingActions({
+  item,
+  inline,
+}: {
+  item: DevicePairingAttentionItem;
+  inline: boolean;
+}) {
   useDecisionSurface('device-pairing-review');
   const confirmMutation = useConfirmDevicePairingRequestMutation();
   const denyMutation = useDenyDevicePairingRequestMutation();
@@ -560,6 +550,9 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
   // The card only says a device is asking; the details and the decision
   // open in a dialog.
   const [reviewing, setReviewing] = useState(false);
+  const [decided, setDecided] = useState(false);
+  const visibleInline =
+    inline && item.viewerCanDecide && !item.requiresAccountBinding;
   // An operator session can be established after this attention item was read.
   // The approval endpoint remains the authority for the submitted decision.
   const error = confirmMutation.error as
@@ -593,7 +586,12 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
                 : { requestId: item.source.requestId, scope },
               // Decided: close rather than offer the same decision again
               // until the item refreshes away.
-              { onSuccess: () => setReviewing(false) },
+              {
+                onSuccess: () => {
+                  setReviewing(false);
+                  setDecided(true);
+                },
+              },
             );
           }}
         >
@@ -607,7 +605,10 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           disabled={busy}
           onClick={() =>
             denyMutation.mutate(item.source.requestId, {
-              onSuccess: () => setReviewing(false),
+              onSuccess: () => {
+                setReviewing(false);
+                setDecided(true);
+              },
             })
           }
         >
@@ -616,6 +617,69 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
       )}
     </div>
   );
+  const review = (
+    <>
+      {shownScope ? (
+        <RequestedScopeChecklist
+          deviceName={item.deviceName}
+          requestedScope={shownScope}
+          kept={kept}
+          onChange={setKept}
+          disabled={busy}
+          // A delegation is approved exactly as asked.
+          allowLimit={item.requestKind !== 'delegation'}
+        />
+      ) : (
+        <p className="attention-item__detail">{item.body}</p>
+      )}
+      {reviewUrl && (
+        <p>
+          Approval is pending.{' '}
+          <a href={reviewUrl} target="_blank" rel="noopener noreferrer">
+            Review and confirm with passkey
+          </a>
+          .
+        </p>
+      )}
+      {signInUrl && (
+        <p>
+          <a href={signInUrl} target="_blank" rel="noopener noreferrer">
+            Sign in as operator
+          </a>
+          , then return and approve again.
+        </p>
+      )}
+      <MutationError
+        safeDescription={describePairingActionError(
+          reviewUrl ? null : confirmMutation.error,
+          item,
+          'approve',
+          operatorCli,
+          // What the refused approval sent, not the boxes as they are now.
+          submittedKept(confirmMutation.variables, requestedScope) ?? kept,
+        )}
+      />
+      <MutationError
+        safeDescription={describePairingActionError(
+          denyMutation.error,
+          item,
+          'deny',
+          operatorCli,
+          kept,
+        )}
+      />
+    </>
+  );
+  if (visibleInline) {
+    return decided ? (
+      <p role="status">Pairing request answered.</p>
+    ) : (
+      <>
+        {review}
+        {decision}
+      </>
+    );
+  }
   return (
     <>
       <div className="notice-actions">
@@ -649,55 +713,7 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           onClose={() => setReviewing(false)}
           footer={decision}
         >
-          {shownScope ? (
-            <RequestedScopeChecklist
-              deviceName={item.deviceName}
-              requestedScope={shownScope}
-              kept={kept}
-              onChange={setKept}
-              disabled={busy}
-              // A delegation is approved exactly as asked.
-              allowLimit={item.requestKind !== 'delegation'}
-            />
-          ) : (
-            <p className="attention-item__detail">{item.body}</p>
-          )}
-          {reviewUrl && (
-            <p>
-              Approval is pending.{' '}
-              <a href={reviewUrl} target="_blank" rel="noopener noreferrer">
-                Review and confirm with passkey
-              </a>
-              .
-            </p>
-          )}
-          {signInUrl && (
-            <p>
-              <a href={signInUrl} target="_blank" rel="noopener noreferrer">
-                Sign in as operator
-              </a>
-              , then return and approve again.
-            </p>
-          )}
-          <MutationError
-            safeDescription={describePairingActionError(
-              reviewUrl ? null : confirmMutation.error,
-              item,
-              'approve',
-              operatorCli,
-              // What the refused approval sent, not the boxes as they are now.
-              submittedKept(confirmMutation.variables, requestedScope) ?? kept,
-            )}
-          />
-          <MutationError
-            safeDescription={describePairingActionError(
-              denyMutation.error,
-              item,
-              'deny',
-              operatorCli,
-              kept,
-            )}
-          />
+          {review}
         </Dialog>
       )}
     </>
@@ -939,28 +955,6 @@ function ApprovalActions({
   );
 }
 
-/**
- * The dismiss an exact-request approval keeps beside its inline decision:
- * quiet, because the decision is the point, and the stored notification it
- * clears is the same one `ApprovalActions` dismisses.
- */
-function ApprovalDismiss({ item }: { item: ApprovalAttentionItem }) {
-  const dismissMutation = useDismissNotificationMutation();
-  return (
-    <>
-      <button
-        type="button"
-        className="attention-dismiss-link"
-        disabled={dismissMutation.isPending}
-        onClick={() => dismissMutation.mutate(item.source.notificationId)}
-      >
-        {DISMISS_NOTIFICATION_ACTION.label}
-      </button>
-      <MutationError error={dismissMutation.error} />
-    </>
-  );
-}
-
 function PeerHostedAction({
   item,
 }: {
@@ -1121,16 +1115,27 @@ function PeerInputAnswer({
   );
 }
 
-function NeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
+function NeedsInputAction({
+  item,
+  onOpen,
+}: {
+  item: NeedsInputAttentionItem;
+  onOpen?: () => void;
+}) {
   return item.requestType === 'input' && item.inputReference ? (
-    <ScopedInputReply item={{ ...item, inputReference: item.inputReference }} />
+    <ScopedInputReply
+      item={{ ...item, inputReference: item.inputReference }}
+      onOpen={onOpen}
+    />
   ) : (
     <LegacyNeedsInputAction item={item} />
   );
 }
 function ScopedInputReply({
   item,
+  onOpen,
 }: {
+  onOpen?: () => void;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -1146,7 +1151,7 @@ function ScopedInputReply({
       ) : (
         <p role="status">Connect to this Station to answer.</p>
       )}
-      <OpenSessionLink href={item.openHref} />
+      <InboxOpenChat href={item.openHref} onOpen={onOpen} />
     </>
   );
 }

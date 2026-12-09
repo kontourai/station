@@ -1,6 +1,7 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { useCallback, useMemo } from 'react';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   type AnswerabilityView,
   notificationAnswerabilityView,
@@ -25,15 +26,20 @@ import {
 export function useNotificationAnswerability(): (
   notification: Notification,
 ) => AnswerabilityView {
-  const sessionsQuery = useOrchestrationSessionsQuery();
+  const authority = useHostRequestAuthorityScope();
+  const current = !!authority?.isCurrent();
+  const sessionsQuery = useOrchestrationSessionsQuery(
+    { enabled: current },
+    authority ?? null,
+  );
   const sessionsById = useMemo(
-    () => sessionsByThreadId(sessionsQuery.data ?? []),
-    [sessionsQuery.data],
+    () => sessionsByThreadId(current ? (sessionsQuery.data ?? []) : []),
+    [current, sessionsQuery.data],
   );
   // `isSuccess`, not `data !== undefined`: a failed fetch must not be read as
   // "the Station does not list this session". Only a settled, successful read
   // has standing to call a missing thread an honest gap.
-  const sessionsLoaded = sessionsQuery.isSuccess;
+  const sessionsLoaded = current && sessionsQuery.isSuccess;
   return useCallback(
     (notification: Notification) =>
       notificationAnswerabilityView(notification, sessionsById, sessionsLoaded),

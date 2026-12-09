@@ -4,6 +4,7 @@ import {
   type NotificationSource,
   notificationSessionHref,
 } from '@kontourai/station-contracts/notification';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { markNotificationRead } from '@kontourai/station-sdk/notification-read';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { navigationStore } from '../contexts/NavigationContext';
@@ -78,13 +79,23 @@ const defaultDeps: NotificationActivationDeps = {
 export async function activateNotification(
   notification: Pick<Notification, 'id' | 'metadata'>,
   deps: NotificationActivationDeps = defaultDeps,
+  requestScope?: ApiRequestScope & { isCurrent: () => boolean },
 ): Promise<boolean> {
   const envelope = readNotificationEnvelope(notification);
-  if (!envelope) return false;
+  if (!envelope || (requestScope && !requestScope.isCurrent())) return false;
   const target = notificationOpenTarget(envelope);
   if (target) deps.navigate(target.path, target.params);
   try {
-    await deps.markRead(notification.id);
+    if (requestScope) {
+      if (requestScope.isCurrent())
+        await markNotificationRead({
+          id: notification.id,
+          clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+          requestScope,
+        });
+    } else {
+      await deps.markRead(notification.id);
+    }
   } catch {
     /* The record stays unread; the next surface to open it marks it. */
   }

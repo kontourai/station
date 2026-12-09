@@ -379,7 +379,7 @@ export function RequestInspectionDialog({
                   disabled={response.isPending || response.isError}
                   onClick={() => decide('accept')}
                 >
-                  Approve once
+                  Allow once
                 </Button>
               </ResponsiveSurfaceActions>
             )}

@@ -647,6 +647,7 @@ export class AttentionProjectionService {
   async acknowledge(
     itemId: string,
     authority?: SessionReadAuthority,
+    expectedUpdate?: string,
   ): Promise<boolean> {
     if (!this.acknowledgementStore) return false;
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -658,6 +659,13 @@ export class AttentionProjectionService {
     const { items } = await this.list(readAuthority);
     const item = items.find((candidate) => candidate.id === itemId);
     if (!item) return false;
+    if (
+      expectedUpdate !== undefined &&
+      (item.updatedAt !== expectedUpdate ||
+        !isPendingAttentionItem(item) ||
+        isNeedsYouAttentionItem(item))
+    )
+      return false;
     // Two disjoint refusals, one declaration each, both in the contract: a
     // standing notice is still true after the dismissal, and a
     // decision-resolved item (#2064 (a)) has exactly one way to stop being
@@ -1865,6 +1873,7 @@ export function buildSessionFailedItem(
     openHref: sessionOpenHref(session),
     source: { threadId: session.threadId },
     engine: session.provider,
+    ...(session.failureCode ? { failureCode: session.failureCode } : {}),
     ...(agent ? { agent } : {}),
   };
 }

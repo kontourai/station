@@ -47,6 +47,7 @@ interface LifecycleProjection {
   transitionSource?: SessionTransitionSource;
   pendingReview: boolean;
   blockedReason?: string;
+  failureCode?: string;
   terminalAttribution?: TerminalAttribution;
   projectSlug?: string;
   projectLayoutSlug?: string;
@@ -402,6 +403,11 @@ export function projectSessionLifecycle(options: {
     ...(transitionSource ? { transitionSource } : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
+    ...(lastBlockingError?.method === 'runtime.error' &&
+    lastBlockingError.message === blockedReason &&
+    lastBlockingError.code
+      ? { failureCode: lastBlockingError.code }
+      : {}),
     ...(terminalAttribution ? { terminalAttribution } : {}),
     ...(projectSlug ? { projectSlug } : {}),
     ...(projectLayoutSlug ? { projectLayoutSlug } : {}),

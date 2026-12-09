@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { formatNotificationTime } from '../../utils/notifications';
@@ -17,6 +17,7 @@ export function NotificationHistoryRow({
   primaryAction,
   openAction,
   onManagementStart,
+  focused = false,
   children,
 }: {
   items: readonly RowMenuItem[];
@@ -27,11 +28,15 @@ export function NotificationHistoryRow({
   primaryAction?: RowMenuItem;
   openAction?: ReactNode;
   onManagementStart?: () => void;
+  focused?: boolean;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
   const menuHost = useRef<HTMLSpanElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) content.current?.focus();
+  }, [focused]);
   const exit = useRef<Animation | null>(null);
   const snooze = items.find((item) => item.id.startsWith('snooze-'));
   const dismiss = items.find((item) => item.id === 'dismiss');
@@ -124,6 +129,7 @@ export function NotificationHistoryRow({
         className="notification-history__row-content"
         data-dragging={swipe.dragging || undefined}
         ref={content}
+        tabIndex={focused ? -1 : undefined}
       >
         <div className="notification-history__item">
           <InboxMarkTile mark={mark} />

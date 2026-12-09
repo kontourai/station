@@ -198,6 +198,39 @@ describe('Notification Routes', () => {
     );
   });
 
+  test('Inbox completion no-ops when the displayed notification was replaced', async () => {
+    const original = await svc.schedule('scheduler', {
+      category: 'job-failure',
+      title: 'First run failed',
+      dedupeTag: 'scheduler:failure:report',
+    });
+    const {
+      data: [row],
+    } = await json(await app.request('/?inbox=1'));
+    expect(row.completionRevision).toBeGreaterThan(0);
+    const replacement = await svc.schedule('scheduler', {
+      category: 'job-failure',
+      title: 'Second run failed',
+      dedupeTag: 'scheduler:failure:report',
+    });
+    expect(replacement.id).toBe(original.id);
+    const complete = (revision: number) =>
+      app.request(`/activity/${row.id}?revision=${revision}`, {
+        method: 'DELETE',
+      });
+    expect(await json(await complete(row.completionRevision))).toMatchObject({
+      data: { saved: false },
+    });
+    const {
+      data: [current],
+    } = await json(await app.request('/?inbox=1'));
+    expect(current.status).toBe('delivered');
+    expect(
+      await json(await complete(current.completionRevision)),
+    ).toMatchObject({ data: { saved: true } });
+    expect((await svc.get(original.id))?.status).toBe('dismissed');
+  });
+
   test.each([
     ['scheduler', 'scheduler:heartbeat-stale'],
     ['approval-inbox', 'approval:req-1'],
@@ -313,7 +346,7 @@ describe('Notification Routes', () => {
     expect(await svc.list()).toEqual([]);
   });
 
-  test('POST /:id/action/:actionId carries the authenticated request origin through the approval inbox into the registry resolution event (#3830)', async () => {
+  test('Inbox completion leaves a live unpaired approval pending and the original action route still resolves it with request origin (#3830)', async () => {
     const eventBus = new EventBus();
     await svc.shutdown();
     svc = new NotificationService(eventBus, dir, 999_999);
@@ -356,6 +389,23 @@ describe('Notification Routes', () => {
     });
     await svc.drainAsyncDispatch();
     const [notification] = await svc.list();
+
+    const inbox = await json(
+      await createNotificationRoutes(svc).request('/?inbox=1'),
+    );
+    expect(inbox.data).toHaveLength(1);
+    expect(inbox.data[0]).not.toHaveProperty('completionRevision');
+    const completion = await createNotificationRoutes(svc).request(
+      `/activity/${notification.id}?revision=1`,
+      { method: 'DELETE' },
+    );
+    expect(completion.status).toBe(200);
+    expect(await json(completion)).toEqual({
+      success: true,
+      data: { saved: false },
+    });
+    expect(approvalRegistry.has('approval-route-origin')).toBe(true);
+    expect(resolutions).toHaveLength(0);
 
     const inner = createNotificationRoutes(svc);
     const app = new Hono();

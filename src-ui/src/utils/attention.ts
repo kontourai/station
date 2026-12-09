@@ -3,6 +3,7 @@ import {
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -230,11 +231,24 @@ export interface SessionFailureExplanation {
   /** The recorded text, only when `cause` is a translation of it. */
   details?: string;
   action?: { label: string; href: string };
+  signInEngine?: string;
 }
 
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
+  const engine = item.engine && engineDisplayLabel(item.engine);
+  if (
+    item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
+    item.engine &&
+    engine
+  ) {
+    return {
+      cause: `${engine} isn't signed in.`,
+      details: item.body,
+      signInEngine: item.engine,
+    };
+  }
   const provider = item.body ? describeProviderDefaultFailure(item.body) : null;
   if (!provider || !item.body) {
     if (

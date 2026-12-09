@@ -82,3 +82,23 @@
   margin: var(--k-space-2) 0 0;
   color: var(--k-text-muted);
 }
+
+.exact-request__command {
+  min-width: 0;
+  margin: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.exact-request__command--clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}

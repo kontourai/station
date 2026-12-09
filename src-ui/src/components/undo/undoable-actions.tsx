@@ -25,6 +25,7 @@ import {
 export type UndoableAction = {
   /** Stable identity of the affected record, e.g. `board:<slug>`. */
   key: string;
+  relatedKeys?: readonly string[];
   /** What happened, as the toast says it. */
   message: string;
   /** Announced after Undo, e.g. `Restored Daily brief`. */
@@ -158,7 +159,9 @@ export function offerUndoableAction(action: UndoableAction): void {
  */
 export function undoPendingAction(key: string): void {
   const entry = entries.find(
-    (candidate) => candidate.key === key && candidate.state === 'pending',
+    (candidate) =>
+      (candidate.key === key || candidate.relatedKeys?.includes(key)) &&
+      candidate.state === 'pending',
   );
   if (!entry) return;
   try {
@@ -189,8 +192,10 @@ export function pendingUndoKeys(): ReadonlySet<string> {
 function pendingUndoPhases(): ReadonlyMap<string, 'pending' | 'committing'> {
   const phases = new Map<string, 'pending' | 'committing'>();
   for (const entry of entries) {
-    if (entry.state === 'pending' || entry.state === 'committing')
+    if (entry.state === 'pending' || entry.state === 'committing') {
       phases.set(entry.key, entry.state);
+      for (const key of entry.relatedKeys ?? []) phases.set(key, entry.state);
+    }
   }
   return phases;
 }

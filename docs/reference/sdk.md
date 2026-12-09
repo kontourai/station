@@ -5146,6 +5146,20 @@ interface ProviderMetadata {
 
 ## Notifications API
 
+### Revision-bound Inbox completion
+
+Use the current Station request scope for Inbox reads. The attention query
+accepts that scope as its target. The notification query accepts the scope
+as its third argument, after the list filter and query options. Set
+`inbox: true` on the list filter to request the completion revision on
+eligible stored updates.
+
+`completeInboxUpdate(target, requestScope)` completes one displayed
+revision. Pass `{kind: 'attention', id, version}` for a projected item,
+using its `updatedAt`, or `{kind: 'notification', id, revision}` from a stored
+row's `completionRevision`. The server returns whether it saved the update.
+A 404 from an older Station asks the user to update.
+
 ### Attention and notification snooze hooks
 
 These exports from `@kontourai/station-sdk` use Station's authenticated

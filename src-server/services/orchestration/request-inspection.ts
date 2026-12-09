@@ -3,8 +3,15 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import {
+  hasRuntimeEventContentRefs,
+  requestBoundCallIds,
+} from '@kontourai/station-contracts/runtime-event-content';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import { displayMultilineText } from '@kontourai/station-shared/display-text';
 import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
 
@@ -56,8 +63,61 @@ type InspectedRequestFact =
     >
   | Exclude<AttentionRequestInspection, { state: 'open' }>;
 
+/** Only structured, complete call arguments can support a decision in a row. */
+function inlineDecisionBody(
+  event: RequestOpenedEvent,
+  store?: Pick<EventStore, 'boundToolStartedEvents'>,
+): string | undefined {
+  const payload = event.payload;
+  if (
+    !payload ||
+    event.spilledContent ||
+    hasRuntimeEventContentRefs(payload) ||
+    payload.inputRequest !== undefined ||
+    payload.mcpElicitation !== undefined ||
+    payload.questionnaire !== undefined ||
+    payload.networkApprovalContext != null ||
+    payload.grantRoot != null
+  )
+    return undefined;
+
+  const boundIds = requestBoundCallIds(event);
+  if (boundIds.length) {
+    try {
+      const bound = store?.boundToolStartedEvents(event.threadId, boundIds);
+      if (!bound || bound.some((tool) => tool.spilledContent)) return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const { toolName, toolInput } = toolRequestFromPayload(payload);
+  let body: string | undefined;
+  if (
+    event.provider === 'codex' &&
+    typeof payload.command === 'string' &&
+    (payload.kind === undefined || payload.kind === 'command') &&
+    payload.command.trim()
+  ) {
+    body =
+      typeof payload.cwd === 'string' && payload.cwd.trim()
+        ? `${payload.command}
+
+Working directory: ${payload.cwd}`
+        : payload.command;
+  } else if (toolName && toolInput && typeof toolInput === 'object') {
+    body = `${toolName}
+${JSON.stringify(toolInput, null, 2)}`;
+  }
+  if (!body?.trim() || body.length > 1600) return undefined;
+  const display = displayMultilineText(redactSecrets(body));
+  return display === body.trim() ? display : undefined;
+}
+
 export function inspectRequestEvent(
-  store: Pick<EventStore, 'readCurrentRequestEvent'> | undefined,
+  store:
+    | (Pick<EventStore, 'readCurrentRequestEvent'> &
+        Partial<Pick<EventStore, 'boundToolStartedEvents'>>)
+    | undefined,
   reference: AttentionRequestReference,
   expectedProvider?: string,
 ): InspectedRequestFact {
@@ -121,12 +181,19 @@ export function inspectRequestEvent(
         Array.isArray(event.payload)))
   )
     return unavailable();
+  const decisionBody = inlineDecisionBody(
+    event,
+    store?.boundToolStartedEvents
+      ? { boundToolStartedEvents: store.boundToolStartedEvents.bind(store) }
+      : undefined,
+  );
   return {
     state: 'open',
     reference,
     provider: event.provider,
     requestType: event.requestType as 'approval' | 'permission',
     ...presentOpenRequest(event),
+    ...(decisionBody ? { decisionBody } : {}),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
     ...(inputRequestFromRequestEvent(event) ? { requiresAnswers: true } : {}),

@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
-  isNotificationHistoryDateRangeValid,
   readNotificationHistoryFilters,
   writeNotificationHistoryFilters,
 } from '../notificationHistoryFilters';
@@ -33,52 +32,18 @@ const notification: Notification = {
 };
 
 describe('notification history filters', () => {
-  test('reads stable multi-value filters and ignores impossible dates', () => {
-    const filters = readNotificationHistoryFilters(
-      new URLSearchParams(
-        'q=build&category=session-failed&category=session-failed&category=pairing-request&from=2026-02-31&to=2026-08-11',
-      ),
-    );
-
-    expect(filters).toEqual({
-      query: 'build',
-      categories: ['pairing-request', 'session-failed'],
-      from: '',
-      to: '2026-08-11',
-    });
-  });
-
-  test('puts two valid dates from a link in order, and keeps one date alone', () => {
-    const reversed = readNotificationHistoryFilters(
-      new URLSearchParams('from=2026-08-20&to=2026-08-10'),
-    );
-    expect(reversed.from).toBe('2026-08-10');
-    expect(reversed.to).toBe('2026-08-20');
-    expect(isNotificationHistoryDateRangeValid(reversed)).toBe(true);
-    const only = readNotificationHistoryFilters(
-      new URLSearchParams('from=2026-08-20'),
-    );
-    expect([only.from, only.to]).toEqual(['2026-08-20', '']);
-  });
-
-  test('writes filters without discarding unrelated navigation state', () => {
+  test('writes filters without discarding Inbox navigation state', () => {
     const params = writeNotificationHistoryFilters(
-      new URLSearchParams('section=notifications&legacy=kept'),
-      {
-        query: '  pixel  ',
-        categories: ['session-failed', 'pairing-request'],
-        from: '2026-08-10',
-        to: '2026-08-11',
-      },
+      new URLSearchParams('approval=recorded&openedNotification=notice'),
+      { tab: 'snoozed', project: 'alpha', query: '  pixel  ' },
     );
-
-    expect(params.get('section')).toBe('notifications');
-    expect(params.get('legacy')).toBe('kept');
-    expect(params.get('q')).toBe('pixel');
-    expect(params.getAll('category')).toEqual([
-      'pairing-request',
-      'session-failed',
-    ]);
+    expect(params.get('approval')).toBe('recorded');
+    expect(params.get('openedNotification')).toBe('notice');
+    expect(readNotificationHistoryFilters(params)).toEqual({
+      tab: 'snoozed',
+      project: 'alpha',
+      query: 'pixel',
+    });
   });
 
   test('matches all query terms across copy and source', () => {
@@ -91,25 +56,23 @@ describe('notification history filters', () => {
     expect(result.notifications).toEqual([notification]);
   });
 
-  test('combines multi-category and inclusive displayed-date filtering', () => {
-    const result = filterNotificationHistory([attention], [notification], {
-      query: '',
-      categories: ['session-failed'],
-      from: '2026-08-10',
-      to: '2026-08-10',
+  test('project matching uses declared slugs and keeps unassigned rows distinct', () => {
+    const assigned = { ...notification, metadata: { projectSlug: 'alpha' } };
+    const project = { ...EMPTY_NOTIFICATION_HISTORY_FILTERS, project: 'alpha' };
+    expect(filterNotificationHistory([attention], [assigned], project)).toEqual(
+      {
+        items: [],
+        notifications: [assigned],
+      },
+    );
+    expect(
+      filterNotificationHistory([attention], [assigned], {
+        ...project,
+        project: 'none',
+      }),
+    ).toEqual({
+      items: [attention],
+      notifications: [],
     });
-
-    expect(result.items).toEqual([attention]);
-    expect(result.notifications).toEqual([]);
-  });
-
-  test('an inverted date range produces no misleading partial result', () => {
-    const result = filterNotificationHistory([attention], [notification], {
-      ...EMPTY_NOTIFICATION_HISTORY_FILTERS,
-      from: '2026-08-12',
-      to: '2026-08-10',
-    });
-
-    expect(result).toEqual({ items: [], notifications: [] });
   });
 });

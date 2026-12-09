@@ -2650,16 +2650,18 @@ completing; the diagnostic deliberately does not answer it for you.
 
 ## Review work in the attention inbox
 
-`GET /api/attention` returns `{success: true, data: {items, pendingCount}}`.
-Acknowledged and actively snoozed items remain in `items`; `pendingCount` is
-exactly `items.filter(isPendingAttentionItem).length`, where pending means
-neither `acknowledgedAt` nor `snoozedUntil` is present. The
-[attention contract](../../packages/contracts/src/attention.ts) also derives
-project counts from that predicate.
+`GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount}}`.
+Acknowledged and actively snoozed items remain in `items`. The general
+`pendingCount` counts every pending item. `needsYouCount` counts the viewer's
+pending decision kinds and drives the Inbox badge. Older Stations omit the
+field. The client can apply `isNeedsYouAttentionItem` to their scoped items.
 
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
-kinds such as `proposed-change` and `gate-review` still refuse acknowledgement.
+kinds such as `proposed-change` and `gate-review` refuse acknowledgement.
+`POST /api/attention/:id/ack-version?version=<updatedAt>` completes only an
+eligible pending update whose version matches. The response includes
+`data.saved`. A changed, unavailable or ineligible row returns `saved: false`.
 
 With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
 Feature previews**:
@@ -2725,8 +2727,8 @@ standing to see them.
 Items carry `projectSlug` when the projection could derive one from the item's
 own source. It is absent, never guessed, for a generic notification-backed
 approval or a project-less session. Per-project counts are derived from
-`items` by counting that field under the same pending predicate as
-`pendingCount` (`attentionCountForProject`, `@kontourai/station-contracts/attention`);
+`items` by counting that field under the same Needs you predicate as
+`needsYouCount` (`attentionCountForProject`, `@kontourai/station-contracts/attention`);
 the server publishes no per-project number for a client to trust.
 
 `needs_input` and `review_pending` items carry `environmentKind: 'peer'`, plus

@@ -9,6 +9,7 @@ import {
   type ApiRequestScope,
   authenticatedFetch,
   type ClientRequestOptions,
+  readEnvelopeOrThrow,
 } from '../client/http';
 import { type QueryConfig, useApiMutation, useApiQuery } from '../query-core';
 
@@ -33,16 +34,21 @@ export const LIVE_NOTIFICATION_STATUSES: NotificationStatus[] = [
  */
 export function notificationsUrl(
   apiBase: string,
-  input?: { category?: string[]; status?: string[] },
+  input?: NotificationListFilter,
 ): string {
   const params = new URLSearchParams();
   input?.status?.forEach((status) => params.append('status', status));
   input?.category?.forEach((category) => params.append('category', category));
+  if (input?.inbox) params.set('inbox', '1');
   const query = params.toString();
   return `${apiBase}/notifications${query ? `?${query}` : ''}`;
 }
 
-type NotificationListFilter = { category?: string[]; status?: string[] };
+type NotificationListFilter = {
+  category?: string[];
+  status?: string[];
+  inbox?: boolean;
+};
 
 export async function fetchNotifications(
   input?: NotificationListFilter,
@@ -114,12 +120,14 @@ export async function clearNotificationActivity(): Promise<void> {
 export async function actOnNotification(input: {
   actionId: string;
   id: string;
+  requestScope?: ApiRequestScope;
 }): Promise<void> {
-  const apiBase = await _getApiBase();
+  const apiBase = input.requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/notifications/${encodeURIComponent(input.id)}/action/${encodeURIComponent(input.actionId)}`,
     {
       method: 'POST',
+      requestScope: input.requestScope,
     },
   );
   const result = (await response.json()) as {
@@ -129,6 +137,29 @@ export async function actOnNotification(input: {
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to act on notification'));
   }
+}
+
+export async function completeInboxUpdate(
+  item:
+    | { kind: 'attention'; id: string; version: string }
+    | { kind: 'notification'; id: string; revision: number },
+  requestScope: ApiRequestScope,
+): Promise<boolean> {
+  const id = encodeURIComponent(item.id);
+  const attention = item.kind === 'attention';
+  const path = attention
+    ? `/api/attention/${id}/ack-version?version=${encodeURIComponent(item.version)}`
+    : `/notifications/activity/${id}?revision=${item.revision}`;
+  const response = await authenticatedFetch(`${requestScope.apiBase}${path}`, {
+    requestScope,
+    method: attention ? 'POST' : 'DELETE',
+  });
+  if (response.status === 404)
+    throw new Error('This Station needs an update to mark Inbox rows done.');
+  const data = await readEnvelopeOrThrow<{ saved: boolean }>(response);
+  if (typeof data?.saved !== 'boolean')
+    throw new Error('Missing Inbox completion result');
+  return data.saved;
 }
 
 export function useNotificationsQuery(

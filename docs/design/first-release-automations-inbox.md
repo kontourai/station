@@ -25,7 +25,7 @@ Automations get a readable list and one page per automation, and the Inbox repla
 - The Executions tab is dropped, because each automation's page carries its runs and failures reach the Inbox. The Calendar tab is merged into the 7-day strip. The stat tiles are removed, and scheduler health appears only as a notice when it is broken.
 - The Inbox is the Notifications page renamed. It is reached from the bell's "Open inbox" and the palette only, with no sidebar row. The old notification, activity and review-queue addresses redirect to it.
 - The bell badge counts Needs you only (approvals, questions, device requests). Updates never raise it. The bell popover (a bottom sheet on a phone) answers Needs you items in place, shows the latest updates with one action each, and links to "Open inbox".
-- The Inbox page shows everything that wants you or just finished, one row per thing, with tabs All, Needs you and Snoozed, a project filter and search. The chat list in the dock uses the same status words and row menu, and its header reads "Chats", not "Inbox".
+- The Inbox page shows everything that wants you or just finished, one row per thing, with tabs All, Needs you and Snoozed, a project filter and search. The dock already uses **Chats** for its chat list.
 - Home's "Waiting on you" shows the same Needs you rows (top 3 and "See all"), and "Finished recently" shows updates. Home adds no extra verbs.
 - One item has one status everywhere, as on the Tasks board: the status is the ladder's word, and flags are "Last message may not have arrived", "Snoozed until Mon 9 AM" and "Last 2 runs didn't work". A chat appears once, under whichever group its status puts it in.
 
@@ -133,9 +133,9 @@ On a phone: Station's shared confirmation dialog at full width, with Pause inste
 
 On a phone: A bottom sheet.
 
-1. **The badge counts Needs you only (2).** Updates never raise the badge. _(new screen state; slice 4.15)_
+1. **The badge counts Needs you only (2).** The server publishes the current viewer’s `needsYouCount` using the same decision-kind classification as the project sidebar. Approvals, tool requests, questions, device requests, proposed changes, plugin proposals, gate reviews and exceptions, and pending reviews count while pending. _(new screen state; slice 4.15)_
 2. **"Needs you 2 · Open inbox" replaces the "Needs attention / Activity" tabs.** Today the bell popover, the Notifications page, the chat dock Inbox and Home's lists disagree. _(layout, copy; slice 4.15)_
-3. **Approve in place: the command, then Allow once, Deny or Open chat.** The inline approval component exists. _(layout; slice 4.15)_
+3. **Approve in place after reading the command.** The row offers Deny and Allow once for an exact, open request with complete command evidence. Expand a clipped command before allowing it. Open chat leads to the full review and any session grants. A confirmed decision keeps the bell open and collapses its row to the result. _(layout; slice 4.15)_
 4. **Answer a question in place.** The inline reply component exists. _(layout; slice 4.15)_
 5. **Updates: one row per thing, with one action ("Sign in").** _(layout; slice 4.15)_
 6. **Done, with the flag "Last message may not have arrived".** It replaces a separate "Delivery unconfirmed" lane. _(new screen state; slice 4.15)_
@@ -148,11 +148,11 @@ On a phone: The same page in one column.
 1. **The page is named "Inbox".** It matches Settings › Notifications, which says "Open inbox". _(copy; slice 4.14)_
 2. **Tabs All, Needs you and Snoozed replace the three event-type chips and the From and To date pickers.** Today the page is filtered by event-type chips, which show event names, and two date pickers. _(layout; slice 4.14)_
 3. **A project filter and search.** Search keeps today's behaviour. _(layout; slice 4.14)_
-4. **Needs you rows open with the answer controls visible.** _(layout; slice 4.14)_
+4. **Needs you rows open with the answer controls visible.** The exact approval row shows its command before Allow once. Use Open chat when the call needs fuller review. Session grants remain in chat. _(layout; slice 4.14)_
 5. **A question is answered in the row.** _(layout; slice 4.14)_
 6. **The Updates group, with "Mark all done".** _(layout; slice 4.14)_
-7. **An automation failure says what failed and offers one step ("Sign in to Codex").** Today a failed-turn notification shows raw text about provider connections needing an application default. _(layout; slice 4.14)_
-8. **Raw server text is translated: "Couldn't start: more than one model connection is turned on and Station can't tell which one to use.", with "Open model connections".** Today the page shows raw server text. The refusal carries no failure code, so the mapping keys on the two sentences the server throws for this condition, which the server and the UI share. The words hold for three or more connections and for an agent bound to one of them. "Open model connections" goes to Connections › Models, where a connection can be turned off; it does not promise a choice of default. The recorded text stays behind a closed Details. _(copy; slice 0.17)_
+7. **A readable failed chat says what failed and offers one step.** For a verified sign-in failure, a reader with sign-in permission gets the engine’s sign-in link. Shared automation notices stay generic and open Automations. Multiple runs can target one chat, so the generic notices stay separate from the failure row. _(layout; slice 4.14)_
+8. **A provider-selection failure offers Open providers.** Today the page shows raw server text. Legacy history without a failure code uses the shared provider-default messages. The words hold for three or more connections and for an agent bound to one of them. Open providers goes to Customize › Providers, where you can review the available providers. The recorded text stays behind a closed Details. _(copy; slice 0.17)_
 9. **Done, plus a flag, plus "Check".** It follows the Tasks board rule. The flag reads "Last message may not have arrived": the thing in doubt is the person's message, not the agent's reply. The flag takes its own line under the row's status line, not the end of it, because Check is a control of its own and the status line sits inside the row's open button. _(layout; slice 0.16)_
 10. **A row ⋯ menu.** It opens the menu specified on the row actions screen. _(layout; slice 4.13)_
 11. **The gear opens Settings › Notifications.** The separate "Notification settings" link and "Dismiss eligible items" button are removed. _(layout; slice 4.14)_
@@ -202,7 +202,7 @@ On a phone: The same sheet.
 | Open and settled inbox preview | Keep | On by default, as Mark done and Reopen. |
 | Snooze preview | Keep | One preset list. |
 | Hide, Dismiss, Close and Settle on an inbox item | Simplify | Was four verbs. Now one: Mark done. |
-| Chat dock "Inbox" title | Simplify | Becomes "Chats". It is the chat list. |
+| Chat dock title | Done before 4.14 | Chats names the chat list. |
 | Automation status on and off (a clickable dot) | Simplify | Was "on" and "off". Now Active and Paused (plus Running). "off" read as a fact, not a control. |
 | "Automation disabled after repeated failures" and "turned off" | Simplify | Was "turned off". Now Paused plus the flag "Paused itself after 5 runs that didn't work". Today it is the same state as a deliberate pause. |
 | "N failed" badge | Simplify | Becomes the flag "Last N runs didn't work", beside a status. |
@@ -259,3 +259,16 @@ On a phone: The same sheet.
 - The Inbox is reached from the bell and the palette only. There is no sidebar row.
 - A budget limit is real and enforced only for GitHub event rules and pull request monitors, not for the scheduled automations on this page. The per-run limit is recorded as new work. The chat path that could be verified is "propose a job", and its approved job runs in the proposing chat. The card shows that instead of a separately chosen agent.
 - Considered: "Settle, Mark done, keep in Recent" in the chat menus, which needed its own explanation line to say what the word does. Use "Mark done". "Close" belongs to the open chat, not the inbox row.
+
+## Decisions taken while building slices 4.14 and 4.15
+
+- Inbox has the canonical address `/inbox`. Old notification, Activity,
+  Sessions and Review addresses enter it in one UI rewrite unless they
+  identify a session or a project review. Stored alert links keep the sending
+  Station and record ID. The JSON notification API still uses `/notifications`.
+- Approvals require a fresh exact request and complete rendered command
+  evidence. A registry notification with a tool name, or an orphaned
+  orchestration approval, leads to chat review. Session grants stay in chat.
+- Bulk completion writes the versions of eligible rows shown when the action
+  was offered. A completion can record an acknowledgement or dismiss an
+  update. Answering a request uses its own decision path.
