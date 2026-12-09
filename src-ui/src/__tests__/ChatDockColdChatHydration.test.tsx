@@ -646,7 +646,7 @@ test.each([false, true])(
       fireEvent.click(screen.getByRole('button', { name: 'More' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'Chats' }));
       expect(
-        await screen.findByRole('region', { name: 'Switch chat' }),
+        await screen.findByRole('dialog', { name: 'Open chat' }),
       ).toBeTruthy();
     } else {
       expect(
