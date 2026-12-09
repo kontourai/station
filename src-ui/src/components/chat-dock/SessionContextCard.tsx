@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   memo,
   type ReactNode,
+  type Ref,
   useLayoutEffect,
 } from 'react';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -270,6 +271,7 @@ export function SessionContextRows({
   copyActions,
   wrap = (action) => action(),
   inventoryTrigger,
+  inventoryButtonRef,
   details,
 }: SessionContextCardProps & {
   wrap?: (action: () => void) => void;
@@ -278,6 +280,7 @@ export function SessionContextRows({
    * unmounts as the sheet closes, so the sheet names its chip instead.
    */
   inventoryTrigger?: HTMLElement | null;
+  inventoryButtonRef?: Ref<HTMLButtonElement>;
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
@@ -465,6 +468,7 @@ export function SessionContextRows({
               type="button"
               className="session-context-card__link"
               aria-haspopup="dialog"
+              ref={inventoryButtonRef}
               data-kind={details ? 'copy' : undefined}
               onClick={(event) => {
                 const trigger = inventoryTrigger ?? event.currentTarget;
@@ -506,6 +510,7 @@ function SessionContextCardImpl({
   ...props
 }: SessionContextCardProps & {
   onPresentChange?: (present: boolean) => void;
+  inventoryButtonRef?: Ref<HTMLButtonElement>;
   /**
    * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT_MS`)
    * while it fades in place, so it does not vanish mid-sentence; inert
