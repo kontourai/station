@@ -177,14 +177,25 @@ export function ArgumentsField({
           autoComplete="off"
           spellCheck={false}
         />
-        <p id={id + '-help'} className="page__subtitle">
-          Arguments are saved as settings. Station shows them here, includes
-          them in exported settings, and passes them on the program’s command
-          line. Put a secret in a secure field and write{' '}
-          <code>{'${NAME}'}</code> where it goes. While the server runs, other
-          programs on this computer can see its command line. If the program can
-          read the secret from an environment variable, that is safer.
-        </p>
+        <div id={id + '-help'} className="content-stack">
+          <p className="page__subtitle">Arguments are saved as settings.</p>
+          <p className="page__subtitle">
+            Station shows them here, includes them in exported settings, and
+            passes them on the program’s command line.
+          </p>
+          <p className="page__subtitle">
+            Put a secret in a secure field and write <code>{'${NAME}'}</code>{' '}
+            where it goes.
+          </p>
+          <p className="page__subtitle">
+            While the server runs, other programs on this computer can see its
+            command line.
+          </p>
+          <p className="page__subtitle">
+            If the program can read the secret from an environment variable,
+            that is safer.
+          </p>
+        </div>
         {multiline && (
           <p className="page__subtitle">
             Use Raw JSON to edit an argument that contains a line break.

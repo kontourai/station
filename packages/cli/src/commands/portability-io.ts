@@ -24,7 +24,9 @@ import {
 } from '@kontourai/station-contracts/tool';
 import {
   classifyToolServerLaunch,
+  HIDDEN_ARGUMENT,
   hideRefusedArguments,
+  secureReferenceNames,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   applyIntegrationTrustOverlay,
@@ -247,6 +249,23 @@ export async function writeIntegration(
     const previous = existsSync(path)
       ? (JSON.parse(readFileSync(path, 'utf8')) as ToolDef)
       : undefined;
+    const secure = toolServerSecureEnvironmentNames({
+      ...previous,
+      secretEnv: secrets,
+    });
+    const pending = secureReferenceNames(def.args ?? []).filter(
+      (name) => !secure.includes(name) && hints.includes(name),
+    );
+    if (
+      def.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)) ||
+      classifyToolServerLaunch({
+        ...def,
+        secureEnvNames: [...secure, ...pending],
+      }).refusal
+    )
+      throw new Error(
+        'Enter a valid credential-free tool server configuration.',
+      );
     assertToolOAuthClientWritable(previous, def);
     const overlay = migrateIntegrationTrustOverlay(projectHome, id, previous);
     const effectivePrevious = previous
@@ -277,6 +296,11 @@ export async function writeIntegration(
     delete persisted.secretEnv;
     delete persisted.storedEnvNames;
     delete persisted.requiredEnvNames;
+    if (pending.length) {
+      persisted.requiredEnvNames = pending;
+      persisted.enabled = false;
+      persisted.executionReviewRequired = true;
+    }
     if (refs.size > 0) persisted.storedEnvNames = [...refs].sort();
     const dir = join(projectHome, 'integrations', id);
     mkdirSync(dir, { recursive: true });

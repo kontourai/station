@@ -846,7 +846,9 @@ test('default tool-server export withholds legacy arguments and preserves secure
   const { ToolServerCredentialStore } = await import(
     '@kontourai/station-shared/tool-server-credential-store'
   );
-  const { listIntegrations } = await import('../commands/portability-io.js');
+  const { listIntegrations, writeIntegration } = await import(
+    '../commands/portability-io.js'
+  );
   const root = mkdtempSync(join(tmpdir(), 'station-portable-tool-args-'));
   const sentinel = 'fx-0paque-export-Value-123';
   const ref = 'Authorization: Bearer ${T}';
@@ -882,7 +884,35 @@ test('default tool-server export withholds legacy arguments and preserves secure
       'Withheld tool-server arguments for legacy: argument 2',
     );
     expect(JSON.stringify(log.mock.calls)).not.toContain(sentinel);
-    expect(listIntegrations(root, true)[0].args?.[1]).toContain(sentinel);
+    const copied = { ...exported[1], id: 'copied' };
+    await writeIntegration('copied', copied, root);
+    expect(
+      JSON.parse(
+        readFileSync(
+          join(root, 'integrations/copied/integration.json'),
+          'utf8',
+        ),
+      ),
+    ).toMatchObject({
+      args: [ref],
+      requiredEnvNames: ['T'],
+      enabled: false,
+    });
+    const invalid = {
+      id: 'invalid',
+      kind: 'mcp' as const,
+      command: 'fixture',
+      args: ['Cookie: ' + sentinel],
+    };
+    await expect(writeIntegration('invalid', invalid, root)).rejects.toThrow(
+      'credential-free',
+    );
+    expect(
+      existsSync(join(root, 'integrations/invalid/integration.json')),
+    ).toBe(false);
+    expect(
+      listIntegrations(root, true).find(({ id }) => id === 'legacy')?.args?.[1],
+    ).toContain(sentinel);
   } finally {
     log.mockRestore();
     rmSync(root, { recursive: true, force: true });

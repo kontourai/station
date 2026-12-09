@@ -12,7 +12,9 @@ import {
   toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool';
 import {
+  classifyToolServerLaunch,
   expandSecureArgumentReferences,
+  hideRefusedArguments,
   secureReferenceNames,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
@@ -809,7 +811,14 @@ export function withMCPChildEnvironment(
 function suppressSpawnDetails(error: Error): void {
   error.message = 'Could not start the tool server program.';
   error.stack = undefined;
-  delete (error as Error & { spawnargs?: string[] }).spawnargs;
+  const spawnError = error as Error & {
+    spawnargs?: string[];
+    path?: string;
+    syscall?: string;
+  };
+  delete spawnError.spawnargs;
+  delete spawnError.path;
+  delete spawnError.syscall;
 }
 
 // The pinned SDK negotiates in place for custom stdio transports.
@@ -820,9 +829,20 @@ function createStdioTransport(
   singleProcess: boolean,
   secureNames: readonly string[] = [],
 ): StdioClientTransport {
-  const expands = secureReferenceNames(parameters.args ?? []).some((name) =>
-    secureNames.includes(name),
+  const { hiddenIndexes } = hideRefusedArguments(
+    parameters.args ?? [],
+    secureNames,
   );
+  const literalIndexes = new Set(hiddenIndexes);
+  const privateLaunch =
+    literalIndexes.size > 0 ||
+    Boolean(
+      classifyToolServerLaunch({ command: parameters.command }).refusal,
+    ) ||
+    secureReferenceNames(parameters.args ?? []).some((name) =>
+      secureNames.includes(name),
+    );
+
   // The pinned SDK retains the callback for negotiation siblings.
   const spawnProcess: NonNullable<typeof parameters.spawnProcess> = (
     command,
@@ -831,23 +851,31 @@ function createStdioTransport(
     defaultSpawn,
   ) => {
     try {
+      // A legacy hidden argument stays opaque. Moving the whole argument into
+      // one secure field yields the same bytes on the next launch.
+      const expanded =
+        expandSecureArgumentReferences(args, parameters.env, secureNames) ?? [];
+      const childArgs = expanded.map((arg, index) =>
+        literalIndexes.has(index) ? args[index] : arg,
+      );
       const child = spawnChildWorkload(
         command,
-        expandSecureArgumentReferences(args, parameters.env, secureNames) ?? [],
+        childArgs,
         options,
         defaultSpawn,
       );
-      if (expands) child.prependListener('error', suppressSpawnDetails);
+      if (privateLaunch) child.prependListener('error', suppressSpawnDetails);
       return child;
     } catch (error) {
-      if (expands) throw new Error('Could not start the tool server program.');
+      if (privateLaunch)
+        throw new Error('Could not start the tool server program.');
       throw error;
     }
   };
   const ownedParameters = {
     ...parameters,
     spawnProcess,
-    ...(expands && { stderr: 'ignore' as const }),
+    ...(privateLaunch && { stderr: 'ignore' as const }),
   };
   return singleProcess
     ? new SingleProcessStdioTransport({ ...ownedParameters, stderr: 'ignore' })

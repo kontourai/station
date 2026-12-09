@@ -510,13 +510,13 @@ test('an older launch still checks before and after a receipt-bound Move without
   }
   const id = 'older-tool';
   const sentinel = 'fx-0paque-legacy-Value-123';
-  const literal = 'Authorization: Bearer ' + sentinel;
+  const literal = 'Authorization: Bearer ' + sentinel + ' ${ALREADY}';
   const fixture = join(home, 'legacy.cjs');
   await writeFile(
     fixture,
     String.raw`
 const { createInterface } = require('node:readline');
-const expected = process.argv[2] === 'Authorization: Bearer ' + 'fx-0paque-legacy-Value-123' && process.argv[3] === 'tail';
+const expected = process.argv[2] === 'Authorization: Bearer ' + 'fx-0paque-legacy-Value-123' + ' $' + '{ALREADY}' && process.argv[3] === 'tail';
 createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line);
   if (message.id === undefined) return;
@@ -537,11 +537,22 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     args: [fixture, 'tail'],
   };
   expect((await send('/reviewed', safeDefinition)).status).toBe(201);
+  await new ToolServerCredentialStore(home).upsert(
+    id,
+    'ALREADY',
+    'fixture-stored-value',
+  );
   const path = join(home, 'integrations', id, 'integration.json');
   const args = [fixture, literal, 'tail'];
   await writeFile(
     path,
-    JSON.stringify({ ...safeDefinition, args, kind: 'mcp', enabled: true }),
+    JSON.stringify({
+      ...safeDefinition,
+      args,
+      kind: 'mcp',
+      enabled: true,
+      storedEnvNames: ['ALREADY'],
+    }),
   );
   const detail = await readJson(await app.request('/' + id));
   expect(detail.data).toMatchObject({
