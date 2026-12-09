@@ -18,8 +18,13 @@ import {
   StationHttpError,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
   fireEvent,
   render,
   screen,
@@ -27,6 +32,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
 
 const sdkMocks = vi.hoisted(() => ({
@@ -485,7 +491,7 @@ function renderProjectSettings(section?: string, readWorktrees = false) {
       `/projects/demo/settings?section=${section}`,
     );
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { ...stationQueryDefaults(), retry: false } },
   });
   if (!readWorktrees) {
     const key = projectWorktreesQueryKey(
@@ -2410,14 +2416,18 @@ describe('Kept worktrees in Chat workspace', () => {
           name: 'Discard worktree',
         });
         await waitFor(() => expect(button).toHaveProperty('disabled', false));
-        listUnavailable = chat === 'beta';
         fireEvent.click(button);
-        if (!listUnavailable)
-          await waitFor(() => expect(trigger.isConnected).toBe(false));
+        await waitFor(() => expect(trigger.isConnected).toBe(false));
       }
+      listUnavailable = true;
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
       expect(
         await screen.findByText('Worktree list may be out of date'),
       ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'READ-ONLY' })).toBeTruthy();
       expect(inspections).toEqual(expect.arrayContaining(['alpha', 'beta']));
       expect(
         posts.map(({ chat, expectedHead }) => ({ chat, expectedHead })),
@@ -2427,6 +2437,7 @@ describe('Kept worktrees in Chat workspace', () => {
       ]);
       expect(new Set(posts.map((post) => post.requestKey)).size).toBe(2);
     } finally {
+      focusManager.setFocused(undefined);
       clipboard.mockRestore();
     }
   });

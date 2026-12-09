@@ -247,7 +247,8 @@ continue (`continuation_workspace_worktree_gone`).
 Project settings lists kept worktrees under **Chat workspace**. The list
 reads activity from the chat's current Session and worktree ownership from
 its first Session. It shares a Git worktree listing for each repository
-between concurrent reads of the same Project. If the repository changes during
+between concurrent reads of the same Project. The view refreshes after a
+discard and when the window regains focus. If the repository changes during
 the read, Station tries again once. A personal Station's owner can also see
 other linked checkouts. Station leaves out the main checkout, registered
 Project folders, and worktrees it provisioned for chats, Tasks, or reviews.

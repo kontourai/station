@@ -39,7 +39,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       }),
     enabled: !!scope?.isCurrent(),
     retry: false,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: 'always',
   });
   const { data } = result;
   const now = useCoarseNow(undefined, { enabled: !!data?.kept.length });
