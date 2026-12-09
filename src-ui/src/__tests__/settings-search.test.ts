@@ -136,6 +136,12 @@ describe('settings catalog search', () => {
       );
     }
     expect(desktop).toHaveLength(SETTINGS_CATALOG.length - hiddenIds.length);
+    expect(matchingSettingsRows('Return in chat')).toEqual([]);
+    expect(
+      matchingSettingsRows('Return in chat', {
+        chatWorkspaceEnabled: true,
+      }).map(({ id }) => id),
+    ).toEqual(['chat-return-behavior']);
     expect(desktop.find((command) => command.id === 'settings:theme')).toEqual(
       expect.objectContaining({ view: 'appearance', highlight: 'theme' }),
     );
