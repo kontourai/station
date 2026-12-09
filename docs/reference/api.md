@@ -2705,9 +2705,16 @@ POST /agents/:slug/tools
 **Request Body**:
 ```json
 {
-  "toolId": "files"
+  "toolId": "files",
+  "mcpLoading": "on-demand"
 }
 ```
+
+`mcpLoading` is optional (`"on-demand"` or `"always"`). It sets the Agent's
+`tools.mcpLoading` only when the Agent has none yet; a preference the Agent
+already chose is kept, and any other value is a 400. The chat's **Add Station
+tools** action sends `station-control` with `"on-demand"`. A host older than
+this field ignores it and only attaches the server.
 
 **Response**:
 ```json

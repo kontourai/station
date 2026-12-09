@@ -1,0 +1,23 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Adds the preview-gated Add Station tools row to the chat More menu through buildChatActions; cited design pages describe the menu structure, which is unchanged in shape.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
