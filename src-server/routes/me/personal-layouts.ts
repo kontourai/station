@@ -442,7 +442,13 @@ export function createPersonalLayoutRoutes(
       } catch (error) {
         if (!(error instanceof PersonalLayoutOrderError)) throw error;
         return c.json(
-          { success: false, error: error.message, code: 'invalid_order' },
+          {
+            success: false,
+            // A fixed sentence: the service's reason can name a slug the
+            // caller sent, and a route does not echo it back.
+            error: 'That order names an app twice, or one you do not have.',
+            code: 'invalid_order',
+          },
           400,
         );
       }
