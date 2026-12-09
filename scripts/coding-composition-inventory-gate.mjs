@@ -223,7 +223,10 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/utils.ts': 'presentation',
     'src-ui/src/components/modals/NewChatModal.tsx': 'chat-handoff',
     // Selects a decorative icon by Layout type; it mounts no Coding pane.
-    'src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx':
+    'src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx':
+      'presentation',
+    // Orders the coding descriptors in the view picker. Placement still uses the catalog.
+    'src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx':
       'presentation',
     'src-ui/src/index.css': 'presentation',
     // #890: ProjectPage is the navigation composition seam that chooses a

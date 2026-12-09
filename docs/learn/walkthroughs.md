@@ -35,7 +35,7 @@ establish that every part of that issue is resolved.
 
 ![A saved shared Task document and its revision history.](media/shared-task-document.png)
 
-The Project capture shows a saved Task in Backlog with Overview, Project room,
+The historical Project capture shows a saved Task in Backlog with Overview, Project room,
 Tasks, and Files & connections in its navigation. It retains the revision and
 evidence limits recorded in the media manifest; it does not verify Room
 interaction or Agent execution. Use [the getting-started guide](../user/getting-started.md)

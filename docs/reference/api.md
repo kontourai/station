@@ -626,6 +626,18 @@ is false, or a Station predates the capability endpoint and returns 404, creatio
 uses the existing path without this durable-recovery claim. Other capability
 errors block dispatch until checked again.
 
+## Project views
+
+`GET /api/projects/:slug/layouts` lists saved views and the built-in Tasks
+view. If there is no saved Tasks config, the response includes the built-in
+view without creating a record. Its default detail is available at
+`GET /api/projects/:slug/layouts/tasks`. A missing Project returns 404.
+`PUT` to that Tasks detail stores the first customization. `DELETE` on a saved
+Tasks config restores the default. A member with project read access can read
+the layout declaration. Layout writes still require `manage-layouts`, and the
+member response omits the operator's working directory. The member Tasks tab
+reads its shared work from `GET /api/projects/:slug/shared-work`.
+
 ## Repository acquisition
 
 Operator-only `GET /api/projects/repository-providers/:provider?page=1`

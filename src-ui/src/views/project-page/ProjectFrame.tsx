@@ -47,7 +47,12 @@ export function ProjectFrame(props: ProjectFrameProps) {
 }
 
 function OperatorProjectFrame(props: ProjectFrameProps) {
-  const { slug, views: preferences } = props.project;
+  const { project } = props;
+  const { slug } = project;
+  const preferences =
+    'views' in project
+      ? (project.views as Parameters<typeof visibleProjectViews>[1])
+      : undefined;
   const [addingView, setAddingView] = useState(false);
   const layouts = useProjectLayoutsQuery(slug);
   const failure = useRetainedReadFailure(layouts);

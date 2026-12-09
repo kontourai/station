@@ -1589,13 +1589,18 @@ if (!serverCapabilitiesHook.includes('useServerCapabilitiesQuery')) {
 }
 
 const gitStatusHook = readRequiredSource('../src-ui/src/hooks/useGitStatus.ts');
-if (gitStatusHook.includes('fetch(')) {
+if (hasRawFetchCall(gitStatusHook)) {
   errors.push('useGitStatus must not issue raw fetch() calls.');
 }
-for (const requiredHook of ['useGitStatusQuery', 'useGitLogQuery']) {
-  if (!gitStatusHook.includes(requiredHook)) {
-    errors.push(`useGitStatus must use ${requiredHook}.`);
-  }
+if (!gitStatusHook.includes('useGitStatusQuery')) {
+  errors.push('useGitStatus must use the shared SDK status query.');
+}
+
+const projectFrame = readRequiredSource(
+  '../src-ui/src/views/project-page/ProjectFrame.tsx',
+);
+if (hasRawFetchCall(projectFrame)) {
+  errors.push('ProjectFrame must not issue raw fetch() calls.');
 }
 
 const aiEnrichHook = readRequiredSource('../src-ui/src/hooks/useAIEnrich.ts');

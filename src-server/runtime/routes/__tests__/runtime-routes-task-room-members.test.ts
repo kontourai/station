@@ -366,19 +366,17 @@ test('member layout reads expose a synthesized Tasks view without a host path', 
 
   const listed = await f.request(member, visible);
   expect(listed.status).toBe(200);
-  expect((await listed.json()).data).toMatchObject([
-    { slug: 'tasks', origin: 'builtin' },
-  ]);
+  expect(await listed.json()).toMatchObject({
+    data: [{ slug: 'tasks', origin: 'builtin' }],
+  });
 
   const tasks = await f.request(member, `${visible}/tasks`);
   expect(tasks.status).toBe(200);
   const tasksBody = await tasks.json();
-  expect(tasksBody.data).toMatchObject({
-    slug: 'tasks',
-    origin: 'builtin',
-    config: {},
+  expect(tasksBody).toMatchObject({
+    data: { slug: 'tasks', origin: 'builtin', config: {} },
   });
-  expect(tasksBody.data.config).not.toHaveProperty('workingDirectory');
+  expect(tasksBody).not.toHaveProperty('data.config.workingDirectory');
 
   const denied = await f.request(member, `${visible}/tasks`, {
     method: 'PUT',
@@ -405,13 +403,14 @@ test('an admitted member cannot read a stored coding layout working directory', 
     headers,
   });
   expect(operatorRead.status).toBe(200);
-  expect((await operatorRead.json()).data.config.workingDirectory).toBe(
+  expect(await operatorRead.json()).toHaveProperty(
+    'data.config.workingDirectory',
     f.checkout,
   );
   const memberRead = await f.request(f.people[0]!, `${path}/coding`);
   expect(memberRead.status).toBe(200);
-  expect((await memberRead.json()).data.config).not.toHaveProperty(
-    'workingDirectory',
+  expect(await memberRead.json()).not.toHaveProperty(
+    'data.config.workingDirectory',
   );
 });
 

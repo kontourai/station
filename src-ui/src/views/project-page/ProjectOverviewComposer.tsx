@@ -85,24 +85,30 @@ export function ProjectOverviewComposer({
       </div>
       {ready && (
         <PageSection title={`${project.name} is ready`}>
-          <div className="project-overview__next">
-            <Button variant="ghost" onClick={() => choose('chat')}>
-              Start a chat
-            </Button>
-            <Button variant="ghost" onClick={() => choose('task')}>
-              Plan a task
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() =>
-                project.workingDirectory
-                  ? setProject(project.slug, { page: 'files' })
-                  : navigate(settings, { section: 'workspace' })
-              }
-            >
-              {project.workingDirectory ? 'Add files' : 'Choose a folder'}
-            </Button>
-          </div>
+          <ul className="project-overview__next">
+            <li>
+              <Button variant="ghost" onClick={() => choose('chat')}>
+                Start a chat
+              </Button>
+            </li>
+            <li>
+              <Button variant="ghost" onClick={() => choose('task')}>
+                Plan a task
+              </Button>
+            </li>
+            <li>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  project.workingDirectory
+                    ? setProject(project.slug, { page: 'files' })
+                    : navigate(settings, { section: 'workspace' })
+                }
+              >
+                {project.workingDirectory ? 'Add files' : 'Choose a folder'}
+              </Button>
+            </li>
+          </ul>
         </PageSection>
       )}
     </>

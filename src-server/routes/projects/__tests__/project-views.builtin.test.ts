@@ -1,5 +1,6 @@
 import { mkdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { LayoutConfig } from '@kontourai/station-contracts/layout';
 import {
   resolveWorkspacePaneAvailability,
   type WorkspacePaneAvailabilityInput,
@@ -29,6 +30,12 @@ async function setup() {
   return { routes: createProjectRoutes(projects, storage, home), storage };
 }
 
+async function dataFrom<T>(response: Response): Promise<T> {
+  const body = (await response.json()) as { success: boolean; data: T };
+  expect(body.success).toBe(true);
+  return body.data;
+}
+
 const listing = '/docs-site/layouts';
 const tasks = `${listing}/tasks`;
 const request = (method: string, body?: object) => ({
@@ -47,14 +54,14 @@ test('an existing project lists the synthesized Tasks view without creating a re
   const detail = await routes.request(tasks);
   expect(list.status).toBe(200);
   expect(detail.status).toBe(200);
-  const { data } = await detail.json();
+  const data = await dataFrom<LayoutConfig>(detail);
   expect(data).toMatchObject({
     slug: 'tasks',
     name: 'Tasks',
     origin: 'builtin',
     config: {},
   });
-  expect((await list.json()).data).toMatchObject([
+  expect(await dataFrom(list)).toMatchObject([
     { id: data.id, origin: 'builtin', slug: 'tasks' },
   ]);
   expect(storage.listLayouts('docs-site')).toEqual([]);
@@ -62,23 +69,21 @@ test('an existing project lists the synthesized Tasks view without creating a re
 
 test('saving Tasks persists the first configuration and deletion restores the built-in view', async () => {
   const { routes, storage } = await setup();
-  const original = await (await routes.request(tasks)).json();
+  const original = await dataFrom<LayoutConfig>(await routes.request(tasks));
   const save = await routes.request(
     tasks,
-    request('PUT', { ...original.data, name: 'Task board' }),
+    request('PUT', { ...original, name: 'Task board' }),
   );
   expect(save.status, await save.clone().text()).toBe(200);
-  const detail = await (await routes.request(tasks)).json();
-  expect(detail.data).toMatchObject({
-    id: original.data.id,
+  const detail = await dataFrom<LayoutConfig>(await routes.request(tasks));
+  expect(detail).toMatchObject({
+    id: original.id,
     name: 'Task board',
   });
-  expect(detail.data).not.toHaveProperty('origin');
+  expect(detail).not.toHaveProperty('origin');
   expect(storage.listLayouts('docs-site')).toHaveLength(1);
   expect((await routes.request(tasks, request('DELETE'))).status).toBe(200);
-  expect((await (await routes.request(tasks)).json()).data).toEqual(
-    original.data,
-  );
+  expect(await dataFrom(await routes.request(tasks))).toEqual(original);
   const removeDefault = await routes.request(tasks, request('DELETE'));
   expect(removeDefault.status).toBe(409);
   expect(await removeDefault.json()).toEqual({
@@ -96,14 +101,14 @@ test('applying built-in Tasks again returns the existing view and never creates 
     );
   const first = await apply();
   expect(first.status).toBe(200);
-  const { data } = await first.json();
+  const data = await dataFrom<LayoutConfig>(first);
   expect(data).toMatchObject({ slug: 'tasks', origin: 'builtin' });
   expect(storage.listLayouts('docs-site')).toEqual([]);
   expect(
     (await routes.request(tasks, request('PUT', { name: 'Existing board' })))
       .status,
   ).toBe(200);
-  expect((await (await apply()).json()).data).toMatchObject({
+  expect(await dataFrom(await apply())).toMatchObject({
     id: data.id,
     name: 'Existing board',
   });
@@ -144,14 +149,20 @@ test('a plugin.json symlink pointing outside the folder does not satisfy the man
   async function pluginAvailability() {
     const response = await routes.request('/docs-site/panes');
     expect(response.status).toBe(200);
-    const { data } = await response.json();
+    const data = await dataFrom<{
+      availability: Array<{
+        descriptorId: string;
+        input: WorkspacePaneAvailabilityInput;
+      }>;
+    }>(response);
     const entry = data.availability.find(
-      ({ descriptorId }: { descriptorId: string }) =>
+      ({ descriptorId }) =>
         descriptorId === WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID,
     );
+    if (!entry) throw new Error('Plugin preview is missing from the response');
     return resolveWorkspacePaneAvailability(
       {
-        ...(entry.input as WorkspacePaneAvailabilityInput),
+        ...entry.input,
         renderer: 'present',
       },
       { project: true },

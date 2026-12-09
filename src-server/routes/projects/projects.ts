@@ -806,10 +806,11 @@ export function createProjectRoutes(
   function projectPluginManifestPresence(project: {
     workingDirectory?: string;
   }) {
-    const directory = project.workingDirectory?.trim();
-    if (!directory) return 'missing' as const;
+    if (!project.workingDirectory?.trim()) return 'missing' as const;
     try {
-      const root = realpathSync(resolve(expandTilde(directory)));
+      const root = realpathSync(
+        resolve(expandTilde(project.workingDirectory.trim())),
+      );
       return lstatSync(join(root, 'plugin.json')).isFile()
         ? ('present' as const)
         : ('missing' as const);
