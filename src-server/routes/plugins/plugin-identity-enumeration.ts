@@ -76,6 +76,13 @@ export interface PluginIdentityRoute {
 
 export const PLUGIN_IDENTITY_ROUTES: readonly PluginIdentityRoute[] = [
   {
+    method: 'POST',
+    path: '/api/me/layouts/from-plugin-pane',
+    disposition: 'projected',
+    rationale:
+      'Adds a plugin pane as the caller’s own app (#6000). A plugin outside the caller’s projection is refused with the same 404 body as a name nobody installed, before any pane is read, so the answer cannot tell hidden from absent.',
+  },
+  {
     method: 'GET',
     path: '/api/plugins',
     disposition: 'projected',

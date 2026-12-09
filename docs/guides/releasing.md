@@ -230,7 +230,7 @@ prior green evidence for that source. An API lookup failure also runs fresh;
 it cannot admit publication.
 The source status publisher and the qualification evidence resolver share a
 30-second deadline per REST request. Evidence reads can make two additional
-attempts after HTTP 502, 503 or 504 within that deadline. If a read still fails,
+attempts after HTTP 500, 502, 503 or 504 within that deadline. If a read still fails,
 the source publisher reports pending and the qualification resolver requires
 fresh evidence. Writes, authentication failures and malformed evidence receive
 no transport retries.

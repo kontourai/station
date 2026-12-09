@@ -17,6 +17,13 @@ fresh preview of the affected paths. Review it, then
 choose **Restore workspace**. Cancel closes the preview without changing files.
 The preview lists at most 200 paths and tells you when more are omitted.
 
+With **Parallel worktree changes** enabled in **Settings → Advanced → Feature previews**,
+expand a turn’s changed-file list and choose **Diff** to compare its two checkpoints.
+**Undo turn changes…** previews restoring the turn’s baseline. Station offers
+that preview when the files still match the turn’s settled checkpoint. It
+checks again when you confirm and keeps the replaced tree under a recovery
+reference recorded in the restore audit.
+
 Station refuses the restore if another turn is starting or active in the same
 Git working tree, if its files changed after the preview, if your Station or
 session authority changed, or if the short-lived preview expired. Create a new

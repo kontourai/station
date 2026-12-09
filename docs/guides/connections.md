@@ -3135,3 +3135,29 @@ create operator authority, and the `/mcp` transport and Connections management
 journey remain later slices. The reference records the exact loopback predicate,
 Serve suspension, HTTPS ingress requirements, quotas and raw-forwarding/cookie
 residuals; it is not a deployment or end-to-end compatibility qualification.
+
+## Provider failover preview
+
+Enable **Provider failover** in **Settings → Advanced → Feature previews**.
+To configure the order as the Station operator, update
+`modelConnectionFallbacks` through `PUT /config/app`. Each key is a
+primary Model Connection ID and each value is its ordered list of up to
+eight existing Model Connection IDs. Set a default model and complete the
+required settings on each fallback. Distinct connections to the same provider
+can appear in one list.
+
+```json
+{
+  "modelConnectionFallbacks": {
+    "primary-model-connection": ["second-account", "local-model-connection"]
+  }
+}
+```
+
+The preview applies to authorized Station agent model calls over the AI SDK
+provider path. An explicit HTTP 429, 503, or 529 during model dispatch can
+advance to the next enabled connection. Credential errors, uncertain
+transport failures, and errors after a stream is accepted end that request.
+Each accepted fallback records the connection, provider, and model in the
+Session’s runtime events. Disabling the preview stops the next fallback
+attempt and leaves the saved order available for later use.
