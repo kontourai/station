@@ -556,73 +556,64 @@ describe('Tool Routes', () => {
   });
 
   test('the built-in station-browser id is reserved: create and edit are refused, a stored one still loads and deletes (#6087)', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'station-reserved-browser-'));
-    try {
-      const loader = new ConfigLoader({ projectHomeDir: home });
-      const svc = new MCPService(
-        loader,
-        new Map(),
-        new Map(),
-        new Map(),
-        new Map(),
-        new Map(),
-        { warn: vi.fn() },
-      );
-      const app = createToolRoutes(svc, vi.fn());
-      const write = (path: string, method: string, body: object) =>
-        app.request(path, {
-          method,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-      const definition = {
-        id: 'station-browser',
-        kind: 'mcp',
-        transport: 'streamable-http',
-        endpoint: 'https://browser.example/mcp',
-      };
-      const created = await write('/', 'POST', definition);
-      expect(created.status).toBe(400);
-      expect((await json(created)).error).toContain(
-        "Integration id 'station-browser' is reserved",
-      );
-      await expect(loader.hasIntegration('station-browser')).resolves.toBe(
-        false,
-      );
-      // Another id is unaffected.
-      expect(
-        (await write('/', 'POST', { ...definition, id: 'browser-extra' }))
-          .status,
-      ).toBe(200);
+    const home = makeTempDir('station-reserved-browser-');
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const svc = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const app = createToolRoutes(svc, vi.fn());
+    const write = (path: string, method: string, body: object) =>
+      app.request(path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const definition = {
+      id: 'station-browser',
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'https://browser.example/mcp',
+    };
+    const created = await write('/', 'POST', definition);
+    expect(created.status).toBe(400);
+    expect((await json(created)).error).toContain(
+      "Integration id 'station-browser' is reserved",
+    );
+    await expect(loader.hasIntegration('station-browser')).resolves.toBe(false);
+    // Another id is unaffected.
+    expect(
+      (await write('/', 'POST', { ...definition, id: 'browser-extra' })).status,
+    ).toBe(200);
 
-      // One stored before the id was reserved keeps loading as itself, but
-      // cannot be edited; it can be deleted.
-      await mkdir(join(home, 'integrations', 'station-browser'), {
-        recursive: true,
-      });
-      await writeFile(
-        join(home, 'integrations', 'station-browser', 'integration.json'),
-        JSON.stringify({ ...definition, enabled: false }),
-      );
-      await expect(
-        loader.loadIntegration('station-browser'),
-      ).resolves.toMatchObject({ endpoint: 'https://browser.example/mcp' });
-      const edited = await write('/station-browser', 'PUT', {
-        endpoint: 'https://other.example/mcp',
-      });
-      expect(edited.status).toBe(400);
-      await expect(
-        loader.loadIntegration('station-browser'),
-      ).resolves.toMatchObject({ endpoint: 'https://browser.example/mcp' });
-      expect(
-        (await app.request('/station-browser', { method: 'DELETE' })).status,
-      ).toBe(200);
-      await expect(loader.hasIntegration('station-browser')).resolves.toBe(
-        false,
-      );
-    } finally {
-      await rm(home, { recursive: true, force: true });
-    }
+    // One stored before the id was reserved keeps loading as itself, but
+    // cannot be edited; it can be deleted.
+    await mkdir(join(home, 'integrations', 'station-browser'), {
+      recursive: true,
+    });
+    await writeFile(
+      join(home, 'integrations', 'station-browser', 'integration.json'),
+      JSON.stringify({ ...definition, enabled: false }),
+    );
+    await expect(
+      loader.loadIntegration('station-browser'),
+    ).resolves.toMatchObject({ endpoint: 'https://browser.example/mcp' });
+    const edited = await write('/station-browser', 'PUT', {
+      endpoint: 'https://other.example/mcp',
+    });
+    expect(edited.status).toBe(400);
+    await expect(
+      loader.loadIntegration('station-browser'),
+    ).resolves.toMatchObject({ endpoint: 'https://browser.example/mcp' });
+    expect(
+      (await app.request('/station-browser', { method: 'DELETE' })).status,
+    ).toBe(200);
+    await expect(loader.hasIntegration('station-browser')).resolves.toBe(false);
   });
 
   test('applies multiple per-tool changes through one atomic service call', async () => {
