@@ -16,7 +16,8 @@ export function createProjectWorktreeRoutes(deps: {
   canReadUnrecorded(request: Request): boolean;
   readWorktrees: ReadWorktrees;
 }) {
-  return new Hono().get('/:slug/worktrees', async (c) => {
+  const app = new Hono();
+  app.get('/:slug/worktrees', async (c) => {
     const request = c.req.raw;
     const notFound = () =>
       c.json({ success: false, error: 'Project not found' }, 404, NO_STORE);
@@ -50,4 +51,5 @@ export function createProjectWorktreeRoutes(deps: {
       );
     return c.json({ success: true, data }, 200, NO_STORE);
   });
+  return app;
 }
