@@ -99,7 +99,7 @@
   font-size: 20px;
 }
 .match-number__note {
-  color: var(--k-text-secondary);
+  color: var(--text-secondary);
   font-size: 13px;
   margin: 0;
 }

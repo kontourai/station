@@ -6,17 +6,17 @@ import {
 export { formatMatchNumber } from './match-number-display.js';
 
 export const pairingApprovalCopy = {
-  mismatchTitle: 'Number didn’t match',
+  mismatchTitle: 'Number didn\u2019t match',
   mismatchMessage: (deviceName: string) =>
-    `The request from ${deviceName} was turned down. If it’s your device, ask for access again on it. It will show a new number.`,
+    `The request from ${deviceName} was turned down. If it\u2019s your device, ask for access again on it. It will show a new number.`,
   decided:
     'That request has already been decided or has expired. Nothing was changed.',
   incomplete: 'Type all six digits.',
-  overlong: 'That’s more than six digits.',
+  overlong: 'That\u2019s more than six digits.',
   numberLabel: 'Number shown on the device',
   numberNote: 'Whoever approves types this number.',
   numberHelp: (deviceName: string) =>
-    `Type the six digits “${deviceName}” shows. A different number turns the request down.`,
+    `Type the six digits \u201c${deviceName}\u201d shows. A different number turns the request down.`,
 };
 
 export const pairingUpgradeCopy = {
@@ -31,8 +31,8 @@ export const pairingUpgradeCopy = {
 /**
  * The ONE map of pairing-state copy (station#3849).
  *
- * Three components render the same two pairing states — a request the Station
- * declined, and a request still waiting for approval — and before this they
+ * Three components render the same two pairing states - a request the Station
+ * declined, and a request still waiting for approval - and before this they
  * rendered them three ways: `packages/connect`'s `DevicePairingPanel` inside
  * the request dialog, `src-ui`'s `PendingPairingReconciler` as a chrome
  * banner, and `src-ui`'s `OnboardingGate` as the connection banner. Two of the
@@ -52,7 +52,7 @@ export const pairingUpgradeCopy = {
  * Station and the banner names it. Collapsing them would put the wrong subject
  * on one of the two surfaces. Two ids keep both true from one map.
  *
- * NAMING THE MACHINE. `stationLabel` is the BROWSER-LOCAL connection label —
+ * NAMING THE MACHINE. `stationLabel` is the BROWSER-LOCAL connection label \u2014
  * `SavedConnection.name`, which every one of these render sites already has in
  * scope, and which two of them already use. `devicePresentation.hostName` is
  * deliberately not consulted: `GET /api/system/status` requires a credential,
@@ -61,9 +61,9 @@ export const pairingUpgradeCopy = {
  * Absent a label the copy still has to name a subject; it says "the Station",
  * which is the vocabulary's own word for the thing.
  *
- * NOT IN THIS MAP: the transport-wait strings ("Waiting to reach X…"). They
+ * NOT IN THIS MAP: the transport-wait strings ("Waiting to reach X..."). They
  * say nothing this contract forbids, and the panel renders that state as two
- * elements while the gate renders it as one sentence — a difference in shape,
+ * elements while the gate renders it as one sentence - a difference in shape,
  * not in wording, which a copy map is the wrong tool to reconcile.
  */
 
@@ -84,7 +84,7 @@ export type PairingStateCopyId =
   | 'expired-access-request'
   | 'expired-pairing-code'
   /**
-   * The offer is gone before anyone acted on it — consumed by another
+   * The offer is gone before anyone acted on it - consumed by another
    * exchange, cancelled by the host, or lost to a Station restart (#2228).
    * Same subject split as the expired pair: the dialog that made the request
    * speaks about the request; chrome speaks about the device.
@@ -95,7 +95,7 @@ export type PairingStateCopyId =
 export interface PairingStateCopy {
   /**
    * A short heading, for the surfaces that render a titled banner. Never
-   * names the machine — the surfaces that show a title show the message
+   * names the machine - the surfaces that show a title show the message
    * beneath it, and naming the Station twice in one banner reads as two
    * different Stations.
    */
@@ -115,7 +115,7 @@ function sentenceSubject(stationLabel: string | undefined): string {
   return stationLabel?.trim() || 'The Station';
 }
 
-/** The subject mid-sentence — "…for approval on Kontour" / "…on this Station". */
+/** The subject mid-sentence \u2014 "\u2026for approval on Kontour" / "\u2026on this Station". */
 function objectSubject(stationLabel: string | undefined): string {
   return stationLabel?.trim() || 'this Station';
 }
@@ -126,11 +126,11 @@ const PAIRING_STATE_COPY: Record<
 > = {
   'mismatch-access-request': (label) => ({
     title: pairingApprovalCopy.mismatchTitle,
-    message: `${sentenceSubject(label)} turned this request down because the number typed there didn’t match this one. Ask again to get a new number.`,
+    message: `${sentenceSubject(label)} turned this request down because the number typed there didn\u2019t match this one. Ask again to get a new number.`,
   }),
   'mismatch-device': (label) => ({
     title: pairingApprovalCopy.mismatchTitle,
-    message: `${sentenceSubject(label)} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
+    message: `${sentenceSubject(label)} turned this device down because the number typed there didn\u2019t match. Ask for access again if that was you.`,
   }),
   'legacy-pending': () => ({
     title: 'Waiting for approval',
@@ -147,11 +147,11 @@ const PAIRING_STATE_COPY: Record<
   }),
   'waiting-for-approval': (label) => ({
     title: 'Waiting for approval',
-    message: `Waiting for approval on ${objectSubject(label)}…`,
+    message: `Waiting for approval on ${objectSubject(label)}\u2026`,
   }),
   'waiting-for-code-approval': (label) => ({
     title: 'Waiting for approval',
-    message: `Waiting for the code to be approved on ${objectSubject(label)}…`,
+    message: `Waiting for the code to be approved on ${objectSubject(label)}\u2026`,
   }),
   'expired-access-request': (label) => ({
     title: 'Access request expired',
@@ -163,11 +163,11 @@ const PAIRING_STATE_COPY: Record<
   }),
   'unavailable-access-request': (label) => ({
     title: 'Access request no longer available',
-    message: `${sentenceSubject(label)} no longer has this request — it was cancelled, already used, or the Station restarted. Request access again.`,
+    message: `${sentenceSubject(label)} no longer has this request \u2014 it was cancelled, already used, or the Station restarted. Request access again.`,
   }),
   'unavailable-pairing-code': (label) => ({
     title: 'Pairing code no longer available',
-    message: `${sentenceSubject(label)} no longer has this pairing code — it was already used, cancelled, or the Station restarted. Create a new code on ${objectSubject(label)}.`,
+    message: `${sentenceSubject(label)} no longer has this pairing code \u2014 it was already used, cancelled, or the Station restarted. Create a new code on ${objectSubject(label)}.`,
   }),
 };
 
@@ -188,11 +188,11 @@ export function pairingStateCopy(
     const { visual } = formatMatchNumber(options.matchNumber);
     return {
       ...copy,
-      message: `${copy.message.replace(/…$/, '.')} Your number is ${visual}.`,
+      message: `${copy.message.replace(/\u2026$/, '.')} Your number is ${visual}.`,
       matchNumberDescription: pendingMatchNumberDescription(
         options.matchNumber,
       ),
-      shortMessage: `${copy.title} · ${visual}`,
+      shortMessage: `${copy.title} \u00b7 ${visual}`,
     };
   }
   return copy;
