@@ -162,7 +162,9 @@ describe('ChatDock project-binding wiring (archive#4525)', () => {
     expect(runForkBody).not.toMatch(/setActiveProjectSlug/);
 
     const nonForkBody = extractBalancedBody(source, 'onSelect: (...args) =>');
-    expect(nonForkBody).toMatch(/openSelectedChat\(args\)/);
+    expect(nonForkBody).toMatch(
+      /openSelectedChat\(\s*readStartChatSelection\(args\),?\s*\)/,
+    );
     const selectedOpenBody = extractBalancedBody(
       source,
       'const openSelectedChat = (',

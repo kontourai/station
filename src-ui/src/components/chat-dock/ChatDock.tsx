@@ -16,13 +16,17 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
+import {
+  readStartChatSelection,
+  type SeveralModelStart,
+  type StartChatSelection,
+} from '../chat-start/startChatSelection';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
-import type { SeveralModelStart } from '../modals/NewChatModal';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
@@ -1336,6 +1340,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
   const severalModelsEnabled = previewFlags.has('several-model-start');
   const severalModelsEnabledRef = useRef(severalModelsEnabled);
+  const severalStartLifetime = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const lifetime = new AbortController();
+    severalStartLifetime.current = lifetime;
+    return () => lifetime.abort();
+  }, []);
   useLayoutEffect(() => {
     severalModelsEnabledRef.current = severalModelsEnabled;
   }, [severalModelsEnabled]);
@@ -3190,10 +3200,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ],
   );
   const openSelectedChat = (
-    args: SeveralModelStart['args'],
+    selection: StartChatSelection,
     options?: { activate?: false },
   ) => {
-    const [
+    const {
       agent,
       projectSlug,
       projectName,
@@ -3213,7 +3223,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       initialFiles,
       ambientContext,
       approvalMode,
-    ] = args;
+    } = selection;
     const executionAgent = executionAgentId
       ? agents.find(
           (entry) => entry.slug === executionAgentId && entry.executionDefault,
@@ -5129,6 +5139,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setHandoffSource(null);
   };
   const startSeveralModels = (starts: SeveralModelStart[]) => {
+    const lifetime = severalStartLifetime.current;
+    if (!lifetime) return;
     let prepared:
       | {
           message: string;
@@ -5145,9 +5157,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       );
     return runSeveralModelStart(starts, {
       canStart,
-      open: (args, first) => {
+      lifetime: lifetime.signal,
+      open: (selection, first) => {
         const chat = openSelectedChat(
-          args,
+          selection,
           first ? undefined : { activate: false },
         );
         if (chat.sessionId && first) finishStartedDraft(chat.sessionId);
@@ -5155,9 +5168,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           ? { ...chat, sessionId: chat.sessionId }
           : undefined;
       },
-      send: async (chat, first, observers, signal) => {
+      send: async (chat, first, { onSending, ...observers }, signal) => {
         if (!first) {
           if (!prepared) throw new Error('The start message was not prepared.');
+          onSending();
           const admitted = await sendSeveralModelMessage(
             chat.sessionId,
             chat.agentSlug,
@@ -5189,6 +5203,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   startSignal: signal,
                   onPrepared: (message, connection) => {
                     prepared = { message, connection };
+                    onSending();
                   },
                   onSent: (result) => {
                     admitted = result;
@@ -5213,7 +5228,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       },
       onSummary: (message) => {
-        if (requestAuthority?.isCurrent()) showToast(message);
+        showToast(
+          requestAuthority?.isCurrent()
+            ? message
+            : 'The Station connection changed. Check your chats.',
+        );
       },
     });
   };
@@ -6032,7 +6051,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       sendInitialMessage,
                                       initialFiles,
                                       ambientContext,
-                                    } = openSelectedChat(args);
+                                    } = openSelectedChat(
+                                      readStartChatSelection(args),
+                                    );
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.

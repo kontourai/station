@@ -107,6 +107,11 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import { StartStationControl } from '../chat-start/StartStationControl';
+import {
+  readStartChatSelection,
+  type SeveralModelStart,
+  type StartChatArguments,
+} from '../chat-start/startChatSelection';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
   appendDictation,
@@ -248,38 +253,11 @@ function startTailFor(
   return tail;
 }
 
-export type SeveralModelStart = {
-  args: Parameters<NewChatModalProps['onSelect']>;
-  label: string;
-};
-
 interface NewChatModalProps {
   agents: AgentData[];
   projects: ProjectMetadata[];
   activeProjectSlug?: string | null;
-  onSelect: (
-    agent: AgentData,
-    projectSlug?: string,
-    projectName?: string,
-    initialMessage?: string,
-    modelOverride?: string,
-    modelSource?: EffectiveModelSource,
-    defaultModel?: string,
-    defaultModelSource?: EffectiveModelSource,
-    providerOptions?: Record<string, unknown>,
-    providerId?: string,
-    providerType?: string,
-    experienceDraft?: SkillExperienceDraft,
-    sendInitialMessage?: boolean,
-    executionAgentId?: string,
-    expectedDefinitionFingerprint?: string,
-    executionOnCurrentStation?: boolean,
-    /** Files for the first message (passed only when there are some). */
-    initialFiles?: File[],
-    ambientContext?: string,
-    /** The Permissions chip's pick, queued on the chat that opens. */
-    approvalMode?: ApprovalMode,
-  ) => void | Promise<void>;
+  onSelect: (...args: StartChatArguments) => void | Promise<void>;
   onSelectSeveral?: (starts: SeveralModelStart[]) => void | Promise<void>;
   onClose: () => void;
   /** The person navigated away mid-setup: the draft is left, not dismissed. */
@@ -1155,7 +1133,6 @@ export function NewChatModal({
             }
           : undefined;
       const approvalFor = (executionAgentId?: string) =>
-        !selected.length ||
         startApprovalControl(
           executionAgentId
             ? agents.find(({ slug }) => slug === executionAgentId)
@@ -1176,13 +1153,8 @@ export function NewChatModal({
           source: EffectiveModelSource,
           modelChoice: NewChatModelChoice | undefined,
           tail: ReturnType<typeof startTailFor>,
-        ): SeveralModelStart['args'] => {
-          const engine = selected.length
-            ? agents.find(({ slug }) => slug === modelChoice?.executionAgentId)
-            : undefined;
-          const engineDefault = engine
-            ? defaultEffectiveModelForAgent(engine)
-            : defaultEffectiveModel;
+          engineDefault = defaultEffectiveModel,
+        ): StartChatArguments => {
           return [
             agent,
             projectSlug,
@@ -1211,13 +1183,16 @@ export function NewChatModal({
             send: sendInitialMessage,
             files: startFiles,
             ambientContext,
-            approval: approvalFor(choice?.executionAgentId),
+            approval: approvalPick,
           }),
         );
         void Promise.resolve(
           onSelectSeveral && selected.length
             ? onSelectSeveral([
-                { args, label: draftModelLabel ?? defaultEffectiveModel.label },
+                {
+                  selection: readStartChatSelection(args),
+                  label: draftModelLabel ?? defaultEffectiveModel.label,
+                },
                 ...selected.map((model) => {
                   const modelChoice = {
                     modelId: model.id,
@@ -1229,16 +1204,24 @@ export function NewChatModal({
                       model.expectedDefinitionFingerprint,
                     environmentId: 'current',
                   };
+                  const engine = agents.find(
+                    ({ slug }) => slug === model.executionAgentId,
+                  );
                   return {
-                    args: argsFor(
-                      model.id,
-                      'session override',
-                      modelChoice,
-                      startTailFor(modelChoice, {
-                        send: true,
-                        ambientContext,
-                        approval: approvalFor(model.executionAgentId),
-                      }),
+                    selection: readStartChatSelection(
+                      argsFor(
+                        model.id,
+                        'session override',
+                        modelChoice,
+                        startTailFor(modelChoice, {
+                          send: true,
+                          ambientContext,
+                          approval: approvalFor(model.executionAgentId),
+                        }),
+                        engine
+                          ? defaultEffectiveModelForAgent(engine)
+                          : defaultEffectiveModel,
+                      ),
                     ),
                     label: startModelLabel(model),
                   };

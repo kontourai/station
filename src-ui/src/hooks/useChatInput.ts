@@ -627,6 +627,7 @@ export function useChatInput({
         onAccepted?: NonNullable<
           Parameters<typeof sendMessageAction>[7]
         >['onAccepted'];
+        onStationRefusal?: () => void;
         onPrepared?: (message: string, connection?: StationConnection) => void;
         startSignal?: AbortSignal;
       },
@@ -755,6 +756,9 @@ export function useChatInput({
           onDurable: handOffDraft,
           ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
           ...(options?.onAccepted ? { onAccepted: options.onAccepted } : {}),
+          ...(options?.onStationRefusal
+            ? { onStationRefusal: options.onStationRefusal }
+            : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its

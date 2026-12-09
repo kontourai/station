@@ -437,6 +437,8 @@ export function useSendMessage(
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission) => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
+        /** A foreground request was explicitly refused by Station. */
+        onStationRefusal?: () => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -2336,15 +2338,16 @@ export function useSendMessage(
             reason: translated.title,
           } satisfies OutboundDispatchTransportResult;
         }
-        const refusedByStation =
+        if (
+          options?.onStationRefusal &&
           stationAnswered(err) &&
           err.status !== undefined &&
           err.status >= 400 &&
-          err.status < 500;
+          err.status < 500
+        )
+          options.onStationRefusal();
         options?.onAdmission?.(
-          refusedByStation || isProvablyNotSent(err)
-            ? 'not-invoked'
-            : 'indeterminate',
+          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
         );
         return false;
       }

@@ -2,12 +2,15 @@ import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/worksp
 import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
-import type { SeveralModelStart } from '../modals/NewChatModal';
+import type {
+  SeveralModelStart,
+  StartChatSelection,
+} from '../chat-start/startChatSelection';
 
 type AdmissionObservers = Pick<
   NonNullable<Parameters<ReturnType<typeof useSendMessage>>[7]>,
-  'onAdmission' | 'onAccepted'
->;
+  'onAdmission' | 'onAccepted' | 'onStationRefusal'
+> & { onSending: () => void };
 
 type OpenedStart = {
   sessionId: string;
@@ -54,10 +57,11 @@ export async function runSeveralModelStart(
     send,
     onStopped,
     onSummary,
+    lifetime,
   }: {
     canStart: () => boolean;
     open: (
-      args: SeveralModelStart['args'],
+      selection: StartChatSelection,
       first: boolean,
     ) => OpenedStart | undefined;
     send: (
@@ -68,9 +72,13 @@ export async function runSeveralModelStart(
     ) => Promise<boolean>;
     onStopped: (firstChat: string, message: string) => void;
     onSummary: (message: string) => void;
+    lifetime: AbortSignal;
   },
 ) {
   const pending = new AbortController();
+  const close = () => pending.abort();
+  lifetime.addEventListener('abort', close, { once: true });
+  if (lifetime.aborted) close();
   const opened: string[] = [];
   const unsubscribe = activeChatsStore.subscribe(() => {
     if (opened.some((id) => activeChatsStore.getSnapshot()[id]?.stopPending))
@@ -80,17 +88,22 @@ export async function runSeveralModelStart(
   const refused: string[] = [];
   let checking: string | undefined;
   let skipped = '';
+  const checkingNotice = () => (checking ? `Still checking ${checking}.` : '');
   const stop = (from: number, reason: string) => {
     const remaining = starts.slice(from);
     skipped = remaining.length
       ? `${remaining.map(({ label }) => label).join(', ')} did not start. ${reason}`
       : reason;
-    if (opened[0] && remaining.length) onStopped(opened[0], skipped);
+    if (opened[0] && remaining.length)
+      onStopped(
+        opened[0],
+        [checkingNotice(), skipped].filter(Boolean).join(' '),
+      );
   };
 
   try {
     for (const [index, start] of starts.entries()) {
-      if (!canStart()) {
+      if (!canStart() || lifetime.aborted) {
         if (!opened.length) throw new Error('The Station connection changed.');
         stop(index, 'The preview or Station connection changed.');
         break;
@@ -98,7 +111,7 @@ export async function runSeveralModelStart(
       const first = index === 0;
       let chat: OpenedStart | undefined;
       try {
-        chat = open(start.args, first);
+        chat = open(start.selection, first);
       } catch (error) {
         if (first) throw error;
         stop(index, 'Station could not open the next chat.');
@@ -113,6 +126,8 @@ export async function runSeveralModelStart(
       const admission: {
         status?: 'accepted' | 'not-invoked' | 'indeterminate';
         receipt?: boolean;
+        sending?: boolean;
+        stationRefused?: boolean;
         workspaceMode?: WorkspaceIsolationMode;
       } = {};
       let outcome: Awaited<ReturnType<typeof waitForStart>>;
@@ -122,6 +137,12 @@ export async function runSeveralModelStart(
             chat,
             first,
             {
+              onSending: () => {
+                admission.sending = true;
+              },
+              onStationRefusal: () => {
+                admission.stationRefused = true;
+              },
               onAdmission: (status) => {
                 admission.status = status;
               },
@@ -142,7 +163,11 @@ export async function runSeveralModelStart(
           .catch(() => undefined);
         if (!foreground) {
           if (admission.receipt) started += 1;
-          else if (admission.status === 'not-invoked')
+          else if (
+            admission.stationRefused ||
+            admission.status === 'not-invoked' ||
+            !admission.sending
+          )
             refused.push(start.label);
           else checking = start.label;
           stop(index + 1, 'Station could not finish the start.');
@@ -156,19 +181,34 @@ export async function runSeveralModelStart(
       const accepted =
         admission.status === 'accepted' &&
         (outcome === 'accepted' || admission.receipt);
-      const status =
-        !accepted && admission.status === 'accepted'
+      const status = admission.stationRefused
+        ? 'not-invoked'
+        : !accepted && admission.status === 'accepted'
           ? undefined
           : admission.status;
       if (accepted) started += 1;
-      if (outcome === 'stopped' || pending.signal.aborted) {
-        stop(index + 1, 'A chat was stopped.');
+      const stopped = outcome === 'stopped' || pending.signal.aborted;
+      if (stopped || outcome === 'timed-out') {
+        if (first && !admission.sending) {
+          stop(index + 1, 'The first chat was not sent.');
+          break;
+        }
+        if (!accepted) {
+          if (status === 'not-invoked') refused.push(start.label);
+          else checking = start.label;
+        }
+        const reason = lifetime.aborted
+          ? 'The chat dock closed.'
+          : stopped
+            ? 'A chat was stopped.'
+            : accepted
+              ? 'Station did not finish the start in time.'
+              : 'Station did not answer in time.';
+        stop(index + 1, reason);
         break;
       }
-      if (outcome === 'timed-out') pending.abort();
       if (accepted) {
-        if (admission.workspaceMode === 'worktree' && outcome !== 'timed-out')
-          continue;
+        if (admission.workspaceMode === 'worktree') continue;
         stop(
           index + 1,
           admission.workspaceMode === 'shared'
@@ -182,21 +222,22 @@ export async function runSeveralModelStart(
           refused.push(start.label);
           continue;
         }
-        stop(index + 1, 'Station refused the first chat.');
+        stop(
+          index + 1,
+          admission.stationRefused
+            ? 'Station refused the first chat.'
+            : 'The first chat was not sent.',
+        );
         break;
       }
 
       checking = start.label;
-      stop(
-        index + 1,
-        outcome === 'timed-out'
-          ? 'Station did not answer in time.'
-          : 'Station is still checking this start.',
-      );
+      stop(index + 1, 'Station is still checking this start.');
       break;
     }
   } finally {
     pending.abort();
+    lifetime.removeEventListener('abort', close);
     unsubscribe();
   }
 
@@ -205,7 +246,7 @@ export async function runSeveralModelStart(
     notices.push(
       `${refused.join(', ')} did not start. The drafts keep your message.`,
     );
-  if (checking) notices.push(`Still checking ${checking}.`);
+  if (checking) notices.push(checkingNotice());
   if (skipped) notices.push(skipped);
   onSummary(notices.join(' '));
 }
