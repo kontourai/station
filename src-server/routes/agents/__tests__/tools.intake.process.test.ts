@@ -465,7 +465,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       provider: 'claude',
       metadata: { agentSlug: 'fixture-agent' },
     };
-    expect((await resolveSession(external)).agent?.toolServers).toEqual([]);
+    await expect(resolveSession(external)).rejects.toMatchObject({
+      code: 'conflict',
+      message:
+        'The tool server changed. Review it again before starting a chat.',
+    });
     attachmentId = newReceipt.instanceId;
     expect((await resolveSession(external)).agent?.toolServers).toMatchObject([
       { id: 'fixture-tool' },

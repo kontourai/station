@@ -78,7 +78,7 @@ export function publishApprovalDecisions(
 }
 
 /** Project owner-chat choices at the authenticated viewer boundary. */
-export function approvalChoicesForViewer<
+function approvalChoicesForViewer<
   T extends { allowedDecisions?: AllowedApprovalDecision[] },
 >(source: T, ownerChat: boolean): T {
   if (

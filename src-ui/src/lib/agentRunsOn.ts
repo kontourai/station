@@ -23,7 +23,7 @@ type RunsOnAgent = Pick<
 export function agentRunsOn(
   agent: RunsOnAgent,
   engines: readonly ConnectionConfig[] = [],
-  providers: readonly ConnectionConfig[] = [],
+  providers?: readonly ConnectionConfig[],
   defaults?: {
     providerId?: string;
     model?: string;
@@ -47,14 +47,14 @@ export function agentRunsOn(
       ? classifyManagedModelBinding({
           declaredConnectionId: agent.execution?.modelConnectionId,
           appDefaultConnectionId: defaults?.providerId,
-          connections: providers,
+          connections: providers ?? [],
         })
       : undefined;
   const providerId =
     managedBinding?.kind === 'resolved'
       ? managedBinding.connectionId
       : connection?.config.proxyConnectionId;
-  const providerConnection = providers.find((item) => item.id === providerId);
+  const providerConnection = providers?.find((item) => item.id === providerId);
   const subscription =
     !providerId &&
     (engineId === 'claude' || engineId === 'codex' || engineId === 'muse');
@@ -74,7 +74,8 @@ export function agentRunsOn(
   ).modelSelection;
   const modelId =
     engineId === 'station'
-      ? managedBinding?.kind === 'resolved'
+      ? managedBinding?.kind === 'resolved' ||
+        (providers === undefined && defaults === undefined)
         ? managedModelPreference(
             agent.execution?.modelId,
             agent.model,

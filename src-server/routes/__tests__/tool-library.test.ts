@@ -523,7 +523,7 @@ describe('Project tool acquisition and authoring', () => {
         { ...spec, tools: { mcpServers: ['station-browser', 'notes'] } },
         'project-original',
       ),
-    ).toThrow('does not allow notes');
+    ).toThrow("doesn't allow notes");
 
     // A stored catalog integration under the id (written before the id was
     // reserved) is a tool server like any other, so the policy applies.
@@ -536,7 +536,7 @@ describe('Project tool acquisition and authoring', () => {
     );
     expect(() =>
       h.service.assertAgent('drops', spec, 'project-original'),
-    ).toThrow('does not allow station-browser');
+    ).toThrow("doesn't allow station-browser");
     expect(() =>
       h.service.assertAgent(
         'drops',
@@ -544,7 +544,7 @@ describe('Project tool acquisition and authoring', () => {
         'project-original',
         ['station-browser'],
       ),
-    ).toThrow('does not allow station-browser');
+    ).toThrow("doesn't allow station-browser");
   });
 });
 
@@ -839,7 +839,7 @@ test('Give it to agents keeps independent Project outcomes and prompts on the fi
     {
       agent: 'unshared',
       outcome: 'refused',
-      reason: 'This Project does not allow reports.',
+      reason: "This project doesn't allow reports.",
     },
     {
       agent: 'engine-controlled',

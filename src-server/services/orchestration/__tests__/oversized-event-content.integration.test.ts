@@ -602,6 +602,7 @@ describe('oversized event content through the live adapter loop', () => {
               provider: 'claude',
               createdAt: at(),
               method: 'tool.started',
+              itemId: 'fixture-log-call',
               toolCallId: 'fixture-log-call',
               toolName: 'read_logs',
               arguments: {},

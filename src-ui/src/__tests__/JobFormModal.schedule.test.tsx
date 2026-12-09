@@ -469,13 +469,13 @@ describe('JobFormModal schedule compatibility', () => {
     );
   });
 
-  test('asks what it should do first, then when, who runs it, where results go and the name', () => {
+  test('focuses instructions and presents the agent, destination, schedule and name in order', () => {
     render(<JobFormModal onClose={vi.fn()} />);
     const instructions = screen.getByLabelText('What should it do?');
     expect(document.activeElement).toBe(instructions);
     const fields = [
       instructions,
-      ...['When', 'Who runs it', 'Where results go'].map((name) =>
+      ...['Who runs it', 'Where results go', 'When'].map((name) =>
         screen.getByRole('region', { name }),
       ),
       screen.getByLabelText('Name'),
@@ -1102,23 +1102,6 @@ describe('JobFormModal schedule compatibility', () => {
     });
     expect(submit).toHaveProperty('disabled', false);
     expect(reason()).toBeUndefined();
-  });
-
-  test('asks what, who, where and when, with the name last', () => {
-    render(<JobFormModal onClose={vi.fn()} />);
-    const order = [
-      screen.getByLabelText('What should it do?'),
-      screen.getByRole('region', { name: 'Who runs it' }),
-      screen.getByRole('region', { name: 'Where results go' }),
-      screen.getByRole('region', { name: 'When' }),
-      screen.getByLabelText('Name'),
-    ];
-    for (let i = 1; i < order.length; i += 1) {
-      expect(
-        order[i - 1].compareDocumentPosition(order[i]) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    }
   });
 
   test('switching an existing custom cron to Weekdays uses the weekday default in its zone', () => {
