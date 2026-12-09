@@ -128,7 +128,9 @@
 
     "src-ui/src/views/station/NearbyDiscovery.tsx",
 
-    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx"
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
+
+    "src-server/runtime/routes/runtime-routes.ts"
   ],
 
   "checks": [
