@@ -671,6 +671,8 @@ export function translateChatError(
     return {
       title: 'Chat could not start',
       body: 'Station couldn’t set up a separate folder for this chat.',
+      hint: 'If the current branch has no commit yet, make one before starting a chat.',
+      retryable: false,
     };
   }
 

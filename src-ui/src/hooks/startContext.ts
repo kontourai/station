@@ -1,3 +1,4 @@
+import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import { resolveNewChatInitialContext } from '../components/modals/new-chat-modal-utils';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
@@ -19,4 +20,13 @@ export function resolveStartContextFromProjectSlug(
 ): string | undefined {
   if (defaultProjectSlug && !projectsLoaded) return undefined;
   return resolveNewChatInitialContext(defaultProjectSlug, projects);
+}
+
+export function worktreeBaseNoteForStation(
+  defaults: ProjectChatDefaultsView | undefined,
+  stationId: string,
+): string | undefined {
+  return stationId === 'current' && defaults?.worktreeBase === 'no-commits'
+    ? 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.'
+    : undefined;
 }

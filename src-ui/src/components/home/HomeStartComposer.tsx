@@ -1,6 +1,7 @@
 import { useNewChatDefaultCapability } from '@kontourai/station-sdk';
 import React, {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -14,7 +15,10 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
-import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
+import {
+  resolveStartContextFromProjectSlug,
+  worktreeBaseNoteForStation,
+} from '../../hooks/startContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
@@ -605,8 +609,12 @@ export function HomeStartComposer({
   // guidance does not repeat it.
   const setupAgents =
     agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
-  const worktreeBaseNote =
-    stationFor(agent) === 'current' ? selection.worktreeBaseNote : undefined;
+  const worktreeBaseNoteFor = (target: typeof agent) =>
+    worktreeBaseNoteForStation(
+      selection.projectChatDefaults,
+      stationFor(target),
+    );
+  const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
   const canStart =
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
@@ -634,6 +642,10 @@ export function HomeStartComposer({
    * was bound to; the dock checks it again before it starts the chat.
    */
   const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
+    if (worktreeBaseNoteFor(target)) {
+      if (bound) firstRun?.declineDefault();
+      return;
+    }
     if (inFlight.current) return;
     // Whether the dock accepted the bound start and said so: after that the
     // default belongs to the record, and nothing here releases it.
@@ -795,7 +807,8 @@ export function HomeStartComposer({
     if (!pendingStart) return;
     void refreshSetupRef.current().catch(() => undefined);
   }, [pendingStart?.token, beat]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
+  const resumeStart = useEffectEvent(startWith);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: this runs once per pending start, when it can run.
   useEffect(() => {
     if (!pendingStart) return;
     if (refusal) {
@@ -825,7 +838,7 @@ export function HomeStartComposer({
         firstRun?.declineDefault();
         return;
       }
-      startWith(resumeAgent, held.binding);
+      resumeStart(resumeAgent, held.binding);
     })();
   }, [pendingStart, resumeReady, refusal]);
 
@@ -852,6 +865,7 @@ export function HomeStartComposer({
         startBlockedReason={
           chooseEngineFirst ? 'Choose an engine above to start' : undefined
         }
+        startUnavailableReason={worktreeBaseNote}
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
         hideLocation={firstSession && !stationChoosable}
@@ -931,7 +945,7 @@ export function HomeStartComposer({
           startWith(agent);
         }}
         signInFirst={Boolean(signInTarget)}
-        note={worktreeBaseNote ?? signInNote}
+        note={signInNote}
       >
         {fixedProjectMissing && (
           <p role="alert">

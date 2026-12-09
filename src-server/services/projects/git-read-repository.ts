@@ -1130,13 +1130,10 @@ export async function repositoryHasHeadCommit(
     const failure = error as {
       code?: unknown;
       stderr?: unknown;
-      killed?: unknown;
-      signal?: unknown;
     };
     if (
       failure?.code === 1 &&
-      failure.killed !== true &&
-      failure.signal !== 'SIGTERM' &&
+      !timedOut(error) &&
       (typeof failure.stderr !== 'string' || failure.stderr.trim() === '')
     )
       return false;
@@ -1158,7 +1155,10 @@ export async function repositoryHasHeadCommit(
 export async function readProjectRepository<T>(
   projectRoot: string,
   folder: string,
-  options: ProjectRepositoryReadOptions,
+  options: ProjectRepositoryReadOptions & {
+    index?: boolean;
+    signal?: AbortSignal;
+  },
   read: (repository: ReadRepository) => Promise<T>,
 ): Promise<ProjectRepositoryRead<T>> {
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
@@ -1167,14 +1167,16 @@ export async function readProjectRepository<T>(
         setTimeout(done, READ_RETRY_PAUSE_MS * attempt),
       );
     }
+    options.signal?.throwIfAborted();
     const repository = await resolveProjectRepositoryForRead(
       projectRoot,
       folder,
       { ...options, storage: 'read' },
     );
+    options.signal?.throwIfAborted();
     if (!repository.ok) return repository;
     const opened = await openRepositorySnapshot(repository, {
-      index: true,
+      index: options.index ?? true,
       timeoutMs: options.timeoutMs,
     });
     if (!opened.ok) {
@@ -1186,6 +1188,7 @@ export async function readProjectRepository<T>(
     const { snapshot } = opened;
     let outcome: { value: T } | { error: unknown };
     try {
+      options.signal?.throwIfAborted();
       const verdict = judgeRepositoryConfigEntries(snapshot.config, 'read');
       if (!verdict.ok) {
         if (!(await repository.unchanged())) continue;
@@ -1206,6 +1209,7 @@ export async function readProjectRepository<T>(
     } finally {
       await snapshot.dispose();
     }
+    options.signal?.throwIfAborted();
     if (!(await repository.unchanged())) continue;
     if ('error' in outcome) throw outcome.error;
     return { ok: true, top: repository.top, value: outcome.value };

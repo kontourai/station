@@ -32,7 +32,10 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
-import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
+import {
+  resolveStartContextFromProjectSlug,
+  worktreeBaseNoteForStation,
+} from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import {
@@ -810,6 +813,15 @@ export function NewChatModal({
     setSelectFeedback,
   ]);
 
+  const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
+    worktreeBaseNoteForStation(
+      selectionModel.projectChatDefaults,
+      effectiveExecutionStationId(
+        environmentId,
+        selectedProject?.defaultEnvironment,
+      ),
+    );
+
   const handleSelect = (
     agent: AgentData,
     options: {
@@ -840,6 +852,10 @@ export function NewChatModal({
     )
       return;
     if (setupReturn.pending) return;
+    if (worktreeBaseNoteForEnvironment(choice?.environmentId)) {
+      setShowChatOptions(true);
+      return;
+    }
     if (
       composer &&
       (runtimeError ||
@@ -1240,6 +1256,7 @@ export function NewChatModal({
     );
   };
 
+  const selectAfterAccountCheck = useEffectEvent(handleSelect);
   const startWorkingDefaults = useEffectEvent(
     (ready?: AgentData, prepare?: AgentData) => {
       // The last owner before the chat starts: a start held for a sign-in
@@ -1275,7 +1292,7 @@ export function NewChatModal({
             decided = true;
             if (!accepted) onBoundStart?.('refused');
           };
-          handleSelect(ready, {
+          selectAfterAccountCheck(ready, {
             choice: startSelection?.model,
             onOutcome: decide,
           });
@@ -1606,13 +1623,7 @@ export function NewChatModal({
       selectedDraftContextIds.includes(item.id),
     ),
   );
-  const worktreeBaseNote =
-    effectiveExecutionStationId(
-      startEnvironmentId,
-      selectedProject?.defaultEnvironment,
-    ) === 'current'
-      ? selectionModel.worktreeBaseNote
-      : undefined;
+  const worktreeBaseNote = worktreeBaseNoteForEnvironment(startEnvironmentId);
   const canStart =
     !worktreeBaseNote &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
@@ -2282,6 +2293,7 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
+            startUnavailableReason={worktreeBaseNote}
             pending={submitting}
             onStart={() => {
               if (draftAgent) handleSelect(draftAgent, { composer: true });
@@ -2297,10 +2309,9 @@ export function NewChatModal({
             }}
             voice={startVoice}
             note={
-              worktreeBaseNote ??
-              (!prompt.trim() && contextSelected && !experience
+              !prompt.trim() && contextSelected && !experience
                 ? 'With no message, Start puts this context in the new chat’s composer for you to send.'
-                : undefined)
+                : undefined
             }
           >
             {visualSkillsEnabled && (skillsOpen || experience) && (

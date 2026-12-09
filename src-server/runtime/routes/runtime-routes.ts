@@ -11614,9 +11614,7 @@ export function configureRuntimeRoutes(
           );
           const worktreeBase = await readProjectChatWorktreeBase(
             project,
-            project.defaultWorkspaceIsolation === undefined
-              ? await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.()
-              : undefined,
+            await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
           );
           return worktreeBase ? { ...view, worktreeBase } : view;
         },

@@ -282,6 +282,23 @@ export function useNewChatSelectionModel({
   // by each successful chat start (`project-chat-defaults.ts`).
   const projectChatDefaultsQuery =
     useScopedProjectChatDefaultsQuery(selectedProjectSlug);
+  const { refetch: refetchProjectChatDefaults } = projectChatDefaultsQuery;
+  const noCommit = projectChatDefaultsQuery.data?.worktreeBase === 'no-commits';
+  useEffect(() => {
+    if (!selectedProjectSlug || !noCommit) return;
+    const recheck = () => {
+      if (document.visibilityState === 'visible')
+        void refetchProjectChatDefaults({ cancelRefetch: false });
+    };
+    const interval = window.setInterval(recheck, 2_000);
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [noCommit, refetchProjectChatDefaults, selectedProjectSlug]);
   // `null`: this Station applies no Project layer here (an older Station, or
   // one that does not compose it); `undefined`: no answer yet.
   const projectChatDefaults = projectChatDefaultsQuery.data ?? undefined;
@@ -661,10 +678,6 @@ export function useNewChatSelectionModel({
     selectedProjectConfig,
     /** The selected Project's new-chat defaults; absent for No project. */
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
-    worktreeBaseNote:
-      selectedProjectSlug && projectChatDefaults?.worktreeBase === 'no-commits'
-        ? 'This repository has no commits yet. Make a first commit to start in a worktree.'
-        : undefined,
     /** A Project is selected and its new-chat defaults could not be read. */
     projectChatDefaultsUnavailable:
       !!selectedProjectSlug && projectChatDefaultsQuery.data === undefined,

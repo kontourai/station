@@ -182,8 +182,12 @@ describe('translateChatError', () => {
         code,
         message:
           'Station could not resolve worktree base HEAD to a Git commit.',
-      }).body,
-    ).toBe(body);
+      }),
+    ).toMatchObject({
+      body,
+      hint: 'If the current branch has no commit yet, make one before starting a chat.',
+      retryable: false,
+    });
   });
 
   it('classifies a 401 status as a bad-credentials failure', () => {

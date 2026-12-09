@@ -22,7 +22,8 @@
  * records a value nor inherits one.
  */
 import { renameSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
@@ -60,7 +61,35 @@ const LABEL = 'Project chat last-used record';
 const MAX_ENTRIES = 256;
 /** One per Agent, newest first. */
 const MAX_MODELS_PER_ENTRY = 16;
-const WORKTREE_BASE_TIMEOUT_MS = 1_000;
+const WORKTREE_BASE_TIMEOUT_MS = 1_500;
+const WORKTREE_BASE_GIT_TIMEOUT_MS = 750;
+
+type WorktreeBase = NonNullable<ProjectChatDefaultsView['worktreeBase']>;
+const worktreeBaseReads = new Map<string, Promise<WorktreeBase>>();
+
+async function checkWorktreeBase(
+  folder: string,
+  signal: AbortSignal,
+): Promise<WorktreeBase> {
+  const root = await realpath(expandTilde(folder));
+  signal.throwIfAborted();
+  const pending = worktreeBaseReads.get(root);
+  if (pending) return pending;
+
+  const read = readProjectRepository(
+    root,
+    root,
+    { index: false, signal, timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS },
+    (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
+  )
+    .then<WorktreeBase>((result) => {
+      if (!result.ok) return 'unchecked';
+      return result.value ? 'commit' : 'no-commits';
+    })
+    .finally(() => worktreeBaseReads.delete(root));
+  worktreeBaseReads.set(root, read);
+  return read;
+}
 
 export async function readProjectChatWorktreeBase(
   project: ProjectConfig,
@@ -75,18 +104,23 @@ export async function readProjectChatWorktreeBase(
     return undefined;
   const folder = project.workingDirectory?.trim();
   if (!folder) return 'unchecked';
-  const root = resolve(expandTilde(folder));
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<WorktreeBase>((done) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      done('unchecked');
+    }, WORKTREE_BASE_TIMEOUT_MS);
+  });
   try {
-    const read = await readProjectRepository(
-      root,
-      root,
-      { timeoutMs: WORKTREE_BASE_TIMEOUT_MS },
-      (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_TIMEOUT_MS),
-    );
-    if (!read.ok) return 'unchecked';
-    return read.value ? 'commit' : 'no-commits';
+    return await Promise.race([
+      checkWorktreeBase(folder, controller.signal),
+      deadline,
+    ]);
   } catch {
     return 'unchecked';
+  } finally {
+    clearTimeout(timer);
   }
 }
 

@@ -137,7 +137,10 @@ export function resolveProjectChatApprovalDefault(input: {
 export interface ProjectChatDefaultsView {
   version: 'station.project-chat-defaults/v1';
   projectSlug: string;
-  /** Present for worktree mode. `unchecked` means the repository read could not confirm HEAD. */
+  /**
+   * Present for worktree mode. `no-commits` means HEAD names no commit.
+   * `unchecked` means the repository was unavailable or the read could not finish.
+   */
   worktreeBase?: 'commit' | 'no-commits' | 'unchecked';
   model: {
     selection: ProjectChatDefaultSelection;
