@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { ProviderSessionSourceAffinity } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { CLAUDE_TRANSCRIPT_NAMESPACE } from '@kontourai/station-shared/extension-transcript-markers';
 import { isRecord } from '../../utils/is-record.js';
 import { createLogger } from '../../utils/logger.js';
 import {
@@ -63,7 +64,7 @@ const MAX_RECORD_TURN_STATE_BYTES = 16 * 1024;
  */
 const MAX_PROMPT_BYTES = 32 * 1024;
 const MAX_TEXT_CHUNK_BYTES = 16 * 1024;
-const PROMPT_SOURCE = 'claude-transcript';
+const PROMPT_SOURCE = CLAUDE_TRANSCRIPT_NAMESPACE;
 /**
  * archive#1997: how many transcript lines `read()` parses between event-loop
  * yields. Without an interior yield, a full `maxBytes` window (2MB of JSONL
@@ -911,8 +912,9 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         (startsTurn ||
           raw.type === 'assistant' ||
           (raw.type === 'user' &&
-            Array.isArray(message.content) &&
-            message.content.some(isClaudeToolResult)))
+            (Array.isArray(message.content)
+              ? message.content.some(isClaudeToolResult)
+              : claudeTaskNotification(message.content) !== undefined)))
       ) {
         retainRecordTurn(recordTurns, recordId, activeTurnId);
       }
@@ -1087,6 +1089,30 @@ interface CachedLeadingIdentity {
   identity: LeadingIdentity;
 }
 
+// The CLI records background-task notices as a standalone wrapper in a
+// string-valued user message. Older rows can lack turn-origin metadata.
+function claudeTaskNotification(content: unknown) {
+  if (
+    typeof content !== 'string' ||
+    !content.trimStart().startsWith('<task-notification>') ||
+    !content.trimEnd().endsWith('</task-notification>')
+  ) {
+    return undefined;
+  }
+  const status = /^<status>([^<\r\n]*)<\/status>\r?$/m.exec(content)?.[1];
+  switch (status) {
+    case 'completed':
+      return 'background-task-finished';
+    case 'failed':
+      return 'background-task-failed';
+    case 'killed':
+    case 'stopped':
+      return 'background-task-stopped';
+    default:
+      return 'background-task-update';
+  }
+}
+
 function claudeUserPrompt(
   record: Record<string, unknown>,
   message: Record<string, unknown> | undefined,
@@ -1100,7 +1126,9 @@ function claudeUserPrompt(
     return undefined;
   }
   const content = message?.content;
-  if (typeof content === 'string') return content;
+  if (typeof content === 'string') {
+    return claudeTaskNotification(content) === undefined ? content : undefined;
+  }
   // The CLI stamps SDK prompts with both fields. Text-shaped reminders and
   // tool follow-ups can also use the user role without being SDK prompts.
   if (
@@ -1179,6 +1207,28 @@ function mapClaudeRecord(
         ],
         nextTurnId: turnId,
         startsTurn: { createdAt, recordId, threadId: session.threadId },
+      };
+    }
+    const notification = claudeTaskNotification(content);
+    if (notification) {
+      return {
+        events: [
+          {
+            ...base,
+            turnId: activeTurnId,
+            eventId: eventId(
+              session.sessionId,
+              recordId,
+              0,
+              'task-notification',
+            ),
+            method: 'extension.notification',
+            namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+            type: notification,
+            payload: {},
+          },
+        ],
+        nextTurnId: activeTurnId,
       };
     }
     if (Array.isArray(content)) {

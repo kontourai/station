@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { MAX_EVENT_STORE_INGRESS_BYTES } from '../../../services/orchestration/event-store.js';
 import { projectSessionLifecycle } from '../../../services/orchestration/session-lifecycle-service.js';
@@ -1480,6 +1481,89 @@ describe('ClaudeTranscriptSessionSource', () => {
       arguments: { path: '/private/path' },
     });
   });
+
+  test.each([
+    ['<status>completed</status>', 'Background task finished'],
+    ['<status>failed</status>', 'Background task failed'],
+    ['<status>killed</status>', 'Background task stopped'],
+    ['<status>stopped</status>', 'Background task stopped'],
+    ['<event>updated</event>', 'Background task update'],
+  ])(
+    'projects %s as one background task event without starting a turn',
+    async (status, label) => {
+      const root = fixtureDir();
+      const directory = join(root, 'projects', 'encoded-project');
+      mkdirSync(directory, { recursive: true });
+      const metadata = {
+        sessionId: 'session-a',
+        cwd: '/workspace/project',
+        timestamp: '2026-07-22T00:00:00.000Z',
+      };
+      const prompt = 'Check the <task-notification> format.';
+      writeFileSync(
+        join(directory, 'session-a.jsonl'),
+        [
+          {
+            ...metadata,
+            type: 'user',
+            uuid: 'user-1',
+            message: { role: 'user', content: prompt },
+          },
+          {
+            ...metadata,
+            type: 'user',
+            uuid: 'notice-1',
+            parentUuid: 'user-1',
+            origin: { kind: 'task-notification' },
+            promptSource: 'system',
+            rowSource: 'recorded',
+            message: {
+              role: 'user',
+              content: [
+                '<task-notification>',
+                '<task-id>task-1</task-id>',
+                status,
+                '<summary>Checked the sample file</summary>',
+                '</task-notification>',
+              ].join('\n'),
+            },
+          },
+          {
+            ...metadata,
+            type: 'assistant',
+            uuid: 'assistant-1',
+            parentUuid: 'notice-1',
+            message: { content: [{ type: 'text', text: 'Checked.' }] },
+          },
+          {
+            ...metadata,
+            type: 'system',
+            subtype: 'turn_duration',
+            uuid: 'done-1',
+            parentUuid: 'assistant-1',
+          },
+        ]
+          .map(record)
+          .join(''),
+      );
+      const source = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [session] = (await source.discover()).sessions;
+      const { events } = await source.read(session);
+
+      expect(
+        events.filter((event) => event.method === 'turn.started'),
+      ).toMatchObject([{ turnId: 'user-1', prompt }]);
+      expect(events.at(-1)).toMatchObject({
+        method: 'turn.completed',
+        turnId: 'user-1',
+      });
+      expect(projectRuntimeEventsToMessages(events)).toMatchObject([
+        { role: 'user', parts: [{ text: prompt }] },
+        { role: 'assistant', parts: [{ text: 'Checked.' }] },
+        { role: 'system', parts: [{ type: 'transcript-marker', text: label }] },
+      ]);
+    },
+  );
 
   test('continues a multi-event JSONL line without dropping events at the cap', async () => {
     const root = fixtureDir();
