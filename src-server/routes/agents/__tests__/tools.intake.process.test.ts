@@ -9,6 +9,7 @@ import { ConfigLoader } from '../../../domain/config-loader.js';
 import { loadAgentTools } from '../../../runtime/mcp/mcp-manager.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createMCPToolProvenanceGeneration } from '../../../services/orchestration/mcp-tool-provenance.js';
+import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { MCPService } from '../../../services/plugins/mcp-service.js';
 import { createToolRoutes } from '../tools.js';
 
@@ -42,10 +43,18 @@ test('reviewed create stays off, reserves the id, writes secrets separately, and
     undefined,
     custody,
   );
+  let attachmentId: string | undefined;
+  const attachedAgent = () => ({
+    name: 'Fixture Agent',
+    tools: {
+      mcpServers: ['fixture-tool'],
+      mcpServerInstances: attachmentId ? { 'fixture-tool': attachmentId } : {},
+    },
+  });
   const loadTools = () =>
     loadAgentTools(
       'fixture-agent',
-      { name: 'Fixture Agent', tools: { mcpServers: ['fixture-tool'] } },
+      attachedAgent(),
       loader,
       configs,
       status,
@@ -71,9 +80,9 @@ test('reviewed create stays off, reserves the id, writes secrets separately, and
       },
     },
   );
-  const post = (path: string, body: unknown) => {
+  const request = (path: string, body?: unknown, method = 'POST') => {
     const request = new Request(`http://station.test${path}`, {
-      method: 'POST',
+      method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
@@ -123,11 +132,13 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     args: [fixture, marker],
     enabled: true,
   };
-  const created = await post('/reviewed', definition);
+  const created = await request('/reviewed', definition);
   expect(created.status, await created.clone().text()).toBe(201);
   const receipt = (await readJson(created)).data;
   expect(receipt.enabled).toBe(false);
-  const collision = await post('/reviewed', {
+  attachmentId = receipt.instanceId;
+  expect(attachmentId).toEqual(expect.any(String));
+  const collision = await request('/reviewed', {
     ...definition,
     displayName: 'Replacement',
   });
@@ -145,7 +156,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       endpoint: 'https://reports.example/mcp?token=query-sentinel',
     },
   ]) {
-    const refusal = await post('/reviewed', {
+    const refusal = await request('/reviewed', {
       ...definition,
       id: 'denied',
       ...disallowed,
@@ -153,7 +164,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(refusal.status).toBe(400);
     expect(await refusal.text()).not.toContain('sentinel');
   }
-  const credentials = await post('/fixture-tool/environment', {
+  const credentials = await request('/fixture-tool/environment', {
     executionReview: receipt.executionReview,
     values: { STATION_FIXTURE_SECURE: 'fixture-secure-value' },
   });
@@ -177,8 +188,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(projected.status).toBe(200);
     expect(await projected.text()).not.toContain('fixture-secure-value');
   }
-  expect((await post('/fixture-tool/reconnect', {})).ok).toBe(false);
-  expect((await post('/fixture-tool/enabled', { enabled: true })).ok).toBe(
+  expect((await request('/fixture-tool/reconnect', {})).ok).toBe(false);
+  expect((await request('/fixture-tool/enabled', { enabled: true })).ok).toBe(
     false,
   );
   const list = await readJson(await app.request('/'));
@@ -193,7 +204,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   operator = false;
   expect(
     (
-      await post('/fixture-tool/reconnect', {
+      await request('/fixture-tool/reconnect', {
         executionReview: secure.executionReview,
       })
     ).status,
@@ -201,7 +212,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   operator = true;
   expect(
     (
-      await post('/fixture-tool/reconnect', {
+      await request('/fixture-tool/reconnect', {
         executionReview: receipt.executionReview,
       })
     ).ok,
@@ -211,7 +222,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   });
   vi.stubEnv('STATION_FIXTURE_INHERITED', 'fixture-inherited-value');
   try {
-    const checked = await post('/fixture-tool/reconnect', {
+    const checked = await request('/fixture-tool/reconnect', {
       executionReview: secure.executionReview,
     });
     expect(checked.status, await checked.clone().text()).toBe(200);
@@ -227,7 +238,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect((await readFile(marker, 'utf8')).trim().split('\n')).toEqual(starts);
 
     vi.stubEnv('STATION_FIXTURE_CHECK_REFUSAL', '1');
-    const failed = await post('/fixture-tool/reconnect', {
+    const failed = await request('/fixture-tool/reconnect', {
       executionReview: secure.executionReview,
     });
     const failure = await readJson(failed);
@@ -242,7 +253,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(await loadTools()).toEqual([]);
 
     vi.stubEnv('STATION_FIXTURE_CHECK_REFUSAL', undefined);
-    const enabled = await post('/fixture-tool/enabled', {
+    const enabled = await request('/fixture-tool/enabled', {
       enabled: true,
       executionReview: secure.executionReview,
     });
@@ -256,10 +267,43 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     );
     expect(() => process.kill(warmedPid, 0)).not.toThrow();
 
-    const disabled = await post('/fixture-tool/enabled', { enabled: false });
+    const disabled = await request('/fixture-tool/enabled', { enabled: false });
     expect(disabled.status).toBe(200);
     expect(activeTools).toEqual([]);
     expect(() => process.kill(warmedPid, 0)).toThrow(/ESRCH/);
+
+    const removed = await request('/fixture-tool', undefined, 'DELETE');
+    expect(removed.status).toBe(200);
+    const replacement = await request('/reviewed', definition);
+    expect(replacement.status).toBe(201);
+    const newReceipt = (await readJson(replacement)).data;
+    expect(newReceipt.instanceId).not.toBe(attachmentId);
+    const previousStarts = await readFile(marker, 'utf8');
+    const activatedReplacement = await request('/fixture-tool/enabled', {
+      enabled: true,
+      executionReview: newReceipt.executionReview,
+    });
+    expect(activatedReplacement.status).toBe(200);
+    expect((await readJson(activatedReplacement)).data.enabled).toBe(true);
+    expect(activeTools).toEqual([]);
+    expect(await readFile(marker, 'utf8')).toBe(previousStarts);
+
+    const resolveSession = createSessionAgentResolver({
+      loadAgentSpec: async () => attachedAgent(),
+      resolveToolServer: (id) => loader.loadIntegration(id),
+      resolveSkillDir: async () => null,
+      toolServerInstanceId: (id) => service.installedInstanceId(id),
+    });
+    const external = {
+      threadId: 'fixture-thread',
+      provider: 'claude',
+      metadata: { agentSlug: 'fixture-agent' },
+    };
+    expect((await resolveSession(external)).agent?.toolServers).toEqual([]);
+    attachmentId = newReceipt.instanceId;
+    expect((await resolveSession(external)).agent?.toolServers).toMatchObject([
+      { id: 'fixture-tool' },
+    ]);
   } finally {
     await custody.reset();
     vi.unstubAllEnvs();
