@@ -387,23 +387,19 @@ export function ProjectSidebarRow({
         )}
       </div>
 
-      {showProjectChildren && (
-        <>
-          {showChips && (
-            <ProjectSidebarViews
-              projectName={project.name}
-              chips={chips}
-              isPending={isPending}
-              isError={isError}
-              retry={() => void refetch()}
-            />
-          )}
-          {showProjectChats && (
-            <ChatSidebarSlot name={`project:${project.slug}`} />
-          )}
-          {showChips && conversations}
-        </>
+      {showProjectChildren && showChips && (
+        <ProjectSidebarViews
+          projectName={project.name}
+          chips={chips}
+          isPending={isPending}
+          isError={isError}
+          retry={() => void refetch()}
+        />
       )}
+      {showProjectChats && (
+        <ChatSidebarSlot name={`project:${project.slug}`} hidden={folded} />
+      )}
+      {showProjectChildren && showChips && conversations}
       <SidebarPopover
         open={collapsed && menuOpen}
         anchorRef={triggerRef}

@@ -318,9 +318,19 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
         <ChatSidebarSlotsProvider>
           <aside aria-label="Project chats">
             <ChatSidebarSlot name="project:workshop" />
+            <ChatSidebarSlot name="ungrouped" />
           </aside>
           <ChatWorkspaceLists
-            items={[child, parent]}
+            items={[
+              child,
+              parent,
+              {
+                ...item('archived', 'Finish archived work'),
+                updatedAt: NOW - 120000,
+                projectSlug: 'archive',
+                projectLabel: 'Archived workshop',
+              },
+            ]}
             paletteId="test-chat-palette"
             paletteOpen
             anchor={() => null}
@@ -345,14 +355,18 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
     </QueryClientProvider>
   );
   const rendered = renderWithIsolatedConnections(view(new Map()));
-  const sidebar = within(
-    screen.getByRole('complementary', { name: 'Project chats' }),
-  );
+  const sidebar = screen.getByRole('complementary', { name: 'Project chats' });
+  const archive = within(sidebar).getByRole('region', {
+    name: 'Archived workshop',
+  });
+  expect(
+    within(archive).getByRole('button', { name: /Finish archived work/i }),
+  ).toBeTruthy();
   const palette = within(
     await screen.findByRole('dialog', { name: 'Open chat' }),
   );
-  expect(sidebar.getAllByRole('button')[0]).toBe(
-    sidebar.getByRole('button', { name: /Side question/i }),
+  expect(within(sidebar).getAllByRole('button')[0]).toBe(
+    within(sidebar).getByRole('button', { name: /Side question/i }),
   );
   expect(palette.getAllByRole('option')[0]).toBe(
     palette.getByRole('option', { name: /Side question/i }),
@@ -364,9 +378,9 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
 
   rendered.rerender(view(inventory));
 
-  expect(sidebar.getAllByRole('button')).toEqual([
-    sidebar.getByRole('button', { name: /^Main question/i }),
-    sidebar.getByRole('button', {
+  expect(within(sidebar).getAllByRole('button').slice(0, 2)).toEqual([
+    within(sidebar).getByRole('button', { name: /^Main question/i }),
+    within(sidebar).getByRole('button', {
       name: /Side question.*side chat of Main question/i,
     }),
   ]);

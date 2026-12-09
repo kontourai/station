@@ -200,7 +200,11 @@ export function ChatWorkspaceLists({
       group.localProject ? [[group.localProject, group] as const] : [],
     ),
   );
-  const ungrouped = groups.filter((group) => !group.localProject);
+  const projectSlots = new Set(slots.map(({ name }) => name));
+  const ungrouped = groups.filter(
+    (group) =>
+      !group.localProject || !projectSlots.has(`project:${group.localProject}`),
+  );
 
   return (
     <>

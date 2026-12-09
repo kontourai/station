@@ -29,7 +29,13 @@ export function useChatSidebarSlots() {
   return useContext(ChatSidebarSlotsContext);
 }
 
-export function ChatSidebarSlot({ name }: { name: SlotName }) {
+export function ChatSidebarSlot({
+  name,
+  hidden,
+}: {
+  name: SlotName;
+  hidden?: boolean;
+}) {
   const register = useContext(RegisterSlotContext);
   const ref = useCallback(
     (element: HTMLDivElement | null) => {
@@ -40,5 +46,5 @@ export function ChatSidebarSlot({ name }: { name: SlotName }) {
     },
     [register, name],
   );
-  return <div ref={ref} />;
+  return <div ref={ref} hidden={hidden} />;
 }
