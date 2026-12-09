@@ -1755,6 +1755,18 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
         .listRequests()
         .find((item) => item.requestId === pending.requestId)?.status,
     ).toBe('pending');
+    const statusPath = `/api/pairing/device-access-transactions/${transaction.id}`;
+    const statusReads = await Promise.all([
+      h.read(signed.cookie, statusPath),
+      h.api.request(statusPath, {
+        headers: { authorization: `Bearer ${h.operator.credential}` },
+      }),
+    ]);
+    for (const status of statusReads) {
+      expect(status.status).toBe(200);
+      expect(status.headers.get('cache-control')).toBe('no-store');
+      expect(await status.json()).toEqual({ status: 'pending' });
+    }
     const review = await reviewChange(h, signed, transaction.id);
     expect(review.html).toContain('Number shown on “New browser”');
     expect(review.html).toContain('name="matchNumber"');
@@ -1815,6 +1827,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       },
     );
     expect(fromApp.status).toBe(403);
+    expect(await fromApp.json()).toEqual({ error: 'origin_mismatch' });
     const missing = await commitChange(h, signed, transaction.id, firstReview);
     expect(missing.status).toBe(409);
     expect(await missing.json()).toEqual({ error: 'match_number_invalid' });
