@@ -39,7 +39,7 @@
       "caption": "Inspect the address and check status for a saved local provider.",
       "scenario": "Customize \u2192 Providers \u2192 saved provider",
       "evidence": "Mounted Station browser UI at 1440 \u00d7 900 in dark theme with sample API responses. Ready is fixture data, and Last check reads Not checked. No provider request or credential entry.",
-      "capturedRevision": "b8154b9f236f197fac62a0b74bc9eaa413658f66",
+      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
       "documents": [
         "docs/guides/connections.md",
         "docs/learn/walkthroughs.md",
@@ -78,12 +78,12 @@
     {
       "path": "docs/learn/media/connections-tour.webm",
       "kind": "video",
-      "digest": "8f342768f90a9eb5d126739f49ead9d0bb66a66b11c12afd23a8b0c1dd16e733",
+      "digest": "fd2bdecdba2f3005c8de6a63665ae3a553b8ba9582d36748cd20338d39750cb2",
       "alt": "Browse Providers, inspect an example provider and open Engines.",
       "caption": "View the Providers list, a saved local provider and the Engines overview.",
       "scenario": "Customize \u2192 Providers and Engines",
-      "evidence": "5.84-second silent Chromium recording of mounted Station UI at 1440 \u00d7 900 in dark theme with sample API responses. The Engines overview has no connected engines. No setup, provider check, sign-in or inference.",
-      "capturedRevision": "b8154b9f236f197fac62a0b74bc9eaa413658f66",
+      "evidence": "5.8-second silent Chromium recording of mounted Station UI at 1440 \u00d7 900 in dark theme with sample API responses. The Engines overview has no connected engines. No setup, provider check, sign-in or inference.",
+      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
       "documents": [
         "docs/guides/connections.md",
         "docs/learn/walkthroughs.md"
@@ -172,12 +172,12 @@
     {
       "path": "docs/learn/media/oauth-mcp-sign-in-comparison.png",
       "kind": "image",
-      "digest": "dc2de70a245a7cb3bc649ce99b0a3cfe5c35c859e501aa74590fb737dfcc92da",
+      "digest": "00c5166584b9a80dd77246e24a553c2b140d3b05cfef744e9dee841ad8687702",
       "alt": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "caption": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "scenario": "Customize \u2192 Tools \u2192 shared account sign-in",
       "evidence": "Mounted Station browser UI in Chromium dark theme with sample API responses and a neutral Workspace MCP fixture. The image is cropped to the sign-in controls. It shows the shared Station account and the suggested workspace.read scope before sign-in. No credentials or OAuth flow.",
-      "capturedRevision": "b8154b9f236f197fac62a0b74bc9eaa413658f66",
+      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
       "documents": [
         "docs/guides/connections.md"
       ]

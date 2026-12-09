@@ -36,16 +36,14 @@ these two — there is no third shape.
   renders `<SplitPaneLayout>` directly as its list+detail shell. Neither Providers nor Engines does
   any more: Providers is a flow page whose rows open each provider's own page, and Engines is the
   grouped list in `src-ui/src/views/engines/EnginesPage.tsx`, where each engine's page is its own
-  route in `src-ui/src/views/AgentConnectionView.tsx`. The former tool-management view was deleted and has no live UI consumer;
-  its server routes remain live (no CLI equivalent exists for agent-tools
-  management — see archive#2693).
+  route in `src-ui/src/views/AgentConnectionView.tsx`. Tool servers also use a
+  full-width flow frame for the list and each server's detail route.
 - **Also present, nested:** `src-ui/src/views/SkillsView.tsx` renders a `<SplitPaneLayout>` for
   its skills list *inside* an outer `.page--full` root wrapper (see §1.2) — the two skeletons are
   not mutually exclusive at different DOM levels; a page-layout root can host a `SplitPaneLayout`
-  as its primary content when the page itself needs chrome (e.g. the Skills page tabs) above the
-  list+detail pane. For the purposes of the six-view mapping in §3, each named view's *governing*
-  skeleton is judged by the shape of its primary content, not by which root CSS class technically
-  wraps it.
+  as its primary content when the page itself needs chrome above the list+detail
+  pane. Skills puts its tabs in the page-frame body inset. The six-view
+  mapping in §3 follows the shape of each view's primary content.
 
 ### 1.2 `page-layout.css` + `DetailHeader` family — single-page
 
