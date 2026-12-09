@@ -2045,7 +2045,9 @@ export function HostDevicePairingPanel({
   onReconnect,
   renderPairingEndpointSuggestions,
   quickPair = false,
+  focusRequestId,
 }: {
+  focusRequestId?: string;
   /**
    * "Pair phone": open straight to a pairing code on the best route this
    * Station reports, with every other reachable route one tap away. The
@@ -2077,6 +2079,10 @@ export function HostDevicePairingPanel({
   const [offer, setOffer] = useState<DevicePairingOffer | null>(null);
   const [qrTarget, setQrTarget] = useState<'app' | 'scanner'>('app');
   const [requests, setRequests] = useState<DevicePairingRequest[]>([]);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const visibleRequests = focusRequestId
+    ? requests.filter((request) => request.requestId === focusRequestId)
+    : requests;
   const [personBindingSelection, setPersonBindingSelection] = useState<{
     apiBase: string;
     requests: ReadonlySet<string>;
@@ -2298,6 +2304,7 @@ export function HostDevicePairingPanel({
         }
         if (requestResponse.ok && requestBody) {
           setRequests(requestBody.requests ?? []);
+          setRequestsLoaded(true);
           setAccountReview((review) =>
             review &&
             (requestBody.requests ?? []).some(
@@ -2910,13 +2917,20 @@ export function HostDevicePairingPanel({
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      {requests.length > 0 && (
+      {focusRequestId && !error && visibleRequests.length === 0 && (
+        <p role="status">
+          {requestsLoaded
+            ? 'That request has already been decided or has expired. Nothing was changed.'
+            : 'Loading access request…'}
+        </p>
+      )}
+      {visibleRequests.length > 0 && (
         <section
           aria-label="Device access requests"
           style={{ display: 'grid', gap: 10 }}
         >
           <strong>Access requests</strong>
-          {requests.map((request) => (
+          {visibleRequests.map((request) => (
             <div
               key={request.requestId}
               style={{
@@ -3411,7 +3425,7 @@ export function HostDevicePairingPanel({
           )}
         </section>
       )}
-      {quickPair && (offer || !showOtherOptions) ? (
+      {focusRequestId ? null : quickPair && (offer || !showOtherOptions) ? (
         <div className="pairing-quick">
           <div className="pairing-quick__routes">
             {routes !== null && routes.length > 0 && (
@@ -3840,7 +3854,7 @@ export function HostDevicePairingPanel({
         </div>
       )}
 
-      {devices.length > 0 && (
+      {!focusRequestId && devices.length > 0 && (
         <section aria-label="Devices with access">
           <PairedDeviceList
             devices={devices}
@@ -3927,9 +3941,11 @@ export function HostDevicePairingPanel({
           )}
         </div>
       )}
-      <small style={{ color: 'var(--text-secondary, #999)' }}>
-        New devices appear in Devices with access once approved.
-      </small>
+      {!focusRequestId && (
+        <small style={{ color: 'var(--text-secondary, #999)' }}>
+          New devices appear in Devices with access once approved.
+        </small>
+      )}
       <button
         type="button"
         onClick={async () => {

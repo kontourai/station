@@ -122,7 +122,7 @@ export function PendingAccessRequests({
       .getElementById('access-request-' + focusRequest)
       ?.scrollIntoView?.({ block: 'nearest' });
     if (focusedRow.requiresAccountBinding)
-      openConnectionsModal({ mode: 'pair-host' });
+      openConnectionsModal({ mode: 'pair-host', focusRequestId: focusRequest });
     else setReviewing({ request: focusedRow, apiBase });
   }, [apiBase, focusRequest, focusedRow]);
 
@@ -217,7 +217,10 @@ export function PendingAccessRequests({
                     onClick={() => {
                       deny.reset();
                       if (request.requiresAccountBinding)
-                        openConnectionsModal({ mode: 'pair-host' });
+                        openConnectionsModal({
+                          mode: 'pair-host',
+                          focusRequestId: requestId,
+                        });
                       else setReviewing({ request, apiBase });
                     }}
                   >

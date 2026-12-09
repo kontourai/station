@@ -3782,6 +3782,83 @@ describe('explicit verified-person pairing consent', () => {
     },
   );
 
+  test('focused account review offers only the requested browser and posts its exact request', async () => {
+    const base = 'https://station.example.test';
+    const target = {
+      requestId: 'selected',
+      offerId: 'selected-offer',
+      deviceName: 'Selected browser',
+      status: 'pending',
+      source: 'same-origin',
+      scope: 'orchestration:read',
+      requireAccountBinding: true,
+      numberEntry: 'passkey-page',
+      accountCandidate: {
+        issuer: 'https://accounts.example.test',
+        subject: 'account-123',
+        displayName: 'Fixture account',
+      },
+      expiresAt: Date.now() + 60_000,
+    };
+    const other = {
+      ...target,
+      requestId: 'other',
+      offerId: 'other-offer',
+      deviceName: 'Another browser',
+    };
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const reviewPath = '/api/pairing/requests/selected/account-consent';
+    const request = vi.fn<typeof fetch>(async (input) => {
+      switch (new URL(String(input)).pathname) {
+        case '/api/pairing/requests':
+          return response({ requests: [other, target] });
+        case '/api/pairing/devices':
+          return response({ devices: [] });
+        case reviewPath:
+          return response(
+            {
+              status: 'step_up_required',
+              transaction: {
+                id: 'review',
+                reviewUrl: 'https://station.example.test:8443/consent/review',
+                expiresAt: Date.now() + 60_000,
+              },
+            },
+            202,
+          );
+        default:
+          return response({ error: 'unexpected' }, 500);
+      }
+    });
+    render(
+      <HostDevicePairingPanel
+        apiBase={base}
+        publicEndpoint={base}
+        getCredential={() => undefined}
+        request={request}
+        onCancel={vi.fn()}
+        focusRequestId={target.requestId}
+      />,
+    );
+    await screen.findByText(target.deviceName, { exact: true });
+    expect(screen.queryByText(other.deviceName, { exact: true })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Create pairing code' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: /Use Fixture account’s Project access/,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('link', { name: 'Review access change' });
+    const decisions = request.mock.calls.filter(
+      ([, init]) => init?.method === 'POST',
+    );
+    expect(decisions).toHaveLength(1);
+    expect(new URL(String(decisions[0]?.[0])).pathname).toBe(reviewPath);
+  });
+
   test('account binding opens the passkey consent review after an explicit choice', async () => {
     const request = {
       requestId: 'account-request',

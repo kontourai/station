@@ -58,6 +58,7 @@ export interface ConnectionManagerModalProps {
     credential?: string,
   ) => Promise<StationCompatibilityResult>;
   initialPanel?: ConnectionManagerPanel;
+  focusRequestId?: string;
   /** Optional host-owned connection route content in the Stations list footer. */
   listFooterContent?: ReactNode;
   /** Host-owned controls for the expanded saved Station row. */
@@ -142,6 +143,7 @@ export function ConnectionManagerModal({
   guardConnectionChange,
   checkCompatibility,
   initialPanel,
+  focusRequestId,
   listFooterContent,
   renderConnectionDetails,
   onConnectStation,
@@ -176,6 +178,7 @@ export function ConnectionManagerModal({
         guardConnectionChange={guardConnectionChange}
         checkCompatibility={checkCompatibility}
         initialPanel={initialPanel}
+        focusRequestId={focusRequestId}
         listFooterContent={listFooterContent}
         renderConnectionDetails={renderConnectionDetails}
         onConnectStation={onConnectStation}

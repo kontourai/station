@@ -1,5 +1,3 @@
-import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
-import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 /**
  * OnboardingGate keeps the shell available when a Station endpoint is
  * unavailable. ConnectionBannerSource owns reachability disclosure while this
@@ -72,6 +70,8 @@ import {
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
+import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
+import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 
 type ConnectionModalMode =
   | 'list'
@@ -158,6 +158,17 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
   const [showModal, setShowModal] = useState(false);
+  const [focusedPairing, setFocusedPairing] = useState<{
+    requestId: string;
+    apiBase: string;
+  }>();
+  const focusedPairingChangedStation =
+    focusedPairing !== undefined && focusedPairing.apiBase !== apiBase;
+  useEffect(() => {
+    if (!focusedPairingChangedStation) return;
+    setFocusedPairing(undefined);
+    setShowModal(false);
+  }, [focusedPairingChangedStation]);
   const [stationSetup, setStationSetup] =
     useState<OpenConnectionsModalDetail | null>(null);
   const [stationSetupOpen, setStationSetupOpen] = useState(false);
@@ -173,6 +184,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const closeConnectionModal = () => {
     modalAwaitingRequestIdRef.current = null;
     setMismatchedRequestId(undefined);
+    setFocusedPairing(undefined);
     showModalRef.current = false;
     setShowModal(false);
     pairingPayloadRef.current = undefined;
@@ -367,6 +379,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         return;
       }
       setStationSetupOpen(false);
+      setFocusedPairing(
+        detail?.mode === 'pair-host' && detail.focusRequestId
+          ? { requestId: detail.focusRequestId, apiBase }
+          : undefined,
+      );
       // Anything unrecognized falls back to the list, which is the only
       // panel that is correct for every connection state.
       setConnectionModalMode(
@@ -394,7 +411,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     if (pending) showConnections(pending);
     return () =>
       window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, openConnections);
-  }, []);
+  }, [apiBase]);
 
   // The durable service can only request this one reviewed destination. Consume
   // it once and strip it immediately so refreshes do not repeatedly reopen UI.
@@ -833,8 +850,18 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         />
       ) : null}
       <ConnectionManagerModal
+        key={
+          connectionModalMode === 'pair-host'
+            ? focusedPairing?.requestId
+            : undefined
+        }
         connectionLabel={connectionLabel}
-        isOpen={showModal}
+        isOpen={showModal && !focusedPairingChangedStation}
+        focusRequestId={
+          connectionModalMode === 'pair-host'
+            ? focusedPairing?.requestId
+            : undefined
+        }
         onClose={closeConnectionModal}
         checkHealth={checkServerHealthDetailed}
         activeHealth={

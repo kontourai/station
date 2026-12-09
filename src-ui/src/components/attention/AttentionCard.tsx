@@ -563,7 +563,10 @@ function DevicePairingActions({
           className="notice-action--primary"
           onClick={() => {
             if (item.requiresAccountBinding)
-              openConnectionsModal({ mode: 'pair-host' });
+              openConnectionsModal({
+                mode: 'pair-host',
+                focusRequestId: item.source.requestId,
+              });
             else setReviewing(reviewTarget);
           }}
         >

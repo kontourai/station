@@ -315,12 +315,21 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.getByText(/can’t grant that access/)).toBeTruthy();
   });
 
-  it('hands a request that must be linked to an account to the full review, and approves nothing itself', () => {
-    state.requests = [request({ requiresAccountBinding: true })];
-    render(<PendingAccessRequests />);
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  it('hands only the account request named in a tray link to Connections', () => {
+    state.requests = [
+      request({ requiresAccountBinding: true }),
+      request({
+        deviceName: 'Another browser',
+        source: { requestId: 'req-2' },
+        requiresAccountBinding: true,
+      }),
+    ];
+    render(<PendingAccessRequests focusRequest="req-2" />);
     expect(state.confirm).not.toHaveBeenCalled();
-    expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+    expect(consumePendingConnectionsModal()).toEqual({
+      mode: 'pair-host',
+      focusRequestId: 'req-2',
+    });
   });
 
   it('lists every device that is asking, each with its own decision', () => {
