@@ -42,9 +42,10 @@ export function ConnectionManagerDiscoverPanel({
   const permissionRequired = providers.some(
     (provider) => provider.status === 'permission-required',
   );
-  const denied = providers.some(
+  const deniedProvider = providers.find(
     (provider) => provider.status === 'permission-denied',
   );
+  const denied = Boolean(deniedProvider);
   const unavailable = providers.some(
     (provider) => provider.status === 'unavailable',
   );
@@ -73,7 +74,9 @@ export function ConnectionManagerDiscoverPanel({
                 : permissionRequired
                   ? 'Allow local network access when asked. After returning to Station, choose Check again.'
                   : denied
-                    ? 'Local network permission is denied. Allow access in system settings, then check again.'
+                    ? deniedProvider?.remedy
+                      ? `Local network permission is denied. ${deniedProvider.remedy}`
+                      : 'Local network permission is denied. Allow access in system settings, then check again.'
                     : unavailable
                       ? 'Local network discovery is unavailable on this device. Use a QR code or address.'
                       : timedOut
