@@ -7290,6 +7290,9 @@ The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) expor
 `usePeerEnrollmentQuery(apiBase, id, requestScope?, config?)` and
 `useStartPeerEnrollmentMutation`, `useCompletePeerEnrollmentMutation`, and
 `useCancelPeerEnrollmentMutation`, each taking `(apiBase, requestScope?)`.
+The detail query's `config.refetchInterval` accepts milliseconds, `false`, or a
+React Query callback that reads the current `PeerEnrollment` and chooses when
+to poll again.
 Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.

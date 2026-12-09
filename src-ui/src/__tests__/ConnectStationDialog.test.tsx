@@ -165,6 +165,15 @@ const pending: PeerEnrollment = {
   status: 'pending',
   expiresAt: Date.now() + 60_000,
 };
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((fulfill) => {
+    resolve = fulfill;
+  });
+  return { promise, resolve };
+}
+
 function mount(
   peerOnly = true,
   store?: ConnectionStore,
@@ -619,7 +628,7 @@ describe('Connect Station grant composition', () => {
   });
 
   test('starting a peer request waits for its reservation before reading status', async () => {
-    const start = Promise.withResolvers<PeerEnrollment>();
+    const start = deferred<PeerEnrollment>();
     wire.start.mockReturnValueOnce(start.promise);
     wire.get.mockImplementation(async (_base, id) => ({
       ...pending,

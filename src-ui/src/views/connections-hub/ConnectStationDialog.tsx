@@ -29,7 +29,7 @@ import {
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useMutation } from '@tanstack/react-query';
+import { type Query, useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -342,7 +342,7 @@ export function ConnectStationDialog({
     scope,
     {
       enabled: Boolean(reservation) && peerAvailable && !start.isPending,
-      refetchInterval: (query) => {
+      refetchInterval: (query: Query<PeerEnrollment>) => {
         const status = query.state.data?.status ?? enrollment?.status;
         return status === 'connected' ||
           status === 'cancelled' ||
