@@ -2,6 +2,7 @@ import type {
   AttentionItem,
   AttentionSourceUnavailable,
 } from '@kontourai/station-sdk';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { attentionCountLabel } from '../../utils/attention';
 import { useInboxContext } from '../notifications/inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from '../notifications/snooze';
@@ -20,6 +21,18 @@ function unavailableSourcesNotice(
     )
     .join(', ');
   return `Some work needing you could not be read, so this list may be incomplete: ${detail}.`;
+}
+
+export function UnavailableAttentionSources({
+  sources,
+}: {
+  sources: readonly AttentionSourceUnavailable[];
+}) {
+  return sources.length ? (
+    <p className="inbox-source-notice" role="alert">
+      {unavailableSourcesNotice(sources)}
+    </p>
+  ) : null;
 }
 
 export function AttentionSection({
@@ -52,6 +65,7 @@ export function AttentionSection({
   onMarkDone?: (item: AttentionItem) => void;
 }) {
   const contextFor = useInboxContext();
+  const authority = useHostRequestAuthorityScope();
   const snooze = useInboxSnooze();
   const countLabel = attentionCountLabel({
     // This page narrows by its history filters; the tray narrows by
@@ -65,9 +79,7 @@ export function AttentionSection({
       region
       title={`Needs you${countLabel ? ` · ${countLabel}` : ''}`}
     >
-      {unavailableSources.length > 0 ? (
-        <p role="alert">{unavailableSourcesNotice(unavailableSources)}</p>
-      ) : null}
+      <UnavailableAttentionSources sources={unavailableSources} />
       {items.length === 0 ? (
         <Empty
           variant="compact"
@@ -82,7 +94,7 @@ export function AttentionSection({
         <div className="notifications-page__list">
           {items.map((item) => (
             <AttentionCard
-              key={item.id}
+              key={JSON.stringify([authority?.authorityKey, item.id])}
               item={item}
               context={contextFor.forAttention(item)}
               onMarkDone={onMarkDone}

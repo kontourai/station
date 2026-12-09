@@ -1,5 +1,11 @@
 .input-reply {
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.input-reply .chat-input {
+  max-height: none;
+  overflow: visible;
 }
 .input-reply button {
   min-height: 44px;

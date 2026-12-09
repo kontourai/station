@@ -290,17 +290,13 @@ the same `perProject` level, from silently muting turn and approval alerts.
 ## Approval actions in the running client
 
 The in-app approval toast sends the selected decision and opens its originating
-conversation. An accepted approval action in notification history or Attention
-also opens that conversation; a runtime Activity link is converted to the chat
-dock for this decision action. An Attention row's own Open session link is that
-dock href (`notificationSessionHref`) for a session on this Station, a failed
-one included, so the row and its alert open the same chat. A stored Activity
-link still opens the session reader in Chat. These client actions do not add
-approval buttons to native push or change background delivery guarantees. A
-request answered with a form (a harness question) carries no decision actions
-in notification history or Attention: an Allow or Deny there names no answer
-and no exact request event, so the command route would refuse it. Its Open
-session link leads to the form.
+conversation. Inbox and bell rows bind a decision to the current viewer and the
+inspected request event. A confirmed decision stays in the row with an **Open
+chat** link. A positive decision requires the complete command or tool
+arguments to be visible. Forms and requests without complete, safely
+displayable evidence use their existing chat review path. A stored Activity
+link still opens the session reader in Chat. Native push carries links to
+Station surfaces and uses the existing background delivery rules.
 A request whose content, or the content of a call it gates, was stored out of
 line carries only Deny there: allowing it needs the whole request loaded,
 which the conversation's card does ([event content spill](event-content-spill.md)).

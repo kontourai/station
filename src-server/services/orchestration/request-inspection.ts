@@ -1,4 +1,5 @@
 import {
+  ATTENTION_DECISION_BODY_MAX_CHARS,
   ATTENTION_REQUEST_ID_MAX_CHARS,
   type AttentionRequestInspection,
   type AttentionRequestReference,
@@ -82,10 +83,17 @@ function inlineDecisionBody(
     return undefined;
 
   const boundIds = requestBoundCallIds(event);
+  if (boundIds.length > 1) return undefined;
   if (boundIds.length) {
     try {
       const bound = store?.boundToolStartedEvents(event.threadId, boundIds);
-      if (!bound || bound.some((tool) => tool.spilledContent)) return undefined;
+      if (
+        !bound?.length ||
+        bound.some(
+          (tool) => tool.spilledContent || hasRuntimeEventContentRefs(tool),
+        )
+      )
+        return undefined;
     } catch {
       return undefined;
     }
@@ -108,9 +116,20 @@ Working directory: ${payload.cwd}`
     body = `${toolName}
 ${JSON.stringify(toolInput, null, 2)}`;
   }
-  if (!body?.trim() || body.length > 1600) return undefined;
-  const display = displayMultilineText(redactSecrets(body));
-  return display === body.trim() ? display : undefined;
+  if (
+    !body?.trim() ||
+    body.length > ATTENTION_DECISION_BODY_MAX_CHARS ||
+    redactSecrets(body) !== body
+  )
+    return undefined;
+  // Check that safe display changes only ASCII padding. Preserve it in the
+  // approved text, where whitespace can matter to a command or argument.
+  const withoutPadding = body
+    .split('\n')
+    .map((line) => line.replace(/^ +| +$/g, '').replace(/ +/g, ' '))
+    .filter(Boolean)
+    .join('\n');
+  return displayMultilineText(body) === withoutPadding ? body : undefined;
 }
 
 export function inspectRequestEvent(

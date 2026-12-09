@@ -357,7 +357,10 @@ handlers:
   `isLiveApproval` predicate decides this. A member's bulk
   `DELETE /notifications` clears its readable rows and keeps live approvals,
   because a dismissal declines the approval. Ordinary and settled rows
-  behave as before.
+  behave as before. The Inbox's revision-bound completion routes accept only
+  eligible updates and never dispatch an approval decision.
+  The exact request inspection and local input reply context routes use the
+  same member refusal while member turns are unavailable.
   `POST /api/orchestration/delegations/:id/respond` is not gated here; it
   already admits only the task's owner holding the Project's `approve`
   action.

@@ -40,7 +40,7 @@ import {
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
-import { useNotificationHistory } from '../contexts/ToastContext';
+import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { attentionKindLabel } from '../utils/attention';

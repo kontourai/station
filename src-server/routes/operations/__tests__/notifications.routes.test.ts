@@ -1,7 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { NotificationEnvelopeV1 } from '@kontourai/station-contracts/notification';
+import type {
+  Notification,
+  NotificationEnvelopeV1,
+} from '@kontourai/station-contracts/notification';
+import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   parseHostedTenantRegistry,
   sessionReadAuthorityFromRequest,
@@ -923,6 +927,81 @@ describe('Notification Routes', () => {
       expect(res.status).toBe(404);
       expect((await readMarker(alpha.id)).readAt).toBeUndefined();
     });
+  });
+
+  test('two runs in one chat, a before-turn refusal, and a fatigue notice stay independently redacted in list and delivery', async () => {
+    const bus = new EventBus();
+    await svc.shutdown();
+    svc = new NotificationService(bus, dir, 999_999);
+    app = createNotificationRoutes(svc);
+    const deliveries: unknown[] = [];
+    bus.subscribe((frame) => {
+      if (frame.event === SERVER_EVENTS.NOTIFICATION_DELIVERED)
+        deliveries.push(frame.data);
+    });
+    const notices = [
+      ['run-one', 'First failure', 'shared-digest-chat'],
+      ['run-two', 'Second failure', 'shared-digest-chat'],
+      ['before-turn', 'Could not invoke automation', undefined],
+      ['fatigue', 'Automation paused after several failures', undefined],
+    ] as const;
+    const records = await Promise.all(
+      notices.map(([runId, body, threadId]) =>
+        svc.schedule('scheduler', {
+          category: 'job-failure',
+          title: 'Private digest job',
+          body,
+          dedupeTag: `scheduler:failed:private-digest-job:${runId}`,
+          metadata: {
+            runId,
+            jobId: 'private-digest-job',
+            projectSlug: 'private-project',
+            threadId,
+          },
+        }),
+      ),
+    );
+    const list = (await json(await app.request('/?inbox=1')))
+      .data as Notification[];
+    for (const rows of [list, deliveries]) {
+      expect(rows).toHaveLength(notices.length);
+      expect(rows).toEqual(
+        expect.arrayContaining(
+          records.map(({ id }) =>
+            expect.objectContaining({
+              id,
+              title: 'An automation failed',
+              body: 'Open Automations to see the work you can access.',
+              metadata: { link: '/automations' },
+            }),
+          ),
+        ),
+      );
+      const publicBytes = JSON.stringify(rows);
+      for (const secret of [
+        'private-digest-job',
+        'private-project',
+        'shared-digest-chat',
+        ...notices.flat().filter((value) => value !== undefined),
+      ])
+        expect(publicBytes).not.toContain(secret);
+    }
+    const hosted = createNotificationRoutes(svc, {
+      readAuthorityForRequest: () => hostedAuthority('alpha'),
+      canReadSession: () => true,
+    });
+    expect((await json(await hosted.request('/?inbox=1'))).data).toEqual([]);
+    const hidden = await hosted.request(
+      `/activity/${records[0].id}?revision=${list[0].completionRevision}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    expect(hidden.status).toBe(200);
+    expect(await json(hidden)).toMatchObject({ data: { saved: false } });
+    expect((await svc.list()).every((row) => row.status === 'delivered')).toBe(
+      true,
+    );
   });
 
   test('hosted list and mutations retain bravo and unbound scheduler/API rows while allowing only alpha', async () => {

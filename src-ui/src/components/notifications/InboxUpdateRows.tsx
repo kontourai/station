@@ -1,49 +1,22 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import {
-  BLOCKING_NOTIFICATION_CATEGORIES,
-  type Notification,
-  notificationSessionHref,
-} from '@kontourai/station-contracts/notification';
-import { useNotificationActionMutation } from '@kontourai/station-sdk';
+import type { Notification } from '@kontourai/station-contracts/notification';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
-import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { useNotificationAnswerability } from '../../hooks/useNotificationAnswerability';
 import {
-  activateNotification,
-  agentAttributionLabel,
-  notificationOpenTarget,
-} from '../../lib/notification-activation';
-import { notificationOpenTarget as parseOpenTarget } from '../../lib/notificationOpen';
-import {
   attentionKindLabel,
   explainSessionFailure,
   isFlowGateKind,
 } from '../../utils/attention';
-import {
-  isPlainLeftClick,
-  navigateToAttentionTarget,
-} from '../../utils/attentionOpen';
-import { notificationCategoryLabel } from '../../utils/notificationLabels';
-import {
-  notificationBody,
-  notificationDetail,
-  notificationSessionTitle,
-} from '../../utils/notifications';
 import { Button } from '../Button';
 import { undoPendingAction } from '../undo/undoable-actions';
-import { DecisionError } from './DecisionError';
 import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
 import { InboxContextLine, useInboxContext } from './inboxContext';
-import {
-  attentionKindMark,
-  notificationMark,
-  withEngineMark,
-} from './inboxPresentation';
-import { NoticeAction } from './NoticeAction';
+import { attentionKindMark, withEngineMark } from './inboxPresentation';
+import { NotificationHistoryItem, UpdateLink } from './NotificationHistoryItem';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
 import type { RowMenuItem } from './RowMenu';
 import {
@@ -86,7 +59,7 @@ export function InboxUpdateRows({
     if (phase) {
       return inlineUndo ? (
         <div className="notification-history__done" key={key}>
-          <span role="status">
+          <span className="notification-history__done-label" role="status">
             {phase === 'pending' ? 'Marked done' : 'Saving…'}
           </span>
           {phase === 'pending' && (
@@ -136,7 +109,7 @@ export function InboxUpdateRows({
       const notification = row.item;
       const answerability = answerabilityFor(notification);
       return (
-        <NotificationUpdateRow
+        <NotificationHistoryItem
           key={key}
           notification={notification}
           authority={authority}
@@ -207,53 +180,25 @@ export function InboxUpdateRows({
       >
         {(failure?.cause ?? item.body) && (
           <div
-            className="notification-history__detail"
+            className={`notification-history__detail${failure ? ' notification-history__detail--cause' : ''}`}
             data-testid={failure ? 'attention-cause' : undefined}
           >
             {failure?.cause ?? item.body}
           </div>
         )}
-        {failure?.details && (
+        {failure && (failure.details || failure.cause.length > 150) && (
           <details
             className="notification-history__raw"
             data-testid="attention-raw"
           >
             <summary>Details</summary>
-            <p>{failure.details}</p>
+            <p>{failure.details ?? failure.cause}</p>
           </details>
         )}
         <InboxContextLine parts={context.forAttention(item)} />
       </NotificationHistoryRow>
     );
   });
-}
-
-function UpdateLink({
-  href,
-  label,
-  authority,
-  onOpen,
-}: {
-  href: string;
-  label: string;
-  authority: Scope;
-  onOpen?: () => void;
-}) {
-  return (
-    <a
-      href={href}
-      className="notification-history__action"
-      onClick={(event) => {
-        if (!isPlainLeftClick(event)) return;
-        event.preventDefault();
-        if (!authority.isCurrent()) return;
-        navigateToAttentionTarget(href);
-        onOpen?.();
-      }}
-    >
-      {label}
-    </a>
-  );
 }
 
 function EngineSignInStep({
@@ -296,165 +241,5 @@ function EngineSignInStep({
     />
   ) : (
     fallback
-  );
-}
-
-function NotificationUpdateRow({
-  notification,
-  authority,
-  menuItems,
-  onManagementStart,
-  onOpen,
-  focused,
-  answerability,
-  context,
-  deliveryFlag,
-}: {
-  notification: Notification;
-  authority: Scope;
-  menuItems: readonly RowMenuItem[];
-  onManagementStart?: () => void;
-  onOpen?: () => void;
-  focused: boolean;
-  answerability?: string;
-  context: ReturnType<ReturnType<typeof useInboxContext>['forNotification']>;
-  deliveryFlag?: ReactNode;
-}) {
-  const action = useNotificationActionMutation();
-  const envelope = readNotificationEnvelope(notification);
-  const target = envelope && notificationOpenTarget(envelope);
-  const threadId =
-    notification.metadata?.sessionId ?? notification.metadata?.threadId;
-  const rawLink = notification.metadata?.link;
-  const link =
-    typeof rawLink === 'string' && parseOpenTarget(rawLink)
-      ? rawLink
-      : undefined;
-  const declaredAction = notification.actions?.[0];
-  const scheduler =
-    notification.source === 'scheduler' &&
-    ['job-failure', 'external-monitor', 'scheduler-unhealthy'].includes(
-      notification.category,
-    ) &&
-    declaredAction?.id === 'view-scheduler';
-  const blocking =
-    Object.values(BLOCKING_NOTIFICATION_CATEGORIES).some(
-      (category) => notification.category === category,
-    ) || notification.source === 'approval-inbox';
-  const sessionTitle = notificationSessionTitle(notification);
-  const title = sessionTitle ?? notification.title;
-  const body = sessionTitle ? undefined : notificationBody(notification);
-  const detail = notificationDetail(notification);
-  const execute = () => {
-    if (
-      !declaredAction ||
-      blocking ||
-      !authority.isCurrent() ||
-      action.isPending
-    )
-      return;
-    action.mutate(
-      {
-        id: notification.id,
-        actionId: declaredAction.id,
-        requestScope: authority,
-      },
-      {
-        onSuccess: () => {
-          if (!scheduler || !authority.isCurrent()) return;
-          navigateToAttentionTarget('/automations');
-          onOpen?.();
-        },
-      },
-    );
-  };
-  let next: ReactNode;
-  if (scheduler) {
-    next = (
-      <NoticeAction
-        className="notification-history__action"
-        onClick={execute}
-        disabled={action.isPending}
-      >
-        Open Automations
-      </NoticeAction>
-    );
-  } else if (target) {
-    const query = new URLSearchParams(target.params).toString();
-    next = (
-      <a
-        className="notification-history__action"
-        href={query ? `${target.path}?${query}` : target.path}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return;
-          event.preventDefault();
-          if (!authority.isCurrent()) return;
-          void activateNotification(notification, undefined, authority);
-          onOpen?.();
-        }}
-      >
-        {target.params?.chat || target.params?.session ? 'Open chat' : 'Open'}
-      </a>
-    );
-  } else if (typeof threadId === 'string' && threadId) {
-    next = (
-      <UpdateLink
-        href={notificationSessionHref({ sessionId: threadId })}
-        label="Open chat"
-        authority={authority}
-        onOpen={onOpen}
-      />
-    );
-  } else if (declaredAction && !blocking) {
-    next = (
-      <NoticeAction
-        className="notification-history__action"
-        onClick={execute}
-        disabled={action.isPending}
-      >
-        {declaredAction.label}
-      </NoticeAction>
-    );
-  } else if (link) {
-    next = (
-      <UpdateLink
-        href={link}
-        label="Open"
-        authority={authority}
-        onOpen={onOpen}
-      />
-    );
-  }
-  return (
-    <NotificationHistoryRow
-      items={menuItems}
-      title={title}
-      label={notificationCategoryLabel(notification.category)}
-      mark={notificationMark(notification)}
-      updatedAt={notification.updatedAt}
-      focused={focused}
-      onManagementStart={onManagementStart}
-      openAction={next}
-    >
-      {body && <div className="notification-history__detail">{body}</div>}
-      {detail && <div className="notification-history__detail">{detail}</div>}
-      {answerability && (
-        <div
-          className="notification-history__detail"
-          data-testid="notification-answerability"
-        >
-          {answerability}
-        </div>
-      )}
-      {envelope?.source.kind === 'agent' &&
-        !context.some((part) => part.kind === 'agent') && (
-          <div className="notification-history__detail">
-            {agentAttributionLabel(envelope.source)}
-          </div>
-        )}
-      <InboxContextLine parts={context} compact />
-      {deliveryFlag}
-      {action.error && <DecisionError error={action.error} />}
-    </NotificationHistoryRow>
   );
 }

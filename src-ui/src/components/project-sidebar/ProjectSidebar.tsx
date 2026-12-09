@@ -598,7 +598,9 @@ function ProjectSidebarImpl() {
                 !showArchived
               )
                 return null;
-              const liveLanes = liveLanesByProject.get(project.slug) ?? [];
+              const liveLanes = (
+                liveLanesByProject.get(project.slug) ?? []
+              ).filter((lane) => lane.id !== 'needsYou');
               return (
                 <ProjectSidebarRow
                   key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}

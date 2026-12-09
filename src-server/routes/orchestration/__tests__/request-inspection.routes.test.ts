@@ -552,6 +552,15 @@ describe('exact attention request route and immediate response guard', () => {
   });
   test('an inspected exact request publishes complete tool scope when it can be displayed', async () => {
     const f = await fixture();
+    f.store.appendEvent({
+      eventId: 'resolved-a',
+      provider: 'claude',
+      threadId: 'session-a',
+      requestId: 'request-a',
+      method: 'request.resolved',
+      status: 'approved',
+      createdAt: NOW,
+    });
     const replacement = {
       ...opened('opened-b'),
       payload: { toolName: 'fixture', toolInput: { query: 'Read the report' } },

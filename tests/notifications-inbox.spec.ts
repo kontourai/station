@@ -1,576 +1,439 @@
-import { expect, test } from '@playwright/test';
+import { copyFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
-const now = new Date().toISOString();
+const stamp = '2026-12-08T12:00:00.000Z';
+const longFailureTitle =
+  'Investigate the intermittent deploy verification failure in the staging release pipeline';
+const longFailureReason =
+  'Engine exited with code 1: ECONNREFUSED while checking the report service. '.repeat(
+    9,
+  );
+const exact = {
+  threadId: 'review-build',
+  requestId: 'tool-review',
+  requestEventId: 'open-tool-review',
+};
+const input = {
+  threadId: 'report-notes',
+  requestId: 'question',
+  requestEventId: 'open-question',
+};
+const command = 'npm run test:focused -- reports.test.ts';
+const longCommand = Array.from(
+  { length: 6 },
+  (_, index) => `node scripts/check-report.mjs --section=${index + 1}`,
+).join('\n');
 
-function systemStatus() {
-  return {
-    ready: true,
-    prerequisites: [],
-    acp: { connected: false, connections: [] },
-    providers: { configuredChatReady: true, configured: [], detected: {} },
-    capabilities: { chat: { ready: true, source: 'test' } },
-    recommendation: {
-      code: 'configured-chat-ready',
-      type: 'providers',
-      title: 'Ready',
-      detail: 'Test',
-      actionLabel: 'Connections',
-    },
-    clis: {},
-  };
-}
-
-test.describe('Notifications hierarchy', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('projects concurrent attention without duplicate approval lifecycle cards', async ({
-    page,
-  }, testInfo) => {
-    let attention = [
-      {
-        id: 'approval:notif-1',
-        kind: 'approval',
-        title: 'Approval needed',
-        body: 'Workspace Agent wants to use fs.read.',
-        createdAt: now,
-        updatedAt: now,
-        openHref: '/?surface=activity&session=thread-approval',
-        source: {
-          notificationId: 'notif-1',
-          notificationSource: 'approval-inbox',
-        },
-        actions: [
-          { id: 'accept', label: 'Allow once', variant: 'primary' },
-          { id: 'decline', label: 'Deny', variant: 'danger' },
-        ],
-      },
-      {
-        id: 'needs_input:thread-input',
-        kind: 'needs_input',
-        title: 'Input needed',
-        createdAt: now,
-        updatedAt: now,
-        openHref: '/?surface=activity&session=thread-input',
-        source: { threadId: 'thread-input' },
-      },
-      {
-        id: 'approval:notif-2',
-        kind: 'approval',
-        title: 'Second approval needed',
-        body: 'Workspace Agent wants to use git.status.',
-        createdAt: now,
-        updatedAt: now,
-        openHref: '/?surface=activity&session=thread-approval-two',
-        source: {
-          notificationId: 'notif-2',
-          notificationSource: 'approval-inbox',
-        },
-        actions: [{ id: 'accept', label: 'Allow second', variant: 'primary' }],
-      },
-      {
-        id: 'review_pending:thread-review',
-        kind: 'review_pending',
-        title: 'Review pending',
-        createdAt: now,
-        updatedAt: now,
-        openHref: '/?surface=activity&session=thread-review',
-        source: { threadId: 'thread-review' },
-      },
-    ];
-    const continuedTurnBodies: unknown[] = [];
-    const approvalActions: string[] = [];
-    const approvalStatuses = new Map([
-      ['notif-1', 'delivered'],
-      ['notif-2', 'delivered'],
-    ]);
-
-    await page.route('**/api/system/status', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(systemStatus()),
-      }),
-    );
-    await page.route('**/api/attention', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: { items: attention, pendingCount: attention.length },
-        }),
-      }),
-    );
-    await page.route('**/notifications', (route) => {
-      if (route.request().resourceType() === 'document') {
-        return route.fallback();
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: [
-            {
-              id: 'notif-1',
-              source: 'approval-inbox',
-              category: 'approval-request',
-              title: 'Approval needed',
-              priority: 'high',
-              status: approvalStatuses.get('notif-1'),
-              createdAt: now,
-              updatedAt: now,
-            },
-            {
-              id: 'notif-2',
-              source: 'approval-inbox',
-              category: 'approval-request',
-              title: 'Second approval needed',
-              priority: 'high',
-              status: approvalStatuses.get('notif-2'),
-              createdAt: now,
-              updatedAt: now,
-            },
-            {
-              id: 'ordinary',
-              source: 'scheduler',
-              category: 'job',
-              title: 'Job failed',
-              priority: 'normal',
-              status: 'delivered',
-              createdAt: now,
-              updatedAt: now,
-            },
+async function fixture(
+  page: Page,
+  options: { empty?: boolean; command?: string; longFailure?: boolean } = {},
+) {
+  const items: AttentionItem[] = options.empty
+    ? []
+    : [
+        {
+          id: 'approval:mirrored',
+          kind: 'approval',
+          title: 'Check the report changes',
+          projectSlug: 'sample',
+          createdAt: stamp,
+          updatedAt: stamp,
+          openHref: '/?chat=review-build&dock=open',
+          requestReference: exact,
+          source: {
+            notificationId: 'mirrored',
+            notificationSource: 'approval-inbox',
+          },
+          actions: [
+            { id: 'accept', label: 'Allow once' },
+            { id: 'decline', label: 'Deny' },
+            { id: 'acceptForSession', label: 'Allow for this session' },
           ],
-        }),
-      });
-    });
-    await page.route('**/notifications/*/action/*', (route) => {
-      const match = new URL(route.request().url()).pathname.match(
-        /\/notifications\/([^/]+)\/action\/([^/]+)$/,
-      );
-      if (!match) return route.abort();
-      const [, notificationId, actionId] = match;
-      approvalActions.push(`${notificationId}:${actionId}`);
-      approvalStatuses.set(notificationId, 'actioned');
-      attention = attention.filter(
-        (item) => item.id !== `approval:${notificationId}`,
-      );
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true }),
-      });
-    });
-    await page.route(
-      '**/api/orchestration/chat/thread-input/continue',
-      async (route) => {
-        continuedTurnBodies.push(route.request().postDataJSON());
-        attention = attention.filter(
-          (item) => item.id !== 'needs_input:thread-input',
-        );
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            foregroundMessageReceiptEnvelope({
-              conversationId: 'thread-input',
-              agent: 'station',
-            }),
-          ),
-        });
+        },
+        {
+          id: 'needs_input:report-notes',
+          kind: 'needs_input',
+          title: 'Which report should I compare?',
+          createdAt: stamp,
+          updatedAt: stamp,
+          openHref: '/?chat=report-notes&dock=open',
+          source: { threadId: input.threadId },
+          requestType: 'input',
+          inputReference: input,
+        },
+        {
+          id: 'session-failed:summary',
+          kind: 'session-failed',
+          title: options.longFailure ? longFailureTitle : 'Weekly summary',
+          body: options.longFailure
+            ? longFailureReason
+            : 'The report source did not respond.',
+          createdAt: stamp,
+          updatedAt: stamp,
+          openHref: '/?chat=summary&dock=open',
+          source: { threadId: 'summary' },
+        },
+      ];
+  const notifications: Notification[] = options.empty
+    ? []
+    : [
+        {
+          id: 'mirrored',
+          source: 'approval-inbox',
+          category: 'approval-request',
+          title: 'Check the report changes',
+          status: 'delivered',
+          priority: 'high',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+        {
+          id: 'done',
+          source: 'turn-completion',
+          category: 'turn-completed',
+          title: 'Prepared the report outline',
+          status: 'delivered',
+          priority: 'normal',
+          createdAt: stamp,
+          updatedAt: stamp,
+          metadata: {
+            threadId: 'report-outline',
+            chatTitle: 'Report outline',
+            turnId: 'outline-turn',
+          },
+          completionRevision: 1,
+        },
+      ];
+  const decisions: unknown[] = [];
+  const replies: unknown[] = [];
+
+  await page.route('**/api/system/status', (route) =>
+    route.fulfill({
+      json: {
+        ready: true,
+        prerequisites: [],
+        acp: { connected: false, connections: [] },
+        providers: { configuredChatReady: true, configured: [], detected: {} },
+        capabilities: { chat: { ready: true, source: 'test' } },
+        clis: {},
       },
-    );
-
-    // A decision opens its bound conversation (#3516), so the two approvals'
-    // conversations exist, in the lookup route's own envelope. An unmodeled
-    // id 404s and the dock drops the pointer, hiding where the decision went.
-    const approvalConversations: Record<string, string> = {
-      'thread-approval': 'Approval needed',
-      'thread-approval-two': 'Second approval needed',
-    };
-    await page.route(
-      /\/api\/conversations\/thread-approval(-two)?$/,
-      (route) => {
-        const id = new URL(route.request().url()).pathname.split('/').at(-1)!;
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              id,
-              agentSlug: 'station',
-              title: approvalConversations[id],
-            },
-          }),
-        });
+    }),
+  );
+  await page.route('**/api/attention', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items,
+          pendingCount: items.length,
+          needsYouCount: options.empty ? 0 : 2,
+        },
       },
-    );
-    const openedConversation = (id: string) =>
-      expect(page).toHaveURL(
-        (url) => url.pathname === '/' && url.searchParams.get('chat') === id,
-      );
-
-    await page.goto('/notifications');
-    await expect(
-      page.getByRole('heading', { name: 'Notifications', level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByText('Needs attention (4)')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Activity', level: 2 }),
-    ).toBeVisible();
-    const notificationsButton = page.getByRole('button', {
-      name: 'Notifications, 4 need attention',
-    });
-    await expect(notificationsButton).toBeVisible();
-    await notificationsButton.click();
-    const compactNotifications = page.locator('.notification-history');
-    await expect(compactNotifications).toBeVisible();
-    // archive#3222: the tray's attention tab names the badge's own
-    // population. All four are unacknowledged and all four fit, so it reads
-    // as one number — the same number the button the reader just clicked is
-    // showing — and it is the tab the tray opens on.
-    await expect(
-      compactNotifications.getByRole('tab', {
-        name: 'Needs attention 4',
-        exact: true,
-      }),
-    ).toHaveAttribute('aria-selected', 'true');
-    await expect(
-      compactNotifications.getByRole('tab', { name: 'Activity', exact: true }),
-    ).toBeVisible();
-    await expect(
-      compactNotifications.getByRole('button', {
-        name: 'View all notifications',
-      }),
-    ).toBeVisible();
-    const compactActions = compactNotifications.locator(
-      '.notification-history__action',
-    );
-    expect(await compactActions.count()).toBeGreaterThan(0);
-    for (const action of await compactActions.all()) {
-      const box = await action.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    }
-    await page.keyboard.press('Escape');
-    await expect(compactNotifications).toBeHidden();
-    await expect(
-      page.getByText('Approval needed', { exact: true }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByText('Second approval needed', { exact: true }),
-    ).toHaveCount(1);
-    await expect(page.getByText('Job failed')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Deny' })).toBeVisible();
-    await expect(page.getByLabel('Answer this request')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open session' })).toHaveCount(
-      4,
-    );
-    const reviewCard = page
-      .locator('article')
-      .filter({ hasText: 'Review pending' });
-    const inputCard = page
-      .locator('article')
-      .filter({ hasText: 'Input needed' });
-    await expect(
-      reviewCard.getByRole('link', { name: 'Open session' }),
-    ).toHaveAttribute('href', '/?surface=activity&session=thread-review');
-    await expect(
-      inputCard.getByRole('link', { name: 'Open session' }),
-    ).toHaveAttribute('href', '/?surface=activity&session=thread-input');
-    expect(
-      await page
-        .locator('body')
-        .evaluate((body) => body.scrollWidth <= window.innerWidth),
-    ).toBe(true);
-    await page.screenshot({
-      path: testInfo.outputPath('notifications-inbox-before.png'),
-      fullPage: true,
-    });
-
-    await expect(page.getByText('Job failed')).toBeVisible();
-    await expect(page.getByText('Needs attention (4)')).toBeVisible();
-    await expect(
-      page.getByText('Approval needed', { exact: true }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByText('Second approval needed', { exact: true }),
-    ).toHaveCount(1);
-
-    await page
-      .getByLabel('Answer this request')
-      .fill('Continue with the safe option.');
-    const sendAnswer = page.getByRole('button', { name: 'Send answer' });
-    await sendAnswer.evaluate((button) =>
-      button.scrollIntoView({ block: 'center' }),
-    );
-    expect(
-      await sendAnswer.evaluate((button) => {
-        const rect = button.getBoundingClientRect();
-        const topElement = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-        return topElement === button || button.contains(topElement);
-      }),
-    ).toBe(true);
-    await sendAnswer.click();
-    await expect
-      .poll(() => continuedTurnBodies)
-      .toContainEqual({
-        message: 'Continue with the safe option.',
-      });
-    // Each decision opens the conversation it answered; Back returns to the
-    // inbox, where only the undecided approval is still asking.
-    await page.getByRole('button', { name: 'Deny' }).click();
-    await expect.poll(() => approvalActions).toContain('notif-1:decline');
-    await openedConversation('thread-approval');
-    await page.goBack();
-    await expect(
-      page.getByRole('heading', { name: 'Notifications', level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Deny' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Allow second' }).click();
-    await expect.poll(() => approvalActions).toContain('notif-2:accept');
-    await openedConversation('thread-approval-two');
-    await page.goBack();
-    await expect(
-      page.getByRole('heading', { name: 'Notifications', level: 1 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Allow second' }),
-    ).toHaveCount(0);
-    await page.screenshot({
-      path: testInfo.outputPath('notifications-inbox-after.png'),
-      fullPage: true,
-    });
-    // On a phone the session opens in Activity as a layer over Chat (#2549):
-    // the link is consumed, the layer offers its way back to Chat, and its
-    // open state lives in the URL rather than leaving a bare `/`.
-    await reviewCard.getByRole('link', { name: 'Open session' }).click();
-    await expect(page).toHaveURL(
-      (url) =>
-        url.pathname === '/' &&
-        !url.searchParams.has('surface') &&
-        !url.searchParams.has('session'),
-    );
-    await expect(
-      page.getByRole('button', { name: 'Back to Chat', exact: true }),
-    ).toBeVisible();
-  });
-});
-
-/*
- * archive#3203 mobile worst case. The failure rows gained a real cause line
- * plus an engine/agent identity line, which is strictly more text in a panel
- * that already carries two actions per entry — the shape that overflows a
- * phone. The fixture is deliberately the WORST case, not a short one: a long
- * session title, a long engine-prose reason containing unbreakable path- and
- * host-shaped tokens, and three entries so the popover is crowded.
- */
-test.describe('Failed-session notifications on a phone (#3203)', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  const LONG_TITLE =
-    'Investigate the intermittent deploy verification failure in the staging release pipeline';
-  const LONG_REASON =
-    'Engine exited with code 1: ECONNREFUSED api.example.internal:8443 while resolving ' +
-    '/Users/operator/dev/github/example-org/example-repo/packages/runtime/src/adapters/session-adapter.ts:1284 ' +
-    'after 3 retries; the credential in ~/.config/example/credentials.json was rejected as expired.';
-
-  function failure(overrides: Record<string, unknown>) {
-    return {
-      kind: 'session-failed',
-      createdAt: now,
-      updatedAt: now,
-      ...overrides,
-    };
-  }
-
-  test('a long title and a long reason wrap and clamp instead of overflowing 390px', async ({
-    page,
-  }) => {
-    const attention = [
-      failure({
-        id: 'session-failed:thread-a',
-        title: LONG_TITLE,
-        body: LONG_REASON,
-        sessionId: 'thread-a',
-        openHref: '/?surface=activity&session=thread-a',
-        source: { threadId: 'thread-a' },
-        engine: 'claude',
-        agent: 'staging-release-reviewer',
-      }),
-      failure({
-        id: 'session-failed:thread-b',
-        title: 'Migrate the invoice table',
-        body: 'Engine exited with code 1',
-        sessionId: 'thread-b',
-        openHref: '/?surface=activity&session=thread-b',
-        source: { threadId: 'thread-b' },
-        engine: 'codex',
-      }),
-      failure({
-        id: 'session-failed:thread-c',
-        title: 'Draft the release notes',
-        sessionId: 'thread-c',
-        openHref: '/?surface=activity&session=thread-c',
-        source: { threadId: 'thread-c' },
-        engine: 'claude',
-      }),
-    ];
-
-    await page.route('**/api/system/status', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(systemStatus()),
-      }),
-    );
-    await page.route('**/api/attention', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: { items: attention, pendingCount: attention.length },
-        }),
-      }),
-    );
-    await page.route('**/notifications', (route) =>
+    }),
+  );
+  await page.route(
+    (url) => url.pathname === '/notifications',
+    (route) =>
       route.request().resourceType() === 'document'
         ? route.fallback()
-        : route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ success: true, data: [] }),
-          }),
-    );
-
-    await page.goto('/notifications');
-    await expect(page.getByText('Needs attention (3)')).toBeVisible();
-
-    // Every row says WHAT failed, WHY, and WHICH engine/agent — the three
-    // things the reported tray said none of.
-    await expect(page.getByText(LONG_TITLE)).toBeVisible();
-    await expect(
-      page.getByText(/ECONNREFUSED api\.example\.internal/),
-    ).toBeVisible();
-    // Engine and agent ride the row's context line, each with its label.
-    const longRowContext = page
-      .getByTestId('attention-item')
-      .filter({ hasText: LONG_TITLE })
-      .getByTestId('inbox-context');
-    await expect(longRowContext).toContainText(
-      'Agent: staging-release-reviewer',
-    );
-    await expect(longRowContext).toContainText('Engine: Claude Code');
-    // The absent-cause row states the absence rather than rendering nothing.
-    await expect(
-      page.getByText('No failure detail was recorded for this session.'),
-    ).toBeVisible();
-
-    const documentOverflow = await page.evaluate(() => ({
-      overflows:
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
-    expect(documentOverflow.overflows).toBe(false);
-
-    const cards = page.getByTestId('attention-item');
-    await expect(cards).toHaveCount(3);
-    for (const card of await cards.all()) {
-      const geometry = await card.evaluate((element) => ({
-        overflows: element.scrollWidth > element.clientWidth,
-        right: element.getBoundingClientRect().right,
-        viewportWidth: document.documentElement.clientWidth,
-      }));
-      expect(geometry.overflows).toBe(false);
-      expect(geometry.right).toBeLessThanOrEqual(geometry.viewportWidth + 1);
-    }
-
-    // The length policy: the reason is clamped to four lines on the card, and
-    // the untruncated text stays reachable through this row's own action.
-    const cause = page.getByTestId('attention-cause').first();
-    const clamp = await cause.evaluate((element) => ({
-      height: element.getBoundingClientRect().height,
-      lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
-      clamped: element.scrollHeight > element.clientHeight,
-    }));
-    expect(clamp.clamped).toBe(true);
-    expect(clamp.height).toBeLessThanOrEqual(clamp.lineHeight * 4 + 2);
-
-    for (const link of await page
-      .getByRole('link', { name: 'Open session' })
-      .all()) {
-      const box = await link.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    }
-    for (const button of await page
-      .getByRole('button', { name: 'Mark done' })
-      .all()) {
-      const box = await button.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    }
-
-    // Now the tray popover, which carries the same rows in a narrower column.
-    await page
-      .getByRole('button', { name: 'Notifications, 3 need attention' })
-      .click();
-    const tray = page.locator('.notification-history');
-    await expect(tray).toBeVisible();
-    // archive#3222: the count lives in the attention tab, so the 390px
-    // containment assertions below cover it too.
-    await expect(
-      tray.getByRole('tab', { name: 'Needs attention 3', exact: true }),
-    ).toBeVisible();
-    await expect(tray.getByText(LONG_TITLE)).toBeVisible();
-    await expect(
-      tray.getByText(/ECONNREFUSED api\.example\.internal/),
-    ).toBeVisible();
-
-    const trayGeometry = await tray.evaluate((element) => ({
-      overflows: element.scrollWidth > element.clientWidth,
-      right: element.getBoundingClientRect().right,
-      viewportWidth: document.documentElement.clientWidth,
-    }));
-    expect(trayGeometry.overflows).toBe(false);
-    expect(trayGeometry.right).toBeLessThanOrEqual(
-      trayGeometry.viewportWidth + 1,
-    );
-    expect(
-      await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth >
-          document.documentElement.clientWidth,
-      ),
-    ).toBe(false);
-
-    const trayCause = tray.getByTestId('attention-cause').first();
-    const trayClamp = await trayCause.evaluate((element) => ({
-      height: element.getBoundingClientRect().height,
-      lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
-      clamped: element.scrollHeight > element.clientHeight,
-    }));
-    expect(trayClamp.clamped).toBe(true);
-    expect(trayClamp.height).toBeLessThanOrEqual(trayClamp.lineHeight * 3 + 2);
-
-    const trayActions = tray.locator('.notification-history__action');
-    expect(await trayActions.count()).toBeGreaterThan(0);
-    for (const action of await trayActions.all()) {
-      const box = await action.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    }
+        : route.request().method() === 'GET'
+          ? route.fulfill({ json: { success: true, data: notifications } })
+          : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    '**/notifications/*/action/*',
+    rejectUnexpectedFixtureRequest,
+  );
+  await page.route(
+    '**/api/orchestration/sessions/review-build/requests/tool-review?*',
+    (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            state: 'open',
+            reference: exact,
+            requestType: 'approval',
+            provider: 'codex',
+            title: 'Check the report changes',
+            openedAt: stamp,
+            decisionBody: options.command ?? command,
+            canRespond: true,
+            answerability: { answerable: true },
+          },
+        },
+      }),
+  );
+  await page.route('**/api/orchestration/commands', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const body = route.request().postDataJSON();
+    if (body.type !== 'respondToRequest')
+      return rejectUnexpectedFixtureRequest(route);
+    decisions.push(body);
+    return route.fulfill({
+      json: {
+        success: true,
+        receipt: {
+          commandId: 'receipt',
+          commandType: 'respondToRequest',
+          status: 'accepted',
+          threadId: exact.threadId,
+          createdAt: stamp,
+        },
+      },
+    });
   });
+  await page.route(
+    '**/api/orchestration/sessions/report-notes/input-requests/question?*',
+    (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            state: 'open',
+            reference: input,
+            provider: 'claude',
+            engineId: 'claude',
+            agentId: 'reviewer',
+            conversationId: input.threadId,
+            capabilities: [],
+          },
+        },
+      }),
+  );
+  await page.route(
+    '**/api/orchestration/chat/report-notes/continue',
+    (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      replies.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: foregroundMessageReceiptEnvelope({
+          conversationId: input.threadId,
+          agent: 'reviewer',
+        }),
+      });
+    },
+  );
+  return { decisions, replies };
+}
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  const directory = process.env.STATION_INBOX_SCREENSHOT_DIR;
+  await page.screenshot({
+    path: testInfo.outputPath(`${name}.png`),
+    animations: 'disabled',
+  });
+  if (directory) {
+    await mkdir(directory, { recursive: true });
+    await copyFile(
+      testInfo.outputPath(`${name}.png`),
+      join(directory, `${name}.png`),
+    );
+  }
+}
+
+async function viewportWidth(locator: Locator) {
+  return locator.evaluate((node) => ({
+    client: node.clientWidth,
+    scroll: node.scrollWidth,
+  }));
+}
+
+for (const width of [1440, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`Inbox at ${width}px in ${theme}`, () => {
+      test.use({
+        viewport: { width, height: width === 390 ? 844 : 900 },
+        colorScheme: theme,
+        hasTouch: width === 390,
+      });
+      test('opens the legacy address, shows decision controls and one update action, and captures both screens', async ({
+        page,
+      }, testInfo) => {
+        const { decisions, replies } = await fixture(page);
+        await page.goto('/notifications?category=approval-request');
+        await expect(page).toHaveURL(/\/inbox$/);
+        const inbox = page.locator('.notifications-page');
+        await expect(
+          page.getByRole('heading', { name: 'Inbox', level: 1 }),
+        ).toBeVisible();
+        await expect(
+          inbox.getByRole('heading', { name: 'Needs you · 2' }),
+        ).toBeVisible();
+        await expect(inbox.getByText(command)).toBeVisible();
+        await expect(inbox.getByRole('textbox').first()).toBeEnabled();
+        await expect(
+          inbox.getByText('Check the report changes', { exact: true }),
+        ).toHaveCount(1);
+        const done = inbox
+          .locator('.notification-history__item')
+          .filter({ hasText: 'Report outline' });
+        await expect(
+          done.getByRole('link', { name: 'Open chat' }),
+        ).toBeVisible();
+        await expect(done.locator('.notification-history__action')).toHaveCount(
+          1,
+        );
+        const filter = inbox.getByRole('combobox', { name: 'Project' });
+        await expect(
+          filter.getByRole('option', { name: 'All projects' }),
+        ).toBeAttached();
+        const search = inbox.getByRole('searchbox');
+        if (width === 390) {
+          const picker = await filter.boundingBox();
+          const inputBox = await search.boundingBox();
+          const tabs = await inbox.getByRole('tablist').boundingBox();
+          const frame = await inbox.boundingBox();
+          expect(
+            Math.abs(
+              picker!.y +
+                picker!.height / 2 -
+                inputBox!.y -
+                inputBox!.height / 2,
+            ),
+          ).toBeLessThan(3);
+          expect(tabs!.width).toBeGreaterThanOrEqual(frame!.width - 2);
+        }
+        const geometry = await viewportWidth(inbox);
+        expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await capture(page, testInfo, `inbox-${width}-${theme}`);
+
+        await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+        const bell = page.locator('.notification-history');
+        await expect(
+          bell.getByRole('heading', { name: 'Needs you · 2' }),
+        ).toBeVisible();
+        await expect(bell.getByText(command)).toBeVisible();
+        await expect(bell.getByRole('textbox')).toBeEnabled();
+        await expect(
+          bell.getByRole('link', { name: 'Open inbox' }),
+        ).toBeVisible();
+        if (width === 390) {
+          await expect(
+            page.getByRole('dialog', { name: 'Needs you · 2' }),
+          ).toBeVisible();
+          const approval = bell
+            .locator('article')
+            .filter({ hasText: 'Check the report changes' });
+          const targets = [
+            await approval
+              .getByRole('link', { name: 'Open chat' })
+              .boundingBox(),
+            await approval.getByRole('button', { name: 'Deny' }).boundingBox(),
+            await approval
+              .getByRole('button', { name: 'Allow once' })
+              .boundingBox(),
+          ];
+          for (const box of targets) {
+            expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+          }
+          expect(Math.abs(targets[0]!.y - targets[2]!.y)).toBeLessThanOrEqual(
+            2,
+          );
+        }
+        await capture(page, testInfo, `bell-${width}-${theme}`);
+        await bell.getByRole('button', { name: 'Allow once' }).click();
+        await expect(bell.getByText('Allowed once.')).toBeVisible();
+        expect(decisions).toEqual([
+          expect.objectContaining({
+            decision: 'accept',
+            threadId: exact.threadId,
+            requestId: exact.requestId,
+            expectedRequestEventId: exact.requestEventId,
+          }),
+        ]);
+        await bell.getByRole('textbox').fill('Compare the weekly report.');
+        await bell.getByRole('button', { name: 'Send answer' }).click();
+        await expect(bell.getByText('Answer sent.')).toBeVisible();
+        expect(replies).toEqual([
+          expect.objectContaining({
+            message: 'Compare the weekly report.',
+            expectedInputRequest: input,
+          }),
+        ]);
+        await expect(page).toHaveURL(/\/inbox$/);
+        await bell.getByRole('button', { name: 'Close inbox' }).click();
+        await page
+          .getByRole('button', { name: 'Notification settings' })
+          .click();
+        await expect(page).toHaveURL(/\/settings\?view=notifications$/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/inbox$/);
+        await page.goForward();
+        await expect(page).toHaveURL(/\/settings\?view=notifications$/);
+      });
+
+      test('captures the empty Inbox after both reads have settled', async ({
+        page,
+      }, testInfo) => {
+        await fixture(page, { empty: true });
+        await page.goto('/inbox');
+        await expect(page.getByText('Nothing needs you')).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await capture(page, testInfo, `inbox-empty-${width}-${theme}`);
+      });
+    });
+  }
+}
+
+test('phone: a clipped exact command must be expanded before Allow once', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { decisions } = await fixture(page, { command: longCommand });
+  await page.goto('/inbox');
+  const approval = page
+    .locator('.notifications-page article')
+    .filter({ hasText: 'Check the report changes' });
+  await expect(
+    approval.getByRole('button', { name: 'Allow once' }),
+  ).toBeDisabled();
+  expect(decisions).toEqual([]);
+  await approval.getByRole('button', { name: 'Show all' }).click();
+  await expect(
+    approval.getByRole('button', { name: 'Allow once' }),
+  ).toBeEnabled();
+  await approval.getByRole('button', { name: 'Allow once' }).click();
+  await expect(approval.getByText('Allowed once.')).toBeVisible();
+  expect(decisions).toHaveLength(1);
+});
+
+test('phone: a long failure title and cause stay inside the Inbox and bell', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, { longFailure: true });
+  await page.goto('/inbox');
+  for (const surface of ['.notifications-page', '.notification-history']) {
+    if (surface === '.notification-history') {
+      await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+    }
+    const view = page.locator(surface);
+    const row = view
+      .locator('.notification-history__item')
+      .filter({ hasText: longFailureTitle });
+    await expect(row.getByText(longFailureTitle)).toBeVisible();
+    const cause = row.getByTestId('attention-cause');
+    await expect(cause).toContainText('ECONNREFUSED');
+    expect(
+      await cause.evaluate((node) => node.scrollHeight > node.clientHeight),
+    ).toBe(true);
+    const rowWidth = await viewportWidth(row);
+    expect(rowWidth.scroll).toBeLessThanOrEqual(rowWidth.client + 2);
+    const box = (await row.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(391);
+  }
 });

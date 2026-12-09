@@ -240,6 +240,12 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       `<Button size="sm" onClick={() => void fetch('/api/connections')}>`,
     ],
     [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void globalThis.fetch ('/api/knowledge');",
+    ],
+    [
       'InsightsDashboard',
       'src-ui/src/components/monitoring/InsightsDashboard.tsx',
       'onClick={() => void refetch()}',

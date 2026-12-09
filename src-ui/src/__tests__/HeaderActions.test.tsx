@@ -61,11 +61,20 @@ vi.mock('@kontourai/station-sdk', () => ({
   // #4519: the connected Station has no managed policy.
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   useAttentionQuery: () => ({
-    data: { items: [], pendingCount },
+    data: {
+      items: [],
+      pendingCount,
+      needsYouCount: Math.max(0, pendingCount - 2),
+    },
   }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
@@ -281,12 +290,12 @@ describe('HeaderActions attention badge', () => {
     pendingApprovalRecord = null;
   });
 
-  test('exposes the projection count in the badge and accessible label', () => {
-    pendingCount = 3;
+  test('the bell uses the Needs you count while the general pending count includes updates', () => {
+    pendingCount = 5;
     const onOpenNotifications = renderHeader();
 
     const notifications = screen.getByRole('button', {
-      name: 'Notifications, 3 need attention',
+      name: 'Inbox, 3 need you',
     });
     expect(notifications.textContent).toContain('3');
 
@@ -297,7 +306,7 @@ describe('HeaderActions attention badge', () => {
   test('does not render a badge when no session needs attention', () => {
     renderHeader();
 
-    expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
     expect(screen.queryByText('0')).toBeNull();
   });
 

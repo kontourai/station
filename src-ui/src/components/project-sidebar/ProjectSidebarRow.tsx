@@ -199,9 +199,7 @@ export function ProjectSidebarRow({
     isActive ? ' sidebar__project-btn--active' : ''
   }`;
 
-  const attentionLabel = attentionCount
-    ? `Needs attention: ${attentionCount}`
-    : '';
+  const attentionLabel = attentionCount ? `Needs you: ${attentionCount}` : '';
   const projectViewsLabel = `${project.name} views`;
   const projectIcon = displayableProjectIcon(
     project.icon ?? (project.iconDisabled ? undefined : project.derivedIcon),

@@ -47,6 +47,11 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 

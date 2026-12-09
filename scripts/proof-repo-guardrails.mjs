@@ -1531,7 +1531,7 @@ if (!providerSettingsView.includes('useModelConnectionsQuery')) {
 const knowledgeConnectionView = readRequiredSource(
   '../src-ui/src/views/KnowledgeConnectionView.tsx',
 );
-if (knowledgeConnectionView.includes('fetch(')) {
+if (hasRawFetchCall(knowledgeConnectionView)) {
   errors.push('KnowledgeConnectionView must not issue raw fetch() calls.');
 }
 if (!knowledgeConnectionView.includes('useGlobalKnowledgeStatusQuery')) {

@@ -1,12 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ATTENTION_SNOOZE_MAX_MS } from '@kontourai/station-contracts/attention';
-import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import {
+  type SessionReadAuthority,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { FileConversationAcknowledgementStore } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../../services/projects/attention-snooze-store.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -344,5 +348,88 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
         })
       ).status,
     ).toBe(200);
+  });
+});
+
+describe('revision-bound Inbox completion and viewer counts', () => {
+  const tempDir = trackTempDirs();
+
+  test('a replacement failed turn in the same chat survives completing an older update', async () => {
+    const createdAt = '2026-11-16T09:00:00.000Z';
+    let failure = {
+      updatedAt: createdAt,
+      blockedReason: 'First report timed out',
+    };
+    const projection = new AttentionProjectionService(
+      { list: () => [] } as never,
+      {
+        listSessionReadModel: async (authority: SessionReadAuthority) =>
+          authority.userId === 'report-reader'
+            ? [
+                {
+                  threadId: 'digest-chat',
+                  provider: 'codex',
+                  lifecycleState: 'failed',
+                  displayTitle: 'Shared report chat',
+                  answerability: { answerable: true },
+                  createdAt,
+                  ...failure,
+                },
+              ]
+            : [],
+        readSession: async () => ({ events: [] }),
+      } as never,
+      { getRunConsole: async () => ({ gates: [] }) } as never,
+      undefined,
+      new FileConversationAcknowledgementStore(tempDir('inbox-completion-')),
+    );
+    const app = createAttentionRoutes(projection, {
+      readAuthorityForRequest: (request) =>
+        sessionReadAuthorityFromRequest(
+          request.headers.get('x-test-user') ?? 'report-reader',
+          undefined,
+          undefined,
+        ),
+    });
+    const initial = (await json(await app.request('/'))).data;
+    expect(initial).toMatchObject({
+      pendingCount: 1,
+      needsYouCount: 0,
+      items: [
+        expect.objectContaining({
+          title: 'Shared report chat',
+          body: 'First report timed out',
+        }),
+      ],
+    });
+    expect(
+      (
+        await json(
+          await app.request('/', {
+            headers: { 'x-test-user': 'other-reader' },
+          }),
+        )
+      ).data,
+    ).toMatchObject({ items: [], needsYouCount: 0 });
+    const id = initial.items[0].id;
+    const complete = async (revision: string) => {
+      const response = await app.request(
+        `/${encodeURIComponent(id)}/ack-version?version=${encodeURIComponent(revision)}`,
+        { method: 'POST' },
+      );
+      expect(response.status).toBe(200);
+      return (await json(response)).data.saved;
+    };
+    failure = {
+      updatedAt: '2026-11-16T10:00:00.000Z',
+      blockedReason: 'Second report failed',
+    };
+    expect(await complete(initial.items[0].updatedAt)).toBe(false);
+    expect((await json(await app.request('/'))).data).toMatchObject({
+      pendingCount: 1,
+      items: [{ id, body: 'Second report failed' }],
+    });
+    expect(await complete(failure.updatedAt)).toBe(true);
+    expect((await json(await app.request('/'))).data.pendingCount).toBe(0);
   });
 });

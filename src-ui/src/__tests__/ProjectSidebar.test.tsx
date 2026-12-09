@@ -31,6 +31,23 @@ import { openChatsStore } from '../contexts/open-chats-store';
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
 // requires it. This harness mounts a fragment of that tree, and nothing
 // here asserts a surface reveal, so the command hook is supplied directly.
+let projectedDecisions: import('@kontourai/station-contracts/attention').AttentionItem[] =
+  [];
+let sidebarPrincipal: string | undefined;
+
+function projectedQuestion(slug: string) {
+  projectedDecisions.push({
+    id: `question:${slug}`,
+    kind: 'needs_input',
+    title: 'Question',
+    projectSlug: slug,
+    createdAt: '2026-08-02T19:00:00.000Z',
+    updatedAt: '2026-08-02T19:00:00.000Z',
+    openHref: '/?chat=q',
+    source: { threadId: 'q' },
+  });
+  sidebarPrincipal = 'member';
+}
 const featurePreviews = vi.hoisted(
   () => [] as Array<{ id: string; enabled: boolean }>,
 );
@@ -203,7 +220,16 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 // harness rather than a connections one.
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => {
+    const captured = sidebarPrincipal;
+    return captured
+      ? {
+          apiBase: 'http://test.local',
+          authorityKey: captured,
+          isCurrent: () => sidebarPrincipal === captured,
+        }
+      : undefined;
+  },
 }));
 /**
  * `useIsMobile` only. A bare factory here replaced the WHOLE module, including
@@ -253,7 +279,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   useBoardAvailabilityQuery: () => ({ data: undefined }),
   // #2059: the lazy panel footer reads the attention projection for its bell
   // badge. Same hazard as the two recorded above, one hook later.
-  useAttentionQuery: () => ({ data: { pendingCount: 0 } }),
+  useAttentionQuery: () => ({
+    data: {
+      pendingCount: projectedDecisions.length,
+      items: projectedDecisions,
+    },
+  }),
   // #2062: the Boards section reaches five personal-layout hooks. FOURTH
   // instance of the hazard recorded three times above, and the first whose
   // symptom was not a red test — the section is mounted through a
@@ -332,6 +363,8 @@ function renderSidebar(ui: ReactElement, preview = false) {
 }
 
 function resetState() {
+  sidebarPrincipal = undefined;
+  projectedDecisions = [];
   presentation.isMobile = false;
   sidebarRegion.mainOccupant = undefined;
   for (const key of Object.keys(chats)) delete chats[key];
@@ -907,9 +940,10 @@ function session(overrides: Record<string, unknown>) {
 }
 
 describe('ProjectSidebar live-work badge', () => {
-  test('counts an answerable open request under Needs you', () => {
+  test('counts the viewer’s projected requests under Needs you', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',
@@ -927,6 +961,7 @@ describe('ProjectSidebar live-work badge', () => {
   test('counts a mid-flight turn under Running, and says which is which', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',
@@ -945,10 +980,10 @@ describe('ProjectSidebar live-work badge', () => {
     // never total something its own explanation does not account for.
     expect(
       container.querySelector('.sidebar__project-live-count')?.textContent,
-    ).toBe('2');
+    ).toBe('1');
     expect(
       screen.getByRole('button', {
-        name: /station.*needs you: 1 · running: 1/i,
+        name: /station.*running: 1.*needs you: 1/i,
       }),
     ).toBeTruthy();
   });
@@ -1004,6 +1039,7 @@ describe('ProjectSidebar live-work badge', () => {
       { id: 'p1', slug: 'station', name: 'Station' },
       { id: 'p2', slug: 'beacon', name: 'Beacon' },
     );
+    projectedQuestion('beacon');
     sessions.push(
       session({
         threadId: 'elsewhere',
@@ -1024,6 +1060,7 @@ describe('ProjectSidebar live-work badge', () => {
   test('the badge is visible to a sighted reader, not only announced', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',
@@ -1042,6 +1079,7 @@ describe('ProjectSidebar live-work badge', () => {
   test('selecting the project is unchanged — the badge is not a separate target', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',

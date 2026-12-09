@@ -121,13 +121,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     subtitle: 'Your account, usage, and achievements on this Station',
     width: 'narrow',
   },
-  notifications: {
-    title: 'Notifications',
-    // states the page's model in its own subtitle, and the two regions
-    // below are named for exactly these two halves.
-    subtitle: 'Things that need you, and what happened',
-    width: 'narrow',
-  },
+  notifications: { title: 'Inbox', width: 'narrow', className: 'inbox-frame' },
 
   'project-session-board': { width: 'full', body: 'fill' },
   'project-flow-console': { width: 'full', body: 'fill' },

@@ -1,3 +1,14 @@
+.inbox-frame .page__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.inbox-frame .page__actions {
+  align-self: center;
+  margin: 0;
+}
+
 .notifications-page,
 .notifications-page__panel {
   display: flex;
@@ -33,8 +44,9 @@
   flex-basis: 100%;
 }
 
-.notifications-page__filter-controls select {
+.notifications-page__filter-controls > .select {
   max-width: 45%;
+  min-width: 0;
 }
 
 .notifications-page__search {
@@ -181,4 +193,9 @@
 .notifications-page__snoozed-when {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.notifications-page .notification-history__detail--cause {
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }

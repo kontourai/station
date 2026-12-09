@@ -51,6 +51,7 @@ export function NeedsInputReply({
   const [attempt, setAttempt] = useState<ForegroundMessageInput | null>(null);
   const [sent, setSent] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const replyRef = useRef<HTMLFormElement>(null);
   const client = useQueryClient();
   const changed =
     reference.threadId !== item.inputReference.threadId ||
@@ -162,6 +163,7 @@ export function NeedsInputReply({
     )
       return;
     if (attempt) {
+      replyRef.current?.focus({ preventScroll: true });
       submitting.current = true;
       mutation.mutate(attempt);
       return;
@@ -201,6 +203,7 @@ export function NeedsInputReply({
           ? { attachments: inlineComposerAttachments(attachments) }
           : {}),
     };
+    replyRef.current?.focus({ preventScroll: true });
     submitting.current = true;
     setAttempt(input);
     mutation.mutate(input);
@@ -221,6 +224,8 @@ export function NeedsInputReply({
   return (
     <form
       className="attention-answer input-reply"
+      tabIndex={-1}
+      ref={replyRef}
       onSubmit={(event) => {
         event.preventDefault();
         submit();

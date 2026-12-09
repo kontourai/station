@@ -14,6 +14,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
+    ...actual,
     NotificationPreferencesRequestError:
       actual.NotificationPreferencesRequestError,
     fetchNotificationPreferences: (...args: unknown[]) =>
@@ -31,6 +32,11 @@ vi.mock('@kontourai/station-sdk/notification-read', () => ({
     markNotificationRead(...(args as [])),
 }));
 const navigate = vi.fn();
+const authority = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
 vi.mock('../contexts/NavigationContext', () => ({
   navigationStore: { navigate: (...args: unknown[]) => navigate(...args) },
 }));
@@ -38,7 +44,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
-import { NotificationCard } from '../components/notifications/NotificationCard';
 import { NotificationHistoryItem } from '../components/notifications/NotificationHistoryItem';
 
 function agentNotification(): Notification {
@@ -90,11 +95,10 @@ function renderHistoryItem(notification = agentNotification()) {
   return render(
     <NotificationHistoryItem
       notification={notification}
-      isActionPending={false}
-      isDismissPending={false}
-      onAction={vi.fn()}
-      onDismiss={vi.fn()}
-      onOpen={vi.fn()}
+      authority={authority}
+      menuItems={[]}
+      focused={false}
+      context={[]}
     />,
     { wrapper },
   );
@@ -111,24 +115,27 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
   test('attributes a notification to its agent when no chat title is available', async () => {
     preferencesRoute(false);
     renderHistoryItem();
-    expect(screen.getByTestId('notification-attribution').textContent).toBe(
-      'from builder',
-    );
+    expect(screen.getByText('from builder')).toBeTruthy();
   });
 
   test('offers Mute only once the preferences route answers, and mutes through it', async () => {
     preferencesRoute(true);
     renderHistoryItem();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Mute this agent' }),
+      await screen.findByRole('button', { name: 'More actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Mute this agent' }),
     );
     await screen.findByText('Muted');
     expect(patchPreferences).toHaveBeenCalledWith(
       { perAgent: { builder: 'off' } },
       'http://station.test',
+      authority,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(
-      screen.getByRole('button', { name: 'Mute this project' }),
+      screen.getByRole('menuitem', { name: 'Mute this project' }),
     ).toBeTruthy();
   });
 
@@ -151,18 +158,8 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
 
   test('following the title opens the session and marks the notification read', async () => {
     preferencesRoute(false);
-    render(
-      <NotificationCard
-        notification={agentNotification()}
-        onDismiss={vi.fn()}
-      />,
-      {
-        wrapper,
-      },
-    );
-    fireEvent.click(
-      screen.getByRole('link', { name: 'Need approval to run migration' }),
-    );
+    renderHistoryItem();
+    fireEvent.click(screen.getByRole('link', { name: 'Open chat' }));
     await waitFor(() =>
       expect(markNotificationRead).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'n-1' }),
@@ -185,9 +182,7 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       },
     };
     renderHistoryItem(newer);
-    expect(
-      screen.getByRole('link', { name: 'Need approval to run migration' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
     expect(screen.queryByTestId('notification-attribution')).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByRole('button', { name: /Mute/ })).toBeNull();

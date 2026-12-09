@@ -64,6 +64,7 @@ export function parseAttentionSnoozeUntil(value: unknown, now: number): string {
 
 export const ATTENTION_REQUEST_MAX_BYTES = 65_536;
 export const ATTENTION_REQUEST_ID_MAX_CHARS = 1_024;
+export const ATTENTION_DECISION_BODY_MAX_CHARS = 1_600;
 
 export type AttentionRequestInspection =
   | {

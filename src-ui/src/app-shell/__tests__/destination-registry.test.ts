@@ -587,13 +587,14 @@ describe('DestinationRegistry', () => {
     ).toEqual(['preview']);
   });
 
-  test('resolves labels and badges at projection time', () => {
+  test('the Inbox destination uses its canonical URL, label, and Needs you badge', () => {
     const notifications = APP_DESTINATION_REGISTRY.get('notifications');
-    expect(notifications?.label()).toBe('Notifications');
+    expect(notifications?.route).toBe('/inbox');
+    expect(notifications?.label()).toBe('Inbox');
     expect(notifications?.badge?.({ attentionCount: 0 })).toBeNull();
     expect(notifications?.badge?.({ attentionCount: 3 })).toEqual({
       count: 3,
-      label: '3 need attention',
+      label: '3 need you',
     });
   });
 

@@ -34,6 +34,7 @@ export function useExactRequestDecision(
   reference: AttentionRequestReference,
   authority: CapturedAuthority,
   answer: ReturnType<typeof useApprovalAnswering>,
+  requireConfirmedReceipt = false,
 ) {
   const current = authority.isCurrent();
   const inspection = useApiQuery(
@@ -152,7 +153,21 @@ export function useExactRequestDecision(
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      return answer.exact(reference, decision, authority);
+      const result = await answer.exact(reference, decision, authority);
+      const receipt = result.receipt;
+      if (
+        requireConfirmedReceipt &&
+        (!receipt ||
+          typeof receipt !== 'object' ||
+          !('status' in receipt) ||
+          receipt.status !== 'accepted' ||
+          !('threadId' in receipt) ||
+          receipt.threadId !== reference.threadId ||
+          !('commandType' in receipt) ||
+          receipt.commandType !== 'respondToRequest')
+      )
+        throw new Error('Check the chat for the request outcome.');
+      return result;
     },
     onError: () => {
       for (const mutation of queryClient

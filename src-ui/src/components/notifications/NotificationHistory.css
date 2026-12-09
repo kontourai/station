@@ -14,7 +14,8 @@
   /* Tall enough to show several rows; never taller than what is left below
      the toolbar. The old fixed 400px showed barely one failure row. */
   max-height: min(
-    600px,
+    640px,
+    80dvh,
     calc(
       100dvh -
       var(--chat-visual-viewport-top, 0px) -
@@ -47,13 +48,11 @@
   z-index: auto;
   padding-bottom: var(--safe-bottom, 0px);
   min-height: 0;
+  width: 100%;
+  max-height: min(640px, 80dvh);
   margin: 0;
   overflow: hidden;
   border-bottom: 0;
-}
-
-.notification-history--sheet:has(.notification-history__tabs) {
-  height: min(75%, 40rem);
 }
 
 .notification-history__sheet-content {
@@ -104,13 +103,6 @@
 
 .notification-history__link:hover {
   background: var(--k-panel-raised);
-}
-
-/* The strip is the shared `<Tabs fill>` (page-layout.css); only the
-   attention count keeps the caution tone. */
-.notification-history__tabs .page__tab-count {
-  background: var(--k-caution-soft);
-  color: var(--k-caution);
 }
 
 .notification-history__content {
@@ -365,61 +357,34 @@
   text-decoration: underline;
 }
 
-/* Dismissed-but-undoable row. Collapses in place and fades out as the undo
-   window elapses, so the list never jumps under a finger mid-triage. */
-.notification-history__dismissed {
+.notification-history__done,
+.notification-history__updates-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 44px;
-  padding: 0 var(--k-space-2) 0 var(--k-space-4);
-  border-bottom: 1px solid var(--k-line);
-  color: var(--k-text-muted);
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-4);
+  border-top: 1px solid var(--k-line);
   font-size: var(--k-text-sm);
-  overflow: hidden;
-  animation: notification-dismiss-collapse 4s var(--ease-standard) forwards;
 }
 
-.notification-history__undo {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--k-space-2);
-  border: none;
-  background: transparent;
-  color: var(--k-action);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.notification-history__done {
+  color: var(--k-text-muted);
 }
 
-/* A row held behind the notice's Undo window (12s) is not on the bell's own
-   4s fade: it stays fully readable, Undo included, until the write runs. */
-.notification-history__dismissed--held {
-  animation: none;
+.notification-history__updates-heading h3 {
+  margin: 0;
+  font-size: var(--k-text-sm);
 }
 
-.notification-history__undo:hover,
-.notification-history__undo:focus-visible {
-  text-decoration: underline;
+.notification-history .attention-item {
+  border-inline: 0;
+  border-radius: 0;
 }
 
-@keyframes notification-dismiss-collapse {
-  0% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notification-history__dismissed {
-    animation: none;
-  }
+.notification-history .inbox-source-notice {
+  margin-inline: var(--k-space-4);
+  font-size: var(--k-text-sm);
 }
 
 /**
@@ -509,4 +474,9 @@
 
 .notification-history__heading .notification-history__meta {
   justify-content: flex-start;
+}
+
+.notification-history__done .button {
+  min-width: var(--touch-target-min, 44px);
+  min-height: var(--touch-target-min, 44px);
 }

@@ -92,8 +92,14 @@ function ExactRequestDecisionRow({
   onOpen?: () => void;
 }) {
   useDecisionSurface('exact-request-decision');
+  const rowRef = useRef<HTMLDivElement>(null);
   const answer = useApprovalAnswering(authority.apiBase);
-  const decision = useExactRequestDecision(reference, authority, answer);
+  const decision = useExactRequestDecision(
+    reference,
+    authority,
+    answer,
+    !conversationRow,
+  );
   const { query, response, result } = decision;
   const reconcile = useBackgroundStatusReconciliation({
     active: response.isError && decision.current,
@@ -108,15 +114,6 @@ function ExactRequestDecisionRow({
     intervalsMs: [2_500, 5_000],
   });
   const openLink = <InboxOpenChat href={openHref} onOpen={onOpen} />;
-  if (response.isSuccess && authority.isCurrent()) {
-    return (
-      <p className="exact-request__note" role="status">
-        {response.variables === 'accept' ? 'Allowed once.' : 'Denied.'}{' '}
-        {openLink}
-      </p>
-    );
-  }
-
   let state: ReactNode;
   if (response.isError) {
     state = (
@@ -181,9 +178,11 @@ function ExactRequestDecisionRow({
   }
   if (conversationRow && !result?.state) return null;
   const openRequest = result?.state === 'open' ? result : undefined;
-  const command = conversationRow
+  const evidence = conversationRow
     ? openRequest?.body
     : openRequest?.decisionBody;
+  const command =
+    typeof evidence === 'string' && evidence.trim() ? evidence : undefined;
   const canShowDecision =
     openRequest?.canRespond &&
     !openRequest.requiresAnswers &&
@@ -192,8 +191,15 @@ function ExactRequestDecisionRow({
     <div
       className={`exact-request${conversationRow ? ' inbox-row__approval' : ''}`}
       data-testid="exact-request-inline"
+      tabIndex={-1}
+      ref={rowRef}
     >
-      {openRequest ? (
+      {response.isSuccess && authority.isCurrent() ? (
+        <p className="exact-request__note" role="status">
+          {response.variables === 'accept' ? 'Allowed once.' : 'Denied.'}{' '}
+          {openLink}
+        </p>
+      ) : openRequest ? (
         <ExactDecisionControls
           key={command}
           command={command}
@@ -202,6 +208,10 @@ function ExactRequestDecisionRow({
           detail={openRequest}
           canShowDecision={!!canShowDecision}
           decision={decision}
+          onDecision={(answer) => {
+            rowRef.current?.focus({ preventScroll: true });
+            decision.decide(answer);
+          }}
         />
       ) : (
         <>
@@ -220,6 +230,7 @@ function ExactDecisionControls({
   detail,
   canShowDecision,
   decision,
+  onDecision,
 }: {
   command?: string;
   openLink: ReactNode;
@@ -230,6 +241,7 @@ function ExactDecisionControls({
   >;
   canShowDecision: boolean;
   decision: ReturnType<typeof useExactRequestDecision>;
+  onDecision: (answer: 'accept' | 'decline') => void;
 }) {
   const commandRef = useRef<HTMLPreElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -277,7 +289,7 @@ function ExactDecisionControls({
           </p>
         </div>
       )}
-      <div className="exact-request__bar">
+      <div className="exact-request__disclosures">
         <button
           className="exact-request__toggle"
           type="button"
@@ -298,6 +310,8 @@ function ExactDecisionControls({
             {expanded ? 'Show less' : 'Show all'}
           </button>
         )}
+      </div>
+      <div className="exact-request__bar">
         {openLink}
         {canShowDecision && !state && (
           <div className="exact-request__actions">
@@ -311,7 +325,7 @@ function ExactDecisionControls({
               allowOnceDisabled={clamped && !expanded}
               inbox
               onChoose={(choice) => {
-                if (choice === 'deny') decision.decide('decline');
+                if (choice === 'deny') onDecision('decline');
                 const shown = commandRef.current;
                 if (
                   choice === 'once' &&
@@ -319,7 +333,7 @@ function ExactDecisionControls({
                   shown &&
                   (expanded || shown.scrollHeight <= shown.clientHeight)
                 )
-                  decision.decide('accept');
+                  onDecision('accept');
               }}
             />
           </div>

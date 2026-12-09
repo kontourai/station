@@ -2,30 +2,14 @@
  * @vitest-environment jsdom
  */
 
-/**
- * The 4-second undo window survives closing the notification panel.
- *
- * This is a *composition* claim, and it is the one archive#2751 nearly broke.
- * `NotificationHistory` holds each dismissal in a `setTimeout` it owns and
- * flushes any pending ones on unmount — correct as an app-teardown safety net,
- * so a dismissal the user asked for is not silently lost. Deferring the panel
- * behind `showNotifications && <Suspense>` would have promoted that flush onto
- * the ordinary close path: dismiss the wrong row, click anywhere outside, and
- * the commit fires immediately with no Undo left on reopen — defeating the
- * affordance precisely in the mis-tap case its own code comments say it exists
- * for ("a destructive action with no way back is worse on a phone").
- *
- * Neither existing suite can see it. `NotificationHistory.test.tsx` pins the
- * unmount flush and the undo affordance separately, and both remain correct in
- * isolation; `HeaderActions.test.tsx` stubs the panel out entirely. The
- * regression lives only where the two meet, so this file renders the real panel
- * through `HeaderActions` and closes it the way a user does.
- */
-
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
+import { toastStore } from '../contexts/ToastContext';
 
 const dismiss = vi.fn();
 let notifications: Notification[] = [];
@@ -55,7 +39,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  completeInboxUpdate: async (...args: unknown[]) => {
+    dismiss(...args);
+    return true;
+  },
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: notifications, isLoading: false }),
   useAttentionQuery: () => ({ data: attention, isLoading: false }),
@@ -82,6 +71,11 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
@@ -96,6 +90,14 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 import { HeaderActions } from '../components/header/HeaderActions';
 
 function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+  }
   const view = render(
     <HeaderActions
       helpPrompts={[]}
@@ -115,6 +117,7 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
       onToggleOverflow={vi.fn()}
       onViewAllNotifications={vi.fn()}
     />,
+    { wrapper: Wrapper },
   );
   const rerenderWith = (next: boolean) =>
     view.rerender(
@@ -143,7 +146,7 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
 /** The panel arrives across a dynamic import, so its first paint is async. */
 async function openPanel() {
   const handle = renderHeader(true);
-  await screen.findByText('Notifications', {
+  await screen.findByText('Inbox', {
     selector: '.notification-history__title',
   });
   return handle;
@@ -151,13 +154,16 @@ async function openPanel() {
 
 describe('HeaderActions + NotificationHistory — undo survives closing', () => {
   beforeEach(() => {
+    resetUndoableActionsForTest();
+    toastStore.clear();
     dismiss.mockReset();
     attention = { items: [], pendingCount: 0 };
     notifications = [
       {
         id: 'notif-1',
-        source: 'approval-inbox',
-        category: 'approval-request',
+        source: 'turn-completion',
+        category: 'turn-completed',
+        completionRevision: 3,
         title: 'Approval needed',
         body: 'Workspace Agent wants to use fs.read.',
         priority: 'high',
@@ -174,7 +180,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     try {
       const { onClose, rerenderWith } = await openPanel();
 
-      chooseRowAction('Dismiss', {
+      chooseRowAction('Mark done', {
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,
@@ -195,7 +201,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       // And undoing it must cancel the commit outright, not merely delay it.
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       act(() => {
-        vi.advanceTimersByTime(10_000);
+        vi.advanceTimersByTime(13_000);
       });
       expect(dismiss).not.toHaveBeenCalled();
     } finally {
@@ -208,20 +214,28 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     try {
       const { rerenderWith } = await openPanel();
 
-      chooseRowAction('Dismiss', {
+      chooseRowAction('Mark done', {
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,
       });
       rerenderWith(false);
 
-      // Closing must not cancel what the user asked for either — the timer
-      // keeps running while the panel is shut and commits exactly once.
-      act(() => {
-        vi.advanceTimersByTime(10_000);
+      const offer = toastStore
+        .getSnapshot()
+        .find((toast) => toast.message === 'Marked done');
+      expect(offer).toBeDefined();
+      // The application's persistent notification rail exposes the notice
+      // even after the bell closes.
+      await act(async () => {
+        toastStore.setVisible(offer!.id, true);
+        await vi.advanceTimersByTimeAsync(13_000);
       });
       expect(dismiss).toHaveBeenCalledTimes(1);
-      expect(dismiss).toHaveBeenCalledWith('notif-1');
+      expect(dismiss).toHaveBeenCalledWith(
+        { kind: 'notification', id: 'notif-1', revision: 3 },
+        expect.anything(),
+      );
     } finally {
       vi.useRealTimers();
     }
