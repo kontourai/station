@@ -74,6 +74,7 @@ category.
 - [knowledge-recall-ui.md](knowledge-recall-ui.md) — Knowledge recall UI boundary
 - [live-work-session.md](live-work-session.md) — Live-work session contract
 - [local-bootstrap-token.md](local-bootstrap-token.md) — Local-bootstrap token (archive#1991)
+- [local-host-trust.md](local-host-trust.md) — How the desktop app trusts a local Station
 - [local-model-tool-calling.md](local-model-tool-calling.md) — Local-model (Ollama) tool calling — how to do it best
 - [mcp-subregistry-curation.md](mcp-subregistry-curation.md) — MCP subregistries, Station curation and untrusted content
 - [mcp-ui-host.md](mcp-ui-host.md) — MCP Apps in Station
