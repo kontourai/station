@@ -1963,46 +1963,109 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     ).toBe(false);
   });
 
-  test('a passkey review cannot approve a request denied after review began', async () => {
-    const h = await build();
-    const signed = await h.signIn();
-    const offer = h.pairing.createOffer({
-      endpoint: APP,
-      scope: 'orchestration:read coding:exec',
-    });
-    const pending = h.pairing.requestPairing({
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      deviceName: 'New browser',
-      source: 'pairing-code',
-      requesterPosition: 'unproven',
-    });
-    const transaction = await requestChange(
-      h,
-      signed,
-      'POST',
-      `/api/pairing/requests/${pending.requestId}/confirm`,
-      {},
-    );
-    const review = await reviewChange(h, signed, transaction.id);
-    h.pairing.denyRequest(pending.requestId);
-    const result = await commitChange(
-      h,
-      signed,
-      transaction.id,
-      review,
-      2,
-      {},
-      pending.matchNumber,
-    );
-    expect(result.status).toBe(409);
-    expect(await result.json()).toEqual({ error: 'not_pending' });
-    expect(
-      h.pairing
-        .listRequests()
-        .some((item) => item.requestId === pending.requestId),
-    ).toBe(false);
-  });
+  test.each(['confirm', 'mismatch', 'deny', 'expire', 'revoke'] as const)(
+    'a verified consent decision cannot overwrite %s while it awaits commit',
+    async (decision) => {
+      const h = await build();
+      const signed = await h.signIn();
+      const pending = h.pairing.requestAccess({
+        endpoint: APP,
+        scope: 'orchestration:read',
+        deviceName: 'New browser',
+        requesterPosition: 'unproven',
+      });
+      const path = `/api/pairing/requests/${pending.requestId}`;
+      const transaction = await requestChange(
+        h,
+        signed,
+        'POST',
+        `${path}/confirm`,
+        {},
+      );
+      const review = await reviewChange(h, signed, transaction.id);
+      const verified = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const verify = h.sessionService.verifyStepUp.bind(h.sessionService);
+      const assertion = vi
+        .spyOn(h.sessionService, 'verifyStepUp')
+        .mockImplementationOnce(async (...args) => {
+          const key = await verify(...args);
+          verified.resolve();
+          await resume.promise;
+          return key;
+        });
+      const committing = commitChange(
+        h,
+        signed,
+        transaction.id,
+        review,
+        2,
+        {},
+        pending.matchNumber,
+      );
+      try {
+        await Promise.race([
+          verified.promise,
+          committing.then((response) => {
+            throw new Error(
+              `Consent ended before the assertion was verified (HTTP ${response.status}).`,
+            );
+          }),
+        ]);
+        const authorization = `Bearer ${h.operator.credential}`;
+        if (decision === 'revoke') {
+          h.pairing.revokeDevice(h.first.device.id, 'operator-credential');
+        } else if (decision === 'expire') {
+          h.clock.now = pending.expiresAt + 1;
+        } else if (decision === 'deny') {
+          const denied = await h.api.request(path, {
+            method: 'DELETE',
+            headers: { authorization },
+          });
+          expect(denied.status).toBe(200);
+        } else {
+          const matchNumber =
+            decision === 'confirm'
+              ? pending.matchNumber
+              : pending.matchNumber === '000000'
+                ? '111111'
+                : '000000';
+          const direct = await h.api.request(`${path}/confirm`, {
+            method: 'POST',
+            headers: { authorization, 'content-type': 'application/json' },
+            body: JSON.stringify({ matchNumber }),
+          });
+          if (decision === 'mismatch') {
+            expect(direct.status).toBe(409);
+            expect(await direct.json()).toEqual({
+              error: 'match_number_mismatch',
+            });
+          } else {
+            expect(direct.status).toBe(200);
+          }
+        }
+      } finally {
+        resume.resolve();
+        assertion.mockRestore();
+      }
+      const result = await committing;
+      expect(result.status).toBe(409);
+      expect(await result.json()).toEqual({
+        error: decision === 'revoke' ? 'session_ended' : 'not_pending',
+      });
+      if (decision === 'confirm') {
+        expect(h.pairing.exchange(pending).device.name).toBe('New browser');
+        return;
+      }
+      const exchangeError = {
+        mismatch: 'request_denied',
+        deny: 'request_denied',
+        expire: 'offer_expired',
+        revoke: 'request_not_confirmed',
+      }[decision];
+      expect(() => h.pairing.exchange(pending)).toThrow(exchangeError);
+    },
+  );
   test('People and token controls are unreachable with operator-session authority', async () => {
     const h = await build(),
       signed = await h.signIn();
