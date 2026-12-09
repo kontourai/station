@@ -914,6 +914,8 @@ export function useChatInput({
       : undefined;
   const {
     error: attachmentError,
+    refusedAttachments,
+    dismissRefusedAttachment,
     selectFiles: selectAttachmentFiles,
     selectFilesWithResult,
     stageFiles,
@@ -1370,6 +1372,8 @@ export function useChatInput({
       input,
       attachments,
       attachmentError,
+      refusedAttachments,
+      dismissRefusedAttachment,
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
@@ -1422,6 +1426,8 @@ export function useChatInput({
       removeQuote,
       attachments,
       attachmentError,
+      refusedAttachments,
+      dismissRefusedAttachment,
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,

@@ -16,9 +16,9 @@
  * `qrcode`'s public `QRCode.create(text, opts)` returns the QR module
  * bitmap with no canvas involved at all (browser or node-canvas) — it's
  * the same encoding step `QRDisplay`'s `QRCode.toCanvas` calls internally
- * before handing modules to a canvas 2D context for rasterization. This
- * file does that last rasterization step itself (module → RGBA pixel
- * block), importing `QR_COLOR`/`QR_MARGIN` from the component's own
+ * before handing modules to a canvas 2D context for rasterization.
+ * `qr-raster.test-fixtures.ts` (shared with the host-QR scanner test) does
+ * that last rasterization step itself (module → RGBA pixel block), importing `QR_COLOR`/`QR_MARGIN` from the component's own
  * `qr-render-options.ts` rather than hand-copying the literals, so the two
  * cannot silently drift — a round-trip test built against colors/margin
  * that merely *happen* to match `QRDisplay` today would silently start
@@ -36,72 +36,11 @@
  * `QRDisplay` passes none.
  */
 import jsQR from 'jsqr';
-import QRCode from 'qrcode';
 import { describe, expect, it } from 'vitest';
-import { QR_COLOR, QR_MARGIN } from '../react/qr-render-options';
+import { rasterizeQr } from './qr-raster.test-fixtures';
 
-interface QrModules {
-  size: number;
-  data: Uint8Array | number[];
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const value = Number.parseInt(hex.replace('#', ''), 16);
-  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
-}
-
-const DARK_RGB = hexToRgb(QR_COLOR.dark);
-const LIGHT_RGB = hexToRgb(QR_COLOR.light);
-
-/**
- * Rasterizes a `qrcode` module bitmap into an RGBA `Uint8ClampedArray`
- * `jsQR` can decode — the same dark/light module → pixel-block mapping a
- * canvas 2D context performs for `QRCode.toCanvas`, done here without a
- * canvas so the test has no native/browser dependency.
- */
-function rasterizeModules(
-  modules: QrModules,
-  { targetWidth, margin }: { targetWidth: number; margin: number },
-): { data: Uint8ClampedArray; width: number; height: number } {
-  const { size } = modules;
-  const scale = Math.max(1, Math.floor(targetWidth / (size + margin * 2)));
-  const dim = (size + margin * 2) * scale;
-  const data = new Uint8ClampedArray(dim * dim * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = LIGHT_RGB[0];
-    data[i + 1] = LIGHT_RGB[1];
-    data[i + 2] = LIGHT_RGB[2];
-    data[i + 3] = 255;
-  }
-
-  for (let row = 0; row < size; row++) {
-    for (let col = 0; col < size; col++) {
-      const isDark = modules.data[row * size + col];
-      if (!isDark) continue;
-      const px0 = (col + margin) * scale;
-      const py0 = (row + margin) * scale;
-      for (let dy = 0; dy < scale; dy++) {
-        const rowOffset = (py0 + dy) * dim;
-        for (let dx = 0; dx < scale; dx++) {
-          const idx = (rowOffset + px0 + dx) * 4;
-          data[idx] = DARK_RGB[0];
-          data[idx + 1] = DARK_RGB[1];
-          data[idx + 2] = DARK_RGB[2];
-          data[idx + 3] = 255;
-        }
-      }
-    }
-  }
-  return { data, width: dim, height: dim };
-}
-
-function encodeAndDecode(url: string, targetWidth = 256, margin = QR_MARGIN) {
-  // `margin` (the quiet zone) is a rendering concern, not part of
-  // `QRCode.create`'s encoding options — it only matters to
-  // `rasterizeModules` below, which is standing in for the canvas
-  // rasterizer `QRCode.toCanvas`/`ctx.putImageData` would otherwise do.
-  const qr = QRCode.create(url);
-  const image = rasterizeModules(qr.modules, { targetWidth, margin });
+function encodeAndDecode(url: string, targetWidth = 256, margin?: number) {
+  const image = rasterizeQr(url, { targetWidth, margin });
   return jsQR(image.data, image.width, image.height);
 }
 

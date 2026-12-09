@@ -61,6 +61,8 @@ const LEGACY_MANIFEST_FIELDS = {
   workspacePanes: true,
   workspacePaneHost: true,
   operationalEventSubscriptions: true,
+  chatChannels: true,
+  automationTriggers: true,
   providers: true,
   integrations: true,
   tools: true,

@@ -1,5 +1,149 @@
 [
   {
+    "timestampUtc": "2026-12-09T07:50:13Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261209",
+    "sha": "7dee2534b4fc11c7c3718cc2084c23acb5dc726c",
+    "artifactBuiltAt": "2026-12-09T06:19:49.856Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48241552727",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48241552727)"
+    ],
+    "changelog": {
+      "previousSha": "d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b",
+      "groups": {
+        "feat": [
+          "[#5993](https://github.com/kontourai/station/pull/5993) feat(memory): deliver private briefs and verify workspace recall",
+          "[#6008](https://github.com/kontourai/station/pull/6008) feat(plugins): a pane-only plugin can be a sidebar app",
+          "[#5994](https://github.com/kontourai/station/pull/5994) feat(station): add worktree changes and provider failover previews",
+          "[#6010](https://github.com/kontourai/station/pull/6010) feat(ui): show verification evidence in Task Overview (#5983)",
+          "[#6009](https://github.com/kontourai/station/pull/6009) feat(first-run): share a date-relative sample workspace seed",
+          "[#6006](https://github.com/kontourai/station/pull/6006) feat(agents): keep a person's engine and model for a plugin Agent across updates"
+        ],
+        "fix": [
+          "[#6029](https://github.com/kontourai/station/pull/6029) fix(chat): show refused attachments in the reply composer",
+          "[#6016](https://github.com/kontourai/station/pull/6016) fix(chat): name an open subagent in the chat workspace header and return to its parent",
+          "[#6039](https://github.com/kontourai/station/pull/6039) fix(scripts): settle Windows owned commands on every launcher exit ordering",
+          "[#6030](https://github.com/kontourai/station/pull/6030) fix(scripts): attribute slotted pre-push failures",
+          "[#6013](https://github.com/kontourai/station/pull/6013) fix(orchestration): keep a Session's bound folder when its engine reports a new one",
+          "[#6005](https://github.com/kontourai/station/pull/6005) fix(agents): treat a listed built-in station-browser as already present",
+          "[#6002](https://github.com/kontourai/station/pull/6002) fix(ci): retry a source-evidence read after HTTP 500, and stop a guardrail taking refetch() for a raw fetch",
+          "[#6004](https://github.com/kontourai/station/pull/6004) fix(plugins): show a pane's name without its id in the install preview"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6033](https://github.com/kontourai/station/pull/6033) build(deps): Telltale 0.1.3, with fork runs and partial looks handled as it specifies (#5869)",
+          "[#6032](https://github.com/kontourai/station/pull/6032) test(chat): repair dock browser journeys",
+          "[#6037](https://github.com/kontourai/station/pull/6037) chore(deps): renew esbuild and node-pty install-script approvals",
+          "[#6011](https://github.com/kontourai/station/pull/6011) test(gallery): reach the palette's empty state through the Actions filter"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-09T07:50:13Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261209",
+    "sha": "7dee2534b4fc11c7c3718cc2084c23acb5dc726c",
+    "artifactBuiltAt": "2026-12-09T06:24:19.047Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48241552727",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48241552727)"
+    ],
+    "changelog": {
+      "previousSha": "d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b",
+      "groups": {
+        "feat": [
+          "[#5993](https://github.com/kontourai/station/pull/5993) feat(memory): deliver private briefs and verify workspace recall",
+          "[#6008](https://github.com/kontourai/station/pull/6008) feat(plugins): a pane-only plugin can be a sidebar app",
+          "[#5994](https://github.com/kontourai/station/pull/5994) feat(station): add worktree changes and provider failover previews",
+          "[#6010](https://github.com/kontourai/station/pull/6010) feat(ui): show verification evidence in Task Overview (#5983)",
+          "[#6009](https://github.com/kontourai/station/pull/6009) feat(first-run): share a date-relative sample workspace seed",
+          "[#6006](https://github.com/kontourai/station/pull/6006) feat(agents): keep a person's engine and model for a plugin Agent across updates"
+        ],
+        "fix": [
+          "[#6029](https://github.com/kontourai/station/pull/6029) fix(chat): show refused attachments in the reply composer",
+          "[#6016](https://github.com/kontourai/station/pull/6016) fix(chat): name an open subagent in the chat workspace header and return to its parent",
+          "[#6039](https://github.com/kontourai/station/pull/6039) fix(scripts): settle Windows owned commands on every launcher exit ordering",
+          "[#6030](https://github.com/kontourai/station/pull/6030) fix(scripts): attribute slotted pre-push failures",
+          "[#6013](https://github.com/kontourai/station/pull/6013) fix(orchestration): keep a Session's bound folder when its engine reports a new one",
+          "[#6005](https://github.com/kontourai/station/pull/6005) fix(agents): treat a listed built-in station-browser as already present",
+          "[#6002](https://github.com/kontourai/station/pull/6002) fix(ci): retry a source-evidence read after HTTP 500, and stop a guardrail taking refetch() for a raw fetch",
+          "[#6004](https://github.com/kontourai/station/pull/6004) fix(plugins): show a pane's name without its id in the install preview"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6033](https://github.com/kontourai/station/pull/6033) build(deps): Telltale 0.1.3, with fork runs and partial looks handled as it specifies (#5869)",
+          "[#6032](https://github.com/kontourai/station/pull/6032) test(chat): repair dock browser journeys",
+          "[#6037](https://github.com/kontourai/station/pull/6037) chore(deps): renew esbuild and node-pty install-script approvals",
+          "[#6011](https://github.com/kontourai/station/pull/6011) test(gallery): reach the palette's empty state through the Actions filter"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-09T06:20:51Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261209.48241552727",
+    "sha": "7dee2534b4fc11c7c3718cc2084c23acb5dc726c",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48241552727",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261209.48241552727 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b",
+      "groups": {
+        "feat": [
+          "[#5993](https://github.com/kontourai/station/pull/5993) feat(memory): deliver private briefs and verify workspace recall",
+          "[#6008](https://github.com/kontourai/station/pull/6008) feat(plugins): a pane-only plugin can be a sidebar app",
+          "[#5994](https://github.com/kontourai/station/pull/5994) feat(station): add worktree changes and provider failover previews",
+          "[#6010](https://github.com/kontourai/station/pull/6010) feat(ui): show verification evidence in Task Overview (#5983)",
+          "[#6009](https://github.com/kontourai/station/pull/6009) feat(first-run): share a date-relative sample workspace seed",
+          "[#6006](https://github.com/kontourai/station/pull/6006) feat(agents): keep a person's engine and model for a plugin Agent across updates"
+        ],
+        "fix": [
+          "[#6029](https://github.com/kontourai/station/pull/6029) fix(chat): show refused attachments in the reply composer",
+          "[#6016](https://github.com/kontourai/station/pull/6016) fix(chat): name an open subagent in the chat workspace header and return to its parent",
+          "[#6039](https://github.com/kontourai/station/pull/6039) fix(scripts): settle Windows owned commands on every launcher exit ordering",
+          "[#6030](https://github.com/kontourai/station/pull/6030) fix(scripts): attribute slotted pre-push failures",
+          "[#6013](https://github.com/kontourai/station/pull/6013) fix(orchestration): keep a Session's bound folder when its engine reports a new one",
+          "[#6005](https://github.com/kontourai/station/pull/6005) fix(agents): treat a listed built-in station-browser as already present",
+          "[#6002](https://github.com/kontourai/station/pull/6002) fix(ci): retry a source-evidence read after HTTP 500, and stop a guardrail taking refetch() for a raw fetch",
+          "[#6004](https://github.com/kontourai/station/pull/6004) fix(plugins): show a pane's name without its id in the install preview"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6033](https://github.com/kontourai/station/pull/6033) build(deps): Telltale 0.1.3, with fork runs and partial looks handled as it specifies (#5869)",
+          "[#6032](https://github.com/kontourai/station/pull/6032) test(chat): repair dock browser journeys",
+          "[#6037](https://github.com/kontourai/station/pull/6037) chore(deps): renew esbuild and node-pty install-script approvals",
+          "[#6011](https://github.com/kontourai/station/pull/6011) test(gallery): reach the palette's empty state through the Actions filter"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
     "timestampUtc": "2026-12-08T22:37:38Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261208.1",

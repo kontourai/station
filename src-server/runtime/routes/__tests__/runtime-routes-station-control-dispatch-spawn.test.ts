@@ -25,10 +25,13 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
+import { DELEGATION_PROVENANCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -37,15 +40,25 @@ import {
   keyedTurnRequest,
   keyedTurnToolArguments,
 } from '../../../__test-utils__/turn-admission-fixture.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import {
+  claim,
+  seedConfirmedMemory,
+} from '../../../knowledge-store/__tests__/memory-claim-fixtures.js';
+import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { readMemoryPitfall } from '../../../knowledge-store/memory-pitfall.js';
 import type {
   ProviderAdapterMetadata,
   ProviderAdapterShape,
+  ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
 } from '../../../providers/adapter-shape.js';
 import { acpConnectionDefaultCwd } from '../../../providers/adapters/acp-adapter.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { FeedbackService } from '../../../services/feedback/feedback-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
@@ -71,13 +84,21 @@ import {
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
+  INTERNAL_INGRESS_IDENTITY_HEADER,
+  INTERNAL_ORCHESTRATION_THREAD_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
+  INTERNAL_TENANT_HEADER,
 } from '../../../utils/internal-api-token.js';
+import {
+  INTERNAL_TURN_CORRELATION_HEADER,
+  issueAuthorizedTurnCorrelationHandoff,
+} from '../../conversation/authorized-turn-correlation.js';
 import {
   __resetStationControlMcpTokensForTests,
   mintStationControlMcpHeaderAuth,
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
+import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 const CURRENT_API = 'http://station-dispatch-spawn.test';
@@ -180,6 +201,8 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
     displayName: 'ACP Runtime',
     description: 'Recording ACP adapter (#2873)',
     capabilities: ['agent-runtime'],
+    builtin: true,
+    privateMemoryFirstTurn: true,
     modelLaunch: {
       defaultAtStart: 'engine-selected',
       omissionAtResume: 'engine-selected',
@@ -192,6 +215,8 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
   readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   /** Every start this engine was asked for, with the directory it ran in. */
   readonly starts: { input: ProviderSessionStartInput; cwd?: string }[] = [];
+  readonly turns: ProviderSendTurnInput[] = [];
+  constructor(private readonly recordedOwner?: string) {}
   private readonly sessions = new Map<string, ProviderSession>();
 
   async startSession(
@@ -227,14 +252,29 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
         method,
         sessionId: input.threadId,
         ...(method === 'session.started' ? { initialState: 'created' } : {}),
-        metadata: { ...input.metadata, cwd, connectionId: CONNECTION },
+        metadata: {
+          ...input.metadata,
+          ...(this.recordedOwner ? { userId: this.recordedOwner } : {}),
+          cwd,
+          connectionId: CONNECTION,
+        },
       } as unknown as CanonicalRuntimeEvent);
     return session;
   }
 
-  async sendTurn(input: { threadId: string }) {
+  async sendTurn(input: ProviderSendTurnInput) {
+    this.turns.push(input);
     // Unique across a restart: a repeated turn id reads as a duplicate.
     const turnId = `acp-turn-${randomUUID()}`;
+    this.events.push({
+      eventId: randomUUID(),
+      provider: this.provider,
+      threadId: input.threadId,
+      createdAt: new Date().toISOString(),
+      method: 'turn.started',
+      turnId,
+      prompt: input.displayInput ?? input.input,
+    });
     // The turn ends at once, so a later follow-up finds no turn in flight.
     queueMicrotask(() =>
       this.events.push({
@@ -292,8 +332,6 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
   }
 }
 
-const makeTempDir = trackTempDirs();
-
 /** Polls a persisted fact; the bound sits inside the suite's test timeout. */
 async function waitFor<T>(
   read: () => T,
@@ -315,6 +353,7 @@ async function waitFor<T>(
 }
 
 describe('configureRuntimeRoutes: a station-control dispatch folder is decided again at the spawn (#2873)', () => {
+  const makeTempDir = trackTempDirs();
   const closers: Array<() => Promise<void> | void> = [];
   const realFetch = globalThis.fetch;
   const previousApiBase = process.env.STATION_API_BASE;
@@ -331,6 +370,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     support.startEventDelayMs = 0;
     for (const close of closers.splice(0)) await close();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     if (previousApiBase === undefined) delete process.env.STATION_API_BASE;
     else process.env.STATION_API_BASE = previousApiBase;
   });
@@ -342,8 +382,12 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     });
   }
 
-  function createService(eventStore: EventStore) {
-    const adapter = new RecordingAcpAdapter();
+  function createService(
+    eventStore: EventStore,
+    eventBus: EventBus,
+    recordedOwner?: string,
+  ) {
+    const adapter = new RecordingAcpAdapter(recordedOwner);
     const logger = { debug: vi.fn(), warn: vi.fn() };
     const adapters: ProviderAdapterShape[] = [adapter];
     const resolveAgent = createSessionAgentResolver({
@@ -359,7 +403,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
           adapters.find((candidate) => candidate.provider === provider),
         list: () => adapters,
       },
-      eventBus: new EventBus(),
+      eventBus,
       eventStore,
       adoptionLedger: eventStore.createAdoptionLedger(),
       listProjects: () => support.projectDirs,
@@ -387,20 +431,54 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     return { service, adapter, logger };
   }
 
-  async function setup() {
+  async function setup(
+    options: {
+      privateMemories?: readonly ReturnType<typeof claim>[];
+      recordedOwner?: string;
+      memoryOwner?: string;
+      runtimeAgent?: IAgent;
+      hosted?: boolean;
+    } = {},
+  ) {
     const homeDir = makeTempDir('station-dispatch-spawn-home-');
-    const notifications = new NotificationService(
-      new EventBus(),
-      homeDir,
-      999_999,
-    );
+    const storage = new FileStorageAdapter(homeDir);
+    const featurePreviews = new FeaturePreviewRegistry(homeDir, {
+      debug() {},
+      info() {},
+      warn() {},
+      error() {},
+    } as never);
+    if (options.privateMemories) {
+      vi.stubEnv('STATION_HOME', homeDir);
+      // The route binds its own provider to this same persisted private root.
+      await seedConfirmedMemory(
+        homeDir,
+        options.privateMemories,
+        options.memoryOwner ?? LOCAL_OPERATOR_PRINCIPAL_ID,
+      );
+    }
+    if (options.hosted) {
+      const tenants = join(homeDir, 'tenants.json');
+      writeFileSync(
+        tenants,
+        JSON.stringify({
+          schemaVersion: 1,
+          tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+        }),
+      );
+      vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', tenants);
+    }
+    const eventBus = new EventBus();
+    const notifications = new NotificationService(eventBus, homeDir, 999_999);
     closers.push(() => notifications.shutdown());
     support.notificationService = notifications;
     __resetStationServerSelfAttestationForTests();
 
     const eventStore = new EventStore(join(homeDir, 'orchestration.sqlite'));
-    closers.push(() => {
-      eventStore.close();
+    const services: OrchestrationService[] = [];
+    closers.push(async () => {
+      for (const service of services) await service.shutdown();
+      await expect.poll(() => eventStore.close().kind).toBe('closed');
     });
     for (const threadId of ['op-caller-global', 'op-caller-a']) {
       const project = callerProject(threadId);
@@ -420,7 +498,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         },
       });
     }
-    const first = createService(eventStore);
+    const first = createService(eventStore, eventBus, options.recordedOwner);
+    services.push(first.service);
     support.service = first.service;
 
     // The executor reads this Station's own API for the Agent and its
@@ -487,9 +566,37 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        getLaunchabilityRevision: () => 0,
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
-      activeAgents: new Map(),
+      ...(options.privateMemories
+        ? {
+            featurePreviews,
+            knowledgeStoreProvider: new KnowledgeStoreProvider(storage),
+          }
+        : {}),
+      activeAgents: new Map(
+        options.runtimeAgent
+          ? [[options.runtimeAgent.id, options.runtimeAgent]]
+          : [],
+      ),
+      ...(options.runtimeAgent
+        ? {
+            agentHooksMap: new Map(),
+            agentSpecs: new Map(),
+            toolNameMapping: new Map(),
+            feedbackService: new FeedbackService(homeDir),
+            providerService: deepStub({
+              getLaunchabilityRevision: () => 0,
+              listProviderConnections: () => [],
+            }),
+            getAgentConfigurationRevision: () => 0,
+            commitAgentConfigurationRead: async (
+              _revision: number,
+              run: () => unknown,
+            ) => run(),
+          }
+        : {}),
       agentService: { listAgents: () => [] },
       agentMetadataMap: new Map(),
       agentFixedTokens: new Map(),
@@ -499,6 +606,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       memoryAdapters: new Map(),
       metricsLog: [],
       monitoringEvents: [],
+      eventBus,
       orchestrationEventStore: eventStore,
       orchestrationService: overReal(() => support.service as object, {
         resolveSessionActingPrincipal: (threadId: string) =>
@@ -536,7 +644,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         },
         firstStartedEngineOfThread: () => 'claude',
       }),
-      storageAdapter: deepStub({
+      storageAdapter: overReal(() => storage, {
         getProject: (slug: string) => {
           const project = support.projectDirs.find(
             (entry) => entry.slug === slug,
@@ -569,7 +677,10 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
+    if (options.privateMemories && !options.hosted)
+      await featurePreviews.setEnabled('private-memory', true);
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -585,11 +696,13 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     return {
       base,
       eventStore,
+      featurePreviews,
       adapter: first.adapter,
       logger: first.logger,
       /** A new process over the same store: no engine holds any session. */
       restart: () => {
-        const next = createService(eventStore);
+        const next = createService(eventStore, eventBus);
+        services.push(next.service);
         support.service = next.service;
         return next.adapter;
       },
@@ -767,6 +880,239 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     }),
   } as const;
   const ROUTES = Object.keys(DISPATCH) as (keyof typeof DISPATCH)[];
+
+  const privateVisibility = (ownerId = LOCAL_OPERATOR_PRINCIPAL_ID) => ({
+    kind: 'restricted' as const,
+    audiences: [ownerId],
+  });
+  const memoryValue = 'release-candidate-only';
+  const privateNote = (ownerId = LOCAL_OPERATOR_PRINCIPAL_ID) =>
+    claim({
+      subject: 'Fixture release',
+      property: 'channel',
+      value: memoryValue,
+      excerpt: `Use ${memoryValue}.`,
+      visibility: privateVisibility(ownerId),
+    });
+  const composer = {
+    ...operatorUi,
+    [CLIENT_ORIGIN_HEADER]: '1;web;9.9.9+abcdef0',
+  };
+
+  test('an owner’s composer turn delivers confirmed private memory to the external engine', async () => {
+    const { base, adapter, eventStore } = await setup({
+      privateMemories: [privateNote()],
+    });
+    const request = DISPATCH['POST /chat']();
+    const response = await post(base, request.path, composer, request.body);
+    expect(response.status, response.detail).toBe(200);
+    expect(adapter.turns).toHaveLength(1);
+    expect(adapter.turns[0]?.input).toContain(memoryValue);
+    const turn = adapter.turns[0]!;
+    expect(turn.displayInput).toBe(request.body.message);
+    await expect
+      .poll(() => eventStore.latestOwnTurnStarted(turn.threadId)?.payload)
+      .toMatchObject({ method: 'turn.started', authoredBy: 'person' });
+    const started = eventStore.latestOwnTurnStarted(turn.threadId)!.payload;
+    expect(started).toMatchObject({ prompt: request.body.message });
+    expect(JSON.stringify(started)).not.toContain(memoryValue);
+  });
+
+  test.each(['unknown-surface', 'delegation', 'different-owner'] as const)(
+    'external dispatch leaves private memory out for %s',
+    async (origin) => {
+      const { base, adapter } = await setup({
+        privateMemories: [privateNote()],
+        ...(origin === 'different-owner'
+          ? { recordedOwner: 'human:another-owner' }
+          : {}),
+      });
+      const request =
+        DISPATCH[
+          origin === 'delegation' ? 'POST /delegations' : 'POST /chat'
+        ]();
+      const response = await post(
+        base,
+        request.path,
+        origin === 'unknown-surface' ? operatorUi : composer,
+        request.body,
+      );
+      if (origin === 'different-owner') {
+        expect(response.status, response.detail).toBe(400);
+        expect(response.detail).toContain('Session not found');
+        expect(adapter.turns).toHaveLength(0);
+        return;
+      }
+      expect(response.status, response.detail).toBe(200);
+      expect(adapter.turns).toHaveLength(1);
+      expect(adapter.turns[0]?.input).not.toContain(memoryValue);
+    },
+  );
+
+  test('a hosted composer dispatch cannot deliver the verified owner’s private root', async () => {
+    const login = 'owner@example.test';
+    const ownerId = `human:tailscale-serve:${login}`;
+    const { base, adapter, featurePreviews, eventStore } = await setup({
+      privateMemories: [privateNote(ownerId)],
+      memoryOwner: ownerId,
+      hosted: true,
+    });
+    expect(
+      featurePreviews.list().some(({ id }) => id === 'private-memory'),
+    ).toBe(false);
+    const request = DISPATCH['POST /chat']();
+    const response = await post(
+      base,
+      request.path,
+      internal({
+        ...composer,
+        [INTERNAL_PROXY_CALLER_HEADER]: 'remote',
+        [INTERNAL_TENANT_HEADER]: 'alpha',
+        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+          JSON.stringify({ provider: 'tailscale-serve', login }),
+        ).toString('base64url'),
+      }),
+      request.body,
+    );
+    expect(response.status, response.detail).toBe(200);
+    expect(adapter.turns).toHaveLength(1);
+    expect(adapter.turns[0]?.input).not.toContain(memoryValue);
+    await expect
+      .poll(
+        () =>
+          eventStore.latestOwnTurnStarted(adapter.turns[0]!.threadId)?.payload,
+      )
+      .toMatchObject({ method: 'turn.started', authoredBy: 'person' });
+  });
+
+  test('Station chat checks a matching pitfall only for an enabled owner Project session', async () => {
+    const action = { toolName: 'fixture_tool' };
+    const observed = new Map<string, boolean>();
+    let sessionId = '';
+    let observation = '';
+    const runtimeAgent: IAgent = {
+      id: 'pitfall-agent',
+      name: 'Pitfall agent',
+      getMemory: () => null,
+      generateText: async () => ({ text: '' }),
+      streamText: async () => {
+        observed.set(observation, await readMemoryPitfall(sessionId, action));
+        return {
+          fullStream: (async function* () {
+            yield { type: 'finish', finishReason: 'stop' };
+          })(),
+          text: Promise.resolve(''),
+          finishReason: Promise.resolve('stop'),
+        };
+      },
+    };
+    const { base, eventStore, featurePreviews } = await setup({
+      runtimeAgent,
+      privateMemories: [
+        claim({
+          subject: 'Fixture tool',
+          property: 'review',
+          claimType: 'pitfall',
+          qualifiers: { projectSlug: 'fixture-project' },
+          value: 'Check the inputs before using `tool:fixture_tool`.',
+          excerpt: 'Check the inputs.',
+          visibility: privateVisibility(),
+        }),
+      ],
+    });
+    const seedSession = (
+      id: string,
+      userId: string,
+      projectSlug: string,
+      delegated = false,
+    ) => {
+      const now = new Date().toISOString();
+      eventStore.upsertSession({
+        threadId: id,
+        provider: 'station-agent',
+        status: 'ready',
+        createdAt: now,
+        updatedAt: now,
+      });
+      eventStore.appendEvent({
+        eventId: `${id}:start`,
+        threadId: id,
+        sessionId: id,
+        provider: 'station-agent',
+        method: 'session.started',
+        createdAt: now,
+        metadata: {
+          userId,
+          projectSlug,
+          ...(delegated
+            ? { [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived' }
+            : {}),
+        },
+      });
+    };
+    seedSession(
+      'pitfall-owner',
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      'fixture-project',
+    );
+    seedSession('pitfall-stranger', 'human:another-owner', 'fixture-project');
+    seedSession(
+      'pitfall-other-project',
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      'another-project',
+    );
+    seedSession(
+      'pitfall-delegated',
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      'fixture-project',
+      true,
+    );
+    const chat = async (id: string, label: string) => {
+      sessionId = id;
+      observation = label;
+      const handoff = issueAuthorizedTurnCorrelationHandoff({
+        accountId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        sessionId: id,
+        turnId: randomUUID(),
+        correlationId: randomUUID(),
+      });
+      const result = await fetch(`${base}/api/agents/${runtimeAgent.id}/chat`, {
+        method: 'POST',
+        headers: internal({
+          ...operatorUi,
+          [INTERNAL_ORCHESTRATION_THREAD_HEADER]: id,
+          [INTERNAL_TURN_CORRELATION_HEADER]: handoff,
+        }),
+        body: JSON.stringify({
+          input: 'Check the fixture work.',
+          options: {
+            conversationId: id,
+            userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+            clientTurnId: randomUUID(),
+          },
+        }),
+      });
+      const body = await result.text();
+      expect(result.status, body).toBe(200);
+      expect(observed.has(label), body).toBe(true);
+    };
+    await featurePreviews.setEnabled('private-memory', false);
+    await chat('pitfall-owner', 'preview-off');
+    await featurePreviews.setEnabled('private-memory', true);
+    await chat('pitfall-owner', 'first-match');
+    await chat('pitfall-owner', 'repeat');
+    await chat('pitfall-stranger', 'other-owner');
+    await chat('pitfall-other-project', 'other-project');
+    await chat('pitfall-delegated', 'delegated');
+    expect(Object.fromEntries(observed)).toEqual({
+      'preview-off': false,
+      'first-match': true,
+      repeat: false,
+      'other-owner': false,
+      'other-project': false,
+      delegated: false,
+    });
+  });
 
   /**
    * A global workspace the agent can write, a Project beside it, and a

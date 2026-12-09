@@ -271,7 +271,15 @@ export async function prepareChatRequest(
     try {
       const brief = await context.ctx.memoryBrief(
         context.request,
-        context.memoryBriefSession,
+        context.capturedWorkspaceRoot && context.capturedProject
+          ? {
+              ...context.memoryBriefSession,
+              workspace: {
+                projectSlug: context.capturedProject.slug,
+                cwd: context.capturedWorkspaceRoot,
+              },
+            }
+          : context.memoryBriefSession,
       );
       if (brief?.text) {
         ragContext = ragContext ? `${ragContext}\n\n${brief.text}` : brief.text;

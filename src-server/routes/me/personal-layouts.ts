@@ -346,7 +346,15 @@ export function createPersonalLayoutRoutes(
       const slug = addressableSlug(c);
       return slug === undefined
         ? noSuchBoard(c)
-        : boardAction(c, () => authoring.get(owner, slug));
+        : boardAction(c, () =>
+            authoring.get(
+              owner,
+              slug,
+              c.req.query('inspect') === 'surface'
+                ? { expectedRevision: c.req.query('revision') }
+                : undefined,
+            ),
+          );
     }),
   );
   app.post(
