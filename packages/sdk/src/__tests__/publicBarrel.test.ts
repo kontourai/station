@@ -102,6 +102,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
   learningReview:
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
+  monitoring:
+    'Monitoring request exports are checked through systemRuntime.ts.',
   privateInsights:
     'Published only from the documented private-insights-query subpath for the scoped personal Insights surface; keep private query validators and saved-view controls outside the eager root entry.',
   projectLayoutCatalog:

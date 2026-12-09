@@ -50,14 +50,6 @@ import {
 } from './systemRuntimeRequests';
 
 export {
-  fetchFleetRoutingReceiptsForStation,
-  fetchFleetServeReceiptsForStation,
-  fetchMonitoringEvents,
-  fetchMonitoringEventWindow,
-  fetchMonitoringMetrics,
-  fetchMonitoringStats,
-} from '../client/monitoring';
-export {
   resolveFleetReceiptsRefetchInterval,
   resolveMonitoringStatsRefetchInterval,
   useFleetRoutingReceiptsQuery,
@@ -65,6 +57,14 @@ export {
   useMonitoringMetricsQuery,
   useMonitoringStatsQuery,
 } from '../monitoring-queries';
+export {
+  fetchFleetRoutingReceiptsForStation,
+  fetchFleetServeReceiptsForStation,
+  fetchMonitoringEvents,
+  fetchMonitoringEventWindow,
+  fetchMonitoringMetrics,
+  fetchMonitoringStats,
+} from './monitoring';
 export {
   applyCoreUpdate,
   fetchAuthStatus,

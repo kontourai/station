@@ -4,13 +4,10 @@ import type {
 } from '@kontourai/station-contracts/fleet-routing-receipt';
 import { _getApiBase } from '../api';
 import { apiErrorMessage } from '../api-core';
-import type {
-  MonitoringMetric,
-  MonitoringStatsData,
-} from '../query-domains/systemRuntime';
+import { authenticatedFetch, StationHttpError } from '../client/http';
+import { rethrowDeadline, unlessDeadline } from '../client/request-deadline';
 import { signalInit } from '../system-request-helpers';
-import { authenticatedFetch, StationHttpError } from './http';
-import { rethrowDeadline, unlessDeadline } from './request-deadline';
+import type { MonitoringMetric, MonitoringStatsData } from './systemRuntime';
 
 export async function fetchMonitoringStats(
   signal?: AbortSignal,

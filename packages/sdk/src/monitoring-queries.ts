@@ -3,13 +3,13 @@ import type {
   FleetServeReceiptPage,
 } from '@kontourai/station-contracts/fleet-routing-receipt';
 import { useQuery } from '@tanstack/react-query';
+import type { QueryConfig } from './query-core';
 import {
   fetchFleetRoutingReceiptsForStation,
   fetchFleetServeReceiptsForStation,
   fetchMonitoringMetrics,
   fetchMonitoringStats,
-} from './client/monitoring';
-import type { QueryConfig } from './query-core';
+} from './query-domains/monitoring';
 import type {
   MonitoringMetric,
   MonitoringStatsData,
@@ -60,7 +60,7 @@ const FLEET_RECEIPTS_POLL_MS = 30_000;
 /**
  * Shared by both fleet receipt queries below. Both fetchers preserve the
  * response status as a `StationHttpError` (`fetchFleetReceipts`,
- * `client/monitoring.ts`) so a 401/403 can be told apart from any other
+ * `query-domains/monitoring.ts`) so a 401/403 can be told apart from any other
  * failure.
  */
 export function resolveFleetReceiptsRefetchInterval(query: {

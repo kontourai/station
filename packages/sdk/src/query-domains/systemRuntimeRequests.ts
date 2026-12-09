@@ -412,4 +412,4 @@ export {
   fetchMonitoringMetrics,
   fetchMonitoringStats,
   type MonitoringEventFilters,
-} from '../client/monitoring';
+} from './monitoring';
