@@ -7723,7 +7723,9 @@ const SCREENS: Screen[] = [
         });
         const input = page.locator('.command-palette__input');
         await input.waitFor({ timeout: 10_000 });
-        await input.fill('zzzznonexistentcommandzzzz');
+        // A typed query always ends with the "Ask Station about …" row, so
+        // only the Actions filter (`>`) can reach the true empty state.
+        await input.fill('>zzzznonexistentcommandzzzz');
         await page
           .getByText('No matching commands')
           .waitFor({ timeout: 10_000 });
