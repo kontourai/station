@@ -40,12 +40,12 @@ import type {
   StationRoute,
   StationTailnetPublishError,
 } from '@kontourai/station-contracts/station-routes';
-import { isRecord } from '../../utils/is-record.js';
 import {
   parseMagicDnsHost,
   parseServeOwnedOrigins,
   TAILSCALE_MACOS_APP_CLI,
-} from '../tailscale/public-ingress-origin.js';
+} from '@kontourai/station-shared/tailscale';
+import { isRecord } from '../../utils/is-record.js';
 
 export interface TailscaleRunResult {
   readonly stdout: string;
