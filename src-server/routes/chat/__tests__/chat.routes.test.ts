@@ -478,6 +478,7 @@ describe('Chat Routes', () => {
       name: 'default',
       instructions: '',
       model: {},
+      hooks: { beforeToolCall: async () => false },
     });
     assert('raw' in wrapper && wrapper.raw instanceof Agent);
     const ctx: ProjectChatFixture = {
@@ -534,10 +535,8 @@ describe('Chat Routes', () => {
           ragContext: null,
           contextInjection: {},
         });
-        streamPrimaryAgentChat.mockImplementationOnce(({ nativeWorkspace }) => {
-          nativeWorkspace.close();
-          return new Response('stream');
-        });
+        streamPrimaryAgentChat.mockClear();
+        streamPrimaryAgentChat.mockReturnValue(new Response('stream'));
         const response = await app.request('/station/chat', {
           method: 'POST',
           headers: {
@@ -553,7 +552,10 @@ describe('Chat Routes', () => {
           }),
         });
         expect(response.status).toBe(200);
-        const selected = streamPrimaryAgentChat.mock.calls.at(-1)?.[0].agent;
+        const invocation = streamPrimaryAgentChat.mock.calls[0]?.[0];
+        assert(invocation);
+        const { agent: selected, nativeWorkspace } = invocation;
+        nativeWorkspace.close();
         expect(selected.getTools().map((tool: ITool) => tool.name)).toEqual(
           enabled
             ? [

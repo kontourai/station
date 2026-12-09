@@ -339,6 +339,10 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
           featurePreviews: previews,
           localV1GatewayPreview,
           providerService: { listProviderConnections: () => [] },
+          environmentSecurityService: {
+            devicePairing: { environmentId: () => 'test-environment' },
+            identifyDevice: () => undefined,
+          },
           storageAdapter: persistence,
           knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
         }),
