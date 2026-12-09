@@ -85,6 +85,7 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'unsafe-repository-config': 409,
   'uncommitted-changes': 409,
   'branch-moved': 409,
+  'removal-failed': 409,
   'no-new-commits': 409,
   'base-unresolvable': 409,
   'base-does-not-contain-head': 409,
@@ -222,14 +223,10 @@ export function createWorktreeOutputSettlementRoutes(deps: {
       // new request completes it.
       .catch(() => undefined);
     if (!result)
-      return c.json(
-        {
-          success: false,
-          error:
-            'Station could not finish this. A file in the worktree may be open in another program; close it and try again.',
-        },
-        500,
-        NO_STORE,
+      return refusal(
+        c,
+        'removal-failed',
+        'Station could not remove the folder. A file in it may be open in another program, or a folder in it may be read-only. Fix that, then discard again.',
       );
     if (result.kind === 'refused')
       return refusal(c, result.reason, result.detail, result.settlement);

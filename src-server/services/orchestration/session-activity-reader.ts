@@ -36,6 +36,7 @@ function recordedWorktree(metadata: Record<string, unknown> | undefined):
   | {
       path: string;
       branch: string;
+      baseCommit?: string;
       repoPath?: string;
       owner?: unknown;
     }
@@ -43,7 +44,7 @@ function recordedWorktree(metadata: Record<string, unknown> | undefined):
   for (const key of ['worktree', 'workspaceIsolation']) {
     const value = metadata?.[key];
     if (!value || typeof value !== 'object') continue;
-    const { mode, path, branch, repoPath, owner } = value as Record<
+    const { mode, path, branch, baseCommit, repoPath, owner } = value as Record<
       string,
       unknown
     >;
@@ -55,6 +56,7 @@ function recordedWorktree(metadata: Record<string, unknown> | undefined):
       return {
         path,
         branch,
+        ...(typeof baseCommit === 'string' ? { baseCommit } : {}),
         ...(typeof repoPath === 'string' ? { repoPath } : {}),
         ...(owner !== undefined ? { owner } : {}),
       };
@@ -64,9 +66,11 @@ function recordedWorktree(metadata: Record<string, unknown> | undefined):
 
 export function recordedActivityWorktree(
   metadata: Record<string, unknown> | undefined,
-): { path: string; branch: string } | undefined {
+): { path: string; branch: string; baseCommit?: string } | undefined {
   const record = recordedWorktree(metadata);
-  return record && { path: record.path, branch: record.branch };
+  if (!record) return undefined;
+  const { path, branch, baseCommit } = record;
+  return { path, branch, ...(baseCommit !== undefined ? { baseCommit } : {}) };
 }
 
 interface ActivityCursor {

@@ -234,16 +234,15 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           {settledAgo ? ` · ${settledAgo}` : ''}
         </span>
       ) : (
-        <>
+        <span className="session-context-card__worktree">
           <span className="session-context-card__secondary">
             {unfinished ? 'Discard did not finish' : 'Kept for this chat'}
           </span>
           <WorktreeDiscardControl
             conversationId={conversationId}
-            branch={worktree.branch}
             unfinished={unfinished}
           />
-        </>
+        </span>
       )}
     </Row>
   );

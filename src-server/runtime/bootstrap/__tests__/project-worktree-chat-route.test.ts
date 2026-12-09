@@ -458,7 +458,8 @@ describe('Project worktrees through the chat route', () => {
       'discardSessionWorktree',
     ).mockRejectedValueOnce(new Error('Folder is busy'));
     const unfinished = await station.settlement(first, request);
-    expect(unfinished.status, await unfinished.clone().text()).toBe(500);
+    expect(unfinished.status, await unfinished.clone().text()).toBe(409);
+    expect(await unfinished.json()).toMatchObject({ code: 'removal-failed' });
     expect((await list()).kept).toContainEqual(
       expect.objectContaining({
         conversationId: 'first-chat',

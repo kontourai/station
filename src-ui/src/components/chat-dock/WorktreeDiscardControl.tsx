@@ -64,11 +64,9 @@ function discardLosses(
 
 export function WorktreeDiscardControl({
   conversationId,
-  branch,
   unfinished,
 }: {
   conversationId: string;
-  branch: string;
   unfinished: boolean;
 }) {
   const [deciding, setDeciding] = useState(false);
@@ -97,7 +95,7 @@ export function WorktreeDiscardControl({
         isOpen={deciding}
         variant="danger"
         title="Discard this chat’s worktree?"
-        message={`Station removes the folder and the branch ${branch}, and this chat cannot continue.`}
+        message="Station removes this chat’s folder and branch. The chat cannot continue afterwards."
         details={
           inspection.isPending ? (
             <LoadingDots />

@@ -75,6 +75,7 @@ export {
   enumerateLayoutPanes,
   instantiateWorkspaceComposition,
   isBoundedWorkspacePanePreviewImage,
+  isWorkspacePaneAppScreen,
   layoutTabFromWorkspacePaneAdaptation,
   MAX_WORKSPACE_COMPOSITION_CAPABILITIES,
   MAX_WORKSPACE_COMPOSITION_PANES,
