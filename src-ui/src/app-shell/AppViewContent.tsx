@@ -275,7 +275,7 @@ export function AppViewContent(props: AppViewContentProps) {
             item-4 fade for every route this seam covers. Removed; do not
             re-add without re-deriving the actual composed opacity curve. */}
         <div
-          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' ? ' route-transition--fill' : ''}`}
+          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' || props.currentView.type === 'chats' ? ' route-transition--fill' : ''}`}
           key={surfaceKey}
         >
           <AppViewContentBody {...props} />
@@ -470,7 +470,11 @@ function AppViewContentBody({
       />
     );
   }
-  if (currentView.type === 'layout' || currentView.type === 'workspace-pane') {
+  if (
+    currentView.type === 'chats' ||
+    currentView.type === 'layout' ||
+    currentView.type === 'workspace-pane'
+  ) {
     return <WorkspaceProjectRoute route={currentView} />;
   }
   if (currentView.type === 'project') {

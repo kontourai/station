@@ -1047,7 +1047,7 @@ export function useChatInput({
   }, [sessionId, attachmentStages, updateChat, cancelAttachmentStage]);
 
   const handleModelSelect = useCallback(
-    (model: SelectableModel) => {
+    (model: SelectableModel, keepPickerOpen = false) => {
       if (!sessionId) return;
       const agentModelId =
         typeof agentDefaultModel === 'string' ? agentDefaultModel : undefined;
@@ -1082,7 +1082,7 @@ export function useChatInput({
           content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
-      closeModel();
+      if (!keepPickerOpen) closeModel();
     },
     [
       sessionId,

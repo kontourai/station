@@ -38,6 +38,10 @@ interface UseChatDockActionsOptions {
   agents: AgentData[];
   activeSessionId: string | null;
   setActiveSessionId: (id: string | null) => void;
+  onSelectChat?: (
+    id: string | null,
+    history?: 'replace' | 'replace-empty',
+  ) => void;
 }
 
 export interface OpenConversationOptions
@@ -50,6 +54,7 @@ export interface OpenConversationOptions
   model?: string;
   acceptedModel?: string;
   revealDock?: boolean;
+  replaceChatHistory?: boolean;
   conversationUpdatedAt?: string;
   modelSource?: EffectiveModelSource;
   defaultModel?: string;
@@ -72,9 +77,21 @@ export function useChatDockActions({
   agents,
   activeSessionId,
   setActiveSessionId,
+  onSelectChat,
 }: UseChatDockActionsOptions) {
   const { apiBase } = useApiBase();
-  const { lastDockMaximized, setDockState, setActiveChat } = useNavigation();
+  const {
+    lastDockMaximized,
+    setDockState,
+    setActiveChat: setDockChat,
+  } = useNavigation();
+  const setActiveChat = useCallback(
+    (id: string | null, history?: 'replace' | 'replace-empty') => {
+      if (onSelectChat) onSelectChat(id, history);
+      else setDockChat(id);
+    },
+    [onSelectChat, setDockChat],
+  );
   const isMobile = useIsMobile();
   const dismissPhoneLayer = useDismissPhoneLayer();
   const { updateChat, removeChat } = useActiveChatActions();
@@ -82,7 +99,7 @@ export function useChatDockActions({
   const openConversationAction = useOpenConversation(apiBase);
 
   const focusSession = useCallback(
-    (sessionId: string, revealDock = true) => {
+    (sessionId: string, revealDock = true, replaceChatHistory = false) => {
       hydratingTabs.delete(sessionId);
       setActiveSessionId(sessionId);
       // archive#3782: the chat's durable identity, never `null` — focusing a
@@ -94,6 +111,7 @@ export function useChatDockActions({
           sessionId,
           sessions.find((session) => session.id === sessionId),
         ),
+        replaceChatHistory ? 'replace' : undefined,
       );
       // Restore the dock's last stated maximize preference, not the
       // momentarily-live `isDockMaximized` — a round trip through a closed
@@ -126,10 +144,22 @@ export function useChatDockActions({
         const remaining = sessions.filter((s) => s.id !== sessionId);
         const next = remaining[remaining.length - 1] ?? null;
         setActiveSessionId(next?.id ?? null);
-        setActiveChat(next?.conversationId ?? null);
+        setActiveChat(
+          next
+            ? (next.conversationId ?? (onSelectChat ? next.id : null))
+            : null,
+          'replace',
+        );
       }
     },
-    [removeChat, activeSessionId, sessions, setActiveSessionId, setActiveChat],
+    [
+      removeChat,
+      activeSessionId,
+      sessions,
+      setActiveSessionId,
+      setActiveChat,
+      onSelectChat,
+    ],
   );
 
   const openChatForAgent = useCallback(
@@ -203,7 +233,7 @@ export function useChatDockActions({
       );
       if (activate !== false) {
         setActiveSessionId(sessionId);
-        setActiveChat(sessionId);
+        setActiveChat(sessionId, 'replace-empty');
       }
       if (activate !== false && revealDock) {
         dismissPhoneLayer();
@@ -253,7 +283,11 @@ export function useChatDockActions({
       if (existing) {
         if (options.signal?.aborted) return false;
         if (options.beforeFocus && !options.beforeFocus()) return false;
-        focusSession(existing.id, options.revealDock ?? true);
+        focusSession(
+          existing.id,
+          options.revealDock ?? true,
+          options.replaceChatHistory,
+        );
         return true;
       }
 
@@ -360,7 +394,10 @@ export function useChatDockActions({
         return false;
       }
       setActiveSessionId(sessionId);
-      setActiveChat(conversationId);
+      setActiveChat(
+        conversationId,
+        options.replaceChatHistory ? 'replace' : undefined,
+      );
       if (options.revealDock ?? true) {
         dismissPhoneLayer();
         setDockState(true, isMobile);
