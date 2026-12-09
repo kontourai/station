@@ -422,7 +422,7 @@ describe('the quiet sidebar', () => {
     ['/customize', ['Customize']],
     // Each Customize item marks the Customize row.
     ['/agents', ['Customize']],
-    ['/guidance', ['Customize']],
+    ['/skills', ['Customize']],
     ['/customize/engines', ['Customize']],
     ['/customize/providers', ['Customize']],
     ['/customize/tools', ['Customize']],

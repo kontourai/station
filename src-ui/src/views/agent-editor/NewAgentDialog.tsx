@@ -61,6 +61,7 @@ export function NewAgentDialog({
   return (
     <Dialog
       title="New agent"
+      historyMode="none"
       closeLabel="Close new agent"
       onClose={onClose}
       dismissible={!saving}

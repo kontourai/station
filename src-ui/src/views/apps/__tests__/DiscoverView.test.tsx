@@ -492,7 +492,9 @@ describe('Apps › Discover', () => {
     }) as HTMLSelectElement;
     expect(engine.value).toBe('claude');
     fireEvent.change(engine, { target: { value: 'codex' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Install', exact: true }),
+    );
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',
@@ -512,7 +514,9 @@ describe('Apps › Discover', () => {
       screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
     );
     expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Install', exact: true }),
+    );
     expect(state.pluginCalls).toHaveLength(1);
     expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
@@ -759,7 +763,7 @@ describe('Apps › Discover', () => {
     expect(skills.parentElement).toBe(tools.parentElement);
     expect(skills.parentElement?.textContent).toBe('SkillsTools');
     fireEvent.click(skills);
-    expect(state.navigate).toHaveBeenLastCalledWith('/guidance?tab=skills');
+    expect(state.navigate).toHaveBeenLastCalledWith('/skills');
     fireEvent.click(tools);
     expect(state.navigate).toHaveBeenLastCalledWith('/customize/tools');
   });
