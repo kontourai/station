@@ -1,7 +1,8 @@
-.agent-page__panel:focus-visible,
-.agent-page__panel [tabindex="-1"]:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-focus-ring-offset);
+.agent-page__panel:focus,
+.agent-page__panel [tabindex="-1"]:focus,
+.agent-page__mobile-actions:focus,
+.agent-page__mobile-actions [tabindex="-1"]:focus {
+  outline: none;
 }
 
 .agent-page__name {

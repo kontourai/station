@@ -97,11 +97,23 @@ export function DetailHeader({
   );
 }
 
-export function DetailFooterActions({ children }: { children: ReactNode }) {
+export function DetailFooterActions({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const slot = useDetailFooterSlot();
   return slot && children
     ? createPortal(
-        <div className="detail-header__mobile-footer">{children}</div>,
+        <div
+          className={['detail-header__mobile-footer', className]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {children}
+        </div>,
         slot,
       )
     : null;

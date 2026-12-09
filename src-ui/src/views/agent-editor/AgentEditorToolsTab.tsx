@@ -407,9 +407,11 @@ function ToolsTab({
         {authoredIds.some((id) => postureFor(id) === 'ask') &&
           ' Autopilot can still run a tool without asking.'}
       </p>
-      <InlineLink to="/customize/tools">
-        Add and sign in to servers in Customize › Tools
-      </InlineLink>
+      <p className="editor-hint">
+        <InlineLink to="/customize/tools">
+          Add and sign in to servers in Customize › Tools
+        </InlineLink>
+      </p>
       {(showAdd || adding) && !disabled && canAsk && (
         <AgentToolPicker
           sources={candidates}

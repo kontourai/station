@@ -387,17 +387,25 @@ test.each([1440, 390])(
             expect(inputBox?.x).toBe(measureBox?.x);
           }
           if (section === 'runs-on' || section === 'advanced') {
-            expect(
-              await page.locator('.page-measure').evaluate((measure) => {
-                const focused = document.activeElement;
-                return (
-                  focused instanceof HTMLElement &&
-                  focused.tabIndex === -1 &&
-                  measure.contains(focused) &&
-                  getComputedStyle(focused).outlineStyle === 'auto'
-                );
-              }),
-            ).toBe(false);
+            const targets = [
+              '.page-measure',
+              ...(mobile ? ['.agent-page__mobile-actions'] : []),
+            ];
+            for (const selector of targets) {
+              expect(
+                await page.locator(selector).evaluate((target) => {
+                  if (!(target instanceof HTMLElement))
+                    throw new Error('Expected a focus target');
+                  // Dialog and route transitions can return focus to this non-control.
+                  target.tabIndex = -1;
+                  target.focus();
+                  return {
+                    focused: target === document.activeElement,
+                    outline: getComputedStyle(target).outlineStyle,
+                  };
+                }),
+              ).toEqual({ focused: true, outline: 'none' });
+            }
           }
           if (section === 'advanced') {
             for (const field of ['Agent ID', 'Icon', 'Description']) {
@@ -423,6 +431,7 @@ test.each([1440, 390])(
               .click();
             await page.getByText('Not saved', { exact: true }).waitFor();
             await page
+              .getByRole('alert', { name: 'Not saved' })
               .getByText(engineChangeRefusal, { exact: true })
               .waitFor();
             await capture('agent-engine-change-refusal');

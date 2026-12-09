@@ -25,6 +25,7 @@ import { Button } from '../../components/Button';
 import { DetailFooterActions } from '../../components/DetailHeader';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { EditGlyph } from '../../components/icons/Glyph';
+import { PageCallout } from '../../components/PageCallout';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
@@ -241,9 +242,15 @@ export function AgentPage({
         </PageFrameActions>
       )}
       {saveRefusal && (
-        <p className="editor-error" role="alert">
+        <PageCallout
+          calloutId="agent-save-refused"
+          tone="error"
+          role="alert"
+          ariaLabel="Not saved"
+          filled
+        >
           {saveRefusal}
-        </p>
+        </PageCallout>
       )}
       {phoneIndex ? (
         <PageGroupList>
@@ -303,7 +310,7 @@ export function AgentPage({
         </>
       )}
       {mobile && (
-        <DetailFooterActions>
+        <DetailFooterActions className="agent-page__mobile-actions">
           {outcome}
           {!phoneIndex && sectionAction?.(activeTab)}
           {dirty ? (
