@@ -1,14 +1,16 @@
+import { INBOX_SCOPE_CURRENT_PROJECT } from '@kontourai/station-contracts/device-settings';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsContext';
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { SearchGlyph } from '../icons/Glyph';
+import { glyph, SearchGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import { useChatSidebarSlots } from '../project-sidebar/chat-sidebar-slots';
-import { ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
-import { ChatWorkspaceScope } from './ChatWorkspaceScope';
+import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
 import { useInboxGroups } from './useInboxGroups';
 import {
   INBOX_STATUSES,
@@ -25,6 +27,50 @@ import './ChatWorkspaceLists.css';
 type InboxController = ReturnType<typeof useInboxPanelController>;
 const SIDEBAR_PAGE_SIZE = 5;
 const NO_ITEMS: HomeWorkItem[] = [];
+const FilterGlyph = glyph('M2 4h12M4 8h8m-6 4h4');
+
+function SidebarFilters({ controller }: { controller: InboxController }) {
+  const { scope, statusFilter, setStatusFilter } = controller;
+  const scopeValue =
+    scope.followPageHidden && scope.value === INBOX_SCOPE_CURRENT_PROJECT
+      ? 'all'
+      : scope.value;
+  const scopeOptions = [...scope.options].filter(
+    ([value]) =>
+      value !== INBOX_SCOPE_CURRENT_PROJECT || !scope.followPageHidden,
+  );
+  const filtered =
+    (scope.value !== 'all' && scope.value !== INBOX_SCOPE_CURRENT_PROJECT) ||
+    statusFilter !== 'All statuses';
+  return (
+    <ActionOverflowMenu
+      actions={[
+        ...scopeOptions.map(([value, label], index) => ({
+          key: value,
+          label: value === 'all' ? 'All' : label,
+          heading: index === 0 ? 'Scope' : undefined,
+          checked: scopeValue === value,
+          exclusive: true,
+          onSelect: () => scope.onChange(value),
+        })),
+        ...INBOX_STATUSES.map((status, index) => ({
+          key: status,
+          label: status,
+          heading: index === 0 ? 'Status' : undefined,
+          separatorBefore: index === 0,
+          checked: statusFilter === status,
+          exclusive: true,
+          onSelect: () => setStatusFilter(status),
+        })),
+      ]}
+      label="Filter chats"
+      status={filtered ? 'Filters applied' : undefined}
+      showIndicators
+      triggerClassName="action-overflow__trigger chat-sidebar-toolbar__filter"
+      triggerGlyph={<FilterGlyph />}
+    />
+  );
+}
 
 const loadChatPalette = () =>
   import('./ChatPalette').then(({ ChatPalette }) => ({ default: ChatPalette }));
@@ -123,6 +169,9 @@ export function ChatWorkspaceLists({
   onSearchMessages: (query: string) => void;
 }) {
   const slots = useChatSidebarSlots();
+  const searchShortcut = useOptionalShortcutRegistry()?.getDisplay(
+    'dock.openConversation',
+  );
   const [query, setQuery] = useState('');
   const [openError, setOpenError] = useState<string>();
   const showRows = !isMobile || paletteOpen;
@@ -213,47 +262,36 @@ export function ChatWorkspaceLists({
           if (name === 'tools') {
             return createPortal(
               <div className="chat-sidebar-toolbar">
-                <Button
-                  variant="ghost"
-                  className="chat-sidebar-toolbar__search"
-                  aria-haspopup="dialog"
-                  aria-expanded={paletteOpen}
-                  aria-controls={paletteOpen ? paletteId : undefined}
-                  onClick={(event) => onShowPalette(event.currentTarget)}
-                >
-                  <SearchGlyph />
-                  Search chats
-                </Button>
-                <div className="chat-sidebar-toolbar__filters">
-                  <ChatWorkspaceScope {...controller.scope} />
-                  <select
-                    className="choice-trigger"
-                    aria-label="Chat status"
-                    value={controller.statusFilter}
-                    onChange={(event) => {
-                      const status = INBOX_STATUSES.find(
-                        (value) => value === event.target.value,
-                      );
-                      if (status) controller.setStatusFilter(status);
-                    }}
+                <div className="chat-sidebar-toolbar__controls">
+                  <Button
+                    variant="ghost"
+                    className="chat-sidebar-toolbar__search"
+                    aria-label="Search chats"
+                    aria-haspopup="dialog"
+                    aria-expanded={paletteOpen}
+                    aria-controls={paletteOpen ? paletteId : undefined}
+                    onClick={(event) => onShowPalette(event.currentTarget)}
                   >
-                    {INBOX_STATUSES.map((status) => (
-                      <option key={status}>{status}</option>
-                    ))}
-                  </select>
+                    <SearchGlyph />
+                    <span>Search chats</span>
+                    {searchShortcut && <kbd>{searchShortcut}</kbd>}
+                  </Button>
+                  <SidebarFilters controller={controller} />
                 </div>
                 {pending && <SkeletonBlock count={1} label="Loading chats" />}
                 {!pending &&
                   !loadError &&
                   groups.length === 0 &&
-                  controller.statusFilter !== 'All statuses' && (
+                  (controller.statusFilter !== 'All statuses' ? (
                     <FilteredEmpty
                       query=""
                       title="Nothing matches this status"
                       description=""
                       onClear={() => controller.setStatusFilter('All statuses')}
                     />
-                  )}
+                  ) : (
+                    <Empty variant="compact" label="No chats in this scope" />
+                  ))}
                 {loadError && (
                   <ErrorState
                     variant="compact"

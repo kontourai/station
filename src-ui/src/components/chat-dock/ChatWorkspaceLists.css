@@ -85,12 +85,39 @@
 }
 
 .chat-sidebar-toolbar__search {
+  flex: 1;
+  min-width: 0;
   justify-content: flex-start;
 }
 
-.chat-sidebar-toolbar__filters {
-  display: grid;
+.chat-sidebar-toolbar__search span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-sidebar-toolbar__search kbd {
+  margin-inline-start: auto;
+  color: var(--k-text-muted);
+  white-space: nowrap;
+}
+
+.chat-sidebar-toolbar__controls {
+  display: flex;
+  align-items: center;
   gap: var(--k-space-1);
+}
+
+.chat-sidebar-toolbar .chat-sidebar-toolbar__filter {
+  width: var(--touch-target-min, 28px);
+  height: var(--touch-target-min, 28px);
+}
+
+.sidebar__project-row:not(
+    :has(.chat-sidebar-group, .conversation-list--sidebar)
+  )
+  .sidebar__project-disclosure[data-chat-project-empty][aria-expanded="true"] {
+  display: none;
 }
 
 .chat-sidebar-group {
@@ -120,8 +147,25 @@
 }
 
 .chat-sidebar-group__new {
-  width: 28px;
-  min-height: 28px;
+  width: var(--touch-target-min, 28px);
+  min-height: var(--touch-target-min, 28px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sidebar__project-row-main:not(:hover):not(:focus-within)
+    .chat-sidebar-group__new {
+    opacity: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .chat-sidebar-toolbar,
+  .sidebar__project-row-main:has(.chat-sidebar-group__new) {
+    --touch-target-min: 44px;
+  }
+  .chat-sidebar-toolbar__search kbd {
+    display: none;
+  }
 }
 
 .chat-sidebar-group__new svg,
