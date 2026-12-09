@@ -793,10 +793,11 @@ test.describe('Customize items at 390x844', () => {
         .locator('.page__label')
         .getByRole('link', { name: 'Customize', exact: true });
       await expect(back).toBeVisible();
-      const backBox = (await back.boundingBox())!;
-      expect(backBox.height, `${label} way back`).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX - 0.001,
-      );
+      await expect
+        .poll(async () => (await back.boundingBox())?.height ?? 0, {
+          message: `${label} way back`,
+        })
+        .toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX - 0.001);
       await back.tap();
       await expect(page).toHaveURL((url) => address(url) === '/customize');
     }
