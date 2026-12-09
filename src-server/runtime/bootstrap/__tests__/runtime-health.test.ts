@@ -462,7 +462,9 @@ describe('runtime-health', () => {
           'default',
           {
             tools: {
-              mcpServers: ['docs'],
+              // #5997: the built-in browser, set aside by the loader with no
+              // status, is not counted as a disconnected integration.
+              mcpServers: ['docs', 'station-browser'],
             },
           },
         ],
