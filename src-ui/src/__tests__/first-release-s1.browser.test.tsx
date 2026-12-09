@@ -441,6 +441,14 @@ test.each([1440, 390])(
           }
 
           if (section === 'tools') {
+            const toolsFooter = page.getByRole('link', {
+              name: 'Add and sign in to servers in Customize › Tools',
+            });
+            expect(
+              await toolsFooter.evaluate(
+                (link) => link.parentElement?.matches('p.editor-hint'),
+              ),
+            ).toBe(true);
             const server = page.getByText('Reports', { exact: true });
             const chooseTools = page.getByRole('button', {
               name: 'Choose tools',
