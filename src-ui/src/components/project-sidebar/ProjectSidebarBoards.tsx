@@ -335,7 +335,7 @@ export function ProjectSidebarBoards({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (openTriggerRef.current?.contains(target)) return;
-      for (const ref of [menuRef, confirmRef, pickerRef]) {
+      for (const ref of [menuRef, confirmRef, pickerRef, viewPickerRef]) {
         if (ref.current?.contains(target)) return;
       }
       setMode({ kind: 'rest' });
@@ -343,7 +343,7 @@ export function ProjectSidebarBoards({
     document.addEventListener('pointerdown', onPointerDown, true);
     return () =>
       document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [menuOpen, menuRef, confirmRef, pickerRef]);
+  }, [menuOpen, menuRef, confirmRef, pickerRef, viewPickerRef]);
 
   /**
    * Collapsing the rail closes any open menu (#2083).

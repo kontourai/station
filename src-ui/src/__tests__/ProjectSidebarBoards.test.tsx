@@ -1590,6 +1590,11 @@ describe('an app row menu, with Plugin apps on (#5463)', () => {
         screen.getByRole('menuitem', { name: 'Add to a project as a view…' }),
       );
     });
+    // A real press: pointerdown first, which the outside-press dismissal
+    // hears before the click.
+    act(() => {
+      fireEvent.pointerDown(screen.getByRole('menuitem', { name: 'Acme' }));
+    });
     act(() => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Acme' }));
     });
