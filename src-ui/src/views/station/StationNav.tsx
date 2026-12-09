@@ -9,7 +9,6 @@ import {
   STATION_FLEET_PREVIEW,
   STATION_SECTIONS,
   type StationScope,
-  visibleStationSection,
 } from './station-sections';
 import { useStationCounts } from './useStationData';
 
@@ -43,14 +42,9 @@ export function stationSectionCount(
  * the same for everyone; "On this device" is saved in this browser only.
  * Hidden on a phone, where the overview's section list is the way in.
  */
-export function StationNav({
-  section: requested,
-}: {
-  section: StationSection;
-}) {
+export function StationNav({ section }: { section: StationSection }) {
   const { navigate } = useNavigation();
   const flags = useSurfaceVisibilityFlags();
-  const section = visibleStationSection(requested, flags);
   const name = useThisStationName() ?? 'This Station';
   const counts = useStationCounts();
   const go = (path: string) => (event: MouseEvent<HTMLAnchorElement>) => {

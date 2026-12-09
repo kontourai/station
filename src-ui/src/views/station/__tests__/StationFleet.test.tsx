@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import { resolve } from 'node:path';
+import { _setApiBase } from '@kontourai/station-sdk';
 import { chromium } from '@playwright/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   assertNoImportsSurvive,
   chromiumIsInstalled,
@@ -18,14 +19,19 @@ import { StationPage } from '../StationPage';
 
 const state = vi.hoisted(() => ({
   enabled: false,
+  catalogPending: false,
+  operator: true,
   phone: false,
   health: 'connected',
   offlinePeer: 'unreachable',
   tunnelPhase: 'connected',
   navigate: vi.fn(),
+  peerFetch: vi.fn(),
   posture: vi.fn(),
-  openDevice: vi.fn(() => ({ ok: true })),
-  openBrowser: vi.fn(() => ({ ok: true })),
+  status: vi.fn(),
+  mobile: vi.fn(),
+  openDevice: vi.fn(),
+  openBrowser: vi.fn(),
   scope: {
     apiBase: 'http://localhost:4567',
     authorityKey: 'owner',
@@ -44,13 +50,13 @@ vi.mock('@kontourai/station-sdk', async (original) => {
   return {
     ...sdk,
     useFeaturePreviewsQuery: () => ({
-      data: [{ id: 'station-fleet-dashboard', enabled: state.enabled }],
+      data: state.catalogPending
+        ? undefined
+        : [{ id: 'station-fleet-dashboard', enabled: state.enabled }],
     }),
-    useSystemStatusForApiBaseQuery: () =>
-      result({
-        externalEngines: [{ engineId: 'codex', ready: true }],
-        providers: { configuredChatReady: false },
-      }),
+    useSystemStatusForApiBaseQuery: state.status,
+    usePairedDevicesQuery: () => result([]),
+    useStationPeopleQuery: () => result([]),
     useOrchestrationSessionsQuery: () =>
       result([
         ...sessions,
@@ -73,30 +79,6 @@ vi.mock('@kontourai/station-sdk', async (original) => {
       result({ enforcement: { platform: 'darwin' } }),
     useContributedModelManifestQuery: () =>
       result({ participation: 'disabled' }),
-    usePeerCredentialsQuery: () =>
-      result([
-        {
-          environmentId: 'peer',
-          label: 'Linux Studio',
-          apiBase: 'https://studio.example.ts.net',
-          scope: 'orchestration:read orchestration:operate inference:invoke',
-          readiness: { status: 'online' },
-        },
-        {
-          environmentId: 'off',
-          label: 'Remote VPS',
-          apiBase: 'https://vps.example.test',
-          scope: 'orchestration:read',
-          readiness: { status: state.offlinePeer },
-        },
-        {
-          environmentId: 'tunnel',
-          label: 'Duplicate SSH peer',
-          apiBase: 'http://10.0.0.4:3141',
-          scope: 'orchestration:read',
-          readiness: { status: 'online' },
-        },
-      ]),
     useSshEnvironmentsQuery: () =>
       result([
         {
@@ -110,7 +92,12 @@ vi.mock('@kontourai/station-sdk', async (original) => {
       ]),
     useRemoteSessionsQuery: () =>
       result({
-        environments: [{ environmentId: 'ssh-profile', sessions }],
+        environments: [
+          {
+            environmentId: 'ssh-profile',
+            sessions: [...sessions, { hasActiveTurn: true, status: 'running' }],
+          },
+        ],
       }),
     authenticatedFetch: vi.fn(async () =>
       Response.json({
@@ -138,26 +125,7 @@ vi.mock('@kontourai/station-sdk/resource-posture', () => ({
   useResourcePostureForApiBaseQuery: state.posture,
 }));
 vi.mock('@kontourai/station-sdk/mobile-devices-query', () => ({
-  useMobileDeviceInventoryQuery: () =>
-    result({
-      state: 'partial',
-      devices: [
-        {
-          hostId: 'local',
-          name: 'iPhone simulator',
-          booted: true,
-          platform: 'ios',
-          deviceId: 'ios',
-        },
-        {
-          hostId: 'local',
-          name: 'Stopped simulator',
-          booted: false,
-          platform: 'android',
-          deviceId: 'android',
-        },
-      ],
-    }),
+  useMobileDeviceInventoryQuery: state.mobile,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: state.scope.apiBase }),
@@ -165,7 +133,12 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('../../../contexts/AuthorityPersistenceContext', () => ({
   useAuthorityPersistence: () => ({
-    observation: { environmentId: 'this', grant: { kind: 'operator' } },
+    observation: {
+      environmentId: 'this',
+      grant: state.operator
+        ? { kind: 'operator' }
+        : { kind: 'device', grantedScopes: [] },
+    },
   }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
@@ -189,16 +162,8 @@ vi.mock('../../../components/page-frame', () => ({
   PageEyebrowTrail: () => null,
   usePageHeader: () => undefined,
 }));
-vi.mock('../useStationData', () => ({
-  useStationCounts: () => ({
-    devices: 1,
-    pending: 0,
-    people: 1,
-    otherStations: 2,
-    saved: 1,
-  }),
-  useDevicesWithAccess: () => ({ devices: undefined }),
-  usePendingDeviceRequests: () => [],
+vi.mock('../../../hooks/useAttentionInbox', () => ({
+  useAttentionInbox: () => ({ items: [] }),
 }));
 vi.mock('../StationDetails', () => ({ StationDetails: () => null }));
 vi.mock('../StationIdentityLine', () => ({ StationIdentityLine: () => null }));
@@ -209,8 +174,8 @@ vi.mock('../StationDevices', () => ({
   ),
 }));
 
-function result<T>(data: T) {
-  return { data, isSuccess: true, dataUpdatedAt: Date.now() };
+function result<T>(data: T, dataUpdatedAt = Date.now()) {
+  return { data, isSuccess: true, dataUpdatedAt };
 }
 
 function renderRoute(path: string) {
@@ -234,10 +199,75 @@ function renderRoute(path: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.enabled = false;
+  state.catalogPending = false;
+  state.operator = true;
   state.phone = false;
   state.health = 'connected';
   state.offlinePeer = 'unreachable';
   state.tunnelPhase = 'connected';
+  _setApiBase(state.scope.apiBase);
+  state.openDevice.mockReturnValue({ ok: true });
+  state.openBrowser.mockReturnValue({ ok: true });
+  state.status.mockReturnValue(
+    result({
+      externalEngines: [{ engineId: 'codex', ready: true }],
+      providers: { configuredChatReady: false },
+    }),
+  );
+  state.mobile.mockReturnValue(
+    result({
+      state: 'partial',
+      devices: [
+        {
+          hostId: 'local',
+          name: 'iPhone simulator',
+          booted: true,
+          platform: 'ios',
+          deviceId: 'ios',
+        },
+        {
+          hostId: 'local',
+          name: 'Stopped simulator',
+          booted: false,
+          platform: 'android',
+          deviceId: 'android',
+        },
+      ],
+    }),
+  );
+  state.peerFetch.mockImplementation(async (url: string) => {
+    if (!url.endsWith('/api/environments/peers')) {
+      throw new Error(`Unexpected request: ${url}`);
+    }
+    if (!state.operator) return peerForbidden();
+    return Response.json({
+      success: true,
+      data: [
+        {
+          environmentId: 'peer',
+          label: 'Linux Studio',
+          apiBase: 'https://studio.example.ts.net',
+          scope: 'orchestration:read orchestration:operate inference:invoke',
+          readiness: { status: 'online' },
+        },
+        {
+          environmentId: 'off',
+          label: 'Remote VPS',
+          apiBase: 'https://vps.example.test',
+          scope: 'orchestration:read',
+          readiness: { status: state.offlinePeer },
+        },
+        {
+          environmentId: 'tunnel',
+          label: 'Duplicate SSH peer',
+          apiBase: 'http://10.0.0.4:3141',
+          scope: 'orchestration:read',
+          readiness: { status: 'online' },
+        },
+      ],
+    });
+  });
+  vi.stubGlobal('fetch', state.peerFetch);
   state.posture.mockReturnValue(
     result({
       kind: 'healthy',
@@ -247,8 +277,52 @@ beforeEach(() => {
   );
 });
 
-test('the disabled preview falls back to Overview from a direct URL without starting Fleet reads', () => {
+afterEach(() => {
+  _setApiBase('');
+  vi.unstubAllGlobals();
+});
+
+function peerForbidden() {
+  return Response.json(
+    { success: false, error: 'Insufficient scope' },
+    { status: 403 },
+  );
+}
+
+async function findThisStation() {
+  return within(await screen.findByRole('article', { name: 'Studio Mac' }));
+}
+
+function expectNotReported(
+  card: ReturnType<typeof within>,
+  terms: readonly string[],
+) {
+  for (const term of terms) {
+    expect(card.getByText(term).nextElementSibling?.textContent).toBe(
+      'Not reported',
+    );
+  }
+}
+
+test('a direct Fleet URL waits for the preview catalog and replaces the route when disabled', () => {
+  state.catalogPending = true;
   const view = renderRoute('/station/fleet');
+  expect(
+    screen.getByRole('status', { name: 'Loading Station Fleet' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Connect a device')).toBeNull();
+  expect(state.navigate).not.toHaveBeenCalled();
+  expect(state.posture).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole('link', { name: 'Overview' }).hasAttribute('aria-current'),
+  ).toBe(false);
+
+  state.catalogPending = false;
+  view.go('/station/fleet');
+  expect(state.navigate).toHaveBeenCalledWith('/station', undefined, {
+    replace: true,
+  });
+  view.go('/station');
   expect(
     screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
   ).toBe('page');
@@ -270,7 +344,7 @@ test('the disabled preview falls back to Overview from a direct URL without star
   ).toBe(false);
 
   state.phone = true;
-  view.go('/station/fleet');
+  view.go('/station');
   expect(
     screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
   ).toBeNull();
@@ -297,11 +371,9 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(
     within(local).getByRole('meter', { name: 'CPU' }).getAttribute('value'),
   ).toBe('0');
+  expect(within(local).queryByRole('meter', { name: 'Memory' })).toBeNull();
   expect(
-    within(local).getByRole('meter', { name: 'Memory' }).getAttribute('value'),
-  ).toBe('75');
-  expect(
-    within(local).getByRole('link', { name: '1 active sessions. Open Work' }),
+    within(local).getByRole('link', { name: '1 active session. Open Work' }),
   ).toBeTruthy();
   expect(
     within(local).getByRole('link', { name: '1 Tasks in progress. Open Work' }),
@@ -314,6 +386,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
       .getAttribute('href'),
   ).toBe('/automations');
   expect(within(local).getByText('Off')).toBeTruthy();
+  expect(within(local).getByRole('heading', { name: 'Engines' })).toBeTruthy();
   expect(within(local).getByText('Ready')).toBeTruthy();
   fireEvent.click(
     await within(local).findByRole('button', { name: 'Project preview' }),
@@ -332,7 +405,9 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(local).queryByText('Stopped simulator')).toBeNull();
   expect(within(local).queryByText('Previous preview')).toBeNull();
 
-  const peer = within(fleet).getByRole('article', { name: 'Linux Studio' });
+  const peer = await within(fleet).findByRole('article', {
+    name: 'Linux Studio',
+  });
   expect(within(peer).getByText('Connected')).toBeTruthy();
   expect(within(peer).getByText('Scoped peer grant')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
@@ -360,7 +435,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   const runner = within(fleet).getByRole('article', { name: 'SSH runner' });
   expect(within(runner).getByText('SSH')).toBeTruthy();
   expect(
-    within(runner).getByRole('link', { name: '1 active sessions. Open Work' }),
+    within(runner).getByRole('link', { name: '2 active sessions. Open Work' }),
   ).toBeTruthy();
   expect(within(fleet).getAllByRole('article')).toHaveLength(4);
   expect(within(fleet).queryByText('Paired phone')).toBeNull();
@@ -374,6 +449,133 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
     screen.getByRole('region', { name: 'Devices with access' }).textContent,
   ).toContain('Paired phone');
   expect(screen.queryByRole('article', { name: 'Linux Studio' })).toBeNull();
+});
+
+test('This Station stops showing cached activity when the connection drops', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station/fleet');
+  const card = await findThisStation();
+  await card.findByRole('button', { name: 'Project preview' });
+  expect(card.getByRole('button', { name: 'iPhone simulator' })).toBeTruthy();
+  expect(card.getByText('Ready')).toBeTruthy();
+
+  state.health = 'disconnected';
+  view.go('/station/fleet');
+  expect(card.getByText('Offline')).toBeTruthy();
+  expectNotReported(card, [
+    'CPU',
+    'Memory',
+    'Active sessions',
+    'Tasks in progress',
+    'Scheduled runs',
+    'Live browser sessions',
+    'Booted mobile devices',
+    'Codex',
+    'Fleet inference',
+  ]);
+});
+
+test('This Station shows reported activity alongside unavailable telemetry', async () => {
+  state.enabled = true;
+  state.posture.mockReturnValue(result({ kind: 'unavailable' }));
+  state.mobile.mockReturnValue(result({ state: 'unavailable', devices: [] }));
+  state.status.mockReturnValue(
+    result({
+      externalEngines: [
+        { engineId: 'codex', ready: false, reason: 'cannot_verify' },
+      ],
+    }),
+  );
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+
+  expect(card.getByText('Connected')).toBeTruthy();
+  expect(
+    card.getByRole('link', { name: '1 active session. Open Work' }),
+  ).toBeTruthy();
+  expect(
+    card.getByRole('button', { name: 'Refresh mobile devices' }),
+  ).toBeTruthy();
+  expect(card.getByText('Off')).toBeTruthy();
+  expect(
+    card.getByText('Booted mobile devices').nextElementSibling?.textContent,
+  ).toContain('Not reported');
+  expectNotReported(card, ['CPU', 'Memory', 'Codex']);
+});
+
+test.each(['query timestamp', 'server sample age'] as const)(
+  'This Station stops showing readings past the freshness limit by %s',
+  async (source) => {
+    state.enabled = true;
+    const view = renderRoute('/station/fleet');
+    const card = await findThisStation();
+    expect(card.getByRole('meter', { name: 'CPU' })).toBeTruthy();
+    const old = Date.now() - 46_000;
+    const posture = state.posture.mock.results.at(-1)?.value.data;
+    if (source === 'query timestamp') {
+      for (const query of [state.posture, state.status, state.mobile]) {
+        query.mockReturnValue({
+          ...query.mock.results.at(-1)?.value,
+          dataUpdatedAt: old,
+        });
+      }
+    } else {
+      state.posture.mockReturnValue(result({ ...posture, ageMs: 46_000 }));
+    }
+    view.go('/station/fleet');
+
+    expectNotReported(card, ['CPU']);
+    if (source === 'query timestamp') {
+      expectNotReported(card, ['Codex']);
+      expect(
+        card.queryByRole('button', { name: 'iPhone simulator' }),
+      ).toBeNull();
+    }
+  },
+);
+
+test('a non-owner sees the owner-only note without making a peer credentials request', async () => {
+  state.enabled = true;
+  state.operator = false;
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+
+  expect(card.getByText('Scoped device grant')).toBeTruthy();
+  expect(
+    screen.getByText(/Other Stations are visible to the owner/),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(state.peerFetch).not.toHaveBeenCalled();
+});
+
+test('a forbidden peer inventory shows the owner-only note without a retry', async () => {
+  state.enabled = true;
+  state.peerFetch.mockImplementation(async () => peerForbidden());
+  renderRoute('/station/fleet');
+
+  await screen.findByText(/Other Stations are visible to the owner/);
+  expect(state.peerFetch).toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
+test('browser and device launch failures update the mounted status messages', async () => {
+  state.enabled = true;
+  state.openBrowser.mockReturnValue({ ok: false });
+  state.openDevice.mockReturnValue({ ok: false });
+  renderRoute('/station/fleet');
+  const card = await findThisStation();
+
+  for (const [buttonName, message] of [
+    ['Project preview', 'Browser session could not be opened.'],
+    ['iPhone simulator', 'Mobile device could not be opened.'],
+  ]) {
+    const button = await card.findByRole('button', { name: buttonName });
+    const reading = within(button.closest('dd')!);
+    const status = reading.getByRole('status');
+    expect(status.textContent).toBe('');
+    fireEvent.click(button);
+    expect(status.textContent).toBe(message);
+  }
 });
 
 const root = resolve(import.meta.dirname, '../../../../../');
@@ -398,6 +600,7 @@ test.skipIf(!browserAvailable)(
       name: 'Execution hosts',
     });
     await within(fleet).findByRole('button', { name: 'Project preview' });
+    await within(fleet).findByRole('article', { name: 'Linux Studio' });
     const css = [
       '../../../index.css',
       '../station.css',

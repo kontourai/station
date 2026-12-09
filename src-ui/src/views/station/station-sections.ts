@@ -64,15 +64,6 @@ export function stationSectionLabel(section: StationSection): string {
   return STATION_SECTIONS.find((entry) => entry.id === section)!.label;
 }
 
-export function visibleStationSection(
-  section: StationSection,
-  flags: ReadonlySet<string>,
-): StationSection {
-  return section === 'fleet' && !flags.has(STATION_FLEET_PREVIEW)
-    ? 'overview'
-    : section;
-}
-
 /** The section an address names, or null when it is not a Station page address. */
 export function parseStationPath(path: string): StationSection | null {
   const trimmed =

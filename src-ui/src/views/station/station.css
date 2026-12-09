@@ -414,7 +414,16 @@
   min-width: 0;
 }
 
-.station-fleet__engines {
+.station-fleet__engine-section {
   padding-top: var(--k-space-3);
   border-top: var(--k-border-thin) solid var(--k-line);
+}
+
+.station-fleet__engine-section h4 {
+  margin: 0 0 var(--k-space-2);
+  font-size: var(--k-text-sm);
+}
+
+.station-fleet__engine-section dl {
+  margin: 0;
 }

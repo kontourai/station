@@ -16,6 +16,7 @@ import {
   authenticatedFetch,
   readEnvelopeOrThrow,
   type SshEnvironmentView,
+  StationHttpError,
   type SystemStatus,
   useContributedModelManifestQuery,
   useOrchestrationSessionsQuery,
@@ -220,6 +221,7 @@ function FleetCard({
   invokeGranted,
 }: FleetCardProps) {
   const title = useId();
+  const enginesHeading = useId();
   return (
     <article
       className="station-fleet__card content-stack"
@@ -250,7 +252,7 @@ function FleetCard({
             ) : (
               <InlineLink
                 to="/"
-                label={`${sessions} active sessions. Open Work`}
+                label={`${sessions} active ${sessions === 1 ? 'session' : 'sessions'}. Open Work`}
               >
                 {sessions}
               </InlineLink>
@@ -303,14 +305,17 @@ function FleetCard({
           </dd>
         </div>
       </dl>
-      <dl className="station-fleet__engines" aria-label="Engine readiness">
-        {engines.map(({ id, label }) => (
-          <div key={id}>
-            <dt>{label}</dt>
-            <dd>{engineReadiness(system, id)}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="station-fleet__engine-section">
+        <h4 id={enginesHeading}>Engines</h4>
+        <dl className="station-fleet__engines" aria-labelledby={enginesHeading}>
+          {engines.map(({ id, label }) => (
+            <div key={id}>
+              <dt>{label}</dt>
+              <dd>{engineReadiness(system, id)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </article>
   );
 }
@@ -346,9 +351,9 @@ function LiveBrowsers({ sessions }: { sessions: BrowserSessionView[] }) {
           </li>
         ))}
       </ul>
-      {failed && (
-        <span role="status">Browser session could not be opened.</span>
-      )}
+      <span role="status">
+        {failed ? 'Browser session could not be opened.' : ''}
+      </span>
     </>
   );
 }
@@ -385,7 +390,9 @@ function BootedDevices({
           </li>
         ))}
       </ul>
-      {failed && <span role="status">Mobile device could not be opened.</span>}
+      <span role="status">
+        {failed ? 'Mobile device could not be opened.' : ''}
+      </span>
     </>
   );
 }
@@ -397,7 +404,9 @@ function ThisStationCard({ health }: { health: Health }) {
   const { observation } = useAuthorityPersistence();
   const name = useThisStationName();
   const online = health === 'connected' && Boolean(scope?.isCurrent());
-  const status = useSystemStatusForApiBaseQuery(apiBase);
+  const status = useSystemStatusForApiBaseQuery(apiBase, TELEMETRY_POLL_MS, {
+    enabled: online,
+  });
   const posture = useResourcePostureForApiBaseQuery(apiBase, {
     ...TELEMETRY,
     enabled: online,
@@ -422,7 +431,7 @@ function ThisStationCard({ health }: { health: Health }) {
   });
   const mobile = useMobileDeviceInventoryQuery(
     scope ?? { apiBase, authorityKey: '' },
-    { enabled: online, refetchOnMount: 'always', retry: false },
+    { ...TELEMETRY, enabled: online },
   );
   const browser = useQuery({
     queryKey: [
@@ -452,13 +461,15 @@ function ThisStationCard({ health }: { health: Health }) {
       );
     },
   });
-  const resources = online ? fresh(posture) : undefined;
+  const postureReading = online ? fresh(posture) : undefined;
+  const resources =
+    (postureReading?.ageMs ?? 0) <= FRESH_FOR_MS ? postureReading : undefined;
   const memory = resources?.resources?.memory;
   const cpu =
     resources?.kind !== 'unavailable'
       ? percent(resources?.busyPercent)
       : undefined;
-  const inventory = online && mobile.isSuccess ? mobile.data : undefined;
+  const inventory = online ? fresh(mobile) : undefined;
   const booted = inventory?.devices.filter((device) => device.booted);
   const browserSessions = online ? fresh(browser) : undefined;
   const taskList = online ? fresh(tasks) : undefined;
@@ -496,7 +507,9 @@ function ThisStationCard({ health }: { health: Health }) {
       trust={
         grant?.kind === 'operator'
           ? 'Owner'
-          : grant?.grantedScopes.every(
+          : grant &&
+              grant.grantedScopes.length > 0 &&
+              grant.grantedScopes.every(
                 (scope) => scope === PAIRING_SCOPE_ORCHESTRATION_READ,
               )
             ? 'Read-only'
@@ -507,7 +520,9 @@ function ThisStationCard({ health }: { health: Health }) {
       platform={platformLabel}
       cpu={cpu}
       memory={
-        memory && percent(100 * (1 - memory.freeBytes / memory.totalBytes))
+        platform && platform !== 'darwin' && memory
+          ? percent(100 * (1 - memory.freeBytes / memory.totalBytes))
+          : undefined
       }
       sessions={activeSessions(online ? fresh(sessions) : undefined)}
       tasks={taskList?.filter((task) => task.status === 'in_progress').length}
@@ -546,6 +561,7 @@ function ThisStationCard({ health }: { health: Health }) {
 
 export default function StationFleet() {
   const { observation } = useAuthorityPersistence();
+  const isOperator = observation?.grant.kind === 'operator';
   const connection = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
@@ -559,12 +575,16 @@ export default function StationFleet() {
         : 'offline';
   const peers = usePeerCredentialsQuery({
     ...TELEMETRY,
+    enabled: isOperator,
     refetchInterval: STATION_READINESS_WATCH_MS,
   });
+  const peersForbidden =
+    peers.error instanceof StationHttpError && peers.error.status === 403;
+  const peerReadFailed = isOperator && peers.isError && !peersForbidden;
   const ssh = useSshEnvironmentsQuery(TELEMETRY);
   const remote = useRemoteSessionsQuery({
     ...TELEMETRY,
-    enabled: health === 'connected' && observation?.grant.kind === 'operator',
+    enabled: health === 'connected' && isOperator,
   });
   const remoteSessions = new Map(
     fresh(remote)?.environments.map(({ environmentId, sessions }) => [
@@ -584,21 +604,25 @@ export default function StationFleet() {
       sshById.set(id, view);
   }
   const peerById = new Map(
-    (peers.isSuccess ? peers.data : [])
+    (isOperator && peers.isSuccess ? peers.data : [])
       .filter((peer) => peer.environmentId !== observation?.environmentId)
       .map((peer) => [peer.environmentId, peer]),
   );
   const ids = new Set([...peerById.keys(), ...sshById.keys()]);
   return (
     <section className="station-section" aria-label="Execution hosts">
-      {(peers.isError || ssh.isError) && (
+      {(observation?.grant.kind === 'device' ||
+        (isOperator && peersForbidden)) && (
+        <p>Other Stations are visible to the owner when added as peers.</p>
+      )}
+      {(peerReadFailed || ssh.isError) && (
         <ErrorState
           variant="compact"
           title="Some Stations could not be loaded"
           action={
             <Button
               onClick={() => {
-                if (peers.isError) void peers.refetch();
+                if (peerReadFailed) void peers.refetch();
                 if (ssh.isError) void ssh.refetch();
               }}
             >
