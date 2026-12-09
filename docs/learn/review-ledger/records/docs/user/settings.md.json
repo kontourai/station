@@ -136,6 +136,14 @@
 
     "src-server/services/setup-bundle/setup-bundle-service.ts",
 
+    "src-server/routes/inference/local-v1-gateway.ts",
+
+    "src-server/runtime/tools/lsp-tools.ts",
+
+    "src-server/routes/chat/chat.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts",
+
     "src-ui/src/views/station/StationPage.tsx",
 
     "src-ui/src/views/station/StationFleet.tsx",

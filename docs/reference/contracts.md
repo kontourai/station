@@ -360,7 +360,7 @@ representation for immutable payload comparison, not an identity/signature grant
 
 
 The `@kontourai/station-contracts/html-reply` subpath defines prepared page
-bytes, publication references, byte/height limits and theme variable names for
+bytes, publication references, optional retained choices, byte and height limits, and theme variable names for
 [visual replies](../user/html-replies.md). It grants no publication or
 conversation access. Filesystem preparation stays in the server.
 
@@ -1237,6 +1237,7 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
+| `agent_station_tools_unavailable` | `warning` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |

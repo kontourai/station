@@ -1,0 +1,305 @@
+{
+  "revision": "05c2665c13f7d6d4d89dc183d27ce3a691f706b1",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared the two personal-host preview rows with the runtime bindings, gateway admission, and the native Project tool loader. Both bindings default off and use the current persisted choice. The rows describe operator and resource limits without claiming live provider or third-party language server qualification.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/routes/inference/local-v1-gateway.ts","src-server/runtime/tools/lsp-tools.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the model gateway through the explicit scope entries, ordinary HTTP credential parsing, direct-loopback route check, preview refusal, and configured model resolution. Traced the private native turn workspace into LSP path confinement and owned stdio teardown. The language server trust assumption is explicit.","inputs":["docs/security/remote-access-threat-model.md","packages/contracts/src/environment-security.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/routes/inference/local-v1-gateway.ts","src-server/runtime/tools/lsp-tools.ts","src-server/services/lsp/lsp-pool-service.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the route-specific x-api-key parsing for POST /v1/messages. The value feeds the ordinary bearer parser and authorization chain, and the existing routes keep their credential sources and admission behavior.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Reviewed the personal-host preview bindings, the additional native Project tool view, and owned-process cleanup. Both new capabilities start disabled and the existing tool and session paths still use their existing loaders and guards.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the personal-host model-gateway mount and ordinary configuration and monitoring wiring. The new gateway uses three exact route leaves and the existing telemetry ingestion routes keep their own composition and authority.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the separate exact gateway scope entries. Inference grants can use the gateway with its additional local preview and credential checks. Existing fleet, general PAT, telemetry, and other route grants retain their existing classifications.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the inference scope description against the gateway scope declarations and direct-loopback guard. The scope token and normal grant vocabulary are identical.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the resolved model connection seam. Existing callers receive the same selected model and errors, and the gateway consumes the provider instance that resolved that model.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the resolved model connection seam. Existing callers receive the same selected model and errors, and the gateway consumes the provider instance that resolved that model.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the resolved model connection seam. Existing callers receive the same selected model and errors, and the gateway consumes the provider instance that resolved that model.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the resolved model connection seam. Existing callers receive the same selected model and errors, and the gateway consumes the provider instance that resolved that model.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the added model completion event. It uses the existing GenAI operation and token fields and emits no request text, provider credentials, or tool or agent events.","inputs":["src-server/monitoring/emitter.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the added model completion event. It uses the existing GenAI operation and token fields and emits no request text, provider credentials, or tool or agent events.","inputs":["src-server/monitoring/emitter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the added model completion event. It uses the existing GenAI operation and token fields and emits no request text, provider credentials, or tool or agent events.","inputs":["src-server/monitoring/emitter.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the added model completion event. It uses the existing GenAI operation and token fields and emits no request text, provider credentials, or tool or agent events.","inputs":["src-server/monitoring/emitter.ts"]}
+  ]
+}

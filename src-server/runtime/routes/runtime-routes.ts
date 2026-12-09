@@ -11,7 +11,13 @@ import {
   APPLICATION_SESSION_PROOF_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
+import type { BoardReference } from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import {
+  HTML_REPLY_CHOICES_PREVIEW_ID,
+  type HtmlReplyReference,
+  isHtmlReplyPublication,
+} from '@kontourai/station-contracts/html-reply';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
@@ -548,6 +554,7 @@ import {
   type ExternalSessionHistoryRouteDeps,
 } from '../../routes/external-session-history.js';
 import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inference.js';
+import { createLocalV1GatewayRoutes } from '../../routes/inference/local-v1-gateway.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
 import {
   createCrossProjectKnowledgeRoutes,
@@ -892,6 +899,7 @@ import {
 } from '../../services/identity/principal-resolver.js';
 import { FleetInferenceService } from '../../services/inference/fleet-inference-service.js';
 import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-receipt-log.js';
+import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
@@ -1590,6 +1598,7 @@ export interface ConfigureRuntimeRoutesContext {
   // Origin of the isolated plugin-frame document, if the shared listener runs.
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
+  localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
@@ -5065,6 +5074,12 @@ export function configureRuntimeRoutes(
   const taskAnswerSupport = isHostedTenantExecutionRequired()
     ? undefined
     : createPersonalTaskAnswerSupportModule(context);
+  const htmlReplyChoicesPreview = context.featurePreviews.bind({
+    id: 'html-reply-choices',
+    label: 'Visual reply actions',
+    description:
+      'Show choices and artifact actions beneath visual replies in chat.',
+  });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
       homeDir: context.configLoader.getProjectHomeDir(),
@@ -6131,9 +6146,117 @@ export function configureRuntimeRoutes(
   // `/api/tasks/*` prime below runs before the Task routes that serve it.
   if (!isHostedTenantExecutionRequired() && context.orchestrationEventStore)
     context.app.use('/api/tasks', primeRoomRequestPrincipal);
+  function authorizeVisualReplyPreview() {
+    requireFeaturePreview(
+      htmlReplyChoicesPreview,
+      HTML_REPLY_CHOICES_PREVIEW_ID,
+      'Visual reply actions',
+    );
+  }
+  function visualReplyTask(sessionId: string) {
+    const store = runtimeContext.orchestrationEventStore;
+    const tasks = context.taskGraphService;
+    const room = store.readProjectTaskRoomExecutionBinding(sessionId);
+    if (room) {
+      const task = tasks.readTask(room.taskId);
+      return task?.projectId === room.projectId ? task : undefined;
+    }
+    const bound = tasks
+      .readSessionRelations(sessionId)
+      .links.filter(
+        (link) =>
+          link.sourceType === 'task' &&
+          link.targetType === 'session' &&
+          link.targetId === sessionId &&
+          link.relationType === 'spawned_session',
+      )
+      .map((link) => link.sourceId);
+    const conversationId =
+      store.conversationForSession(sessionId)?.conversationId;
+    const workChats = conversationId
+      ? tasks
+          .listTaskWorkChatCandidates()
+          .filter(
+            (chat) =>
+              chat.conversationId === conversationId &&
+              tasks.readTask(chat.task.taskId)?.createdAt ===
+                chat.task.taskCreatedAt,
+          )
+          .map((chat) => chat.task.taskId)
+      : [];
+    const ids = [...new Set([...bound, ...workChats])];
+    return ids.length === 1
+      ? (tasks.readTask(ids[0]!) ?? undefined)
+      : undefined;
+  }
+  function canActOnVisualReply(sessionId: string, request: Request): boolean {
+    return (
+      isRequestPrincipalCurrent(request) &&
+      isOperatorInPersonNotAgent(request) &&
+      context.orchestrationService.canUserReadSession(
+        sessionId,
+        conversationReadAuthorityForRequest(request),
+      )
+    );
+  }
+  function visualReplyActions(sessionId: string, request: Request) {
+    if (!canActOnVisualReply(sessionId, request)) return undefined;
+    const task = visualReplyTask(sessionId);
+    const board: BoardReference = task
+      ? { kind: 'task', id: task.id, projectId: task.projectId }
+      : { kind: 'session', id: sessionId };
+    const mayPost = (path: string) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        { method: 'POST', path },
+      );
+    return {
+      board: mayPost('/api/board/pin') ? board : undefined,
+      taskId:
+        task &&
+        !isHostedTenantExecutionRequired() &&
+        mayPost(`/api/tasks/${encodeURIComponent(task.id)}/outputs`)
+          ? task.id
+          : undefined,
+    };
+  }
+  function resolveKeptVisualReply(
+    taskId: string,
+    reference: HtmlReplyReference,
+    request: Request,
+  ) {
+    authorizeVisualReplyPreview();
+    const pages = runtimeContext.orchestrationEventStore.htmlReplyPages();
+    if (
+      isHostedTenantExecutionRequired() ||
+      !canActOnVisualReply(reference.sessionId, request)
+    )
+      return undefined;
+    const task = visualReplyTask(reference.sessionId);
+    if (task?.id !== taskId) return undefined;
+    const page = pages.read(reference);
+    return page
+      ? {
+          page,
+          current: () => {
+            authorizeVisualReplyPreview();
+            const actual = visualReplyTask(reference.sessionId);
+            return (
+              canActOnVisualReply(reference.sessionId, request) &&
+              actual?.id === task.id &&
+              actual.createdAt === task.createdAt &&
+              actual.projectId === task.projectId &&
+              pages.contains(reference)
+            );
+          },
+        }
+      : undefined;
+  }
   context.app.route(
     '/api/tasks',
     createTaskOutputRoutes(taskOutputs, {
+      resolveHtmlReply: resolveKeptVisualReply,
       taskGraph: context.taskGraphService,
       sessionOutputs: context.orchestrationService.sessionOutputs,
       readAuthorityForRequest: conversationReadAuthorityForRequest,
@@ -13955,6 +14078,19 @@ export function configureRuntimeRoutes(
       },
     }),
   );
+  if (isPersonalHost && context.localV1GatewayPreview) {
+    context.app.route(
+      '/v1',
+      createLocalV1GatewayRoutes(
+        context.localV1GatewayPreview,
+        new LocalV1Gateway(
+          context.providerService,
+          () => context.configLoader.loadAppConfig(),
+          context.monitoringEmitter,
+        ),
+      ),
+    );
+  }
   context.app.route(
     '',
     createOtlpReceiverRoutes(
@@ -14091,6 +14227,8 @@ export function configureRuntimeRoutes(
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
+      choicesPreview: htmlReplyChoicesPreview,
+      actions: visualReplyActions,
       capturePublisher: (sessionId) =>
         context.orchestrationService.captureHtmlReplyPublisher(sessionId),
       frameOrigin: clientReachableFrameOrigin(context.getMcpUiFrameOrigin),
@@ -14524,13 +14662,33 @@ export function configureRuntimeRoutes(
       // into `createOrchestrationBoardAuthorization` (own file, own
       // wiring-smoke test) rather than an inline object literal here — see
       // that file's doc comment for why.
-      createOrchestrationBoardAuthorization({
-        orchestrationService: context.orchestrationService,
-        taskGraphService: context.taskGraphService,
-        readAuthorityForRequest: conversationReadAuthorityForRequest,
-        mayUseTaskBoard: (projectId, request, action) =>
-          agentOwnerMayUseProject(request, projectId, action),
-      }),
+      {
+        ...createOrchestrationBoardAuthorization({
+          orchestrationService: context.orchestrationService,
+          taskGraphService: context.taskGraphService,
+          readAuthorityForRequest: conversationReadAuthorityForRequest,
+          mayUseTaskBoard: (projectId, request, action) =>
+            agentOwnerMayUseProject(request, projectId, action),
+        }),
+        resolveHtmlReplyPin: (page, board, request) => {
+          authorizeVisualReplyPreview();
+          if (!canActOnVisualReply(page.sessionId, request)) return undefined;
+          if (board.kind === 'session') {
+            if (board.id !== page.sessionId) return undefined;
+          } else {
+            const task = visualReplyTask(page.sessionId);
+            if (task?.id !== board.id || task.projectId !== board.projectId)
+              return undefined;
+          }
+          const store = runtimeContext.orchestrationEventStore;
+          if (!store.htmlReplyPages().contains(page)) return undefined;
+          const event = store.storedLiveEvent(page.sessionId, page.pageId);
+          return event?.method === 'tool.completed' &&
+            isHtmlReplyPublication(event)
+            ? { publicationToolCallId: event.toolCallId }
+            : {};
+        },
+      },
     ),
   );
   if (createPersonalStarterRegistry) {

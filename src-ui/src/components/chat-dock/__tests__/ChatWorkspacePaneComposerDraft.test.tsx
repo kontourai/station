@@ -37,6 +37,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { flushHistoryTraversals as flushHistory } from '../../../__tests__/fixtures/history-traversals';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { ConversationsProvider } from '../../../contexts/ConversationsContext';
@@ -116,6 +117,7 @@ const {
   autoStarts: [] as (string | undefined)[],
   dockProbe: {
     mobile: false,
+    realMobileHeader: false,
     agentsLoaded: true,
     sessions: [] as Record<string, any>[],
     agents: [{ slug: 'assistant', name: 'Assistant' }],
@@ -160,27 +162,28 @@ vi.mock('../../../hooks/useDockShellChrome', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../ChatDockMobileHeader', () => ({
-  ChatDockMobileHeader: ({
-    activeCount,
-    sessionProjectMismatchLabel,
-    onToggleInbox,
-  }: {
-    activeCount: number;
-    sessionProjectMismatchLabel?: string;
-    onToggleInbox?: () => void;
-  }) => (
-    <>
-      <div data-testid="mobile-dock-work-badge">{activeCount}</div>
-      <div data-testid="mobile-dock-mismatch">
-        {sessionProjectMismatchLabel}
-      </div>
-      <button type="button" onClick={onToggleInbox}>
-        Open task switcher
-      </button>
-    </>
-  ),
-}));
+vi.mock('../ChatDockMobileHeader', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../ChatDockMobileHeader')>();
+  return {
+    ChatDockMobileHeader: (
+      props: Parameters<typeof actual.ChatDockMobileHeader>[0],
+    ) =>
+      dockProbe.realMobileHeader ? (
+        <actual.ChatDockMobileHeader {...props} />
+      ) : (
+        <>
+          <div data-testid="mobile-dock-work-badge">{props.activeCount}</div>
+          <div data-testid="mobile-dock-mismatch">
+            {props.sessionProjectMismatchLabel}
+          </div>
+          <button type="button" onClick={props.onToggleInbox}>
+            Open task switcher
+          </button>
+        </>
+      ),
+  };
+});
 
 // #4266: what the pane hands the "last viewed" recorder on each render. The
 // recorder's own rules are tested with it; this pins the pane's wiring.
@@ -445,6 +448,7 @@ afterEach(async () => {
   sendMessage.mockClear();
   updateChat.mockClear();
   dockProbe.mobile = false;
+  dockProbe.realMobileHeader = false;
   dockProbe.agentsLoaded = true;
   dockProbe.sessions = [];
   dockProbe.agents = [{ slug: 'assistant', name: 'Assistant' }];
@@ -1056,6 +1060,90 @@ test.each([
     }
   },
 );
+
+test('closing a linked phone reader after a fragment does not replay the opening slide', async () => {
+  dockProbe.mobile = true;
+  openChatA();
+  navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+  renderDockedPane();
+  await screen.findByRole('textbox', { name: 'Chat composer' });
+
+  const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+  const slide = vi.fn();
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    value(this: Element, frames: Keyframe[]) {
+      if (this.matches('.chat-dock__conversation-surface'))
+        slide(frames[0].translate);
+      return { cancel() {} };
+    },
+  });
+  try {
+    act(() =>
+      navigationStore.navigate(
+        '/',
+        { surface: 'chat', session: 'imported-thread' },
+        { transcriptChatLink: true },
+      ),
+    );
+    await waitFor(() =>
+      expect(slide).toHaveBeenCalledWith('var(--k-space-2) 0'),
+    );
+    slide.mockClear();
+
+    act(() => {
+      window.location.hash = 'anything';
+    });
+    await flushHistory();
+    const mac = /mac/i.test(navigator.platform);
+    fireEvent.keyDown(document.body, { key: 'x', metaKey: mac, ctrlKey: !mac });
+    expect(
+      new URLSearchParams(window.location.search).get('surface'),
+    ).toBeNull();
+    await screen.findByRole('textbox', { name: 'Chat composer' });
+    await act(
+      () => new Promise<void>((done) => requestAnimationFrame(() => done())),
+    );
+    expect(slide).not.toHaveBeenCalled();
+  } finally {
+    if (animate) Object.defineProperty(Element.prototype, 'animate', animate);
+    else Reflect.deleteProperty(Element.prototype, 'animate');
+  }
+});
+
+test('Back to Chats on a linked fragment leaves Chats visible through the first browser Back', async () => {
+  dockProbe.mobile = true;
+  dockProbe.realMobileHeader = true;
+  openChatA();
+  window.history.replaceState(window.history.state, '', '/');
+  navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+  renderDockedPane();
+  await screen.findByRole('textbox', { name: 'Chat composer' });
+  act(() =>
+    navigationStore.navigate(
+      '/',
+      { surface: 'chat', session: 'imported-thread' },
+      { transcriptChatLink: true },
+    ),
+  );
+  const linkedUrl = window.location.href;
+  act(() => {
+    window.location.hash = 'anything';
+  });
+  await flushHistory();
+  expect(window.location.href).toBe(`${linkedUrl}#anything`);
+  const fragmentState = window.history.state;
+
+  fireEvent.click(screen.getByRole('button', { name: /^Chats$/ }));
+  await screen.findByRole('region', { name: 'Chats' });
+  expect(window.location.href).toBe(`${linkedUrl}#anything`);
+  expect(window.history.state).toEqual(fragmentState);
+
+  act(() => window.history.back());
+  await flushHistory();
+  expect(window.location.href).toBe(linkedUrl);
+  expect(screen.getByRole('region', { name: 'Chats' })).toBeTruthy();
+});
 
 test.each([true, false])(
   'send admission promotes only an on-screen chat (%s) without losing the open draft',
@@ -1870,12 +1958,6 @@ test('collapsing and reopening the dock keeps the same draft and never re-runs i
   expect(pickerMounts).toHaveLength(mounts);
   expect(autoStarts).toEqual(['Go once']);
 });
-
-/** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
-async function flushHistory() {
-  for (let turn = 0; turn < 4; turn += 1)
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-}
 
 // Wiring only: a collapsed dock passes `historyActive: false` to its hidden
 // draft. The mocked draft holds no Back entry, so the Back half below cannot

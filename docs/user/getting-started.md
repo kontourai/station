@@ -595,8 +595,9 @@ show what **Start** will use:
   Full access, a pending or refused approval change, and a conversation override
   add a warning glyph to the combined button; open Agent & model to see the same
   glyph on the choice that raised it. When the conversation's Agent now points
-  at another engine, the button adds **Default differs**. The panel names the
-  session engine and the Agent default. If the conversation's engine session has already
+  at another engine, the button adds **Default differs**. With **Chat workspace**
+  on, a narrow composer shows this difference as a dot on **Run setup**. The
+  panel names the session engine and the Agent default. If the conversation's engine session has already
   ended, a **Next turn starts on …** line above the message box says where the
   next turn goes instead.
   In the model picker, while a reply you sent is still running, the other
