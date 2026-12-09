@@ -3033,6 +3033,13 @@ Agent-originated requests cannot use PUT or DELETE to publish/dismiss; the
 `propose_personal_board` tool reaches only the proposal endpoint. The principal
 is never a body field.
 
+Pass `?inspect=surface` on the Board GET to include the accepted surface and
+field-level validation issues for the saved definition and pending proposal.
+An invalid stored definition is returned as null in the parsed view, with
+issues in `inspection.issues`. Add `&revision=<expected>` to report whether that
+revision is current or stale. Inspection uses the same owner check as the
+ordinary read and leaves the Board's revision unchanged.
+
 Definitions have version 1, name, description and at most 24 sections. Live
 sources are Tasks, attention, recent work and Projects; notes and safe HTTP/HTTPS
 or Station links are authored text. Runtime validation bounds all fields and
@@ -7043,6 +7050,18 @@ no longer read reads as none, and PUT replaces it without `replace`. Replacing
 or removing a designation withdraws the wakes still queued for the old
 conversation and revokes its designation-derived Station Control and Knowledge
 credentials. Independently authored Agent or Project grants remain separate.
+
+For a person's enabled local coordinator, `POST /api/orchestration/chat` and
+`POST /api/orchestration/chat/:conversationId/continue` accept an optional
+`clientObservation`. It contains the client-reported capture time, omitted
+count, visible Tasks, open approval count and IDs, active runs, visible Boards,
+and route. A malformed snapshot or one exceeding 16 KiB of serialized UTF-8
+JSON returns 400 with `invalid_client_observation`. The snapshot accompanies
+the model input as untrusted context and is recorded on `turn.started`; ordinary
+read and execution authorization still applies. Other turns ignore this field.
+Retrying with the same `clientTurnId` requires the original snapshot.
+Observation-bearing sends use live foreground dispatch, so a busy reply may
+need to be resent after the current turn finishes.
 
 The default-off coordinator-picture preview, which also needs
 `coordinator-session`, adds

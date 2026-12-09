@@ -3,12 +3,14 @@ import type {
   LayoutConfig,
   LayoutOwner,
 } from '@kontourai/station-contracts/layout';
-import type {
-  PersonalBoardDefinition,
-  PersonalBoardDocument,
-  PersonalBoardProposalInput,
-  PersonalBoardSaveInput,
+import {
+  PERSONAL_BOARD_SURFACE,
+  type PersonalBoardDefinition,
+  type PersonalBoardDocument,
+  type PersonalBoardProposalInput,
+  type PersonalBoardSaveInput,
 } from '@kontourai/station-contracts/personal-board';
+import { inspectPersonalBoardDefinition } from '@kontourai/station-sdk/personal-board';
 import { FileStorageNotFoundError } from '../../domain/project-file-transactions.js';
 import { personalBoardDefinitionSchema } from '../../routes/schemas/schema-definitions/personal-board.js';
 import { withPersonalLayoutOperation } from './personal-layout-operation.js';
@@ -44,8 +46,43 @@ function personalBoardDocument(layout: LayoutConfig): PersonalBoardDocument {
 export class PersonalBoardAuthoring {
   constructor(private readonly store: OwnedLayoutStore) {}
 
-  get(owner: LayoutOwner, slug: string): PersonalBoardDocument {
-    return personalBoardDocument(this.store.getOwnedLayout(owner, slug));
+  get(
+    owner: LayoutOwner,
+    slug: string,
+    inspection?: { expectedRevision?: string },
+  ): PersonalBoardDocument {
+    const layout = this.store.getOwnedLayout(owner, slug);
+    if (!inspection) return personalBoardDocument(layout);
+
+    const { dashboard, dashboardProposal } = layout.config;
+    const saved =
+      dashboard === undefined
+        ? undefined
+        : inspectPersonalBoardDefinition(dashboard);
+    const draft =
+      dashboardProposal === undefined
+        ? undefined
+        : inspectPersonalBoardDefinition(dashboardProposal);
+    const currentRevision = revision(layout);
+    return {
+      layout,
+      revision: currentRevision,
+      definition: saved?.definition ?? null,
+      proposal: draft?.definition ?? null,
+      inspection: {
+        surface: PERSONAL_BOARD_SURFACE,
+        revisionStatus:
+          inspection.expectedRevision === undefined
+            ? 'not-requested'
+            : inspection.expectedRevision === currentRevision
+              ? 'current'
+              : 'stale',
+        issues: {
+          definition: saved?.issues ?? [],
+          proposal: draft?.issues ?? [],
+        },
+      },
+    };
   }
 
   private async proposeExclusive(

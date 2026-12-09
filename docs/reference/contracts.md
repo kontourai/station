@@ -1079,6 +1079,12 @@ and its status and limits, and
 `isCoordinatorWakeClientTurnId`. The handshake advertises the routes as
 `StationCapabilityFlags.coordinatorSession`, withdrawn on a hosted Station.
 
+`CoordinatorForegroundTurnContext.clientObservation` carries a
+`CoordinatorClientObservation` of the sending client's UI. It is capped at
+16 KiB of serialized UTF-8 JSON and is optional on foreground input and
+`TurnStartedEvent`. The reported identifiers are context for the model, and
+access follows the request's independently resolved permissions.
+
 `@kontourai/station-contracts/chat-attachment` also owns
 `QueuedChatAttachmentDescriptor` (kind, name, MIME type, size), the form a
 queued follow-up's files take on `ConversationInboxEntry.attachments`, and

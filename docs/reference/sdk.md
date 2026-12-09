@@ -7422,6 +7422,12 @@ under `/api/me/boards/:slug`; ownership comes from authenticated request identit
 never a supplied user ID. A returned `PersonalBoardDocument` contains the Layout,
 its saved definition, optional proposal and opaque whole-record revision.
 
+`getPersonalBoard` takes `inspectSurface: true` in its request options to
+include the accepted surface and definition or proposal validation issues.
+Pass `expectedRevision` with that option to check whether a previously read
+revision is stale. Station Control's `get_personal_board` also accepts a
+`candidate` definition for dry-run validation of an edit or a new Board.
+
 A proposal uses `POST /proposal`, `{revision, definition}`. Null revision creates
 a new draft-only Board; editing an existing one requires its current revision.
 A save uses `PUT` and `{revision, definition}`; dismissal uses `DELETE /proposal`
