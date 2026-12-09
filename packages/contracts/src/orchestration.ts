@@ -902,6 +902,11 @@ export interface OrchestrationPeerPendingRequest {
   id: string;
   /** Opening identity minted by the local delegation recorder. */
   instanceId?: string;
+  /**
+   * Last exact event observed for identity, even when a later read is sparse.
+   * Null means no exact event has been observed. Older records omit this field.
+   */
+  instanceEventId?: string | null;
   /** The paired Station's `requestType`, when it reported a known one. */
   type?: CanonicalRequestType;
   /** The paired Station's request title, bounded. */

@@ -55,6 +55,7 @@ let attention: AttentionProjection;
 let notifications: Notification[];
 let outbox: OutboundDispatchTurn[];
 let readError: Error | undefined;
+let updatesLoading: boolean;
 let loading: boolean;
 let mobile: boolean;
 const close = vi.fn();
@@ -102,9 +103,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     isLoading: loading,
   }),
   useNotificationsQuery: () => ({
-    data: readError || loading ? undefined : notifications,
+    data: readError || loading || updatesLoading ? undefined : notifications,
     error: readError,
-    isLoading: loading,
+    isLoading: loading || updatesLoading,
   }),
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
   useDevicePresentation: () => undefined,
@@ -233,6 +234,7 @@ beforeEach(() => {
   attention = { items: [], pendingCount: 0, needsYouCount: 0 };
   notifications = [];
   outbox = [];
+  updatesLoading = false;
   loading = false;
   mobile = false;
   readError = undefined;
@@ -359,47 +361,85 @@ test.each([
   },
 );
 
-test('a confirmed approval appears once until the bell closes and stays out of Updates on reopen', async () => {
-  attention = { items: [approval()], pendingCount: 1, needsYouCount: 1 };
-  notifications = [
-    {
-      ...updates()[0],
-      id: 'build',
-      title: 'Review the build',
-      source: 'approval-inbox',
-      category: 'approval-request',
-    },
-    ...updates(),
-  ];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url, init?: RequestInit) =>
-      init?.method === 'POST'
-        ? decisionResponse()
-        : Response.json({ success: true, data: inspected }),
-    ),
-  );
+test('the bell waits for Updates before claiming it is empty', () => {
+  updatesLoading = true;
   const view = mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
-  await screen.findByText('Allowed once.');
-  attention = { items: [], pendingCount: 0, needsYouCount: 0 };
-  notifications = [
-    { ...notifications[0], status: 'actioned' },
-    notifications[1],
-  ];
+  expect(screen.getByLabelText('Loading inbox')).toBeTruthy();
+  expect(screen.queryByText('Nothing needs you')).toBeNull();
+  updatesLoading = false;
   view.setOpen(true);
-  expect(screen.getByRole('heading', { name: 'Inbox' })).toBeTruthy();
-  expect(screen.getAllByText('Review the build', { exact: true })).toHaveLength(
-    1,
-  );
-  expect(screen.getByText('Report 0 done')).toBeTruthy();
-
-  view.setOpen(false);
-  view.setOpen(true);
-  expect(screen.getByText('Report 0 done')).toBeTruthy();
-  expect(screen.queryByText('Allowed once.')).toBeNull();
-  expect(screen.queryByText('Review the build', { exact: true })).toBeNull();
+  expect(screen.getByText('Nothing needs you')).toBeTruthy();
 });
+
+test.each(['attention', 'Updates'] as const)(
+  'a confirmed approval keeps one decided slot when %s refreshes first',
+  async (first) => {
+    attention = {
+      items: [approval(), question()],
+      pendingCount: 2,
+      needsYouCount: 2,
+    };
+    notifications = [
+      {
+        ...updates()[0],
+        id: 'build',
+        title: 'Review the build',
+        source: 'approval-inbox',
+        category: 'approval-request',
+      },
+      ...updates(),
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init?: RequestInit) =>
+        init?.method === 'POST'
+          ? decisionResponse()
+          : Response.json({ success: true, data: inspected }),
+      ),
+    );
+    const view = mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+    await screen.findByText('Allowed once.');
+    const dropRequest = () => {
+      attention = { items: [question()], pendingCount: 1, needsYouCount: 1 };
+    };
+    const settleMirror = () => {
+      notifications = [
+        { ...notifications[0], status: 'actioned' },
+        notifications[1],
+      ];
+    };
+    const assertSlot = () => {
+      const [receipt, next] = screen.getAllByTestId('attention-item');
+      expect(within(receipt).getByText('Allowed once.')).toBeTruthy();
+      expect(within(receipt).queryByText('Needs approval')).toBeNull();
+      expect(
+        within(receipt).queryByRole('button', { name: 'Deny' }),
+      ).toBeNull();
+      expect(
+        within(receipt).queryByRole('button', { name: 'Allow once' }),
+      ).toBeNull();
+      expect(within(next).getByText('Which report?')).toBeTruthy();
+      expect(
+        screen.getAllByText('Review the build', { exact: true }),
+      ).toHaveLength(1);
+      expect(screen.getByText('Report 0 done')).toBeTruthy();
+    };
+    (first === 'attention' ? dropRequest : settleMirror)();
+    view.setOpen(true);
+    assertSlot();
+    (first === 'attention' ? settleMirror : dropRequest)();
+    view.setOpen(true);
+    assertSlot();
+    expect(screen.getByRole('heading', { name: 'Needs you · 1' })).toBeTruthy();
+
+    view.setOpen(false);
+    view.setOpen(true);
+    expect(screen.getByText('Report 0 done')).toBeTruthy();
+    expect(screen.queryByText('Allowed once.')).toBeNull();
+    expect(screen.queryByText('Review the build', { exact: true })).toBeNull();
+  },
+);
 
 test.each(['approval', 'review_pending'] as const)(
   'a stale %s has no decision on fresh inspection and leaves on the completed attention read',
@@ -418,13 +458,13 @@ test.each(['approval', 'review_pending'] as const)(
             requestReference: reference,
           };
     attention = { items: [item], pendingCount: 1, needsYouCount: 1 };
-    const writes = vi.fn();
+    const writes: unknown[] = [];
     let settled = false;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url, init?: RequestInit) => {
         if (init?.method === 'POST') {
-          writes();
+          writes.push(JSON.parse(String(init.body)));
           return Response.json(
             { success: false, error: 'Request already resolved' },
             { status: 409 },
@@ -459,7 +499,20 @@ test.each(['approval', 'review_pending'] as const)(
       },
     ];
     view.setOpen(true);
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    expect(
+      await screen.findByText("Couldn't confirm the decision"),
+    ).toBeTruthy();
+    expect(writes).toEqual([
+      expect.objectContaining({
+        threadId: reference.threadId,
+        requestId: reference.requestId,
+        expectedRequestEventId: reference.requestEventId,
+        decision: 'accept',
+      }),
+    ]);
+    expect(screen.queryByText('Allowed once.')).toBeNull();
+    expect(screen.getByText('Review the build')).toBeTruthy();
     view.setOpen(false);
     view.setOpen(true);
     expect(
@@ -467,7 +520,8 @@ test.each(['approval', 'review_pending'] as const)(
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
-    expect(writes).not.toHaveBeenCalled();
+    expect(writes).toHaveLength(1);
+    expect(screen.queryByText('Allowed once.')).toBeNull();
 
     attention = { items: [], pendingCount: 0, needsYouCount: 0 };
     view.setOpen(true);

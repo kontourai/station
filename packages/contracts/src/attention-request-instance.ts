@@ -2,6 +2,7 @@ import type {
   AttentionItem,
   AttentionPeerRequestReference,
 } from './attention.js';
+import type { OrchestrationPeerPendingRequest } from './orchestration.js';
 
 export const eventRequestInstance = (eventId: string) => `event:${eventId}`;
 export const registryRequestInstance = (id: string) => `registry:${id}`;
@@ -27,6 +28,37 @@ export function peerRequestInstance(
 ) {
   const key = `peer:${environmentId}:${taskId}:${requestId}`;
   return opening === undefined ? key : `${key}:${opening}`;
+}
+
+export function observePeerRequestInstance(
+  environmentId: string,
+  taskId: string,
+  requestId: string,
+  observationId: string,
+  eventId: string | undefined,
+  prior:
+    | Pick<
+        OrchestrationPeerPendingRequest,
+        'id' | 'instanceId' | 'instanceEventId' | 'eventId'
+      >
+    | null
+    | undefined,
+): { instanceId: string; instanceEventId?: string | null } {
+  // Older minted IDs without a retained event have an unknown exact opening.
+  const knownEvent =
+    prior?.instanceEventId !== undefined
+      ? prior.instanceEventId
+      : (prior?.eventId ?? (prior?.instanceId ? undefined : null));
+  const sameInstance =
+    prior?.id === requestId &&
+    (eventId === undefined || knownEvent === null || knownEvent === eventId);
+  return {
+    instanceId: sameInstance
+      ? (prior.instanceId ??
+        peerRequestInstance(environmentId, taskId, requestId))
+      : peerRequestInstance(environmentId, taskId, requestId, observationId),
+    instanceEventId: eventId ?? (sameInstance ? knownEvent : null),
+  };
 }
 
 export function peerRequestInstanceKey(ref: AttentionPeerRequestReference) {

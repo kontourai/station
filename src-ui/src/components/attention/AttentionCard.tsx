@@ -308,6 +308,29 @@ const loadToolRequestPanel = () =>
     default: module.ToolRequestsPanel,
   }));
 
+export function AttentionDecisionReceipt({
+  item,
+  label,
+  onOpen,
+}: {
+  item: AttentionItem;
+  label: string;
+  onOpen?: () => void;
+}) {
+  return (
+    <p className="exact-request__note" role="status">
+      {label}{' '}
+      {isPeerHostedAttentionItem(item) ? (
+        <OpenSessionLink href={item.openHref} label="Open in Activity" />
+      ) : item.kind === 'approval' ||
+        item.kind === 'review_pending' ||
+        item.kind === 'needs_input' ? (
+        <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+      ) : null}
+    </p>
+  );
+}
+
 function AttentionAction({
   item,
   onOpen,
@@ -325,16 +348,11 @@ function AttentionAction({
   if (confirmedDecision)
     return (
       <div className="exact-request">
-        <p className="exact-request__note" role="status">
-          {confirmedDecision}{' '}
-          {isPeerHostedAttentionItem(item) ? (
-            <OpenSessionLink href={item.openHref} label="Open in Activity" />
-          ) : item.kind === 'approval' ||
-            item.kind === 'review_pending' ||
-            item.kind === 'needs_input' ? (
-            <InboxOpenChat href={item.openHref} onOpen={onOpen} />
-          ) : null}
-        </p>
+        <AttentionDecisionReceipt
+          item={item}
+          label={confirmedDecision}
+          onOpen={onOpen}
+        />
       </div>
     );
   // A task running on a paired Station: its thread id here names only the

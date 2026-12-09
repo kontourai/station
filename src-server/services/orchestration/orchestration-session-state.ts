@@ -1419,6 +1419,10 @@ export function extractPeerPendingRequestObservation(
       ...(typeof record.instanceId === 'string' && record.instanceId
         ? { instanceId: record.instanceId }
         : {}),
+      ...(record.instanceEventId === null ||
+      (typeof record.instanceEventId === 'string' && record.instanceEventId)
+        ? { instanceEventId: record.instanceEventId }
+        : {}),
       ...(typeof record.type === 'string' && PEER_REQUEST_TYPES.has(record.type)
         ? {
             type: record.type as OrchestrationPeerPendingRequest['type'],

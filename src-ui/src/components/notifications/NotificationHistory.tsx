@@ -260,6 +260,7 @@ function NotificationHistoryPanel({
             )}
             {current &&
               inbox.attentionComplete &&
+              inbox.notificationsComplete &&
               !error &&
               !inbox.unavailableSources.length &&
               !requestRows.length &&

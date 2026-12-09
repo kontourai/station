@@ -9,7 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   acceptException,
@@ -56,6 +56,7 @@ import {
 } from '../../telemetry/metrics.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { flowRunDir } from '../evidence/local-artifact-paths.js';
 import { buildSyntheticTrustBundle } from '../evidence/trust-bundle.js';
 import { registerDetachedOwnedChild } from '../infra/process-utils.js';
@@ -478,6 +479,10 @@ function translateFlowError(error: unknown, notFoundContext: string): never {
   }
   throw new Error(String(error));
 }
+
+const exceptionDecisions = createKeyedSerialQueue();
+
+export const FLOW_GATE_EXCEPTION_SETTLED = 'flow.gate_exception.settled';
 
 export class FlowRunService {
   /** Remove a newly-created run during an atomic caller rollback. */
@@ -1022,14 +1027,36 @@ export class FlowRunService {
     options: AcceptFlowExceptionOptions,
   ): Promise<Record<string, unknown>> {
     try {
-      const exception = await acceptException(runId, {
-        cwd,
-        gate: options.gate,
-        reason: options.reason,
-        authority: options.authority,
-      });
-      flowExceptionsAccepted.add(1, { gate: options.gate });
-      return exception;
+      const workspace = await realpath(cwd);
+      return await exceptionDecisions.run(
+        JSON.stringify([workspace, runId]),
+        async () => {
+          const state: FlowRunState = (await this.loadRun(workspace, runId))
+            .state;
+          if (
+            state.exceptions.some(
+              (exception) => exception.gate_id === options.gate,
+            ) ||
+            state.gate_outcomes.some(
+              (outcome) =>
+                outcome.gate_id === options.gate && outcome.status === 'pass',
+            )
+          ) {
+            throw new FlowRunInvalidError(
+              'This request has already been resolved.',
+              FLOW_GATE_EXCEPTION_SETTLED,
+            );
+          }
+          const exception = await acceptException(runId, {
+            cwd: workspace,
+            gate: options.gate,
+            reason: options.reason,
+            authority: options.authority,
+          });
+          flowExceptionsAccepted.add(1, { gate: options.gate });
+          return exception;
+        },
+      );
     } catch (error: unknown) {
       translateFlowError(error, `Flow run not found: ${runId}`);
     }

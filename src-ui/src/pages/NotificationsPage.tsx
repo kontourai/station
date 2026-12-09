@@ -7,6 +7,7 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
+import { AttentionDecisionReceipt } from '../components/attention/AttentionCard';
 import {
   AttentionSection,
   UnavailableAttentionSources,
@@ -143,7 +144,7 @@ export function NotificationsPage() {
       : focused
         ? 'all'
         : filters.tab;
-    if (linkKey && current && (inbox.attentionComplete || error)) {
+    if (linkKey && current && inbox.attentionComplete) {
       setLinkSelection({ key: linkKey, tab: initialTab });
     } else if (linkSelection) {
       setLinkSelection(undefined);
@@ -492,7 +493,7 @@ function SnoozedSection({
                 </span>
               </div>
               {receipt ? (
-                <span role="status">{receipt}</span>
+                <AttentionDecisionReceipt item={item} label={receipt} />
               ) : (
                 <Button
                   variant="secondary"

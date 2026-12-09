@@ -808,6 +808,7 @@ for (const width of [1440, 390]) {
             .getByRole('button', { name: 'Inbox', exact: true })
             .click();
           await expect(bell.getByLabel('Loading inbox')).toBeVisible();
+          await expect(bell.getByText('Nothing needs you')).toHaveCount(0);
           await capture(page, testInfo, `bell-loading-${width}-${theme}`);
         } finally {
           load.release();

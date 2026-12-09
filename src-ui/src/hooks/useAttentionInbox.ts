@@ -43,41 +43,6 @@ export function useAttentionInbox() {
     overlay?.snapshot ?? emptySnapshot,
     emptySnapshot,
   );
-  useEffect(() => {
-    if (!overlay || !attention || query.error || query.dataUpdatedAt === 0)
-      return;
-    const retired = overlay.retireAbsent(
-      attention.items,
-      attention.unavailableSources ?? [],
-      query.dataUpdatedAt,
-    );
-    if (!retired.length) return;
-    const cache = queryClient.getMutationCache();
-    for (const attempt of cache.findAll({
-      mutationKey: ['attention-request-response'],
-    })) {
-      const key = attempt.meta?.inboxRequestInstanceKey;
-      if (
-        attempt.state.status === 'success' &&
-        typeof key === 'string' &&
-        retired.includes(key) &&
-        attempt.meta?.inboxAuthorityKey === current?.authorityKey &&
-        attempt.meta?.inboxApiBase === current?.apiBase
-      )
-        cache.remove(attempt);
-    }
-  }, [
-    overlay,
-    attention,
-    attention?.items,
-    attention?.unavailableSources,
-    query.dataUpdatedAt,
-    query.error,
-    queryClient,
-    current?.apiBase,
-    current?.authorityKey,
-  ]);
-
   const projected = attention?.items ?? [];
   const items = inboxRequestRows(projected);
   const stored = current ? notificationsQuery.data : undefined;

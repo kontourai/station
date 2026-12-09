@@ -1,4 +1,7 @@
-import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
+import {
+  observePeerRequestInstance,
+  requestInstanceKey,
+} from '@kontourai/station-contracts/attention-request-instance';
 // @vitest-environment jsdom
 
 import type {
@@ -50,6 +53,7 @@ const time = '2026-12-08T12:00:00Z';
 const later = '2026-12-09T12:00:00Z';
 let principal: string | undefined;
 let attention: AttentionProjection;
+let attentionLoading: boolean;
 let notifications: Notification[];
 let previews: { id: string; enabled: boolean }[];
 let noticeError: Error | undefined;
@@ -108,15 +112,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
     ...sdk,
-    useAttentionQuery: () => {
-      const client = sdk.useQueryClient();
-      return {
-        data: attention,
-        isLoading: false,
-        dataUpdatedAt: client.getQueryState(['attention', base, principal])
-          ?.dataUpdatedAt,
-      };
-    },
+    useAttentionQuery: () => ({
+      data: attentionLoading ? undefined : attention,
+      isLoading: attentionLoading,
+    }),
     useNotificationsQuery: () => ({
       data: noticesReadable ? notifications : undefined,
       error: noticeError,
@@ -251,6 +250,11 @@ function mount(withBell = false, withActivity = false) {
   return {
     ...view,
     refresh: () => view.rerender(page()),
+    completeAttentionRead: (result: AttentionProjection) => {
+      attention = result;
+      query.setQueryData(['attention', base, principal], result);
+      view.rerender(page());
+    },
     setBell: (open: boolean) => view.rerender(page(open)),
     invalidate,
   };
@@ -274,6 +278,7 @@ beforeEach(() => {
   previews = [];
   noticeError = undefined;
   noticesReadable = true;
+  attentionLoading = false;
   noticesLoading = false;
   allowedSignIn = false;
   startupActive = false;
@@ -470,6 +475,34 @@ const snoozedApprovalCopy = stored({
   category: 'approval-request',
   title: 'Stored paused approval',
 });
+
+test.each([false, true])(
+  'a linked snoozed row waits for Attention with Updates failed: %s',
+  (failedUpdates) => {
+    window.history.replaceState({}, '', '/inbox?approval=paused');
+    previews = [{ id: 'attention-snooze', enabled: true }];
+    attentionLoading = true;
+    if (failedUpdates) {
+      noticesReadable = false;
+      noticeError = new Error('Could not read updates.');
+    }
+    const view = mount();
+    expect(screen.queryByText('Build approval paused')).toBeNull();
+    attentionLoading = false;
+    attention = { items: [snoozedApproval], pendingCount: 0 };
+    view.refresh();
+    expect(
+      screen
+        .getByRole('tab', { name: /Snoozed/ })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+    const row = screen.getByText('Build approval paused').closest('li')!;
+    expect(document.activeElement).toBe(row);
+    expect(within(row).getByRole('button', { name: 'Wake now' })).toBeTruthy();
+    if (failedUpdates)
+      expect(screen.getByText("Couldn't load the inbox")).toBeTruthy();
+  },
+);
 
 test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () => {
   previews = [{ id: 'attention-snooze', enabled: true }];
@@ -696,8 +729,7 @@ test('an accepted exact approval recovers with controls and its link after omiss
 
   fireEvent.click(await page.findByRole('button', { name: 'Allow once' }));
   await bell.findByText('Allowed once.');
-  attention = { ...attention, items: [] };
-  view.refresh();
+  view.completeAttentionRead({ ...attention, items: [] });
   expect(page.getByText(unavailable)).toBeTruthy();
   expect(bell.getByText('Allowed once.')).toBeTruthy();
 
@@ -737,6 +769,27 @@ test('a pairing approval keeps both rows with receipts before either read change
   expect(screen.getAllByText(pairing.title)).toHaveLength(2);
   expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+});
+
+test('a snoozed decision receipt keeps its Open chat link in place of Wake now', async () => {
+  matrixServer();
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  const row = { ...approval('paused'), requestReference: lifecycleReference };
+  attention = { items: [row], pendingCount: 1 };
+  const view = mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+  await screen.findByText('Allowed once.');
+  view.completeAttentionRead({
+    items: [{ ...row, snoozedUntil: later }],
+    pendingCount: 0,
+  });
+  fireEvent.click(screen.getByRole('tab', { name: /^Snoozed/ }));
+  const snoozed = within(screen.getByRole('region', { name: 'Snoozed · 1' }));
+  expect(snoozed.getByRole('status').textContent).toContain('Allowed once.');
+  expect(
+    snoozed.getByRole('link', { name: 'Open chat' }).getAttribute('href'),
+  ).toBe(row.openHref);
+  expect(snoozed.queryByRole('button', { name: 'Wake now' })).toBeNull();
 });
 
 test('an expired legacy notice cannot hide a reopened event with the same thread and request id', async () => {
@@ -1310,9 +1363,12 @@ test.each(invariantCases)(
       } else {
         expect(writes).toHaveLength(0);
       }
-      attention = { items: [], pendingCount: 0, needsYouCount: 0 };
       notifications = [];
-      view.refresh();
+      view.completeAttentionRead({
+        items: [],
+        pendingCount: 0,
+        needsYouCount: 0,
+      });
       expect(page.queryByTestId('attention-item')).toBeNull();
       snapshot();
       view.setBell(false);
@@ -1343,13 +1399,25 @@ test.each([true, false])(
     if (item?.kind !== 'review_pending' || !('peerRequestReference' in item))
       throw new Error('Missing peer fixture');
     const ref = item.peerRequestReference;
-    const instance = legacy
-      ? {}
-      : {
-          requestInstanceId:
-            'peer:fixture-peer:fixture-task:fixture-request:observation',
-        };
-    const row = { ...item, ...instance, snoozedUntil: undefined };
+    const prior = {
+      id: ref.requestId,
+      ...(legacy
+        ? {}
+        : observePeerRequestInstance(
+            ref.environmentId,
+            ref.taskId,
+            ref.requestId,
+            'first-observation',
+            undefined,
+            undefined,
+          )),
+    };
+    const row = {
+      ...item,
+      snoozedUntil: undefined,
+      requestInstanceId: prior.instanceId,
+      peerRequestReference: { ...ref, instanceId: prior.instanceId },
+    };
     const other = {
       ...item,
       snoozedUntil: undefined,
@@ -1374,22 +1442,105 @@ test.each([true, false])(
     await bell.findByText('Allowed.');
     expect(writes).toEqual([{ ...peerDecision, method: 'POST' }]);
 
-    attention = {
-      items: [
-        {
-          ...row,
-          updatedAt: later,
-          peerRequestReference: { ...ref, ...lifecycleReference },
-        },
-        other,
-      ],
-      pendingCount: 2,
+    const observed = observePeerRequestInstance(
+      ref.environmentId,
+      ref.taskId,
+      ref.requestId,
+      'enriched-observation',
+      lifecycleReference.requestEventId,
+      prior,
+    );
+    const enriched = {
+      ...row,
+      updatedAt: later,
+      requestInstanceId: observed.instanceId,
+      peerRequestReference: {
+        ...ref,
+        ...lifecycleReference,
+        instanceId: observed.instanceId,
+      },
     };
-    view.refresh();
+    if (legacy) {
+      // An older serving Station omits the field before the upgraded
+      // recorder publishes the same opening with its adopted fallback.
+      view.completeAttentionRead({
+        items: [
+          {
+            ...enriched,
+            requestInstanceId: undefined,
+            peerRequestReference: {
+              ...enriched.peerRequestReference,
+              instanceId: undefined,
+            },
+          },
+          other,
+        ],
+        pendingCount: 2,
+      });
+      expect(bell.getByText('Allowed.')).toBeTruthy();
+    }
+    view.completeAttentionRead({ items: [enriched, other], pendingCount: 2 });
     expect(page.getByText('Allowed.')).toBeTruthy();
     expect(bell.getByText('Allowed.')).toBeTruthy();
     expect(bell.getAllByRole('button', { name: 'Allow' })).toHaveLength(1);
     expect(bell.getByText(other.title)).toBeTruthy();
+
+    const sparse = observePeerRequestInstance(
+      ref.environmentId,
+      ref.taskId,
+      ref.requestId,
+      'sparse-observation',
+      undefined,
+      { id: ref.requestId, ...observed },
+    );
+    view.completeAttentionRead({
+      items: [
+        {
+          ...row,
+          requestInstanceId: sparse.instanceId,
+          peerRequestReference: { ...ref, instanceId: sparse.instanceId },
+        },
+        other,
+      ],
+      pendingCount: 2,
+    });
+    expect(page.getByText('Allowed.')).toBeTruthy();
+
+    const nextEvent = 'next-opening';
+    const next = observePeerRequestInstance(
+      ref.environmentId,
+      ref.taskId,
+      ref.requestId,
+      'new-observation',
+      nextEvent,
+      { id: ref.requestId, ...sparse },
+    );
+    view.completeAttentionRead({
+      items: [
+        {
+          ...enriched,
+          title: 'New paired Station request',
+          requestInstanceId: next.instanceId,
+          peerRequestReference: {
+            ...enriched.peerRequestReference,
+            instanceId: next.instanceId,
+            requestEventId: nextEvent,
+          },
+        },
+        other,
+      ],
+      pendingCount: 2,
+    });
+    const fresh = screen
+      .getAllByTestId('attention-item')
+      .filter((element) =>
+        within(element).queryByText('New paired Station request'),
+      );
+    expect(fresh).toHaveLength(2);
+    for (const row of fresh)
+      expect(within(row).getByRole('button', { name: 'Allow' })).toBeTruthy();
+    expect(page.queryByText('Allowed.')).toBeNull();
+    expect(writes).toEqual([{ ...peerDecision, method: 'POST' }]);
   },
 );
 
@@ -1438,6 +1589,53 @@ test('an accepted pairing decision reaches the bell after the page card unmounts
   );
   expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
 });
+
+test.each([
+  { mounted: false, omissionTime: 2 },
+  { mounted: true, omissionTime: 1 },
+])(
+  'a completed omission retires the receipt (Inbox mounted: $mounted, update time: $omissionTime)',
+  async ({ mounted, omissionTime }) => {
+    const writes = matrixServer();
+    const pairing = matrixRequests.find(
+      ({ label }) => label === 'device pairing',
+    );
+    if (!pairing?.item) throw new Error('Missing pairing fixture');
+    const item = { ...pairing.item, snoozedUntil: undefined };
+    const client = new QueryClient();
+    const tree = (show: boolean) => (
+      <QueryClientProvider client={client}>
+        {show && <NotificationsPage />}
+      </QueryClientProvider>
+    );
+    const publishRead = (items: AttentionItem[], updatedAt: number) => {
+      attention = { items, pendingCount: items.length };
+      client.setQueryData(['attention', base, principal], attention, {
+        updatedAt,
+      });
+    };
+    publishRead([item], 1);
+    const view = render(tree(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await screen.findByText('Approved.');
+    expect(writes).toEqual([
+      {
+        path: '/api/pairing/requests/fixture-pair/confirm',
+        method: 'POST',
+        body: undefined,
+      },
+    ]);
+
+    if (!mounted) view.rerender(tree(false));
+    publishRead([], omissionTime);
+    view.rerender(tree(mounted));
+    expect(screen.queryByText(item.title)).toBeNull();
+    publishRead([item], 3);
+    view.rerender(tree(true));
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(screen.queryByText('Approved.')).toBeNull();
+  },
+);
 
 test('a cached absence cannot retire a decision accepted after that attention read', async () => {
   let accept!: () => void;

@@ -59,9 +59,12 @@ The [Attention request instance contract](../../packages/contracts/src/attention
 identifies one opening of a request. Stations that publish it include the
 opaque `requestInstanceId` on request rows in `GET /api/attention`. It stays
 the same when a paired Station adds its exact Session and event identifiers,
-and a new opening receives a different ID. Older Stations can omit the
-field. Clients use it to associate a same-tab decision receipt with a row.
-The scoped Attention projection determines which request rows are present.
+and a new opening receives a different ID. The recorder keeps the last exact
+event through sparse observations so it can recognize a different opening.
+Older Stations can omit the instance field. Clients use the instance ID to
+associate a same-tab decision receipt with a row. The scoped Attention
+projection determines which request rows are present. A completed read that
+covers the request kind and omits its instance retires the receipt.
 
 ## Ownership rules
 

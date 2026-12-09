@@ -298,10 +298,22 @@ test('peer request instance survives enrichment and changes only at a new openin
     },
   });
 
+  expect(record({ ...pending, title: 'Still waiting' })).toBe(true);
+  const sparse = await read();
+  expect(sparse?.requestInstanceId).toBe(before?.requestInstanceId);
+  expect(sparse?.peerRequestReference?.requestEventId).toBeUndefined();
+
   expect(record({ ...enriched, eventId: 'second-event' })).toBe(true);
-  expect((await read())?.requestInstanceId).toBe(
-    'peer:environment-peer:task-peer:req-1:second-event',
+  const second = await read();
+  expect(second?.peerRequestReference?.requestEventId).toBe('second-event');
+  expect(second?.requestInstanceId).toMatch(
+    /^peer:environment-peer:task-peer:req-1:/,
   );
+  expect(second?.requestInstanceId).not.toBe(before?.requestInstanceId);
+
+  expect(record(null)).toBe(true);
+  expect(record({ ...enriched, eventId: 'second-event' })).toBe(true);
+  expect((await read())?.requestInstanceId).not.toBe(second?.requestInstanceId);
   const another = { ...pending, id: 'another-request' };
   expect(record(another)).toBe(true);
   const anotherId = (await read())?.requestInstanceId;

@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext } from 'react';
+import { recordInboxReceipt } from '../components/notifications/inbox-receipt-publication';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
 type Scope = ReturnType<typeof useHostRequestAuthorityScope>;
@@ -10,22 +11,8 @@ export function useCaptureInboxDecision() {
   return useCallback(
     (key: string, scope: Scope, item?: AttentionItem) => {
       if (!client || !scope?.isCurrent()) return (_label: string) => {};
-      const overlay = import('../components/notifications/inbox-receipts');
-      return (label: string) => {
-        const attentionReadAt = client.getQueryState([
-          'attention',
-          scope.apiBase,
-          scope.authorityKey,
-        ])?.dataUpdatedAt;
-        void overlay.then(({ scopedInboxReceipts }) => {
-          if (scope.isCurrent())
-            scopedInboxReceipts(
-              client,
-              scope.apiBase,
-              scope.authorityKey,
-            ).record(key, label, item, attentionReadAt);
-        });
-      };
+      return (label: string) =>
+        recordInboxReceipt(client, scope, key, label, item);
     },
     [client],
   );
