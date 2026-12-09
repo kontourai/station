@@ -83,7 +83,7 @@ export function SafeModeView({
                 }
               />
             ) : plugins.data.length === 0 ? (
-              <Empty label="No plugins installed." />
+              <Empty label="Installed plugin list is empty" />
             ) : (
               <ul className="content-stack" aria-label="Installed plugins">
                 {plugins.data.map((plugin) => {
