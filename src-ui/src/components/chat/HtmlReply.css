@@ -33,6 +33,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.html-reply__choice-summary {
+  display: block;
+  font-size: var(--k-text-xs);
+  font-weight: normal;
+}
+.html-reply__choice-reason {
+  flex-basis: 100%;
+  color: var(--k-text-muted);
+}
 .html-reply__viewport {
   display: block;
   overflow: auto;

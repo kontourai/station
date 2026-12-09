@@ -311,7 +311,8 @@ and the artifact destinations available to the requester in `actions`. The
 existing `POST /api/board/pin` accepts `{reference, htmlReply}`; the existing
 `POST /api/tasks/:taskId/outputs` accepts `{htmlReply}`. In both, `htmlReply`
 is the publishing Session and page reference, and the server rechecks the
-source and destination. With the preview off, the new write forms answer
+source and destination. Ordinary widget pins reject names beginning with
+`html-reply:`. With the preview off, the new write forms answer
 404 with `feature_preview_disabled`. Kept Task outputs download as
 attachments. See the [sandbox decision](../decisions/html-replies.md).
 

@@ -7,7 +7,14 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { STATION_CONTROL_CALLER_TOKEN_HEADER } from '../../../tools/station-control-shared.js';
+import {
+  getInternalApiToken,
+  INTERNAL_API_TOKEN_HEADER,
+  INTERNAL_PROXY_CALLER_HEADER,
+} from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
+import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 vi.mock('../runtime-route-support.js', () => {
@@ -56,14 +63,16 @@ const makeTempDir = trackTempDirs();
 test('runtime visual reply actions follow the current preview, Session and Task authority', async () => {
   const home = makeTempDir('html-reply-runtime-auth-');
   const store = new EventStore(join(home, 'events.sqlite'));
-  store.upsertSession({
-    provider: 'codex',
-    threadId: 'publisher',
-    cwd: home,
-    status: 'running',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
+  for (const threadId of ['publisher', 'other-session']) {
+    store.upsertSession({
+      provider: 'codex',
+      threadId,
+      cwd: home,
+      status: 'running',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+  }
   const reference = store.htmlReplyPages().publish('publisher', 'publisher', {
     version: 1,
     html: '<h1>Authorized page</h1>',
@@ -74,7 +83,7 @@ test('runtime visual reply actions follow the current preview, Session and Task 
   let allow = true;
   const canRead = vi.fn(
     (sessionId: string, authority: { userId: string }) =>
-      sessionId === 'publisher' &&
+      ['publisher', 'other-session'].includes(sessionId) &&
       authority.userId === LOCAL_OPERATOR_PRINCIPAL_ID &&
       allow,
   );
@@ -243,11 +252,15 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       'Content-Type': 'application/json',
     };
     const board = { kind: 'task', id: task.id, projectId: task.projectId };
-    const request = (path: string, body?: Record<string, unknown>) =>
+    const request = (
+      path: string,
+      body?: Record<string, unknown>,
+      requestHeaders: Record<string, string> = headers,
+    ) =>
       app.request(
         path,
         {
-          headers,
+          headers: requestHeaders,
           ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
         },
         SAME_MACHINE,
@@ -272,6 +285,58 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       data: { choices: [{ id: 'chart', label: 'Chart' }] },
       actions: { board, taskId: task.id },
     });
+    const agentHeaders = {
+      'Content-Type': 'application/json',
+      [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+      [INTERNAL_PROXY_CALLER_HEADER]: 'local',
+      [STATION_CONTROL_CALLER_TOKEN_HEADER]: mintStationControlMcpToken(
+        'publisher',
+        'sdk-in-process',
+      ).token,
+    };
+    const agentPin = await request(
+      '/api/board/pin',
+      { reference: board, htmlReply: reference },
+      agentHeaders,
+    );
+    expect(agentPin.status).toBe(404);
+    expect(await agentPin.json()).toMatchObject({
+      code: 'board_widget_not_found',
+    });
+    const agentKeep = await request(
+      '/api/tasks/review/outputs',
+      { htmlReply: reference },
+      agentHeaders,
+    );
+    expect(agentKeep.status).toBe(404);
+    expect(await agentKeep.json()).toMatchObject({
+      error: 'Task output not found',
+    });
+    const wrongSessionPin = await request('/api/board/pin', {
+      reference: { kind: 'session', id: 'other-session' },
+      htmlReply: reference,
+    });
+    expect(wrongSessionPin.status).toBe(404);
+    expect(await wrongSessionPin.json()).toMatchObject({
+      code: 'board_widget_not_found',
+    });
+    const reservedNamePin = await request('/api/board/pin', {
+      reference: board,
+      name: `html-reply:${reference.pageId}`,
+      block: { type: 'card', title: 'Ordinary widget', body: 'Board content' },
+    });
+    expect(reservedNamePin.status).toBe(400);
+    for (const boardPath of [
+      '/api/board?kind=task&id=review&projectId=charts',
+      '/api/board?kind=session&id=other-session',
+    ]) {
+      const read = await request(boardPath);
+      expect(read.status).toBe(200);
+      expect(await read.json()).toMatchObject({ data: { widgets: [] } });
+    }
+    const outputs = await request('/api/tasks/review/outputs');
+    expect(outputs.status).toBe(200);
+    expect(await outputs.json()).toEqual({ success: true, data: [] });
     expect(
       (await request('/api/tasks/other/outputs', { htmlReply: reference }))
         .status,

@@ -3,7 +3,10 @@ import type {
   TaskOutputCreateInput,
   TaskOutputRecord,
 } from '@kontourai/station-contracts';
-import type { HtmlReplyReference } from '@kontourai/station-contracts/html-reply';
+import {
+  type HtmlReplyReference,
+  isHtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
 import { TASK_DECLARED_OUTPUT_KEEP_V1 } from '@kontourai/station-contracts/task-graph';
 // The sibling, not the `../api-core` barrel that re-exports it: nothing under
 // `client/**` may reach outside `client/`, because that is what lets this
@@ -63,6 +66,28 @@ function text(value: unknown, max: number): value is string {
     encoder.encode(value).byteLength <= max
   );
 }
+function taskOutputSource(
+  value: unknown,
+): TaskOutputRecord['source'] | undefined {
+  const source = record(value);
+  if (!source) return undefined;
+  if (
+    source.kind === 'workspace-file' &&
+    exact(source, ['kind', 'relativePath']) &&
+    text(source.relativePath, 4096)
+  )
+    return { kind: 'workspace-file', relativePath: source.relativePath };
+  if (source.kind === 'html-reply' && exact(source, ['kind', 'reference'])) {
+    const reference = record(source.reference);
+    if (
+      reference &&
+      exact(reference, ['version', 'sessionId', 'pageId']) &&
+      isHtmlReplyReference(reference)
+    )
+      return { kind: 'html-reply', reference };
+  }
+  return undefined;
+}
 function taskOutput(value: unknown): TaskOutputRecord | undefined {
   const output = record(value);
   if (
@@ -85,13 +110,10 @@ function taskOutput(value: unknown): TaskOutputRecord | undefined {
     !text(output.createdAt, 128)
   )
     return undefined;
-  const source = record(output.source),
+  const source = taskOutputSource(output.source),
     materialization = record(output.materialization);
   if (
     !source ||
-    !exact(source, ['kind', 'relativePath']) ||
-    source.kind !== 'workspace-file' ||
-    !text(source.relativePath, 4096) ||
     !materialization ||
     !exact(materialization, [
       'kind',
@@ -118,7 +140,7 @@ function taskOutput(value: unknown): TaskOutputRecord | undefined {
     taskId: output.taskId as string,
     projectId: output.projectId as string,
     title: output.title as string,
-    source: { kind: 'workspace-file', relativePath: source.relativePath },
+    source,
     materialization: {
       kind: 'snapshot',
       fileName: materialization.fileName as string,

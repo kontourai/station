@@ -42,13 +42,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-test('a frame can highlight a declared choice while only trusted controls draft a reply or pin the page', async () => {
+test('the frame stays loaded through composer changes and only trusted controls draft a reply or pin the page', async () => {
   const root = makeTempDir('html-reply-ui-actions-');
   const db = new DatabaseSync(':memory:');
   try {
     const board = { kind: 'session', id: 'publisher' } as const;
     const pages = createHtmlReplyPages(db, (id) => id === board.id);
-    const choice = { id: 'side', label: 'Side panel' };
+    const choice = {
+      id: 'side',
+      label: 'Side panel',
+      summary: 'Keep the conversation in view.',
+    };
     const reference = pages.publish(board.id, 'conversation', {
       version: 1,
       html: '<h1>Layout</h1>',
@@ -92,25 +96,23 @@ test('a frame can highlight a declared choice while only trusted controls draft 
     const query = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    render(
+    const draft = {
+      conversationId: 'conversation',
+      sessionId: board.id,
+      prefill,
+    };
+    const content = (target: typeof draft | null) => (
       <QueryClientProvider client={query}>
-        <HtmlReplyChoiceDraftContext.Provider
-          value={{
-            conversationId: 'conversation',
-            sessionId: board.id,
-            prefill,
-          }}
-        >
+        <HtmlReplyChoiceDraftContext.Provider value={target}>
           <PublishedHtmlReply reference={reference} />
           <iframe title="Unrelated frame" />
         </HtmlReplyChoiceDraftContext.Provider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
-    const button = await screen.findByRole('button', {
-      name: 'Choose Side panel',
-    });
-    const frame = screen.getByTitle<HTMLIFrameElement>('Visual reply');
-    expect(frame.contains(button)).toBe(false);
+    const view = render(content(null));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Visual reply');
+    if (!frame.contentWindow) throw new Error('Missing visual reply window');
+    const post = vi.spyOn(frame.contentWindow, 'postMessage');
     const send = (
       data: unknown,
       origin = 'http://sandbox.test',
@@ -121,6 +123,18 @@ test('a frame can highlight a declared choice while only trusted controls draft 
           new MessageEvent('message', { data, source, origin }),
         ),
       );
+    send({ type: 'html-reply-ready' });
+    const loads = () =>
+      post.mock.calls.filter(([message]) => message.type === 'html-reply-load');
+    expect(loads()).toHaveLength(1);
+    view.rerender(content(draft));
+    expect(loads()).toHaveLength(1);
+    const button = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Choose Side panel',
+    });
+    expect(button.disabled).toBe(false);
+    expect(frame.contains(button)).toBe(false);
+    expect(screen.getByText(choice.summary)).toBeVisible();
     const hint = { type: 'html-reply-highlight-choice', choiceId: choice.id };
     send(hint, 'null');
     send(
@@ -129,13 +143,24 @@ test('a frame can highlight a declared choice while only trusted controls draft 
       screen.getByTitle<HTMLIFrameElement>('Unrelated frame').contentWindow,
     );
     send({ ...hint, choiceId: 'undeclared' });
-    expect(button.hasAttribute('data-highlighted')).toBe(false);
+    expect(button.hasAttribute('aria-current')).toBe(false);
     send(hint);
-    expect(button.getAttribute('data-highlighted')).toBe('true');
+    expect(button.getAttribute('aria-current')).toBe('true');
+    view.rerender(content(null));
+    expect(button).toBeInTheDocument();
+    expect(button.disabled).toBe(true);
+    expect(button).toHaveAccessibleDescription(
+      'Choices are available when the reply composer is ready. Keep the conversation in view.',
+    );
+    fireEvent.click(button);
+    view.rerender(content(draft));
+    expect(button.disabled).toBe(false);
+    expect(screen.getByTitle('Visual reply')).toBe(frame);
+    expect(loads()).toHaveLength(1);
     send({ ...hint, choiceId: 'undeclared' });
     send({ type: 'html-reply-choose', choiceId: 'side' });
     send({ type: 'html-reply-pin', pageId: reference.pageId });
-    expect(button.getAttribute('data-highlighted')).toBe('true');
+    expect(button.getAttribute('aria-current')).toBe('true');
     expect(prefill).not.toHaveBeenCalled();
     expect((await boards.read(board)).widgets).toEqual([]);
     fireEvent.click(button);

@@ -210,7 +210,10 @@ const pinSchema = z.union([
   z
     .object({
       reference: referenceSchema,
-      name: boundedTextSchema(512),
+      name: boundedTextSchema(512).refine(
+        (name) => !name.startsWith(HTML_REPLY_PUBLICATION_ID_PREFIX),
+        'The html-reply: prefix is reserved for visual reply pins.',
+      ),
       tabId: boundedTextSchema(160).optional(),
       tabTitle: boundedTextSchema(512).optional(),
       size: sizeSchema.optional(),

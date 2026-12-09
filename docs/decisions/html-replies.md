@@ -66,17 +66,31 @@ choice data.
 A script may post a bounded `html-reply-highlight-choice` hint. The proxy
 checks the current opaque frame window and origin. Station checks the window
 and origin it mounted, then matches the ID against the retained declaration.
-A hint changes button styling only. The choice bar lives outside the iframe.
-Clicking a choice fills the bound conversation's draft. The viewer controls
-when to send it through the ordinary composer.
+A hint marks a choice as current visually and for assistive technology. The
+choice bar lives outside the iframe and shows any supplied summaries. Choices
+remain visible while the reply composer is unavailable. Station disables the
+buttons during that interval and keeps the frame loaded. Clicking an available
+choice fills the bound conversation's draft. The viewer controls when to send
+it through the ordinary composer.
 
 **Open beside** reads the same page in a right-region tab for the current
 Station when that region is available. **Pin to Board** retains the page
 reference in the Session or Task Board. Reading a pin still requires access
-to the page's Session. **Keep in Task** copies the page bytes to the existing
+to the page's Session. The `html-reply:` widget name prefix is reserved for
+these pins. **Keep in Task** copies the page bytes to the existing
 immutable Task output store and serves them as a download. These writes
 recheck the live preview, Session access and the destination. The iframe
 receives no write credentials or message, tool or artifact mutation API.
+
+Kept copies contain the prepared HTML bytes. Opening a downloaded copy in a
+browser runs it outside Station's iframe sandbox and CSP, where scripts can
+execute and make network requests. Treat the download as untrusted HTML.
+
+MCP App previews are separate follow-up work under #6044. Downgrading to a
+build from before this preview can make the affected Board unreadable to its
+strict `board-store` parser and the Task output index unreadable to its strict
+`task-output` parser. Older builds reject the `htmlReply` widget key and the
+`html-reply` output source shape, respectively.
 
 ## Limits and residual risks
 

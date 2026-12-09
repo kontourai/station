@@ -191,10 +191,12 @@ Codex policy `never`, for example, can refuse either call.
 Turn on **Visual reply actions** in **Settings → Advanced → Feature previews**.
 When an agent publishes choices, select **Choose** below the visual reply to
 add that choice to your draft. Review the draft and send it when ready. A page
-can highlight one of its choices to point it out.
+can highlight one of its choices to point it out. Choices stay visible while
+the reply composer is unavailable and become selectable when it is ready.
 
 **Open beside** opens the same reply in the right region when there is room.
 **Pin to Board** adds it to the Session or Task Board. A pin follows access to
 the original conversation. When the conversation belongs to a Task, use
 **Keep in Task** to save a downloadable copy in its Outputs. The action may
-appear under **More visual reply actions**.
+appear under **More visual reply actions**. A downloaded copy can run scripts
+outside Station's sandbox when you open it in a browser.

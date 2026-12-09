@@ -7,7 +7,7 @@ import type {
 import { isHtmlReplyChoices } from '@kontourai/station-contracts/html-reply';
 import { getJson } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useId, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -122,15 +122,17 @@ function InteractiveHtmlReply({
   targets?: HtmlReplyActionTargets;
 }) {
   const draft = useContext(HtmlReplyChoiceDraftContext);
+  const choiceBarId = useId();
+  const reasonId = `${choiceBarId}-unavailable`;
   const [highlighted, setHighlighted] = useState<string>();
   const [notice, setNotice] = useState('');
-  const choices =
+  const draftTarget =
     draft &&
     (draft.conversationId === page.conversationId ||
-      draft.sessionId === page.reference.sessionId) &&
-    isHtmlReplyChoices(page.choices)
-      ? page.choices
-      : undefined;
+      draft.sessionId === page.reference.sessionId)
+      ? draft
+      : null;
+  const choices = isHtmlReplyChoices(page.choices) ? page.choices : undefined;
   const highlight = useCallback(
     (id: string) => {
       if (choices?.some((choice) => choice.id === id)) setHighlighted(id);
@@ -138,7 +140,7 @@ function InteractiveHtmlReply({
     [choices],
   );
   const choose = (choice: HtmlReplyChoice) => {
-    if (draft?.prefill(choice, page))
+    if (draftTarget?.prefill(choice, page))
       setNotice('Choice added to the reply draft.');
     else setNotice('Couldn’t add this choice to the reply draft.');
   };
@@ -153,19 +155,48 @@ function InteractiveHtmlReply({
       />
       {choices && (
         <fieldset className="html-reply__choices" aria-label="Reply choices">
-          {choices.map((choice) => (
-            <Button
-              key={choice.id}
-              type="button"
-              size="sm"
-              variant={highlighted === choice.id ? 'primary' : 'secondary'}
-              title={choice.summary}
-              data-highlighted={highlighted === choice.id || undefined}
-              onClick={() => choose(choice)}
+          {!draftTarget && (
+            <div
+              className="html-reply__choice-reason"
+              id={reasonId}
+              role="status"
             >
-              Choose {choice.label}
-            </Button>
-          ))}
+              Choices are available when the reply composer is ready.
+            </div>
+          )}
+          {choices.map((choice) => {
+            const label = `Choose ${choice.label}`;
+            const summaryId = `${choiceBarId}-${choice.id}-summary`;
+            const description = [
+              !draftTarget && reasonId,
+              choice.summary && summaryId,
+            ]
+              .filter(Boolean)
+              .join(' ');
+            const current = highlighted === choice.id;
+            return (
+              <Button
+                key={choice.id}
+                type="button"
+                size="sm"
+                variant={current ? 'primary' : 'secondary'}
+                aria-label={label}
+                aria-describedby={description || undefined}
+                aria-current={current || undefined}
+                disabled={!draftTarget}
+                onClick={() => choose(choice)}
+              >
+                <span>
+                  {label}
+                  {choice.summary && (
+                    <span className="html-reply__choice-summary" id={summaryId}>
+                      {choice.summary}
+                    </span>
+                  )}
+                </span>
+              </Button>
+            );
+          })}
         </fieldset>
       )}
       {notice && <p role="status">{notice}</p>}
