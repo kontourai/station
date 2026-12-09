@@ -237,6 +237,10 @@ import {
 } from '../../analytics/usage-export-reader.js';
 import { readAuthorizedUsageInvalidations } from '../../analytics/usage-invalidation-reader.js';
 import type { UsagePricingSnapshotCapture } from '../../analytics/usage-pricing-snapshot-capture.js';
+import {
+  type MemoryBrief,
+  pendingExternalMemoryBrief,
+} from '../../knowledge-store/memory-brief-provider.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import { engineIdForAdapter } from '../../providers/adapter-identity.js';
 import type {
@@ -11804,6 +11808,7 @@ export class OrchestrationService {
           // time.
           let claimOutcome: 'resolve' | 'release' | 'retain' = 'release';
           let obtainedResult: ProviderTurnStartResult | undefined;
+          let privateBrief: MemoryBrief | null | undefined;
           try {
             const attachmentReservationBytes = attachments.reduce(
               (total, attachment) => total + attachment.dataUrl.length,
@@ -12188,9 +12193,10 @@ export class OrchestrationService {
                             this.assertConversationWorktreeForTurn(
                               turnInput.threadId,
                             );
-                            await this.authorizedConversationWorkspace(
-                              turnInput.threadId,
-                            );
+                            const workspace =
+                              await this.authorizedConversationWorkspace(
+                                turnInput.threadId,
+                              );
                             if (
                               this.skillExperienceRuntime?.current(
                                 turnInput.threadId,
@@ -12204,6 +12210,31 @@ export class OrchestrationService {
                             await this.assertMandatoryTaskContextAtProviderTurn(
                               turnInput.threadId,
                             );
+                            if (
+                              genuineFirstTurn &&
+                              !resumedNativeConversation &&
+                              internal?.personAuthored &&
+                              adapter.metadata.builtin &&
+                              adapter.metadata.privateMemoryFirstTurn &&
+                              !this.sessionDispatchFacts(turnInput.threadId)
+                                .delegatedChild
+                            ) {
+                              const owner = this.sessionRecordedOwnerId(
+                                turnInput.threadId,
+                              );
+                              if (owner && owner === context?.userId) {
+                                try {
+                                  privateBrief =
+                                    await pendingExternalMemoryBrief({
+                                      relayOwner: owner,
+                                      conversationId: turnInput.threadId,
+                                      ...(workspace ? { workspace } : {}),
+                                    });
+                                } catch {
+                                  // Memory availability does not decide whether the turn may run.
+                                }
+                              }
+                            }
                             assertInputRequestCurrent();
                             this.assertAdapterCurrent(adapter);
                             this.assertActivationAccess(
@@ -12276,6 +12307,34 @@ export class OrchestrationService {
                               );
                             setWorkloadTurnActive(turnInput.threadId, true);
                             providerInvoked = true;
+                            const privateText =
+                              !steppedAutomationTurn &&
+                              privateBrief?.isCurrent() &&
+                              !this.sessionDispatchFacts(turnInput.threadId)
+                                .delegatedChild &&
+                              this.sessionRecordedOwnerId(
+                                turnInput.threadId,
+                              ) === context?.userId
+                                ? privateBrief.text
+                                : null;
+                            // Keep private memory out of the durable intent and ambient replay context.
+                            const engineInput = privateText
+                              ? {
+                                  ...turnInput,
+                                  input: composeAmbientTurnText(
+                                    privateText,
+                                    turnInput.input,
+                                  ),
+                                  displayInput:
+                                    turnInput.displayInput ?? turnInput.input,
+                                }
+                              : turnInput;
+                            const sendAdapterTurn = () =>
+                              this.sendTurnToAdapter(
+                                adapter,
+                                engineInput,
+                                steppedAutomationTurn,
+                              );
                             // #2377 slice D: the turn never inherits a
                             // dispatch route's server scope.
                             const send = () =>
@@ -12283,18 +12342,9 @@ export class OrchestrationService {
                                 nativeForeground
                                   ? runWithNativeForegroundRelay(
                                       nativeForeground,
-                                      () =>
-                                        this.sendTurnToAdapter(
-                                          adapter,
-                                          turnInput,
-                                          steppedAutomationTurn,
-                                        ),
+                                      sendAdapterTurn,
                                     )
-                                  : this.sendTurnToAdapter(
-                                      adapter,
-                                      turnInput,
-                                      steppedAutomationTurn,
-                                    ),
+                                  : sendAdapterTurn(),
                               );
                             return adapter.provider === 'station-agent' &&
                               turnCorrelation &&
@@ -12306,7 +12356,10 @@ export class OrchestrationService {
                                   experienceContext,
                                   internal?.mcpPromptOrigin,
                                 )
-                              : send();
+                              : send().then((result) => {
+                                  if (privateText) privateBrief?.delivered();
+                                  return result;
+                                });
                           };
                           return internal?.skillExperience &&
                             this.skillExperienceRuntime
@@ -12853,6 +12906,7 @@ export class OrchestrationService {
               ...(receiptStatus === 'unavailable' ? { receiptStatus } : {}),
             };
           } finally {
+            privateBrief?.abandoned();
             if (ownedClientTurnClaim) {
               if (claimOutcome === 'resolve' && obtainedResult) {
                 ownedClientTurnClaim.resolve(obtainedResult.turnId);

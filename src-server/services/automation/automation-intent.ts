@@ -23,6 +23,7 @@ import {
   isAutomationAction,
   sourceGrantsRuleAction,
 } from './automation-config-validation.js';
+import { sameGitHubRepository } from './github-workflow-run.js';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -176,7 +177,7 @@ export function classifyAutomationPolicy(
   if (
     rule.sourceId !== intent.sourceId ||
     rule.action.kind !== intent.action.kind ||
-    source.repository !== intent.event.fields.repository
+    !sameGitHubRepository(intent.event.fields.repository, source.repository)
   )
     return { kind: 'revoked', cause: 'rule-changed' };
   if (!sourceGrantsRuleAction(source, rule))
@@ -516,6 +517,19 @@ export function decodeAutomationActionIntent(
     if (!allowed.has(key) || !text(field, 2048))
       throw new Error('Invalid retained Automation fields');
     else fields[key] = field;
+  const headRepositoryId = fields['run.head_repository_id'];
+  const numericHeadRepositoryId = Number(headRepositoryId);
+  const crossRepository = fields['run.cross_repository'];
+  if (
+    (headRepositoryId !== undefined &&
+      (!Number.isSafeInteger(numericHeadRepositoryId) ||
+        numericHeadRepositoryId < 1 ||
+        String(numericHeadRepositoryId) !== headRepositoryId)) ||
+    (crossRepository !== undefined &&
+      crossRepository !== 'true' &&
+      crossRepository !== 'false')
+  )
+    throw new Error('Invalid retained Automation provenance');
   for (const key of [
     'repository',
     'workflow.path',

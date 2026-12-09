@@ -8,6 +8,7 @@ import {
   type ChatImageMimeType,
   validateChatAttachment,
 } from '@kontourai/station-contracts/chat-attachment';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import type { FileAttachment } from '../types';
 import type { DownscaledImage } from './downscaleImage';
 import { sniffImageContainer } from './image-container-sniff';
@@ -24,9 +25,16 @@ export interface AttachmentInputCapabilities {
   imageRefusal?: string;
 }
 
+export interface RefusedAttachment {
+  id: string;
+  name: string;
+  reason: string;
+}
+
 export interface ReadChatAttachmentFilesResult {
   attachments: FileAttachment[];
   errors: string[];
+  refusals: RefusedAttachment[];
 }
 
 const MIME_TYPE_BY_EXTENSION: Record<string, ChatAttachmentMimeType> = {
@@ -142,6 +150,11 @@ export async function readChatAttachmentFiles(
 ): Promise<ReadChatAttachmentFilesResult> {
   const attachments: FileAttachment[] = [];
   const errors: string[] = [];
+  const refusals: RefusedAttachment[] = [];
+  const refuse = (name: string, reason: string) => {
+    refusals.push({ id: randomCorrelationId(), name, reason });
+    errors.push(reason);
+  };
   let heifSourceBytes = 0;
   let totalBytes = existing.reduce(
     (total, attachment) => total + attachment.size,
@@ -185,12 +198,13 @@ export async function readChatAttachmentFiles(
         }),
       );
       if (prepared.kind === 'not-heif') {
-        errors.push(`${name} is not a supported image or document.`);
+        refuse(name, `${name} is not a supported image or document.`);
         continue;
       }
       isHeif = true;
       if (!capabilities.images) {
-        errors.push(
+        refuse(
+          name,
           capabilities.imageRefusal ??
             'This agent does not support image attachments.',
         );
@@ -205,19 +219,20 @@ export async function readChatAttachmentFiles(
       transformation = prepared.receipt;
       mimeType = 'image/jpeg';
     } else if (!mimeType) {
-      errors.push(`${name} is not a supported image or document.`);
+      refuse(name, `${name} is not a supported image or document.`);
       continue;
     }
     const kind = mimeType ? attachmentKindForMimeType(mimeType) : null;
     if (!mimeType || !kind) {
-      errors.push(`${name} is not a supported image or document.`);
+      refuse(name, `${name} is not a supported image or document.`);
       continue;
     }
     if (
       (kind === 'image' && !capabilities.images) ||
       (kind === 'file' && !capabilities.files)
     ) {
-      errors.push(
+      refuse(
+        name,
         kind === 'image'
           ? (capabilities.imageRefusal ??
               'This agent does not support image attachments.')
@@ -345,5 +360,5 @@ export async function readChatAttachmentFiles(
     }
   }
 
-  return { attachments, errors: [...new Set(errors)] };
+  return { attachments, errors: [...new Set(errors)], refusals };
 }

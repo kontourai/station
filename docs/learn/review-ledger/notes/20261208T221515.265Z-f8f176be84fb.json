@@ -1,0 +1,7 @@
+{
+  "revision": "ac338440eabc93ca948ff561c9988541a2069281",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the cited runtime route wiring against the stepped automation and operator proof claims. Private Memory changes are in foreground dispatch and Station chat and leave the automation mutation proof and recorded-answer paths intact.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

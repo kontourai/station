@@ -229,7 +229,7 @@ describe('the gate list', () => {
         .map((line) => line.slice('ran '.length)),
     ).toEqual([...PREPUSH_STATIC_GATES]);
     expect(result.stderr).toContain(failureNote([failing]));
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(40);
   }, 30_000);
 
   it('the real CLI passes when every gate passes', () => {
