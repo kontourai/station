@@ -2216,6 +2216,8 @@ describe('Kept worktrees in Chat workspace', () => {
       await screen.findByRole('heading', { name: 'Kept worktrees 0' }),
     ).toBeTruthy();
     expect(screen.queryByText('Plan the release')).toBeNull();
-    expect(screen.getByText('No kept chat worktrees.')).toBeTruthy();
+    expect(
+      screen.getByText('This Project has no kept worktrees.'),
+    ).toBeTruthy();
   });
 });

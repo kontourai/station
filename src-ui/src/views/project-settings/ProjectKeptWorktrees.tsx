@@ -68,7 +68,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         />
       )}
       {data?.kept.length === 0 && (
-        <Empty variant="compact" label="No kept chat worktrees." />
+        <Empty variant="compact" label="This Project has no kept worktrees." />
       )}
       {data?.kept.map((row) => (
         <PageRow
