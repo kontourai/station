@@ -782,13 +782,18 @@ spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
 yes or no with no name). The Name this device field appears once the address is
 accepted; a Station too old to answer is not refused. A Station built before the
 check has no such route (`404`/`405`) or refuses it through its scope gate (`403`
-with no CORS headers, which a browser reports as a failed fetch). When the check
-cannot be read, `checkPairingAddress` (`packages/connect/src/core/pairingAddressCheck.ts`, loaded with the pairing panel) reads the public handshake
+with no CORS headers, which a browser reports as a failed fetch). When the check's
+fetch fails, or it answers `403` with a body that is not an address-check answer,
+`checkPairingAddress` (`packages/connect/src/core/pairingAddressCheck.ts`, loaded with the pairing panel) reads the public handshake
 (`/.well-known/station/v1`) within the same 6-second deadline: a `200` Station
 handshake there means an older Station, so the result is `unchecked` and
 **Connect** is allowed. Anything else, including a page that is not a Station, is
-`unreachable`. A failed read is never `accepted`, and a Station that answers
-the check with `accepts: false` stays `blocked`. A browser page asks for
+`unreachable`. Any other refusal (`400`, `429`, `5xx`) comes from a Station
+that has the check and stays `unreachable` without the handshake read, so a
+rate limit never lets a code go to an address that may be refused. A failed
+read is never `accepted`, and a Station that answers the check with
+`accepts: false` stays `blocked`. Both bodies are read in chunks and dropped
+past their size cap. A browser page asks for
 access only from the Station's own address: from another address the dialog
 offers the way there and sends nothing. After a code, a scanned link or an
 approved request, the connect screen's `onPairingSucceeded` is told the
@@ -1388,7 +1393,12 @@ for a schema-valid, unexpired `station-pairing:v1` offer, always with the raw
 payload. `readPairingCode` reads it from every form a host shows: the raw
 payload, the `station-<channel>://pair?linkVersion=1&…` app link that the host
 QR shows by default, and the `#station-pairing=` browser link. A browser link
-pairs through its own origin, as it does when opened in a browser. The app
+pairs through its own origin only when it is read on a page at that origin,
+as it does when opened in a browser; read anywhere else (the app, another
+browser or computer) it keeps the offer's own endpoint, because its browser
+address may be the host's `localhost`. A link whose final payload the decoder
+refuses (a plain-HTTP LAN page pairing through itself) is named, never
+accepted. The app
 link's channel is not checked: the channel only tells the phone which app to
 open, so it does not matter once a person scans the code inside an app. The OS link
 association (`parsePairingDeepLink`) still requires the app's own channel. The

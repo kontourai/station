@@ -176,15 +176,35 @@ describe('scanning the code a Station host shows', () => {
       OFFER.endpoint,
     ],
     [
-      'the browser pairing link',
+      'a browser link copied from a host on localhost',
       (payload: string) =>
         encodeBrowserPairingLink({
           payload,
-          browserUrl: 'https://web.station.test',
+          browserUrl: 'http://localhost:5481',
         }),
-      // A browser link pairs through the browser address, as it does when
-      // opened in a browser.
-      'https://web.station.test',
+      // Read away from that browser address, the link's localhost would be
+      // this device: the offer's own endpoint is kept.
+      OFFER.endpoint,
+    ],
+    [
+      'a browser link copied from a host on a LAN address',
+      (payload: string) =>
+        encodeBrowserPairingLink({
+          payload,
+          browserUrl: 'http://192.168.1.20:5173',
+        }),
+      OFFER.endpoint,
+    ],
+    [
+      'a browser link to this very page',
+      (payload: string) =>
+        encodeBrowserPairingLink({
+          payload,
+          browserUrl: window.location.origin,
+        }),
+      // On its own browser address it pairs through that address, as it does
+      // when opened there.
+      window.location.origin,
     ],
   ])(
     'the scanner hands on %s as one raw payload',
@@ -212,6 +232,43 @@ describe('scanning the code a Station host shows', () => {
       ).toMatchObject({ offerId: OFFER.offerId, endpoint });
     },
   );
+
+  test('a browser link this page cannot pair through is named and scanning continues', async () => {
+    // A page on a plain-HTTP LAN address reading a link to that same address:
+    // pairing through it is refused, so the scanner must not stop on it.
+    const dom = (
+      globalThis as {
+        jsdom?: { reconfigure(options: { url: string }): void };
+      }
+    ).jsdom;
+    if (!dom) throw new Error('This test needs the jsdom environment.');
+    const original = window.location.href;
+    dom.reconfigure({ url: 'http://192.168.1.20:5173/' });
+    try {
+      pointCameraAt(
+        encodeBrowserPairingLink({
+          payload: encodeDevicePairingPayload({
+            ...OFFER,
+            expiresAt: Date.now() + 60_000,
+          }),
+          browserUrl: 'http://192.168.1.20:5173',
+        }),
+      );
+      const onScan = vi.fn();
+      render(<QRScanner onScan={onScan} onCancel={vi.fn()} />);
+
+      expect(
+        await screen.findByText(
+          'This pairing link’s address can’t be used here. Scan the code shown on the Station.',
+        ),
+      ).toBeTruthy();
+      expect(onScan).not.toHaveBeenCalled();
+      await waitFor(() => expect(requestAnimationFrame).toHaveBeenCalled());
+    } finally {
+      cleanup();
+      dom.reconfigure({ url: original });
+    }
+  });
 
   test('a QR code that is not a Station code is named while scanning continues', async () => {
     pointCameraAt('https://example.com/menu');

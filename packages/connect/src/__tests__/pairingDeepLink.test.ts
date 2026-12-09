@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
@@ -147,18 +147,74 @@ describe('readPairingCode: one reader for every code a Station shows', () => {
     expect(readPairingCode(link)).toEqual({ status: 'ok', payload });
   });
 
-  test('reads a browser pairing link, pairing through the browser address', () => {
-    const reading = readPairingCode(
-      encodeBrowserPairingLink({
-        payload,
-        browserUrl: 'https://web.station.test/somewhere',
-      }),
+  describe('a browser pairing link', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    const endpointOf = (reading: ReturnType<typeof readPairingCode>) =>
+      reading.status === 'ok'
+        ? decodeDevicePairingPayload(reading.payload)?.endpoint
+        : reading;
+
+    // The host's browser address defaults to its own page, often a localhost
+    // or LAN address that means another machine to whoever reads the link.
+    test.each([
+      'http://localhost:3000',
+      'http://192.168.1.20:5173',
+      'https://web.station.test/somewhere',
+    ])(
+      'read away from %s, pairs with the offer’s own endpoint',
+      (browserUrl) => {
+        vi.stubGlobal('location', { origin: 'https://elsewhere.test' });
+        expect(
+          endpointOf(
+            readPairingCode(encodeBrowserPairingLink({ payload, browserUrl })),
+          ),
+        ).toBe('https://station.example.test');
+      },
     );
-    expect(reading.status).toBe('ok');
-    if (reading.status !== 'ok') return;
-    expect(decodeDevicePairingPayload(reading.payload)).toMatchObject({
-      offerId: 'offer-test',
-      endpoint: 'https://web.station.test',
+
+    test('read with no page at all (the app), pairs with the offer’s own endpoint', () => {
+      expect(
+        endpointOf(
+          readPairingCode(
+            encodeBrowserPairingLink({
+              payload,
+              browserUrl: 'http://localhost:3000',
+            }),
+          ),
+        ),
+      ).toBe('https://station.example.test');
+    });
+
+    test.each(['https://web.station.test', 'http://localhost:3000'])(
+      'read on its own browser address %s, pairs through that address',
+      (origin) => {
+        vi.stubGlobal('location', { origin });
+        expect(
+          endpointOf(
+            readPairingCode(
+              encodeBrowserPairingLink({ payload, browserUrl: origin }),
+            ),
+          ),
+        ).toBe(origin);
+      },
+    );
+
+    test('read on its own plain-HTTP LAN address, is a code that cannot be used there, never ok', () => {
+      vi.stubGlobal('location', { origin: 'http://192.168.1.20:5173' });
+      expect(
+        readPairingCode(
+          encodeBrowserPairingLink({
+            payload,
+            browserUrl: 'http://192.168.1.20:5173',
+          }),
+        ),
+      ).toEqual({
+        status: 'unusable',
+        message:
+          'This pairing link’s address can’t be used here. Scan the code shown on the Station.',
+      });
     });
   });
 

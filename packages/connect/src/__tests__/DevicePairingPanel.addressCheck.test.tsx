@@ -540,6 +540,51 @@ describe('checkPairingAddress', () => {
     },
   );
 
+  // A Station that has the check sends CORS on its own refusals, so they are
+  // readable; none of them may let a code go to an address it may refuse.
+  test.each([
+    ['a rate limit', () => json({ error: 'rate_limited' }, 429)],
+    ['a bad request', () => json({ error: 'invalid_request' }, 400)],
+    ['a server error', () => json({ error: 'internal' }, 500)],
+    ['an unavailable Station', () => json({ ready: false }, 503)],
+  ])(
+    '%s from the check stays unreachable without asking the handshake',
+    async (_label, check) => {
+      const spy = stationFetch(check, undefined, () =>
+        json(OLDER_STATION_HANDSHAKE),
+      );
+      expect(await checkPairingAddress(STATION)).toEqual({
+        state: 'unreachable',
+      });
+      expect(handshakeReads(spy)).toHaveLength(0);
+    },
+  );
+
+  test.each([
+    ['says no', { accepts: false }, { state: 'blocked' }],
+    ['says yes', { accepts: true }, { state: 'unreachable' }],
+  ])(
+    'a 403 that is an answer to the check and %s is never softened',
+    async (_label, body, expected) => {
+      const spy = stationFetch(
+        () => json(body, 403),
+        undefined,
+        () => json(OLDER_STATION_HANDSHAKE),
+      );
+      expect(await checkPairingAddress(STATION)).toEqual(expected);
+      expect(handshakeReads(spy)).toHaveLength(0);
+    },
+  );
+
+  test('a 403 with an unreadable body is an older Station when its handshake answers', async () => {
+    stationFetch(
+      () => new Response('<html>Forbidden</html>', { status: 403 }),
+      undefined,
+      () => json(OLDER_STATION_HANDSHAKE),
+    );
+    expect(await checkPairingAddress(STATION)).toEqual({ state: 'unchecked' });
+  });
+
   test('a Station that answers the check is believed: a refusal is not softened by its handshake', async () => {
     const spy = stationFetch(
       () => json({ accepts: false }),

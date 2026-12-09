@@ -1,6 +1,7 @@
 import {
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
+  pageOrigin,
 } from './devicePairing';
 import {
   devPairingDeepLinkScheme,
@@ -208,6 +209,8 @@ const PAIRING_CODE_EXPIRED_MESSAGE =
   'This pairing code expired. Make a new one on the Station.';
 const PAIRING_CODE_UNUSABLE_MESSAGE =
   'This pairing code can’t be used. Make a new one on the Station.';
+const PAIRING_CODE_ADDRESS_MESSAGE =
+  'This pairing link’s address can’t be used here. Scan the code shown on the Station.';
 const PAIRING_CODE_NEWER_APP_MESSAGE =
   'This pairing code needs a newer Station app. Update Station, then try again.';
 export const PAIRING_CODE_UNRECOGNIZED_MESSAGE =
@@ -233,8 +236,15 @@ const STATION_APP_LINK_PROTOCOL = /^station-[a-z0-9-]+:$/;
  * version is refused with its own message, since its fields may mean
  * something this app cannot read.
  *
- * A browser link's payload points at the browser address, as it does when
- * the link is opened in a browser: that address serves the Station's API.
+ * A browser link names two addresses: the browser page it opens and, inside
+ * its offer, the Station's endpoint. Only a page on that same browser address
+ * pairs through it, as `usePairingDeepLink` does when the link is opened:
+ * that address serves the Station's API to that page. Read anywhere else (the
+ * app, another browser, another computer), the browser address may be the
+ * host's own `localhost`, so the offer's own endpoint is kept.
+ *
+ * `ok` is returned only for a payload the callers' decoder accepts, so a
+ * scanner never stops on a code that is then refused.
  */
 export function readPairingCode(value: string): PairingCodeReading {
   const text = value.trim();
@@ -262,12 +272,16 @@ export function readPairingCode(value: string): PairingCodeReading {
   }
   const browserLink = parseBrowserPairingLink(text);
   if (!browserLink) return { status: 'unrecognized' };
-  if (browserLink.status === 'ok') {
-    return { status: 'ok', payload: browserLink.payload };
-  }
   const hashPayload = new URLSearchParams(parsed.hash.slice(1)).get(
     'station-pairing',
   );
+  if (browserLink.status === 'ok' && hashPayload) {
+    const payload =
+      parsed.origin === pageOrigin() ? browserLink.payload : hashPayload;
+    return decodeDevicePairingPayload(payload)
+      ? { status: 'ok', payload }
+      : { status: 'unusable', message: PAIRING_CODE_ADDRESS_MESSAGE };
+  }
   return {
     status: 'unusable',
     message:

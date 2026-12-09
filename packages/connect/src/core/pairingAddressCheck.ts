@@ -40,11 +40,14 @@ const HANDSHAKE_CHECK_MAX_BYTES = 32_768;
  * show. A page on the Station's own address is accepted without asking.
  *
  * A Station built before the check refuses the route through its scope gate
- * (`403` with no CORS headers, which a browser turns into a thrown fetch), so
- * a failed read falls back to the public handshake every Station answers. A
- * Station handshake there means an older Station: `unchecked`, so Connect is
- * allowed and the Station itself decides. Anything else unreadable is
- * `unreachable`; nothing that fails is ever `accepted`.
+ * (`403` with no CORS headers, which a browser turns into a thrown fetch).
+ * Only that shape falls back to the public handshake every Station answers:
+ * a fetch that throws, or a readable `403` whose body is not an address-check
+ * answer. A Station handshake there means an older Station: `unchecked`, so
+ * Connect is allowed and the Station itself decides. Every other refusal
+ * (`400`, `429`, `5xx`, …) comes from a Station that has the check and is
+ * `unreachable`, so a rate limit never lets a code go to an address that may
+ * be refused. Nothing that fails is ever `accepted`.
  */
 export async function checkPairingAddress(
   endpoint: string,
@@ -74,38 +77,83 @@ export async function checkPairingAddress(
       signal: abort.signal,
     });
   try {
-    let response: Response | undefined;
+    const olderStation = async (): Promise<PairingAddressCheck> =>
+      (await answersStationHandshake(
+        new URL(PUBLIC_STATION_HANDSHAKE_PATH, url),
+        read,
+      ))
+        ? { state: 'unchecked' }
+        : { state: 'unreachable' };
+    let response: Response;
     try {
       response = await read(url);
     } catch {
       // Out of time or cancelled: nothing more to ask.
       if (abort.signal.aborted) return { state: 'unreachable' };
       // Otherwise possibly an older Station's refusal the browser hid.
+      return await olderStation();
     }
     // A Station that has no such route: nothing to learn from it.
-    if (response?.status === 404 || response?.status === 405)
+    if (response.status === 404 || response.status === 405)
       return { state: 'unchecked' };
-    if (!response?.ok) {
-      return (await answersStationHandshake(
-        new URL(PUBLIC_STATION_HANDSHAKE_PATH, url),
-        read,
-      ))
-        ? { state: 'unchecked' }
+    if (!response.ok && response.status !== 403)
+      return { state: 'unreachable' };
+    const verdict = readAccepts(
+      await readCappedText(response, ADDRESS_CHECK_MAX_BYTES),
+    );
+    if (response.status === 403) {
+      // An older Station's scope gate, readable when nothing hid it. A 403
+      // that is an answer to the check is never a yes.
+      if (verdict === undefined) return await olderStation();
+      return verdict === false
+        ? { state: 'blocked' }
         : { state: 'unreachable' };
     }
-    const text = await response.text();
-    if (text.length > ADDRESS_CHECK_MAX_BYTES) return { state: 'unreachable' };
-    const body = JSON.parse(text) as { accepts?: unknown } | null;
-    if (body?.accepts === true) return { state: 'accepted' };
-    return body?.accepts === false
-      ? { state: 'blocked' }
-      : { state: 'unreachable' };
+    if (verdict === true) return { state: 'accepted' };
+    return verdict === false ? { state: 'blocked' } : { state: 'unreachable' };
   } catch {
     return { state: 'unreachable' };
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abortFromCaller);
   }
+}
+
+/** The check's one boolean, or undefined for anything else (or no body). */
+function readAccepts(text: string | null): boolean | undefined {
+  if (text === null) return undefined;
+  try {
+    const accepts = (JSON.parse(text) as { accepts?: unknown } | null)?.accepts;
+    return typeof accepts === 'boolean' ? accepts : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The response body as text, or null once it passes `maxBytes`: read in
+ * chunks and cancelled there, so an oversized answer is never held whole.
+ */
+async function readCappedText(
+  response: Response,
+  maxBytes: number,
+): Promise<string | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    bytes += chunk.value.byteLength;
+    if (bytes > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 /**
@@ -120,8 +168,8 @@ async function answersStationHandshake(
   try {
     const response = await read(handshake);
     if (!response.ok) return false;
-    const text = await response.text();
-    if (text.length > HANDSHAKE_CHECK_MAX_BYTES) return false;
+    const text = await readCappedText(response, HANDSHAKE_CHECK_MAX_BYTES);
+    if (text === null) return false;
     return (
       classifyStationHandshakeAnswer({
         httpStatus: response.status,
