@@ -9,6 +9,7 @@ const [issue, listedPullRequest] = issues.items;
 
 export const ISSUE_RULE: AutomationRule = {
   ...QUALIFICATION_RULE,
+  id: 'rule-issues',
   name: 'Triage new issues',
   match: {
     type: 'github.issue.opened',

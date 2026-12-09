@@ -1695,6 +1695,7 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
 
   test('item rule proposal and confirmation both require the new items preview', async () => {
     const { sessionId, sourceId, conversationId } = await confirmedSource();
+    const existing = configured().rules;
     const input = rule(
       { sourceId },
       {
@@ -1722,13 +1723,13 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     const held = await person('POST', confirm);
     expect(held.status).toBe(404);
     expect(held.body).toMatchObject({ code: 'feature_preview_disabled' });
-    expect(configured().rules).toEqual([]);
+    expect(configured().rules).toEqual(existing);
 
     facts.newItemsEnabled = true;
     expect((await person('POST', confirm)).status).toBe(200);
-    expect(configured().rules).toEqual([
-      expect.objectContaining({ match: input.match }),
-    ]);
+    expect(
+      configured().rules.filter((rule) => rule.sourceId === sourceId),
+    ).toEqual([expect.objectContaining({ match: input.match })]);
   });
 
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {
