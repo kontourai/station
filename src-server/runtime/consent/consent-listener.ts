@@ -499,7 +499,7 @@ export function registerConsentRoutes(
         },
       );
       deps.logger?.info('Operator step-up decision', {
-        id: transaction.id,
+        ...(transaction.entry === 'match-number' ? {} : { id: transaction.id }),
         result: result.ok ? result.status : result.reason,
       });
       return result.ok

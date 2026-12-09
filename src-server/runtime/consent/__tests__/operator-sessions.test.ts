@@ -193,8 +193,16 @@ async function build(
     now: () => clock.now,
   });
   channel.markListening(4321);
+  const logger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    trace: vi.fn(),
+  } as unknown as Logger;
   const consent = createConsentApp({
     channel,
+    logger,
     credentials: security,
     passkeys: enrollment,
     sessions: sessionService,
@@ -248,13 +256,6 @@ async function build(
     },
     () => clock.now,
   );
-  const logger = {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-  } as unknown as Logger;
   const audit = vi.fn();
   configureRuntimeHttp({
     app: api as never,
@@ -481,7 +482,9 @@ async function build(
     home,
     channel,
     audit,
+    logger,
     account,
+    accountAuthentication,
     clock,
     security,
     operator,
@@ -1854,6 +1857,9 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     );
     expect(mismatch.status).toBe(409);
     expect(await mismatch.json()).toEqual({ error: 'match_number_mismatch' });
+    expect(h.logger.info).toHaveBeenCalledWith('Operator step-up decision', {
+      result: 'match_number_mismatch',
+    });
     expect(() => h.pairing.exchange(pending)).toThrow('request_denied');
   });
 
@@ -2483,6 +2489,92 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
           )
         ).status,
       ).toBe(409);
+      expect(
+        h.pairing.approvedAccountBindingForRequest(pending.requestId),
+      ).toBeUndefined();
+    },
+  );
+
+  test.each([
+    ['deciding passkey revoked', 'session_ended', 'request_not_confirmed'],
+    ['session ended', 'session_ended', 'request_not_confirmed'],
+    ['request denied', 'not_pending', 'request_denied'],
+  ] as const)(
+    'account approval refuses when %s during provider verification',
+    async (change, expectedError, exchangeError) => {
+      const h = await build();
+      const signed = await h.signIn();
+      const approval = await h.enroll();
+      const offer = h.pairing.createOffer({
+        endpoint: APP,
+        scope: 'orchestration:read',
+      });
+      const pending = h.pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Member browser',
+        requesterPosition: 'unproven',
+        accountCandidate: {
+          issuer: 'urn:station:operator-session-test',
+          subject: 'operator',
+          displayName: 'Operator',
+        },
+        accountCandidateSessionId: 'account-session',
+        requireAccountBinding: true,
+      });
+      const path = `/api/pairing/requests/${pending.requestId}`;
+      const transaction = await requestChange(
+        h,
+        signed,
+        'POST',
+        `${path}/account-consent`,
+        {},
+      );
+      const review = await reviewChange(h, signed, transaction.id);
+      const verify = h.accountAuthentication.verifySessionReference.bind(
+        h.accountAuthentication,
+      );
+      const live = vi
+        .spyOn(h.accountAuthentication, 'verifySessionReference')
+        .mockImplementationOnce(async (...args) => {
+          const result = await verify(...args);
+          expect(result.kind).toBe('authenticated');
+          if (change === 'deciding passkey revoked') {
+            expect(approval.passkey.id).not.toBe(signed.passkey.id);
+            h.registry.existing()!.revoke(approval.passkey.id);
+            expect((await h.read(signed.cookie)).status).toBe(200);
+          } else if (change === 'session ended') {
+            h.registry.existing()!.revoke(signed.passkey.id);
+          } else {
+            const denied = await h.api.request(path, {
+              method: 'DELETE',
+              headers: { authorization: `Bearer ${h.operator.credential}` },
+            });
+            expect(denied.status).toBe(200);
+          }
+          return result;
+        });
+      const confirm = vi.spyOn(h.pairing, 'confirmRequest');
+      const result = await commitChange(
+        h,
+        { ...signed, authenticator: approval.authenticator },
+        transaction.id,
+        review,
+        2,
+        {},
+        pending.matchNumber,
+      );
+      expect(live).toHaveBeenCalledOnce();
+      expect(result.status).toBe(409);
+      expect(await result.json()).toEqual({ error: expectedError });
+      expect(confirm).not.toHaveBeenCalled();
+      expect(() =>
+        h.pairing.exchange({
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          requestId: pending.requestId,
+        }),
+      ).toThrow(exchangeError);
       expect(
         h.pairing.approvedAccountBindingForRequest(pending.requestId),
       ).toBeUndefined();

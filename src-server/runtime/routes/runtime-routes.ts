@@ -17748,6 +17748,12 @@ export function configureDevicePairingHostRoutes(
     matchNumber: string | undefined,
     binding?: { principalId: string; kind: 'account' },
   ) => {
+    if (!options.operatorSessions?.isStepUpPasskeyCurrent(passkeyId))
+      throw new ConsentCommitRefusedError(
+        'Your operator session ended; sign in again.',
+        false,
+        'session_ended',
+      );
     try {
       return pairing.confirmRequest(
         requestId,
