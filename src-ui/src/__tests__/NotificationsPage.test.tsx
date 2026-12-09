@@ -711,18 +711,18 @@ test('the same exact approval and link recover when its provider returns', async
       metadata: { ...lifecycleMirror.metadata, requestKey: 'fixture-request' },
     },
   ];
-  attention.items = [row];
+  attention = { ...attention, items: [row] };
   window.history.replaceState({}, '', '/inbox?approval=paused');
   const view = mount(true);
   const unavailable = 'That approval request is no longer available.';
   expect(screen.getAllByText(row.title)).toHaveLength(2);
 
-  attention.items = [];
+  attention = { ...attention, items: [] };
   view.refresh();
   expect(screen.getByText(unavailable)).toBeTruthy();
   expect(screen.queryByText(lifecycleMirror.title)).toBeNull();
 
-  attention.items = [row];
+  attention = { ...attention, items: [row] };
   view.refresh();
   expect(screen.queryByText(unavailable)).toBeNull();
   expect(screen.getAllByText(row.title)).toHaveLength(2);
@@ -741,7 +741,7 @@ test('a pairing approval retires both mounted rows before either read changes', 
     source: { requestId: 'pairing', notificationId: 'pairing-notice' },
     viewerCanDecide: true,
   };
-  attention.items = [pairing];
+  attention = { ...attention, items: [pairing] };
   confirmPairing.mockImplementationOnce((_id, callbacks) =>
     callbacks.onSuccess(),
   );
@@ -760,15 +760,15 @@ test('a pairing approval retires both mounted rows before either read changes', 
   view.refresh();
   expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
 
-  attention.items = [];
+  attention = { ...attention, items: [] };
   notifications = [];
   view.refresh();
-  attention.items = [pairing];
+  attention = { ...attention, items: [pairing] };
   view.refresh();
   expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
   expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
 
-  attention.items = [{ ...pairing, updatedAt: later }];
+  attention = { ...attention, items: [{ ...pairing, updatedAt: later }] };
   view.refresh();
   expect(page.getByRole('button', { name: 'Approve' })).toBeTruthy();
   expect(bell.getByRole('button', { name: 'Approve' })).toBeTruthy();
@@ -1142,7 +1142,7 @@ test.each(matrixCases)(
       ? [{ ...mirror, status }, independent]
       : [independent];
     const refresh = (source: 'attention' | 'notifications') => {
-      if (source === 'attention') attention.items = [];
+      if (source === 'attention') attention = { ...attention, items: [] };
       else notifications = terminal;
       view.refresh();
       expect(bell.queryByText(matrixRow.title)).toBeNull();
@@ -1272,7 +1272,7 @@ test.each(matrixCases)(
     // restore its controls even if clearing activity also removes that notice.
     if (mirror) {
       notifications = [independent];
-      attention.items = live ? [live] : [];
+      attention = { ...attention, items: live ? [live] : [] };
       view.refresh();
       expect(bell.queryByText(matrixRow.title)).toBeNull();
       expect(page.queryByRole('button', { name: 'Wake now' })).toBeNull();
